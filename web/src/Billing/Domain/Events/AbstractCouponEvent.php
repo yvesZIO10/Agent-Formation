@@ -10,5 +10,6 @@ abstract class AbstractCouponEvent
 {
     public function __construct(
         public readonly CouponEntity $coupon,
-    ) {}
+    ) {
+    }
 }

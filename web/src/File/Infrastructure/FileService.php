@@ -41,7 +41,9 @@ class FileService
     public function deleteRecordedObject(string $storageName, string $path): void
     {
         $storage = $storageName === PrivateStorageInterface::LOOKUP_KEY ? $this->privateStorage : $this->cdn;
-        if ($storage->fileExists($path)) { $storage->delete($path); }
+        if ($storage->fileExists($path)) {
+            $storage->delete($path);
+        }
     }
 
     private function storageFor(AbstractFileEntity $file): FileSystemInterface

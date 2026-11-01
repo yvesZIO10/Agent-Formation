@@ -166,7 +166,6 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
                 $payload->policies = $policies;
             }
         }
-
     }
 
     private function normalizeBooleanOption(mixed $value): bool

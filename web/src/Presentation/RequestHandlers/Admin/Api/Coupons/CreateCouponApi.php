@@ -29,7 +29,8 @@ class CreateCouponApi extends CouponApi implements
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
      * @throws ValidationException

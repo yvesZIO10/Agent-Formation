@@ -6,4 +6,6 @@ namespace Billing\Domain\Events;
 
 use Easy\EventDispatcher\Attributes\Listener;
 
-class OrderFulfilledEvent extends AbstractOrderEvent {}
+class OrderFulfilledEvent extends AbstractOrderEvent
+{
+}

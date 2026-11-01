@@ -25,8 +25,8 @@ class ListPlansRequestHandler extends PlanApi implements
     RequestHandlerInterface
 {
     /**
-     * @param Dispatcher $dispatcher 
-     * @return void 
+     * @param Dispatcher $dispatcher
+     * @return void
      */
     public function __construct(
         private Dispatcher $dispatcher
@@ -34,10 +34,10 @@ class ListPlansRequestHandler extends PlanApi implements
     }
 
     /**
-     * @param ServerRequestInterface $request 
-     * @return ResponseInterface 
-     * @throws ValidationException 
-     * @throws NoHandlerFoundException 
+     * @param ServerRequestInterface $request
+     * @return ResponseInterface
+     * @throws ValidationException
+     * @throws NoHandlerFoundException
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

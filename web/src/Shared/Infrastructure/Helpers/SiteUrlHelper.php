@@ -19,10 +19,10 @@ final class SiteUrlHelper
     public function __construct(
         #[Inject('option.site.domain')]
         private ?string $domain = null,
-
         #[Inject('option.site.is_secure')]
         private mixed $isSecure = null,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws RuntimeException When option.site.domain is not configured

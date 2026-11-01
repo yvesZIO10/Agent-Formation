@@ -16,9 +16,9 @@ class Superiority implements JsonSerializable
     public readonly int $value;
 
     /**
-     * @param int $value 
-     * @return void 
-     * @throws InvalidValueException 
+     * @param int $value
+     * @return void
+     * @throws InvalidValueException
      */
     public function __construct(int $value = 1)
     {
@@ -33,9 +33,9 @@ class Superiority implements JsonSerializable
     }
 
     /**
-     * @param int $value 
-     * @return void 
-     * @throws InvalidValueException 
+     * @param int $value
+     * @return void
+     * @throws InvalidValueException
      */
     private function ensureValueIsValid(int $value): void
     {

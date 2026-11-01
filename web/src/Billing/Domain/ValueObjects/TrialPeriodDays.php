@@ -16,9 +16,9 @@ class TrialPeriodDays implements JsonSerializable
     public readonly ?int $value;
 
     /**
-     * @param null|int $value 
-     * @return void 
-     * @throws InvalidValueException 
+     * @param null|int $value
+     * @return void
+     * @throws InvalidValueException
      */
     public function __construct(?int $value = null)
     {
@@ -33,9 +33,9 @@ class TrialPeriodDays implements JsonSerializable
     }
 
     /**
-     * @param null|int $value 
-     * @return void 
-     * @throws InvalidValueException 
+     * @param null|int $value
+     * @return void
+     * @throws InvalidValueException
      */
     private function ensureValueIsValid(?int $value): void
     {

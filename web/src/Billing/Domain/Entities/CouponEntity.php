@@ -275,7 +275,7 @@ class CouponEntity
 
     /**
      * A helper method to calculate the discounted amount for a given amount.
-     * 
+     *
      * @template T of int|Price
      * @param T $amount The amount to calculate the discounted amount for.
      * @return T The discounted amount.

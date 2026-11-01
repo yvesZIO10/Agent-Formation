@@ -27,7 +27,8 @@ class ListCouponsApi extends CouponApi implements
 {
     public function __construct(
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
      * @throws ValueError

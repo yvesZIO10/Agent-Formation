@@ -25,7 +25,8 @@ class ListOrdersRequestHandler extends OrdersApi implements
 {
     public function __construct(
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

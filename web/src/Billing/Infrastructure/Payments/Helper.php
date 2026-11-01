@@ -15,9 +15,9 @@ class Helper
 {
     public function __construct(
         private ExchangeInterface $exchange,
-
         private CanonicalPublicUrl $publicUrls,
-    ) {}
+    ) {
+    }
 
     public function generateReturnUrl(OrderEntity $order, string $gateway): string
     {
@@ -39,8 +39,8 @@ class Helper
     }
 
     /**
-     * Generate a newprice in the gateway's selected currency. 
-     * 
+     * Generate a newprice in the gateway's selected currency.
+     *
      * @param Price $amount Amount to be converted
      * @param CurrencyCode $base Current currency
      * @param CurrencyCode|null|string $target Target currency

@@ -19,7 +19,8 @@ class BrowserCatalogBuilder
     public function __construct(
         private BrowserCatalog $catalog,
         private LocaleSettings $localeSettings,
-    ) {}
+    ) {
+    }
 
     /**
      * Build the given locales, or every configured one.

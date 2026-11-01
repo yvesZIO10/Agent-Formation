@@ -15,7 +15,6 @@ class CaptchaMiddleware implements MiddlewareInterface
 {
     public function __construct(
         private GoogleRecaptcha $captcha,
-
         #[Inject('option.recaptcha.is_enabled')]
         private bool $captchaEnabled = false,
     ) {

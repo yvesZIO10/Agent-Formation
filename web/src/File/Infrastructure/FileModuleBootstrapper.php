@@ -14,7 +14,8 @@ class FileModuleBootstrapper implements BootstrapperInterface
 {
     public function __construct(
         private Application $app
-    ) {}
+    ) {
+    }
 
     #[Override]
     public function bootstrap(): void

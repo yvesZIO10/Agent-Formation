@@ -10,11 +10,11 @@ use Throwable;
 class ValidationException extends Exception
 {
     /**
-     * @param string $message 
-     * @param string $param 
-     * @param int $code 
-     * @param null|Throwable $previous 
-     * @return void 
+     * @param string $message
+     * @param string $param
+     * @param int $code
+     * @param null|Throwable $previous
+     * @return void
      */
     public function __construct(
         string $message,

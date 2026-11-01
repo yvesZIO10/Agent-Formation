@@ -11,5 +11,4 @@ enum SortParameter: string
     case LAST_NAME = 'last_name';
     case CREATED_AT = 'created_at';
     case UPDATED_AT = 'updated_at';
-
 }

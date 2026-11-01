@@ -31,7 +31,8 @@ class UpdatePlanRequestHandler extends PlanApi implements
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
      * @throws ValidationException

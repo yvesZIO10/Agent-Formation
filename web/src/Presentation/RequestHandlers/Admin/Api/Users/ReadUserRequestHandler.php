@@ -31,10 +31,10 @@ class ReadUserRequestHandler extends UserApi implements
     }
 
     /**
-     * @param ServerRequestInterface $request 
-     * @return ResponseInterface 
-     * @throws NotFoundException 
-     * @throws NoHandlerFoundException 
+     * @param ServerRequestInterface $request
+     * @return ResponseInterface
+     * @throws NotFoundException
+     * @throws NoHandlerFoundException
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

@@ -16,9 +16,9 @@ class CallbackStream implements StreamInterface
     private ?Closure $callback = null;
 
     /**
-     * @param Closure $callback 
-     * @param array $args 
-     * @return void 
+     * @param Closure $callback
+     * @param array $args
+     * @return void
      */
     public function __construct(
         Closure $callback,

@@ -20,7 +20,8 @@ class CreatePlanCommandHandler
     public function __construct(
         private PlanRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher,
-    ) {}
+    ) {
+    }
 
     /**
      * @param CreatePlanCommand $cmd

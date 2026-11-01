@@ -31,7 +31,8 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private ?SecurityAuditTrail $audit = null,
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -52,7 +53,7 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
             $cmd->setKind($payload->kind);
         }
 
-        
+
         try {
             /** @var WorkspaceEntity */
             $ws = $this->dispatcher->dispatch($cmd);

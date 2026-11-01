@@ -29,7 +29,7 @@ class MemberCap implements JsonSerializable
     }
 
     /**
-     * @throws InvalidValueException 
+     * @throws InvalidValueException
      */
     private function ensureValueIsValid(?int $value): void
     {

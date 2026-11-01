@@ -156,8 +156,13 @@ class UserJwt
             return null;
         }
 
-        return new self($this->user, new DateTimeImmutable('@' . $later), csrfHash: $this->csrfHash,
-            authnSource: $this->authnSource, issuedAt: $this->issuedAt);
+        return new self(
+            $this->user,
+            new DateTimeImmutable('@' . $later),
+            csrfHash: $this->csrfHash,
+            authnSource: $this->authnSource,
+            issuedAt: $this->issuedAt
+        );
     }
 
     public function wasIssuedWithin(int $seconds): bool

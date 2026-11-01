@@ -11,8 +11,8 @@ use Somnambulist\Components\Validation\Factory;
 class Validator
 {
     /**
-     * @param Factory $factory 
-     * @return void 
+     * @param Factory $factory
+     * @return void
      */
     public function __construct(
         private Factory $factory
@@ -22,10 +22,10 @@ class Validator
     }
 
     /**
-     * @param ServerRequestInterface $req 
-     * @param array $rules 
-     * @return void 
-     * @throws ValidationException 
+     * @param ServerRequestInterface $req
+     * @param array $rules
+     * @return void
+     * @throws ValidationException
      */
     public function validateRequest(
         ServerRequestInterface $req,
@@ -46,16 +46,17 @@ class Validator
     }
 
     /**
-     * @param array $inputs 
-     * @param array $rules 
-     * @return void 
-     * @throws ValidationException 
+     * @param array $inputs
+     * @param array $rules
+     * @return void
+     * @throws ValidationException
      */
     public function validate(array $inputs, array $rules): void
     {
         $validation = $this->factory->validate($inputs, $rules);
 
-        if ($validation->fails()) {;
+        if ($validation->fails()) {
+            ;
             $messages = $validation->errors()->firstOfAll();
 
             foreach ($messages as $field => $message) {

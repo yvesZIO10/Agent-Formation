@@ -16,7 +16,8 @@ class DeleteCouponCommandHandler
     public function __construct(
         private CouponRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws CouponNotFoundException

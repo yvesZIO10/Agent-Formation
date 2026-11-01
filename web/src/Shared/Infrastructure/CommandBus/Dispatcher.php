@@ -32,7 +32,7 @@ class Dispatcher
 
     /**
      * Method that dispatches a command or query to its appropriate handler.
-     * 
+     *
      * @param object $cmd The command or query to be handled.
      * @return mixed The result of the command/query execution.
      * @throws NoHandlerFoundException If no appropriate handler is found.

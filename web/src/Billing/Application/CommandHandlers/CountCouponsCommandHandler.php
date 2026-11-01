@@ -11,7 +11,8 @@ class CountCouponsCommandHandler
 {
     public function __construct(
         private CouponRepositoryInterface $repo
-    ) {}
+    ) {
+    }
 
     public function handle(CountCouponsCommand $cmd): int
     {

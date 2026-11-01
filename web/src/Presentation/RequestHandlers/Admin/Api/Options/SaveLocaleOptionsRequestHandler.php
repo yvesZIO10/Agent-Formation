@@ -31,7 +31,8 @@ class SaveLocaleOptionsRequestHandler extends OptionsApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private LocaleSettings $localeSettings,
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

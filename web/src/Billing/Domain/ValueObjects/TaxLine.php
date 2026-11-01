@@ -13,7 +13,8 @@ class TaxLine implements JsonSerializable
         public readonly float $rate,
         public readonly TaxAmount $amount,
         public readonly string $kind = 'percent',
-    ) {}
+    ) {
+    }
 
     public function jsonSerialize(): array
     {

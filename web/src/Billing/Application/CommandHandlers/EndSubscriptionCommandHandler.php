@@ -18,10 +18,10 @@ class EndSubscriptionCommandHandler
     public function __construct(
         private SubscriptionRepositoryInterface $repo,
         private PlanRepositoryInterface $prepo,
-
         #[Inject('option.billing.fallback_plan')]
         private ?string $defaultPlanId = null,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws SubscriptionNotFoundException

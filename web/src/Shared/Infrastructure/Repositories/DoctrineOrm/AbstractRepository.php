@@ -121,9 +121,9 @@ abstract class AbstractRepository implements RepositoryInterface
     }
 
     /**
-     * @param SortDirection $dir 
-     * @param null|string $sortKey 
-     * @return static 
+     * @param SortDirection $dir
+     * @param null|string $sortKey
+     * @return static
      */
     protected function doSort(
         SortDirection $dir,
@@ -185,7 +185,6 @@ abstract class AbstractRepository implements RepositoryInterface
                 $sortKey,
                 $compareTo,
                 $cursorId,
-
             ) {
                 $op = $dir === SortDirection::DESC ? '<' : '>';
 

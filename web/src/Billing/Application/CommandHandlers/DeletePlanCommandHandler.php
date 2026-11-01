@@ -21,7 +21,8 @@ class DeletePlanCommandHandler
     public function __construct(
         private PlanRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher,
-    ) {}
+    ) {
+    }
 
     /**
      * @param DeletePlanCommand $cmd

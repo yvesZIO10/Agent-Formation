@@ -26,20 +26,21 @@ class CreatePlanRequestHandler extends PlanApi implements
     RequestHandlerInterface
 {
     /**
-     * @param Validator $validator 
-     * @param Dispatcher $dispatcher 
-     * @return void 
+     * @param Validator $validator
+     * @param Dispatcher $dispatcher
+     * @return void
      */
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
-     * @param ServerRequestInterface $request 
-     * @return ResponseInterface 
-     * @throws ValidationException 
-     * @throws NoHandlerFoundException 
+     * @param ServerRequestInterface $request
+     * @return ResponseInterface
+     * @throws ValidationException
+     * @throws NoHandlerFoundException
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

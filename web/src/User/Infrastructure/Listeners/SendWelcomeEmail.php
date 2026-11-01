@@ -21,17 +21,17 @@ class SendWelcomeEmail
      */
     public function __construct(
         private EmailService $service,
-
         #[Inject('option.site.email_verification_policy')]
         private ?string $policy = null,
-    ) {}
+    ) {
+    }
 
     /**
      * Invoked when a UserCreatedEvent or EmailVerifiedEvent is dispatched.
      *
      * This listener responds to the event by sending a welcome email to the user.
      *
-     * @param UserCreatedEvent|EmailVerifiedEvent $event The user creation or 
+     * @param UserCreatedEvent|EmailVerifiedEvent $event The user creation or
      * email verification event
      */
     public function __invoke(UserCreatedEvent|EmailVerifiedEvent $event)

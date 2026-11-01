@@ -69,7 +69,9 @@ class FileSystemBootstrapper implements BootstrapperInterface
     {
         if ((string) env('PRIVATE_STORAGE_DRIVER', 'local') === 's3') {
             $bucket = trim((string) env('PRIVATE_STORAGE_S3_BUCKET', ''));
-            if ($bucket === '') { throw new \RuntimeException('PRIVATE_STORAGE_S3_BUCKET is required.'); }
+            if ($bucket === '') {
+                throw new \RuntimeException('PRIVATE_STORAGE_S3_BUCKET is required.');
+            }
             $options = ['version' => 'latest', 'region' => (string) env('PRIVATE_STORAGE_S3_REGION', 'eu-west-2'),
                 'use_path_style_endpoint' => filter_var(env('PRIVATE_STORAGE_S3_PATH_STYLE', false), FILTER_VALIDATE_BOOLEAN)];
             $endpoint = (string) env('PRIVATE_STORAGE_S3_ENDPOINT', '');
@@ -78,7 +80,9 @@ class FileSystemBootstrapper implements BootstrapperInterface
                 $localTestEndpoint = strtolower((string) env('ENVIRONMENT', 'prod')) === 'test'
                     && in_array($host, ['127.0.0.1', 'localhost', '::1'], true)
                     && str_starts_with($endpoint, 'http://');
-                if (!str_starts_with($endpoint, 'https://') && !$localTestEndpoint) { throw new \RuntimeException('Private object storage requires HTTPS.'); }
+                if (!str_starts_with($endpoint, 'https://') && !$localTestEndpoint) {
+                    throw new \RuntimeException('Private object storage requires HTTPS.');
+                }
                 $options['endpoint'] = $endpoint;
             }
             return new PrivateStorage(new \League\Flysystem\AwsS3V3\AwsS3V3Adapter(new \Aws\S3\S3Client($options), $bucket), ['visibility' => 'private']);

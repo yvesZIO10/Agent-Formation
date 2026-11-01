@@ -15,7 +15,6 @@ class GoogleRecaptcha
     public function __construct(
         private ClientInterface $client,
         private RequestFactoryInterface $factory,
-
         #[Inject('option.recaptcha.secret_key')]
         private ?string $secretKey = null,
         #[Inject('option.site.domain')]

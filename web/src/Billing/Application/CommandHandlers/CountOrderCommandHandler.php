@@ -11,7 +11,8 @@ class CountOrderCommandHandler
 {
     public function __construct(
         private OrderRepositoryInterface $repo
-    ) {}
+    ) {
+    }
 
     public function handle(CountOrdersCommand $cmd): int
     {

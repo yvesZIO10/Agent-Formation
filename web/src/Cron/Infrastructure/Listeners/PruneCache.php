@@ -13,10 +13,10 @@ class PruneCache
 {
     public function __construct(
         private CacheItemPoolInterface $cacheItemPool,
-
         #[Inject('config.enable_caching')]
         private bool $enableCaching = false,
-    ) {}
+    ) {
+    }
 
     public function __invoke(CronEvent $event): void
     {

@@ -15,7 +15,7 @@ interface OffsitePaymentGatewayInterface extends PaymentGatewayInterface
     /**
      * Get the logo of the payment gateway.
      *
-     * @return string The URL, SVG source or base64-encoded data of the payment 
+     * @return string The URL, SVG source or base64-encoded data of the payment
      * gateway's logo
      */
     public function getLogo(): string;

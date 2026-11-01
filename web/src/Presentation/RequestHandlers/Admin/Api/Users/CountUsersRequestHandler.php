@@ -25,7 +25,8 @@ class CountUsersRequestHandler extends UserApi implements
      */
     public function __construct(
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
      * @param ServerRequestInterface $request

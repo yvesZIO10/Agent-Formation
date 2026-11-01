@@ -27,12 +27,11 @@ class LocaleTranslator
     public function __construct(
         #[Inject('config.dirs.locale')]
         private string $localeDir,
-
         private LocaleSettings $settings,
-
         #[Inject('option.site.name')]
         private mixed $siteName = null,
-    ) {}
+    ) {
+    }
 
     /**
      * Runs $callback with the texts of $locale, then puts the previous

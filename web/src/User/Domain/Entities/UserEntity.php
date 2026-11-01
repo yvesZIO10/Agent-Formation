@@ -684,8 +684,7 @@ class UserEntity
     public function createWorkspace(
         Name $name,
         WorkspaceKind $kind = WorkspaceKind::SHARED,
-    ): WorkspaceEntity
-    {
+    ): WorkspaceEntity {
         if (
             $this->workspaceCap->value > 0
             && $this->ownedWorkspaces->count() >= $this->workspaceCap->value

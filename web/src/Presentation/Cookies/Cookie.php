@@ -167,7 +167,7 @@ class Cookie
 
             $parts[] = sprintf(
                 'Max-Age=%d',
-                0 // Ensure immediate expiration – fixes the issue with Cloudflare  
+                0 // Ensure immediate expiration – fixes the issue with Cloudflare
             );
         } elseif ($this->expiresAt) {
             $parts[] = sprintf(

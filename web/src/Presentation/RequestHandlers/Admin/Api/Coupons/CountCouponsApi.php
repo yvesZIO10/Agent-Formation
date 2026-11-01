@@ -24,7 +24,8 @@ class CountCouponsApi extends CouponApi implements
 {
     public function __construct(
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
      * @throws ValueError

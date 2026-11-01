@@ -14,7 +14,8 @@ class ServiceCollectionProvider implements ServiceProviderInterface
 {
     public function __construct(
         private ContainerInterface $container,
-    ) {}
+    ) {
+    }
 
     public function register(Application $app): void
     {

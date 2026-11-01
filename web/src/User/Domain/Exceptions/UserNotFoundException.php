@@ -22,7 +22,7 @@ class UserNotFoundException extends Exception
                 "User with email <%s> doesn't exists!",
                 $id->value
             );
-        } else if ($id instanceof ApiKey) {
+        } elseif ($id instanceof ApiKey) {
             $message = sprintf(
                 "User with provided api key doesn't exists!",
             );

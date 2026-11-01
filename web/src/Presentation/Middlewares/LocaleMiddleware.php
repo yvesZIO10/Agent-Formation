@@ -29,15 +29,11 @@ class LocaleMiddleware implements MiddlewareInterface
 
     public function __construct(
         private Dispatcher $dispatcher,
-
         #[Inject('config.dirs.locale')]
         private string $localeDir,
-
         private LocaleSettings $localeSettings,
-
         #[Inject('config.dirs.cache')]
         private string $cacheDir,
-
         #[Inject('option.site.name')]
         private mixed $siteName = null,
     ) {
@@ -234,5 +230,4 @@ class LocaleMiddleware implements MiddlewareInterface
 
         return implode('-', $parts);
     }
-
 }

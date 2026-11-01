@@ -14,10 +14,10 @@ class EmailChecker
     public function __construct(
         private BaseService $service,
         private FileSystemInterface $fs,
-
         #[Inject('option.site.disposable_emails')]
         private bool $isDisposableAllowed = false
-    ) {}
+    ) {
+    }
 
     public function isValid(Email $email): bool
     {

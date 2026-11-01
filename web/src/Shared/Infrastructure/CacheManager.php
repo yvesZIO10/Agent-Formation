@@ -21,11 +21,9 @@ class CacheManager
         private CacheItemPoolInterface $cacheItemPool,
         private CacheInterface $cache,
         private BrowserCatalogBuilder $localeCatalogs,
-
         #[Inject('config.dirs.cache')]
         private string $cacheDir,
         private SafeFileRemover $files,
-
         private ?LoggerInterface $logger = null,
     ) {
     }

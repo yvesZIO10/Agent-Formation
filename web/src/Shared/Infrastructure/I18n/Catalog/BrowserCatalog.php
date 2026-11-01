@@ -31,7 +31,8 @@ class BrowserCatalog
         private CatalogRepository $catalogs,
         #[Inject('config.dirs.webroot')]
         private string $webroot,
-    ) {}
+    ) {
+    }
 
     /**
      * Every target that could contribute browser strings: the app plus what

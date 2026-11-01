@@ -21,7 +21,8 @@ class DeleteCouponApi extends CouponApi implements
 {
     public function __construct(
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
      * @throws NotFoundException

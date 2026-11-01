@@ -25,26 +25,26 @@ interface PaymentGatewayInterface
     public function getName(): string;
 
     /**
-     * Purchase an order by charging for it or creating a link to the external 
+     * Purchase an order by charging for it or creating a link to the external
      * payment page.
      *
-     * This method is responsible for processing the payment for an order. It 
-     * can either charge the customer for the order or create a link to an 
-     * external payment page where the customer can complete the payment. The 
+     * This method is responsible for processing the payment for an order. It
+     * can either charge the customer for the order or create a link to an
+     * external payment page where the customer can complete the payment. The
      * behavior depends on the order and the payment source provided.
      *
-     * If a payment source is provided, the method will attempt to charge the 
-     * customer using that payment source. If no payment source is provided, 
-     * the method will create a link to an external payment page where the 
+     * If a payment source is provided, the method will attempt to charge the
+     * customer using that payment source. If no payment source is provided,
+     * the method will create a link to an external payment page where the
      * customer can make the payment.
      *
      * @param OrderEntity $order The order to be purchased.
-     * @return UriInterface|PurchaseToken|string Returns either 
-     *  - a UriInterface object representing the link to the external payment 
-     * page 
+     * @return UriInterface|PurchaseToken|string Returns either
+     *  - a UriInterface object representing the link to the external payment
+     * page
      *  - a PurchaseToken object representing the purchase token for the order,
      * for example payment intent secret for Stripe
-     *  - a string representing the subscription/charge created on the payment 
+     *  - a string representing the subscription/charge created on the payment
      * gateway
      * @throws PaymentException If an error occurs while processing the payment.
      */
@@ -57,7 +57,7 @@ interface PaymentGatewayInterface
      *
      * @param OrderEntity $order The order entity to complete the purchase for.
      * @param array $params Additional parameters for completing the purchase.
-     * @return string Returns a string representing the subscription/charge 
+     * @return string Returns a string representing the subscription/charge
      * created on the payment gateway.
      * @throws PaymentException If an error occurs while completing the purchase.
      */
@@ -69,10 +69,10 @@ interface PaymentGatewayInterface
     /**
      * Cancels a subscription.
      *
-     * @param string $id The ID of subscription to be cancelled. This is the ID 
+     * @param string $id The ID of subscription to be cancelled. This is the ID
      * in the payment gateway.
      * @return void
-     * @throws PaymentException If an error occurs while cancelling the 
+     * @throws PaymentException If an error occurs while cancelling the
      * subscription.
      */
     public function cancelSubscription(string $id): void;
@@ -80,7 +80,7 @@ interface PaymentGatewayInterface
     /**
      * Get the request handler for the payment gateway webhook.
      *
-     * @return class-string<WebhookHandlerInterface>|WebhookHandlerInterface The 
+     * @return class-string<WebhookHandlerInterface>|WebhookHandlerInterface The
      * request handler for the payment gateway webhook.
      */
     public function getWebhookHandler(): string|WebhookHandlerInterface;

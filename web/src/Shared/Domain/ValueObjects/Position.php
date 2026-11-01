@@ -32,9 +32,9 @@ class Position implements JsonSerializable
     }
 
     /**
-     * @throws InvalidValueException 
+     * @throws InvalidValueException
      */
-    private function ensureValueIsValid(int|float  $value): void
+    private function ensureValueIsValid(int|float $value): void
     {
         if ($value < 0) {
             throw new InvalidValueException(sprintf(

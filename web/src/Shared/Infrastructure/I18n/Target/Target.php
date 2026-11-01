@@ -37,7 +37,8 @@ class Target
         public readonly string $domain,
         public readonly string $filename,
         public readonly array $scanDirs,
-    ) {}
+    ) {
+    }
 
     public function catalogPath(string $language): string
     {

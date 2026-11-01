@@ -19,7 +19,8 @@ class UpdateCouponCommandHandler
         private CouponRepositoryInterface $repo,
         private PlanRepositoryInterface $planRepo,
         private EventDispatcherInterface $dispatcher,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws CouponNotFoundException

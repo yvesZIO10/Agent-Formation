@@ -29,20 +29,16 @@ class EmailService
         private FilesystemLoader $loader,
         private Environment $twig,
         private OptionResolver $optionResolver,
-
         #[Inject('config.dirs.root')]
         private string $rootDir,
-
         private ?LoggerInterface $logger = null,
-
         #[Inject('option.mail.from.address')]
         private ?string $fromAddress = null,
-
         #[Inject('option.mail.from.name')]
         private ?string $fromName = null,
-
         private ?LocaleTranslator $locales = null,
-    ) {}
+    ) {
+    }
 
     public function sendTemplate(
         string|array $recipients,

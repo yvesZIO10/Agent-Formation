@@ -24,7 +24,8 @@ class ServiceCollection implements ServiceCollectionInterface
      */
     public function __construct(
         private ContainerInterface $container,
-    ) {}
+    ) {
+    }
 
     /**
      * Add a service implementation to the collection.
@@ -86,12 +87,13 @@ class ServiceCollection implements ServiceCollectionInterface
      */
     public function ofType(string $type): IteratorAggregate
     {
-        return new class($this, $type) implements IteratorAggregate
+        return new class ($this, $type) implements IteratorAggregate
         {
             public function __construct(
                 private ServiceCollection $collection,
                 private string $type,
-            ) {}
+            ) {
+            }
 
             public function getIterator(): Traversable
             {

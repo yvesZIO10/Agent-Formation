@@ -28,7 +28,8 @@ class UpdateCouponApi extends CouponApi implements
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

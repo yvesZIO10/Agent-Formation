@@ -22,7 +22,8 @@ class CustomExtension extends AbstractExtension implements ExtensionInterface
     public function __construct(
         private AssetHelper $assetHelper,
         private LocaleAssetHelper $localeAssetHelper,
-    ) {}
+    ) {
+    }
 
     public function getFunctions()
     {

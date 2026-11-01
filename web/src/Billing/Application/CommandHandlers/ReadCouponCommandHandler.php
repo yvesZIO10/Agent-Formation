@@ -13,7 +13,8 @@ class ReadCouponCommandHandler
 {
     public function __construct(
         private CouponRepositoryInterface $repo,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws CouponNotFoundException

@@ -24,7 +24,8 @@ class PolicyViewRequestHandler extends AbstractRequestHandler implements
 {
     public function __construct(
         private readonly ContainerInterface $container
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

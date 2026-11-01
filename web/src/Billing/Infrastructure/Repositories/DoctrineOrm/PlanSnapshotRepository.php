@@ -14,7 +14,6 @@ use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Repositories\DoctrineOrm\AbstractRepository;
 
-
 class PlanSnapshotRepository extends AbstractRepository implements
     PlanSnapshotRepositoryInterface
 {
