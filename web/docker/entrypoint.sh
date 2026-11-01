@@ -11,7 +11,6 @@ as_www_data() {
 mkdir -p /var/www/html/var/cache \
          /var/www/html/var/log \
          /var/www/html/var/private/uploads \
-         /var/www/html/var/private/embeddings \
          /var/www/html/public/uploads
 
 # The application cache (route map, compiled templates, options) lives in a
@@ -39,7 +38,7 @@ if keyring_missing "$AUDIT_LOG_HMAC_KEYS" "$AUDIT_LOG_HMAC_CURRENT_VERSION" \
     || keyring_missing "$BYOK_KEK_KEYRING" "$BYOK_KEK_CURRENT_VERSION"; then
     echo "ERROR: AUDIT_LOG_HMAC_KEYS and BYOK_KEK_KEYRING must be configured (with their *_CURRENT_VERSION >= 1)." >&2
     echo "Generate them once with: php scripts/generate-env-secrets.php >> .env" >&2
-    echo "(or: docker run --rm -v \"\${PWD}:/app\" php:8.2-cli php /app/scripts/generate-env-secrets.php >> .env)" >&2
+    echo "(or: docker run --rm -v \"\${PWD}:/app\" php:8.5.12-cli-bookworm php /app/scripts/generate-env-secrets.php >> .env)" >&2
     exit 1
 fi
 
@@ -51,8 +50,6 @@ if ! preflight="$(as_www_data php /var/www/html/bin/console list 2>&1)"; then
     echo "$preflight" >&2
     exit 1
 fi
-# A tolerated exception (SQLite in production) is reported in the container log.
-printf '%s\n' "$preflight" | grep 'security.WARNING' >&2 || true
 
 # Execute migrations if RUN_MIGRATIONS=true
 if [ "$RUN_MIGRATIONS" = "true" ]; then

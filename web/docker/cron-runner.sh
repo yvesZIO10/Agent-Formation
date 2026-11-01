@@ -1,6 +1,6 @@
 #!/bin/sh
 
-echo "Starting Avatawork Cron Runner loop..."
+echo "Starting cron runner loop..."
 
 while true; do
     # Record start time

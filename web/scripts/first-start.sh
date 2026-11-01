@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 # First start of the stack in one command (C2-21, US-005).
 #
-#   scripts/first-start.sh                  recette: docker-compose.yml and its override
-#   scripts/first-start.sh --production     docker-compose.yml only
+#   scripts/first-start.sh
 #
-# 1. Creates .env from .env.example when there is none, with ENVIRONMENT=prod;
-#    refuses to start while ENVIRONMENT is empty or "install" (open installer).
-# 2. Generates the secrets once (JWT, audit and BYOK keyrings, MySQL
-#    passwords) when .env holds none of them; an existing secret is never
-#    replaced, so a second run changes nothing.
+# 1. Creates .env from .env.example when there is none.
+# 2. Generates the secrets once (JWT, encryption key, audit and key encryption
+#    keyrings, MySQL passwords) when .env holds none of them; an existing
+#    secret is never replaced, so a second run changes nothing.
 # 3. Stops while ADMIN_EMAIL or ADMIN_PASSWORD is empty: the first
 #    administrator is created at the first start and nowhere else.
 # 4. Builds the image, starts the stack and waits until the application is
@@ -20,22 +18,15 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 
-COMPOSE_ARGS=()
-for argument in "$@"; do
-    case "$argument" in
-        --production) COMPOSE_ARGS=(-f docker-compose.yml) ;;
-        *) echo "usage: $0 [--production]" >&2; exit 2 ;;
-    esac
-done
 TIMEOUT="${FIRST_START_TIMEOUT:-600}"
-SECRETS=(JWT_TOKEN AUDIT_LOG_HMAC_KEYS BYOK_KEK_KEYRING DB_PASSWORD MYSQL_ROOT_PASSWORD)
+SECRETS=(JWT_TOKEN APP_ENCRYPTION_KEY AUDIT_LOG_HMAC_KEYS BYOK_KEK_KEYRING DB_PASSWORD MYSQL_ROOT_PASSWORD)
 
 log() {
     printf '%s first-start: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2
 }
 
 compose() {
-    docker compose "${COMPOSE_ARGS[@]}" "$@"
+    docker compose "$@"
 }
 
 # Last value of a variable in .env, without surrounding quotes; empty when
@@ -48,23 +39,15 @@ generate_secrets() {
     if command -v php >/dev/null 2>&1; then
         php scripts/generate-env-secrets.php
     else
-        docker run --rm -v "$PWD:/app:ro" php:8.2.34-cli-bookworm@sha256:0d6ec82fde85307fd9c672527017fccf9bac55f254756f035e542f8c566b63c9 php /app/scripts/generate-env-secrets.php
+        docker run --rm -v "$PWD:/app:ro" php:8.5.12-cli-bookworm php /app/scripts/generate-env-secrets.php
     fi
 }
 
 if [ ! -f .env ]; then
-    # .env.example says ENVIRONMENT=install for the web installer: left as is,
-    # /install would be open to the first visitor of the new stack.
-    sed 's/^ENVIRONMENT=.*/ENVIRONMENT=prod/; s/^CACHE=.*/CACHE=true/' .env.example > .env
+    cp .env.example .env
     chmod 600 .env
-    log ".env created from .env.example (ENVIRONMENT=prod)"
+    log ".env created from .env.example"
 fi
-
-case "$(value ENVIRONMENT)" in
-    ''|install)
-        log "ERROR: ENVIRONMENT is '$(value ENVIRONMENT)' in .env: the installer would be open to anyone; set ENVIRONMENT=prod"
-        exit 2 ;;
-esac
 
 MISSING=0
 for name in "${SECRETS[@]}"; do
@@ -83,7 +66,7 @@ if [ -z "$(value ADMIN_EMAIL)" ] || [ -z "$(value ADMIN_PASSWORD)" ]; then
     exit 2
 fi
 
-log "building the image and starting the stack (${COMPOSE_ARGS[*]:-docker-compose.yml + override})"
+log "building the image and starting the stack"
 BUILD_SHA="$(git rev-parse HEAD 2>/dev/null || printf 'unknown')" compose up -d --build
 
 log "waiting for the application (at most $TIMEOUT s)"
@@ -107,4 +90,4 @@ while :; do
 done
 
 log "application healthy on http://$(value APP_BIND_ADDRESS | sed 's/^$/127.0.0.1/'):$(value APP_PORT | sed 's/^$/8000/')"
-log "log of this start: docker compose ${COMPOSE_ARGS[*]} logs app"
+log "log of this start: docker compose logs app"

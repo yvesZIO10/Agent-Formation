@@ -1,7 +1,6 @@
 # ==============================================================================
 # Stage 1: Build Frontend Assets (Vite)
 # ==============================================================================
-# Images are pinned by tag and digest (US-019); Dependabot (docker) proposes updates.
 FROM node:24.18.0-alpine@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd AS frontend-builder
 
 WORKDIR /app
@@ -10,22 +9,20 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# The whole tree, as on the recette: the build imports config/studio, runs
-# scripts/prune-stale-assets.mjs and Tailwind scans the templates and the
-# PHP sources for class names (.dockerignore keeps the rest out).
+# Tailwind scans the templates and the PHP sources for class names
+# (.dockerignore keeps the rest out).
 COPY . .
 RUN npm run build
 
 # ==============================================================================
-# Stage 2: Production PHP Application with Nginx & Supervisor
+# Stage 2: PHP runtime shared by the application and the test image
 # ==============================================================================
-FROM php:8.2.34-fpm-bookworm@sha256:76ba16ca0fa4b202b57299d3bd96672c0ddc98fa81dc95fd495696723b52584a
+FROM php:8.5.12-fpm-bookworm AS php-base
 
 # Runtime system packages only: no git, no build headers (US-051). unzip is
 # kept for Composer archive extraction; curl serves the HEALTHCHECK.
-# The base image is pinned by digest, so its Debian packages age between two
-# digest bumps: apply the Debian security updates at build time, otherwise
-# the Trivy image gate fails on every CVE fixed since the pinned digest.
+# Debian security updates are applied at build time, as the base image ages
+# between two bumps of its tag.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
     nginx \
@@ -37,19 +34,13 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
 # Install PHP extensions helper
 COPY --from=mlocati/php-extension-installer:2.12.0@sha256:1afade3e29cfc97362cf5885e5ac333bf2faab1146cb28ebbb59b17e68f87e88 /usr/bin/install-php-extensions /usr/local/bin/
 
-# Install required PHP extensions
+# opcache, sodium and mbstring are part of the official image.
 RUN install-php-extensions \
     pdo_mysql \
-    pdo_sqlite \
     gd \
     intl \
     bcmath \
-    zip \
-    opcache \
-    sodium \
-    mbstring \
-    sockets \
-    exif
+    zip
 
 # The base image keeps its compilation toolchain (PHPIZE_DEPS and what they
 # pull: gcc, g++, binutils, C headers, perl...) to build extensions. They are
@@ -71,6 +62,28 @@ WORKDIR /var/www/html
 # Copy application source code
 COPY . .
 
+COPY docker/php.ini /usr/local/etc/php/conf.d/custom.ini
+
+# ==============================================================================
+# Test image: dev dependencies and the test suite, MySQL as the only database
+#   docker compose run --rm test
+# ==============================================================================
+FROM php-base AS test
+
+RUN composer install --optimize-autoloader --no-interaction \
+    && mkdir -p var/cache var/log var/private/uploads var/lock public/uploads
+
+ENV ENVIRONMENT=test
+ENTRYPOINT ["/var/www/html/docker/test-entrypoint.sh"]
+CMD ["vendor/bin/phpunit"]
+
+# ==============================================================================
+# Stage 3: Production Application with Nginx & Supervisor (default target)
+# ==============================================================================
+FROM php-base AS app
+
+RUN rm -rf tests
+
 # Copy built frontend assets from frontend-builder stage
 COPY --from=frontend-builder /app/public /var/www/html/public
 
@@ -81,7 +94,6 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction
 COPY docker/nginx-main.conf /etc/nginx/nginx.conf
 COPY docker/nginx.conf /etc/nginx/sites-available/default
 COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
-COPY docker/php.ini /usr/local/etc/php/conf.d/custom.ini
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY docker/cron-runner.sh /usr/local/bin/cron-runner.sh
 
@@ -94,7 +106,7 @@ RUN sed -i -E 's/^(user|group) = www-data$/;\1 = www-data/' /usr/local/etc/php-f
 
 # Ensure storage directories exist with correct permissions, and give the
 # unprivileged web user its Nginx working directories.
-RUN mkdir -p var/cache var/log var/private/uploads var/private/embeddings public/uploads \
+RUN mkdir -p var/cache var/log var/private/uploads public/uploads \
     /var/lib/nginx /var/log/nginx \
     && chown -R www-data:www-data /var/www/html/var /var/www/html/public/uploads \
     /var/lib/nginx /var/log/nginx
@@ -112,7 +124,6 @@ LABEL org.opencontainers.image.revision="${BUILD_SHA}"
 # Expose the unprivileged HTTP port (nginx runs as www-data)
 EXPOSE 8080
 
-# Configure health check for Coolify
 # Liveness probe (US-061): the process answers. Load balancers must use
 # /health/ready instead, which also checks the database, storage and secrets.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

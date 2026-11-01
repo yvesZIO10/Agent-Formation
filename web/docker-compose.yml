@@ -1,24 +1,19 @@
-# Base configuration, production-ready: application + MySQL, no development
-# tooling, no secret in this file (everything sensitive comes from .env).
+# Application + MySQL 8.4, no secret in this file (everything sensitive comes
+# from .env, created by scripts/first-start.sh).
 #
-#   Recette / développement : docker compose up -d --build
-#     (docker-compose.override.yml is loaded automatically and adds phpMyAdmin)
-#   Production              : docker compose -f docker-compose.yml up -d --build
-#     (the override is ignored)
-#
-# Required in .env: DB_PASSWORD, MYSQL_ROOT_PASSWORD, JWT_TOKEN,
-# AUDIT_LOG_HMAC_KEYS, BYOK_KEK_KEYRING (see scripts/generate-env-secrets.php)
-# and the ADMIN_* variables for the first administrator.
+#   Start   : scripts/first-start.sh, then docker compose up -d --build
+#   Tests   : docker compose run --rm test
+#             (the "test" profile is enabled by the run command itself)
 
 services:
   app:
     build:
       context: .
-      dockerfile: Dockerfile
+      target: app
       args:
         # Commit being deployed: BUILD_SHA="$(git rev-parse HEAD)" docker compose ... up -d --build
         BUILD_SHA: "${BUILD_SHA:-unknown}"
-    container_name: avatawork_app
+    container_name: agent_formation_app
     restart: unless-stopped
     ports:
       # Bound to the loopback interface by default: put a TLS reverse proxy in
@@ -33,36 +28,36 @@ services:
       DB_DRIVER: "mysql"
       DB_HOST: "db"
       DB_PORT: "3306"
-      DB_NAME: "${DB_NAME:-avatawork}"
-      DB_USER: "${DB_USER:-avatawork}"
+      DB_NAME: "${DB_NAME:-agent_formation}"
+      DB_USER: "${DB_USER:-agent_formation}"
       DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD must be set in .env}"
-      JWT_TOKEN: "${JWT_TOKEN:?JWT_TOKEN must be set in .env (php scripts/generate-env-secrets.php)}"
-      COMPOSER_HOME: "/var/www/html/var"
+      JWT_TOKEN: "${JWT_TOKEN:?JWT_TOKEN must be set in .env (scripts/first-start.sh)}"
       RUN_MIGRATIONS: "true"
       # .env is read whole (env_file): the database administrator password
       # belongs to the db container only, never to the application.
       MYSQL_ROOT_PASSWORD: ""
     volumes:
-      - avatawork_var:/var/www/html/var
-      - avatawork_uploads:/var/www/html/public/uploads
+      - app_var:/var/www/html/var
+      - app_uploads:/var/www/html/public/uploads
     depends_on:
       db:
         condition: service_healthy
 
   db:
     image: mysql:8.4.10@sha256:ef9038553b7ea407704f16770e407ffd32f5566f125d0d94f63ff736af1d43f8
-    container_name: avatawork_db
+    container_name: agent_formation_db
     restart: unless-stopped
     command: --log_bin_trust_function_creators=1
     # No "ports" entry on purpose: MySQL is reachable from the compose network
     # only and must never be published on the host.
     environment:
-      MYSQL_DATABASE: "${DB_NAME:-avatawork}"
-      MYSQL_USER: "${DB_USER:-avatawork}"
+      MYSQL_DATABASE: "${DB_NAME:-agent_formation}"
+      MYSQL_USER: "${DB_USER:-agent_formation}"
       MYSQL_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD must be set in .env}"
       MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}"
     volumes:
       - mysql_data:/var/lib/mysql
+      - ./docker/mysql-init.sh:/docker-entrypoint-initdb.d/10-test-database.sh:ro
     healthcheck:
       # TCP check: the socket-only temporary server used during the first
       # initialisation must not be reported as healthy.
@@ -72,7 +67,24 @@ services:
       retries: 5
       start_period: 30s
 
+  test:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    environment:
+      DB_DRIVER: "mysql"
+      DB_HOST: "db"
+      DB_PORT: "3306"
+      DB_CHARSET: "utf8mb4"
+      DB_NAME: "${DB_NAME:-agent_formation}_test"
+      DB_USER: "${DB_USER:-agent_formation}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD must be set in .env}"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
-  avatawork_var:
-  avatawork_uploads:
+  app_var:
+  app_uploads:
   mysql_data:

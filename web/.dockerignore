@@ -11,10 +11,8 @@ vendor
 var/*
 !var/.htaccess
 dist
-empreinte_output
 public/uploads/*
 .DS_Store
 *.log
-tests
 coverage
 .phpunit.cache
