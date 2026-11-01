@@ -1,0 +1,110 @@
+{#
+	Pick an already-generated image as a reference, by id: nothing is
+	downloaded and re-uploaded, and the workspace access check stays on the
+	server. V5's modal, its library tiles, its skeletons.
+
+	Shared by the Image and Video studios. Each supplies its own
+	`confirmReferenceLibrary()`, because what the selection becomes differs.
+
+	Expects Alpine scope:
+	  - libraryPicker : { label, multiple, remaining, items, selected, loading, loaded }
+	  - fetchReferenceLibrary(more)
+	  - isReferenceLibrarySelected(resource)
+	  - toggleReferenceLibraryItem(resource)
+	  - confirmReferenceLibrary()
+#}
+<modal-element name="{{ picker_name|default('reference-library') }}">
+	<form class="flex flex-col gap-8 modal" @submit.prevent="confirmReferenceLibrary()">
+		<div class="flex gap-4 justify-between items-start">
+			<div class="min-w-0">
+				{# The Video studio picks a video too, for an edit or an upscale (27/10). #}
+				{% if picker_heading is defined %}
+					<h2 class="text-xl">{{ picker_heading }}</h2>
+				{% else %}
+					<h2 class="text-xl" x-text="libraryPicker.kind === 'videos' ? '{{ p__('heading', 'Your generated videos')|e('js') }}' : '{{ p__('heading', 'Your generated images')|e('js') }}'"></h2>
+				{% endif %}
+
+				<p class="mt-1 text-sm text-content-dimmed">
+					<span x-text="libraryPicker.label"></span>
+					<template x-if="libraryPicker.multiple">
+						<span x-text="` — ${libraryPicker.remaining} maximum`"></span>
+					</template>
+				</p>
+			</div>
+
+			{% include "/snippets/modal-close.twig" %}
+		</div>
+
+		{# Le chat choisit aussi des vidéos et des sons (library-attachments.js) ; les Studios, des images seulement. #}
+		{% if picker_kinds|default(false) %}
+			<div class="flex flex-wrap gap-1 -mt-4" role="tablist">
+				{% for kind in picker_kinds %}
+					<button type="button" role="tab" class="button button-sm" :class="libraryPicker.kind === '{{ kind.key }}' ? '' : 'button-dimmed'" :aria-selected="libraryPicker.kind === '{{ kind.key }}'" @click="switchLibraryKind('{{ kind.key }}')">
+						<i class="ti {{ kind.icon }}"></i>
+						{{ kind.label }}
+					</button>
+				{% endfor %}
+			</div>
+		{% endif %}
+
+		<div class="scroll-area">
+			<div class="grid grid-cols-3 gap-1" role="listbox" :aria-multiselectable="libraryPicker.multiple" :aria-label="libraryPicker.label">
+				<template x-for="resource in libraryPicker.items" :key="resource.id">
+					<button type="button" class="overflow-hidden relative rounded-lg aspect-square bg-line-dimmed group" role="option" :aria-selected="isReferenceLibrarySelected(resource)" @click="toggleReferenceLibraryItem(resource)">
+						<template x-if="!libraryPicker.kind || libraryPicker.kind === 'images'">
+							<img :src="resource.output_file?.url" :alt="resource.title || resource.params?.prompt || ''" loading="lazy" class="object-cover transition-all duration-1000 size-full group-hover:scale-105">
+						</template>
+						<template x-if="libraryPicker.kind === 'videos'">
+							<video :src="resource.output_file?.url" muted preload="metadata" playsinline class="object-cover size-full"></video>
+						</template>
+						<template x-if="libraryPicker.kind === 'compositions' || libraryPicker.kind === 'speeches'">
+							<span class="flex flex-col gap-1 justify-center items-center p-2 text-center size-full text-content-dimmed">
+								<i class="text-2xl ti ti-music"></i>
+								<span class="text-xs line-clamp-3" x-text="resource.title"></span>
+							</span>
+						</template>
+
+						<span class="absolute top-2 justify-center items-center rounded-full end-2 size-6" :class="isReferenceLibrarySelected(resource) ? 'flex bg-button text-button-content' : 'hidden group-hover:flex bg-main/80 text-content'">
+							<i class="ti ti-check"></i>
+						</span>
+					</button>
+				</template>
+
+				<template x-if="libraryPicker.loading && libraryPicker.items.length === 0">
+					<template x-for="i in 6" :key="`skeleton-${i}`">
+						<div class="rounded-lg aspect-square loading"></div>
+					</template>
+				</template>
+			</div>
+
+			<template x-if="libraryPicker.items.length === 0 && !libraryPicker.loading">
+				<p class="py-10 text-center text-content-dimmed">
+					{% if picker_empty is defined %}
+						{{ picker_empty }}
+					{% else %}
+						<span x-text="libraryPicker.kind === 'videos' ? '{{ __('No generated videos yet. Create a video and it will appear here.')|e('js') }}' : '{{ __('No generated images yet. Create an image and it will appear here.')|e('js') }}'"></span>
+					{% endif %}
+				</p>
+			</template>
+
+			<template x-if="!libraryPicker.loaded && libraryPicker.items.length > 0">
+				<div class="flex justify-center mt-4">
+					<button type="button" class="button button-sm button-dimmed" :processing="libraryPicker.loading" :disabled="libraryPicker.loading" @click="fetchReferenceLibrary(true)">
+						{% include "/snippets/spinner.twig" %}
+						{{ __('Load more') }}
+					</button>
+				</div>
+			</template>
+		</div>
+
+		<div>
+			<button type="submit" class="w-full button" :disabled="libraryPicker.selected.length === 0">
+				{% if picker_submit is defined %}
+					{{ picker_submit }}
+				{% else %}
+					<span x-text="libraryPicker.kind === 'videos' ? '{{ p__('button', 'Use this video')|e('js') }}' : '{{ p__('button', 'Use this image')|e('js') }}'"></span>
+				{% endif %}
+			</button>
+		</div>
+	</form>
+</modal-element>

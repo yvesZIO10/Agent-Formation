@@ -1,0 +1,102 @@
+/*
+ * Compact chat panel.
+ *
+ * Shared by the editor sidebar and the floating brainstorm panel: both render
+ * the same message card in roughly a third of the Chat page's width, so the
+ * footer stacks, the metadata wraps and the typography tightens.
+ *
+ * Lives outside editor.css because that file is imported by editor.js alone —
+ * a panel opened on the Imagine or Video page would have loaded none of it.
+ * index.css must not pull it in either; the shell-assets contract keeps heavy
+ * component CSS off the universal stylesheet.
+ */
+
+@layer components {
+  .avata-editor-chat .message,
+  .avata-chat-narrow .message {
+    gap: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .avata-editor-chat-scroll {
+    scrollbar-gutter: stable;
+  }
+
+  .avata-editor-chat-thread > div {
+    min-width: 0;
+  }
+
+  .avata-editor-chat .message > .sticky,
+  .avata-chat-narrow .message > .sticky {
+    top: 1rem;
+  }
+
+  .avata-editor-chat .message .content,
+  .avata-chat-narrow .message .content {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .avata-editor-chat .avata-message-footer,
+  .avata-chat-narrow .avata-message-footer {
+    flex-direction: column;
+    /* components perd contre l'utilitaire `items-center` du markup
+       (les utilities Tailwind gagnent sur les components à spécificité
+       égale) : sans !important le footer en colonne centre ses enfants
+       au lieu de les aligner à gauche comme sur la page Chat. */
+    align-items: flex-start !important;
+    gap: 0.35rem;
+  }
+
+  .avata-editor-chat .avata-message-meta,
+  .avata-chat-narrow .avata-message-meta {
+    max-width: 100%;
+    margin-inline-start: 0;
+  }
+
+  .avata-editor-chat .avata-message-meta span,
+  .avata-chat-narrow .avata-message-meta span {
+    min-width: 0;
+  }
+
+  .avata-editor-chat .content :where(p, li),
+  .avata-chat-narrow .content :where(p, li) {
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+
+  .avata-editor-chat .content :where(p, ul, ol, blockquote, pre),
+  .avata-chat-narrow .content :where(p, ul, ol, blockquote, pre) {
+    margin-block: 0.75rem;
+  }
+
+  .avata-editor-chat .content :where(p:first-child, ul:first-child, ol:first-child, blockquote:first-child, pre:first-child),
+  .avata-chat-narrow .content :where(p:first-child, ul:first-child, ol:first-child, blockquote:first-child, pre:first-child) {
+    margin-top: 0;
+  }
+
+  .avata-editor-chat .content :where(p:last-child, ul:last-child, ol:last-child, blockquote:last-child, pre:last-child),
+  .avata-chat-narrow .content :where(p:last-child, ul:last-child, ol:last-child, blockquote:last-child, pre:last-child) {
+    margin-bottom: 0;
+  }
+
+  .avata-editor-chat .content :where(ul, ol),
+  .avata-chat-narrow .content :where(ul, ol) {
+    padding-inline-start: 1.25rem;
+  }
+
+  .avata-editor-chat .content ul,
+  .avata-chat-narrow .content ul {
+    list-style: disc;
+  }
+
+  .avata-editor-chat .content ol,
+  .avata-chat-narrow .content ol {
+    list-style: decimal;
+  }
+
+  .avata-editor-chat .box,
+  .avata-chat-narrow .box {
+    min-width: min(18rem, 100%);
+  }
+}

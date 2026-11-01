@@ -1,0 +1,8 @@
+{% block subject %}{{ option.site.name|default('Avatawork', true) }} — {% if exhausted %}compte {{ provider }} vide{% else %}solde {{ provider }} bas{% endif %}{% endblock %}
+{% if exhausted %}
+<p>Le compte {{ provider }} de la plateforme n’a plus de crédit : les générations qui passent par lui échouent, et les travaux en cours s’arrêtent sur ces étapes.</p>
+{% else %}
+<p>Le solde du compte {{ provider }} de la plateforme passe sous le seuil d’alerte{% if balance %} : il reste {{ balance }}{% endif %}.</p>
+{% endif %}
+{% if detail %}<p>Réponse du fournisseur : {{ detail }}</p>{% endif %}
+<p>Rechargez le compte chez {{ provider }}, puis <a href="{{ url }}">ouvrez les soldes des fournisseurs</a> pour vérifier ou indiquer que c’est fait. Cet e-mail n’est envoyé qu’une fois par alerte.</p>

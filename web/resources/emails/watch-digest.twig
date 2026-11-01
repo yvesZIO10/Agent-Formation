@@ -1,0 +1,15 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{{ __('Watch digest — :name')|replace({':name': watch_name}) }}{% endblock %}
+
+{% block content %}
+<div>
+  <p>{{ (signal_count > 1 ? __('Here is the digest for <strong>:name</strong> (:count signals).') : __('Here is the digest for <strong>:name</strong> (:count signal).'))|replace({':name': watch_name|e, ':count': signal_count})|raw }}</p>
+  <div style="white-space:pre-line;">{{ summary }}</div>
+  <p><a class="button" href="{{ watch_url }}">{{ __('Open the watch and its evidence') }}</a></p>
+  <p style="font-size:13px;color:#8A8D90;margin-top:24px;">{{ __('Urgent alerts already sent are left out of this digest. Local time: :timezone.')|replace({':timezone': timezone}) }}</p>
+{% if stop_url|default(null) %}
+<p style="font-size:13px;color:#8A8D90;margin-top:24px;">{{ __('You receive this alert because its creator added you.') }} <a href="{{ stop_url }}">{{ __('Stop receiving these alerts') }}</a></p>
+{% endif %}
+</div>
+{% endblock %}

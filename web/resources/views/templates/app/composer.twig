@@ -1,0 +1,200 @@
+{% extends "/layouts/main.twig" %}
+{# Private mode does not cover this screen yet (k04): no switch, nothing temporary. #}
+{% set private_mode_excluded = true %}
+{% set mobile_head_button = { link: 'app/composer' } %}
+
+{% set plan_config = workspace.subscription ? workspace.subscription.plan.config : null %}
+{% set plan_models = plan_config ? plan_config.models : null %}
+{% set composition_model_grant_keys = [] %}
+{% for service in config.model.registry.directory %}
+	{% for model in service.models %}
+		{% if model.type == 'composition' and plan_models is not null and plan_models[model.key] is defined %}
+			{% set composition_model_grant_keys = composition_model_grant_keys|merge([model.key]) %}
+		{% endif %}
+	{% endfor %}
+{% endfor %}
+{% set legacy_composer_model_grant = plan_config
+  and plan_models is not null
+  and composition_model_grant_keys|length == 0
+  and plan_config.composer.is_enabled %}
+
+{% set adapters = [] %}
+{% for service in config.model.registry.directory %}
+	{% set models = [] %}
+
+	{% for model in service.models %}
+		{% if model.type == 'composition' %}
+			{% set models = models|merge([{
+        key: model.key,
+        name: model.name,
+        short_name: model.name,
+        description: model.description,
+        icon: model.icon,
+        provider: model.provider,
+        config: model.config,
+        estimation: model.multiplier|default(0),
+        is_available: model.enabled|default(false),
+        is_enabled: plan_config is null or plan_models is null or (plan_models[model.key] ?? false) or legacy_composer_model_grant,
+      }]) %}
+		{% endif %}
+	{% endfor %}
+
+	{% if models|length > 0 %}
+		{% set adapters = adapters|merge([{
+      is_available: option[service.key]|default(null) is not empty,
+      models: models,
+    }]) %}
+	{% endif %}
+{% endfor %}
+
+{% set active_menu = '/app/composer' %}
+{% set new_button = { label: p__('button', 'New track'), link: 'app/composer' } %}
+{% set studio_atelier = true %}
+{% set head = {
+	tabs: '/snippets/tool-tabs.twig',
+	delete_modal: 'delete-modal',
+	own_delete_modal: false,
+	buttons: '/snippets/head/studio.twig',
+	studio: 'music',
+	actions: '/snippets/head/composer.twig',
+} %}
+{% set recents = {
+	label: p__('nav', 'Music'),
+	item_url: 'app/composer',
+	library_url: 'app/library/compositions',
+	api_type: 'compositions',
+	select: true,
+} %}
+{% set xdata %}composer(
+`{{ option.features.composer.default_model ?? 'cassetteai/music-generator'}}`,
+{{ adapters|json_encode|raw }},
+{{ (composition ?? null )|json_encode()|raw }}
+){% endset %}
+{% block title p__('title', 'Music')|title %}
+
+{% block head %}
+	{% include "/snippets/head.twig" with {ref: 'preview'} %}
+{% endblock %}
+
+{% block sidebar %}
+	{% include "/snippets/details.twig" with {
+		ref: 'preview',
+		insights: '/snippets/details/composer.twig',
+	} %}
+
+	{% include "/snippets/studio-settings-pane.twig" with {} %}
+{% endblock %}
+
+{% block template %}
+	{# The Créations tab takes over the content column, as in Image and Vidéo. #}
+	{% include "/snippets/tool-tab-panes.twig" with {item_url: 'app/composer'} %}
+
+	<div class="flex flex-col gap-4 grow" x-show="!activeTab">
+		<div :class="preview || isProcessing ? '' : 'flex justify-center my-auto'">
+			<template x-if="!preview && !isProcessing">
+				<div class="my-10 text-center md:my-0">
+					<div class="mx-auto w-16 h-16 bg-linear-to-br from-[#FFB36B] to-[#FF6B6B] tool-icon">
+						<div class="bg-linear-to-br from-[#FFB36B] to-[#FF6B6B]"></div>
+
+						{% include "snippets/icons/composer.twig" %}
+					</div>
+
+					<h1 class="mt-6">{{ p__('heading', 'Music') }}</h1>
+					<p class="mt-1 text-lg font-light text-content-dimmed">
+						{{ __('Describe a track, a genre or a mood, and the model composes it.') }}</p>
+
+					<template x-if="!adapter">
+						<a href="app/models" class="mt-6 button button-outline button-sm">{{ __('Configure models') }}</a>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="isProcessing">
+				<div class="flex flex-col gap-4 pt-20">
+					<canvas is="x-orb" data-state="composing" data-size="64"></canvas>
+
+					<div class="flex flex-col gap-1">
+						<h1>{{ p__('heading', 'Composing...') }}</h1>
+						<p class="text-lg font-light text-content-dimmed">
+							{{ __('Generation can take several minutes. Please wait.') }}</p>
+					</div>
+				</div>
+			</template>
+
+			<template x-if="preview && !isProcessing">
+				<div class="flex flex-col gap-4">
+					{# The cover between ‹ ›, or the arrows alone over an empty band. #}
+					<div class="relative group/creation" :class="preview.cover_image ? null : 'h-12'">
+						<template x-if="preview.cover_image">
+							<div class="overflow-hidden mx-auto w-full max-w-xs rounded-3xl border-2 border-line-dimmed">
+								<img :src="preview.cover_image.url" :alt="preview.title || ''" class="object-cover w-full aspect-square">
+							</div>
+						</template>
+
+						{% include "/snippets/creation-step-arrows.twig" %}
+					</div>
+
+					{% include "snippets/audio.twig" with {src: 'preview.output_file.url', download: true} %}
+
+					<template x-if="preview.lyrics">
+						<div class="flex flex-col gap-4 box" data-density="comfortable">
+							<div class="message">
+								<x-markdown x-effect="$el.setContent(preview.lyrics)"></x-markdown>
+							</div>
+
+							<div class="flex">
+								<x-copy :data-copy="preview.lyrics" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content">
+									<i class="text-xl ti ti-copy"></i>
+									<span class="hidden md:inline">{{ p__('button', 'Copy') }}</span>
+								</x-copy>
+							</div>
+						</div>
+					</template>
+
+					<div class="flex flex-col gap-4 px-4">
+						<template x-if="preview.params?.prompt">
+							<x-copy class="text-sm text-content-dimmed hover:text-content" data-msg="{{ __('Prompt copied to clipboard') }}" x-text="preview.params.prompt" :data-copy="preview.params.prompt"></x-copy>
+						</template>
+
+						<hr class="h-px border-none bg-line-dimmed">
+
+						{% include "/snippets/generation-actions.twig" with {
+							align: 'start',
+							new_tooltip: __('Compose a new track'),
+							remix_tooltip: __('Reuse this prompt, model and settings')
+						} %}
+					</div>
+				</div>
+			</template>
+		</div>
+	</div>
+
+	{% include "/snippets/studio-models-modal.twig" %}
+	{% include "/snippets/studio-options-modal.twig" %}
+	{% include "/snippets/audience.twig" with {ref: 'preview', with_chip: false} %}
+
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Delete track'),
+		resource: 'preview',
+		action: 'remove(preview)',
+		processing: 'isDeleting',
+		message: __('Are you sure you want to delete this composition?'),
+		details: __('All related content and files will be permanently deleted. This can’t be undone once confirmed.')
+	} %}
+{% endblock %}
+
+{% block footer %}
+	<div class="sticky bottom-0 z-40 mt-auto">
+		<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
+
+		<div class="bg-main">
+			{% include "/snippets/media-composer.twig" with {
+				plan: 'composer',
+				submit: 'submit()',
+				placeholder: 'promptPlaceholder()',
+			} %}
+
+			{% include "/sections/footer.twig" %}
+		</div>
+	</div>
+{% endblock %}

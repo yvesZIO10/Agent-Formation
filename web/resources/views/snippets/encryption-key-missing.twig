@@ -1,0 +1,22 @@
+{#
+	Shown on the admin connector pages when APP_ENCRYPTION_KEY is missing or
+	invalid. Connectors never store a credential unencrypted, so without the
+	key no member can connect.
+#}
+<div class="flex gap-4 items-start box">
+	<x-avatar class="text-alert bg-alert/10" icon="alert-triangle-filled"></x-avatar>
+
+	<div class="flex flex-col gap-2 min-w-0">
+		<h3>{{ p__('heading', 'Encryption key missing') }}</h3>
+
+		<p class="text-sm text-content-dimmed">
+			{{ __('Connectors keep sign-ins and request headers encrypted, and no one can connect until the application has an encryption key. Run this command in the application folder to create one:') }}
+		</p>
+
+		<code class="overflow-x-auto p-2 text-sm rounded-lg bg-intermediate text-intermediate-content">php bin/console app:generate-key</code>
+
+		<p class="text-sm text-content-dimmed">
+			{{ __('Keep a copy of the key with your database backups. Without it, every connector has to be connected again.') }}
+		</p>
+	</div>
+</div>

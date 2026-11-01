@@ -1,0 +1,184 @@
+{#
+  The timeline of the edit editor (t24): its toolbar (cut, duplicate, remove; play; snap and
+  zoom), then the ruler and the tracks -- text, shots, subtitles, logo, sounds. Shots are drawn
+  to scale with their frames, reordered by dragging, trimmed by their edges; titles, logos and
+  sounds move and stretch the same way, and stick to the shots' boundaries and the playhead.
+#}
+{% set tool = 'flex justify-center items-center rounded-lg size-8 text-content-dimmed transition-colors hover:bg-intermediate hover:text-content disabled:opacity-40 disabled:pointer-events-none' %}
+
+{# La barre d'outils. #}
+<div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-center px-2 h-12 border-t border-line-dimmed bg-main shrink-0">
+	<div class="flex gap-0.5 items-center">
+		<button type="button" class="{{ tool }}" @click="split()" :disabled="!timeline.clips.length" aria-label="{{ __('Cut at the playhead') }}" x-tooltip.raw="{{ __('Cut at the playhead') }} · Ctrl B"><i class="text-xl ti ti-cut"></i></button>
+		<button type="button" class="{{ tool }} max-sm:hidden" @click="duplicateSelected()" :disabled="!sel" aria-label="{{ __('Duplicate') }}" x-tooltip.raw="{{ __('Duplicate') }} · Ctrl D"><i class="text-xl ti ti-copy"></i></button>
+		<button type="button" class="{{ tool }} max-sm:hidden" @click="removeSelected()" :disabled="!sel" aria-label="{{ __('Remove') }}" x-tooltip.raw="{{ __('Remove') }} · Suppr"><i class="text-xl ti ti-trash"></i></button>
+	</div>
+
+	<div class="flex gap-2 items-center">
+		<button type="button" class="{{ tool }}" @click="jump(-1)" aria-label="{{ __('Previous shot') }}" x-tooltip.raw="{{ __('Previous shot') }} · ↑"><i class="text-lg ti ti-player-skip-back-filled"></i></button>
+		<button type="button" class="flex justify-center items-center rounded-full size-10 bg-button text-button-content transition-opacity hover:opacity-90" @click="togglePlay()" :aria-label="playing ? '{{ __('Pause')|e('js') }}' : '{{ __('Play')|e('js') }}'" x-tooltip.raw="{{ __('Play or pause') }} · {{ __('Space') }}">
+			<i class="text-xl ti" :class="playing ? 'ti-player-pause-filled' : 'ti-player-play-filled'"></i>
+		</button>
+		<button type="button" class="{{ tool }}" @click="jump(1)" aria-label="{{ __('Next shot') }}" x-tooltip.raw="{{ __('Next shot') }} · ↓"><i class="text-lg ti ti-player-skip-forward-filled"></i></button>
+		<span class="text-sm tabular-nums whitespace-nowrap"><span class="font-semibold" x-text="timecode(time)"></span><span class="text-content-dimmed"> / <span x-text="timecode(length())"></span></span></span>
+	</div>
+
+	<div class="flex gap-1 justify-end items-center">
+		<button type="button" class="{{ tool }}" :class="snapping && '!text-content bg-intermediate'" @click="snapping = !snapping" :aria-pressed="snapping" aria-label="{{ __('Snap') }}" x-tooltip.raw="{{ __('Snap to shots and playhead') }}"><i class="text-xl ti ti-magnet"></i></button>
+		<div class="hidden gap-1 items-center w-36 @container sm:flex">
+			<button type="button" class="{{ tool }}" @click="zoom = Math.max(1, zoom / 1.5)" :disabled="zoom <= 1" aria-label="{{ __('Zoom out') }}"><i class="text-lg ti ti-zoom-out"></i></button>
+			<span class="range-control grow" :style="{ '--range-progress': ((zoom - 1) / 15 * 100) + '%' }" style="--range-thumb-size: 0.875rem; --range-track-height: 0.3125rem; height: 1.5rem; min-width: 0">
+				<span class="range-control-track"></span><span class="range-control-fill"></span><span class="range-control-thumb"></span>
+				<input type="range" class="range-input" min="1" max="16" step="0.25" x-model.number="zoom" aria-label="{{ __('Zoom') }}">
+			</span>
+			<button type="button" class="{{ tool }}" @click="zoom = Math.min(16, zoom * 1.5)" aria-label="{{ __('Zoom in') }}"><i class="text-lg ti ti-zoom-in"></i></button>
+		</div>
+		<button type="button" class="{{ tool }}" @click="zoom = 1" :disabled="zoom === 1 || tracksHidden" aria-label="{{ __('Fit the whole film') }}" x-tooltip.raw="{{ __('Fit the whole film') }}"><i class="text-xl ti ti-arrow-autofit-width"></i></button>
+		{# Fold the tracks away so the film gets the room back (Yves, 02/10). #}
+		<button type="button" class="{{ tool }}" @click="toggleTracks()" :aria-expanded="tracksHidden ? 'false' : 'true'"
+			:aria-label="tracksHidden ? '{{ __('Show the timeline')|e('js') }}' : '{{ __('Hide the timeline')|e('js') }}'"
+			x-tooltip="tracksHidden ? '{{ __('Show the timeline')|e('js') }}' : '{{ __('Hide the timeline')|e('js') }}'">
+			<i class="text-xl ti" :class="tracksHidden ? 'ti-layout-bottombar-expand' : 'ti-layout-bottombar-collapse'"></i>
+		</button>
+	</div>
+</div>
+
+{# Les pistes. #}
+{# Shrinks and scrolls when the window is low, so the film above keeps its room (04/10: at 800 × 500 the preview had none). #}
+<div class="flex min-h-16 overflow-y-auto bg-main scrollbar-hairline" x-show="!tracksHidden">
+	{# Les têtes de piste. #}
+	<div class="flex flex-col gap-1 items-center pt-7 pb-2 w-9 border-e border-line-dimmed shrink-0 text-content-dimmed" aria-hidden="true">
+		<div class="flex justify-center items-center h-7"><i class="ti ti-typography"></i></div>
+		<div class="flex justify-center items-center h-16"><i class="ti ti-movie"></i></div>
+		<template x-if="timeline.subtitles.cues.length"><div class="flex justify-center items-center h-5"><i class="text-sm ti ti-badge-cc"></i></div></template>
+		<template x-if="timeline.overlays.length"><div class="flex justify-center items-center h-7"><i class="ti ti-photo-star"></i></div></template>
+		<template x-for="(track, j) in timeline.audio" :key="'h' + j">
+			<div class="flex justify-center items-center h-9"><i class="ti" :class="{ voice: 'ti-microphone', music: 'ti-music', sfx: 'ti-wave-sine' }[roleOf(track)]"></i></div>
+		</template>
+		<div class="flex justify-center items-center h-7" x-show="timeline.audio.length < 20"><i class="ti ti-music"></i></div>
+	</div>
+
+	{# A take dragged from the panel lands where it is dropped (02/10): the line shows where. #}
+	<div class="overflow-x-auto overflow-y-hidden pb-1 grow tl-scroll" x-ref="tracks" x-init="observeTracks($el)"
+		@dragover="dragOver($event)" @dragleave.self="dropAt = null" @drop.prevent="dropTake($event)">
+		<div class="relative flex flex-col gap-1 min-w-full ps-2 pe-10" :style="'width:' + (px(extent()) + 48) + 'px'">
+			{# La règle : cliquer ou glisser déplace la tête de lecture. #}
+			<div class="relative h-6 cursor-pointer select-none text-[10px] text-content-dimmed" @pointerdown="scrub($event)" role="slider" tabindex="0" aria-valuemin="0" :aria-valuenow="Math.round(time)" :aria-valuemax="Math.round(length())" :aria-valuetext="timecode(time)" aria-label="{{ __('Playhead') }}">
+				<template x-for="t in ticks()" :key="t">
+					<span class="absolute top-1 h-5 border-s border-line ps-1 tabular-nums whitespace-nowrap" :style="'left:' + px(t) + 'px'" x-text="tick(t)"></span>
+				</template>
+			</div>
+
+			<div class="relative flex flex-col gap-1" x-ref="lanes">
+				{# Texte : les titres. #}
+				<div class="relative h-7">
+					<template x-for="(title, index) in timeline.titles" :key="'t' + index">
+						<div class="tl-item" :class="isSel('title', index) && 'is-selected'" :style="'left:' + px(title.start) + 'px;width:' + Math.max(12, px(title.end - title.start)) + 'px'"
+							@pointerdown="dragItem($event, 'title', index, 'move')" @dblclick="select('title', index, { open: 'title' })" role="button" tabindex="0" :data-item="'title:' + index" @keydown.enter.prevent="activate('title', index)" :aria-label="'{{ __('Title')|e('js') }} ' + (index + 1)">
+							<span class="absolute inset-y-0 start-0 tl-handle" @pointerdown.stop="dragItem($event, 'title', index, 'start')"></span>
+							<i class="ti ti-typography text-xs shrink-0"></i><span class="truncate" x-text="title.text || '{{ __('Title')|e('js') }}'"></span>
+							<span class="absolute inset-y-0 end-0 tl-handle" @pointerdown.stop="dragItem($event, 'title', index, 'end')"></span>
+						</div>
+					</template>
+					<template x-if="!timeline.titles.length">
+						<button type="button" class="flex absolute inset-y-0 gap-1.5 items-center px-2 w-full max-w-md text-xs rounded-md border border-dashed border-line-dimmed text-content-dimmed hover:text-content hover:border-line start-0" @click="addTitle('title')">
+							<i class="ti ti-plus"></i>{{ __('Add a title') }}
+						</button>
+					</template>
+				</div>
+
+				{# Les plans : à l'échelle, avec leurs images ; glisser pour réordonner, tirer un bord pour rogner. #}
+				<div class="relative h-16 tl-shots">
+					<ul class="flex relative h-full" x-ref="shots" x-sort.ghost="reorder($item, $position, $refs.shots)" x-sort:config="{ delay: 250, delayOnTouchOnly: true }" aria-label="{{ __('Shots') }}">
+						<template x-for="(clip, index) in timeline.clips" :key="keyOf(clip)">
+							<li class="relative h-full shrink-0 tl-clip-wrap pe-0.5" :class="isSel('clip', index) && 'is-selected'" x-sort:item="keyOf(clip)" :data-key="keyOf(clip)" :style="'width:' + Math.max(8, px(spans()[index].span - spans()[index].join)) + 'px'">
+								<button type="button" :data-shot="index" :data-item="'clip:' + index" @keydown.enter.prevent="activate('clip', index)" class="tl-clip" :class="{ 'is-selected': isSel('clip', index), 'is-unknown': !spans()[index].known }"
+									@click="select('clip', index)" @dblclick="select('clip', index, { open: 'clip' })" :aria-label="'{{ __('Shot')|e('js') }} ' + (index + 1) + ' · ' + takeTitle(clip.take)" :aria-pressed="isSel('clip', index)">
+									<div class="tl-strip"><template x-for="(src, k) in strip(index)" :key="k"><img :src="src || ''" alt="" x-show="src"></template></div>
+									<span class="absolute top-1 start-1 px-1 rounded text-[10px] font-semibold tabular-nums bg-black/55 text-white" x-text="timecode(spans()[index].span)"></span>
+									<template x-if="clip.speed_end || Number(clip.speed || 1) !== 1">
+										<span class="absolute bottom-1 start-1 px-1 rounded text-[10px] font-semibold bg-black/55 text-white"><i class="ti ti-gauge"></i> <span x-text="clip.speed_end ? speedLabel(clip.speed) + '→' + speedLabel(clip.speed_end) + '×' : speedLabel(clip.speed) + '×'"></span></span>
+									</template>
+									<template x-if="clip.key || clip.effects.length || graded(clip.grade)">
+										<span class="flex absolute top-1 gap-0.5 end-1 px-1 rounded text-[10px] bg-black/55 text-white">
+											<i class="ti ti-color-filter" x-show="graded(clip.grade)"></i><i class="ti ti-wand" x-show="clip.effects.length"></i><i class="ti ti-background" x-show="clip.key"></i>
+										</span>
+									</template>
+									<template x-if="pendingFor(index)">
+										<span class="flex absolute inset-0 justify-center items-center bg-black/45 text-white"><i class="ti ti-loader-2 animate-spin"></i></span>
+									</template>
+								</button>
+								<span class="start-0 tl-handle" x-sort:ignore @pointerdown.prevent.stop="trim($event, index, 'in')" aria-hidden="true"></span>
+								<span class="end-0 tl-handle" x-sort:ignore @pointerdown.prevent.stop="trim($event, index, 'out')" aria-hidden="true"></span>
+							</li>
+						</template>
+					</ul>
+					{# Les raccords : la transition entre deux plans se pose ici, comme dans CapCut. #}
+					<template x-for="(clip, index) in timeline.clips" :key="'j' + keyOf(clip)">
+						<button type="button" class="tl-join" x-show="index > 0" :class="clip.transition && 'has-transition'" :style="'left:' + px(spans()[index].start + spans()[index].join) + 'px'"
+							@click="select('clip', index, { seek: false, open: 'clip:transition' })" :aria-label="'{{ __('Transition before shot')|e('js') }} ' + (index + 1)"
+							x-tooltip="clip.transition ? (choices.transitions().find(t => t.value === clip.transition.type)?.label + (joinFits(index) ? '' : ' · {{ __('too long for these shots: a cut in the film')|e('js') }}')) : '{{ __('Add a transition')|e('js') }}'">
+							<i class="ti" :class="clip.transition ? (joinFits(index) ? 'ti-transition-right' : 'ti-alert-triangle') : 'ti-plus'"></i>
+						</button>
+					</template>
+				</div>
+
+				{# Les sous-titres : une barre par ligne. #}
+				<template x-if="timeline.subtitles.cues.length">
+					<div class="relative h-5">
+						<template x-for="(cue, index) in timeline.subtitles.cues" :key="'c' + index">
+							<div class="!px-1 !text-[10px] tl-item" :class="isSel('cue', index) && 'is-selected'" :style="'left:' + px(cue.start) + 'px;width:' + Math.max(4, px(cue.end - cue.start)) + 'px'"
+								@pointerdown="dragItem($event, 'cue', index, 'move')" @dblclick="select('cue', index, { open: 'cue' })" :title="cue.text"
+								role="button" tabindex="0" :data-item="'cue:' + index" @keydown.enter.prevent="activate('cue', index)" :aria-label="'{{ __('Subtitle line')|e('js') }} ' + (index + 1) + ' · ' + cue.text">
+								<span class="truncate" x-text="cue.text"></span>
+							</div>
+						</template>
+					</div>
+				</template>
+
+				{# Logo et incrustations. #}
+				<template x-if="timeline.overlays.length">
+					<div class="relative h-7">
+						<template x-for="(overlay, index) in timeline.overlays" :key="'o' + index">
+							<div class="tl-item" :class="isSel('overlay', index) && 'is-selected'" :style="'left:' + px(overlay.start) + 'px;width:' + Math.max(12, px(overlay.end - overlay.start)) + 'px'"
+								@pointerdown="dragItem($event, 'overlay', index, 'move')" @dblclick="select('overlay', index, { open: 'overlay' })"
+								role="button" tabindex="0" :data-item="'overlay:' + index" @keydown.enter.prevent="activate('overlay', index)" :aria-label="'{{ __('Logo')|e('js') }} ' + (index + 1) + ' · ' + takeTitle(overlay.take)">
+								<span class="absolute inset-y-0 start-0 tl-handle" @pointerdown.stop="dragItem($event, 'overlay', index, 'start')"></span>
+								<img :src="takeUrl(overlay.take)" alt="" class="object-contain rounded-sm size-4 shrink-0"><span class="truncate" x-text="takeTitle(overlay.take)"></span>
+								<span class="absolute inset-y-0 end-0 tl-handle" @pointerdown.stop="dragItem($event, 'overlay', index, 'end')"></span>
+							</div>
+						</template>
+					</div>
+				</template>
+
+				{# Les sons : leur forme d'onde ; glisser pour les déplacer, tirer un bord pour les couper. #}
+				<template x-for="(track, j) in timeline.audio" :key="'a' + j">
+					<div class="relative h-9">
+						<div class="tl-item !items-stretch !p-0" :class="isSel('track', j) && 'is-selected'" :style="'left:' + px(track.start) + 'px;width:' + Math.max(12, px(trackSpan(track))) + 'px'"
+							@pointerdown="dragItem($event, 'track', j, 'move')" @dblclick="select('track', j, { open: 'track' })"
+								role="button" tabindex="0" :data-item="'track:' + j" @keydown.enter.prevent="activate('track', j)" :aria-label="'{{ __('Sound track')|e('js') }} ' + (j + 1) + ' · ' + takeTitle(track.take)">
+							<div class="tl-wave"><template x-for="(peak, k) in waveform(track)" :key="k"><span :style="'height:' + Math.round(peak * 100) + '%'"></span></template></div>
+							<span class="flex relative z-[1] gap-1 items-center self-start px-1.5 pt-0.5 max-w-full text-[10px] truncate">
+								<i class="ti" :class="{ voice: 'ti-microphone', music: 'ti-music', sfx: 'ti-wave-sine' }[roleOf(track)]"></i><span class="truncate" x-text="takeTitle(track.take)"></span>
+							</span>
+							<span class="absolute inset-y-0 start-0 tl-handle" @pointerdown.stop="dragItem($event, 'track', j, 'start')"></span>
+							<span class="absolute inset-y-0 end-0 tl-handle" @pointerdown.stop="dragItem($event, 'track', j, 'end')"></span>
+						</div>
+					</div>
+				</template>
+				<div class="relative h-7" x-show="timeline.audio.length < 20">
+					<button type="button" class="flex absolute inset-y-0 gap-1.5 items-center px-2 w-full max-w-md text-xs rounded-md border border-dashed border-line-dimmed text-content-dimmed hover:text-content hover:border-line start-0" @click="openSection('audio')">
+						<i class="ti ti-plus"></i>{{ __('Add a sound') }}
+					</button>
+				</div>
+
+				<div class="absolute bottom-0 z-[5] w-0.5 rounded-full pointer-events-none bg-content" x-show="dropAt !== null" x-cloak :style="'left:' + px(dropAt ?? 0) + 'px;top:-1.75rem'"></div>
+
+				{# La tête de lecture. #}
+				<div class="tl-playhead" :style="'left:' + px(time) + 'px;top:-1.75rem'">
+					<button type="button" @pointerdown.stop="scrub($event)" aria-label="{{ __('Playhead') }}"></button>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>

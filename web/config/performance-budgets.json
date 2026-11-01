@@ -1,0 +1,24 @@
+{
+  "budgets": {
+    "universalJsGzipBytes": 122880,
+    "universalCssGzipBytes": 56320,
+    "initialFontsAndIconsGzipBytes": 153600,
+    "individualChunkGzipBytes": 204800,
+    "visualStudioInitialGzipBytes": 256000
+  },
+  "entries": {
+    "universalJs": [
+      "resources/assets/js/base/index.js",
+      "resources/assets/js/app/index.js"
+    ],
+    "universalCss": [
+      "resources/assets/css/index.css"
+    ],
+    "initialIcons": [
+      "resources/assets/css/icons.css"
+    ],
+    "visualStudio": "resources/assets/js/visual-studio-shared.jsx"
+  },
+  "remoteFontReservationGzipBytes": 102400,
+  "chunkExceptions": []
+}

@@ -1,0 +1,55 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/settings' %}
+
+{% set xdata %}seeds({{ seeds|default([])|json_encode|raw }}){% endset %}
+{% block title p__('title', 'Starter content') %}
+
+{% block template %}
+	<div class="flex flex-col gap-2 items-start">
+		<a href="admin/settings" class="flex items-center text-xs font-semibold text-content-dimmed hover:text-content">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>{{ p__('heading', 'Starter content') }}</h1>
+	</div>
+
+	<div class="flex flex-col gap-8">
+		<section class="flex flex-col gap-6 box" data-density="comfortable">
+			<div class="flex flex-col gap-1">
+				<h2>{{ p__('heading', 'Seeds') }}</h2>
+				<p class="text-sm text-content-dimmed">
+					{{ __('Models, templates and categories that come with Avatawork. Importing is safe to repeat: templates and categories you already have are updated in place, never duplicated, and anything you have edited keeps its position and artwork. Models you already have are left as they are.') }}
+				</p>
+			</div>
+
+			<div class="flex flex-col gap-2">
+				<template x-for="set in sets" :key="set.key">
+					<div class="flex flex-col gap-4 md:flex-row md:items-center box">
+						<div class="grow">
+							<div class="label" x-text="set.label"></div>
+							<p class="text-sm text-content-dimmed" x-text="set.description"></p>
+
+							<p class="mt-2 text-xs text-content-dimmed" x-text="importStatus(set)"></p>
+						</div>
+
+						<div class="flex gap-2 items-center md:ms-auto">
+							<a :href="`admin/settings/seeds/${set.key}`" class="button button-outline button-sm">
+								<i class="ti ti-list-search"></i>
+								{{ p__('button', 'Browse') }}
+							</a>
+						</div>
+					</div>
+				</template>
+			</div>
+		</section>
+
+		<div class="flex justify-end">
+			<button type="button" class="button button-accent" :processing="importing !== null" :disabled="importing !== null" @click="importAll()">
+				{% include "/snippets/spinner.twig" %}
+				{{ p__('button', 'Import everything') }}
+			</button>
+		</div>
+	</div>
+
+{% endblock %}

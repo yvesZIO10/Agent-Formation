@@ -1,0 +1,28 @@
+<header class="flex items-center justify-between py-4">
+    <div>
+        <a href="app" aria-label="Avatawork">
+            <img
+                src="/assets/logo-on-dark.webp"
+                alt="Avatawork"
+                width="139"
+                height="32"
+                class="hidden w-auto h-8 group-data-[mode=dark]/html:block">
+
+            <img
+                src="/assets/logo-on-light.webp"
+                alt="Avatawork"
+                width="139"
+                height="32"
+                class="block w-auto h-8 group-data-[mode=dark]/html:hidden">
+        </a>
+    </div>
+
+    <div class="flex items-center gap-4">
+        <mode-switcher>
+            <button class="flex items-center justify-center w-10 h-10 text-2xl rounded-full bg-intermediate hover:bg-accent hover:text-accent-content">
+                <i class="ti ti-moon group-data-[mode=dark]/html:hidden"></i>
+                <i class="ti ti-sun hidden group-data-[mode=dark]/html:block"></i>
+            </button>
+        </mode-switcher>
+    </div>
+</header>

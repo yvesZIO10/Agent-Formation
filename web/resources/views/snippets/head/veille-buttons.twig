@@ -1,0 +1,16 @@
+{# Head bar button of an open watch: run it now. #}
+<template x-if="selectedWatch && selectedWatch.status !== 'archived'">
+	<button type="button"
+		class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content disabled:opacity-50"
+		aria-label="{{ p__('button', 'Run once now') }}"
+		x-tooltip.raw="{{ p__('button', 'Run once now') }}"
+		:disabled="running"
+		@click="runWatch()">
+		<template x-if="running">
+			{% include "/snippets/spinner.twig" with { size: '20px', class: 'block' } %}
+		</template>
+		<template x-if="!running">
+			<i class="text-xl ti ti-bolt"></i>
+		</template>
+	</button>
+</template>

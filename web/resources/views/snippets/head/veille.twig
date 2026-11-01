@@ -1,0 +1,51 @@
+{# The "…" entries of an open watch (head.twig with `library: false`). `menu`
+   is the watch; the actions are watchApp's, reached through the scope. #}
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); openSettings()">
+		<i class="ti ti-adjustments-horizontal"></i>
+		{{ p__('button', 'Edit settings') }}
+	</button>
+</li>
+
+<template x-if="menu.status !== 'archived'">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); setStatus(menu.status === 'paused' ? 'active' : 'paused')">
+			<i class="ti" :class="menu.status === 'paused' ? 'ti-power' : 'ti-player-pause'"></i>
+			<span x-text="menu.status === 'paused' ? '{{ __('Reactivate')|e('js') }}' : '{{ p__('button', 'Pause')|e('js') }}'"></span>
+		</button>
+	</li>
+</template>
+
+<template x-if="unseen > 0">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); markRead()">
+			<i class="ti ti-circle-check"></i>
+			{{ p__('button', 'Mark all as read') }}
+		</button>
+	</li>
+</template>
+
+<li>
+	<a class="menu-item" :href="`app/routines?watch_id=${menu.id}`" target="_blank" rel="noopener" @click="closeMenu()">
+		<i class="ti ti-arrow-up-right"></i>
+		{{ p__('button', 'Open in new tab') }}
+	</a>
+</li>
+
+<template x-if="menu.status === 'archived'">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); restoreWatch()">
+			<i class="ti ti-archive-off"></i>
+			{{ p__('button', 'Restore watch') }}
+		</button>
+	</li>
+</template>
+
+<template x-if="menu.status !== 'archived'">
+	<li>
+		<button type="button" class="menu-item text-failure" @click="closeMenu(); archiveWatch()">
+			<i class="ti ti-archive"></i>
+			{{ p__('button', 'Archive') }}
+		</button>
+	</li>
+</template>

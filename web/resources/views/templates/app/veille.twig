@@ -1,0 +1,1096 @@
+{% extends "/layouts/main.twig" %}
+{# Private mode does not cover this screen yet (k04): no switch, nothing temporary. #}
+{% set private_mode_excluded = true %}
+
+{% set active_menu = '/app/routines' %}
+{% set new_button = watch_enabled ? { label: p__('button', 'New watch'), link: 'app/routines?new' } : null %}
+{# Same reading column and margins as the Chat: the briefing is read, not
+   supervised, so it inherits the default container and max-w-4xl.
+
+   Built like a V5 tool page: the component sits on <body> (xdata) so the
+   head bar and the Details pane share it. A watch is not a library item, so
+   head.twig carries it with `library: false` and its own "…" entries. #}
+{% set head = {
+	library: false,
+	title: 'item.name',
+	actions: '/snippets/head/veille.twig',
+	buttons: '/snippets/head/veille-buttons.twig',
+} %}
+{% set xdata %}watchApp('{{ initial_folder_id|e('js') }}', '{{ initial_watch_id|e('js') }}', { watch: {{ watch_enabled ? 'true' : 'false' }}, agents: {{ agents_enabled ? 'true' : 'false' }}, proposal: '{{ initial_proposal_id|default('')|e('js') }}' }){% endset %}
+
+{% block title p__('title', 'Routines') %}
+
+{# The list is a V5 library page, without a head bar; an open watch is a
+   tool page, with one. x-if renders the bar as siblings of the template, so
+   it stays a direct child of the scrolling column (sticky). #}
+{% block head %}
+	<template x-if="selectedWatch">
+		{% include "/snippets/head.twig" with {ref: 'selectedWatch'} %}
+	</template>
+{% endblock %}
+
+{% block sidebar %}
+	{% include "/snippets/details.twig" with {ref: 'selectedWatch', insights: '/snippets/details/veille.twig'} %}
+{% endblock %}
+
+{% block template %}
+<div class="watch-page flex flex-col gap-5 md:gap-8 min-w-0 grow">
+  <template x-if="!selectedWatch && !routineForm">
+    <div class="flex flex-col gap-5 md:gap-8">
+      {# Built on Claude's Routines page: a title, « Les vôtres » and « Modèles »,
+         and « Nouvelle routine » with its choices. Veilles keep their engine and
+         live here as one kind of routine; Agent routines sit beside them. #}
+      {% set state_options = [
+        { value: 'active', label: p__('input-value', 'Running') },
+        { value: 'attention', label: p__('input-value', 'Needs attention') },
+        { value: 'overdue', label: p__('input-value', 'Overdue') },
+        { value: 'paused', label: p__('input-value', 'Paused') },
+        { value: 'degraded', label: p__('input-value', 'Degraded') },
+        { value: 'error', label: p__('input-value', 'With errors') },
+        { value: 'archived', label: p__('input-value', 'Archived') },
+      ] %}
+      {% set icon_button = 'flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:text-content hover:bg-line-dimmed peer-data-open:bg-line-dimmed' %}
+
+      <h1 class="font-editor-heading">{{ p__('heading', 'Routines') }}</h1>
+
+      {# Claude's toolbar: the tabs on the left; search, filter, sort and
+         « Nouvelle routine » on the right. #}
+      <div class="flex flex-wrap gap-3 justify-between items-center -mt-2 md:-mt-4">
+        <div class="flex gap-1 items-center" role="tablist" aria-label="{{ p__('heading', 'Routines') }}">
+          <button type="button" role="tab" class="px-3 h-8 text-sm rounded-lg" :aria-selected="routinesTab === 'mine'" :class="routinesTab === 'mine' ? 'bg-line-dimmed text-content font-semibold' : 'text-content-dimmed hover:text-content'" @click="routinesTab = 'mine'">{{ p__('button', 'Yours') }}</button>
+          <button type="button" role="tab" class="px-3 h-8 text-sm rounded-lg" :aria-selected="routinesTab === 'templates'" :class="routinesTab === 'templates' ? 'bg-line-dimmed text-content font-semibold' : 'text-content-dimmed hover:text-content'" @click="routinesTab = 'templates'">{{ p__('button', 'Templates') }}</button>
+        </div>
+
+        <div class="flex gap-1 items-center ms-auto">
+          {# Search opens in place; the overview reloads from the server. #}
+          <div class="flex items-center" x-data="{ open: false }" @click.outside="open = open && query.trim() !== ''">
+            <input type="search" class="px-2 h-8 text-sm bg-transparent rounded-lg border border-line focus:outline-hidden focus:border-line w-44" x-show="open" x-cloak x-ref="search" placeholder="{{ __('Search...') }}" autocomplete="off" x-model="query" @input.debounce.300ms="reloadOverview()" @keydown.escape="query = ''; open = false; reloadOverview()" aria-label="{{ __('Search') }}">
+            <button type="button" class="{{ icon_button }}" x-show="!open" @click="open = true; $nextTick(() => $refs.search.focus())" x-tooltip.raw="{{ __('Search') }}"><i class="text-xl ti ti-search"></i></button>
+          </div>
+
+          <div class="relative" x-show="routinesTab === 'mine'" @click.outside="$refs.stateMenu.removeAttribute('data-open')">
+            <div class="z-10 end-0 menu peer min-w-48" x-ref="stateMenu" @click="$el.removeAttribute('data-open')">
+              <ul>
+                <li><button type="button" class="menu-item" @click="statusFilter = 'all'; reloadOverview()">{{ __('All') }}<i class="ti ti-check ms-auto text-success" x-show="statusFilter === 'all'"></i></button></li>
+                {% for option in state_options %}
+                  <li><button type="button" class="menu-item" @click="statusFilter = '{{ option.value }}'; reloadOverview()">{{ option.label }}<i class="ti ti-check ms-auto text-success" x-show="statusFilter === '{{ option.value }}'"></i></button></li>
+                {% endfor %}
+              </ul>
+            </div>
+            <button type="button" class="relative {{ icon_button }}" :class="statusFilter !== 'all' && 'text-content'" @click="$refs.stateMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ p__('label', 'State') }}"><i class="text-xl ti ti-filter"></i><i class="absolute top-0.5 text-xs end-0.5 ti ti-point-filled text-failure" x-show="statusFilter !== 'all'"></i></button>
+          </div>
+
+          <div class="relative" x-show="routinesTab === 'mine'" @click.outside="$refs.sortMenu.removeAttribute('data-open')">
+            <div class="z-10 end-0 menu peer min-w-48" x-ref="sortMenu" @click="$el.removeAttribute('data-open')">
+              <ul>
+                <li><button type="button" class="menu-item" @click="sortBy = 'recent'">{{ p__('option', 'Most recent') }}<i class="ti ti-check ms-auto text-success" x-show="sortBy === 'recent'"></i></button></li>
+                <li><button type="button" class="menu-item" @click="sortBy = 'name'">{{ p__('label', 'Name') }}<i class="ti ti-check ms-auto text-success" x-show="sortBy === 'name'"></i></button></li>
+              </ul>
+            </div>
+            <button type="button" class="{{ icon_button }}" @click="$refs.sortMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ p__('label', 'Sort by') }}"><i class="text-xl ti ti-arrows-sort"></i></button>
+          </div>
+
+        <div class="relative shrink-0 ms-2" @click.outside="$refs.newRoutine.removeAttribute('data-open')">
+          <button x-ref="createTrigger" type="button" class="button button-sm button-outline" @click="$refs.newRoutine.toggleAttribute('data-open')" aria-haspopup="menu">{{ p__('button', 'New routine') }}<i class="ti ti-chevron-down"></i></button>
+          <div class="z-10 end-0 menu min-w-72" x-ref="newRoutine" role="menu" @click="$el.removeAttribute('data-open')">
+            <ul>
+              {% if watch_enabled %}
+                <li><button type="button" class="menu-item items-start" role="menuitem" @click="openCreate()"><i class="ti ti-world-search"></i><span class="flex flex-col"><span>{{ p__('button', 'Watch') }}</span><span class="text-xs text-content-dimmed font-normal">{{ __('Monitor a topic or websites, with verified signals') }}</span></span></button></li>
+              {% endif %}
+              {% if agents_enabled %}
+                <li><button type="button" class="menu-item items-start" role="menuitem" @click="openRoutineForm()"><i class="ti ti-robot"></i><span class="flex flex-col"><span>{{ p__('button', 'Agent routine') }}</span><span class="text-xs text-content-dimmed font-normal">{{ __('Instructions an Agent carries out at a set time') }}</span></span></button></li>
+              {% endif %}
+            </ul>
+          </div>
+        </div>
+        </div>
+      </div>
+
+      <div class="flex gap-4 items-start box" role="alert" x-show="error" x-cloak>
+        <x-avatar class="text-failure bg-failure/10" icon="alert-square-rounded-filled"></x-avatar>
+        <div class="grow"><p class="text-sm" x-text="error"></p><button type="button" class="button button-xs button-outline mt-3" @click="reloadOverview(); loadAgentRoutines()">{{ p__('button', 'Retry') }}</button></div>
+      </div>
+
+      {# Modèles: ready-made routines prepared by the admin, then the Veille one. #}
+      {# As Claude's: an icon tile, the name, two lines of description, the schedule. #}
+      {% set template_tile = 'flex justify-center items-center rounded-xl border size-10 shrink-0 border-line-dimmed bg-intermediate text-content' %}
+      {% set templates_grid %}
+      <div class="grid gap-x-6 gap-y-2 md:grid-cols-2">
+        <template x-for="template in visibleTemplates()" :key="template.id">
+          <button type="button" class="flex gap-4 items-start p-3 rounded-xl text-start hover:bg-line-dimmed" @click="openRoutineForm(null, template)">
+            <span class="{{ template_tile }}"><i class="text-xl ti" :class="'ti-' + (template.icon || 'robot')"></i></span>
+            <span class="flex flex-col gap-1 min-w-0">
+              <span class="font-semibold" x-text="template.name"></span>
+              <span class="text-sm text-content-dimmed line-clamp-2" x-text="template.description"></span>
+              <span class="flex gap-1.5 items-center mt-1 text-xs text-content-dimmed"><i class="ti ti-clock"></i><span x-text="templateScheduleLabel(template)"></span></span>
+            </span>
+          </button>
+        </template>
+        {% if watch_enabled %}
+          <button type="button" class="flex gap-4 items-start p-3 rounded-xl text-start hover:bg-line-dimmed" x-show="!query.trim()" @click="openCreate()">
+            <span class="{{ template_tile }}"><i class="text-xl ti ti-world-search"></i></span>
+            <span class="flex flex-col gap-1 min-w-0">
+              <span class="font-semibold">{{ __('Monitor a topic') }}</span>
+              <span class="text-sm text-content-dimmed line-clamp-2">{{ __('Verified sources, an alert when a signal matters, a summary every morning.') }}</span>
+              <span class="flex gap-1.5 items-center mt-1 text-xs text-content-dimmed"><i class="ti ti-clock"></i>{{ __('Every day at 08:00') }}</span>
+            </span>
+          </button>
+        {% endif %}
+      </div>
+      {% endset %}
+
+      <div class="-mx-3" x-show="routinesTab === 'templates'" x-cloak>{{ templates_grid }}</div>
+
+      <div class="flex flex-col gap-5 md:gap-8" x-show="routinesTab === 'mine'">
+      <div class="flex gap-4 items-center box" x-show="summary.overdue > 0" x-cloak>
+        <x-avatar class="text-alert bg-alert/10" icon="clock-exclamation"></x-avatar>
+        <p class="text-sm"><strong x-text="summary.overdue"></strong> <span x-text="summary.overdue > 1 ? '{{ __('watches were not started on schedule.')|e('js') }}' : '{{ __('watch was not started on schedule.')|e('js') }}'"></span></p>
+      </div>
+
+      {# The V5 library list: a skeleton first, then rows of `.box`, each with
+         its "…" menu. Empty, it reads as Claude's: a stopwatch, one line, a
+         wavy rule, then the templates. #}
+      <div class="group/list" data-state="initial" :data-state="listState()">
+        <div class="hidden flex-col gap-8 group-data-[state=empty]/list:flex">
+          <div class="flex flex-col gap-4 items-center py-8 text-center">
+            <svg class="text-content-dimmed" width="72" height="72" viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="36" cy="40" r="24"/><path d="M30 8h12M36 8v8M54 20l4-4M36 40V27M36 40l9 6"/><path d="M20 40h3M49 40h3M36 56v-3" opacity=".5"/>
+            </svg>
+            <template x-if="!isFiltered">
+              <p class="text-content-dimmed">{{ __('No routines yet.') }}</p>
+            </template>
+            <template x-if="isFiltered">
+              <div class="flex flex-col gap-2 items-center">
+                <p class="text-content-dimmed">{{ __('No routines match this search.') }}</p>
+                <button type="button" class="text-sm font-semibold hover:underline" @click="resetFilters()">{{ p__('button', 'Reset filters') }}</button>
+              </div>
+            </template>
+          </div>
+          <template x-if="!isFiltered">
+            <div class="flex flex-col gap-6">
+              <svg class="w-full h-2 text-line" aria-hidden="true"><defs><pattern id="routines-wave" width="16" height="8" patternUnits="userSpaceOnUse"><path d="M0 4q4-4 8 0t8 0" fill="none" stroke="currentColor" stroke-width="1.5"/></pattern></defs><rect width="100%" height="8" fill="url(#routines-wave)"/></svg>
+              <div class="-mx-3">{{ templates_grid }}</div>
+            </div>
+          </template>
+        </div>
+
+        <div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
+          <div class="col-span-6">{{ p__('label', 'Routine') }}</div>
+          <div class="col-span-2">{{ p__('label', 'State') }}</div>
+          <div class="col-span-3">{{ p__('label', 'Next run') }}</div>
+          <div class="col-span-1"></div>
+        </div>
+
+        <ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-1" aria-live="polite">
+          {% for i in range(1,4) %}
+            <li class="hidden md:grid-cols-12 justify-between gap-3 items-center p-3 box group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
+              <div class="flex col-span-6 gap-3 items-center">
+                <div class="avatar loading"></div>
+                <div><div class="my-0.5 w-32 h-5 loading"></div><div class="my-0.5 w-20 h-5 loading md:hidden"></div></div>
+              </div>
+              <div class="justify-self-end md:col-span-6"><i class="text-2xl ti ti-dots-vertical text-content-dimmed"></i></div>
+            </li>
+          {% endfor %}
+
+          {# Agent routines: a row opens the routine, as on Claude's page. #}
+          <template x-for="routine in sorted(visibleAgentRoutines(), (routine) => routineName(routine))" :key="routine.id">
+            {# Its own scope, as the veille rows: $refs.context is this row's menu. #}
+            <li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
+              <button type="button" class="absolute top-0 left-0 w-full h-full rounded-2xl cursor-pointer" @click="openRoutineForm(routine)" :aria-label="'{{ __('Edit routine :name')|e('js') }}'.replace(':name', routineName(routine))"></button>
+
+              <div class="flex gap-3 items-center min-w-0 md:col-span-6">
+                <x-avatar :icon="routine.payload?.type === 'event' ? 'folder' : 'robot'"></x-avatar>
+                <div class="min-w-0">
+                  <div class="line-clamp-1" x-text="routineName(routine)"></div>
+                  <div class="mt-1 text-xs text-content-dimmed truncate" x-text="[routine.payload?.agent, routineRhythm(routine)].filter(Boolean).join(' · ')"></div>
+                  <div class="mt-1 text-xs text-failure" x-show="routineError(routine)" x-text="routineError(routine)"></div>
+                </div>
+              </div>
+
+              <div class="hidden md:flex md:col-span-2">
+                <span class="badge whitespace-nowrap" :class="routine.status === 'blocked' && 'badge-alert'" x-text="routineStatusLabel(routine)"></span>
+              </div>
+
+              <span class="hidden text-xs truncate md:block md:col-span-3 text-content-dimmed" x-text="routineNextLabel(routine)"></span>
+
+              <div class="justify-self-end md:col-span-1">
+                <div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+                  <button type="button" class="relative" aria-label="{{ p__('label', 'Options') }}" @click="$refs.context.toggleAttribute('data-open')">
+                    <i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
+                  </button>
+                  <div class="z-10 menu" x-ref="context" @click="$el.removeAttribute('data-open')">
+                    <ul>
+                      <li><button type="button" class="menu-item" @click="openRoutineForm(routine)"><i class="ti ti-pencil"></i>{{ p__('button', 'Edit') }}</button></li>
+                      <li><button type="button" class="menu-item" :disabled="routineBusy" @click="runRoutineNow(routine)"><i class="ti ti-bolt"></i>{{ p__('button', 'Run once now') }}</button></li>
+                      <template x-if="routine.payload?.error === 'mandate_requires_renewal'">
+                        <li><button type="button" class="menu-item" :disabled="routineBusy" @click="renewRoutine(routine)"><i class="ti ti-calendar-plus"></i>{{ p__('button', 'Extend by one year') }}</button></li>
+                      </template>
+                      <template x-if="routine.status !== 'completed'">
+                        <li><button type="button" class="menu-item" :disabled="routineBusy" @click="routineAction(routine, routine.status === 'active' ? 'pause' : 'resume')"><i class="ti" :class="routine.status === 'active' ? 'ti-player-pause' : 'ti-power'"></i><span x-text="routine.status === 'active' ? '{{ p__('button', 'Pause')|e('js') }}' : '{{ __('Reactivate')|e('js') }}'"></span></button></li>
+                      </template>
+                      <li><button type="button" class="menu-item text-failure" :disabled="routineBusy" @click="deleteRoutine(routine)"><i class="ti ti-trash"></i>{{ p__('button', 'Delete') }}</button></li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </li>
+          </template>
+
+          <template x-for="watch in sorted(watches, (watch) => watch.name)" :key="watch.id">
+            <li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
+              <button type="button" class="absolute top-0 left-0 w-full h-full rounded-2xl cursor-pointer" @click="selectWatch(watch)" :aria-label="openWatchLabel(watch)"></button>
+
+              <div class="flex gap-3 items-center min-w-0 md:col-span-6">
+                <x-avatar :icon="watchIcon(watch)"></x-avatar>
+                <div class="min-w-0">
+                  <div class="line-clamp-1" x-text="watch.name"></div>
+                  <div class="mt-1 text-xs text-content-dimmed truncate" x-text="watch.topic || folderName(watch)"></div>
+                </div>
+              </div>
+
+              <div class="hidden flex-wrap gap-1 md:flex md:col-span-2">
+                <span class="badge whitespace-nowrap" x-text="statusLabel(watch.status)"></span>
+                {# The health badge only earns its place when it says more than the status. #}
+                <span class="badge whitespace-nowrap" :class="operationalClass(watch)" x-show="operationalLabel(watch) !== statusLabel(watch.status)" x-text="operationalLabel(watch)"></span>
+              </div>
+
+              <time class="hidden text-xs truncate md:block md:col-span-3 text-content-dimmed" :datetime="dateTime(watch.next_run_at)" x-text="nextRunLabel(watch)"></time>
+
+              <div class="justify-self-end md:col-span-1">
+                <div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+                  <button type="button" class="relative" aria-label="{{ p__('label', 'Options') }}" @click="$refs.context.toggleAttribute('data-open')">
+                    <i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
+                  </button>
+
+                  <div class="z-10 menu" x-ref="context" @click="$el.removeAttribute('data-open')">
+                    <ul>
+                      <li><button type="button" class="menu-item" @click="selectWatch(watch)"><i class="ti ti-eye"></i>{{ p__('button', 'Open') }}</button></li>
+                      <template x-if="watch.status !== 'archived'">
+                        <li><button type="button" class="menu-item" @click="setStatus(watch.status === 'paused' ? 'active' : 'paused', watch)"><i class="ti" :class="watch.status === 'paused' ? 'ti-power' : 'ti-player-pause'"></i><span x-text="watch.status === 'paused' ? '{{ __('Reactivate')|e('js') }}' : '{{ p__('button', 'Pause')|e('js') }}'"></span></button></li>
+                      </template>
+                      <template x-if="watch.status === 'archived'">
+                        <li><button type="button" class="menu-item" @click="restoreWatch(watch)"><i class="ti ti-archive-off"></i>{{ p__('button', 'Restore watch') }}</button></li>
+                      </template>
+                      <template x-if="watch.status !== 'archived'">
+                        <li><button type="button" class="menu-item text-failure" @click="archiveWatch(watch)"><i class="ti ti-archive"></i>{{ p__('button', 'Archive') }}</button></li>
+                      </template>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </li>
+          </template>
+        </ul>
+
+        <template x-if="!loading && hasMore">
+          <div class="flex justify-center py-4" :class="loadingMore ? 'animate-pulse' : null">
+            <button type="button" class="text-sm font-semibold hover:underline disabled:pointer-events-none disabled:opacity-50" :disabled="loadingMore" @click="loadMore()">{{ p__('button', 'Load more') }}</button>
+          </div>
+        </template>
+      </div>
+      </div>
+    </div>
+  </template>
+
+
+  {# « Nouvelle routine » for an Agent, laid out as Claude's form: name,
+     instructions with the folder and the Agent under them, the trigger, then
+     the Comportement and Notifications tabs. Connecteurs arrive with Composio. #}
+  <template x-if="routineForm && !routineFormLeaving">
+    <form class="flex flex-col gap-8 w-full max-w-3xl" @submit.prevent="saveRoutineForm()" novalidate>
+      <nav class="flex gap-1 items-center text-sm" aria-label="{{ __('Breadcrumb') }}">
+        <a href="app/routines" class="font-semibold hover:underline" @click.prevent="closeRoutineForm()">{{ p__('heading', 'Routines') }}</a>
+        <span class="text-content-dimmed">/</span>
+        <span class="text-content-dimmed truncate" x-text="routineForm.id ? (routineForm.name || '{{ p__('heading', 'Routine')|e('js') }}') : '{{ p__('heading', 'New routine')|e('js') }}'"></span>
+      </nav>
+
+      <div>
+        <label for="routine-name">{{ p__('label', 'Name') }}</label>
+        <input id="routine-name" type="text" class="mt-2 input" maxlength="120" required x-model="routineForm.name" placeholder="{{ p__('placeholder', 'Morning briefing') }}">
+      </div>
+
+      <div>
+        <label for="routine-task">{{ p__('label', 'Instructions') }}</label>
+        <div class="mt-2 rounded-2xl border border-line focus-within:border-content/40 overflow-hidden">
+          <textarea id="routine-task" rows="7" class="block p-4 w-full bg-transparent border-0 resize-y focus:outline-none" maxlength="20000" required x-model="routineForm.task" placeholder="{{ p__('placeholder', 'Describe what the Agent should do on each run.') }}"></textarea>
+          <div class="flex flex-wrap gap-2 justify-between items-center px-3 py-2 border-t border-line-dimmed bg-intermediate">
+            <div class="flex gap-2 items-center min-w-0">
+              <select id="routine-folder" class="w-48 input input-sm" x-model="routineForm.folder_id" aria-label="{{ p__('label', 'Folder') }}">
+                <option value="">{{ p__('placeholder', 'Folder') }}</option>
+                <template x-for="folder in routineFolders" :key="folder.id"><option :value="folder.id" x-text="folder.name" :selected="folder.id === routineForm.folder_id"></option></template>
+              </select>
+            </div>
+            <div class="flex gap-2 items-center min-w-0">
+              <select id="routine-agent" class="w-56 input input-sm" x-model="routineForm.agent_id" aria-label="{{ p__('label', 'Agent') }}" :disabled="!routineAgents?.length">
+                <option value="" disabled>{{ p__('placeholder', 'Agent') }}</option>
+                <template x-for="agent in (routineAgents || [])" :key="agent.id"><option :value="agent.id" x-text="agent.name" :selected="agent.id === routineForm.agent_id"></option></template>
+              </select>
+            </div>
+          </div>
+        </div>
+        <p class="mt-2 text-xs text-content-dimmed" x-show="routineAgents && !routineAgents.length" x-cloak>{{ __('No Agent can run on its own. Your administrator can enable one on its page.') }}</p>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <span class="label">{{ p__('label', 'Trigger') }}</span>
+        <div class="flex flex-col gap-4 box">
+          <div class="flex gap-3 items-start">
+            <i class="mt-0.5 text-lg ti ti-clock text-content-dimmed" aria-hidden="true"></i>
+            <div class="min-w-0">
+              <p class="font-semibold">{{ p__('heading', 'Schedule') }}</p>
+              <p class="text-sm text-content-dimmed" x-text="routineFormSummary()"></p>
+            </div>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label for="routine-every">{{ p__('label', 'Pace') }}</label>
+              <select id="routine-every" class="mt-2 input" x-model="routineForm.every">
+                <template x-if="hourlyAllowed()"><option value="hour" :selected="routineForm.every === 'hour'">{{ __('Hourly') }}</option></template>
+                <option value="day" :selected="routineForm.every === 'day'">{{ __('Every day') }}</option>
+                <option value="weekdays" :selected="routineForm.every === 'weekdays'">{{ __('Weekdays') }}</option>
+                <option value="week" :selected="routineForm.every === 'week'">{{ __('Every week') }}</option>
+                <option value="month" :selected="routineForm.every === 'month'">{{ __('Every month') }}</option>
+                <option value="quarter" :selected="routineForm.every === 'quarter'">{{ __('Every quarter') }}</option>
+                <option value="once" :selected="routineForm.every === 'once'">{{ __('Once') }}</option>
+                <option value="none" :selected="routineForm.every === 'none'">{{ __('No schedule') }}</option>
+              </select>
+            </div>
+            <div x-show="routineForm.every === 'week'">
+              <label for="routine-weekday">{{ p__('label', 'Day') }}</label>
+              <select id="routine-weekday" class="mt-2 input" x-model.number="routineForm.weekday">
+                <template x-for="day in weekdayOptions()" :key="day.value"><option :value="day.value" x-text="day.label" :selected="day.value === routineForm.weekday"></option></template>
+              </select>
+            </div>
+            {# Trou n°11: the day of a monthly or quarterly routine, 1 to 28 or the last. #}
+            <div x-show="routineForm.every === 'month' || routineForm.every === 'quarter'">
+              <label for="routine-month-day">{{ p__('label', 'Day of the month') }}</label>
+              <select id="routine-month-day" class="mt-2 input" x-model.number="routineForm.month_day">
+                <template x-for="day in monthDayOptions()" :key="day.value"><option :value="day.value" x-text="day.label" :selected="day.value === routineForm.month_day"></option></template>
+              </select>
+            </div>
+            <div x-show="routineForm.every === 'once'">
+              <label for="routine-date">{{ p__('label', 'Date') }}</label>
+              {# V5's calendar: it keeps a day as UTC midnight, the form a 2026-10-02 string. #}
+              <x-datepicker class="block mt-2" id="routine-date" :data-value="routineForm.date ? Date.parse(routineForm.date) / 1000 : null" @change="routineForm.date = $el.getValue() ? new Date($el.getValue() * 1000).toISOString().slice(0, 10) : ''"></x-datepicker>
+            </div>
+            <div x-show="routineForm.every !== 'none'">
+              <label for="routine-time">{{ p__('label', 'Time') }}</label>
+              <div class="mt-2">{% include "/snippets/time-picker.twig" with { model: 'routineForm.time', ref: 'routineTimeMenu', id: 'routine-time' } only %}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {# The other triggers, as Claude's « Ajouter un autre déclencheur »: a folder
+         event (greyed until a folder is chosen, like GitHub before a repository)
+         and « Appeler via l'API », whose token is created on save. #}
+      <div class="flex flex-col gap-2 -mt-6">
+        <template x-for="event in routineForm.events" :key="event">
+          <div class="flex gap-3 items-center box">
+            <i class="text-lg ti text-content-dimmed" :class="'ti-' + eventChoice(event).icon" aria-hidden="true"></i>
+            <div class="grow min-w-0"><p class="font-semibold" x-text="eventLabel(event)"></p><p class="text-sm text-content-dimmed" x-text="eventChoice(event).hint"></p></div>
+            <button type="button" class="text-content-dimmed hover:text-content" @click="removeEvent(event)" :aria-label="'{{ __('Remove :name')|e('js') }}'.replace(':name', eventLabel(event))"><i class="ti ti-x"></i></button>
+          </div>
+        </template>
+        <template x-if="routineForm.api">
+          <div class="flex gap-3 items-center box">
+            <i class="text-lg ti ti-code text-content-dimmed" aria-hidden="true"></i>
+            <div class="grow min-w-0">
+              <p class="font-semibold">{{ __('Call through the API') }}</p>
+              <p class="text-sm text-content-dimmed" x-show="!routineForm.api_hint">{{ __('The token will be generated when you save.') }}</p>
+              {# Trou n°12: an e-mail received starts a routine through Power Automate, which the agency already has. #}
+              <p class="text-sm text-content-dimmed">{{ __('To start it when an e-mail arrives, call this address from Power Automate.') }}</p>
+              <p class="text-sm text-content-dimmed" x-show="routineForm.api_hint"><span>{{ __('Token ending in') }}</span> <span class="font-mono" x-text="routineForm.api_hint"></span></p>
+              <label class="flex gap-2 items-center mt-2 text-sm cursor-pointer" x-show="routineForm.api_hint"><input type="checkbox" class="checkbox" x-model="routineForm.api_regenerate"><span>{{ __('Replace the token when saving') }}</span></label>
+            </div>
+            <button type="button" class="text-content-dimmed hover:text-content" @click="routineForm.api = false" aria-label="{{ __('Remove the API call') }}"><i class="ti ti-x"></i></button>
+          </div>
+        </template>
+        <div class="relative self-start" @click.outside="$refs.moreTriggers.removeAttribute('data-open')" x-show="triggerChoices().length">
+          <button type="button" class="flex gap-1 items-center text-sm text-content-dimmed hover:text-content" @click="$refs.moreTriggers.toggleAttribute('data-open')"><i class="ti ti-plus"></i>{{ __('Add another trigger') }}</button>
+          <div class="z-10 menu min-w-72 start-0 end-auto" x-ref="moreTriggers" @click="$el.removeAttribute('data-open')">
+            <ul>
+              <template x-for="choice in triggerChoices()" :key="choice.id">
+                <li><button type="button" class="menu-item items-start" :disabled="choice.needsFolder && !routineForm.folder_id" @click="addTrigger(choice)"><i class="ti" :class="'ti-' + choice.icon"></i><span class="flex flex-col"><span x-text="choice.label"></span><span class="text-xs font-normal text-content-dimmed" x-show="choice.needsFolder && !routineForm.folder_id">{{ __('Choose a folder first.') }}</span></span></button></li>
+              </template>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-4">
+        <div class="tabs self-start" role="tablist" aria-label="{{ __('Routine settings') }}">
+          <button type="button" role="tab" :aria-selected="routineFormTab === 'connectors'" :class="{ active: routineFormTab === 'connectors' }" @click="routineFormTab = 'connectors'">{{ p__('button', 'Connectors') }}<span class="ms-1 opacity-60" x-show="selectedConnectors().length" x-text="selectedConnectors().length"></span></button>
+          <button type="button" role="tab" :aria-selected="routineFormTab === 'behaviour'" :class="{ active: routineFormTab === 'behaviour' }" @click="routineFormTab = 'behaviour'">{{ p__('button', 'Behavior') }}</button>
+          <button type="button" role="tab" :aria-selected="routineFormTab === 'notifications'" :class="{ active: routineFormTab === 'notifications' }" @click="routineFormTab = 'notifications'">{{ p__('button', 'Notifications') }}</button>
+        </div>
+
+        {# Connecteurs, as on Claude's form: the chosen tools as chips, « Ajouter
+           un connecteur », and the warning that the Agent writes without asking. #}
+        <div class="flex flex-col gap-4" x-show="routineFormTab === 'connectors'">
+          <div>
+            <p class="font-semibold">{{ p__('heading', 'Connectors') }}</p>
+            <p class="text-sm text-content-dimmed">{{ __('The tools the Agent can use during each run, with your connections.') }}</p>
+          </div>
+          {# Chosen but not connected: each run would go without it, silently. The chip says so. #}
+          <div x-show="connectorChoices().length">
+            {% include "/snippets/connector-picker.twig" with {
+              choices: "connectorChoices().map((c) => ({ id: c.toolkit, label: c.label, logo: c.logo, note: c.connected ? '' : '" ~ __('to connect')|e('js') ~ "', disabled: !c.connected }))",
+              model: 'routineForm.connectors',
+              id: 'routine-connectors',
+              empty: ''
+            } only %}
+          </div>
+          <p class="text-sm text-content-dimmed" x-show="routineConnectors && !connectorChoices().length">{{ __('This Agent has no connectors. Your administrator can allow some on its page.') }}</p>
+          <p class="text-sm text-content-dimmed" x-show="unconnectedConnectors().length">
+            <span>{{ __('Not connected yet:') }}</span> <span x-text="unconnectedConnectors().slice(0, 3).map((connector) => connector.label).join(', ') + (unconnectedConnectors().length > 3 ? ' {{ __('and :count more')|e('js') }}'.replace(':count', unconnectedConnectors().length - 3) : '')"></span> ·
+            <a href="app/settings/connections" class="underline hover:text-content" target="_blank" rel="noopener">{{ __('Connect a tool') }}</a>
+          </p>
+        </div>
+
+        <div x-show="routineFormTab === 'behaviour'" x-cloak>
+          <label for="routine-cap">{{ p__('label', 'Maximum budget per run') }}</label>
+          <div class="flex gap-2 items-center mt-2">
+            <input id="routine-cap" type="number" min="1" step="1" inputmode="numeric" class="w-40 input" x-model="routineForm.credit_cap" :max="agentMaxCredits()" placeholder="{{ p__('placeholder', 'Automatic') }}">
+            <span class="text-sm text-content-dimmed">{{ __('credits') }}</span>
+          </div>
+          <p class="mt-2 text-sm text-content-dimmed">{{ __('Left empty: three times the estimate for one run. Each run stops at this amount; only what it uses is charged.') }}</p>
+          <p class="mt-1 text-sm text-content-dimmed" x-show="agentMaxCredits()"><span>{{ __('Maximum set by your administrator for this Agent:') }}</span> <span x-text="Math.floor(agentMaxCredits())"></span> {{ __('credits') }}</p>
+        </div>
+
+        <div x-show="routineFormTab === 'notifications'" x-cloak>
+          <label class="flex gap-4 justify-between items-center cursor-pointer">
+            <span><span class="block label">{{ __('Notify me when this routine finishes') }}</span><span class="block text-sm text-content-dimmed">{{ __('The Agent emails you a one-line summary at the end of each run, with a link to its conversation. A failure is always reported.') }}</span></span>
+            <input type="checkbox" class="sr-only peer" x-model="routineForm.notify">
+            <span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+          </label>
+          <label class="flex gap-3 items-start mt-4 cursor-pointer" x-show="routineForm.notify">
+            <input type="checkbox" class="checkbox mt-0.5" x-model="routineForm.notify_only_when">
+            <span><span class="block text-sm">{{ __('Only when there’s something to report') }}</span><span class="block text-sm text-content-dimmed">{{ __('For a routine that monitors something: no message when the Agent found nothing new.') }}</span></span>
+          </label>
+          {% include "/snippets/alert-recipients.twig" with {
+            list: 'routineForm.recipients', folder: 'routineForm.folder_id', muted: 'routineForm.muted', owner: '$store.user.id',
+            hint: __('They receive the same message in their bell and by e-mail, with a link to the folder, never to your conversation.'),
+          } only %}
+        </div>
+      </div>
+
+      {# The runs of an existing routine, newest first: what really happened,
+         what it cost, and its conversation to read and continue. #}
+      <template x-if="routineForm.id">
+        <div class="flex flex-col gap-2">
+          <span class="label">{{ p__('label', 'Runs') }}</span>
+          {# The signed budget never rises by itself: when runs come close to it, say so and offer the raise. #}
+          <template x-if="budgetAdvice()">
+            <div class="flex flex-wrap gap-3 items-center box text-alert bg-alert/5" role="note">
+              <i class="ti ti-coin" aria-hidden="true"></i>
+              <p class="text-sm grow min-w-0" x-text="'{{ __('Recent runs cost up to :cost credits against a budget of :cap. Raise it to avoid runs stopping at the cap.')|e('js') }}'.replace(':cost', budgetAdvice().highest).replace(':cap', budgetAdvice().cap)"></p>
+              <button type="button" class="button button-xs button-outline" @click="routineForm.credit_cap = budgetAdvice().suggested; routineFormTab = 'behaviour'" x-text="'{{ __('Raise to :n credits')|e('js') }}'.replace(':n', budgetAdvice().suggested)"></button>
+            </div>
+          </template>
+          <template x-if="routineRuns === null">
+            <div class="h-12 loading rounded-2xl"></div>
+          </template>
+          <template x-if="routineRuns && !routineRuns.length">
+            <p class="text-sm text-content-dimmed">{{ __('No runs yet. “Run now” starts one right away.') }}</p>
+          </template>
+          <ul class="flex flex-col gap-1 text-sm" x-show="routineRuns?.length">
+            <template x-for="run in (routineRuns || [])" :key="run.id">
+              <li class="flex relative gap-3 items-center p-3 box hover:border-line">
+                <template x-if="run.conversation_id">
+                  <a class="absolute top-0 left-0 w-full h-full rounded-2xl" :href="'app/chat/' + run.conversation_id" :aria-label="'{{ __('Open the run from :date')|e('js') }}'.replace(':date', runDate(run))"></a>
+                </template>
+                <span class="flex flex-col grow min-w-0"><span class="truncate" x-text="runDate(run)"></span><span class="text-xs truncate text-content-dimmed" x-show="run.summary" x-text="run.summary"></span></span>
+                <span class="text-xs text-content-dimmed whitespace-nowrap" x-show="run.charged_credits !== null" x-text="Math.ceil(run.charged_credits) + ' {{ __('credits')|e('js') }}'"></span>
+                <span class="badge whitespace-nowrap" :class="runOutcomeClass(run)" x-text="runOutcomeLabel(run)"></span>
+                <i class="text-lg ti ti-chevron-right text-content-dimmed" x-show="run.conversation_id" aria-hidden="true"></i>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </template>
+
+      <div class="flex gap-3 items-start box text-alert bg-alert/5" role="note">
+        <i class="mt-0.5 ti ti-alert-triangle" aria-hidden="true"></i>
+        {# One warning, not two: with connectors chosen it names what they allow. #}
+        <p class="text-sm" x-show="!selectedConnectors().length">{{ __('The Agent works without asking you during runs, including when its tools write or send something.') }}</p>
+        {# A routine run only reads with its connectors (r03): no write warning to give. #}
+        <p class="text-sm" x-show="selectedConnectors().length">{{ __('The Agent reads with these connectors without asking you during runs. It can’t send, edit or delete anything there.') }}</p>
+      </div>
+
+      <p x-show="routineFormError" x-text="routineFormError" role="alert" class="text-sm text-failure" x-cloak></p>
+
+      <div class="flex gap-2 justify-end items-center">
+        <button type="button" class="button button-outline" @click="closeRoutineForm()">{{ p__('button', 'Cancel') }}</button>
+        <button type="submit" class="button" :processing="routineBusy" :disabled="!routineFormValid()">{% include "/snippets/spinner.twig" %}<span x-text="routineForm.id ? '{{ p__('button', 'Save')|e('js') }}' : '{{ p__('button', 'Create')|e('js') }}'"></span></button>
+      </div>
+    </form>
+  </template>
+
+  <template x-if="selectedWatch">
+    <div class="flex flex-col gap-4 min-w-0 grow">
+      {# The way back, as the V5 library pages write it; the title, the run and
+         the "…" actions are in the head bar, the settings in Details. #}
+      <div class="flex flex-col items-start gap-2">
+        <a href="app/routines" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center" @click.prevent="closeDetail()">
+          <span>{{ p__('heading', 'Routines') }}</span>
+          <i class="ti ti-chevron-right"></i>
+        </a>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs text-content-dimmed">
+          <span class="badge whitespace-nowrap" x-text="statusLabel(selectedWatch.status)"></span>
+          <template x-if="operationalLabel(selectedWatch) !== statusLabel(selectedWatch.status)">
+            <span class="badge whitespace-nowrap" :class="operationalClass(selectedWatch)" x-text="operationalLabel(selectedWatch)"></span>
+          </template>
+          <span class="truncate" x-text="selectedWatch.topic || folderName(selectedWatch)"></span>
+          <span aria-hidden="true">·</span>
+          <time :datetime="dateTime(selectedWatch.next_run_at)" x-text="nextRunLabel(selectedWatch)"></time>
+        </div>
+      </div>
+
+      <div class="flex gap-4 items-center box" role="alert" x-show="selectedWatch.last_error?.message" x-cloak>
+        <x-avatar class="text-alert bg-alert/10" icon="alert-triangle"></x-avatar>
+        <p class="text-sm grow" x-text="watchErrorLabel(selectedWatch)"></p>
+      </div>
+
+      <div class="flex gap-4 items-center box" role="note" x-show="selectedWatch.status === 'archived'" x-cloak>
+        <x-avatar class="text-info bg-info/10" icon="archive"></x-avatar>
+        <p class="text-sm grow">{{ __('This watch is archived: it no longer runs or sends alerts. Its history remains available and you can restore it at any time.') }}</p>
+        <button type="button" class="button button-sm button-outline shrink-0" @click="restoreWatch()"><i class="ti ti-archive-off"></i>{{ p__('button', 'Restore watch') }}</button>
+      </div>
+
+      <div class="flex gap-4 items-center box" role="alert" x-show="detailError" x-cloak><x-avatar class="text-failure bg-failure/10" icon="alert-square-rounded-filled"></x-avatar><p class="grow text-sm" x-text="detailError"></p><button type="button" class="button button-xs button-outline" @click="loadDetail()">{{ p__('button', 'Retry') }}</button></div>
+
+      <div class="tabs tabs-sm self-start max-w-full overflow-x-auto" role="tablist" aria-label="{{ __('Watch details') }}">
+        <button type="button" role="tab" id="watch-tab-timeline" aria-controls="watch-panel-timeline" :tabindex="detailTab === 'timeline' ? 0 : -1" :aria-selected="detailTab === 'timeline'" :class="{ active: detailTab === 'timeline' }" @click="detailTab = 'timeline'">{{ p__('button', 'Timeline') }}<span class="ms-1 opacity-60" x-text="signals.length"></span></button>
+        <button type="button" role="tab" id="watch-tab-runs" aria-controls="watch-panel-runs" :tabindex="detailTab === 'runs' ? 0 : -1" :aria-selected="detailTab === 'runs'" :class="{ active: detailTab === 'runs' }" @click="detailTab = 'runs'">{{ p__('button', 'Runs') }}<span class="ms-1 opacity-60" x-text="runs.length"></span></button>
+        <button type="button" role="tab" id="watch-tab-review" aria-controls="watch-panel-review" :tabindex="detailTab === 'review' ? 0 : -1" :aria-selected="detailTab === 'review'" :class="{ active: detailTab === 'review' }" @click="detailTab = 'review'">{{ p__('button', 'Needs review') }}<span class="ms-1 opacity-60" x-text="reviewSignals().length"></span></button>
+      </div>
+
+      <div class="grid gap-3" x-show="detailLoading"><div class="loading h-36 rounded-xl"></div><div class="loading h-28 rounded-xl"></div></div>
+
+      <section class="flex flex-col gap-4 grow" role="tabpanel" id="watch-panel-timeline" aria-labelledby="watch-tab-timeline" tabindex="0" x-show="!detailLoading && detailTab === 'timeline'">
+        <div class="box flex flex-col gap-1" x-show="signals.length === 0 && sources().length === 0"><h2>{{ p__('heading', 'No signals yet') }}</h2><p class="text-sm text-content-dimmed">{{ __('Useful changes will appear here after the next run.') }}</p></div>
+
+        {# Level zero, the way a search engine answers: the briefing first,
+           the sources that back it at its side, then the ways to go further.
+           The signal list and the full sources come after, for whoever scrolls. #}
+        <div class="flex flex-col gap-4" x-show="signals.length > 0" x-cloak>
+          <div class="grid gap-4 lg:grid-cols-3">
+            <div class="box flex flex-col gap-3 lg:col-span-2">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h4 class="flex gap-1 items-center"><i class="ti ti-sparkles"></i>{{ p__('heading', 'Overview') }}</h4>
+                <span class="badge" x-show="unseen > 0" x-text="unseenLabel()"></span>
+                <span class="text-xs text-content-dimmed" x-show="unseen === 0" x-text="quietStateLabel()"></span>
+                <button type="button" class="flex gap-1 items-center ms-auto text-xs text-content-dimmed hover:text-content" x-show="unseen > 0" @click="markRead()"><i class="ti ti-checks"></i>{{ p__('button', 'Mark all as read') }}</button>
+              </div>
+              {# Rendered by the very component the Chat uses, so headings, lists,
+                 tables and quotes get the same typography as an assistant reply.
+                 A long briefing folds under V5's fade to the page background. #}
+              <div class="relative" :class="summaryLong() && !summaryExpanded ? 'max-h-52 overflow-hidden' : ''">
+                <div class="message">
+                  <x-markdown x-effect="$el.setContent(runSummaryText() || timelineLead())"></x-markdown>
+                </div>
+                <div class="absolute inset-x-0 bottom-0 h-16 pointer-events-none bg-linear-to-t from-main to-transparent" x-show="summaryLong() && !summaryExpanded"></div>
+              </div>
+              <button type="button" class="self-center text-sm font-semibold hover:underline" x-show="summaryLong()" @click="summaryExpanded = !summaryExpanded" :aria-expanded="summaryExpanded" x-text="summaryExpanded ? '{{ p__('button', 'Show less')|e('js') }}' : '{{ p__('button', 'Show more')|e('js') }}'"></button>
+            </div>
+
+            {# The chat's sources list (cards/message.twig): link icon on a rail,
+               title, then where it comes from. #}
+            <aside class="box flex flex-col gap-3 self-start" x-show="sources().length > 0" aria-labelledby="watch-top-sources-heading">
+              <h4 class="flex gap-2 items-center" id="watch-top-sources-heading">{{ p__('heading', 'Sources') }} <span class="badge" x-text="sources().length"></span></h4>
+              <div class="flex flex-col">
+                <template x-for="source in (sourcesExpanded ? sources() : sources().slice(0, 3))" :key="'top-' + source.id">
+                  <div class="flex gap-4 group">
+                    <div class="flex flex-col gap-2 items-center w-4 shrink-0 pt-0.5">
+                      <i class="text-base ti ti-link text-content-dimmed group-hover:text-content"></i>
+                      <span class="w-px h-full grow bg-line"></span>
+                    </div>
+                    <div class="flex flex-col pb-2 min-w-0 text-sm group/link">
+                      <a :href="source.url" target="_blank" rel="noopener noreferrer" class="font-semibold line-clamp-2 group-hover/link:underline" x-text="sourceTitle(source)"></a>
+                      <span class="pt-1 text-xs truncate text-content-dimmed"><span x-text="sourceLabel(source)"></span> · <time :datetime="sourceDateTime(source)" x-text="sourceTime(source)"></time></span>
+                    </div>
+                  </div>
+                </template>
+              </div>
+              <button type="button" class="self-start text-sm font-semibold hover:underline" x-show="sources().length > 3" @click="sourcesExpanded = !sourcesExpanded" :aria-expanded="sourcesExpanded" x-text="sourcesExpanded ? '{{ p__('button', 'Show less')|e('js') }}' : '{{ p__('button', 'Show all')|e('js') }}'"></button>
+            </aside>
+          </div>
+
+          <ul class="grid gap-1 sm:grid-cols-2" aria-label="{{ p__('heading', 'Go further') }}">
+            <template x-for="action in followUps()" :key="action.id">
+              <li><a class="flex gap-2 items-center p-3 h-full text-sm box" :href="action.href"><i class="ti ti-arrow-up-right shrink-0 text-content-dimmed"></i><span x-text="action.label"></span></a></li>
+            </template>
+          </ul>
+        </div>
+
+        <template x-for="group in signalGroups()" :key="group.id">
+          <section class="flex flex-col gap-3" :aria-labelledby="`watch-group-${group.id}-heading`">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2">
+              <h2 class="text-base" :id="`watch-group-${group.id}-heading`" x-text="groupLabel(group)"></h2>
+              <span class="badge" x-text="group.signals.length"></span>
+              <span class="text-xs text-content-dimmed" x-text="groupHint(group)"></span>
+            </div>
+
+            <ul class="flex flex-col gap-3">
+              <template x-for="signal in group.signals" :key="signal.id">
+                <li class="box flex flex-col gap-3">
+                  {# The headline states what happened; the claim is the fallback
+                     for a signal written before the editorial pass, or whose
+                     article could not be written. #}
+                  <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                    <h3 x-text="signalHeadline(signal)"></h3>
+                    <time class="text-xs shrink-0 text-content-dimmed tabular-nums" :datetime="signalDateTime(signal)" x-text="signalTime(signal)"></time>
+                  </div>
+
+                  {# The citation sits at the end of the sentence it backs, the
+                     way a reader expects a source to be attributed. #}
+                  <template x-if="signalSummary(signal)">
+                    <p class="text-sm leading-relaxed">
+                      <span x-text="signalSummary(signal)"></span>
+                      <template x-for="(citation, index) in signalCitations(signal).slice(0, 1)" :key="citation.domain">
+                        <span class="watch-cite">
+                          <a class="watch-cite-chip" :href="citation.url || `https://${citation.domain}`"
+                             target="_blank" rel="noopener noreferrer"
+                             :aria-label="citationAriaLabel(signal, citation)">
+                            <i class="ti ti-world" aria-hidden="true"></i>
+                            <span x-text="citation.label"></span>
+                            <span x-show="citationOverflow(signal) > 0" x-text="`+${citationOverflow(signal)}`"></span>
+                          </a>
+                          <span class="watch-cite-card" role="presentation">
+                            <span class="watch-cite-card-head">
+                              <i class="ti ti-world" aria-hidden="true"></i>
+                              <span x-text="citation.label"></span>
+                            </span>
+                            <span class="watch-cite-card-title" x-text="citation.title || citation.domain"></span>
+                            <span class="watch-cite-card-body" x-show="citation.excerpt" x-text="citation.excerpt"></span>
+                          </span>
+                        </span>
+                      </template>
+                    </p>
+                  </template>
+
+                  {# Same typography as an assistant reply, so the analysis reads
+                     as prose rather than as a data field. #}
+                  <template x-if="signalAnalysis(signal)">
+                    <div class="message">
+                      <x-markdown x-effect="$el.setContent(signalAnalysis(signal))"></x-markdown>
+                    </div>
+                  </template>
+
+                  <template x-if="signalTakeaways(signal).length">
+                    <div class="box bg-line-super-dimmed flex flex-col gap-2">
+                      <h4>{{ __('Key takeaway') }}</h4>
+                      <ul class="flex flex-col gap-1.5">
+                        <template x-for="(takeaway, index) in signalTakeaways(signal)" :key="index">
+                          <li class="flex gap-2 text-sm leading-relaxed"><i class="ti ti-point-filled text-content-dimmed shrink-0 mt-1"></i><span x-text="takeaway"></span></li>
+                        </template>
+                      </ul>
+                    </div>
+                  </template>
+
+                  <template x-if="signalSoWhat(signal)">
+                    <div class="box bg-line-super-dimmed flex flex-col gap-1.5">
+                      <h4>{{ __('Why it matters to you') }}</h4>
+                      <p class="text-sm leading-relaxed" x-text="signalSoWhat(signal)"></p>
+                    </div>
+                  </template>
+
+                  <div class="flex flex-wrap gap-2 items-center pt-1 text-xs text-content-dimmed">
+                    <span class="badge" :class="severityClass(signal.severity)" x-text="severityLabel(signal.severity)"></span>
+                    <template x-if="signal.primary_official">
+                      <span class="badge"><i class="ti ti-rosette-discount-check"></i>{{ __('Official source') }}</span>
+                    </template>
+                    <template x-if="showsCorroboration(signal)">
+                      <span class="inline-flex items-center gap-1"><i class="ti ti-shield-check"></i><span x-text="corroborationLabel(signal)"></span></span>
+                    </template>
+                    <template x-if="showsConfidence(signal)">
+                      <span x-text="`{{ __('confidence')|e('js') }} ${score(signal.confidence)}`"></span>
+                    </template>
+                  </div>
+
+                  {# Evidence is reference, not reading matter: behind the chat's
+                     disclosure (cards/message.twig, sources group). #}
+                  <div x-data="{ expanded: false }">
+                    <button type="button" class="flex gap-1 items-center py-1 w-full text-sm text-left text-content-dimmed hover:text-content" @click="expanded = !expanded" :aria-expanded="expanded">
+                      <span>{{ __('See the evidence') }}</span>
+                      <span class="badge" x-show="signalCitations(signal).length" x-text="signalCitations(signal).length"></span>
+                      <i class="inline-flex transition-transform duration-200 ti ti-chevron-right shrink-0" :class="expanded && 'rotate-90'"></i>
+                    </button>
+                    <div class="grid transition-[grid-template-rows,margin] duration-300 ease-out" :class="expanded ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr]'">
+                      <div class="flex overflow-hidden flex-col gap-2">
+                        <template x-for="citation in signalCitations(signal)" :key="citation.domain">
+                          <div class="flex gap-4 group">
+                            <div class="flex flex-col gap-2 items-center w-4 shrink-0 pt-0.5">
+                              <i class="text-base ti ti-link text-content-dimmed group-hover:text-content"></i>
+                              <span class="w-px h-full grow bg-line"></span>
+                            </div>
+                            <div class="flex flex-col gap-1 pb-2 min-w-0 text-sm">
+                              <template x-if="citation.url"><a class="font-semibold break-words hover:underline" :href="citation.url" target="_blank" rel="noopener noreferrer" x-text="citation.title || citation.url"></a></template>
+                              <template x-if="!citation.url"><span class="font-semibold" x-text="citation.domain"></span></template>
+                              <blockquote class="whitespace-pre-line text-content-dimmed" x-show="citation.excerpt" x-text="citation.excerpt"></blockquote>
+                            </div>
+                          </div>
+                        </template>
+                        <p class="text-xs text-content-dimmed" x-show="!signalCitations(signal).length">{{ __('No viewable excerpt is available for this signal.') }}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <template x-if="immediateAlertFor(signal)"><div class="flex flex-wrap items-center gap-2"><span class="text-xs text-content-dimmed">{{ __('Immediate alert') }}</span><span class="badge" x-text="deliveryStatusLabel(immediateAlertFor(signal).status)"></span><button type="button" class="button button-xs button-outline" x-show="!immediateAlertFor(signal).acknowledged_at" @click="acknowledge(immediateAlertFor(signal))">{{ p__('button', 'Acknowledge') }}</button><button type="button" class="button button-xs button-outline" @click="feedback(immediateAlertFor(signal), 'useful')">{{ p__('button', 'Useful') }}</button><button type="button" class="button button-xs button-outline" @click="feedback(immediateAlertFor(signal), 'false_positive')">{{ p__('button', 'False positive') }}</button></div></template>
+                </li>
+              </template>
+            </ul>
+          </section>
+        </template>
+
+        <section class="flex flex-col gap-3 scroll-mt-24" id="watch-sources" x-show="sources().length > 0" x-cloak aria-labelledby="watch-sources-heading">
+          <div class="flex gap-2 items-center">
+            <h2 class="text-base" id="watch-sources-heading">{{ p__('heading', 'Sources') }}</h2>
+            <span class="badge" x-text="sources().length"></span>
+          </div>
+          <div class="grid gap-1 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
+            <template x-for="source in sources()" :key="source.id">
+              <a class="flex overflow-hidden flex-col p-0 box" :href="source.url" target="_blank" rel="noopener noreferrer">
+                {# A broken or blocked illustration must not leave a grey hole. #}
+                <template x-if="source.image">
+                  <img class="object-cover w-full h-28" :src="source.image" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$el.remove()">
+                </template>
+                <div class="flex flex-col gap-2 p-3">
+                  <p class="text-sm font-semibold line-clamp-3" x-text="sourceTitle(source)"></p>
+                  <div class="flex flex-wrap gap-2 items-center text-xs text-content-dimmed">
+                    <span class="badge" x-text="sourceLabel(source)"></span>
+                    <time :datetime="sourceDateTime(source)" x-text="sourceTime(source)"></time>
+                  </div>
+                </div>
+              </a>
+            </template>
+          </div>
+        </section>
+
+        <section class="flex flex-col gap-1" x-show="digests.length > 0" aria-labelledby="watch-digests-heading">
+          <h2 class="pb-2 text-base" id="watch-digests-heading">{{ p__('heading', 'Digests') }}</h2>
+          <template x-for="digest in digests" :key="digest.id">
+            <div class="box" x-data="{ expanded: false }">
+              <button type="button" class="flex gap-3 items-center w-full text-sm text-left" @click="expanded = !expanded" :aria-expanded="expanded">
+                <time class="grow" :datetime="dateTime(digest.window_end)" x-text="date(digest.window_end)"></time>
+                <span class="badge" x-text="deliveryStatusLabel(digest.status)"></span>
+                <i class="inline-flex transition-transform duration-200 ti ti-chevron-right text-content-dimmed" :class="expanded && 'rotate-90'"></i>
+              </button>
+              <p class="mt-3 text-sm whitespace-pre-line" x-show="expanded" x-cloak x-text="digest.summary || '{{ __('Digest in progress')|e('js') }}'"></p>
+            </div>
+          </template>
+        </section>
+
+        {# The Chat composer itself, not a copy: same component, same controls,
+           same behaviour, at the foot of the column as in the Chat. The
+           message and its files are really posted, then the reader joins the
+           conversation where the answer is written. #}
+        <div class="sticky bottom-0 z-20 mt-auto" x-show="signals.length > 0" x-cloak>
+          <div class="h-8 to-transparent bg-linear-to-t from-main"></div>
+          <div class="pb-4 bg-main">
+            {% include "snippets/chat/composer-host.twig" with {
+              chat_services: chat_services,
+              chat_file_types: chat_file_types,
+              chat_handoff: true,
+              chat_init: "$nextTick(() => { const folder = selectedWatch?.folder_id; if (folder) { workFolderId = folder; resolveWorkFolderSelection(folder); } })",
+            } %}
+          </div>
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-1 text-sm" role="tabpanel" id="watch-panel-runs" aria-labelledby="watch-tab-runs" tabindex="0" x-show="!detailLoading && detailTab === 'runs'">
+        <p class="text-content-dimmed" x-show="runs.length === 0">{{ __('No runs recorded.') }}</p>
+        <div class="hidden grid-cols-12 gap-3 items-center px-3 py-2 text-xs md:grid text-content-dimmed" x-show="runs.length > 0">
+          <div class="col-span-3">{{ __('Date') }}</div>
+          <div class="col-span-2">{{ __('State') }}</div>
+          <div class="col-span-3">{{ __('Step') }}</div>
+          <div class="col-span-4">{{ __('Results') }}</div>
+        </div>
+        <template x-for="run in runs" :key="run.id">
+          <div class="flex flex-col gap-2 p-3 md:grid md:grid-cols-12 md:gap-3 md:items-center box">
+            <time class="whitespace-nowrap md:col-span-3" :datetime="dateTime(run.created_at)" x-text="date(run.created_at)"></time>
+            <div class="md:col-span-2"><span class="badge" x-text="runStatusLabel(run.status)"></span></div>
+            <div class="md:col-span-3 text-content-dimmed" x-text="runStageLabel(run.stage)"></div>
+            <div class="md:col-span-4">
+              <span x-text="'{{ __(':documents documents · :signals signals')|e('js') }}'.replace(':documents', run.counts?.collected || 0).replace(':signals', run.counts?.signals || 0)"></span>
+              <p class="mt-1 text-xs text-failure" x-show="(run.errors || []).length > 0" x-text="runErrorLabel(run)"></p>
+            </div>
+          </div>
+        </template>
+      </section>
+
+      <section class="flex flex-col gap-3" role="tabpanel" id="watch-panel-review" aria-labelledby="watch-tab-review" tabindex="0" x-show="!detailLoading && detailTab === 'review'">
+        <div class="box flex flex-col gap-1" x-show="reviewSignals().length === 0"><h2>{{ p__('heading', 'Review queue empty') }}</h2><p class="text-sm text-content-dimmed">{{ __('Critical signals that aren’t corroborated enough are held here without an immediate notification.') }}</p></div>
+        <template x-for="signal in reviewSignals()" :key="signal.id"><article class="box flex flex-col gap-4"><div class="flex flex-col gap-2 items-start"><span class="badge badge-alert" x-text="severityLabel(signal.severity)"></span><h2 class="text-base" x-text="signal.claim"></h2></div><div class="flex flex-wrap gap-2"><button type="button" class="button button-sm" @click="reviewSignal(signal, 'immediate')">{{ p__('button', 'Confirm alert') }}</button><button type="button" class="button button-sm button-outline" @click="reviewSignal(signal, 'digest')">{{ p__('button', 'Add to digest') }}</button><button type="button" class="button button-sm button-outline" @click="reviewSignal(signal, 'dismissed')">{{ p__('button', 'Dismiss') }}</button></div></article></template>
+      </section>
+    </div>
+  </template>
+</div>
+
+  {# Settings of the open watch: a V5 modal opened from the head bar's "…"
+     and from Details. Edits apply to selectedWatch; the background refresh
+     leaves it alone while this modal is open (editingSettings()). #}
+  <modal-element name="watch-settings-modal">
+    <template x-if="selectedWatch">
+      <form class="flex flex-col gap-8 modal" @submit.prevent="saveSettings()" aria-labelledby="watch-settings-title">
+        <div class="flex justify-between items-center">
+          <h2 class="text-xl" id="watch-settings-title">{{ p__('heading', 'Watch settings') }}</h2>
+          {% include "/snippets/modal-close.twig" %}
+        </div>
+
+        <div class="flex flex-col gap-6 scroll-area">
+          <div>
+            <label for="watch-settings-name">{{ p__('label', 'Watch name') }}</label>
+            <input id="watch-settings-name" class="mt-2 input" x-model="selectedWatch.name" required>
+          </div>
+
+          <div>
+            <label for="watch-settings-topic">{{ p__('label', 'Watch topic or question') }}</label>
+            <textarea id="watch-settings-topic" rows="3" class="mt-2 input" x-model="selectedWatch.topic"></textarea>
+            <ul class="info mt-2"><li>{{ __('What the watch should look for, phrased as a query. The more precise it is — a market, a regulation, a named company — the less noise there is to sort through afterwards.') }}</li></ul>
+          </div>
+
+          <div>
+            <label for="watch-settings-objective">{{ p__('label', 'What you expect from this watch') }}</label>
+            <textarea id="watch-settings-objective" rows="3" class="mt-2 input" x-model="selectedWatch.objective"></textarea>
+            <ul class="info mt-2"><li>{{ __('Not the topic: you. Your line of work, what you actually do with it. It’s the only field that lets each article say exactly why it matters to you, rather than a generic conclusion.') }}</li><li>{{ __('In your own words. This is what lets the analysis say how each news item helps you, instead of staying general.') }}</li></ul>
+          </div>
+
+          <div x-show="selectedWatch.mode !== 'topic'">
+            <label for="watch-settings-primary">{{ p__('label', 'Official reference sources — one URL per line') }}</label>
+            <textarea id="watch-settings-primary" rows="3" class="mt-2 font-mono text-sm input" x-model="selectedWatch.primary_urls_text"></textarea>
+            <ul class="info mt-2"><li>{{ __('Only add official websites that are already monitored. An official source can confirm a critical alert on its own.') }}</li></ul>
+          </div>
+
+          <hr>
+
+          <div>
+            <label for="watch-settings-frequency">{{ p__('label', 'How often should Avatawork check the sources?') }}</label>
+            <select id="watch-settings-frequency" class="mt-2 input" x-model.number="selectedWatch.frequency_minutes"><template x-if="![60,360,720,1440,10080].includes(Number(selectedWatch.frequency_minutes))"><option :value="Number(selectedWatch.frequency_minutes)" x-text="frequencyLabel(selectedWatch.frequency_minutes)"></option></template><option value="60">{{ __('Every hour') }}</option><option value="360">{{ __('Every 6 hours') }}</option><option value="720">{{ __('Every 12 hours') }}</option><option value="1440">{{ __('Every day — recommended') }}</option><option value="10080">{{ __('Every week') }}</option></select>
+            <ul class="info mt-2"><li>{{ __('Checking more often picks up changes sooner, but uses more of your quota.') }}</li></ul>
+          </div>
+
+          {# Trou n°14: on the pages watched, every passage that changed, without the AI's sorting. #}
+          <label class="flex gap-4 justify-between items-center cursor-pointer" x-show="selectedWatch.mode !== 'topic'">
+            <span><span class="block label">{{ __('Report every change of the page') }}</span><span class="block text-sm text-content-dimmed">{{ __('Each passage that changed, with its before and after, in your bell and by e-mail. Dates, times and counters are ignored.') }}</span></span>
+            <input type="checkbox" class="sr-only peer" x-model="selectedWatch.every_change">
+            <span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+          </label>
+
+          <label class="flex gap-4 justify-between items-center cursor-pointer">
+            <span><span class="block label">{{ __('Notify me immediately about critical information') }}</span><span class="block text-sm text-content-dimmed">{{ __('An alert is only sent when the information is reliable and confirmed enough.') }}</span></span>
+            <input type="checkbox" class="sr-only peer" x-model="selectedWatch.notify_urgent">
+            <span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+          </label>
+
+          <label class="flex gap-4 justify-between items-center cursor-pointer">
+            <span><span class="block label">{{ __('Send me a daily summary') }}</span><span class="block text-sm text-content-dimmed">{{ __('Other useful information is grouped into a single summary.') }}</span></span>
+            <input type="checkbox" class="sr-only peer" x-model="selectedWatch.digest_enabled">
+            <span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+          </label>
+
+          {% include "/snippets/alert-recipients.twig" with {
+            list: 'selectedWatch.alert_recipients', folder: 'selectedWatch.folder_id', muted: 'selectedWatch.muted_recipients', owner: 'selectedWatch.owner_user_id',
+            hint: __('They receive the critical alerts and the daily summary too, in their bell and by e-mail.'),
+          } only %}
+
+          <div class="grid gap-4 sm:grid-cols-2" x-show="selectedWatch.digest_enabled" x-cloak>
+            <div>
+              <label>{{ p__('label', 'Receive the summary at') }}</label>
+              <div class="mt-2">{% include "/snippets/time-picker.twig" with { model: 'selectedWatch.digest_time', ref: 'watchDigestTimeMenu' } only %}</div>
+            </div>
+            <div>
+              <label for="watch-settings-timezone">{{ p__('label', 'Local time for the summary') }}</label>
+              <select id="watch-settings-timezone" class="mt-2 input" x-model="selectedWatch.timezone"><template x-for="timezone in timezoneOptions" :key="timezone.value"><option :value="timezone.value" x-text="timezone.label"></option></template></select>
+              <button type="button" class="flex gap-1 items-center mt-2 text-xs text-content-dimmed hover:text-content" @click="useDetectedTimezone()"><i class="ti ti-current-location"></i>{{ p__('button', 'Use my current time zone') }}</button>
+            </div>
+          </div>
+
+          <hr>
+
+          <div>
+            <label>{{ p__('heading', 'Filtering level') }}</label>
+            <div class="mt-2 tabs" role="radiogroup" aria-label="{{ p__('heading', 'Filtering level') }}">
+              {% for preset, preset_label in { recommended: __('Recommended'), strict: __('Strict'), very_strict: __('Very strict') } %}
+                <button type="button" class="flex-1" role="radio" :aria-checked="sensitivityPreset === '{{ preset }}'" :class="{ active: sensitivityPreset === '{{ preset }}' }" @click="sensitivityPreset = '{{ preset }}'; applySensitivityPreset()">{{ preset_label }}</button>
+              {% endfor %}
+            </div>
+            <ul class="info mt-2">
+              <li x-show="sensitivityPreset === 'recommended'">{{ __('A good balance between useful information and verification.') }}</li>
+              <li x-show="sensitivityPreset === 'strict'">{{ __('Fewer alerts, with a higher reliability bar.') }}</li>
+              <li x-show="sensitivityPreset === 'very_strict'">{{ __('For watches where a false positive must remain exceptional.') }}</li>
+              <li>{{ __('A critical alert is only sent when it’s confirmed by two independent sources or by an official source.') }}</li>
+            </ul>
+          </div>
+
+          <div>
+            <button type="button" class="flex gap-1 items-center py-1 text-sm text-content-dimmed hover:text-content" @click="advancedSettingsOpen = !advancedSettingsOpen" :aria-expanded="advancedSettingsOpen">
+              <span>{{ p__('button', 'Advanced settings') }}</span>
+              <i class="inline-flex transition-transform duration-200 ti ti-chevron-right" :class="advancedSettingsOpen && 'rotate-90'"></i>
+            </button>
+            <div class="flex flex-col gap-6 mt-4" x-show="advancedSettingsOpen" x-cloak>
+              <div>
+                <label>{{ p__('label', 'Required reliability') }}</label>
+                <div class="flex flex-wrap gap-2 mt-2" role="radiogroup" aria-label="{{ p__('label', 'Required reliability') }}"><template x-for="value in [85, 90, 95, 100]" :key="value"><label><input type="radio" class="radio-button" name="watch-min-confidence" :value="value" :checked="Math.round(selectedWatch.min_confidence * 100) === value" @change="setThreshold('min_confidence', value)"><span x-text="`${value} %`"></span></label></template></div>
+                <ul class="info mt-2"><li>{{ __('The higher this level, the more evidence Avatawork requires before keeping a critical alert.') }}</li></ul>
+              </div>
+              <div>
+                <label>{{ p__('label', 'Required novelty') }}</label>
+                <div class="flex flex-wrap gap-2 mt-2" role="radiogroup" aria-label="{{ p__('label', 'Required novelty') }}"><template x-for="value in [70, 80, 90, 100]" :key="value"><label><input type="radio" class="radio-button" name="watch-min-novelty" :value="value" :checked="Math.round(selectedWatch.min_novelty * 100) === value" @change="setThreshold('min_novelty', value)"><span x-text="`${value} %`"></span></label></template></div>
+                <ul class="info mt-2"><li>{{ __('The higher this level, the more information that’s already known or barely different is ignored.') }}</li></ul>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-sm text-content-dimmed" x-text="settingsSummary()"></p>
+        </div>
+
+        <button type="submit" class="w-full button" :processing="saving">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Save settings') }}</button>
+      </form>
+    </template>
+  </modal-element>
+
+  {# Creation, one step per screen like V5's preset wizard. #}
+  <modal-element name="watch-create-modal">
+    <form class="flex flex-col gap-8 modal" @submit.prevent="createStep < 3 ? nextCreateStep() : createWatch()" aria-labelledby="watch-create-title">
+      <div class="flex justify-between items-center">
+        <div>
+          <h2 class="text-xl" id="watch-create-title">{{ p__('heading', 'New watch') }}</h2>
+          {% set create_index %}<span x-text="createStep"></span>{% endset %}
+          <p class="mt-1 text-sm text-content-dimmed">{{ __('Step %s of %s', create_index, 3)|raw }}</p>
+        </div>
+        {% include "snippets/modal-close.twig" with { click: 'closeCreate()' } %}
+      </div>
+
+      <div class="flex flex-col gap-6" x-show="createStep === 1">
+        <p class="text-sm text-content-dimmed" x-show="folderLoading" aria-live="polite">{{ __('Loading folders...') }}</p>
+        <div x-show="!folderLoading && folders.length">
+          <label for="watch-create-folder">{{ p__('label', 'Work folder') }}</label>
+          <select id="watch-create-folder" class="mt-2 input" x-model="model.folder_id" :required="folders.length > 0"><option value="">{{ p__('placeholder', 'Choose a folder') }}</option><template x-for="folder in folders" :key="folder.id"><option :value="folder.id" x-text="folder.name"></option></template></select>
+        </div>
+        {# x-if, not x-show: V5's modal focuses the first input in the DOM, which
+           must be the watch name whenever a folder already exists. #}
+        <template x-if="!folderLoading && !folders.length">
+        <div class="box flex flex-col gap-4">
+          <div><h3>{{ __('No folders yet') }}</h3><p class="text-sm text-content-dimmed">{{ __('Create a project folder to attach this watch to.') }}</p></div>
+          <div>
+            <label for="watch-create-new-folder">{{ p__('label', 'Folder name') }}</label>
+            <div class="flex gap-2 mt-2"><input id="watch-create-new-folder" x-ref="newFolderName" class="input" x-model="newFolderName" @keydown.enter.prevent="createFolder()"><button type="button" class="shrink-0 button" @click="createFolder()" :processing="creatingFolder" :disabled="!newFolderName.trim()">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Create folder') }}</button></div>
+          </div>
+        </div>
+        </template>
+        <div class="flex gap-3 justify-between items-start text-sm text-failure" x-show="folderError" role="alert"><span x-text="folderError"></span><button type="button" class="button button-xs button-outline shrink-0" @click="loadFolders()">{{ p__('button', 'Retry') }}</button></div>
+        <div>
+          <label for="watch-create-name">{{ p__('label', 'Watch name') }}</label>
+          <input id="watch-create-name" x-ref="watchName" class="mt-2 input" x-model="model.name" required placeholder="{{ p__('placeholder', 'Competitors — new offers') }}">
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-6" x-show="createStep === 2">
+        <div>
+          <label>{{ p__('label', 'Monitoring mode') }}</label>
+          <div class="mt-2 tabs" role="radiogroup" aria-label="{{ p__('label', 'Monitoring mode') }}"><template x-for="mode in watchModes()" :key="mode.id"><button type="button" class="flex-1" role="radio" :aria-checked="model.mode === mode.id" :class="{ active: model.mode === mode.id }" x-tooltip="mode.help" @click="model.mode = mode.id"><i class="ti" :class="mode.icon"></i><span x-text="mode.label"></span></button></template></div>
+        </div>
+        <div x-show="model.mode !== 'url'">
+          <label for="watch-create-topic">{{ p__('label', 'Watch topic or question') }}</label>
+          <textarea id="watch-create-topic" rows="3" class="mt-2 input" x-model="model.topic" placeholder="{{ p__('placeholder', 'Regulatory changes affecting our market') }}"></textarea>
+          <ul class="info mt-2"><li>{{ __('What the watch should look for, phrased as a query. The more precise it is — a market, a regulation, a named company — the less noise there is to sort through afterwards.') }}</li></ul>
+        </div>
+        <div>
+          <label for="watch-create-objective">{{ p__('label', 'What you expect from this watch') }}</label>
+          <textarea id="watch-create-objective" rows="3" class="mt-2 input" x-model="model.objective" placeholder="{{ p__('placeholder', 'I advise industrial SMEs and need to anticipate what will change for them.') }}"></textarea>
+          <ul class="info mt-2"><li>{{ __('Not the topic: you. Your line of work, what you actually do with it. It’s the only field that lets each article say exactly why it matters to you, rather than a generic conclusion.') }}</li><li>{{ __('In your own words. This is what lets the analysis say how each news item helps you, instead of staying general.') }}</li></ul>
+        </div>
+        <div x-show="model.mode !== 'topic'">
+          <label for="watch-create-urls">{{ p__('label', 'URLs — one per line') }}</label>
+          <textarea id="watch-create-urls" rows="4" class="mt-2 font-mono text-sm input" x-model="model.urls_text" placeholder="https://example.com/news"></textarea>
+        </div>
+        <div x-show="model.mode !== 'topic'">
+          <label for="watch-create-primary">{{ p__('label', 'Official primary sources — optional') }}</label>
+          <textarea id="watch-create-primary" rows="3" class="mt-2 font-mono text-sm input" x-model="model.primary_urls_text" placeholder="https://regulator.example/announcements"></textarea>
+          <ul class="info mt-2"><li>{{ __('Only copy monitored URLs published by the organization directly concerned. They can confirm a critical alert on their own.') }}</li></ul>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-6" x-show="createStep === 3">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label for="watch-create-frequency">{{ p__('label', 'Frequency') }}</label>
+            <select id="watch-create-frequency" class="mt-2 input" x-model.number="model.frequency_minutes"><option value="60">{{ __('Every hour') }}</option><option value="360">{{ __('Every 6 hours') }}</option><option value="720">{{ __('Every 12 hours') }}</option><option value="1440">{{ __('Every day — recommended') }}</option><option value="10080">{{ __('Every week') }}</option></select>
+          </div>
+          <div>
+            <label>{{ p__('label', 'Digest at') }}</label>
+            <div class="mt-2">{% include "/snippets/time-picker.twig" with { model: 'model.digest_time', ref: 'createWatchDigestTimeMenu' } only %}</div>
+          </div>
+        </div>
+        <label class="flex gap-4 justify-between items-center cursor-pointer">
+          <span class="label">{{ __('Immediate alert for corroborated critical signals') }}</span>
+          <input type="checkbox" class="sr-only peer" x-model="model.notify_urgent">
+          <span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+        </label>
+        <label class="flex gap-4 justify-between items-center cursor-pointer">
+          <span class="label">{{ __('Daily digest for other actionable signals') }}</span>
+          <input type="checkbox" class="sr-only peer" x-model="model.digest_enabled">
+          <span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+        </label>
+      </div>
+
+      <p x-show="createError" x-text="createError" role="alert" class="text-sm text-failure"></p>
+
+      <div class="flex gap-2 items-center">
+        <button type="button" class="grow button button-outline" x-show="createStep > 1" @click="createStep--">{{ p__('button', 'Back') }}</button>
+        <button type="submit" class="grow button" :processing="saving" :disabled="folderLoading || (createStep === 1 && (!model.folder_id || !model.name.trim()))">{% include "/snippets/spinner.twig" %}<span x-text="createStep < 3 ? '{{ p__('button', 'Continue')|e('js') }}' : '{{ p__('button', 'Create watch')|e('js') }}'"></span></button>
+      </div>
+    </form>
+  </modal-element>
+
+  {% include "sections/delete-modal.twig" with {
+    name: 'watch-archive-modal',
+    heading: p__('heading', 'Archive watch'),
+    resource: 'archiveTarget',
+    title: 'archiveTarget.name',
+    message: __('Archive :title?'),
+    details: __('It will stop running and remain available under the “Archived” filter.'),
+    action: 'confirmArchiveWatch()',
+    processing: 'archiving',
+    cancel_action: 'modal.close(); archiveTarget = null',
+    confirm_label: p__('button', 'Archive'),
+  } %}
+
+  {# The routine's API token, shown once after saving. #}
+  <modal-element name="routine-token-modal">
+    <template x-if="routineApiToken">
+      <div class="flex flex-col gap-6 modal" aria-labelledby="routine-token-title">
+        <div class="flex justify-between items-center">
+          <h2 class="text-xl" id="routine-token-title">{{ p__('heading', 'Routine token') }}</h2>
+          {% include "/snippets/modal-close.twig" %}
+        </div>
+        <p class="text-sm text-content-dimmed">{{ __('Copy it now: it won’t be shown again. It lets you start this routine, and this routine only.') }}</p>
+        <div class="flex gap-2 items-center">
+          <input type="text" readonly class="font-mono text-sm input" :value="routineApiToken.token" @focus="$el.select()" aria-label="{{ p__('label', 'Token') }}">
+          <button type="button" class="button button-outline shrink-0" @click="copyRoutineToken()"><i class="ti ti-copy"></i>{{ p__('button', 'Copy') }}</button>
+        </div>
+        <div>
+          <p class="label">{{ p__('label', 'Example call') }}</p>
+          <pre class="overflow-x-auto p-3 mt-2 text-xs rounded-xl bg-intermediate" x-text="routineCurl()"></pre>
+        </div>
+        <button type="button" class="button" @click="modal.close(); routineApiToken = null">{{ p__('button', 'I’ve copied the token') }}</button>
+      </div>
+    </template>
+  </modal-element>
+
+  {% include "sections/delete-modal.twig" with {
+    name: 'routine-delete-modal',
+    heading: p__('heading', 'Delete routine'),
+    resource: 'routineDeleteTarget',
+    title: 'routineDeleteTarget.payload?.label || routineDeleteTarget.payload?.mission?.prompt || ``',
+    message: __('Delete :title?'),
+    details: __('It won’t run again and the authorization given for it is withdrawn. Results already delivered stay in their conversation.'),
+    action: 'confirmDeleteRoutine()',
+    processing: 'routineBusy',
+    cancel_action: 'modal.close(); routineDeleteTarget = null',
+    confirm_label: p__('button', 'Delete'),
+  } %}
+{% endblock %}

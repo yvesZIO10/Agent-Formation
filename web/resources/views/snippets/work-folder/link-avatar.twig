@@ -1,0 +1,15 @@
+{# The tool avatar of a linked object — the same gradient avatars the library
+   index uses. `category` is an Alpine expression resolving to a link category
+   ({ iconKey, icon, color }); `class` adds sizing, e.g. 'avatar-sm'. #}
+<span class="avatar text-white shrink-0 {{ class|default('') }}" :class="{{ category }}.color">
+	<template x-if="{{ category }}.iconKey === 'chat'">{% include "snippets/icons/chat.twig" %}</template>
+	<template x-if="{{ category }}.iconKey === 'writer'">{% include "snippets/icons/writer.twig" %}</template>
+	<template x-if="{{ category }}.iconKey === 'imagine'">{% include "snippets/icons/imagine.twig" %}</template>
+	<template x-if="{{ category }}.iconKey === 'video'">{% include "snippets/icons/video.twig" %}</template>
+	<template x-if="{{ category }}.iconKey === 'transcriber'">{% include "snippets/icons/transcriber.twig" %}</template>
+	<template x-if="{{ category }}.iconKey === 'voiceover'">{% include "snippets/icons/voiceover.twig" %}</template>
+	<template x-if="{{ category }}.iconKey === 'voice-isolator'">{% include "snippets/icons/voice-isolator.twig" %}</template>
+	<template x-if="{{ category }}.iconKey === 'classifier'">{% include "snippets/icons/classifier.twig" %}</template>
+	<template x-if="{{ category }}.iconKey === 'composer'">{% include "snippets/icons/composer.twig" %}</template>
+	<template x-if="!{{ category }}.iconKey"><i class="text-xl" :class="{{ category }}.icon"></i></template>
+</span>

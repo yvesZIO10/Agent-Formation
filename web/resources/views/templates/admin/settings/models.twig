@@ -1,0 +1,918 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/settings' %}
+
+{% set directory = services|map(service => service|merge({'is_available': option[service.key]|default(null) is not empty or service.key in ['ollama', 'capabilities'] or service.custom|default(false)})) %}
+{% set types = {
+	"llm": __("Text model"),
+	"image": __("Image model"),
+	"transcription": __("Audio model"),
+	"embedding": __("Embedding model"),
+	"capability": __("Capability"),
+	"rerank": __("Rerank model"),
+	"tts": __("Text-to-speech model"),
+	"video": __("Video model"),
+	"voice-isolation": __("Voice isolation model")
+} %}
+
+{% set xdata %}
+models({{ directory|json_encode|raw }},
+{{ option.models|default([])|json_encode|raw }},
+{{ types|json_encode|raw }})
+{% endset %}
+
+{% block title p__('title', 'Models') %}
+{% block template %}
+	<div class="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-end">
+		<div class="flex flex-col items-start gap-2">
+			<a href="admin/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+				<span>{{ p__('button', 'Settings') }}</span>
+				<i class="ti ti-chevron-right"></i>
+			</a>
+
+			<h1>{{ p__('heading', 'Models') }}</h1>
+		</div>
+
+		<div class="flex flex-wrap gap-2">
+			<button type="button" class="button button-outline button-sm" @click="modal.open('import-modal')">
+				<i class="ti ti-download"></i>
+				{{ p__('button', 'Import models') }}
+			</button>
+
+			<button type="button" class="button button-accent button-sm" @click="openNewModelModal()">
+				<i class="ti ti-plus"></i>
+				{{ p__('button', 'Add model') }}
+			</button>
+		</div>
+	</div>
+
+	<div class="flex flex-col gap-2">
+		<div class="p-3 rounded-xl border border-line-dimmed">
+			<div class="relative group">
+				<input type="search" name="query" placeholder="{{ __('Search...') }}" class="block p-0 ps-7 w-full h-8 bg-transparent border-none appearance-none cursor-pointer placeholder:text-content-dimmed focus:outline-hidden focus:ring-0 focus:cursor-text peer text-content" autocomplete="off" @input.debounce.500ms="search($event.target.value)">
+
+				<i class="absolute start-0 text-xl -translate-y-1/2 pointer-events-none ti ti-search top-1/2 text-content-dimmed group-hover:text-content peer-not-placeholder-shown:text-content peer-focus:text-content group-grow:w-full"></i>
+			</div>
+		</div>
+
+		<section class="flex flex-col gap-6 box" data-density="comfortable" x-show="showResults" x-cloak>
+			<div class="flex flex-col gap-1">
+				<h2>{{ __('Search results') }}</h2>
+				<p class="text-sm text-content-dimmed">{{ __('Models matching your search query.') }}</p>
+			</div>
+
+			<template x-if="results.length > 0">
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+					<template x-for="item in results" :key="item.key">
+						<template x-for="m in item.models" :key="m.key">
+							{% include "snippets/admin/model.twig" %}
+						</template>
+					</template>
+				</div>
+			</template>
+		</section>
+
+		<template x-for="item in directory" :key="item.key">
+			<section class="flex flex-col gap-6 box" data-density="comfortable" x-show="!showResults" x-cloak>
+				<div class="flex flex-col gap-1">
+					<h2 x-text="item.name"></h2>
+
+					<template x-if="item.is_available">
+						<div class="text-sm text-content-dimmed">
+							<template x-if="item.key == 'capabilities'">
+								<span>{{ __('Built-in capabilities used for search, ingestion and other metered workflows.') }}</span>
+							</template>
+
+							<template x-if="item.key != 'capabilities'">
+								<span>
+									{% set link %}
+									<a :href="`/admin/settings/${item.custom && item.key != 'ollama' ? 'llms/' : ''}${item.key}`" class="text-content group font-medium" target="_blank">
+										<span class="group-hover:underline" x-text="item.name"></span>
+
+										<i class="ti ti-external-link"></i>
+									</a>
+									{% endset %}
+
+									{{ __('Following models are provided by %s integration.', link)|raw }}
+								</span>
+							</template>
+						</div>
+					</template>
+
+					<template x-if="!item.is_available">
+						<div class="flex gap-1 items-center text-sm text-content-dimmed">
+							<i class="text-base ti ti-alert-square-rounded-filled text-failure"></i>
+							{% set service %}
+							<span x-text="item.name"></span>
+							{% endset %}
+
+							{{ __('%s integration is not configured.', service)|raw }}
+
+							<a :href="`/admin/settings/${item.key}`" class="text-content group font-medium flex items-center gap-1" target="_blank">
+								<span class="group-hover:underline" x-text="item.name"></span>
+
+								<i class="ti ti-external-link"></i>
+							</a>
+						</div>
+					</template>
+				</div>
+
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+					<template x-for="m in item.models" :key="m.key">
+						{% include "snippets/admin/model.twig" %}
+					</template>
+				</div>
+			</section>
+		</template>
+	</div>
+
+	<modal-element name="model-modal">
+		<x-form>
+			<form class="flex flex-col gap-8 modal" @submit.prevent="save($event)">
+				<div class="flex justify-between items-center">
+					<div class="flex flex-col items-start gap-1">
+						<div class="font-semibold text-xs text-content-dimmed">
+							<template x-if="step==1">
+								<span>{{ __('Service') }}</span>
+							</template>
+
+							<template x-if="(model.type == 'llm' || model.type == 'embedding' || model.type == 'rerank') && step == 2">
+								<span>{{ __('Details') }}</span>
+							</template>
+
+							<template x-if="model.type == 'llm' && step == 3">
+								<span>{{ __('Configuration') }}</span>
+							</template>
+
+							<template x-if="model.type == 'llm' && step == 4">
+								<span>{{ __('Attributes') }}</span>
+							</template>
+
+							<template x-if="model.type == 'llm' && step == 5">
+								<span>{{ __('Tags') }}</span>
+							</template>
+
+							<template x-if="(model.type == 'embedding' || model.type == 'rerank') && step == 3">
+								<span>{{ __('Tags') }}</span>
+							</template>
+						</div>
+
+						<h2 class="text-xl" x-text="isEditMode ? `{{ p__('heading', 'Edit model') }}` : `{{ p__('heading', 'New model') }}`"></h2>
+					</div>
+
+					{% include "/snippets/modal-close.twig" %}
+				</div>
+
+				<div x-show="step == 1" class="grid grid-cols-2 gap-6">
+					<div class="col-span-2">
+						<label class="flex justify-between items-center p-3 rounded-xl text-intermediate-content border border-intermediate hover:border-line">
+							<span class="font-normal text-base">{{ p__('label', 'Status') }}</span>
+
+							<div class="inline-flex gap-2 items-center cursor-pointer">
+								<input type="checkbox" name="status" class="hidden peer" :checked="model.enabled" x-model="model.enabled">
+
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+
+								<span class="text-content-dimmed peer-checked:hidden">
+									{{ p__('input-value', 'Inactive') }}
+								</span>
+
+								<span class="hidden text-success peer-checked:inline">
+									{{ p__('input-value', 'Active') }}
+								</span>
+							</div>
+						</label>
+					</div>
+
+					<div>
+						<label for="model.service">{{ p__('label', 'Service') }}</label>
+						<select name="model.service" id="model.service" class="mt-2 input" :required="!isEditMode" x-model="model.service" :disabled="isEditMode">
+							<option value="">{{ p__('input-value', 'Select a service') }}</option>
+
+							<template x-for="item in directory.filter(item => (item.allowed_custom_types || []).length > 0)">
+								<option :value="item.key" x-text="item.name" :selected="model.service == item.key"></option>
+							</template>
+						</select>
+					</div>
+
+					<div>
+						<label for="model.type">{{ p__('label', 'Model type') }}</label>
+						<select name="model.type" id="model.type" class="mt-2 input" :required="!isEditMode" x-model="model.type" :disabled="!model.service || isEditMode">
+							<option value="">{{ p__('input-value', 'Select a model type') }}</option>
+
+							<template x-for="type in (service?.allowed_custom_types || [])">
+								<option :value="type" x-text="types[type] ?? type" :selected="model.type == type"></option>
+							</template>
+						</select>
+					</div>
+				</div>
+
+				<template x-if="(model.type == 'llm' || model.type == 'embedding' || model.type == 'rerank') && step == 2">
+					<div class="grid grid-cols-2 gap-6">
+						<div>
+							<label for="model.key">{{ p__('label', 'Key') }}</label>
+							<input class="mt-2 input" type="text" placeholder="gpt-5.2" name="model.key" id="model.key" autocomplete="off" x-model="model.key" @input="setModelName($event.target.value, model)" :required="!isEditMode" :disabled="isEditMode">
+
+							<ul class="info mt-2">
+								<li>
+									{{ __('The key is used to identify the model. It must be unique.') }}
+								</li>
+							</ul>
+						</div>
+
+						<div>
+							<label for="model.name">{{ p__('label', 'Name') }}</label>
+							<input class="mt-2 input" type="text" name="model.name" id="model.name" autocomplete="off" placeholder="GPT 5.2" x-model="model.name">
+
+							<ul class="info mt-2">
+								<li>
+									{{ __('The name will be shown to end users. If left empty, it will be generated from the key.') }}
+								</li>
+							</ul>
+						</div>
+
+						<template x-if="service.custom">
+							<div class="col-span-2">
+								<label for="model.provider.name">{{ p__('label', 'Provider') }}</label>
+								<input class="mt-2 input" type="text" name="model.provider.name" id="model.provider.name" autocomplete="off" placeholder="OpenAI" x-model="model.provider.name">
+
+								<ul class="info mt-2">
+									<li>
+										{{ __('The provider is the name of the model provider. Example: Meta, OpenAI, etc.') }}
+									</li>
+								</ul>
+							</div>
+						</template>
+
+						<div class="col-span-2">
+							<label for="model.description">{{ p__('label', 'Description') }}</label>
+							<input class="mt-2 input" type="text" name="model.description" id="model.description" autocomplete="off" placeholder="Llama 3.2" x-model="model.description">
+						</div>
+					</div>
+				</template>
+
+				<div x-show="model.type == 'llm' && step == 3" x-cloak>
+					<div class="flex flex-col gap-2">
+						<template x-if="isFusionModel(model)">
+							<div class="flex flex-col gap-5 p-4 rounded-xl border border-line-dimmed bg-line-dimmed/20">
+								<div class="flex flex-col gap-1">
+									<div class="flex items-center gap-2">
+										<i class="ti ti-route text-content-dimmed"></i>
+										<h3 class="text-sm">{{ __('OpenRouter Fusion') }}</h3>
+										<span class="badge badge-outline text-xs">{{ __('Premium') }}</span>
+									</div>
+
+									<p class="text-xs text-content-dimmed">
+										{{ __('Use an OpenRouter preset for production. Advanced mode replaces the preset with the exact analysis models and judge model you choose below.') }}
+									</p>
+								</div>
+
+								<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+									<div>
+										<label for="model.config.fusion_mode">{{ p__('label', 'Fusion mode') }}</label>
+										<select name="model.config.fusion_mode" id="model.config.fusion_mode" class="mt-2 input" x-model="model.config.fusion_mode" @change="setFusionMode($event.target.value)">
+											<option value="preset">{{ __('OpenRouter preset (recommended)') }}</option>
+											<option value="custom">{{ __('Advanced: choose models') }}</option>
+										</select>
+									</div>
+
+									<template x-if="model.config.fusion_mode !== 'custom'">
+										<div>
+											<label for="model.config.fusion_preset">{{ p__('label', 'Preset') }}</label>
+											<select name="model.config.fusion_preset" id="model.config.fusion_preset" class="mt-2 input" x-model="model.config.fusion_preset">
+												<option value="general-budget">{{ __('Fusion Budget') }}</option>
+												<option value="general-high">{{ __('Fusion Quality') }}</option>
+											</select>
+
+											<p class="mt-2 text-xs text-content-dimmed">
+												{{ __('OpenRouter chooses and maintains the panel and judge for this preset.') }}
+											</p>
+										</div>
+									</template>
+								</div>
+
+								<template x-if="model.config.fusion_mode === 'custom'">
+									<div class="grid grid-cols-1 gap-4">
+										<div class="rounded-xl border border-line-dimmed p-3">
+											<div class="flex items-center justify-between gap-3">
+												<div>
+													<label for="fusion-model-search">{{ p__('label', 'Analysis models') }}</label>
+													<p class="mt-1 text-xs text-content-dimmed">
+														{{ __('Pick the models that answer in parallel. This replaces the selected preset.') }}
+													</p>
+												</div>
+
+												<span class="badge badge-outline shrink-0" x-text="`${selectedFusionModelOptions.length}/8`"></span>
+											</div>
+
+											<template x-if="selectedFusionModelOptions.length > 0">
+												<div class="flex flex-wrap gap-2 mt-3">
+													<template x-for="option in selectedFusionModelOptions" :key="option.key">
+														<button type="button" class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-lg border border-line-dimmed bg-main hover:border-line" @click="removeFusionAnalysisModel(option.key)">
+															<span class="max-w-56 truncate" x-text="option.name == option.key ? option.key : option.name"></span>
+															<i class="ti ti-x"></i>
+														</button>
+													</template>
+												</div>
+											</template>
+
+											<div class="relative mt-3">
+												<input id="fusion-model-search" type="search" class="input ps-9" autocomplete="off" placeholder="{{ __('Search models...')|e('html_attr') }}" x-model="fusionModelSearch">
+												<i class="absolute text-xl -translate-y-1/2 pointer-events-none ti ti-search start-3 top-1/2 text-content-dimmed"></i>
+											</div>
+
+											<div class="mt-2 overflow-y-auto rounded-xl border border-line-dimmed divide-y divide-line-dimmed max-h-56">
+												<template x-if="filteredFusionModelOptions.length === 0">
+													<div class="p-3 text-sm text-content-dimmed">{{ __('No models found.') }}</div>
+												</template>
+
+												<template x-for="option in filteredFusionModelOptions" :key="option.key">
+													<label class="flex gap-3 items-start p-3 cursor-pointer hover:bg-line-dimmed/20" :class="isFusionAnalysisModelSelected(option.key) ? 'bg-line-dimmed/20' : ''">
+														<input type="checkbox" class="hidden peer" :checked="isFusionAnalysisModelSelected(option.key)" :disabled="!isFusionAnalysisModelSelected(option.key) && selectedFusionModelOptions.length >= 8" @change="toggleFusionAnalysisModel(option.key)">
+														<span class="flex items-center justify-center mt-0.5 size-5 rounded-md border border-line-dimmed bg-main transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] peer-checked:border-success/50 peer-checked:bg-success/10 peer-disabled:opacity-40">
+															<i class="ti ti-check text-sm text-success opacity-0 transition-opacity peer-checked:opacity-100"></i>
+														</span>
+														<span class="min-w-0 flex flex-col">
+															<span class="text-sm line-clamp-1" x-text="option.name"></span>
+															<span class="text-xs text-content-dimmed line-clamp-1" x-text="option.key"></span>
+														</span>
+													</label>
+												</template>
+											</div>
+
+											<div class="mt-2 flex flex-col gap-1 text-xs text-content-dimmed">
+												<p>{{ __('Select 1 to 8 models. Each selected model runs with OpenRouter web search and web fetch.') }}</p>
+												<p x-show="selectedFusionModelOptions.length === 0">{{ __('No model selected yet. Leave advanced mode or select at least one panel model.') }}</p>
+												<p x-show="selectedFusionModelOptions.length >= 8">{{ __('Maximum reached. Remove a model before adding another one.') }}</p>
+											</div>
+										</div>
+
+										<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+											<div>
+												<label for="model.config.fusion_judge_model">{{ p__('label', 'Judge model') }}</label>
+												<select name="model.config.fusion_judge_model" id="model.config.fusion_judge_model" class="mt-2 input" x-model="model.config.fusion_judge_model">
+													<option value="">{{ __('OpenRouter default') }}</option>
+													<template x-for="option in fusionModelOptions" :key="option.key">
+														<option :value="option.key" x-text="option.name == option.key ? option.key : `${option.name} - ${option.key}`"></option>
+													</template>
+												</select>
+
+												<p class="mt-2 text-xs text-content-dimmed">
+													{{ __('The judge compares the panel responses and writes the structured analysis.') }}
+												</p>
+											</div>
+
+											<div>
+												<label for="model.config.fusion_max_tool_calls">{{ p__('label', 'Max tool calls') }}</label>
+												<input class="mt-2 input" type="number" min="1" max="16" name="model.config.fusion_max_tool_calls" id="model.config.fusion_max_tool_calls" autocomplete="off" placeholder="8" x-model.number="model.config.fusion_max_tool_calls">
+
+												<p class="mt-2 text-xs text-content-dimmed">
+													{{ __('Recommended: 8. Higher values allow more web search/fetch steps and can increase cost and latency.') }}
+												</p>
+											</div>
+										</div>
+									</div>
+								</template>
+							</div>
+						</template>
+
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="text-sm">
+									{{ __('Vision') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Enable only if the model supports vision') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" name="model.vision" x-model="model.vision">
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="text-sm">
+									{{ __('Tool calling') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Enable only if the model supports tool calling') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" name="model.capabilities.function_calling" x-model="model.capabilities.function_calling">
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="text-sm">
+									{{ __('Streaming') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Enable only if the model supports streaming') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" name="model.capabilities.streaming" x-model="model.capabilities.streaming">
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<div class="flex flex-col gap-4 box hover:border-line">
+							<label class="flex gap-4 items-center cursor-pointer">
+								<div>
+									<div class="text-sm">
+										{{ __('Reasoning') }}
+									</div>
+
+									<div class="font-normal text-content-dimmed">
+										{{ __('Configure model thinking support and runtime controls') }}
+									</div>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" :checked="model.capabilities?.reasoning" @change="toggleReasoningProfile($event.target.checked)">
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+
+							<template x-if="model.capabilities?.reasoning">
+								<div class="flex flex-col gap-4">
+									<div>
+										<label for="model.capabilities.reasoning.mode">{{ p__('label', 'Thinking mode') }}</label>
+										<select id="model.capabilities.reasoning.mode" class="mt-2 input" required x-model="model.capabilities.reasoning.mode" @change="onReasoningModeChange()">
+											<option value="">{{ p__('input-value', 'Select a thinking mode') }}</option>
+											<option value="adaptive">{{ __('Adaptive') }}</option>
+											<option value="extended">{{ __('Extended') }}</option>
+											<option value="optional">{{ __('Optional') }}</option>
+											<option value="intrinsic">{{ __('Intrinsic') }}</option>
+										</select>
+
+										<ul class="info mt-2">
+											<template x-if="model.capabilities.reasoning.mode === 'adaptive'">
+												<li>
+													{{ __('The model evaluates the complexity of each request and determines whether and how much to use extended thinking. Users can disable thinking entirely or choose the thinking effort.') }}
+												</li>
+											</template>
+
+											<template x-if="model.capabilities.reasoning.mode === 'extended'">
+												<li>
+													{{ __('Users can disable thinking entirely or choose a reasoning budget. When a budget is selected, the model always reasons before responding.') }}
+												</li>
+											</template>
+
+											<template x-if="model.capabilities.reasoning.mode === 'optional'">
+												<li>
+													{{ __('Users can enable or disable reasoning. The model supports reasoning, but does not provide additional controls. When enabled, the model decides how much to think for each request.') }}
+												</li>
+											</template>
+
+											<template x-if="model.capabilities.reasoning.mode === 'intrinsic'">
+												<li>
+													{{ __('Users cannot turn off thinking. The model always reasons before responding. If effort levels are selected, users can choose the thinking effort.') }}
+												</li>
+											</template>
+										</ul>
+									</div>
+
+									<template x-if="['adaptive', 'extended', 'intrinsic'].includes(model.capabilities.reasoning.mode)">
+										<div class="flex flex-col gap-2">
+											<div class="label">
+												<template x-if="model.capabilities.reasoning.mode !== 'intrinsic'">
+													<span class="text-xs text-failure">*</span>
+												</template>
+												<span x-text="model.capabilities.reasoning.mode === 'extended' ? '{{ __('Budget tokens') }}' : '{{ __('Effort levels') }}'"></span>
+											</div>
+
+											<div class="flex flex-wrap gap-1">
+												<template x-for="value in ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']" :key="value">
+													<button type="button" class="badge capitalize" :class="model.capabilities.reasoning.effort?.options?.includes(value) ? '' : 'badge-outline'" @click="toggleReasoningEffort(value)" x-text="value"></button>
+												</template>
+
+												<template x-if="model.capabilities.reasoning.mode !== 'intrinsic' && model.capabilities.reasoning.effort?.options?.length < 1">
+													<input type="text" name="empty_effort_options" required class="hidden">
+												</template>
+											</div>
+										</div>
+									</template>
+								</div>
+							</template>
+						</div>
+					</div>
+				</div>
+
+				<template x-if="model.type == 'llm' && step == 4">
+					<div class="grid grid-cols-2 gap-6">
+						<div>
+							<label for="model.specs.speed">{{ p__('label', 'Speed') }}</label>
+							<select name="model.specs.speed" id="model.specs.speed" class="mt-2 input" x-model="model.specs.speed">
+								<option value="">{{ p__('input-value', 'Unspecified') }}</option>
+								<option value="1">{{ __('Slowest') }}
+									●</option>
+								<option value="2">{{ __('Slow') }}
+									●●</option>
+								<option value="3">{{ __('Moderate') }}
+									●●●</option>
+								<option value="4">{{ __('Fast') }}
+									●●●●</option>
+								<option value="5">{{ __('Fastest') }}
+									●●●●●</option>
+							</select>
+						</div>
+
+						<template x-if="model.capabilities.reasoning">
+							<div>
+								<label for="model.specs.reasoning_level">{{ p__('label', 'Reasoning level') }}</label>
+								<select name="model.specs.reasoning_level" id="model.specs.reasoning_level" class="mt-2 input" x-model="model.specs.reasoning_level">
+									<option value="">{{ p__('input-value', 'Unspecified') }}</option>
+									<option value="1">{{ __('Low') }}
+										●</option>
+									<option value="2">{{ __('Medium') }}
+										●●</option>
+									<option value="3">{{ __('High') }}
+										●●●</option>
+									<option value="4">{{ __('Very high') }}
+										●●●●</option>
+									<option value="5">{{ __('Extreme') }}
+										●●●●●</option>
+								</select>
+							</div>
+						</template>
+
+						<template x-if="!model.capabilities.reasoning">
+							<div>
+								<label for="model.specs.intelligence">{{ p__('label', 'Intelligence') }}</label>
+								<select name="model.specs.intelligence" id="model.specs.intelligence" class="mt-2 input" x-model="model.specs.intelligence">
+									<option value="">{{ p__('input-value', 'Unspecified') }}</option>
+									<option value="1">{{ __('Low') }}
+										●</option>
+									<option value="2">{{ __('Medium') }}
+										●●</option>
+									<option value="3">{{ __('High') }}
+										●●●</option>
+									<option value="4">{{ __('Very high') }}
+										●●●●</option>
+									<option value="5">{{ __('Extreme') }}
+										●●●●●</option>
+								</select>
+							</div>
+						</template>
+
+						<div>
+							<label for="model.specs.context_window">{{ p__('label', 'Context window') }}</label>
+							<input class="mt-2 input" type="number" min="0" name="model.specs.context_window" id="model.specs.context_window" autocomplete="off" placeholder="100000" x-model="model.specs.context_window">
+
+							<ul class="info mt-2">
+								<li>
+									{{ __('The context window is the number of tokens that the model can use to generate a response. Leave empty to unset.') }}
+								</li>
+							</ul>
+						</div>
+
+						<div>
+							<label for="model.specs.max_output_tokens">{{ p__('label', 'Max output tokens') }}</label>
+							<input class="mt-2 input" type="number" min="0" name="model.specs.max_output_tokens" id="model.specs.max_output_tokens" autocomplete="off" placeholder="100000" x-model="model.specs.max_output_tokens">
+
+							<ul class="info mt-2">
+								<li>
+									{{ __('The max output tokens is the number of tokens that the model can generate. Leave empty to unset.') }}
+								</li>
+							</ul>
+						</div>
+
+						<div class="col-span-2">
+							<label for="model.specs.knowledge_cutoff">{{ p__('label', 'Knowledge cutoff') }}</label>
+							<input type="hidden" x-model="model.specs.knowledge_cutoff"/>
+							<x-datepicker class="block mt-2" id="model.specs.knowledge_cutoff" placeholder="{{ __('No knowledge cutoff') }}" @change="model.specs.knowledge_cutoff = $el.getValue()" :data-value="model.specs.knowledge_cutoff ?? null"></x-datepicker>
+
+							<ul class="info mt-2">
+								<li>
+									{{ __("The knowledge cutoff is the date before which the model will not be able to use any knowledge. Leave empty to unset.") }}
+								</li>
+							</ul>
+						</div>
+					</div>
+				</template>
+
+				<template x-if="step != 1 && step == stepCount">
+					<div class="flex flex-col gap-2">
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="text-sm">
+									{{ __('Deprecated') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Enable only if the model is deprecated') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" name="model.attributes.deprecated" x-model="model.attributes.deprecated">
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="text-sm">
+									{{ __('Preview') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Enable only if the model is a preview') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" name="model.attributes.preview" x-model="model.attributes.preview">
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="text-sm">
+									{{ __('Turbo') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Enable only if the model is a turbo') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" name="model.attributes.turbo" x-model="model.attributes.turbo">
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+					</div>
+				</template>
+
+				<div class="flex gap-4 justify-end">
+					<template x-if="step == 1">
+						<button type="button" class="button button-outline" @click="modal.close()" type="button">
+							{{ p__('button', 'Cancel') }}
+						</button>
+					</template>
+
+					<template x-if="step > 1">
+						<button type="button" class="button button-outline" @click="step--" type="button">
+							<i class="ti ti-arrow-left"></i>
+							{{ p__('button', 'Back') }}
+						</button>
+					</template>
+
+					<button type="button" class="button" :processing="step == stepCount && isProcessing" :disabled="step == stepCount && isProcessing" @click.stop.prevent="step < stepCount ? nextModelStep() : save($event)">
+						{% include "/snippets/spinner.twig" %}
+
+						<template x-if="step < stepCount">
+							<span>
+								{{ p__('button', 'Next') }}
+							</span>
+						</template>
+
+						<template x-if="step < stepCount">
+							<i class="ti ti-arrow-right"></i>
+						</template>
+
+						<template x-if="step == stepCount">
+							<span x-text="isEditMode ? `{{ p__('button', 'Update model') }}` : `{{ p__('button', 'Add model') }}`"></span>
+						</template>
+					</button>
+				</div>
+			</form>
+		</x-form>
+	</modal-element>
+
+	<modal-element name="model">
+		<template x-if="currentResource">
+			<div @submit.prevent="modal.close()" class="flex flex-col gap-8 modal">
+				<div class="flex justify-between items-center">
+					<h2 class="text-xl">{{ p__('heading', 'Model details') }}</h2>
+
+					{% include "/snippets/modal-close.twig" %}
+				</div>
+
+				<div class="flex items-center gap-4">
+					<x-avatar :mask="currentResource.model.icon || currentResource.model.provider?.icon || currentResource.service.icon" :icon="!currentResource.model.icon && !currentResource.model.provider?.icon && !currentResource.service.icon ? 'cpu' : null" class="contain avatar-lg avatar-outline"></x-avatar>
+
+					<div class="flex flex-col">
+						<h3 class="line-clamp-1" x-text="currentResource.model.name" :title="currentResource.model.name"></h3>
+						<div class="text-sm text-content-dimmed line-clamp-1" x-text="currentResource.model.provider?.name || currentResource.service.name"></div>
+					</div>
+				</div>
+
+				<template x-if="currentResource.model.description">
+					<p x-text="currentResource.model.description" class="text-content-dimmed"></p>
+				</template>
+
+				<template x-if="['video', 'image'].includes(currentResource.model.type)">
+					<div class="flex flex-col gap-2 border-t border-line-dimmed pt-6">
+						<label for="model-use-for">{{ p__('label', 'Good for') }}</label>
+						<textarea id="model-use-for" rows="3" class="input" maxlength="300" x-model="currentResource.model.use_for" placeholder="{{ __('E.g. Good for: faces, emotions, close-ups. Less good for: walking, body movement.') }}"></textarea>
+						<p class="text-xs text-content-dimmed">{{ __('Read by the Agents when they choose a model for a shot. Update it after each bench.') }}</p>
+						<button type="button" class="self-end button button-outline button-sm" :disabled="isProcessing" @click="update(currentResource.service, currentResource.model, { use_for: (currentResource.model.use_for || '').trim() })">{{ p__('button', 'Save') }}</button>
+					</div>
+				</template>
+
+				<template x-if="currentResource.model.type == 'llm'">
+					<div class="grid grid-cols-1 xs:grid-cols-2 gap-6 items-center text-sm border-t border-line-dimmed pt-6">
+						<div>
+							<div class="text-content-dimmed">{{ __('Context window') }}</div>
+							<div class="font-bold">
+								<template x-if="currentResource.model.specs?.context_window">
+									<x-credit :data-value="currentResource.model.specs.context_window" :title="currentResource.model.specs.context_window"></x-credit>
+								</template>
+
+								<template x-if="!currentResource.model.specs?.context_window">
+									<span class="text-content-dimmed">N/A</span>
+								</template>
+							</div>
+						</div>
+
+						<div>
+							<div class="text-content-dimmed">{{ __('Max output tokens') }}</div>
+							<div class="font-bold">
+								<template x-if="currentResource.model.specs?.max_output_tokens">
+									<x-credit :data-value="currentResource.model.specs.max_output_tokens" :title="currentResource.model.specs.max_output_tokens"></x-credit>
+								</template>
+
+								<template x-if="!currentResource.model.specs?.max_output_tokens">
+									<span class="text-content-dimmed">N/A</span>
+								</template>
+							</div>
+						</div>
+					</div>
+				</template>
+
+				<template x-if="currentResource.model.specs?.reasoning_level || currentResource.model.specs?.performance || currentResource.model.specs?.intelligence || currentResource.model.specs?.speed">
+					<div class="flex flex-col gap-6 xs:gap-2 text-sm text-content-dimmed border-t border-line-dimmed pt-6">
+						<template x-if="currentResource.model.specs?.reasoning_level">
+							<div class="flex flex-col xs:flex-row items-start xs:items-center gap-2">
+								<div class="xs:w-32">{{ __('Reasoning') }}</div>
+								<div class="w-full xs:w-auto xs:grow">
+									<div class="grid grid-cols-5 gap-1">
+										<template x-for="i in 5">
+											<span class="h-1.5 rounded" :class="i <= currentResource.model.specs.reasoning_level ? 'bg-content' : 'bg-line-dimmed'"></span>
+										</template>
+									</div>
+								</div>
+							</div>
+						</template>
+
+						<template x-if="currentResource.model.specs?.performance">
+							<div class="flex flex-col xs:flex-row items-start xs:items-center gap-2">
+								<div class="w-full xs:w-32">{{ __('Performance') }}</div>
+								<div class="w-full xs:w-auto xs:grow">
+									<div class="grid grid-cols-5 gap-1">
+										<template x-for="i in 5">
+											<span class="h-1.5 rounded" :class="i <= currentResource.model.specs.performance ? 'bg-content' : 'bg-line-dimmed'"></span>
+										</template>
+									</div>
+								</div>
+							</div>
+						</template>
+
+						<template x-if="currentResource.model.specs?.intelligence">
+							<div class="flex flex-col xs:flex-row items-start xs:items-center gap-2">
+								<div class="w-full xs:w-32">{{ __('Intelligence') }}</div>
+								<div class="w-full xs:w-auto xs:grow">
+									<div class="grid grid-cols-5 gap-1">
+										<template x-for="i in 5">
+											<span class="h-1.5 rounded" :class="i <= currentResource.model.specs.intelligence ? 'bg-content' : 'bg-line-dimmed'"></span>
+										</template>
+									</div>
+								</div>
+							</div>
+						</template>
+
+						<template x-if="currentResource.model.specs?.speed">
+							<div class="flex flex-col xs:flex-row items-start xs:items-center gap-2">
+								<div class="w-full xs:w-32">{{ __('Speed') }}</div>
+								<div class="w-full xs:w-auto xs:grow">
+									<div class="grid grid-cols-5 gap-1">
+										<template x-for="i in 5">
+											<span class="h-1.5 rounded" :class="i <= currentResource.model.specs.speed ? 'bg-content' : 'bg-line-dimmed'"></span>
+										</template>
+									</div>
+								</div>
+							</div>
+						</template>
+					</div>
+				</template>
+
+				<template x-if="currentResource.model.rates || currentResource.service.rates">
+					<div class="grid grid-cols-1 xs:grid-cols-2 gap-6 items-center text-sm border-t border-line-dimmed pt-6">
+						<template x-for="r in (currentResource.model.rates || []).concat(currentResource.service.rates || [])">
+							<div>
+								<div class="text-content-dimmed capitalize" x-text="r.type == 'all' ? '{{ __('Universal') }}' : r.type"></div>
+								<div class="font-bold">
+									<template x-if="r.value <= 1">
+										<x-credit :data-value="r.value == 0 ? null : 1/r.value" :format="`1 credit = :count ${r.unit}`"></x-credit>
+									</template>
+
+									<template x-if="r.value > 1">
+										<x-credit :data-value="r.value" :format="`1 ${r.unit} = :count credits`"></x-credit>
+									</template>
+								</div>
+							</div>
+						</template>
+					</div>
+				</template>
+
+				<div class="flex items-center gap-4" :class="currentResource.model.specs?.knowledge_cutoff ? 'border-t border-line-dimmed pt-6' : null">
+					<div class="flex items-center gap-1">
+						<template x-if="currentResource.model.modalities?.input?.includes('image')">
+							<i class="ti ti-photo text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Can analyze images') }}"></i>
+						</template>
+
+						<template x-if="currentResource.model.capabilities?.function_calling">
+							<button type="button" @click="modal.open('supercharged')" class="ti ti-bolt text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Supercharged') }}"></button>
+						</template>
+
+						<template x-if="currentResource.model.capabilities?.reasoning">
+							<i class="ti ti-brain text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Reasoning enabled') }}"></i>
+						</template>
+
+						<template x-if="currentResource.model.attributes?.preview">
+							<i class="ti ti-test-pipe text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Experimental') }}"></i>
+						</template>
+
+						<template x-if="currentResource.model.attributes?.turbo">
+							<i class="ti ti-progress-bolt text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Optimized for speed') }}"></i>
+						</template>
+					</div>
+
+					<template x-if="currentResource.model.specs?.knowledge_cutoff">
+						<div class="flex items-center gap-1 text-xs ms-auto">
+							<span class="text-content-dimmed">{{ __('Knowledge cutoff') }}:</span>
+							<x-time :datetime="currentResource.model.specs.knowledge_cutoff" data-type="date"></x-time>
+						</div>
+					</template>
+				</div>
+
+				<div class="flex flex-col gap-2">
+					<template x-if="currentResource.model.custom">
+						<button type="button" @click="edit(currentResource.service, currentResource.model)" class="w-full button">
+							{{ p__('button', 'Edit model') }}
+						</button>
+					</template>
+
+					<template x-if="currentResource.model.custom">
+						<button type="button" @click="modal.open('delete-modal')" class="w-full button button-outline text-failure">
+							{{ p__('button', 'Delete model') }}
+						</button>
+					</template>
+
+					<template x-if="!currentResource.model.custom">
+						<button type="button" @click="modal.close()" class="w-full button button-outline">
+							{{ p__('button', 'Close') }}
+						</button>
+					</template>
+				</div>
+			</div>
+		</template>
+	</modal-element>
+
+	{% include "sections/delete-modal.twig" with {
+    heading: p__('heading', 'Delete model'),
+    message: __('Do you really want to delete :title?'),
+    details: __('This model will be permanently deleted. This action cannot be reverted once confirmed.'),
+    title: '`${currentResource.model.name}`'
+  } %}
+
+	<modal-element name="import-modal">
+		<div class="flex flex-col gap-8 modal">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl">{{ p__('heading', 'Import models') }}</h2>
+
+				{% include "/snippets/modal-close.twig" %}
+			</div>
+
+			<div class="flex flex-col gap-4 text-sm">
+				<p>{{ __('This will import all available models from the built-in catalog. Models that already exist will be skipped.') }}</p>
+				<p class="text-content-dimmed">{{ __('Imported models will appear as custom models that you can edit, enable, disable, or delete.') }}</p>
+			</div>
+
+			<div class="flex gap-4 justify-end">
+				<button type="button" class="button button-outline" @click="modal.close()">
+					{{ p__('button', 'Cancel') }}
+				</button>
+
+				<button type="button" class="button button-accent" :processing="isImporting" @click="importModels()">
+					{% include "/snippets/spinner.twig" %}
+					<span>{{ p__('button', 'Import all') }}</span>
+				</button>
+			</div>
+		</div>
+	</modal-element>
+{% endblock %}

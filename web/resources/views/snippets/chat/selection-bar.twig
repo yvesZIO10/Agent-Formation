@@ -1,0 +1,33 @@
+{#
+	V5's quote button over a selection in an answer.
+
+	handleTextSelection() places it over the selection's start, inside its
+	parent (which must be `relative`), and writes the passage into its dataset;
+	selectQuote() and startSideDiscussion() read it back. Every one of those
+	guards on `$refs.quote`, so a chat host that does not render this loses
+	quoting silently — hence one snippet, included by each host.
+
+	Takes:
+	  show_side_discussion  Avatawork: also offer a side discussion on the
+	                        passage (not inside the side panel itself).
+#}
+{% if show_side_discussion|default(false) %}
+	<div x-ref="quote" class="hidden absolute top-0 left-1/2 z-40 items-center -mt-8 h-6 text-sm font-bold whitespace-nowrap rounded-md border shadow-md border-line bg-main overflow-hidden">
+		<button type="button" class="flex gap-1 items-center px-2 h-full hover:bg-line-dimmed" x-tooltip.raw="{{ __('Reply') }}" @click="selectQuote">
+			<i class="text-lg ti ti-corner-down-right"></i>
+			{{ p__('button', 'Reply') }}
+		</button>
+
+		<span class="w-px h-3.5 bg-line"></span>
+
+		<button type="button" class="flex gap-1 items-center px-2 h-full hover:bg-line-dimmed" aria-label="{{ p__('button', 'Start a side conversation') }}" x-tooltip.raw="{{ p__('button', 'Start a side conversation') }}" @click="startSideDiscussion()">
+			<i class="text-lg ti ti-messages"></i>
+			<span class="hidden sm:inline">{{ p__('button', 'Side chat') }}</span>
+		</button>
+	</div>
+{% else %}
+	<button type="button" x-ref="quote" class="hidden absolute top-0 left-1/2 z-40 gap-1 justify-center items-center px-2 py-1 -mt-8 h-6 text-sm font-bold rounded-md border shadow-md border-line bg-main" x-tooltip.raw="{{ __('Reply') }}" @click="selectQuote">
+		<i class="text-lg ti ti-corner-down-right"></i>
+		{{ p__('button', 'Reply') }}
+	</button>
+{% endif %}

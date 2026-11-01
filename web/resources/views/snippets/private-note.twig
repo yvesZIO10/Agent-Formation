@@ -1,0 +1,9 @@
+{#
+	The line under a tool's empty-state heading while private mode is on,
+	saying what happens to what is made here.
+#}
+<template x-if="$store.privateMode?.active">
+	<p class="mx-auto mt-3 max-w-lg text-sm text-center">
+		{{ __('Private mode is on. What you create here stays out of your history and library, and is deleted after the retention period.') }}
+	</p>
+</template>

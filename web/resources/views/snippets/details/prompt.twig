@@ -1,0 +1,65 @@
+{#
+  The prompt an item was generated from. Stored in `params` on every generated
+  item and never surfaced until now, so it is worth the space when present.
+
+  Long prompts are clamped behind a show more/less toggle. "Long" is decided by
+  measuring the rendered element rather than counting characters: the panel is a
+  fixed width, but where the text wraps depends on the words in it, so the same
+  character count can be two lines or six.
+#}
+<template x-if="item.params?.prompt">
+	<hr>
+</template>
+
+<template x-if="item.params?.prompt">
+	<div class="flex flex-col"
+		x-data="{
+			expanded: false,
+
+			/* Whether the clamp is actually hiding anything, and so whether the
+			   toggle has any reason to exist. */
+			isClamped: false,
+
+			/* Only meaningful while collapsed — an expanded element never
+			   overflows — so callers measure from that state. The element is
+			   passed in on the first pass because this runs before $refs is
+			   populated; later calls can fall back to the ref. */
+			check(el) {
+				const target = el || this.$refs.prompt;
+
+				this.$nextTick(() => {
+					this.isClamped = !!target
+						&& target.scrollHeight - target.clientHeight > 1;
+				});
+			},
+
+			/* A different item means a different prompt: start collapsed again
+			   rather than carrying the previous one's state over. */
+			reset(el) {
+				this.expanded = false;
+				this.check(el);
+			},
+		}"
+		@resize.window.debounce.150ms="if (!expanded) check()">
+
+		<h4 class="text-xs text-content-dimmed font-normal">{{ p__('heading', 'Prompt') }}</h4>
+
+		{# data-copy so copying yields the whole prompt even while it is clamped. #}
+		<x-copy x-ref="prompt"
+			class="whitespace-pre-wrap text-sm"
+			:class="expanded ? '' : 'line-clamp-4'"
+			:data-copy="item.params.prompt"
+			x-text="item.params.prompt"
+			x-effect="item.params?.prompt; reset($el)"></x-copy>
+
+		<template x-if="isClamped">
+			<button type="button"
+				class="mt-1 self-start text-xs text-content-dimmed hover:text-content"
+				:aria-expanded="expanded"
+				@click="expanded = !expanded">
+				<span x-show="!expanded">{{ p__('button', 'Show more') }}</span>
+				<span x-show="expanded">{{ p__('button', 'Show less') }}</span>
+			</button>
+		</template>
+	</div>
+</template>

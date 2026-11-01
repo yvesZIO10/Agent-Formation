@@ -1,0 +1,20 @@
+{#
+  t27 lot 4, « Dans N montages »: the edits a creation is used in (meta
+  `montages`, written by MissionMedia::markUsed), the latest first, three at
+  most, each one opening its montage.
+
+  Takes:
+    item  JS expression of the library item
+#}
+<template x-if="Object.keys({{ item }}.meta?.montages || {}).length">
+	<li x-data="{ get uses() { return Object.values({{ item }}.meta.montages).reverse(); } }">
+		<div class="px-3 pt-2 pb-1 text-xs text-content-dimmed" x-text="uses.length === 1 ? '{{ __('In 1 montage')|e('js') }}' : '{{ __('In :count montages')|e('js') }}'.replace(':count', uses.length)"></div>
+
+		<template x-for="use in uses.slice(0, 3)" :key="use.mission_id + use.name">
+			<a :href="`app/missions/${use.mission_id}/timelines/${use.timeline_id}`" class="menu-item">
+				<i aria-hidden="true" class="ti ti-scissors"></i>
+				<span class="truncate" x-text="use.name"></span>
+			</a>
+		</template>
+	</li>
+</template>

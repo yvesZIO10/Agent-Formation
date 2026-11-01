@@ -1,0 +1,59 @@
+{
+  "version": "watch-intelligence-v1",
+  "cases": [
+    {
+      "id": "critical-two-independent-sources",
+      "severity": "critical",
+      "confidence": 0.93,
+      "novelty": 0.88,
+      "sources": 2,
+      "primary_official": false,
+      "expected": "immediate"
+    },
+    {
+      "id": "critical-official-primary",
+      "severity": "critical",
+      "confidence": 0.89,
+      "novelty": 0.82,
+      "sources": 1,
+      "primary_official": true,
+      "expected": "immediate"
+    },
+    {
+      "id": "critical-unconfirmed",
+      "severity": "critical",
+      "confidence": 0.96,
+      "novelty": 0.91,
+      "sources": 1,
+      "primary_official": false,
+      "expected": "review"
+    },
+    {
+      "id": "critical-low-confidence",
+      "severity": "critical",
+      "confidence": 0.61,
+      "novelty": 0.91,
+      "sources": 3,
+      "primary_official": false,
+      "expected": "review"
+    },
+    {
+      "id": "high-digest",
+      "severity": "high",
+      "confidence": 0.78,
+      "novelty": 0.66,
+      "sources": 1,
+      "primary_official": false,
+      "expected": "digest"
+    },
+    {
+      "id": "low-noise-dismissed",
+      "severity": "low",
+      "confidence": 0.43,
+      "novelty": 0.12,
+      "sources": 1,
+      "primary_official": false,
+      "expected": "dismissed"
+    }
+  ]
+}

@@ -1,0 +1,217 @@
+{# Avatawork's work pane, laid out like V5's Details: a 48px header, then
+   its tabs. Suivi and Tâches (25/09) follow the Agents like Atoms'
+   workspace: what the Agent is doing right now, and the jobs of this
+   conversation; then Livrables, Sources and Routines. #}
+{% set tabs = {
+	follow: p__('panel', 'Live'),
+	tasks: __('Tasks'),
+	deliverables: __('Deliverables'),
+	sources: __('Sources'),
+	automations: __('Routines'),
+} %}
+<div class="flex flex-col gap-4 px-4 min-h-0 grow">
+<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
+	<h2>{{ __('Work') }}</h2>
+	<div class="flex gap-2 items-center ms-auto">
+		<template x-if="agentStack.length">
+			<div class="flex gap-1 items-center">
+				<template x-for="agent in agentStack" :key="agent.id">
+					<x-avatar class="avatar-xs" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"
+						x-tooltip="agent.role ? agent.name + ' · ' + agent.role : agent.name"></x-avatar>
+				</template>
+			</div>
+		</template>
+		<label class="flex gap-2 items-center text-xs cursor-pointer">
+			<input type="checkbox" class="hidden peer" :checked="following" @change="setFollowing($event.target.checked)">
+			<span class="block relative w-9 h-5 rounded-3xl transition-colors shrink-0 bg-line peer-checked:bg-success after:size-4 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+			<span>{{ __('Follow the Agents') }}</span>
+		</label>
+	</div>
+	<button type="button"
+		class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+		aria-label="{{ p__('label', 'Close') }}"
+		@click="closePanel()">
+		<i class="text-xl ti ti-x"></i>
+	</button>
+</div>
+
+<div class="tabs tabs-sm self-start">
+	{% for key, label in tabs %}
+		<button type="button" :class="panelTab === '{{ key }}' ? 'active' : ''" @click="openPanel('{{ key }}'){% if key != 'follow' %}; following = false{% endif %}">{{ label }}</button>
+	{% endfor %}
+</div>
+
+{# La barre de défilement va au bord du panneau, pas contre l'aperçu (27/09). #}
+<div class="min-h-0 grow overflow-y-auto scrollbar-hairline -me-4 pe-4">
+{# Suivi : ce que l'Agent fait maintenant, comme l'espace qui suit l'agent chez Atoms. #}
+<div class="flex flex-col gap-3 pb-4" x-show="panelTab === 'follow'" x-cloak>
+	<template x-if="followView()">
+		<div class="flex flex-col gap-3">
+			<div class="flex gap-2 items-center text-sm text-content-dimmed">
+				<x-avatar class="avatar-xs" :title="agentOf(followView().thread)?.name || ''" :src="agentOf(followView().thread)?.avatar"></x-avatar>
+				<span class="truncate" x-text="agentOf(followView().thread)?.name"></span>
+				<template x-if="focusedStep || focusedThread">
+					<button type="button" class="text-xs ms-auto hover:text-content" @click="setFollowing(true)">{{ __('Back to live') }}</button>
+				</template>
+			</div>
+			<template x-if="followView().step">
+				<div class="flex flex-col gap-2 box">
+					<div class="flex gap-2 items-center text-sm">
+						<i class="ti ti-terminal-2 text-content-dimmed" aria-hidden="true"></i>
+						<span class="font-semibold truncate" :class="followView().step.result === null && 'shimmer'" x-text="followView().step.label"></span>
+					</div>
+					<pre class="overflow-auto p-3 m-0 font-mono text-xs whitespace-pre-wrap break-all rounded-lg border max-h-[60vh] bg-line-dimmed border-line text-content"
+						x-effect="followView()?.step?.output; $nextTick(() => $el.scrollTop = $el.scrollHeight)"
+						x-text="[followView().step.command, typeof followView().step.output === 'string' ? followView().step.output : ''].filter(Boolean).join('\n\n')"></pre>
+				</div>
+			</template>
+			<template x-if="!followView().step && followView().thread?.isRunning()">
+				<div class="flex flex-col gap-3 text-sm box" role="status" aria-live="polite">
+					<div class="min-w-0">
+						<p class="font-medium shimmer" x-text="followView().thread.summary(agentOf(followView().thread)?.name)"></p>
+						<p class="mt-0.5 text-xs tabular-nums text-content-dimmed" x-text="followView().thread.elapsedLabel()"></p>
+						<p class="mt-1 text-xs text-content-dimmed" x-text="followView().thread.executionStatus() === 'queued' ? {{ __('The Agent is waiting for a slot. The work stays saved and this tracking will update by itself.')|json_encode|e('html_attr') }} : {{ __('Steps will show here as soon as the Agent starts acting.')|json_encode|e('html_attr') }}"></p>
+					</div>
+				</div>
+			</template>
+			{# Ce qu'il vient de livrer, en grand. #}
+			<template x-for="file in (followView().thread?.boundMessage?.files || []).filter(f => f.agent).slice(-3).reverse()" :key="'follow-' + file.url">
+				<a :href="file.url" target="_blank" class="block overflow-hidden rounded-xl border border-line-dimmed hover:border-line">
+					<template x-if="file.object == 'image_file'"><img :src="file.url" alt="" class="w-full"></template>
+					<template x-if="file.media == 'video'"><video :src="file.url" controls playsinline preload="metadata" class="w-full"></video></template>
+					<template x-if="file.object != 'image_file' && file.media != 'video'">
+						<span class="flex gap-2 items-center p-3 text-sm"><i class="ti ti-file-text text-content-dimmed" aria-hidden="true"></i><span class="truncate" x-text="file.name"></span></span>
+					</template>
+				</a>
+			</template>
+		</div>
+	</template>
+	<template x-if="!followView()">
+		<p class="text-sm text-content-dimmed">{{ __('When an Agent works in this conversation, you see here what it is doing.') }}</p>
+	</template>
+</div>
+
+{# Tâches : les travaux de la conversation, comme le Planner d'Atoms. #}
+<div class="flex flex-col gap-4 pb-4" x-show="panelTab === 'tasks'" x-cloak>
+	<template x-if="panelMissions.length">
+		<p class="flex gap-2 items-center text-sm">
+			<span class="badge"
+				:class="panelMissions.some(m => ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(m.status)) ? 'badge-info' : 'badge-success'"
+				x-text="panelMissions.some(m => ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(m.status)) ? {{ __('In progress')|json_encode|e('html_attr') }} : {{ __('Completed')|json_encode|e('html_attr') }}"></span>
+			<span class="text-content-dimmed" x-text="(panelMissions.length === 1 ? {{ __(':count task')|json_encode|e('html_attr') }} : {{ __(':count tasks')|json_encode|e('html_attr') }}).replace(':count', panelMissions.length)"></span>
+		</p>
+	</template>
+	<template x-for="mission in panelMissions" :key="mission.id">
+		<article class="flex gap-3 items-start" x-data="{ get agent() { return agents.find(a => a.id === mission.agent_id) || null; }, get live() { return ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(mission.status); } }">
+			<i class="mt-0.5 text-base ti" :class="live ? 'ti-loader-2 animate-spin text-content-dimmed' : (mission.status === 'succeeded' ? 'ti-square-rounded-check text-success' : 'ti-square-rounded-x text-content-dimmed')" aria-hidden="true"></i>
+			<div class="min-w-0 grow">
+				<p class="text-sm line-clamp-3" x-text="mission.prompt"></p>
+				<div class="flex flex-wrap gap-x-3 gap-y-1 items-center mt-1.5 text-xs text-content-dimmed">
+					<span class="inline-flex gap-1 items-center tabular-nums"><i class="ti ti-clock" aria-hidden="true"></i><span x-text="mission.finished_at ? String(Math.floor((mission.finished_at - mission.created_at) / 60)).padStart(2, '0') + ':' + String((mission.finished_at - mission.created_at) % 60).padStart(2, '0') : '-:-'"></span></span>
+					<template x-if="agent">
+						<span class="inline-flex gap-1.5 items-center min-w-0">
+							<x-avatar class="avatar-xs" :title="agent.name" :src="agent.avatar"></x-avatar>
+							<span class="truncate" x-text="agent.name + (agent.role ? ' · ' + agent.role : '')"></span>
+						</span>
+					</template>
+				</div>
+			</div>
+		</article>
+	</template>
+	<template x-if="!panelMissions.length">
+		<p class="text-sm text-content-dimmed">{{ __('The work handed to Agents in this conversation shows here.') }}</p>
+	</template>
+</div>
+
+{# Livrables #}
+<div class="flex flex-col gap-2 pb-4" x-show="panelTab === 'deliverables'" x-cloak>
+	<template x-for="artifact in panelDeliverables" :key="artifact.id">
+		<article class="grid gap-2 box">
+			<p class="text-sm text-content-dimmed" x-show="artifact.review_required">{{ __('This deliverable is restricted or no longer accessible.') }}</p>
+			<a x-show="!artifact.review_required" class="flex min-w-0 items-center gap-3" :href="artifact.url || '/app/library'" @click="markOpened(artifact)">
+				<i class="ti ti-file-text text-2xl shrink-0" aria-hidden="true"></i>
+				<span class="min-w-0 grid">
+					<span class="truncate text-sm" x-text="artifact.path?.split('/').pop() || '{{ __('Open deliverable')|e('js') }}'"></span>
+					<span class="truncate text-xs text-content-dimmed" x-text="`${(artifact.format || artifact.path?.split('.').pop() || '').toUpperCase()}${artifact.version ? ' · {{ __('Version')|e('js') }} ' + artifact.version : ''}`"></span>
+					<span class="truncate text-xs text-content-dimmed" x-text="artifact.prompt"></span>
+				</span>
+				<i class="ti ti-arrow-up-right ms-auto shrink-0" aria-hidden="true"></i>
+			</a>
+			<template x-if="['md', 'txt'].includes((artifact.format || artifact.path?.split('.').pop() || '').toLowerCase()) && $store.canvas?.isAvailable && !artifact.review_required">
+				<button type="button" class="text-xs text-content-dimmed hover:text-content text-start" @click="markOpened(artifact); openAgentCanvas(artifact)">{{ __('Open in the Canvas') }}</button>
+			</template>
+			<template x-if="artifact.document_id && artifact.operations?.includes('edit') && (!artifact.canvas_artifact_id || !$store.canvas?.isAvailable) && !artifact.review_required">
+				<a class="text-xs text-content-dimmed hover:text-content" :href="`/app/editor/${artifact.document_id}`" @click="markOpened(artifact)">{{ __('Edit in the editor') }}</a>
+			</template>
+			<template x-if="artifact.previous_artifact_id && panelDeliverables.some(previous => previous.id === artifact.previous_artifact_id && previous.url && !previous.review_required)">
+				<a class="text-xs text-content-dimmed hover:text-content" :href="panelDeliverables.find(previous => previous.id === artifact.previous_artifact_id).url" target="_blank">{{ p__('label', 'Previous version') }}</a>
+			</template>
+			<template x-if="['image', 'video'].includes(artifact.kind) && artifact.url && !artifact.review_required">
+				<div class="flex gap-3 text-xs text-content-dimmed">
+					<button type="button" class="hover:text-content" x-show="$store.canvas?.isAvailable" @click="markOpened(artifact); openAgentMedia({ kind: artifact.kind, url: artifact.url, name: artifact.path?.split('/').pop() })">{{ __('Open in the Canvas') }}</button>
+					<a class="hover:text-content" x-show="artifact.library_item_id && artifact.operations?.includes(artifact.kind === 'video' ? 'video_studio' : 'image_studio')" :href="`/app/${artifact.kind === 'video' ? 'video' : 'imagine'}/${encodeURIComponent(artifact.library_item_id)}?return=${encodeURIComponent(conversation?.id || '')}`" x-text="artifact.kind === 'video' ? {{ __('Video Studio')|json_encode|e('html_attr') }} : {{ __('Image Studio')|json_encode|e('html_attr') }}"></a>
+				</div>
+			</template>
+		</article>
+	</template>
+	<div class="flex flex-col gap-3 items-center py-10 text-center" x-show="!panelDeliverables.length">
+		<i class="ti ti-files text-3xl text-content-dimmed self-center" aria-hidden="true"></i>
+		<p class="text-sm text-content-dimmed">{{ __('Documents the assistant produces in this conversation will appear here.') }}</p>
+		<a href="app/library" class="button button-xs button-outline self-center">
+			<i class="ti ti-books" aria-hidden="true"></i>
+			{{ __('Open Library') }}
+		</a>
+	</div>
+</div>
+
+{# Sources #}
+<div class="flex flex-col gap-2 pb-4" x-show="panelTab === 'sources'" x-cloak>
+	<article class="grid gap-3 box">
+		<p class="flex items-center gap-2 text-xs text-content-dimmed">
+			<i class="ti ti-folder" aria-hidden="true"></i>
+			<span>{{ __('Work folder') }}</span>
+		</p>
+		<p class="text-sm font-medium" x-text="workFolderDisplayName()"></p>
+		<div class="flex flex-wrap gap-2">
+			<button type="button" class="button button-xs button-outline" @click="openWorkFolderPicker()" x-text="selectedWorkFolderId ? '{{ __('Change')|e('js') }}' : '{{ __('Select a folder')|e('js') }}'"></button>
+			<a class="button button-xs button-outline" x-show="workFolder?.href" :href="workFolder?.href">{{ __('Open folder') }}</a>
+		</div>
+	</article>
+	<p class="text-xs text-content-dimmed">{{ __('Documents attached to a request can be read below that request, in the thread.') }}</p>
+	{# The workspace's knowledge: where it stands and the next step; the
+	   details live on the Sources page. #}
+	<article class="grid gap-3 box" x-show="workspaceKnowledge.enabled">
+		<p class="flex items-center gap-2 text-sm font-medium"><i class="ti ti-database-search" :class="workspaceKnowledge.status === 'ready' ? 'text-success' : 'text-content-dimmed'" aria-hidden="true"></i>{{ __('Knowledge') }}</p>
+		<p class="text-sm" x-text="workspaceKnowledge.label"></p>
+		<p x-show="workspaceKnowledge.status !== 'ready' && workspaceKnowledge.details?.message && workspaceKnowledge.details?.message !== workspaceKnowledge.label" class="text-xs text-content-dimmed" x-text="workspaceKnowledge.details?.message"></p>
+		<div class="flex flex-wrap gap-2">
+			<template x-if="workspaceKnowledge.action === 'link_microsoft' || workspaceKnowledge.action === 'reconnect_microsoft'">
+				<a :href="knowledgeLinkHref()" class="button button-xs button-accent" x-text="workspaceKnowledge.actionLabel"></a>
+			</template>
+			<a href="/app/sources#knowledge" class="button button-xs button-outline">{{ __('See the knowledge') }}</a>
+		</div>
+	</article>
+</div>
+
+{# Automatismes #}
+<div class="flex flex-col gap-2 pb-4" x-show="panelTab === 'automations'" x-cloak>
+	<template x-for="trigger in panelAutomations" :key="trigger.id">
+		<article class="grid gap-2 box">
+			<p class="text-sm" x-text="trigger.payload?.label || trigger.payload?.mission?.prompt"></p>
+			<p class="flex items-center gap-2 text-xs text-content-dimmed">
+				<span class="badge w-fit" x-text="automationLabel(trigger.status)"></span>
+			</p>
+			<button type="button" class="button button-xs button-outline self-start" :disabled="panelBusy" @click="automationAction(trigger, trigger.status === 'active' ? 'pause' : 'resume')" x-text="trigger.status === 'active' ? '{{ __('Pause')|e('js') }}' : '{{ __('Resume')|e('js') }}'"></button>
+		</article>
+	</template>
+	<div class="flex flex-col gap-3 items-center py-10 text-center" x-show="!panelAutomations.length">
+		<i class="ti ti-history text-3xl text-content-dimmed self-center" aria-hidden="true"></i>
+		<p class="text-sm text-content-dimmed">{{ __('No routines in this conversation. Try asking: “redo this report every Monday”.') }}</p>
+	</div>
+	<a href="app/routines" class="button button-xs button-outline self-start">
+		<i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>
+		{{ __('Manage routines') }}
+	</a>
+</div>
+</div>
+</div>

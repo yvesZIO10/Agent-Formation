@@ -1,0 +1,21 @@
+{# Where the next message goes while an Agent works (26/09): one compact
+   control, the queue by default as in Atoms. Shown in the composer's strip,
+   or in the queue's header when there is a queue. Takes composer_testid. #}
+<template x-if="agentWorking && !resumingMessageId">
+	<div class="relative shrink-0" data-testid="{{ composer_testid }}-route" @click.outside="routeOpen = false"
+		x-data="{ routeOpen: false, routes: { queue: {{ __('After the work')|json_encode|e('html_attr') }}, agent: {{ __('Tell the Agent')|json_encode|e('html_attr') }}, chat: {{ __('Chat')|json_encode|e('html_attr') }} } }">
+		<button type="button" class="button button-xs button-outline" @click="routeOpen = !routeOpen" :aria-expanded="routeOpen.toString()" aria-haspopup="menu"
+			x-tooltip.raw="{{ __('Your next message') }}" :aria-label="{{ __('Your next message')|json_encode|e('html_attr') }} + ' : ' + routes[composerRoute]">
+			<i class="ti ti-corner-down-right" aria-hidden="true" x-show="composerNotice() || queue.length"></i><span x-text="routes[composerRoute]"></span><i class="ti ti-chevron-down" aria-hidden="true"></i>
+		</button>
+		<div class="w-56 menu menu-tr" :data-open="routeOpen ? '' : null" role="menu">
+			<ul>
+				<template x-for="(label, key) in routes" :key="key">
+					<li><button type="button" class="menu-item" role="menuitemradio" :aria-checked="(composerRoute === key).toString()" @click="composerRoute = key; routeOpen = false">
+						<i class="ti" :class="composerRoute === key ? 'ti-check' : 'invisible ti-check'" aria-hidden="true"></i><span x-text="label"></span>
+					</button></li>
+				</template>
+			</ul>
+		</div>
+	</div>
+</template>

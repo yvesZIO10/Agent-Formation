@@ -1,0 +1,12 @@
+{# « @ » in a comment (e21): who may be named, a V5 menu's items in the card's
+   flow under the field — the card clips what floats out of it. #}
+<ul class="menu mt-2 w-full shadow-none" style="position: static" data-open>
+	<template x-for="(person, index) in commentMention.people" :key="person.id">
+		<li>
+			<button type="button" class="menu-item" :class="{ 'bg-intermediate': index === commentMention.active }" @pointerdown.prevent @click="pickCommentMention(person)">
+				<i class="text-base ti" :class="person.id === 'assistant' ? 'ti-sparkles' : 'ti-user'"></i>
+				<span class="truncate" x-text="person.name"></span>
+			</button>
+		</li>
+	</template>
+</ul>

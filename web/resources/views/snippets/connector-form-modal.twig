@@ -1,0 +1,369 @@
+{#
+	Adding a server to the workspace by its address, or editing one it
+	added. `connector` is the connector being edited; leave it out to add one.
+#}
+<modal-element name="connector-form" x-data="connectorForm({{ connector is defined ? connector|json_encode : 'null' }}, {{ connector_agents|default([])|json_encode }})">
+	<x-form>
+		<form class="flex flex-col gap-8 modal" @submit.prevent="submit">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl" x-text="connector?.id ? `{{ p__('heading', 'Edit connector') }}` : `{{ p__('heading', 'Add custom connector') }}`"></h2>
+
+				{% include "/snippets/modal-close.twig" %}
+			</div>
+
+			{# Step 1: name and address, and the check of the server #}
+			<template x-if="step === 'details'">
+				<div class="flex flex-col gap-6">
+					<div>
+						<label for="connector-name">{{ p__('label', 'Name') }}</label>
+						<input type="text" class="mt-2 input" id="connector-name" autocomplete="off" maxlength="64" placeholder="Linear" x-model="model.name" required>
+
+						<ul class="info mt-2">
+							<li>{{ __('Shown in your connectors list.') }}</li>
+						</ul>
+					</div>
+
+					<div>
+						<label for="connector-url">{{ p__('label', 'MCP server URL') }}</label>
+						<input type="url" class="mt-2 input" id="connector-url" autocomplete="off" placeholder="https://mcp.example.com/mcp" x-model="model.server_url" required>
+
+						<ul class="info mt-2">
+							<li>{{ __('The HTTPS address where the server accepts MCP requests, for example https://mcp.example.com/mcp.') }}</li>
+
+							<template x-if="connector?.id">
+								<li>{{ __('Changing the address signs every member out of this connector.') }}</li>
+							</template>
+						</ul>
+					</div>
+
+					<div class="flex gap-3 items-start text-sm box">
+						<i class="text-lg ti ti-info-circle text-content-dimmed"></i>
+
+						<p>
+							{{ __('Only add connectors from developers you trust. A connector receives what the AI sends it, and its tools can act on your account with the service it connects to.') }}
+						</p>
+					</div>
+
+					<template x-if="isProbing || report">
+						<div class="flex flex-col gap-3">
+							<div class="flex gap-2 items-center label">
+								<template x-if="isProbing">
+									<span class="flex size-4 shrink-0 [&_svg]:size-full">{% include "/snippets/spinner.twig" %}</span>
+								</template>
+
+								<span x-text="isProbing ? `{{ __('Checking the server…') }}` : `{{ __('Server check') }}`"></span>
+							</div>
+
+							<template x-if="report">
+								<div class="flex flex-col p-0 divide-y box divide-line-dimmed">
+									<template x-for="item in report.steps">
+										<div class="flex gap-3 items-center px-4 py-3">
+											<i class="text-xl ti shrink-0" :class="item.ok ? 'ti-circle-check-filled text-success' : 'ti-circle-x-filled text-failure'"></i>
+
+											<div class="flex flex-col flex-1 min-w-0">
+												<span class="text-sm" x-text="item.step"></span>
+
+												<template x-if="item.detail && !isStatus(item.detail)">
+													<span class="text-xs break-words text-content-dimmed" x-text="item.detail"></span>
+												</template>
+											</div>
+
+											<template x-if="isStatus(item.detail)">
+												<code class="shrink-0 badge" x-text="item.detail"></code>
+											</template>
+										</div>
+									</template>
+
+									{# The outcome, as the last step #}
+									<div class="flex gap-3 items-center px-4 py-3">
+										<i class="text-xl ti shrink-0" :class="report.found ? 'ti-circle-check-filled text-success' : 'ti-circle-x-filled text-failure'"></i>
+
+										<div class="flex flex-col flex-1 min-w-0">
+											<span class="text-sm font-medium" x-text="report.found ? (report.server_name ? `{{ __('Server found') }}: ${report.server_name}` : `{{ __('Server found') }}`) : `{{ __('Server not reachable') }}`"></span>
+
+											<template x-if="!report.found && report.message && !report.steps.some(s => s.detail === report.message)">
+												<span class="text-xs break-words text-content-dimmed" x-text="report.message"></span>
+											</template>
+										</div>
+									</div>
+								</div>
+							</template>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			{# Step 2: how it signs in, and what it needs sent #}
+			<template x-if="step === 'configure'">
+				<div class="flex flex-col gap-6">
+					<div class="flex flex-col gap-1 pb-6 border-b border-line-dimmed">
+						<span class="font-medium" x-text="model.name"></span>
+						<code class="text-sm break-all text-content-dimmed" x-text="model.server_url"></code>
+
+						<template x-if="report?.found && report.message && !report.client_id_required">
+							<ul class="info mt-2">
+								<li x-text="report.message"></li>
+							</ul>
+						</template>
+					</div>
+
+					<div>
+						<div class="label">{{ p__('label', 'Authentication') }}</div>
+
+						<div class="mt-2 p-0 box">
+							<label class="flex gap-3 items-start p-4 cursor-pointer">
+								<input type="radio" class="hidden peer" value="oauth" x-model="model.auth_mode">
+
+								<i class="text-2xl text-content-dimmed ti ti-circle peer-checked:hidden"></i>
+								<i class="hidden text-2xl ti ti-circle-dot-filled peer-checked:inline"></i>
+
+								<div class="flex flex-col gap-1 pt-0.5">
+									<span class="flex gap-2 items-center">
+										<span>{{ __('Sign in first') }}</span>
+
+										<template x-if="report?.auth === 'oauth'">
+											<span class="badge">{{ __('Detected') }}</span>
+										</template>
+									</span>
+
+									<p class="text-sm font-normal text-content-dimmed">
+										{{ __('Each member signs in through the server’s OAuth flow before they can use any of its tools.') }}
+									</p>
+								</div>
+							</label>
+
+							<hr class="border-line-dimmed">
+
+							<label class="flex gap-3 items-start p-4 cursor-pointer">
+								<input type="radio" class="hidden peer" value="oauth_on_demand" x-model="model.auth_mode">
+
+								<i class="text-2xl text-content-dimmed ti ti-circle peer-checked:hidden"></i>
+								<i class="hidden text-2xl ti ti-circle-dot-filled peer-checked:inline"></i>
+
+								<div class="flex flex-col gap-1 pt-0.5">
+									<span class="flex gap-2 items-center">
+										<span>{{ __('Sign in when needed') }}</span>
+
+										<template x-if="report?.auth === 'oauth_on_demand'">
+											<span class="badge">{{ __('Detected') }}</span>
+										</template>
+									</span>
+
+									<p class="text-sm font-normal text-content-dimmed">
+										{{ __('Connects without credentials first and asks members to sign in when the server requires it. Pick this for servers that offer some tools without an account.') }}
+									</p>
+								</div>
+							</label>
+
+							<hr class="border-line-dimmed">
+
+							<label class="flex gap-3 items-start p-4 cursor-pointer">
+								<input type="radio" class="hidden peer" value="none" x-model="model.auth_mode">
+
+								<i class="text-2xl text-content-dimmed ti ti-circle peer-checked:hidden"></i>
+								<i class="hidden text-2xl ti ti-circle-dot-filled peer-checked:inline"></i>
+
+								<div class="flex flex-col gap-1 pt-0.5">
+									<span class="flex gap-2 items-center">
+										<span>{{ __('No sign-in') }}</span>
+
+										<template x-if="report?.auth === 'none'">
+											<span class="badge">{{ __('Detected') }}</span>
+										</template>
+									</span>
+
+									<p class="text-sm font-normal text-content-dimmed">
+										{{ __('Pick this for servers with open access, or for servers that take an API key as a request header instead of OAuth.') }}
+									</p>
+								</div>
+							</label>
+						</div>
+					</div>
+
+					<template x-if="model.auth_mode !== 'none'">
+						<div class="flex flex-col gap-6">
+							<div>
+								<div class="label">{{ p__('label', 'OAuth client') }}</div>
+
+								<div class="mt-2 p-0 box">
+									<label class="flex gap-3 items-start p-4 cursor-pointer">
+										<input type="radio" class="hidden peer" value="dynamic" x-model="clientMode">
+
+										<i class="text-2xl text-content-dimmed ti ti-circle peer-checked:hidden"></i>
+										<i class="hidden text-2xl ti ti-circle-dot-filled peer-checked:inline"></i>
+
+										<div class="flex flex-col gap-1 pt-0.5">
+											<span class="flex gap-2 items-center">
+												<span>{{ __('Register automatically') }}</span>
+
+												<template x-if="report?.client_source && report.client_source !== 'manual'">
+													<span class="badge">{{ __('Detected') }}</span>
+												</template>
+											</span>
+
+											<p class="text-sm font-normal text-content-dimmed">
+												{{ __('Nothing to set up. The client is registered with the server automatically when a member connects. Works with most servers.') }}
+											</p>
+										</div>
+									</label>
+
+									<hr class="border-line-dimmed">
+
+									<label class="flex gap-3 items-start p-4 cursor-pointer">
+										<input type="radio" class="hidden peer" value="manual" x-model="clientMode">
+
+										<i class="text-2xl text-content-dimmed ti ti-circle peer-checked:hidden"></i>
+										<i class="hidden text-2xl ti ti-circle-dot-filled peer-checked:inline"></i>
+
+										<div class="flex flex-col gap-1 pt-0.5">
+											<span class="flex gap-2 items-center">
+												<span>{{ __('Use my own client') }}</span>
+
+												<template x-if="report?.client_source === 'manual'">
+													<span class="badge">{{ __('Detected') }}</span>
+												</template>
+											</span>
+
+											<p class="text-sm font-normal text-content-dimmed">
+												{{ __('Enter a client ID you registered with the service yourself. Leave the secret blank unless the service requires one.') }}
+											</p>
+										</div>
+									</label>
+								</div>
+
+								<template x-if="report?.client_id_required">
+									<ul class="info mt-2">
+										<li>{{ __('This server does not register clients automatically. Register one with the service and enter its details here.') }}</li>
+									</ul>
+								</template>
+							</div>
+
+							<template x-if="clientMode === 'manual'">
+								<div class="flex flex-col gap-6">
+									<div>
+										<label for="connector-client-id">{{ p__('label', 'Client ID') }}</label>
+										<input class="mt-2 input" type="text" id="connector-client-id" autocomplete="off" x-model="model.oauth_client_id" required>
+
+										<ul class="info mt-2">
+											<li>{{ __('The ID of the OAuth client you registered with the service.') }}</li>
+											<li>{{ __('Redirect URI to register with the service:') }} <code class="break-all">{{ option.site.url|default('') }}/app/connectors/callback</code></li>
+										</ul>
+									</div>
+
+									<div>
+										<label for="connector-client-secret">{{ p__('label', 'Client secret') }}</label>
+										<input class="mt-2 input" type="password" id="connector-client-secret" autocomplete="new-password" :placeholder="connector?.has_oauth_client_secret ? `{{ __('Saved — leave blank to keep') }}` : `{{ __('Optional') }}`" x-model="model.oauth_client_secret">
+
+										<ul class="info mt-2">
+											<li>{{ __('Only needed when the service’s authorization server asks for one. Stored securely and never shown again.') }}</li>
+										</ul>
+									</div>
+								</div>
+							</template>
+						</div>
+					</template>
+
+					<div>
+						<div class="label">{{ p__('label', 'Request headers') }}</div>
+
+						<p class="mt-1 text-sm text-content-dimmed">
+							{{ __('Headers the server needs, such as an API key. Each member enters their own value when connecting, unless you set one for the whole workspace. You can add up to four.') }}
+						</p>
+
+						<div class="flex flex-col gap-2 mt-2">
+							<template x-for="(header, index) in model.header_specs" :key="index">
+								<div class="flex flex-col gap-2">
+								<div class="flex gap-3 items-center">
+									<input class="input" type="text" autocomplete="off" placeholder="X-Api-Key" maxlength="64" x-model="header.name" required>
+
+									<label class="inline-flex gap-1 items-center shrink-0">
+										<input type="checkbox" class="hidden peer" x-model="header.required">
+
+										<i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i>
+										<i class="hidden text-2xl ti ti-square-rounded-check-filled peer-checked:block"></i>
+
+										<span class="font-normal select-none">{{ __('Required') }}</span>
+									</label>
+
+									<button type="button" @click="model.header_specs.splice(index, 1)" class="text-2xl shrink-0 text-content-dimmed hover:text-content ti ti-circle-x" x-tooltip.raw="{{ __('Remove header') }}"></button>
+								</div>
+
+								{# Avatawork (k05): one value for every member, such as the workspace's API key. #}
+								<input class="input" type="password" autocomplete="new-password" x-model="header.value"
+									:aria-label="`{{ __('Value for the whole workspace') }} — ${header.name}`"
+									:placeholder="header.shared ? `{{ __('Saved for the whole workspace — leave blank to keep') }}` : `{{ __('Value for the whole workspace (optional)') }}`">
+								{# Trou n°16: one key for everyone means one account for everyone, and each person's rights in the tool are lost. #}
+								<p class="flex gap-1.5 items-start text-xs text-alert" x-show="header.value || header.shared" x-cloak>
+									<i class="mt-px ti ti-alert-triangle"></i>
+									<span>{{ __('Everyone will act with this account: each person’s own rights in the tool no longer apply, and the tool sees one user. If each person can have their own key, leave this blank: everyone enters theirs when connecting.') }}</span>
+								</p>
+								</div>
+							</template>
+
+							<template x-if="model.header_specs.length < 4">
+								<button type="button" class="w-full button button-dimmed button-sm" @click="model.header_specs.push({name: '', required: true, shared: false, value: ''})">
+									<i class="ti ti-circle-plus"></i>
+									{{ p__('button', 'Add header') }}
+								</button>
+							</template>
+						</div>
+					</div>
+
+					{# Avatawork (k05): the Agents that may use this connector when they work for a member. #}
+					<template x-if="agents.length > 0">
+						<div>
+							<div class="label">{{ p__('label', 'Agents') }}</div>
+
+							<p class="mt-1 text-sm text-content-dimmed">
+								{{ __('The Agents that may use this connector when they work for a member.') }}
+							</p>
+
+							<label class="flex gap-4 items-center mt-2 cursor-pointer box hover:border-line">
+								<div class="text-sm">{{ __('All Agents') }}</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" :checked="model.agent_ids === null" @change="model.agent_ids = $el.checked ? null : []">
+
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+
+							<template x-if="model.agent_ids !== null">
+								<div class="grid gap-2 mt-2 md:grid-cols-2">
+									<template x-for="agent in agents" :key="agent.id">
+										<label class="flex gap-3 items-center text-sm cursor-pointer box">
+											<span class="truncate" x-text="agent.name"></span>
+
+											<input type="checkbox" class="hidden peer" :value="agent.id" x-model="model.agent_ids">
+
+											<i class="hidden text-2xl ms-auto ti ti-square-rounded-check-filled peer-checked:inline"></i>
+											<i class="text-2xl ms-auto ti ti-square-rounded peer-checked:hidden"></i>
+										</label>
+									</template>
+								</div>
+							</template>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			{# Three buttons and a long "Save changes" did not fit: Back is an icon (k11 recette). #}
+			<div class="flex flex-wrap gap-2 justify-end items-center">
+				<template x-if="step === 'configure'">
+					<button type="button" class="me-auto px-0 aspect-square button button-outline" @click="step = 'details'" aria-label="{{ p__('button', 'Back') }}" x-tooltip.raw="{{ p__('button', 'Back') }}">
+						<i class="ti ti-arrow-left"></i>
+					</button>
+				</template>
+
+				<button type="button" class="button button-outline" @click="modal.close()">
+					{{ p__('button', 'Cancel') }}
+				</button>
+
+				<button type="submit" class="button button-accent" :processing="isProbing || isProcessing">
+					{% include "/snippets/spinner.twig" %}
+					<span x-text="step === 'details' ? `{{ p__('button', 'Continue') }}` : (connector?.id ? `{{ p__('button', 'Save changes') }}` : `{{ p__('button', 'Add connector') }}`)"></span>
+				</button>
+			</div>
+		</form>
+	</x-form>
+</modal-element>

@@ -1,0 +1,107 @@
+{#
+  Details pane of the right panel.
+
+  Rendered from a tool template's `{% block sidebar %}`. Only one pane shows at
+  a time: the host <aside> carries `data-key`, so this is visible exactly when
+  that key is 'details'.
+
+  Takes:
+    ref       the scope variable holding the open item (see head.twig)
+    insights  path to a per-tool partial rendering the Insights section. Given
+              the item as `item` in the Alpine scope; omit for no insights.
+
+  Geometry follows the design system: 360px wide, 48px header, 16px gutters,
+  stat tiles in a two-column grid.
+#}
+{% set ref = ref|default('preview') %}
+{% set head_config = {
+	delete_modal: 'item-delete-modal',
+}|merge(recents|default({}))|merge(head|default({})) %}
+{# Avatawork: `head.library: false` (see head.twig) — no audience chip, and
+   `head.title` names the item. #}
+{% set library_item = head_config.library is not defined or head_config.library is not same as(false) %}
+{% set item_title = head_config.title|default('item.title') %}
+
+<div class="hidden min-h-0 flex-col gap-4 group-data-[key=details]/sidebar:flex px-4 grow"
+	data-pane="details"
+	x-data="itemHead({{ ref }}, {{ head_config|json_encode }})"
+	x-modelable="item"
+	x-model="{{ ref }}">
+
+	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
+		<h2>{{ p__('heading', 'Details') }}</h2>
+
+		<button type="button"
+			class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+			aria-label="{{ p__('label', 'Close') }}"
+			@click="closePane()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<template x-if="!item">
+		<div class="py-6 text-sm text-content-dimmed">
+			{{ __('Nothing is open yet.') }}
+		</div>
+	</template>
+
+	<template x-if="item">
+		<div class="min-h-0 grow overflow-y-auto scrollbar-hairline flex flex-col gap-6">
+
+			{# Identity: what this item is. #}
+			<div class="flex flex-col gap-4">
+				<div class="flex flex-col gap-1">
+					<h3 class="font-normal"
+						:class="{{ item_title }} ? '' : 'text-content-dimmed'"
+						x-text="{{ item_title }} || `{{ __('Untitled resource') }}`">
+					</h3>
+
+					<x-uuid class="text-sm hover:text-content" x-text="item.id"></x-uuid>
+				</div>
+
+				{# Chip only: the modal has to sit outside this pane, which is
+						display:none whenever another pane is showing. Tool
+						templates render it at top level. #}
+				{% if library_item %}
+					{% include "/snippets/audience.twig" with {ref: ref, with_modal: false} %}
+				{% endif %}
+			</div>
+
+			{% if insights is defined and insights %}
+				<hr>
+
+				{% include insights %}
+			{% endif %}
+
+			<hr>
+
+			{# Facts every library item carries. A conversation has no single
+			   model — that lives per message — so the row hides itself. #}
+			<div class="flex flex-col gap-4">
+				{# The registry knows `gpt-image-2` as "GPT Image 2". Resolved
+				   client-side because the tools that show this already hold
+				   the whole registry; falls back to the raw key on a tool with
+				   no picker, or a model that has since been removed. #}
+				<template x-if="item.model">
+					<div class="flex flex-col">
+						<span class="text-content-dimmed text-xs">{{ p__('label', 'Model') }}</span>
+						<span class="truncate text-sm"
+							x-text="(typeof findAdapter === 'function' && findAdapter(item.model)?.model?.name) || item.model"></span>
+					</div>
+				</template>
+
+				<div class="flex flex-col">
+					<span class="text-content-dimmed text-xs">{{ p__('label', 'Created') }}</span>
+					<x-time class="text-sm" :datetime="item.created_at" data-type="datetime"></x-time>
+				</div>
+
+				<template x-if="item.updated_at">
+					<div class="flex flex-col">
+						<span class="text-content-dimmed text-xs">{{ p__('label', 'Updated') }}</span>
+						<x-time class="text-sm" :datetime="item.updated_at" data-type="datetime"></x-time>
+					</div>
+				</template>
+			</div>
+		</div>
+	</template>
+</div>

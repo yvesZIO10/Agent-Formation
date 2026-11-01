@@ -1,0 +1,108 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/settings' %}
+
+{% set language_labels = {
+	source: __('Source language'),
+	complete: __('Fully translated'),
+	translated: __(':percent translated'),
+	unknown: __('Not measured yet')
+} %}
+
+{% set xdata %}languages({{ languages|json_encode|raw }},
+{{ language_default|json_encode|raw }},
+{{ language_source|json_encode|raw }},
+{{ language_labels|json_encode|raw }}){% endset %}
+{% block title p__('title', 'Languages') %}
+
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="admin/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>{{ p__('heading', 'Languages') }}</h1>
+	</div>
+
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form">
+			<div class="flex flex-col gap-2">
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<div class="flex flex-col gap-1">
+						<h2>{{ p__('heading', 'Available languages') }}</h2>
+
+						<p class="text-sm text-content-dimmed">
+							{{ __('Enabled languages appear in the language switcher and can be chosen by your users.') }}
+						</p>
+					</div>
+
+					<div class="flex flex-col gap-2">
+						<template x-for="language in languages" :key="language.code">
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line" :class="isDefault(language.code) ? 'cursor-auto' : ''">
+								<div>
+									<div class="flex gap-2 items-center text-sm">
+										<span x-text="language.label"></span>
+
+										<span class="badge" x-text="language.code"></span>
+
+										<template x-if="isDefault(language.code)">
+											<span class="badge badge-info">{{ p__('label', 'Default') }}</span>
+										</template>
+									</div>
+
+									<div class="font-normal text-content-dimmed" x-text="summary(language)"></div>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" :checked="isEnabled(language.code)" :disabled="isDefault(language.code) || isProcessing" @change="toggle(language.code)">
+
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4" :class="isDefault(language.code) ? 'opacity-50' : ''"></span>
+								</div>
+							</label>
+						</template>
+					</div>
+
+					<ul class="info">
+						<li>
+							{{ __('Percentages cover the app and admin interface. To fill in what is missing, run the locale translator from the command line.') }}
+						</li>
+					</ul>
+				</section>
+
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<div class="flex flex-col gap-1">
+						<h2>{{ p__('heading', 'Default language') }}</h2>
+
+						<p class="text-sm text-content-dimmed">
+							{{ __('What a visitor sees before they pick one themselves. Only enabled languages can be the default.') }}
+						</p>
+					</div>
+
+					{#
+						Not x-model: it runs before x-for has produced any option,
+						so assigning the saved code matches nothing and the browser
+						falls back to the first entry. Marking the option itself is
+						evaluated as each one is created, whatever the order.
+					#}
+					<select class="input" @change="defaultCode = $event.target.value">
+						<template x-for="language in enabledLanguages()" :key="language.code">
+							<option :value="language.code" :selected="language.code === defaultCode" x-text="`${language.label} / ${language.code}`"></option>
+						</template>
+					</select>
+				</section>
+			</div>
+
+			<div class="flex justify-end gap-4">
+				<a href="admin/settings" class="button button-outline">
+					{{ p__('button', 'Cancel') }}
+				</a>
+
+				<button type="submit" class="button button-accent" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Save changes') }}
+				</button>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

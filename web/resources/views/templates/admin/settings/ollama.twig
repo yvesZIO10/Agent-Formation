@@ -1,0 +1,63 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/settings' %}
+
+{% set llm = llm|default({'key': 'ollama', 'models': [], 'headers': []}) %}
+{% set xdata %}
+llm({{ (llm ?: {'key': 'ollama'})|json_encode|raw }})
+{% endset %}
+
+{% block title p__('title', 'Ollama Configuration') %}
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="admin/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>Ollama</h1>
+	</div>
+
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form" data-path="/ollama">
+			<div class="flex flex-col gap-2">
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<div class="flex items-center gap-4 justify-between">
+						<h2>{{ p__('heading', 'API Server') }}</h2>
+
+						{% if llm %}
+							<a href="/admin/settings/models" class="button button-outline button-sm">
+								{{ __('Manage models') }}
+							</a>
+						{% endif %}
+					</div>
+
+					<div>
+						<label for="server">
+							{{ p__('label', 'Server address') }}
+						</label>
+
+						<input class="mt-2 input" type="url" id="server" autocomplete="off" placeholder="http://localhost:11434" x-model="llm.server" required>
+
+						<ul class="info mt-2">
+							<li>
+								{{ __('The server address must include the scheme, host, and port number. Example: http://localhost:11434') }}
+							</li>
+						</ul>
+					</div>
+				</section>
+			</div>
+
+			<div class="flex gap-4 justify-end">
+				<a href="admin/settings" class="button button-outline">
+					{{ p__('button', 'Cancel') }}
+				</a>
+
+				<button class="button button-accent" type="submit" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Save changes') }}
+				</button>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

@@ -1,0 +1,98 @@
+{#
+	The composer's "+" and its pile of references, after V5's.
+
+	Collapsed: a fanned pile. Expanded: the row itself, with full-size preview
+	and remove. Avatawork's references come in named zones (reference, start
+	frame, style...) and some can be picked from the library: the "+" opens the
+	file dialog straight away when that is the only answer, a menu otherwise.
+	Each zone's file field sits here, so picking never depends on a modal
+	being mounted.
+
+	Expects modelParamBindings() and the studio's referenceSlots(),
+	addReferenceFiles(), removeReferenceItem(), openReferenceLibrary().
+#}
+<template x-for="slot in referenceSlots()" :key="slot.key">
+	<input type="file" class="hidden" :id="`reference-input-${slot.key}`" :accept="slot.accept" :multiple="slot.multiple" @change="addReferenceFiles(slot, $event)">
+</template>
+
+<template x-if="referenceSlots().length > 0">
+	<div class="relative shrink-0" @click.outside="referenceMenuOpen = false">
+		<div class="w-max menu menu-tl" :data-open="referenceMenuOpen">
+			<ul>
+				<template x-for="action in referenceActions()" :key="action.key">
+					<li>
+						<button type="button" class="menu-item" @click="runReferenceAction(action)">
+							<i class="ti" :class="action.source === 'library' ? 'ti-books' : 'ti-upload'"></i>
+							<span x-text="action.label"></span>
+							<span class="text-xs ms-auto text-content-dimmed" x-text="action.source === 'library' ? '{{ p__('label', 'Library')|e('js') }}' : '{{ p__('label', 'Computer')|e('js') }}'"></span>
+						</button>
+					</li>
+				</template>
+			</ul>
+		</div>
+
+		{# A template that starts from a photo points at the « + » until one is added (15/10). #}
+		<button type="button" class="flex justify-center items-center rounded-xl shrink-0 size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" @click="addReference()" x-tooltip.raw="{{ __('Add images') }}"
+			:class="typeof inputsMissing === 'function' && inputsMissing(inputCount()) > 0 && 'reference-nudge'">
+			<i class="text-2xl ti ti-plus"></i>
+		</button>
+	</div>
+</template>
+
+<template x-if="referenceItems().length > 0">
+	<div class="shrink-0">
+		<template x-if="!attachmentsExpanded">
+			<button type="button" class="flex relative items-center p-1 rounded-xl transition-all hover:bg-line-dimmed group" @click="attachmentsExpanded = true" x-tooltip.raw="{{ __('Images') }}">
+				<template x-for="entry in referenceItems().slice(referenceItems().length > 3 ? -2 : 0)" :key="entry.item.key">
+					<span class="size-6 border border-line rounded-[0.625rem] flex items-center justify-center text-content-dimmed bg-main relative me-0 transition-all overflow-hidden nth-last-of-type-3:size-4 nth-last-of-type-3:-me-3 group-hover:nth-last-of-type-3:-me-2.5 nth-last-of-type-3:rounded-md nth-last-of-type-2:size-5 nth-last-of-type-2:-me-4 group-hover:nth-last-of-type-2:-me-3.5 nth-last-of-type-2:rounded-lg">
+						<template x-if="referenceItemUrl(entry.item) && !referenceItemIsVideo(entry.item)">
+							<img :src="referenceItemUrl(entry.item)" alt="" class="object-cover object-center size-full"/>
+						</template>
+
+						<template x-if="referenceItemUrl(entry.item) && referenceItemIsVideo(entry.item)">
+							<video :src="referenceItemUrl(entry.item)" muted playsinline preload="metadata" class="object-cover object-center size-full"></video>
+						</template>
+
+						<template x-if="!referenceItemUrl(entry.item)">
+							<i class="ti" :class="entry.slot.icon"></i>
+						</template>
+					</span>
+				</template>
+
+				<template x-if="referenceItems().length > 3">
+					<span class="size-6 border border-line rounded-[0.625rem] flex items-center justify-center bg-main text-xs font-medium relative transition-all" x-text="`+${referenceItems().length - 2}`"></span>
+				</template>
+			</button>
+		</template>
+
+		<template x-if="attachmentsExpanded">
+			<div class="flex relative flex-wrap gap-1 items-center p-1 rounded-xl transition-all hover:bg-line-dimmed">
+				<template x-for="(entry, index) in referenceItems()" :key="entry.item.key">
+					<span class="size-3 opacity-0 border border-line rounded-[0.625rem] flex items-center justify-center text-content-dimmed bg-main relative transition-all group hover:z-1 hover:scale-150" x-init="setTimeout(() => { $el.classList.remove('opacity-0', 'size-3'); $el.classList.add('size-6'); }, 50*index)">
+						<button type="button" @click.stop="previewReference(entry)" class="size-full rounded-[0.5625rem] overflow-hidden cursor-pointer flex items-center justify-center" x-tooltip.placement.bottom.delay.500-0="referenceItemLabel(entry)">
+							<template x-if="referenceItemUrl(entry.item) && !referenceItemIsVideo(entry.item)">
+								<img :src="referenceItemUrl(entry.item)" alt="" class="object-cover object-center size-full"/>
+							</template>
+
+							<template x-if="referenceItemUrl(entry.item) && referenceItemIsVideo(entry.item)">
+								<video :src="referenceItemUrl(entry.item)" muted playsinline preload="metadata" class="object-cover object-center size-full"></video>
+							</template>
+
+							<template x-if="!referenceItemUrl(entry.item)">
+								<i class="ti" :class="entry.slot.icon"></i>
+							</template>
+						</button>
+
+						<button type="button" @click="removeReferenceItem(entry.slot, entry.item); referenceItems().length || (attachmentsExpanded = false)" class="hidden absolute top-0 justify-center items-center rounded-full border translate-x-1/2 -translate-y-1/2 size-4 bg-main border-main end-0 group-hover:flex text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Remove') }}">
+							<i class="text-xl ti ti-circle-x-filled"></i>
+						</button>
+					</span>
+				</template>
+
+				<button type="button" @click="attachmentsExpanded = false" class="flex justify-center items-center text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Close') }}">
+					<i class="text-xl ti ti-x"></i>
+				</button>
+			</div>
+		</template>
+	</div>
+</template>

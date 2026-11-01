@@ -1,0 +1,146 @@
+{#
+  t29: where the credits went, for a folder or the workspace (consumption.js).
+
+  Takes:
+    url        JS expression of the report's API path
+    whole_workspace  true on the workspace page: says what no element accounts for
+#}
+<div class="flex flex-col gap-6" x-data="consumptionReport({{ url }})">
+	<div class="flex flex-wrap gap-3 justify-between items-center">
+		{# The period, as Avatawork's « Sort by » control: under the folder's tabs, a second row of tabs read as clutter (06/10). #}
+		{% set periods = {month: p__('tab', 'This month'), last_month: p__('tab', 'Last month'), quarter: p__('tab', 'Last 3 months'), all: p__('tab', 'All time')} %}
+		<div class="relative" @click.outside="$refs.periods.removeAttribute('data-open')">
+			<button class="flex gap-1 items-center px-2 h-8 text-sm rounded-lg border border-transparent hover:border-line" type="button" aria-haspopup="menu" @click="$refs.periods.toggleAttribute('data-open')">
+				<span class="me-1 text-content-dimmed">{{ __('Period') }}:</span>
+				<span x-text="{{ periods|json_encode|e('html_attr') }}[period]"></span>
+				<i class="text-xl ti ti-chevron-down"></i>
+			</button>
+
+			<div class="menu" x-ref="periods" @click="$el.removeAttribute('data-open')">
+				<ul class="text-sm" role="menu">
+					{% for key, label in periods %}
+						<li>
+							<button type="button" role="menuitemradio" class="menu-item" :aria-checked="period === '{{ key }}' ? 'true' : 'false'" @click="choose('{{ key }}')">
+								<span>{{ label }}</span>
+								<i class="text-sm ti ti-check" x-show="period === '{{ key }}'"></i>
+							</button>
+						</li>
+					{% endfor %}
+				</ul>
+			</div>
+		</div>
+
+		<a class="button button-sm button-outline" :href="csvHref()" download x-show="report && (report.total > 0 || report.unattributed > 0)">
+			<i class="ti ti-download"></i>
+			{{ p__('button', 'Export as CSV') }}
+		</a>
+	</div>
+
+	<template x-if="loading && !report">
+		<div class="flex flex-col gap-3" aria-hidden="true">
+			<div class="w-48 h-10 loading"></div>
+			<div class="h-24 loading"></div>
+		</div>
+	</template>
+
+	<template x-if="failed">
+		<p class="text-sm text-content-dimmed">{{ __('The consumption could not be read. Try again in a moment.') }}</p>
+	</template>
+
+	<template x-if="report && !failed">
+		<div class="flex flex-col gap-6" :class="loading && 'opacity-60'">
+			{# The period's total, and what part of it is in the trash, still restorable. #}
+			<div class="flex flex-col gap-1">
+				<div class="flex gap-2 items-baseline">
+					<span class="text-3xl font-bold tabular-nums" x-text="credits({{ whole_workspace|default(false) ? 'report.workspace_total' : 'report.total' }})"></span>
+					<span class="text-content-dimmed">{{ __('credits') }}</span>
+				</div>
+				<template x-if="report.trashed > 0">
+					<p class="text-sm text-content-dimmed" x-text="'{{ __('including :credits credits from items in the trash')|e('js') }}'.replace(':credits', credits(report.trashed))"></p>
+				</template>
+				{% if whole_workspace|default(false) %}
+					<template x-if="report.unattributed > 0">
+						<p class="text-sm text-content-dimmed">
+							<span x-text="'{{ __(':credits credits not tied to an item')|e('js') }}'.replace(':credits', credits(report.unattributed))"></span>
+							<i class="ti ti-info-circle" x-tooltip.raw="{{ __('Spent without a lasting item: AI in the editor, the PromptKit assistant, trainings, and creations deleted for good.') }}"></i>
+						</p>
+					</template>
+				{% endif %}
+			</div>
+
+			{# A client's monthly budget (t29): this calendar month against it, whatever the period shown. #}
+			<template x-if="report.budget">
+				<div class="flex flex-col gap-2 p-4 box">
+					<div class="flex gap-2 justify-between items-center text-sm">
+						<span class="font-semibold">{{ p__('label', 'Monthly budget') }}</span>
+						<span class="tabular-nums" x-text="`${credits(report.budget.spent)} / ${credits(report.budget.monthly)}`"></span>
+					</div>
+					<div class="h-2 rounded-full bg-line-dimmed" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.min(100, report.budget.share)">
+						<div class="h-full rounded-full" :class="report.budget.share >= 100 ? 'bg-failure' : (report.budget.share >= 80 ? 'bg-alert' : 'bg-content')" :style="`width: ${Math.max(2, Math.min(100, report.budget.share))}%`"></div>
+					</div>
+					<p class="text-xs text-content-dimmed" x-text="'{{ __(':share % of the budget used this month')|e('js') }}'.replace(':share', report.budget.share)"></p>
+				</div>
+			</template>
+
+			<template x-if="report.total === 0 && !(report.unattributed > 0)">
+				<p class="text-sm text-content-dimmed">{{ __('Nothing was spent over this period.') }}</p>
+			</template>
+
+			<template x-if="report.total > 0">
+				<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+					<section class="flex flex-col gap-3">
+						<h3 class="text-sm font-semibold">{{ p__('heading', 'By kind') }}</h3>
+						<ul class="flex flex-col gap-2">
+							<template x-for="row in report.by_kind" :key="row.kind">
+								<li class="flex flex-col gap-1">
+									<div class="flex gap-2 justify-between items-center text-sm">
+										<span class="flex gap-2 items-center min-w-0"><i class="ti text-content-dimmed" :class="icon(row.kind)"></i><span class="truncate" x-text="label(row.kind)"></span></span>
+										<span class="tabular-nums shrink-0" x-text="credits(row.credits)"></span>
+									</div>
+									<div class="h-1.5 rounded-full bg-line-dimmed"><div class="h-full rounded-full bg-content" :style="`width: ${share(row.credits, report.by_kind)}%`"></div></div>
+								</li>
+							</template>
+						</ul>
+					</section>
+
+					<template x-if="report.by_member">
+						<section class="flex flex-col gap-3">
+							<h3 class="text-sm font-semibold">{{ p__('heading', 'By member') }}</h3>
+							<ul class="flex flex-col gap-2">
+								<template x-for="row in report.by_member" :key="row.id || 'none'">
+									<li class="flex flex-col gap-1">
+										<div class="flex gap-2 justify-between items-center text-sm">
+											<span class="flex gap-2 items-center min-w-0"><x-avatar class="size-6 text-xs" :title="row.name || '?'"></x-avatar><span class="truncate" x-text="row.name || '{{ __('Former member')|e('js') }}'"></span></span>
+											<span class="tabular-nums shrink-0" x-text="credits(row.credits)"></span>
+										</div>
+										<div class="h-1.5 rounded-full bg-line-dimmed"><div class="h-full rounded-full bg-content" :style="`width: ${share(row.credits, report.by_member)}%`"></div></div>
+									</li>
+								</template>
+							</ul>
+						</section>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="report.top.length">
+				<section class="flex flex-col gap-3">
+					<h3 class="text-sm font-semibold">{{ p__('heading', 'Costliest items') }}</h3>
+					<ul class="flex flex-col gap-1">
+						<template x-for="item in report.top" :key="item.kind + item.id">
+							<li>
+								<a :href="item.url || null" class="flex gap-3 items-center p-3 box" :class="item.url ? 'hover:border-line' : 'pointer-events-none'">
+									<span class="flex justify-center items-center rounded-lg size-9 bg-intermediate shrink-0"><i class="ti" :class="icon(item.kind)"></i></span>
+									<span class="flex flex-col min-w-0 grow">
+										<span class="text-sm truncate" x-text="item.title || label(item.kind)"></span>
+										<span class="text-xs text-content-dimmed truncate" x-text="[label(item.kind), item.member, date(item.at), item.trashed ? '{{ __('in the trash')|e('js') }}' : null].filter(Boolean).join(' · ')"></span>
+									</span>
+									<span class="text-sm tabular-nums shrink-0" x-text="credits(item.credits)"></span>
+								</a>
+							</li>
+						</template>
+					</ul>
+				</section>
+			</template>
+		</div>
+	</template>
+</div>

@@ -1,0 +1,29 @@
+{
+  "enabled": false,
+  "stage": "production",
+  "workspace_ids": [],
+  "stopped_workspace_ids": [],
+  "max_concurrent_missions": null,
+  "worker_concurrency": null,
+  "poll_seconds": null,
+  "max_mission_seconds": null,
+  "dispatcher_max_staleness_seconds": null,
+  "retention": {"version": null, "platform": {}, "offers": {}, "workspaces": {}},
+  "mcp_url": null,
+  "target_accounts": 1000,
+  "infrastructure_budget_cap": null,
+  "models": {},
+  "readiness": {
+    "account_access": {"passed": false, "evidence": null},
+    "model_tools": {"passed": false, "evidence": null},
+    "critical_paths": {"passed": false, "evidence": null},
+    "privacy_eligibility": {"passed": false, "evidence": null},
+    "backup_restore": {"passed": false, "evidence": null}
+  },
+  "qualification": {
+    "concurrency": {"passed": false, "measured": null, "acceptance": null, "evidence": null},
+    "queue_latency": {"passed": false, "measured": null, "acceptance": null, "evidence": null},
+    "recovery_rate": {"passed": false, "measured": null, "acceptance": null, "evidence": null},
+    "mission_cost": {"passed": false, "measured": null, "acceptance": null, "evidence": null}
+  }
+}

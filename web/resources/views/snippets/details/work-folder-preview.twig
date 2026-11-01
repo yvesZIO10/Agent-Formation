@@ -1,0 +1,129 @@
+{#
+  Insights for a work folder previewed from the folder list
+  (templates/app/work-folders.twig): its figures, then a glimpse of what is
+  inside, fetched by fetchInspector() when the folder is selected. `item` is
+  the selected folder.
+#}
+{% import "/snippets/details/stats.twig" as stats %}
+
+<div class="flex flex-col gap-2">
+	<h4>{{ p__('heading', 'Overview') }}</h4>
+
+	<p class="text-sm text-content-dimmed whitespace-pre-line line-clamp-6" x-text="item.summary || `{{ __('No saved context for this folder.') }}`"></p>
+
+	<div class="grid grid-cols-2 gap-1">
+		{{ stats.tile(__('Open tasks'), "stat(item, 'open_tasks_count')") }}
+		{{ stats.tile(p__('heading', 'Linked items'), "stat(item, 'links_count')") }}
+		{{ stats.tile(p__('heading', 'Subfolders'), "stat(item, 'children_count')") }}
+		{{ stats.tile(__('Memory'), "stat(item, 'memory_count')") }}
+	</div>
+
+	<template x-if="view !== 'trash'">
+		<div class="flex gap-2 mt-2">
+			<a class="button button-sm grow" :href="item.href">
+				{{ p__('button', 'Open') }}
+			</a>
+
+			<button type="button" class="button button-sm button-outline grow" @click="openSelectedInChat()">
+				<span class="avatar avatar-xs text-white bg-linear-to-br from-[#00A6FB] to-[#006ABF]">
+					{% include "/snippets/icons/chat.twig" %}
+				</span>
+				{{ p__('button', "Ask AI") }}
+			</button>
+		</div>
+	</template>
+</div>
+
+<template x-if="inspectorLoading">
+	<div class="flex flex-col gap-1">
+		<div class="h-12 box loading"></div>
+		<div class="h-12 box loading"></div>
+	</div>
+</template>
+
+<template x-if="!inspectorLoading && inspector.tasks.length > 0">
+	<div class="flex flex-col gap-2">
+		<h4>{{ p__('heading', 'Open tasks') }}</h4>
+
+		<div class="flex flex-col gap-1">
+			<template x-for="task in inspector.tasks" :key="task.id">
+				<a class="flex gap-2 items-center p-3 text-sm box hover:border-line" :href="task.document_href || item.href">
+					<i class="text-lg ti ti-square-rounded text-content-dimmed"></i>
+					<span class="line-clamp-1" x-text="task.title"></span>
+				</a>
+			</template>
+		</div>
+	</div>
+</template>
+
+<template x-if="!inspectorLoading && inspector.items.length > 0">
+	<div class="flex flex-col gap-2">
+		<h4>{{ p__('heading', 'Recent memory') }}</h4>
+
+		<div class="flex flex-col gap-1">
+			<template x-for="entry in inspector.items" :key="entry.id">
+				<div class="p-3 text-sm box">
+					<div class="line-clamp-1" x-text="entry.title"></div>
+					<p class="mt-1 text-xs text-content-dimmed line-clamp-2" x-text="entry.body || entry.type_label || entry.type"></p>
+				</div>
+			</template>
+		</div>
+	</div>
+</template>
+
+<template x-if="!inspectorLoading && inspector.children.length > 0">
+	<div class="flex flex-col gap-2">
+		<h4>{{ p__('heading', 'Subfolders') }}</h4>
+
+		<div class="flex flex-col gap-1">
+			<template x-for="child in inspector.children" :key="child.id">
+				<a class="flex gap-2 items-center p-3 min-w-0 text-sm box hover:border-line" :href="child.href">
+					<i class="text-lg" :class="icon(child)"></i>
+					<span class="truncate" x-text="child.name"></span>
+				</a>
+			</template>
+		</div>
+	</div>
+</template>
+
+<template x-if="!inspectorLoading && inspector.links.length > 0">
+	<div class="flex flex-col gap-2">
+		<h4>{{ p__('heading', 'Linked items') }}</h4>
+
+		<div class="flex flex-col gap-1">
+			<template x-for="link in inspector.links" :key="link.id">
+				<a class="flex gap-3 items-center p-3 min-w-0 text-sm box hover:border-line"
+					:href="inspectorLinkHref(link)"
+					:target="inspectorLinkHref(link).startsWith('http') ? '_blank' : null"
+					rel="noreferrer"
+					:class="{ 'pointer-events-none opacity-70': !inspectorLinkIsOpenable(link) }">
+					{% include "/snippets/work-folder/link-avatar.twig" with { category: 'inspectorLinkCategory(link)', class: 'avatar-sm' } only %}
+
+					<span class="min-w-0 grow">
+						<span class="block truncate" x-text="inspectorLinkTitle(link)"></span>
+						<span class="block mt-0.5 text-xs truncate text-content-dimmed" x-text="inspectorLinkMeta(link)"></span>
+					</span>
+				</a>
+			</template>
+		</div>
+	</div>
+</template>
+
+<template x-if="!inspectorLoading && inspector.people.length > 0">
+	<div class="flex flex-col gap-2">
+		<h4>{{ p__('heading', 'Contacts') }}</h4>
+
+		<div class="flex flex-col gap-1">
+			<template x-for="person in inspector.people" :key="person.id">
+				<div class="flex gap-3 items-center p-3 min-w-0 text-sm box">
+					<x-avatar class="avatar-sm" :title="person.name"></x-avatar>
+
+					<div class="min-w-0">
+						<div class="truncate" x-text="person.name"></div>
+						<div class="text-xs truncate text-content-dimmed" x-text="person.role || person.email || person.phone"></div>
+					</div>
+				</div>
+			</template>
+		</div>
+	</div>
+</template>

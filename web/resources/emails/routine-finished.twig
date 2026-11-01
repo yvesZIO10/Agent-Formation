@@ -1,0 +1,20 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{{ __('“:name” — :summary')|replace({':name': name, ':summary': summary}) }}{% endblock %}
+
+{# The common e-mail layout (r07): the subject was repeated at the top of a bare body. #}
+{% block content %}
+<div>
+<p>{{ summary }}</p>
+{% if shared|default(false) %}
+<p>{{ __('The routine “:name”: :outcome.')|replace({':name': name, ':outcome': outcome}) }}</p>
+<p><a href="{{ run_url }}">{{ __('Open the folder') }}</a> {{ __('to see its work. Sign-in required.') }}</p>
+{% else %}
+<p>{{ __('Your routine “:name”: :outcome.')|replace({':name': name, ':outcome': outcome}) }}</p>
+<p><a href="{{ run_url }}">{{ __('Open the run') }}</a> {{ __('to read the details and continue the conversation. Sign-in required.') }}</p>
+{% endif %}
+{% if stop_url|default(null) %}
+<p style="font-size:13px;color:#8A8D90;margin-top:24px;">{{ __('You receive this alert because its creator added you.') }} <a href="{{ stop_url }}">{{ __('Stop receiving these alerts') }}</a></p>
+{% endif %}
+</div>
+{% endblock %}

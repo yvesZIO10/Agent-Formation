@@ -1,0 +1,21 @@
+/* Trou n°13: the zoom buttons of a process drawing, in the workspace's colours (light and dark), as in the Canva. */
+.process-canvas .react-flow__controls {
+    overflow: hidden;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--color-main) 92%, transparent);
+    box-shadow: var(--shadow-menu);
+}
+
+.process-canvas .react-flow__controls button {
+    width: 2rem;
+    height: 2rem;
+    border-bottom-color: var(--color-line-dimmed);
+    background: transparent;
+    color: var(--color-content);
+    fill: currentColor;
+}
+
+.process-canvas .react-flow__controls button:hover {
+    background: var(--color-line-super-dimmed);
+}

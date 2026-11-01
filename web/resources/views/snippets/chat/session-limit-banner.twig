@@ -1,0 +1,16 @@
+{% if (option.billing.usage_mode|default('unpaced') == 'session') %}
+	<template x-if="$store.workspace.usage_session.used_percent >= 100 && $store.workspace.credit_balance <= 0 && $store.workspace.credit_balance != null">
+		<div class="items-center justify-center" data-testid="chat-session-limit-banner">
+			<div class="flex items-center justify-between mx-6 px-4 py-3 text-sm rounded-t-3xl border border-line border-b-0 bg-line-dimmed grow">
+				<span>
+					{{ __('Session usage limit reached.') }}
+					{{ __("Usage resets %s", '<x-time type="auto" :datetime="$store.workspace.usage_session.resets_at"></x-time>')|raw }}
+				</span>
+
+				<button type="button" class="font-bold hover:underline" @click="modal.open('usage-credits')">
+					{{ p__('button', 'Buy usage credits') }}
+				</button>
+			</div>
+		</div>
+	</template>
+{% endif %}

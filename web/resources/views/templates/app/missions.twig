@@ -1,0 +1,264 @@
+{% extends "/layouts/main.twig" %}
+{# Private mode does not cover this screen yet (k04): no switch, nothing temporary. #}
+{% set private_mode_excluded = true %}
+{% set active_menu = '/app/missions' %}
+{% set xdata = 'missions' %}
+{# A V5 tool page. With nothing open it lists the automatismes (a V5 library
+   list); an open launch reads like a chat thread, with the V5 head bar, the
+   Details pane and the composer. A launch is not a library item, so head.twig
+   carries it with `library: false` and its own "…" entries. #}
+{% set head = {
+	library: false,
+	title: 'item.prompt',
+	actions: '/snippets/head/missions.twig',
+} %}
+{% block title __('Automations') %}
+{% block footer %}{% endblock %}
+
+{% block head %}
+	<template x-if="selected">
+		{% include "/snippets/head.twig" with {ref: 'selected'} %}
+	</template>
+{% endblock %}
+
+{% block sidebar %}
+	{% include "/snippets/details.twig" with {ref: 'selected', insights: '/snippets/details/missions.twig'} %}
+{% endblock %}
+
+{% block template %}
+{# Nothing open: the automatismes, as a V5 library list. #}
+<template x-if="!selected">
+	<div class="flex flex-col gap-5 md:gap-8">
+		<div class="flex flex-col gap-4">
+			<div class="flex flex-col gap-1">
+				<h1>{{ __('Automations') }}</h1>
+				<p class="text-sm text-content-dimmed">{{ __('Work an Agent redoes without you. To create one, ask for it in a conversation: “redo this report every Monday”.') }}</p>
+			</div>
+			<div class="flex flex-wrap items-center gap-2"><button type="button" class="button button-sm button-outline" @click="openMemories()"><i class="ti ti-brain" aria-hidden="true"></i>{{ __('Agent memories') }}</button></div>
+		</div>
+
+		<div class="flex gap-4 items-start box" x-show="loadError" x-cloak>
+			<x-avatar class="text-failure bg-failure/10" icon="alert-square-rounded-filled"></x-avatar>
+			<div class="grow"><h3>{{ __('Runs can’t be loaded') }}</h3><p class="text-sm text-content-dimmed">{{ __('Tracking will resume as soon as the service responds.') }}</p></div>
+			<button type="button" class="button button-sm button-outline" @click="refresh()">{{ __('Try again') }}</button>
+		</div>
+
+		{% if not missions_enabled %}
+			<div class="flex gap-4 items-center box">
+				<x-avatar class="text-info bg-info/10" icon="info-square-rounded-filled"></x-avatar>
+				<p class="text-sm">{{ __('New runs aren’t open for this workspace yet. You can view existing tracking.') }}</p>
+			</div>
+		{% endif %}
+
+		<div class="group/list" data-state="initial" :data-state="settingsLoading ? 'initial' : (triggers.length ? 'list' : 'empty')">
+			<div class="hidden group-data-[state=empty]/list:block">
+				{% include "sections/empty.twig" with {
+					title: __('No routines yet'),
+					message: __('Ask for one in a conversation. Each result will come back there.'),
+				} %}
+			</div>
+
+			<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
+				<div class="col-span-7">{{ __('Automation') }}</div>
+				<div class="col-span-2">{{ __('State') }}</div>
+				<div class="col-span-2">{{ __('Authorized until') }}</div>
+				<div class="col-span-1"></div>
+			</div>
+
+			<ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-1">
+				{% for i in range(1,3) %}
+					<li class="hidden md:grid-cols-12 justify-between gap-3 items-center p-3 box group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
+						<div class="flex col-span-7 gap-3 items-center">
+							<div class="avatar loading"></div>
+							<div><div class="my-0.5 w-32 h-5 loading"></div><div class="my-0.5 w-20 h-5 loading md:hidden"></div></div>
+						</div>
+						<div class="justify-self-end md:col-span-5"><i class="text-2xl ti ti-dots-vertical text-content-dimmed"></i></div>
+					</li>
+				{% endfor %}
+
+				<template x-for="trigger in triggers" :key="trigger.id">
+					<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box" x-data>
+						<div class="flex gap-3 items-center min-w-0 md:col-span-7">
+							<x-avatar :icon="trigger.payload.type === 'event' ? 'folder' : 'clock'"></x-avatar>
+							<div class="min-w-0">
+								<div class="line-clamp-1" x-text="trigger.payload.label || trigger.payload.mission.prompt"></div>
+								<div class="mt-1 text-xs text-content-dimmed truncate" x-text="[trigger.payload.agent, trigger.payload.mission?.credit_cap && (Math.floor(trigger.payload.mission.credit_cap) + ' {{ __('credits per run')|e('js') }}'), triggerLabel(trigger)].filter(Boolean).join(' · ')"></div>
+								<div class="mt-1 text-xs text-failure" x-show="trigger.status === 'blocked' && trigger.payload.error" x-text="friendlyError({ code: trigger.payload.error })"></div>
+								<div class="mt-1 text-xs text-content-dimmed" x-show="trigger.status === 'catchup_pending'">{{ __('The schedule was interrupted. Resuming will prepare a single run, without piling up the missed ones.') }}</div>
+							</div>
+						</div>
+
+						<div class="hidden md:flex md:col-span-2"><span class="badge whitespace-nowrap" :class="trigger.status === 'active' ? 'badge-success' : (trigger.status === 'blocked' ? 'badge-alert' : '')" x-text="label(trigger.status)"></span></div>
+
+						<div class="hidden text-xs md:block md:col-span-2 text-content-dimmed">
+							<template x-if="mandateOf(trigger)?.payload?.expires_at">
+								<x-time :datetime="mandateOf(trigger).payload.expires_at" data-type="date"></x-time>
+							</template>
+						</div>
+
+						<div class="justify-self-end md:col-span-1">
+							<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+								<button type="button" aria-label="{{ p__('label', 'Options') }}" @click="$refs.context.toggleAttribute('data-open')">
+									<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
+								</button>
+
+								<div class="z-10 min-w-64 menu" x-ref="context" @click="$el.removeAttribute('data-open')">
+									<ul>
+										<li><button type="button" class="menu-item" :disabled="busy" @click="triggerAction(trigger, trigger.status === 'active' ? 'pause' : 'resume')"><i class="ti" :class="trigger.status === 'active' ? 'ti-player-pause' : 'ti-player-play'"></i><span x-text="trigger.status === 'active' ? '{{ __('Pause')|e('js') }}' : '{{ __('Resume')|e('js') }}'"></span></button></li>
+										<li><button type="button" class="menu-item text-failure" :disabled="busy" @click="deleteTrigger(trigger)"><i class="ti ti-trash"></i>{{ __('Delete') }}</button></li>
+									</ul>
+								</div>
+							</div>
+						</div>
+					</li>
+				</template>
+			</ul>
+		</div>
+	</div>
+</template>
+
+{# An open launch: the thread, the way the chat reads. #}
+<template x-if="selected">
+	<div class="flex flex-col gap-6 grow">
+		{# The way back, as the V5 library pages write it. #}
+		<a href="app/routines" class="flex items-center self-start text-xs font-semibold text-content-dimmed hover:text-content">
+			<span>{{ p__('heading', 'Routines') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<section class="flex flex-col gap-6" aria-label="{{ __('Run timeline') }}">
+			<template x-if="historyBefore">
+				<div class="flex justify-center" :class="historyLoading ? 'animate-pulse' : null">
+					<button type="button" class="text-sm font-semibold hover:underline disabled:pointer-events-none disabled:opacity-50" :disabled="historyLoading" @click="loadHistory(true)">{{ __('Show earlier messages') }}</button>
+				</div>
+			</template>
+
+			<template x-for="entry in conversationHistory.filter(e => ['instruction', 'assistant'].includes(e.role) && e.text)" :key="entry.id">
+				<div class="flex gap-2 items-start message">
+					<div class="sticky top-2"><x-avatar class="avatar-sm" :icon="entry.role === 'instruction' ? 'user' : 'sparkles'"></x-avatar></div>
+					<div class="flex flex-col gap-2 min-w-0 grow">
+						<div class="font-bold" x-text="entry.role === 'instruction' ? '{{ __('Instruction')|e('js') }}' : '{{ option.site.name|default('Avatawork', true)|e('js') }}'"></div>
+						<template x-if="entry.role === 'instruction'"><p class="whitespace-pre-wrap break-words" x-text="entry.text"></p></template>
+						<template x-if="entry.role === 'assistant'"><div class="content selection:bg-accent/50"><x-markdown x-effect="$el.setContent(entry.text)"></x-markdown></div></template>
+					</div>
+				</div>
+			</template>
+
+			<template x-if="!conversationHistory.some(e => ['instruction', 'assistant'].includes(e.role) && e.text)">
+				<div class="flex gap-2 items-start message">
+					<div class="sticky top-2"><x-avatar class="avatar-sm" icon="user"></x-avatar></div>
+					<div class="flex flex-col gap-2 min-w-0 grow">
+						<div class="font-bold">{{ __('You') }}</div>
+						<p class="whitespace-pre-wrap break-words" x-text="selected.prompt"></p>
+					</div>
+				</div>
+			</template>
+
+			<div class="flex gap-2 items-start message">
+				<div class="sticky top-2"><x-avatar class="avatar-sm" icon="sparkles"></x-avatar></div>
+				<div class="flex flex-col gap-4 min-w-0 grow">
+					<div class="font-bold">{{ option.site.name|default('Avatawork', true) }}</div>
+					<p class="text-sm" :class="isRunning() ? 'shimmer' : 'text-content-dimmed'" x-text="label(selected.execution_status || selected.status)"></p>
+
+					{# The tool activity, behind the chat's disclosure. #}
+					<template x-if="selected.operations?.length">
+						<div x-data="{ expanded: isRunning() }">
+							<button type="button" class="flex gap-1 items-center py-1 w-full text-sm text-left text-content-dimmed hover:text-content" @click="expanded = !expanded" :aria-expanded="expanded">
+								<span>{{ __('Request activity') }}</span>
+								<i class="inline-flex transition-transform duration-200 ti ti-chevron-right shrink-0" :class="expanded && 'rotate-90'"></i>
+							</button>
+							<div class="grid transition-[grid-template-rows,margin] duration-300 ease-out" :class="expanded ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr]'">
+								<div class="flex overflow-hidden flex-col">
+									<template x-for="operation in (selected.operations || [])" :key="operation.id">
+										<div class="flex gap-4">{% include "snippets/chat/activity-rail.twig" %}<div class="pb-3 min-w-0 text-sm"><p class="font-semibold" x-text="toolLabel(operation.name)"></p><p class="text-content-dimmed" x-text="label(operation.status)"></p></div></div>
+									</template>
+								</div>
+							</div>
+						</div>
+					</template>
+
+					{# An action waiting on a decision: a card with V5 buttons, as the
+					   chat's questions card. #}
+					<template x-for="operation in (selected.operations || []).filter(o => o.status === 'waiting_approval')" :key="operation.id">
+						<div class="box flex flex-col gap-3">
+							<h3>{{ __('Allow this action?') }}</h3>
+							<p class="text-sm" x-text="operationTitle(operation)"></p>
+							<p class="text-xs text-content-dimmed" x-show="operation.context?.account_label" x-text="'{{ __('Account:')|e('js') }} ' + operation.context?.account_label"></p>
+							<p class="text-xs break-words" x-show="operation.context?.destination" x-text="operation.context?.destination"></p>
+							<dl class="flex flex-col gap-2" x-show="!operationTechnical(operation)"><template x-for="field in operationFields(operation)" :key="field.id"><div><dt class="text-xs text-content-dimmed" x-text="field.key"></dt><dd class="text-sm whitespace-pre-wrap break-words" x-text="field.value"></dd></div></template></dl>
+							<details class="text-sm text-content-dimmed" x-show="operationTechnical(operation)"><summary class="cursor-pointer hover:text-content">{{ __('See the details') }}</summary><pre class="overflow-auto p-2 mt-2 max-h-64 font-mono text-xs whitespace-pre-wrap break-all rounded-lg bg-line-dimmed" x-text="operationFields(operation).map(field => field.value).join(String.fromCharCode(10, 10))"></pre></details>
+							<div class="flex gap-2"><button type="button" class="button button-sm" :disabled="busy" @click="decide(operation, true)">{{ __('Allow') }}</button><button type="button" class="button button-sm button-outline" :disabled="busy" @click="decide(operation, false)">{{ __('Decline') }}</button></div>
+						</div>
+					</template>
+
+					<template x-for="(item, index) in (conversationHistory.length ? [] : selected.items || []).filter(i => text(i) && text(i) !== selected.prompt)" :key="item.item?.id || index">
+						<div class="min-w-0 break-words content selection:bg-accent/50"><x-markdown x-effect="$el.setContent(text(item))"></x-markdown></div>
+					</template>
+
+					<p x-show="liveText && isRunning()" class="text-sm whitespace-pre-wrap break-words" x-text="liveText" aria-label="{{ __('Responding') }}"></p>
+					<p x-show="selected.stream_gap" class="text-xs text-content-dimmed">{{ __('Live tracking was interrupted. Saved results are being recovered; some transient details may be missing.') }}</p>
+
+					<template x-for="agent in (selected.subagents || [])" :key="agent.id">
+						<div class="flex gap-3 items-center p-3 text-sm box"><x-avatar class="avatar-sm" icon="robot"></x-avatar><span class="grow" x-text="agent.name || '{{ __('Delegated assistant')|e('js') }}'"></span><span class="badge" x-text="label(agent.status)"></span></div>
+					</template>
+
+					<template x-for="artifact in (selected.artifacts || [])" :key="artifact.id">
+						<div class="box flex flex-col gap-3">
+							<p x-show="artifact.review_required" class="text-sm text-content-dimmed">{{ __('This deliverable is restricted or no longer accessible. Its content can’t be displayed.') }}</p>
+							<a x-show="!artifact.review_required" class="flex gap-3 items-center min-w-0 group" :href="artifact.url || '/app/library'"><x-avatar icon="file-text"></x-avatar><span class="text-sm font-semibold truncate group-hover:underline" x-text="artifact.path?.split('/').pop() || '{{ __('Open deliverable')|e('js') }}'"></span><i class="text-2xl ms-auto ti ti-arrow-up-right text-content-dimmed"></i></a>
+							<template x-if="artifact.share_fingerprint">
+								<div x-data="{ expanded: false }">
+									<button type="button" class="flex gap-1 items-center py-1 text-sm text-content-dimmed hover:text-content" @click="expanded = !expanded" :aria-expanded="expanded"><span>{{ __('Share deliverable') }}</span><i class="inline-flex transition-transform duration-200 ti ti-chevron-right" :class="expanded && 'rotate-90'"></i></button>
+									<div class="flex flex-col gap-3 mt-2" x-show="expanded" x-cloak>
+										<label class="flex gap-2 items-center text-sm cursor-pointer"><input type="checkbox" class="hidden peer" x-model="artifact.reviewAccepted"><i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i><i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i><span>{{ __('I’ve reviewed this document and authorize sharing it with the workspace.') }}</span></label>
+										<button type="button" class="self-start button button-xs button-outline" :disabled="busy || !artifact.reviewAccepted" :processing="busy" @click="shareArtifact(artifact)">{% include "/snippets/spinner.twig" %}{{ __('Confirm and share') }}</button>
+									</div>
+								</div>
+							</template>
+						</div>
+					</template>
+
+					<template x-if="!isRunning()">
+						<button type="button" class="self-start button button-sm button-outline" :disabled="busy" @click="openResume()"><i class="ti ti-refresh"></i>{{ __('Resume this request') }}</button>
+					</template>
+				</div>
+			</div>
+		</section>
+
+		{# The V5 composer: a precision added to the running launch. #}
+		<div class="sticky bottom-0 z-20 mt-auto">
+			<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
+			<form class="pb-4 bg-main" @submit.prevent="submitComposer()">
+				<div class="bg-main relative p-4 rounded-3xl border border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-4 shadow-xs min-h-[7.625rem] transition-all duration-300">
+					<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]" @click="$refs.missionPrompt.focus()">
+						<x-composer-input
+							x-ref="missionPrompt"
+							maxlength="100000"
+							aria-label="{{ __('Clarification to add') }}"
+							:value="prompt"
+							@input="prompt = $event.target.value"
+							placeholder="{{ __('Add a clarification to this request…') }}"
+							@keydown.enter="!$event.shiftKey && !$event.isComposing && submitComposer()"></x-composer-input>
+					</div>
+
+					<div class="flex gap-1 items-center">
+						<span class="text-xs text-content-dimmed">{{ __('The request continues even if you close this page.') }}</span>
+						<div class="flex gap-1 items-center ms-auto">
+							<template x-if="isRunning() && selected.can_steer">
+								<button type="button" class="flex justify-center items-center rounded-xl size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" :disabled="busy" @click="action('cancel')" aria-label="{{ __('Stop request') }}" x-tooltip.raw="{{ __('Stop request') }}"><i class="text-2xl ti ti-player-stop-filled"></i></button>
+							</template>
+							<button type="submit" class="p-0 size-8 button rounded-xl" :processing="busy" :disabled="busy || !prompt.trim()" aria-label="{{ __('Send') }}">
+								{% include "/snippets/spinner.twig" %}
+								<template x-if="!busy"><i class="ti ti-arrow-up"></i></template>
+							</button>
+						</div>
+					</div>
+				</div>
+			</form>
+		</div>
+	</div>
+</template>
+
+{% include "snippets/missions/modals.twig" %}
+{% include "snippets/missions/agent-resources.twig" %}
+{% endblock %}

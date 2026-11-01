@@ -1,0 +1,33 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Doctrine\ORM\EntityManagerInterface;
+use Psr\Container\ContainerInterface;
+use Psr\Container\NotFoundExceptionInterface;
+use Symfony\Component\Console\Application;
+
+/** @var ContainerInterface $container */
+$container = include __DIR__ . '/../bootstrap/app.php';
+
+$console = $container->get(Application::class);
+
+// Symfony would exit for us, but that would happen before the flush below, so
+// the command's status is carried to the end of the script by hand instead.
+$console->setAutoExit(false);
+$status = $console->run();
+
+try {
+    // Persist data
+    /** @var EntityManagerInterface $em */
+    $em = $container->get(EntityManagerInterface::class);
+    $em->flush();
+} catch (NotFoundExceptionInterface) {
+    // Do nothing
+}
+
+// Without this the shell sees success no matter what happened, and anything
+// chaining console commands — a deploy script, cron, CI — cannot tell that one
+// of them failed.
+exit($status);

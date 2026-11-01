@@ -1,0 +1,44 @@
+<div class="my-16 pt-16 flex flex-col items-center justify-center gap-8 text-center">
+	<div class="relative flex justify-center text-content-dimmed">
+		<i class="absolute flex items-center justify-center size-16 -mx-8 -mt-6 text-3xl outline-4 top-1/2 left-1/2 ti ti-help-square-rounded-filled bg-line-dimmed rounded-3xl outline-main rotate-[-15deg] -translate-y-14 -translate-x-5 opacity-50 scale-110 border border-line"></i>
+		<i class="absolute flex items-center justify-center size-16 -mx-8 -mt-8 text-3xl outline-4 top-1/2 left-1/2 ti ti-square-rounded-plus-filled bg-line-dimmed rounded-3xl outline-main rotate-[20deg] -translate-y-8 translate-x-6 opacity-75 scale-105 border border-line"></i>
+		<i class="relative flex items-center justify-center size-16 text-3xl outline-4 ti ti-archive-filled bg-line-dimmed rounded-3xl outline-main border border-line"></i>
+	</div>
+
+	<div class="flex flex-col items-center gap-1">
+		<h2>{{ title }}</h2>
+
+		{% if reset is defined %}
+			<template x-if="typeof isFiltered !== 'undefined' && isFiltered">
+				<p class="text-sm text-content-dimmed">
+					{{ reset }}
+					<br>
+
+					{% set reset_button %}
+					<button class="text-content hover:underline" @click="$dispatch('lc.reset')">
+						{{ p__('button', 'Reset filters') }}
+					</button>
+					{% endset %}
+
+					{{ __(':reset and try again.')|replace({':reset': reset_button})|raw }}
+				</p>
+			</template>
+		{% endif %}
+
+		{# Private mode hides everything made outside the session: say so, or the list reads as lost (r28). #}
+		<template x-if="$store.privateMode?.active && !$store.privateMode?.excluded">
+			<p class="text-sm text-content-dimmed">{{ __('Private mode is on: only what you create in this private session shows here.') }}</p>
+		</template>
+
+		{% if reset is defined %}
+			<template x-if="typeof isFiltered === 'undefined' || !isFiltered">
+				<p class="text-sm text-content-dimmed">
+					{{ message }}
+				</p>
+			</template>
+		{% else %}
+			<p class="text-sm text-content-dimmed">{{ message }}</p>
+		{% endif %}
+	</div>
+
+</div>

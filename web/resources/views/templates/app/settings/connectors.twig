@@ -1,0 +1,268 @@
+{% extends "/layouts/main.twig" %}
+
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/settings/connectors' %}
+
+{% block title p__('title', 'Connectors')|title %}
+
+
+{% block template %}
+	<div class="flex justify-between items-end">
+		<div class="flex flex-col items-start gap-2">
+			<a href="app/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+				<span>{{ p__('button', 'Settings') }}</span>
+				<i class="ti ti-chevron-right"></i>
+			</a>
+
+			<h1>{{ p__('heading', 'Connectors') }}</h1>
+		</div>
+
+		{% if mcp_enabled and connectors.is_available and connectors.custom.is_allowed %}
+			{% if connectors.custom.can_add %}
+				<button type="button" class="button button-sm" @click="modal.open('connector-form')">
+					<i class="ti ti-plus"></i>
+					{{ p__('button', 'Add connector') }}
+				</button>
+			{% else %}
+				<a href="app/billing" class="button button-outline button-sm" x-tooltip.raw="{{ __('Your plan allows :count custom connectors.')|replace({':count': connectors.custom.cap}) }}">
+					<i class="ti ti-lock-up"></i>
+					{{ p__('button', 'Add connector') }}
+				</a>
+			{% endif %}
+		{% endif %}
+	</div>
+
+	{% if not mcp_enabled %}
+		{# Avatawork (k07): MCP servers switched off, the person's apps only. #}
+	{% elseif not connectors.is_available %}
+		<section class="flex flex-col gap-4 items-start box" data-density="comfortable">
+			<div class="flex gap-3 items-center">
+				<x-avatar icon="lock"></x-avatar>
+
+				<div>
+					<h2>{{ __('Connectors are not included in your plan') }}</h2>
+					<p class="text-sm text-content-dimmed">{{ __('Upgrade to connect your chats to the services you use.') }}</p>
+				</div>
+			</div>
+
+			<a href="app/billing" class="button button-accent button-sm">
+				{{ p__('button', 'View plans') }}
+			</a>
+		</section>
+	{% else %}
+		<div class="flex flex-col gap-8" x-data="connectorList('{{ tab }}')">
+			{% if connectors.is_turned_off %}
+				<div class="flex gap-3 items-center p-3 text-sm rounded-lg bg-intermediate text-intermediate-content">
+					<i class="text-lg ti ti-info-circle"></i>
+
+					<p>
+						{{ __('Connectors are turned off for your chats, so the AI will not use them.') }}
+						<a href="app/settings/capabilities" class="underline">{{ __('Turn them on in Capabilities') }}</a>
+					</p>
+				</div>
+			{% endif %}
+
+			{% include "/snippets/filters.twig" with {
+				tabs: {
+					model: 'tab',
+					options: [
+						{value: 'connections', label: p__('button', 'Yours'), url: '/app/settings/connections'},
+						{value: 'discover', label: p__('button', 'Discover'), url: '/app/settings/connectors'}
+					]
+				}
+			} only %}
+
+			{# Loading, shaped like the tab it opens on #}
+			<template x-if="connectors === null && tab != 'discover'">
+				<div class="flex flex-col gap-1">
+					{% for i in range(1, 4) %}
+						<div class="flex gap-3 justify-between items-center p-3 box">
+							<div class="flex gap-3 items-center">
+								<div class="avatar loading"></div>
+
+								<div class="flex flex-col gap-1">
+									<div class="w-28 h-5 loading"></div>
+									<div class="w-40 h-4 loading"></div>
+								</div>
+							</div>
+
+							<div class="w-20 h-5 loading"></div>
+						</div>
+					{% endfor %}
+				</div>
+			</template>
+
+			<template x-if="connectors === null && tab == 'discover'">
+				<div class="grid gap-2 sm:grid-cols-2">
+					{% for i in range(1, 4) %}
+						<div class="flex gap-4 items-center box">
+							<div class="avatar loading"></div>
+							<div class="flex flex-col gap-1">
+								<div class="w-28 h-5 loading"></div>
+								<div class="w-40 h-4 loading"></div>
+							</div>
+						</div>
+					{% endfor %}
+				</div>
+			</template>
+
+			{# Yours: the member's connections #}
+			<template x-if="connectors !== null && tab == 'connections'">
+				<div>
+					<template x-if="connections.length > 0">
+						<div>
+							<div class="hidden grid-cols-12 gap-3 items-center px-3 py-2 text-xs md:grid text-content-dimmed">
+								<div class="col-span-9">{{ p__('label', 'Connector') }}</div>
+								<div class="col-span-3">{{ p__('label', 'Status') }}</div>
+							</div>
+
+							<ul class="flex flex-col gap-1 text-sm">
+								<template x-for="connector in connections" :key="connector.id">
+									<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line">
+										{# A custom connector not connected yet has only its listing. #}
+										<a :href="connector.connection ? `app/settings/connections/${connector.connection.id}` : `app/settings/connectors/${connector.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
+
+										<div class="flex gap-3 items-center min-w-0 md:col-span-9">
+											<x-avatar :title="connector.name" :src="connector.icon_url"></x-avatar>
+
+											<div class="min-w-0">
+												<div class="flex gap-1 items-center">
+													<span class="truncate" x-text="connector.name"></span>
+
+													{# A workspace's own server is never verified. #}
+													<template x-if="connector.is_custom">
+														<i class="relative ti ti-code-circle-filled text-content-dimmed shrink-0" x-tooltip.raw="{{ p__('label', 'Custom') }}"></i>
+													</template>
+
+													<template x-if="!connector.is_custom && connector.is_verified">
+														<i class="relative ti ti-rosette-discount-check text-content-dimmed shrink-0" x-tooltip.raw="{{ p__('label', 'Verified') }}"></i>
+													</template>
+												</div>
+
+												<div class="mt-1 text-xs truncate text-content-dimmed" x-text="connector.tagline || connector.server_url"></div>
+											</div>
+										</div>
+
+										<div class="shrink-0 md:col-span-3">
+											<template x-if="!connector.connection">
+												<span class="button button-outline button-xs">{{ p__('button', 'Connect') }}</span>
+											</template>
+
+											<template x-if="connector.connection && (!connector.is_available || !connector.is_enabled)">
+												<span class="flex gap-1 items-center text-content-dimmed"><i class="ti ti-lock"></i> {{ __('Not available') }}</span>
+											</template>
+
+											<template x-if="connector.connection && connector.is_available && connector.is_enabled">
+												<span>
+													<template x-if="connector.connection.state == 'ready' && connector.connection.status == 1">
+														<i class="relative text-lg ti ti-check text-success" x-tooltip="`{{ __('Connected · :count tools') }}`.replace(':count', connector.connection.tool_count)"></i>
+													</template>
+
+													<template x-if="connector.connection.state == 'ready' && connector.connection.status != 1">
+														<span class="text-content-dimmed">{{ __('Turned off') }}</span>
+													</template>
+
+													<template x-if="connector.connection.state == 'needs_auth'">
+														<span class="flex gap-1 items-center text-failure"><i class="ti ti-alert-circle-filled"></i> {{ __('Sign in required') }}</span>
+													</template>
+
+													<template x-if="connector.connection.state == 'error'">
+														<span class="flex gap-1 items-center text-failure"><i class="ti ti-alert-circle-filled"></i> {{ __('Not working') }}</span>
+													</template>
+
+													<template x-if="connector.connection.state == 'pending'">
+														<span class="text-content-dimmed">{{ __('Not finished connecting') }}</span>
+													</template>
+												</span>
+											</template>
+										</div>
+									</li>
+								</template>
+							</ul>
+						</div>
+					</template>
+
+					<template x-if="connections.length == 0">
+						<div class="flex flex-col gap-3 items-center py-12 text-center box">
+							<x-avatar icon="plug-connected"></x-avatar>
+
+							<p class="text-sm text-content-dimmed" x-text="query ? `{{ __('No connectors match your search.') }}` : `{{ __('You have not connected anything yet.') }}`"></p>
+
+							<template x-if="!query">
+								<button type="button" class="button button-outline button-sm" @click="setTab('discover')">
+									{{ p__('button', 'Discover connectors') }}
+								</button>
+							</template>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			{# Discover #}
+			<template x-if="connectors !== null && tab == 'discover'">
+				<div class="flex flex-col gap-10">
+					<template x-if="category">
+						<button type="button" class="flex gap-1 items-center self-start text-sm font-semibold text-content-dimmed hover:text-content" @click="category = null">
+							<i class="ti ti-arrow-left"></i>
+							{{ p__('button', 'All categories') }}
+						</button>
+					</template>
+
+					<template x-for="section in sections" :key="section.id">
+						<div class="flex flex-col gap-4">
+							<div class="flex justify-between items-center">
+								<h2 class="flex gap-2 items-center">
+									<span x-text="section.title"></span>
+									<span class="badge" x-text="section.items.length"></span>
+								</h2>
+
+								<template x-if="!category && section.items.length > 6">
+									<button type="button" class="flex gap-1 items-center text-sm hover:underline" @click="category = section.id">
+										{{ p__('button', 'Show all') }}
+										<i class="ti ti-arrow-right"></i>
+									</button>
+								</template>
+							</div>
+
+							<div class="grid gap-2 sm:grid-cols-2">
+								<template x-for="item in category ? section.items : section.items.slice(0, 6)" :key="item.id">
+									{% include "/snippets/connector-card.twig" with {item: 'item'} only %}
+								</template>
+							</div>
+						</div>
+					</template>
+
+					<template x-if="!category && categories.filter(c => c.id != 'custom').length > 1">
+						<div class="flex flex-col gap-4">
+							<h2>{{ p__('heading', 'Categories') }}</h2>
+
+							<div class="flex flex-wrap gap-2">
+								<template x-for="c in categories.filter(c => c.id != 'custom')" :key="c.id">
+									<button type="button" class="flex gap-2 items-center px-3 py-1.5 text-sm rounded-lg border border-line-dimmed hover:border-line" @click="category = c.id; window.scrollTo({ top: 0 })">
+										<span x-text="c.title"></span>
+										<span class="text-xs text-content-dimmed" x-text="c.count"></span>
+									</button>
+								</template>
+							</div>
+						</div>
+					</template>
+
+					<template x-if="sections.length == 0">
+						<div class="flex flex-col gap-2 items-center py-12 text-center box">
+							<x-avatar icon="plug-connected"></x-avatar>
+							<p class="text-sm text-content-dimmed" x-text="query ? `{{ __('No connectors match your search.') }}` : `{{ __('There are no connectors to add.') }}`"></p>
+						</div>
+					</template>
+				</div>
+			</template>
+		</div>
+
+		{% if connectors.custom.can_add %}
+			{% include "/snippets/connector-form-modal.twig" %}
+		{% endif %}
+	{% endif %}
+
+	<div class="pt-8 border-t border-line-dimmed">
+		{% include "/snippets/composio-apps.twig" %}
+	</div>
+{% endblock %}

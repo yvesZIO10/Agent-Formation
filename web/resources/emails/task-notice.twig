@@ -1,0 +1,4 @@
+{% block subject %}{{ line }}{% endblock %}
+<p>{{ line }}</p>
+<p>{{ folder }}{% if due %} · {{ due }}{% endif %}</p>
+<p><a href="{{ url }}">{{ __('Open the folder') }}</a> {{ __('to see the task. Sign-in required.') }}</p>

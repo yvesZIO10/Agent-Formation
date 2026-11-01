@@ -1,0 +1,70 @@
+{#
+	The meeting's pane of the right panel (31/10): the transcript beside the report, and the
+	speakers. A pane like Canvas: `data-resizable` opts into the panel's drag handle.
+	It belongs to the transcriber component.
+#}
+<div class="hidden flex-col min-h-0 group-data-[key=meeting]/sidebar:flex grow" data-pane="meeting" data-resizable>
+	<div class="flex gap-2 items-center px-4 border-b h-head shrink-0 border-line-dimmed">
+		<div class="tabs tabs-sm" role="tablist">
+			<button type="button" role="tab" :aria-selected="panelTab === 'transcript'" :class="{ 'active': panelTab === 'transcript' }" @click="panelTab = 'transcript'">{{ __('Transcript') }}</button>
+			<button type="button" role="tab" :aria-selected="panelTab === 'speakers'" :class="{ 'active': panelTab === 'speakers' }" @click="panelTab = 'speakers'" x-show="speakers().length">
+				{{ p__('heading', 'Speakers') }}
+				<span class="ms-1 opacity-75" x-text="speakers().length"></span>
+			</button>
+			{% if chat_services|default([]) and workspace.subscription.plan.config.chat.is_enabled|default(false) %}
+				<button type="button" role="tab" :aria-selected="panelTab === 'portia'" :class="{ 'active': panelTab === 'portia' }" @click="openMeetingChat()" x-show="report">Portia</button>
+			{% endif %}
+		</div>
+
+		<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 ms-auto hover:bg-intermediate hover:text-intermediate-content" aria-label="{{ p__('label', 'Close') }}" @click="closeMeetingPanel()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<template x-if="preview">
+		<div class="flex flex-col min-h-0 grow">
+			<template x-if="panelTab === 'transcript'">
+				<div class="flex flex-col min-h-0 grow">
+					<div class="p-4 shrink-0">
+						<div class="relative">
+							<i class="absolute start-3 top-1/2 text-lg -translate-y-1/2 pointer-events-none ti ti-search text-content-dimmed"></i>
+							<input type="search" class="w-full input input-sm ps-9" autocomplete="off" aria-label="{{ __('Search the transcript')|e('html_attr') }}" placeholder="{{ __('Search the transcript')|e('html_attr') }}" x-model.debounce.200ms="transcriptSearch">
+						</div>
+						<p class="mt-2 text-xs text-content-dimmed" x-show="transcriptSearch.trim()" x-text="`{{ __(':count passages')|e('js') }}`.replace(':count', shownSegments().length)"></p>
+					</div>
+
+					<div class="overflow-y-auto px-2 pb-4 min-h-0 grow scrollbar-hairline" x-ref="transcriptList">
+						<template x-for="segment in shownSegments()">
+							<div class="flex flex-col gap-1 px-2 py-2 rounded-xl" :data-start="segment.start" :class="previewTime >= segment.start && previewTime <= segment.end ? 'bg-line-dimmed' : ''">
+								<div class="flex gap-2 items-center text-xs">
+									<template x-if="segment.speaker">
+										<x-avatar class="avatar-xs" :title="speakerLabel(segment.speaker)"></x-avatar>
+									</template>
+									<span class="font-semibold truncate" x-show="segment.speaker" x-text="speakerLabel(segment.speaker)"></span>
+									<button type="button" class="tabular-nums shrink-0 text-content-dimmed hover:text-content" @click="playAt(segment.start)" x-text="getReadableDuration(segment.start)"></button>
+								</div>
+								<p class="text-sm" x-text="segment.text"></p>
+							</div>
+						</template>
+					</div>
+				</div>
+			</template>
+
+			<template x-if="panelTab === 'speakers'">
+				<div class="overflow-y-auto p-4 min-h-0 grow scrollbar-hairline">
+					{% include "/snippets/meeting-speakers.twig" %}
+				</div>
+			</template>
+
+			{# Kept when another tab is read: an answer on its way keeps coming. #}
+			<div class="flex flex-col min-h-0 grow" x-show="panelTab === 'portia'">
+				<template x-if="meetingChat">
+					{% include "/snippets/meeting-chat.twig" %}
+				</template>
+				<template x-if="!meetingChat">
+					<div class="flex justify-center items-center grow">{% include "/snippets/spinner.twig" %}</div>
+				</template>
+			</div>
+		</div>
+	</template>
+</div>

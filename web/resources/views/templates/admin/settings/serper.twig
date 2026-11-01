@@ -1,0 +1,62 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/settings' %}
+
+{% set xdata = 'settings' %}
+{% block title p__('title', 'Serper API Configuration') %}
+
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="admin/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>Serper API</h1>
+	</div>
+
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form">
+			<div class="flex flex-col gap-2">
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<h2>{{ p__('heading', 'API') }}</h2>
+
+					<div>
+						<label for="serper[api_key]">
+							{{ p__('label', 'API Key') }}
+						</label>
+
+						{% include "/snippets/secret-field.twig" with {
+							name: 'serper[api_key]',
+							current: environment == 'demo' ? 'hidden-in-demo' : option.serper.api_key ?? '',
+							placeholder: __('Include your serper API key'),
+							id: 'serper[api_key]',
+						} only %}
+
+
+						<ul class="info mt-2">
+							<li>
+								{{ __("Can't find your API Key?") }}
+
+								<a href="https://serper.dev/api-key" target="_blank" class="text-content hover:underline">
+									{{ p__('button', 'Click here') }}
+								</a>
+							</li>
+						</ul>
+					</div>
+				</section>
+			</div>
+
+			<div class="flex justify-end gap-4">
+				<a href="admin/settings" class="button button-outline">
+					{{ p__('button', 'Cancel') }}
+				</a>
+
+				<button class="button button-accent" type="submit" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Save changes') }}
+				</button>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

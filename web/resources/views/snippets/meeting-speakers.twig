@@ -1,0 +1,47 @@
+{# The voices of a meeting: their names, the members they are, their share of the time. #}
+<ul class="flex flex-col gap-1">
+							<template x-for="speaker in speakers()" :key="speaker">
+									<li class="flex flex-wrap gap-3 items-center p-3 box">
+										<x-avatar class="avatar-sm" :title="preview.meta?.speakers?.[speaker] || speaker"></x-avatar>
+										<div class="relative w-56 max-w-full" @click.outside="speakerMenu?.speaker === speaker && (speakerMenu = null)">
+											<label class="sr-only" :for="`speaker-${speaker}`" x-text="`{{ __('Speaker :name')|e('js') }}`.replace(':name', speaker)"></label>
+											<input type="text" class="w-full input input-sm" maxlength="60" autocomplete="off" :id="`speaker-${speaker}`"
+												:value="preview.meta?.speakers?.[speaker] || ''"
+												:placeholder="`{{ __('Speaker :name')|e('js') }}`.replace(':name', speaker)"
+												@focus="openSpeakerMenu(speaker, $event.target)"
+												@input="openSpeakerMenu(speaker, $event.target)"
+												@keydown.escape="speakerMenu = null"
+												@change="renameSpeaker(speaker, $event.target.value)">
+											<ul class="menu z-50 w-full overflow-y-auto" :style="`max-height: ${speakerMenu?.room || 256}px`" :data-open="speakerMenu?.speaker === speaker && speakerChoices().length ? true : null">
+												<template x-for="person in speakerChoices()" :key="person.id">
+													<li>
+														<button type="button" class="w-full menu-item" @pointerdown.prevent @click="pickSpeakerPerson(speaker, person)">
+															<x-avatar class="avatar-xs" :title="person.name"></x-avatar>
+															<span class="truncate" x-text="person.name"></span>
+														</button>
+													</li>
+												</template>
+											</ul>
+										</div>
+										<span class="badge w-fit" x-show="speakerMember(speaker)" x-tooltip.raw="{{ __('Linked to a member of the space')|e('html_attr') }}">
+											<i class="ti ti-user-check"></i>{{ p__('role', 'Member') }}
+										</span>
+										<button type="button" class="button button-xs button-outline" x-show="canSayItsMe(speaker)" @click="itsMe(speaker)">
+											{{ p__('button', "It's me") }}
+										</button>
+										{# A first name heard in the meeting, applied only once confirmed (29/10). #}
+										<template x-if="speakerSuggestion(speaker)">
+											<button type="button" class="button button-xs button-outline" @click="renameSpeaker(speaker, speakerSuggestion(speaker).name)" x-tooltip.raw="{{ __('Heard in the meeting: click to confirm')|e('html_attr') }}">
+												<i class="ti ti-ear"></i>
+												<span x-text="`{{ __('Is it :name? (:time)')|e('js') }}`.replace(':name', speakerSuggestion(speaker).name).replace(':time', speakerSuggestion(speaker).at)"></span>
+											</button>
+										</template>
+										<div class="flex gap-2 items-center ms-auto" x-tooltip.raw="{{ __('Share of the speaking time')|e('html_attr') }}">
+											<div class="overflow-hidden w-24 h-1.5 rounded-full bg-line-dimmed">
+												<div class="h-full rounded-full bg-content" :style="`width: ${talkShare(speaker)}%`"></div>
+											</div>
+											<span class="w-9 text-xs tabular-nums text-end text-content-dimmed" x-text="`${talkShare(speaker)} %`"></span>
+										</div>
+									</li>
+								</template>
+						</ul>

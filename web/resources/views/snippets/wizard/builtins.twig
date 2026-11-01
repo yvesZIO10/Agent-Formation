@@ -1,0 +1,152 @@
+{#
+	The three builtin preset placeholders — `language`, `tone` and
+	`programming_language` — emitted as JSON for the wizard to render as
+	ordinary steps.
+
+	BuiltinPlaceholder carries only its name; the labels and options have always
+	lived here in Twig, because translation in this codebase exists only in Twig
+	(there is no PHP `__()`). Lifting them out of writer.twig keeps the msgids
+	intact while letting the wizard drive every step from one list.
+
+	Prints a JSON object rather than setting a variable: `include` gets its own
+	scope, so a `set` here would not reach the including template.
+#}
+{% set languages = {
+"sq-AL": "Albanian (Shqip)",
+"ar-SA": "Arabic (العربية)",
+"hy-AM": "Armenian (Հայերեն)",
+"awa-IN": "Awadhi (अवधी)",
+"az-AZ": "Azerbaijani (Azərbaycanca)",
+"ba-RU": "Bashkir (Башҡорт)",
+"eu-ES": "Basque (Euskara)",
+"be-BY": "Belarusian (Беларуская)",
+"bn-IN": "Bengali (বাংলা)",
+"bho-IN": "Bhojpuri (भोजपुरी)",
+"bs-BA": "Bosnian (Bosanski)",
+"pt-BR": "Brazilian Portugu (português brasileiro)",
+"bg-BG": "Bulgarian (български)",
+"yue-HK": "Cantonese (Yue) (粵語)",
+"ca-ES": "Catalan (Català)",
+"hi-IN": "Chhattisgarhi (छत्तीसगढ़ी)",
+"zh-CN": "Chinese (中文)",
+"hr-HR": "Croatian (Hrvatski)",
+"cs-CZ": "Czech (Čeština)",
+"da-DK": "Danish (Dansk)",
+"doi-IN": "Dogri (डोगरी)",
+"nl-NL": "Dutch (Nederlands)",
+"en-US": "English",
+"et-EE": "Estonian (Eesti)",
+"fo-FO": "Faroese (Føroyskt)",
+"fi-FI": "Finnish (Suomi)",
+"fr-FR": "French (Français)",
+"gl-ES": "Galician (Galego)",
+"ka-GE": "Georgian (ქართული)",
+"de-DE": "German (Deutsch)",
+"el-GR": "Greek (Ελληνικά)",
+"gu-IN": "Gujarati (ગુજરાતી)",
+"ha-IN": "Haryanvi (हरियाणवी)",
+"hi-IN": "Hindi (हिंदी)",
+"hu-HU": "Hungarian (Magyar)",
+"id-ID": "Indonesian (Bahasa Indonesia)",
+"ga-IE": "Irish (Gaeilge)",
+"it-IT": "Italian (Italiano)",
+"ja-JP": "Japanese (日本語)",
+"jv-ID": "Javanese (Basa Jawa)",
+"kn-IN": "Kannada (ಕನ್ನಡ)",
+"ks-IN": "Kashmiri (कश्मीरी)",
+"kk-KZ": "Kazakh (Қазақша)",
+"kok-IN": "Konkani (कोंकणी)",
+"ko-KR": "Korean (한국어)",
+"ky-KG": "Kyrgyz (Кыргызча)",
+"lv-LV": "Latvian (Latviešu)",
+"lt-LT": "Lithuanian (Lietuvių)",
+"mk-MK": "Macedonian (Македонски)",
+"mai-IN": "Maithili (मैथिली)",
+"ms-MY": "Malay (Bahasa Melayu)",
+"mt-MT": "Maltese (Malti)",
+"zh-CN": "Mandarin (普通话)",
+"zh-CN": "Mandarin Chinese (中文)",
+"mr-IN": "Marathi (मराठी)",
+"mwr-IN": "Marwari (मारवाड़ी)",
+"nan-TW": "Min Nan (閩南語)",
+"mo-MD": "Moldovan (Moldovenească)",
+"mn-MN": "Mongolian (Монгол)",
+"sr-RS": "Montenegrin (Crnogorski)",
+"ne-NP": "Nepali (नेपाली)",
+"no-NO": "Norwegian (Norsk)",
+"or-IN": "Oriya (ଓଡ଼ିଆ)",
+"ps-AF": "Pashto (پښتو)",
+"fa-IR": "Persian (Farsi) (فارسی)",
+"pl-PL": "Polish (Polski)",
+"pt-PT": "Portuguese (Português)",
+"pa-IN": "Punjabi (ਪੰਜਾਬੀ)",
+"raj-IN": "Rajasthani (राजस्थानी)",
+"ro-RO": "Romanian (Română)",
+"ru-RU": "Russian (Русский)",
+"sa-IN": "Sanskrit (संस्कृतम्)",
+"sat-IN": "Santali (संताली)",
+"sr-RS": "Serbian (Српски)",
+"sd-IN": "Sindhi (سنڌي)",
+"si-LK": "Sinhala (සිංහල)",
+"sk-SK": "Slovak (Slovenčina)",
+"sl-SI": "Slovene (Slovenščina)",
+"sl-SI": "Slovenian (Slovenščina)",
+"es-ES": "Spanish (Español)",
+"tr-TR": "Turkish (Türkçe)",
+"uk-UA": "Ukrainian (Українська)",
+"ur-PK": "Urdu (اردو)",
+"uz-UZ": "Uzbek (Ўзбек)",
+"vi-VN": "Vietnamese (Việt Nam)",
+"cy-GB": "Welsh (Cymraeg)",
+"wuu-CN": "Wu (吴语)"
+} %}
+
+{% set tones = [
+    p__('voice-tone', 'Professional'),
+    p__('voice-tone', 'Funny'),
+    p__('voice-tone', 'Casual'),
+    p__('voice-tone', 'Excited'),
+    p__('voice-tone', 'Witty'),
+    p__('voice-tone', 'Sarcastic'),
+    p__('voice-tone', 'Dramatic'),
+    p__('voice-tone', 'Feminine'),
+    p__('voice-tone', 'Masculine'),
+    p__('voice-tone', 'Grumpy'),
+    p__('voice-tone', 'Bold'),
+    p__('voice-tone', 'Secretive')
+  ]
+%}
+
+{% set default_language = option.features.writer.default_language|default('auto') %}
+{% if default_language == 'auto' %}
+	{# `locale` is an object, not a code. writer.twig compared it to a string
+	   key, so the "auto" default silently never matched and every preset
+	   opened on the first language in the list. #}
+	{% set default_language = locale.code|default('en-US') %}
+{% endif %}
+
+{
+	"language": {
+		"label": {{ p__('label', 'Language')|json_encode|raw }},
+		"value": {{ (languages[default_language]|default('English'))|json_encode|raw }},
+		"options": [
+			{%- for language in languages -%}
+				{{ loop.first ? '' : ',' }}{{ { value: language, label: language }|json_encode|raw }}
+			{%- endfor -%}
+		]
+	},
+	"tone": {
+		"label": {{ p__('label', 'Tone of voice')|json_encode|raw }},
+		"value": null,
+		"options": [
+			{%- for tone in tones -%}
+				{{ loop.first ? '' : ',' }}{{ { value: tone, label: tone }|json_encode|raw }}
+			{%- endfor -%}
+		]
+	},
+	"programming_language": {
+		"label": {{ p__('label', 'Programming language')|json_encode|raw }},
+		"value": null,
+		"options": []
+	}
+}

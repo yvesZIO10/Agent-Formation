@@ -1,0 +1,81 @@
+{# V5's attachment pile: it opens in place rather than in a modal. Thumbnails
+   go through previewUrl(), which the component revokes when a file leaves. #}
+{% set attachment_stack_testid = attachment_stack_testid|default('chat-attachment-stack') %}
+<template x-if="adapter && adapter.file_types.length > 0 && files.length > 0">
+	<div class="shrink-0" data-testid="{{ attachment_stack_testid }}">
+		<template x-if="!attachmentsExpanded">
+			<button type="button" class="rounded-xl flex items-center hover:bg-line-dimmed relative transition-all p-1 group" @click="attachmentsExpanded = true" aria-label="{{ __('Attached files') }}">
+				<template x-for="(file, index) in files.slice(files.length > 3 ? -2 : 0)" :key="file.id">
+					<span class="size-6 border border-line rounded-[0.625rem] flex items-center justify-center n text-content-dimmed bg-main relative me-0 transition-all overflow-hidden
+					nth-last-of-type-4:size-3 nth-last-of-type-4:-me-2 group-hover:nth-last-of-type-4:-me-1.5 nth-last-of-type-4::rounded
+					nth-last-of-type-3:size-4 nth-last-of-type-3:-me-3 group-hover:nth-last-of-type-3:-me-2.5 nth-last-of-type-3:rounded-md
+					nth-last-of-type-2:size-5 nth-last-of-type-2:-me-4 group-hover:nth-last-of-type-2:-me-3.5 nth-last-of-type-2:rounded-lg" x-init="$el.classList.add('scale-0'); setTimeout(() => $el.classList.remove('scale-0'), 100)">
+						<template x-if="file.type.startsWith('image/')">
+							<img :src="previewUrl(file)" alt="" class="size-full object-cover object-center"/>
+						</template>
+
+						<template x-if="file.type.startsWith('text/') && !['csv'].includes(file.extension)">
+							<i class="ti ti-file-type-txt"></i>
+						</template>
+
+						<template x-if="['pdf', 'doc', 'docx', 'xml', 'csv'].includes(file.extension)">
+							<i :class="`ti ti-file-type-${file.extension}`"></i>
+						</template>
+
+						<template x-if="!file.type.startsWith('image/') && !file.type.startsWith('video/') && !file.type.startsWith('text/') && !['pdf', 'doc', 'docx', 'xml', 'csv'].includes(file.extension)">
+							<i class="ti ti-file-description"></i>
+						</template>
+					</span>
+				</template>
+
+				<template x-if="files.length > 3">
+					<span class="size-6 border border-line rounded-[0.625rem] flex items-center justify-center bg-main text-xs font-medium relative transition-all"
+						x-init="$el.classList.add('scale-0'); setTimeout(() => $el.classList.remove('scale-0'), 100)"
+						x-text="`+${files.length - 2}`">
+					</span>
+				</template>
+			</button>
+		</template>
+
+		<template x-if="attachmentsExpanded">
+			<div class="rounded-xl flex items-center gap-1 hover:bg-line-dimmed relative transition-all p-1">
+				<template x-for="(file, index) in files" :key="file.id">
+					<span class="size-3 opacity-0 border border-line rounded-[0.625rem] flex items-center justify-center text-content-dimmed bg-main relative transition-all group hover:z-1 hover:scale-150"
+					x-init="setTimeout(() => { $el.classList.remove('opacity-0', 'size-3'); $el.classList.add('size-6'); }, 50*index)">
+						<template x-if="file.type.startsWith('image/')">
+							<button type="button" @click.stop="window.preview.open(file)" class="size-full rounded-[0.5625rem] overflow-hidden cursor-pointer" x-tooltip.placement.bottom.delay.500-0="file.name">
+								<img :src="previewUrl(file)" alt="" class="size-full object-cover object-center"/>
+							</button>
+						</template>
+
+						<template x-if="file.type.startsWith('video/')">
+							<button type="button" @click.stop="window.preview.open(file)" class="size-full rounded-[0.5625rem] overflow-hidden cursor-pointer flex items-center justify-center bg-line-dimmed" x-tooltip.placement.bottom="file.name">
+								<i class="ti ti-player-play text-lg"></i>
+							</button>
+						</template>
+
+						<template x-if="file.type.startsWith('text/') && !['csv'].includes(file.extension)">
+							<i class="ti ti-file-type-txt" x-tooltip.placement.bottom="file.name"></i>
+						</template>
+
+						<template x-if="['pdf', 'doc', 'docx', 'xml', 'csv'].includes(file.extension)">
+							<i :class="`ti ti-file-type-${file.extension}`" x-tooltip.placement.bottom="file.name"></i>
+						</template>
+
+						<template x-if="!file.type.startsWith('image/') && !file.type.startsWith('video/') && !file.type.startsWith('text/') && !['pdf', 'doc', 'docx', 'xml', 'csv'].includes(file.extension)">
+							<i class="ti ti-file-description" x-tooltip.placement.bottom="file.name"></i>
+						</template>
+
+						<button type="button" @click="removeFile(index)" class="size-5 bg-main rounded-full border border-main items-center justify-center absolute top-0 end-0 translate-x-1/2 -translate-y-1/2 hidden group-hover:flex text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Remove') }}">
+							<i class="ti ti-circle-x-filled text-xl"></i>
+						</button>
+					</span>
+				</template>
+
+				<button type="button" @click="attachmentsExpanded = false" class="text-content-dimmed hover:text-content flex items-center justify-center" x-tooltip.raw="{{ __('Close') }}">
+					<i class="ti ti-x text-xl"></i>
+				</button>
+			</div>
+		</template>
+	</div>
+</template>

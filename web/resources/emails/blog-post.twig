@@ -1,0 +1,48 @@
+{% extends "@emails/layout.twig" %}
+
+{% block content %}
+  {% if post.emailPreheader %}
+    <p style="margin:0 0 12px;color:#6B7280;font-size:14px;">
+      {{ post.emailPreheader }}
+    </p>
+  {% endif %}
+
+  <h1 style="margin:0 0 16px;">{{ post.title }}</h1>
+
+  {% if post.subtitle %}
+    <p style="margin:0 0 20px;color:#6B7280;font-size:16px;">
+      {{ post.subtitle }}
+    </p>
+  {% endif %}
+
+  {% if cover_image_url %}
+    <p style="margin:0 0 24px;">
+      <img src="{{ cover_image_url }}" alt="{{ post.title }}" style="display:block;width:100%;max-width:100%;height:auto;border-radius:16px;">
+    </p>
+  {% endif %}
+
+  <div>
+    {{ post.bodyHtml|raw }}
+  </div>
+
+  <p style="margin:24px 0 0;">
+    <a href="{{ post_url }}" class="button">{{ __('Read on the site') }}</a>
+  </p>
+
+  {% if site.footerText %}
+    <p style="margin:24px 0 0;color:#6B7280;font-size:14px;">
+      {{ site.footerText }}
+    </p>
+  {% endif %}
+
+  {% if unsubscribe_url %}
+    <p style="margin:16px 0 0;color:#6B7280;font-size:13px;">
+      {{ __('You’re receiving this email because you subscribed to :site.')|replace({':site': site.title}) }}
+      <a href="{{ unsubscribe_url }}">{{ __('Unsubscribe from the newsletter') }}</a>
+    </p>
+  {% elseif is_test|default(false) %}
+    <p style="margin:16px 0 0;color:#6B7280;font-size:13px;">
+      {{ __('This is a test email sent from the admin area.') }}
+    </p>
+  {% endif %}
+{% endblock %}

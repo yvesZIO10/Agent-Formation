@@ -1,0 +1,108 @@
+<div class="box group relative h-full w-full flex flex-col text-start gap-4 hover:cursor-pointer hover:border-line" x-data @click.self="$refs.checkbox.click()">
+	<div class="flex items-center gap-4 pointer-events-none relative">
+		<div class="flex items-center gap-2 pointer-events-none">
+			<x-avatar :mask="m.icon || m.provider?.icon || item?.icon" :icon="!m.icon && !m.provider?.icon && !item?.icon ? 'cpu' : null" class="contain avatar-outline pointer-events-auto cursor-auto"></x-avatar>
+
+			<div class="flex flex-col gap-0.5 pointer-events-none">
+				<h3 class="text-sm line-clamp-1 pointer-events-auto cursor-auto" x-text="m.name" :title="m.name"></h3>
+				<div class="text-xs text-content-dimmed line-clamp-1 pointer-events-auto cursor-auto flex items-center gap-1">
+					<span x-text="m.provider?.name || item?.name"></span>
+					<span class="text-content-super-dimmed">•</span>
+					<span x-text="['llm', 'tts'].includes(m.type) ? m.type.toUpperCase() : m.type.charAt(0).toUpperCase() + m.type.slice(1)"></span>
+				</div>
+			</div>
+		</div>
+
+		<div class="relative ms-auto pointer-events-auto" @click.outside="$refs.context.removeAttribute('data-open')">
+			<button type="button" class="relative flex disabled:opacity-25" @click.prevent="$refs.context.toggleAttribute('data-open')">
+				<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
+			</button>
+
+			<div class="menu" x-ref="context">
+				<ul>
+					<li>
+						<button type="button" class="menu-item" @click.prevent="currentResource = {service:item, model:m}; modal.open('model')">
+							<i class="ti ti-maximize"></i>
+
+							{{ p__('button', 'Details') }}
+						</button>
+					</li>
+
+					<li>
+						<button type="button" class="menu-item" @click.prevent="update(item, m, {attributes: {deprecated: !m.attributes?.deprecated}})">
+							<i class="ti" :class="m.attributes?.deprecated ? 'ti-arrow-up-circle' : 'ti-archive'"></i>
+
+							<span x-text="m.attributes?.deprecated ? {{ p__('button', 'Reinstate')|json_encode }} : {{ p__('button', 'Deprecate')|json_encode }}"></span>
+						</button>
+					</li>
+
+					<template x-if="m.custom">
+						<li>
+							<button type="button" class="menu-item" @click.prevent="edit(item, m)">
+								<i class="ti ti-pencil"></i>
+
+								{{ p__('button', 'Edit') }}
+							</button>
+						</li>
+					</template>
+
+					<template x-if="m.custom">
+						<li>
+							<button type="button" class="menu-item" @click.prevent="currentResource = {service:item, model:m}; modal.open('delete-modal')">
+								<i class="ti ti-trash"></i>
+
+								{{ p__('button', 'Remove') }}
+							</button>
+						</li>
+					</template>
+				</ul>
+			</div>
+		</div>
+	</div>
+
+	<p x-text="m.description" class="text-xs text-content-dimmed line-clamp-3 cursor-auto relative min-h-4"></p>
+
+	<div class="flex items-center gap-1 mt-auto pointer-events-none relative">
+		<template x-if="!m.custom">
+			<span class="badge badge-outline me-1 pointer-events-auto cursor-auto">{{ __('Built-in') }}</span>
+		</template>
+
+		<template x-if="m.custom">
+			<span class="badge me-1 pointer-events-auto cursor-auto">{{ __('Custom') }}</span>
+		</template>
+
+		<template x-if="m.config?.premium">
+			<span class="badge badge-outline me-1 pointer-events-auto cursor-auto">{{ __('Premium') }}</span>
+		</template>
+
+		<template x-if="m.modalities?.input?.includes('image')">
+			<i class="pointer-events-auto cursor-auto ti ti-photo text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Can analyze images') }}"></i>
+		</template>
+
+		<template x-if="m.capabilities?.function_calling">
+			<i class="pointer-events-auto ti ti-bolt text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Supercharged') }}"></i>
+		</template>
+
+		<template x-if="m.capabilities?.reasoning">
+			<i class="pointer-events-auto cursor-auto ti ti-brain text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Reasoning enabled') }}"></i>
+		</template>
+
+		<template x-if="m.attributes?.deprecated">
+			<span class="badge badge-outline me-1 pointer-events-auto cursor-auto">{{ __('Phased out') }}</span>
+		</template>
+
+		<template x-if="m.attributes?.preview">
+			<i class="pointer-events-auto cursor-auto ti ti-test-pipe text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Experimental') }}"></i>
+		</template>
+
+		<template x-if="m.attributes?.turbo">
+			<i class="pointer-events-auto cursor-auto ti ti-progress-bolt text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Optimized for speed') }}"></i>
+		</template>
+
+
+		<div class="relative ms-auto pointer-events-none">
+			<input type="checkbox" class="hidden peer" :value="m.key" :checked="m.enabled" @change="update(item, m, {'enabled': $event.target.checked})" x-ref="checkbox">
+			<span class="block w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+		</div>
+	</div>
+</div>

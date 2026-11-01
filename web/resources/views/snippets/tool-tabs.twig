@@ -1,0 +1,62 @@
+{#
+  Creations / Templates / Community / Library switcher.
+
+  Centred in the tool head bar, and governed entirely by whether there is
+  anything behind each tab:
+
+    Templates  at least one active template exists for this tool
+    Community  sharing is on AND enough generations have been shared
+    Library    only when one of the other two is showing -- on its own it
+               would be a one-tab tab bar, and the sidebar already links there
+
+  Library is a link, not a pane: it leaves for app/library/images (or videos),
+  which owns the grid, the filters and the delete menu. Its href comes from the
+  tool's own `recents.library_url`, already merged into head_config.
+
+  The strip stays up throughout -- including over an open generation, where
+  it is the only way back to the templates without going through the sidebar.
+
+  Not the shared `.tabs` component: that one is a bordered container with a
+  filled active pill, and this design is the inverse -- a muted tray holding a
+  raised white tab. Restyling `.tabs` would drag billing and the admin along
+  with it.
+
+  State lives in the tool component (imagine/video): `tabs()`, `activeTab`,
+  `selectTab()`, `showTabs()`.
+#}
+<div class="flex absolute inset-x-0 justify-center items-center pointer-events-none h-head">
+	<template x-if="showTabs()">
+		{# A phone's bar holds the strip or the generation's title, not both --
+		   there is no width for the pair. The title wins there, since the tabs
+		   are reachable again the moment the generation is closed. From md up
+		   both fit, and head.twig keeps the title clear of the centre. #}
+		<div class="gap-0.5 items-center p-0.5 rounded-xl pointer-events-auto bg-line-dimmed md:flex" :class="item ? 'hidden' : 'flex'">
+			{# Avatawork: this person's own generations, as a feed. #}
+			<button type="button" class="flex justify-center items-center px-2 h-7 text-sm rounded-[10px] border cursor-pointer whitespace-nowrap hover:bg-main hover:border-line" :class="activeTab === 'creations'
+											? 'bg-main border-line'
+											: 'border-transparent'" @click="selectTab('creations')">
+				{{ p__('tab', 'Creations') }}
+			</button>
+
+			<template x-if="tabs().templates">
+				<button type="button" class="flex justify-center items-center px-2 h-7 text-sm rounded-[10px] border cursor-pointer whitespace-nowrap hover:bg-main hover:border-line" :class="activeTab === 'templates'
+												? 'bg-main border-line'
+												: 'border-transparent'" @click="selectTab('templates')">
+					{{ p__('tab', 'Templates') }}
+				</button>
+			</template>
+
+			<template x-if="tabs().community">
+				<button type="button" class="flex justify-center items-center px-2 h-7 text-sm rounded-[10px] border cursor-pointer whitespace-nowrap hover:bg-main hover:border-line" :class="activeTab === 'community'
+												? 'bg-main border-line'
+												: 'border-transparent'" @click="selectTab('community')">
+					{{ p__('tab', 'Community') }}
+				</button>
+			</template>
+
+			<a href="{{ head_config.library_url|default('app/library') }}" class="flex justify-center items-center px-2 h-7 text-sm rounded-[10px] border border-transparent cursor-pointer whitespace-nowrap hover:bg-main hover:border-line">
+				{{ p__('tab', 'Library') }}
+			</a>
+		</div>
+	</template>
+</div>

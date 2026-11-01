@@ -1,0 +1,98 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/categories' %}
+
+{% set xdata %}
+category({{ (category is defined ? category : {})|json_encode|raw }})
+{% endset %}
+
+{% block title (category is defined ? p__('title', 'Edit category') : p__('title', 'New category'))|title %}
+
+{% block template %}
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit">
+			<div class="flex flex-col items-start gap-2">
+				<a href="admin/categories" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+					<span>{{ p__('button', 'Categories') }}</span>
+					<i class="ti ti-chevron-right"></i>
+				</a>
+
+				<div class="flex flex-col gap-1">
+					<h1>
+						<span x-show="!category.id">{{ p__('title', 'New category') }}</span>
+						<span x-show="category.id">
+							{{ p__('title', 'Edit category') }}:
+
+							<span class="font-normal text-intermediate-content" x-text="category.title"></span>
+						</span>
+					</h1>
+
+					<template x-if="category.id">
+						<x-uuid x-text="category.id"></x-uuid>
+					</template>
+				</div>
+			</div>
+
+			<section class="flex flex-col gap-8 box" data-density="comfortable">
+				<div>
+					<label for="title">{{ p__('label', 'Title') }}</label>
+
+					<input type="text" id="title" name="title" class="mt-2 input" autocomplete="off" required :placeholder="category.title || `{{ __('Include a title for the category')|e('html_attr') }}`" x-model="model.title"/>
+				</div>
+
+				<div class="flex flex-col gap-3">
+					<div>
+						<div class="label">{{ p__('label', 'Available for') }}</div>
+						<p class="mt-1 text-sm text-content-dimmed">
+							{{ __('Choose where this category can be used. You can select both.') }}
+						</p>
+					</div>
+
+					<div class="grid gap-3 sm:grid-cols-2">
+						<label class="flex gap-3 items-start p-4 rounded-lg border border-line cursor-pointer hover:border-content-dimmed">
+							<input type="checkbox" class="hidden peer" x-model="model.is_for_promptkit">
+							<i class="shrink-0 text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i>
+							<i class="hidden shrink-0 text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
+							<span class="select-none">
+								<span class="block font-medium">PromptKit</span>
+								<span class="block mt-0.5 text-xs text-content-dimmed">{{ __('Use this category for PromptKit templates.') }}</span>
+							</span>
+						</label>
+
+						<label class="flex gap-3 items-start p-4 rounded-lg border border-line cursor-pointer hover:border-content-dimmed">
+							<input type="checkbox" class="hidden peer" x-model="model.is_for_assistants">
+							<i class="shrink-0 text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i>
+							<i class="hidden shrink-0 text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
+							<span class="select-none">
+								<span class="block font-medium">{{ p__('label', 'Assistants') }}</span>
+								<span class="block mt-0.5 text-xs text-content-dimmed">{{ __('Use this category for assistants.') }}</span>
+							</span>
+						</label>
+					</div>
+
+					<p class="text-sm text-failure" x-cloak x-show="!hasTarget()">
+						{{ __('Select at least one destination for this category.') }}
+					</p>
+				</div>
+			</section>
+
+			<div class="flex justify-end gap-4">
+				<a href="admin/categories" class="button button-outline">
+					{{ p__('button', 'Cancel') }}
+				</a>
+
+				<button type="submit" class="button button-accent" :processing="isProcessing" :disabled="!hasTarget()">
+					{% include "/snippets/spinner.twig" %}
+
+					<span x-show="!category.id">
+						{{ p__('button', 'Create category') }}
+					</span>
+
+					<span x-show="category.id">
+						{{ p__('button', 'Update category') }}
+					</span>
+				</button>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

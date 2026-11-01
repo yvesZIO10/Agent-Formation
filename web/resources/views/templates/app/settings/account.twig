@@ -1,0 +1,131 @@
+{% extends "/layouts/main.twig" %}
+
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/settings/account' %}
+
+{% block title p__('title', 'Account')|title %}
+{% set xdata %}
+account({{ user|json_encode|raw }})
+{% endset %}
+
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="app/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>{{ p__('heading', 'Account') }}</h1>
+	</div>
+
+	<div class="flex flex-col gap-2">
+		<x-form>
+			<form class="flex flex-col gap-2" @submit.prevent="submit" x-ref="form">
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<h2>{{ p__('heading', 'Profile') }}</h2>
+
+					<div class="flex gap-4 justify-between items-center pb-6 border-b border-line-dimmed">
+						<div>
+							<div class="label">{{ p__('label', 'Avatar') }}</div>
+							<p class="text-sm text-content-dimmed">
+								{% set provider %}
+								<a href="https://en.gravatar.com/" target="_blank" class="hover:underline">
+									Gravatar
+									<i class="text-xs ti ti-external-link"></i>
+								</a>
+								{% endset %}
+								{{ __('Profile images are provided by %s', provider)|raw }}
+							</p>
+						</div>
+
+						<x-avatar :title="`${user.first_name} ${user.last_name}`" :src="user.avatar" class="shrink-0 avatar-lg"></x-avatar>
+					</div>
+
+					<div class="flex flex-col gap-6">
+						<h3 class="font-semibold">{{ p__('heading', 'Personal informations') }}</h3>
+
+						<div class="grid gap-6 md:grid-cols-2">
+							<div>
+								<label for="full_name">{{ p__('label', 'Full name') }}</label>
+
+								<input type="text" id="full_name" name="full_name" class="mt-2 input" autocomplete="name" value="{{ user.first_name ~ ' ' ~ user.last_name }}" required maxlength="101" @input="$event.target.value = $event.target.value.replace(/[^\p{L}\p{M}\s\-']/gu, '')"/>
+							</div>
+
+							<div>
+								<label for="preferred_name" class="font-normal">{{ p__('label', 'What should AI call you?') }}</label>
+
+								<input type="text" id="preferred_name" name="preferences[preferred_name]" class="mt-2 input" autocomplete="off" maxlength="64" value="{{ user.preferences.preferred_name|default('') }}" placeholder="{{ user.first_name }}"/>
+							</div>
+						</div>
+
+						{% if option.site.phone_requirement_policy|default('none') in ['relaxed', 'strict'] %}
+							<div>
+								<label for="phone_number">{{ p__('label', 'Phone number') }}</label>
+
+								<x-phone-input class="block relative mt-2" x-ref="el" x-data="{country: null}" @input="country = $refs.el.dataset.country">
+									<div class="flex absolute left-3 top-1/2 justify-center items-center w-6 h-6 text-2xl -translate-y-1/2 text-content-dimmed">
+										<template x-if="!country">
+											<i class="ti ti-world"></i>
+										</template>
+
+										<template x-if="country">
+											<x-avatar class="w-6 h-6" :title="country" :src="`https://flagcdn.com/${country.toLowerCase()}.svg`"></x-avatar>
+										</template>
+									</div>
+
+									<input type="tel" id="phone_number" maxlength="30" name="phone_number" value="{{ user.phone_number }}" placeholder="{{ user.phone_number ?: __('Type your phone number') }}" class="pl-12 input" {{ option.site.phone_requirement_policy|default('none') == 'strict' ? 'required' : '' }}>
+								</x-phone-input>
+
+								{% if option.site.phone_requirement_purpose|default('')|trim %}
+									<ul class="mt-2 info">
+										<li>{{ option.site.phone_requirement_purpose }}</li>
+									</ul>
+								{% endif %}
+							</div>
+						{% endif %}
+					</div>
+
+					<div>
+						<button type="submit" class="w-full button" :processing="isProcessing">
+							{% include "/snippets/spinner.twig" %}
+							{{ p__('button', 'Save changes') }}
+						</button>
+					</div>
+				</section>
+			</form>
+		</x-form>
+
+		<section class="flex flex-col gap-6 box" data-density="comfortable">
+			<h2>{{ p__('heading', 'Details') }}</h2>
+
+			<div class="flex flex-col divide-y divide-line-dimmed">
+				<div class="flex gap-4 justify-between items-center py-4 first:pt-0">
+					<div class="flex gap-2 items-center">
+						<span class="label">{{ p__('label', 'Email') }}</span>
+
+						{% if user.is_email_verified %}
+							<span class="badge badge-success">{{ __('Verified') }}</span>
+						{% elseif option.site.email_verification_policy is defined and option.site.email_verification_policy in ['relaxed', 'strict'] %}
+							<a href="app/account/verification" class="badge badge-failure hover:underline">
+								{{ p__('button', 'Verify email') }}
+							</a>
+						{% endif %}
+					</div>
+
+					<div class="flex gap-3 items-center min-w-0">
+						<span class="text-sm truncate text-content-dimmed">{{ user.email }}</span>
+
+						<a href="app/settings/security/email" class="shrink-0 button button-outline button-sm">
+							{{ p__('button', 'Change email') }}
+						</a>
+					</div>
+				</div>
+
+				<div class="flex gap-4 justify-between items-center py-4 last:pb-0">
+					<div class="label">{{ p__('label', 'User ID') }}</div>
+					<x-uuid>{{ user.id }}</x-uuid>
+				</div>
+			</div>
+		</section>
+	</div>
+{% endblock %}

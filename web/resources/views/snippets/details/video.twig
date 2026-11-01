@@ -1,0 +1,36 @@
+{#
+  Insights for a generated video.
+#}
+{% import "/snippets/details/stats.twig" as stats %}
+
+<div class="flex flex-col gap-2">
+	<h4>{{ p__('heading', 'Insights') }}</h4>
+
+	<div class="grid grid-cols-2 gap-1">
+		{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+			{{ stats.tile(p__('label', 'Usage'), '$insights.round(item.cost)', null, null, __("credits")) }}
+		{% endif %}
+
+		<template x-if="item.output_file?.width">
+			{{ stats.tile(p__('label', 'Dimensions'), '`${item.output_file.width}×${item.output_file.height}`', 'ti-maximize') }}
+		</template>
+
+		<template x-if="item.output_file?.size">
+			<div class="group/tile box bg-line-super-dimmed flex flex-col gap-1">
+				<div class="truncate flex items-center gap-1 text-xs text-content-dimmed">
+					{{ p__('label', 'File size') }}
+				</div>
+
+				<div class="whitespace-nowrap">
+					<x-filesize class="text-xl font-bold" :data-value="item.output_file.size"></x-filesize>
+				</div>
+			</div>
+		</template>
+	</div>
+</div>
+
+{% include "/snippets/details/prompt.twig" %}
+
+{% include "/snippets/details/generation-params.twig" with {
+	label: p__('label', 'Frames'),
+} %}

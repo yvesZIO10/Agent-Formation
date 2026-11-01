@@ -1,0 +1,48 @@
+{# The folder the page lives in (e19): « Folder › » before the title. Its menu
+   lists the folder's pages, to go from one to the next, and makes a new one. #}
+<template x-if="item?.work_folder?.id">
+	<div class="flex relative gap-1 items-center min-w-0 shrink" @click.outside="$refs.folderPages.removeAttribute('data-open')" @keydown.escape.window="$refs.folderPages.removeAttribute('data-open')">
+		<button type="button"
+			class="flex gap-1 items-center px-2 py-1 max-w-48 text-sm rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-intermediate-content"
+			@click="$refs.folderPages.toggleAttribute('data-open') && loadFolderPages()"
+			x-tooltip.raw="{{ __('Pages of the folder') }}">
+			<i class="text-base ti ti-folder shrink-0"></i>
+			<span class="truncate" x-text="item.work_folder.name || {{ __('Folder')|json_encode|e('html_attr') }}"></span>
+		</button>
+		<i class="ti ti-chevron-right text-content-dimmed shrink-0" aria-hidden="true"></i>
+
+		<div class="menu menu-bl w-[min(20rem,calc(100vw-2rem))] whitespace-normal" x-ref="folderPages">
+			<ul class="overflow-y-auto max-h-80">
+				<template x-for="page in folderPages" :key="page.id">
+					<li>
+						<a :href="`app/editor/${page.id}`" class="menu-item" :class="{ 'font-semibold': page.id === item.id }">
+							<i class="text-base ti ti-file-text shrink-0"></i>
+							<span class="truncate" x-text="page.title || {{ __('Untitled document')|json_encode|e('html_attr') }}"></span>
+						</a>
+					</li>
+				</template>
+			</ul>
+
+			<template x-if="folderPagesLoading && folderPages.length === 0">
+				<div class="flex flex-col gap-1 p-1"><div class="h-9 rounded-xl loading"></div><div class="h-9 rounded-xl loading"></div></div>
+			</template>
+
+			<hr class="my-1 border-line-dimmed">
+
+			<ul>
+				<li>
+					<a :href="`app/editor?folder=${item.work_folder.id}`" class="menu-item">
+						<i class="text-base ti ti-plus"></i>
+						{{ __('New page in this folder') }}
+					</a>
+				</li>
+				<li>
+					<a :href="item.work_folder.href" class="menu-item">
+						<i class="text-base ti ti-folder-open"></i>
+						{{ __('Open the folder') }}
+					</a>
+				</li>
+			</ul>
+		</div>
+	</div>
+</template>

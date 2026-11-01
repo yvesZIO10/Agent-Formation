@@ -1,0 +1,48 @@
+{# The app's left sidebar. One shell for every nav: `nav_mode` decides which
+   nav /snippets/navigation.twig renders inside it, and which of the
+   app-context affordances below make sense alongside it. #}
+
+{% set nav_mode = nav_mode|default('primary') %}
+
+{# has-[modal-element.open]:z-50 — a modal in here (the Recents delete one) is
+   trapped in this z-10 stacking context, so the head bar and composer in
+   #content would paint over its scrim. Lift the aside while it is open. #}
+<aside class="sticky z-10 has-[modal-element.open]:z-50 has-[.menu[data-open]]:z-50 py-4 top-0 hidden lg:flex flex-col gap-4 h-screen shrink-0 w-64 bg-intermediate text-intermediate-content group-data-collapsed/html:-ms-64 border-e border-line dark:border-line-dimmed transition-[margin] ease-in" x-data>
+	<div class="relative flex items-center justify-between px-4">
+		<a href="{{ view_namespace }}" data-prefetch>
+			<img src="{{ option.brand.logo_dark ?? '/assets/logo-on-dark.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="hidden dark:block max-w-[140px] h-6 object-contain object-left">
+			<img src="{{ option.brand.logo ?? '/assets/logo-on-light.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="block dark:hidden max-w-[140px] h-6 object-contain object-left">
+		</a>
+
+		{% if nav_mode != 'settings' %}
+			<div class="flex gap-2 items-center">
+				{# Theme is chosen on the General settings page now. #}
+				{% include "/snippets/private-toggle.twig" with {variant: 'sidebar'} %}
+				{% include "/snippets/new-button.twig" with {variant: 'sidebar'} %}
+			</div>
+		{% endif %}
+	</div>
+
+	{% include "/snippets/navigation.twig" %}
+
+	<div class="flex flex-col gap-4 px-4 mt-auto">
+		{% if nav_mode != 'settings' %}
+			{% if view_namespace == 'admin' %}
+				<a href="app" data-prefetch class="button button-sm" data-shortcut="switch_area">
+					{{ p__('button', 'View app') }}
+					{% include "/snippets/kbd.twig" with { id: 'switch_area' } only %}
+				</a>
+			{% elseif workspace.owner.id == user.id and (workspace.subscription == null or workspace.subscription.plan.price <= 0) %}
+				<a href="app/billing/plans" data-prefetch class="button button-sm">
+					<i class="ti ti-click"></i>
+					{{ p__('button', 'Upgrade plan') }}
+				</a>
+			{% endif %}
+		{% endif %}
+
+		{% include "/snippets/account-menu.twig" %}
+	</div>
+
+	{# window.document: the page's component may have a "document" of its own (the editor's). #}
+	<button type="button" class="absolute top-1/2 start-full ms-4 w-1.5 h-12 bg-line-dimmed rounded-sm -translate-y-1/2 transition-all hover:scale-125 hover:bg-line group-data-collapsed/html:bg-line" x-tooltip.placement.right="{ content: '', allowHTML: true, onShow: (tip) => tip.setContent(shortcuts.tooltip(window.document.documentElement.dataset.collapsed ? `{{ __('Open sidebar') }}` : `{{ __('Close sidebar') }}`, 'toggle_sidebar')) }" @click="window.document.documentElement.dataset.collapsed ? (delete window.document.documentElement.dataset.collapsed, delete localStorage.collapsed) : (window.document.documentElement.dataset.collapsed = localStorage.collapsed = true)"></button>
+</aside>

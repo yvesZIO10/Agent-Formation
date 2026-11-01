@@ -1,0 +1,81 @@
+# IDE
+*.code-workspace
+**/.idea/
+**/.cursor/
+**/.vscode/
+/.claude/settings.local.json
+
+# OS
+**/.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Dependencies
+**/vendor/
+**/node_modules/
+
+# Environment and secrets
+.env*
+!.env.example
+PROD_CONNECTIONS.md
+
+# Logs
+*.log
+error_log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Runtime and local scratch
+/.rnd
+/.trash/
+/tmp/
+/var/*
+!/var/.gitkeep
+!/var/.htaccess
+*.bak-*
+
+# Coverage
+/coverage/
+/test-results/
+/playwright-report/
+
+# Deployment mirrors and generated public files
+/public_html/
+/public/*
+!/public/.htaccess
+!/public/app.webmanifest
+!/public/index.php
+!/public/push/
+/public/push/*
+!/public/push/onesignal/
+/public/push/onesignal/*
+!/public/push/onesignal/.htaccess
+!/public/push/onesignal/OneSignalSDKWorker.js
+!/public/uploads/
+/public/uploads/*
+!/public/uploads/.gitkeep
+!/public/uploads/.htaccess
+
+# Extra packages
+/extra/artifacts/*
+!/extra/artifacts/.gitkeep
+/extra/extensions/*/*
+!/extra/extensions/.gitkeep
+
+# Keep empty directories elsewhere
+!*.gitkeep
+
+# Generated registry
+config/registry/registry.json
+
+# Binaire RoadRunner : à installer localement, pas dans le dépôt
+.rr/rr.exe
+
+# Local tooling: Claude Code (worktrees, launch config, settings) and the pnpm store
+/.claude/
+/.pnpm-store/
+
+# Documents dropped at the root or in docs/, not project sources
+/docs/developer.zip
+/rapport-fix-footer-chat-editeur.pdf

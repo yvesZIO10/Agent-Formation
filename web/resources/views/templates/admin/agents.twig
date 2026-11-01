@@ -1,0 +1,143 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/agents' %}
+{% set xdata %}agentDefinitions(){% endset %}
+
+{% block title p__('title', 'Agents')|title %}
+
+{% block template %}
+	<div class="flex justify-between items-center" @lc-filtered.dot.window="applyFilters($event.detail)">
+		<div>
+			<h1>{{ p__('heading', 'Agents') }}</h1>
+			<p class="text-content-dimmed">{{ __('Set up agents that carry out tasks with tools and skills.') }}</p>
+		</div>
+		<div class="flex gap-2">
+			<a href="/admin/agents/resources" class="button button-outline button-sm">{{ __('Resources') }}</a>
+			<a href="/admin/agents/new" class="button button-accent button-sm">
+				<i class="ti ti-plus"></i>
+				{{ p__('button', 'Create agent') }}
+			</a>
+		</div>
+	</div>
+
+	{% include "/snippets/filters.twig" with {
+		filters: [
+			{
+				label: __('Engine'),
+				model: 'provider',
+				options: [
+					{value: 'openai_agents', label: 'OpenAI'},
+					{value: 'anthropic_managed_agents', label: 'Claude'}
+				]
+			},
+			{
+				label: p__('label', 'Status'),
+				model: 'status',
+				options: [
+					{value: '1', label: p__('status', 'Active')},
+					{value: '0', label: p__('status', 'Inactive')}
+				]
+			}
+		],
+		sort: [
+			{value: null, label: p__('label', 'Default')},
+			{value: 'created_at', label: p__('label', 'Date')},
+			{value: 'name', label: p__('label', 'Name')}
+		]
+	} %}
+
+	<div class="group/list" data-state="initial" :data-state="state">
+		<div class="hidden group-data-[state=empty]/list:block">
+			{% include "sections/empty.twig" with { title: __('No agents'), message: __('Create your first agent to give it a model, tools and an environment.') } %}
+		</div>
+
+		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
+			<div class="col-span-5">{{ p__('label', 'Agent') }}</div>
+			<div class="col-span-3">{{ __('Engine and model') }}</div>
+			<div class="col-span-2">{{ p__('label', 'Created') }}</div>
+			<div class="col-span-2">{{ p__('label', 'Status') }}</div>
+		</div>
+
+		<ul class="hidden text-sm flex-col gap-1 group-data-[state=initial]/list:flex">
+			{% for i in range(1,5) %}
+				<li class="grid grid-cols-12 gap-3 items-center p-3 box">
+					<div class="flex gap-3 items-center col-span-5">
+						<div class="avatar loading"></div>
+						<div class="flex flex-col gap-2">
+							<span class="w-36 h-4 loading"></span>
+							<span class="w-24 h-3 loading"></span>
+						</div>
+					</div>
+					<div class="col-span-3"><span class="block w-28 h-4 loading"></span></div>
+					<div class="col-span-2"><span class="block w-20 h-4 loading"></span></div>
+					<div class="justify-self-start col-span-2"><span class="block w-20 h-6 rounded-3xl loading"></span></div>
+				</li>
+			{% endfor %}
+		</ul>
+
+		<ul class="text-sm flex flex-col gap-1 group-data-[state=initial]/list:hidden">
+			<template x-for="agent in filtered" :key="agent.id">
+				<li class="relative grid grid-cols-1 md:grid-cols-12 gap-3 items-center p-3 box hover:border-line">
+					<a :href="`/admin/agents/${agent.id}`" class="absolute inset-0 cursor-pointer" :aria-label="agent.name"></a>
+					<div class="flex gap-3 items-center md:col-span-5">
+						<x-avatar icon="robot"></x-avatar>
+						<div>
+							<div class="font-bold" x-text="agent.name"></div>
+							<div class="text-content-dimmed md:hidden" x-text="`${providerLabel(agent.provider)} · ${agent.model}`"></div>
+						</div>
+					</div>
+					<div class="hidden md:block md:col-span-3">
+						<div class="font-medium" x-text="providerLabel(agent.provider)"></div>
+						<div class="text-content-dimmed truncate" x-text="agent.model"></div>
+					</div>
+					<div class="hidden md:block md:col-span-2"><x-time :datetime="agent.created_at" data-type="date"></x-time></div>
+					<div class="flex relative z-10 gap-2 justify-between items-center md:col-span-2">
+						<label class="inline-flex gap-2 items-center cursor-pointer">
+							<input type="checkbox" class="hidden peer" :checked="agent.status == 1" @change="toggle(agent)">
+							<span class="block relative w-10 h-6 rounded-3xl bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="text-content-dimmed peer-checked:hidden">{{ p__('status', 'Inactive') }}</span>
+							<span class="hidden text-success peer-checked:inline">{{ p__('status', 'Active') }}</span>
+						</label>
+						{# Supprimer un Agent sans passer par un développeur (26/09). #}
+						<div class="relative" x-data="{ menuOpen: false }" @click.outside="menuOpen = false">
+							<button type="button" class="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-intermediate hover:text-content" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="ti ti-dots-vertical" aria-hidden="true"></i></button>
+							<div class="w-48 menu" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
+								<ul>
+									<li><button type="button" class="menu-item" @click="askDelete(agent)"><i class="ti ti-trash" aria-hidden="true"></i>{{ p__('button', 'Delete') }}</button></li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</li>
+			</template>
+		</ul>
+
+		<modal-element name="agent-delete-modal">
+			<template x-if="deleting">
+				<form class="flex flex-col gap-6 modal" @submit.prevent="confirmDelete()">
+					<div class="flex flex-col gap-2">
+						<h2 class="text-xl" x-text="{{ __('Delete :name?')|json_encode|e('html_attr') }}.replace(':name', deleting.name)"></h2>
+						<p class="text-sm text-content-dimmed">{{ __('The Agent disappears from the chat and from routines. Its routines are deleted and can no longer start. This cannot be undone.') }}</p>
+					</div>
+					<label class="flex gap-2 items-start text-sm font-normal cursor-pointer">
+						<input type="checkbox" class="hidden peer" x-model="deleteHistory">
+						<i class="text-xl ti ti-square-rounded text-content-dimmed peer-checked:hidden" aria-hidden="true"></i>
+						<i class="hidden text-xl ti ti-square-rounded-check-filled text-success peer-checked:block" aria-hidden="true"></i>
+						<span>{{ __('Also erase the history of its jobs: their steps, and what they left at the provider (sessions, environments, vaults). Deliverables already filed in the Library stay.') }}</span>
+					</label>
+					<div class="flex gap-2 items-center">
+						<button type="button" class="grow button button-outline" @click="modal.close(); deleting = null">{{ p__('button', 'Cancel') }}</button>
+						<button type="submit" class="grow button button-failure" :disabled="isDeleting" :processing="isDeleting">
+							{% include "/snippets/spinner.twig" %}
+							{{ p__('button', 'Delete') }}
+						</button>
+					</div>
+				</form>
+			</template>
+		</modal-element>
+
+		<div x-cloak x-show="state === 'ready' && filtered.length === 0" class="box text-center text-content-dimmed py-10">
+			{{ __('No agents match these filters.') }}
+		</div>
+	</div>
+{% endblock %}

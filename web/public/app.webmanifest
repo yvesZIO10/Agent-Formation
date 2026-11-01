@@ -1,0 +1,31 @@
+{
+  "name": "Avatawork",
+  "short_name": "Avatawork",
+  "description": "L'espace de travail IA pour structurer, produire et collaborer.",
+  "id": "/app",
+  "scope": "/",
+  "start_url": "/app",
+  "display": "standalone",
+  "theme_color": "#111827",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/assets/favicon-192.67198a45.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/favicon-512.b1ecde86.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/favicon-maskable-512.599ac7e2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

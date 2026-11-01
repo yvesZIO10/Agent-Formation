@@ -1,0 +1,23 @@
+{% extends "/layouts/main.twig" %}
+{# Private mode does not cover this screen yet (k04): no switch, nothing temporary. #}
+{% set private_mode_excluded = true %}
+
+{% set active_menu = '/app/processes' %}
+{# Full-bleed like the Canva: the drawing fills the content column. #}
+{% set main_container_class = 'w-full !mt-0 px-0 lg:ps-8 lg:pe-0 min-h-0 overflow-hidden' %}
+{% set main_content_max_width = 'max-w-none min-h-0 overflow-hidden !pt-0 [&>main]:!p-0 [&>main]:min-h-0' %}
+{% set xdata = 'processes' %}
+
+{% block title p__('title', 'Processes')|title %}
+
+{% block styles %}
+	{% include "/snippets/react-refresh-preamble.twig" %}
+{% endblock %}
+
+{% block template %}
+	<div x-ref="processesMount" class="overflow-hidden min-h-0 grow bg-main">
+		<div x-ignore class="h-full min-h-0"></div>
+	</div>
+{% endblock %}
+
+{% block footer %}{% endblock %}

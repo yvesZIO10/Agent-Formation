@@ -1,0 +1,185 @@
+{% extends '/layouts/main.twig' %}
+
+{% set active_menu = '/admin/agents' %}
+{% set resource_kind = resource_kind ?? null %}
+{% set resource_title = resource_title ?? p__('title', 'Agent resources') %}
+{% set resource_path = resource_path ?? '/admin/agents/resources' %}
+{% set xdata %}agentResources({{ resource_kind|json_encode|raw }}){% endset %}
+
+{% block title resource_title|title %}
+
+{% block template %}
+	{# Header: what these are for the person who sets them up, and the one thing to do here. #}
+	{% set resource_intro = {
+		skill: __('Know-how your Agents load when the work calls for it: a method, a charter, document templates.'),
+		collaborator: __('Specialists and advisors a Claude Agent can hand part of its work to.'),
+		environment: __('The secure places where Agents run their work.')
+	}[resource_kind] ?? __('Prepare the skills, collaborators and environments agents will be able to use.') %}
+	{% set resource_new = {skill: __('New skill'), collaborator: __('New collaborator'), environment: __('New environment')}[resource_kind] ?? p__('button', 'Add resource') %}
+
+	<div class="flex gap-4 justify-between items-start" @lc-filtered.dot.window="applyFilters($event.detail)">
+		<div class="flex flex-col gap-1">
+			<a href="/admin/agents" class="flex gap-1 items-center text-xs font-semibold text-content-dimmed hover:text-content">
+				<span>{{ p__('button', 'Agents') }}</span><i class="ti ti-chevron-right"></i>
+			</a>
+			<h1>{{ resource_title }}</h1>
+			<p class="max-w-2xl text-sm text-content-dimmed">{{ resource_intro }}</p>
+		</div>
+
+		<div class="flex gap-2 items-center shrink-0">
+			{% if resource_kind == 'skill' %}
+				<button type="button" class="hidden md:flex button button-outline button-sm" @click="importAnthropicSkills" :disabled="importing" :processing="importing" x-tooltip.raw="{{ __('Word, Excel, PowerPoint and PDF, as Anthropic publishes them.') }}">
+					{% include "/snippets/spinner.twig" %}
+					<i class="ti ti-file-text"></i>{{ __('Claude’s document skills') }}
+				</button>
+			{% endif %}
+			<a href="{{ resource_path }}/new" class="hidden md:flex button button-accent button-sm">{{ resource_new }}</a>
+			<a href="{{ resource_path }}/new" class="flex md:hidden w-8 h-8 rounded-full button button-accent button-sm" aria-label="{{ resource_new }}"><i class="text-lg ti ti-plus"></i></a>
+		</div>
+	</div>
+
+	{# The dedicated lists had no link to them (r30). #}
+	<nav class="tabs tabs-sm" role="tablist">
+		{% for tab in [
+			{kind: null, href: '/admin/agents/resources', label: p__('tab', 'All')},
+			{kind: 'skill', href: '/admin/agents/skills', label: __('Skills')},
+			{kind: 'collaborator', href: '/admin/agents/collaborators', label: __('Collaborators')},
+			{kind: 'environment', href: '/admin/agents/environments', label: __('Environments')}
+		] %}
+			<a href="{{ tab.href }}" role="tab" class="{{ tab.kind == resource_kind ? 'active' : '' }}" aria-selected="{{ tab.kind == resource_kind ? 'true' : 'false' }}">{{ tab.label }}</a>
+		{% endfor %}
+	</nav>
+
+	{% set resource_filters = [
+		{label: p__('label', 'Status'), model: 'status', options: [
+			{value: '1', label: p__('status', 'Active')},
+			{value: '0', label: p__('status', 'Inactive')}
+		]}
+	] %}
+	{% if not resource_kind %}
+		{% set resource_filters = [{label: __('Type'), model: 'kind', options: [
+			{value: 'skill', label: __('Skills')},
+			{value: 'collaborator', label: __('Collaborators')},
+			{value: 'environment', label: __('Environments')}
+		]}]|merge(resource_filters) %}
+	{% endif %}
+	{% include '/snippets/filters.twig' with {
+		filters: resource_filters,
+		sort: [
+			{value: null, label: p__('label', 'Default')},
+			{value: 'name', label: p__('label', 'Name')},
+			{value: 'created_at', label: p__('label', 'Date')}
+		]
+	} %}
+
+	<div class="group/list" data-state="initial" :data-state="state">
+		<div class="hidden group-data-[state=empty]/list:block">
+			{% include 'sections/empty.twig' with {
+				title: {skill: __('No skill yet'), collaborator: __('No collaborator yet'), environment: __('No environment yet')}[resource_kind] ?? __('No resources'),
+				message: {skill: __('Drop a skill’s ZIP to offer it to every Agent, or add Claude’s document skills.'), collaborator: __('Add a specialist or an advisor that Claude Agents can work with.'), environment: __('Add a place where Agents can run their work.')}[resource_kind] ?? __('Add a skill, a collaborator or an environment to offer them to agents.')
+			} %}
+		</div>
+
+		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-xs text-content-dimmed group-data-[state=empty]/list:hidden">
+			<div class="col-span-5">{{ resource_kind == 'skill' ? p__('label', 'Skill') : p__('label', 'Name') }}</div>
+			<div class="col-span-3">{{ p__('label', 'Agents') }}</div>
+			<div class="col-span-2">{{ resource_kind == 'skill' ? p__('label', 'Engines') : __('Engine') }}</div>
+			<div class="col-span-1">{{ p__('label', 'Status') }}</div>
+			<div class="col-span-1"></div>
+		</div>
+
+		<ul class="hidden flex-col gap-1 text-sm group-data-[state=initial]/list:flex">
+			{% for i in range(1,5) %}
+				<li class="grid grid-cols-12 gap-3 items-center p-3 box">
+					<div class="flex col-span-12 gap-3 items-center md:col-span-5">
+						<div class="avatar loading"></div>
+						<div class="flex flex-col gap-1.5"><span class="w-32 h-4 loading"></span><span class="w-56 h-3 loading"></span></div>
+					</div>
+					<div class="hidden md:block md:col-span-3"><span class="block w-24 h-4 loading"></span></div>
+					<div class="hidden md:flex md:col-span-2 gap-1"><span class="w-12 h-5 rounded-lg loading"></span><span class="w-12 h-5 rounded-lg loading"></span></div>
+					<div class="hidden md:block md:col-span-1"><span class="block w-10 h-6 rounded-3xl loading"></span></div>
+					<div class="hidden md:block md:col-span-1"></div>
+				</li>
+			{% endfor %}
+		</ul>
+
+		<ul class="flex flex-col gap-1 text-sm group-data-[state=initial]/list:hidden">
+			<template x-for="resource in filtered" :key="resource.id">
+				<li class="relative flex md:grid grid-cols-12 gap-3 justify-between items-center p-3 box hover:border-line" x-data>
+					<a :href="`/admin/agents/resources/${resource.id}`" class="absolute inset-0 cursor-pointer" :aria-label="resource.name"></a>
+
+					<div class="flex gap-3 items-center min-w-0 md:col-span-5">
+						<x-avatar :icon="kindIcon(resource.kind)" class="shrink-0"></x-avatar>
+						<div class="min-w-0">
+							<div class="flex gap-2 items-center">
+								<span class="font-bold truncate" x-text="resource.name"></span>
+								<span class="badge shrink-0" x-show="!lockedKind" x-text="kindLabel(resource.kind)"></span>
+							</div>
+							<div class="text-xs truncate text-content-dimmed" x-text="resource.description || ''" :title="resource.description || ''"></div>
+						</div>
+					</div>
+
+					<div class="hidden md:flex md:col-span-3 gap-2 items-center min-w-0">
+						<template x-if="usageLabel(resource)">
+							<span class="truncate" x-text="usageLabel(resource)" :title="[...usage(resource).current, ...usage(resource).older].map(agent => agent.name).join(', ')"></span>
+						</template>
+						<template x-if="!usageLabel(resource)">
+							<span class="text-content-dimmed">{{ __('No Agent yet') }}</span>
+						</template>
+						<template x-if="usage(resource).older.length">
+							<i class="relative z-10 text-base ti ti-alert-circle text-content-dimmed" x-tooltip="{{ __(':count still on an older version')|json_encode|e('html_attr') }}.replace(':count', usage(resource).older.length)"></i>
+						</template>
+					</div>
+
+					<div class="hidden md:flex md:col-span-2 flex-wrap gap-1">
+						<template x-for="engine in engines(resource)" :key="engine">
+							<span class="text-xs badge" x-text="engine"></span>
+						</template>
+					</div>
+
+					<div class="hidden md:block md:col-span-1">
+						<label class="inline-flex relative z-10 gap-2 items-center cursor-pointer" :aria-label="resource.status == 1 ? '{{ p__('status', 'Active')|e('js') }}' : '{{ p__('status', 'Inactive')|e('js') }}'" x-tooltip="resource.status == 1 ? '{{ __('Offered to Agents')|e('js') }}' : '{{ __('Not offered to Agents')|e('js') }}'">
+							<input type="checkbox" class="hidden peer" :checked="resource.status == 1" @change="toggle(resource)">
+							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+						</label>
+					</div>
+
+					<div class="justify-self-end md:col-span-1">
+						<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+							<button type="button" class="relative z-10" @click="$refs.context.toggleAttribute('data-open')" aria-label="{{ __('More actions') }}">
+								<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
+							</button>
+							<div class="menu" x-ref="context" @click="$refs.context.removeAttribute('data-open')">
+								<ul>
+									<li><a :href="`/admin/agents/resources/${resource.id}`" class="menu-item"><i class="ti ti-pencil"></i>{{ p__('button', 'Open') }}</a></li>
+									<li><button type="button" class="menu-item" @click="toggle(resource)"><i class="ti" :class="resource.status == 1 ? 'ti-eye-off' : 'ti-eye'"></i><span x-text="resource.status == 1 ? '{{ __('Stop offering')|e('js') }}' : '{{ __('Offer to Agents')|e('js') }}'"></span></button></li>
+									<li><button type="button" class="menu-item" @click="askDelete(resource)"><i class="ti ti-trash"></i>{{ p__('button', 'Delete') }}</button></li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</li>
+			</template>
+		</ul>
+
+		<div x-cloak x-show="state === 'ready' && filtered.length === 0" class="box text-center text-content-dimmed py-10">{{ __('No resources match these filters.') }}</div>
+
+		<modal-element name="agent-resource-delete-modal">
+			<template x-if="deleting">
+				<form class="flex flex-col gap-6 modal" @submit.prevent="confirmDelete()">
+					<div class="flex flex-col gap-2">
+						<h2 class="text-xl" x-text="{{ __('Delete :name?')|json_encode|e('html_attr') }}.replace(':name', deleting.name)"></h2>
+						<p class="text-sm text-content-dimmed">{{ __('No Agent can use it any more. An Agent that still composes with it must drop it first. This cannot be undone.') }}</p>
+					</div>
+					<div class="flex gap-2 items-center">
+						<button type="button" class="grow button button-outline" @click="modal.close(); deleting = null">{{ p__('button', 'Cancel') }}</button>
+						<button type="submit" class="grow button button-failure" :disabled="isDeleting" :processing="isDeleting">
+							{% include "/snippets/spinner.twig" %}
+							{{ p__('button', 'Delete') }}
+						</button>
+					</div>
+				</form>
+			</template>
+		</modal-element>
+	</div>
+{% endblock %}

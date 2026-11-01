@@ -1,0 +1,512 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/templates' %}
+
+{# The registry entries a preset of each kind can nominate, keyed by preset
+   type and then by model key. All three kinds are shipped to the client
+   because the type is chosen in the form: the recommended-model list and the
+   pinnable params have to follow that choice as it changes. #}
+{% set model_configs = {} %}
+{% for preset_type, model_type in {
+	'completion': 'llm',
+	'image-generation': 'image',
+	'video-generation': 'video'
+} %}
+	{% set bucket = {} %}
+
+	{% for service in config.model.registry.directory %}
+		{% for model in service.models %}
+			{% if model.type == model_type %}
+				{% set bucket = bucket|merge({
+					(model.key): {
+						name: service.name ~ ' / ' ~ model.name,
+						params: model.config.params|default([]),
+						images: model.config.images|default(model.config.frames|default(null)),
+					}
+				}) %}
+			{% endif %}
+		{% endfor %}
+	{% endfor %}
+
+	{% set model_configs = model_configs|merge({(preset_type): bucket}) %}
+{% endfor %}
+
+{% set xdata %}
+preset(
+{{ (preset is defined ? preset : {})|json_encode|raw }},
+	`{{ type.value }}`,
+{{ model_configs|json_encode|raw }}
+)
+{% endset %}
+
+{% block title (preset is defined ? p__('title', 'Edit template') : p__('title', 'New template'))|title %}
+
+{% block template %}
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit">
+			<div class="flex flex-col items-start gap-2">
+				<a href="admin/templates" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+					<span>{{ p__('button', 'Templates') }}</span>
+					<i class="ti ti-chevron-right"></i>
+				</a>
+
+				<div class="flex flex-col gap-1">
+					<h1>
+						<span x-show="!preset.id">{{ p__('title', 'New template') }}</span>
+						<span x-show="preset.id">
+							{{ p__('title', 'Edit template') }}:
+
+							<span class="font-normal text-intermediate-content" x-text="preset.title"></span>
+						</span>
+					</h1>
+
+					<template x-if="preset.id">
+						<x-uuid x-text="preset.id"></x-uuid>
+					</template>
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-2">
+				<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable">
+					<h2 class="md:col-span-2">{{ p__('heading', 'Details') }}</h2>
+
+					<div class="flex justify-between items-center p-3 rounded-lg md:col-span-2 bg-intermediate">
+						{{ p__('label', 'Status') }}
+
+						<label class="inline-flex gap-2 items-center cursor-pointer">
+							<input type="checkbox" name="status" class="hidden peer" :checked="model.status == 1" x-model="model.status">
+
+							<span class="text-content-dimmed peer-checked:hidden">
+								{{ p__('input-value', 'Inactive') }}
+							</span>
+
+							<span class="hidden text-success peer-checked:inline">
+								{{ p__('input-value', 'Active') }}
+							</span>
+
+							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+						</label>
+					</div>
+
+					<div>
+						<label for="type">{{ p__('label', 'Type') }}</label>
+
+						{# Fixed once saved. The settings a template carries --
+																																				   pinned params, input requirements, artwork -- have no
+																																				   meaning on a Writer preset, and the model it nominates
+																																				   comes from a different half of the registry, so
+																																				   switching an existing preset's kind would leave it
+																																				   describing something it is not. #}
+						<select name="type" id="type" class="mt-2 input" x-model="model.type" :disabled="!!preset.id" @change="onTypeChange()">
+							<option value="completion">{{ p__('input-value', 'PromptKit template') }}</option>
+							<option value="image-generation">{{ __('Image template') }}</option>
+							<option value="video-generation">{{ __('Video template') }}</option>
+							<option value="style">{{ p__('input-value', 'Studio style (image and video)') }}</option>
+						</select>
+
+						<ul class="mt-2 info">
+							<template x-if="preset.id">
+								<li>{{ __("A template's type cannot be changed after it is created.") }}</li>
+							</template>
+
+							<template x-if="!preset.id && isTemplate">
+								<li>{{ __('Image and video templates appear to end users as cards in the tool, with preview artwork and their own settings.') }}</li>
+							</template>
+
+							<template x-if="!preset.id && model.type === 'completion'">
+								<li>{{ __('Writer templates drive the prompt wizard. End users never see the prompt itself.') }}</li>
+							</template>
+
+							<template x-if="model.type === 'style'">
+								<li>{{ __('For a style: the title is the keyword (#name), the template is the rendering added to the prompt, and the icon becomes the thumbnail URL.') }}</li>
+							</template>
+						</ul>
+					</div>
+
+					<div>
+						<label for="category">{{ p__('label', 'Category') }}</label>
+
+						<select name="category" id="category" class="mt-2 input" x-model="model.category_id" :disabled="!categoriesFethed">
+							<option value="">{{ p__('input-value', 'Uncategorized') }}</option>
+
+							<template x-for="category in categories" :key="category.id">
+								<option :value="category.id" x-text="category.title" :selected="category.id == model.category_id"></option>
+							</template>
+						</select>
+					</div>
+
+					<div class="md:col-span-2">
+						<label for="title">{{ p__('label', 'Title') }}</label>
+
+						<input type="text" id="title" name="title" class="mt-2 input" autocomplete="off" required :placeholder="preset.title || `{{ __('Include a title for the template')|e('html_attr') }}`" x-model="model.title"/>
+					</div>
+
+					<div class="md:col-span-2">
+						<label for="description">{{ p__('label', 'Description') }}</label>
+
+						<textarea name="description" id="description" rows="5" class="mt-2 input" :placeholder="preset.description || `{{ __('Include a description for the template')|e('html_attr') }}`" x-model="model.description"></textarea>
+					</div>
+
+					<div>
+						<label for="color">{{ p__('label', 'Color') }}</label>
+
+						<div class="relative mt-2">
+							<div class="flex overflow-hidden absolute start-3 top-1/2 justify-center items-center w-6 h-6 rounded-full -translate-y-1/2">
+
+								<span class="absolute top-0 start-0 w-full h-full rounded-full opacity-10 bg-intermediate" :style="{backgroundColor: model.color}"></span>
+
+								<div
+									class="overflow-hidden relative w-3 h-3 rounded-full">
+									{# Bound rather than x-model: a colour input rejects '',
+																																				   which is what an unset colour would write into it, and
+																																				   Chrome warns on every render. Keeping model.color
+																																				   untouched until the user picks means a template with no
+																																				   colour still saves without one. #}
+									<input type="color" class="w-[300%] h-[300%] absolute -top-full -start-full rounded-full border-none cursor-pointer appearance-none" :value="model.color || '#000000'" @input="model.color = $event.target.value">
+								</div>
+							</div>
+
+							<input type="text" id="color" name="color" class="ps-12 mt-2 input" autocomplete="off" :placeholder="preset.color || `{{ __('Include hex color code')|e('html_attr') }}`" maxlength="7" @input.debounce.500="sanitizeColor($event.target.value, $el)" x-init="$watch('model.color', value => $el.value = value)" :value="preset.color || '#000000'"/>
+						</div>
+					</div>
+
+					<div>
+						<label for="icon">{{ p__('label', 'Icon') }}</label>
+
+						<input type="text" id="icon" name="icon" class="mt-2 input" autocomplete="off" :placeholder="preset.image || ''" x-model="model.image"/>
+
+						<ul class="info mt-2">
+							<li>
+								{% set link %}
+								<a href="https://tabler-icons.io/" target="_blank" class="font-semibold text-content">Tabler Icons</a>
+								{% endset %}
+
+								{{ __('Include SVG source code or name of the any icon from %s', link)|raw }}
+							</li>
+						</ul>
+
+					</div>
+
+					<div class="md:col-span-2">
+						<label for="model">{{ p__('label', 'Recommended model') }}</label>
+
+						<select class="mt-2 input" id="model" name="model" x-model="model.model">
+							<option value="">
+								{{ p__('input-value', 'None') }}
+							</option>
+
+							<template x-for="(entry, key) in typeModels" :key="key">
+								<option :value="key" x-text="entry.name" :selected="key == model.model"></option>
+							</template>
+						</select>
+
+						<ul class="mt-2 info">
+							<template x-if="!isTemplate">
+								<li>
+									{{ __("The recommended model will be automatically used when users start a chat from this template, if their workspace has access to it.") }}
+								</li>
+							</template>
+
+							<template x-if="!isTemplate">
+								<li>
+									{{ __("If the recommended model is not accessible, an available model will be selected automatically.") }}
+								</li>
+							</template>
+
+							<template x-if="!isTemplate">
+								<li>
+									{{ __("Users can always switch to a different model before starting.") }}
+								</li>
+							</template>
+
+							{# On a template the model is not merely a suggestion once
+																																																								   the template is locked: it is the only model the
+																																																								   generation can run on, which is why the plan has to
+																																																								   grant it. #}
+							<template x-if="isTemplate && !model.is_locked">
+								<li>
+									{{ __('Prefills the model when someone picks this template. They can change it.') }}
+								</li>
+							</template>
+
+							<template x-if="isTemplate && model.is_locked">
+								<li>
+									{{ __('Locked templates run on this model and no other, so the workspace must be granted it — otherwise the card shows as an upgrade.') }}
+								</li>
+							</template>
+
+							<template x-if="isTemplate">
+								<li>
+									{{ __('Choosing a model also decides which settings can be pinned below.') }}
+								</li>
+							</template>
+						</ul>
+					</div>
+				</section>
+
+				<section class="grid gap-6 box" data-density="comfortable">
+					<div class="flex gap-2 items-center">
+						<h2>{{ p__('heading', 'Prompt') }}</h2>
+
+						<a href="https://docs.avatawork.com/advanced/prompt-templates" class="badge" target="_blank">
+							{{ p__('button', 'Docs') }}
+
+							<i class="text-base ti ti-external-link"></i>
+						</a>
+					</div>
+
+					<div>
+						<label for="template">
+							{{ p__('label', 'Prompt template') }}
+						</label>
+
+						<textarea name="template" id="template" rows="5" class="mt-2 input" :placeholder="preset.template" x-model="model.template"></textarea>
+
+						<ul class="mt-2 info" x-show="isTemplate">
+							<li>
+								{{ __('Written out in full — image and video templates take no placeholders.') }}
+							</li>
+							<li>
+								{{ __('When the template is locked this prompt is never sent to the browser, and never appears on generations made from it.') }}
+							</li>
+						</ul>
+					</div>
+				</section>
+
+				{# Only image/video templates carry these. A Writer preset has no
+																																   card to illustrate, no model params to pin, and no end user
+																																   to hide anything from. #}
+				<template x-if="isTemplate">
+					<div class="flex flex-col gap-2">
+						<section class="grid gap-6 box" data-density="comfortable">
+							<h2>{{ p__('heading', 'Card') }}</h2>
+
+							{# Artwork is picked here and travels with the form, so a
+							   template that has never been saved has these slots too. #}
+							<div class="grid gap-6 md:grid-cols-2">
+								<div>
+									<label>{{ p__('label', 'Preview image') }}</label>
+
+									<div class="overflow-hidden relative mt-2 rounded-2xl border aspect-3/4 group border-line bg-intermediate">
+										<template x-if="previewSrc">
+											<img :src="previewSrc" alt="" class="object-cover w-full h-full">
+										</template>
+
+										<input type="file" class="hidden" x-ref="previewFile" accept="image/png,image/jpeg,image/webp,image/gif" @change="selectArtwork('preview', $event)">
+
+										<button type="button" class="flex absolute inset-0 flex-col gap-2 justify-center items-center w-full h-full text-sm transition-colors cursor-pointer" :class="previewSrc
+											? 'opacity-0 text-white hover:bg-black/40 hover:opacity-100'
+											: 'text-content-dimmed hover:bg-black/5'" @click="$refs.previewFile.click()">
+											<i class="text-2xl ti ti-photo-plus"></i>
+											<span x-text="previewSrc ? `{{ __('Replace') }}` : `{{ __('Upload') }}`"></span>
+										</button>
+									</div>
+
+									<template x-if="previewSrc">
+										<button type="button" class="mt-2 text-xs cursor-pointer text-content-dimmed hover:text-content" @click="removeArtwork('preview')">
+											{{ p__('button', 'Remove') }}
+										</button>
+									</template>
+
+									<template x-if="artwork.preview">
+										<p class="mt-2 text-xs text-content-dimmed">
+											{{ __('Will be uploaded when you save.') }}</p>
+									</template>
+
+									<template x-if="model.remove_preview">
+										<p class="mt-2 text-xs text-content-dimmed">
+											{{ __('Will be removed when you save.') }}</p>
+									</template>
+
+									<ul class="mt-2 info">
+										<li>{{ __('Shown on the template card. Portrait, 3:4.') }}</li>
+									</ul>
+								</div>
+
+								<div>
+									<label>{{ p__('label', 'Hover preview') }}</label>
+
+									<div class="overflow-hidden relative mt-2 rounded-2xl border aspect-3/4 border-line bg-intermediate">
+										<template x-if="hoverSrc && !hoverIsVideo">
+											<img :src="hoverSrc" alt="" class="object-cover w-full h-full">
+										</template>
+
+										<template x-if="hoverSrc && hoverIsVideo">
+											<video :src="hoverSrc" autoplay muted loop playsinline class="object-cover w-full h-full"></video>
+										</template>
+
+										<input type="file" class="hidden" x-ref="hoverFile" accept="image/gif,image/webp,video/mp4,video/webm" @change="selectArtwork('hover', $event)">
+
+										<button type="button" class="flex absolute inset-0 flex-col gap-2 justify-center items-center w-full h-full text-sm transition-colors cursor-pointer" :class="hoverSrc
+											? 'opacity-0 text-white hover:bg-black/40 hover:opacity-100'
+											: 'text-content-dimmed hover:bg-black/5'" @click="$refs.hoverFile.click()">
+											<i class="text-2xl ti ti-movie"></i>
+											<span x-text="hoverSrc ? `{{ __('Replace') }}` : `{{ __('Upload') }}`"></span>
+										</button>
+									</div>
+
+									<template x-if="hoverSrc">
+										<button type="button" class="mt-2 text-xs cursor-pointer text-content-dimmed hover:text-content" @click="removeArtwork('hover')">
+											{{ p__('button', 'Remove') }}
+										</button>
+									</template>
+
+									<template x-if="artwork.hover">
+										<p class="mt-2 text-xs text-content-dimmed">
+											{{ __('Will be uploaded when you save.') }}</p>
+									</template>
+
+									<template x-if="model.remove_hover">
+										<p class="mt-2 text-xs text-content-dimmed">
+											{{ __('Will be removed when you save.') }}</p>
+									</template>
+
+									<ul class="mt-2 info">
+										<li>{{ __('Optional. Plays while the pointer is over the card.') }}</li>
+										<li>{{ __('GIF, animated WebP, MP4 or WebM.') }}</li>
+									</ul>
+								</div>
+							</div>
+						</section>
+
+						<section class="grid gap-6 box" data-density="comfortable">
+							<h2>{{ p__('heading', 'What the user controls') }}</h2>
+
+							<div>
+								<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+									<div>
+										<div class="text-sm">{{ __('Lock this template') }}</div>
+										<div class="font-normal text-content-dimmed">
+											{{ __('Keep the prompt, the model and the pinned settings to yourself') }}
+										</div>
+									</div>
+
+									<div class="ms-auto">
+										<input type="checkbox" class="hidden peer" x-model="model.is_locked">
+										<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									</div>
+								</label>
+
+								<ul class="mt-2 info">
+									<li>{{ __('Locked: the user gets the card, the input slots and any setting you leave free — and never sees the prompt or the model.') }}</li>
+									<li>{{ __('Unlocked: the template fills the composer as a starting point, and the user can rewrite all of it.') }}</li>
+									<li>{{ __('A locked template also needs its model granted by the plan, or its card shows as an upgrade.') }}</li>
+								</ul>
+							</div>
+
+							{# Only meaningful on a locked template: an unlocked one hands
+							   the composer over whole, so there is nothing to grant. #}
+							<template x-if="model.is_locked">
+								<div>
+									<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+										<div>
+											<div class="text-sm">{{ __('Allow extra instructions') }}</div>
+											<div class="font-normal text-content-dimmed">
+												{{ __('Let the user add a note of their own, appended to your prompt') }}
+											</div>
+										</div>
+
+										<div class="ms-auto">
+											<input type="checkbox" class="hidden peer" x-model="settings.allow_extra_prompt">
+											<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+										</div>
+									</label>
+								</div>
+							</template>
+						</section>
+
+						<section class="grid gap-6 box" data-density="comfortable">
+							<h2>{{ p__('heading', 'Input images') }}</h2>
+
+							<div class="grid gap-6 md:grid-cols-3">
+								<div class="md:col-span-3">
+									<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+										<div>
+											<div class="text-sm">{{ __('Require input images') }}</div>
+											<div class="font-normal text-content-dimmed">
+												{{ __('The user cannot generate until they have attached enough') }}
+											</div>
+										</div>
+
+										<div class="ms-auto">
+											<input type="checkbox" class="hidden peer" x-model="settings.inputs.required">
+											<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+										</div>
+									</label>
+								</div>
+
+								<div>
+									<label for="inputs-min">{{ p__('label', 'Minimum') }}</label>
+									<input type="number" id="inputs-min" min="0" class="mt-2 input" x-model.number="settings.inputs.min">
+								</div>
+
+								<div>
+									<label for="inputs-max">{{ p__('label', 'Maximum') }}</label>
+									<input type="number" id="inputs-max" min="1" class="mt-2 input" :placeholder="modelInputLimit || `{{ __('No limit') }}`" x-model="settings.inputs.max">
+								</div>
+
+								<div class="flex items-end">
+									<p class="text-xs text-content-dimmed" x-show="modelInputLimit" x-text="`{{ __('This model accepts up to') }} ${modelInputLimit}.`"></p>
+								</div>
+							</div>
+						</section>
+
+						<section class="grid gap-6 box" data-density="comfortable">
+							<h2>{{ p__('heading', 'Pinned settings') }}</h2>
+
+							<template x-if="!model.model">
+								<p class="text-sm text-content-dimmed">
+									{{ __('Choose a recommended model above to see what it can be pinned to.') }}
+								</p>
+							</template>
+
+							<template x-if="model.model && modelParams.length === 0">
+								<p class="text-sm text-content-dimmed">
+									{{ __('This model exposes no settings to pin.') }}
+								</p>
+							</template>
+
+							<template x-for="param in modelParams" :key="param.key">
+								<div>
+									<label :for="`param-${param.key}`" x-text="param.label || param.key"></label>
+
+									<select class="mt-2 input" :id="`param-${param.key}`" :value="settings.params[param.key] ?? ''" @change="setParam(param.key, $event.target.value)">
+										<option value="">{{ p__('input-value', 'Let the user choose') }}</option>
+
+										<template x-for="option in param.options" :key="option.value">
+											<option :value="option.value" x-text="option.label" :selected="settings.params[param.key] == option.value"></option>
+										</template>
+									</select>
+								</div>
+							</template>
+
+							<ul class="info" x-show="modelParams.length > 0">
+								<li>{{ __('A pinned setting is applied on the server and, on a locked template, withheld from the composer entirely.') }}</li>
+								<li>{{ __('Anything left on "Let the user choose" stays theirs to change.') }}</li>
+							</ul>
+						</section>
+					</div>
+				</template>
+
+			</div>
+
+			<div class="flex gap-4 justify-end">
+				<a href="admin/templates" class="button button-outline">
+					{{ p__('button', 'Cancel') }}
+				</a>
+
+				<button type="submit" class="button button-accent" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+
+					<span x-show="!preset.id">
+						{{ p__('button', 'Create template') }}
+					</span>
+
+					<span x-show="preset.id">
+						{{ p__('button', 'Update template') }}
+					</span>
+				</button>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

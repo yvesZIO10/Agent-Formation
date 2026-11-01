@@ -1,0 +1,251 @@
+{#
+	The floating brainstorm panel.
+
+	A single overlay card anchored bottom-right, draggable and resizable, that
+	hosts the very same `chat` Alpine component as the Chat page and the editor
+	sidebar. Nothing about the conversation is reimplemented: attachments, model
+	picker, reasoning, tools, dictation and memory all come along.
+
+	It floats rather than docking so no host module has to rework its layout to
+	make room — the panel never touches the page's own grid.
+
+	Opened from anywhere by event, so it works the same on a page whose Alpine
+	component sits on <body> and on one that declares it on an inner div:
+
+	    window.dispatchEvent(new CustomEvent('brainstorm-open', {
+	        detail: { target: 'prompt', label: '…' }
+	    }))
+
+	Expected variables:
+	  - brainstorm_module    : whitelisted module key (imagine | video | composer)
+	  - brainstorm_title     : panel heading
+	  - chat_services        : model catalogue from ChatModelDirectory
+	  - chat_file_types      : accepted upload extensions
+	  - chat_default_model   : model key preselected
+#}
+{% set brainstorm_labels = {
+	'title': brainstorm_title ?? p__('heading', 'Brainstorm'),
+	'applied': __('Added to the form.'),
+	'untitled': __('Untitled resource'),
+} %}
+
+{% set brainstorm_chat_xdata %}
+chat(
+{{ (chat_default_model ?? option.features.chat.default_model ?? 'gpt-4.1-mini')|json_encode|raw }},
+{{ (chat_services ?? [])|json_encode|raw }},
+null,
+conversation,
+{{ (chat_file_types ?? [])|json_encode|raw }},
+{{ __('Thinking...')|json_encode|raw }},
+{{ __('Processing...')|json_encode|raw }},
+{
+	embedded: true,
+	brainstorm: true,
+	preserveCurrentUrl: true,
+	disableHistory: true,
+	// The panel can sit on the Chat page itself, where a second chat instance
+	// already declares every one of these modal names. Its own namespace keeps
+	// window.modal.open() from resolving to the page behind it.
+	modalPrefix: 'brainstorm-',
+	effortLabel: {{ {
+		'none': __('Off'),
+		'on': __('On'),
+		'minimal': __('Minimal'),
+		'low': __('Low'),
+		'medium': __('Medium'),
+		'high': __('High'),
+		'xhigh': __('Extra high'),
+		'max': __('Max'),
+	}|json_encode|raw }},
+},
+{{ user|json_encode|raw }}
+)
+{% endset %}
+
+<div
+	x-data="brainstormWidget({{ brainstorm_module|json_encode|e('html_attr') }}, {{ brainstorm_labels|json_encode|e('html_attr') }})"
+	x-show="isOpen"
+	x-cloak
+	role="dialog"
+	:aria-label="title"
+	class="fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-line bg-main shadow-2xl shadow-content/20"
+	:style="panelStyle">
+
+	{# Header doubles as the drag handle. #}
+	<div
+		class="flex shrink-0 cursor-grab items-center gap-2 border-b border-line-dimmed px-3 py-2 active:cursor-grabbing"
+		@pointerdown="startDrag($event)">
+		<i class="ti ti-bulb text-lg text-content-dimmed"></i>
+
+		<span class="min-w-0 grow truncate text-sm font-medium" x-text="title"></span>
+
+		{# Past threads: « nouveau fil » detaches rather than deletes, so they
+		   must stay reachable from the panel that produced them. #}
+		<div class="relative shrink-0" @click.outside="historyOpen = false" @pointerdown.stop>
+			<button
+				type="button"
+				class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+				aria-label="{{ p__('button', 'Previous threads') }}"
+				x-tooltip.raw="{{ p__('button', 'Previous threads') }}"
+				:aria-expanded="historyOpen ? 'true' : 'false'"
+				@click="toggleHistory()">
+				<i class="text-xl ti ti-history"></i>
+			</button>
+
+			<div class="menu w-64 max-h-64" :data-open="historyOpen ? '' : null">
+				<template x-if="historyLoading">
+					<div class="px-4 py-3 text-xs text-content-dimmed">
+						{{ __('Loading…') }}
+					</div>
+				</template>
+
+				<template x-if="!historyLoading && history.length === 0">
+					<div class="px-4 py-3 text-xs text-content-dimmed">
+						{{ __('No previous threads.') }}
+					</div>
+				</template>
+
+				{# Pinned threads in their own section, as in the sidebar's Recents. #}
+				{% set thread_row %}
+					<li>
+						<button type="button" class="menu-item" :class="entry.id === conversation?.id ? 'bg-intermediate' : null" @click="openThread(entry)">
+							<i class="ti ti-message-circle"></i>
+							<span class="min-w-0 grow truncate text-start" x-text="historyLabel(entry)"></span>
+						</button>
+					</li>
+				{% endset %}
+
+				<div x-show="!historyLoading && pinnedHistory.length > 0">
+					<div class="px-4 pt-2 pb-1 text-xs text-content-dimmed">{{ p__('nav', 'Pinned') }}</div>
+					<ul>
+						<template x-for="entry in pinnedHistory" :key="entry.id">
+							{{ thread_row }}
+						</template>
+					</ul>
+				</div>
+
+				<div x-show="!historyLoading && recentHistory.length > 0">
+					<div class="px-4 pt-2 pb-1 text-xs text-content-dimmed" x-show="pinnedHistory.length > 0">{{ p__('nav', 'Recents') }}</div>
+					<ul>
+						<template x-for="entry in recentHistory" :key="entry.id">
+							{{ thread_row }}
+						</template>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<button
+			type="button"
+			class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+			aria-label="{{ p__('button', 'New thread') }}"
+			x-tooltip.raw="{{ p__('button', 'New thread') }}"
+			@pointerdown.stop
+			@click="newThread()">
+			<i class="text-xl ti ti-message-plus"></i>
+		</button>
+
+		<button
+			type="button"
+			class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+			aria-label="{{ p__('button', 'Close') }}"
+			@pointerdown.stop
+			@click="close()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<template x-if="isLoading && !conversation">
+		<div class="flex min-h-0 grow items-center justify-center">
+			{% include "/snippets/spinner.twig" %}
+		</div>
+	</template>
+
+	<template x-if="loadFailed && !conversation">
+		<div class="flex min-h-0 grow items-center justify-center px-6 text-center text-sm text-content-dimmed">
+			<div>
+				<i class="ti ti-message-circle-off mb-3 block text-3xl"></i>
+				<p>{{ __('The brainstorm couldn’t be loaded.') }}</p>
+				<button type="button" class="button button-sm mt-4" @click="load()">
+					<i class="ti ti-refresh"></i>
+					{{ p__('button', 'Retry') }}
+				</button>
+			</div>
+		</div>
+	</template>
+
+	{# avata-chat-narrow carries the compact message layout — stacked footer,
+	   tighter typography, wrapped metadata — shared with the editor sidebar.
+	   Without it the answer footer overflows this width. #}
+	<template x-if="conversation">
+		<div
+			class="avata-chat-narrow flex min-h-0 grow flex-col overflow-hidden"
+			x-data="{{ brainstorm_chat_xdata|e('html_attr') }}">
+
+			<div x-ref="messages" class="avata-editor-chat-scroll relative min-h-0 grow overflow-y-auto px-4 py-4">
+				<template x-if="tree.length === 0">
+					<div class="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-content-dimmed">
+						<i class="ti ti-bulb text-3xl"></i>
+						<p>{{ __('Describe your idea, refine it, then bring the answer back into the form.') }}</p>
+					</div>
+				</template>
+
+				<div class="avata-editor-chat-thread flex flex-col gap-7 pb-3">
+					<template x-for="node in tree" :key="node.children[node.index]?.id">
+						<div>
+							{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]' } %}
+
+							<template x-if="node.children.length > 1">
+								<div class="mt-2 flex items-center gap-1 ps-8 text-xs text-content-dimmed">
+									<button type="button" :disabled="node.index==0" @click="generateTree(node.children[node.index-1].id || null)" class="hover:text-content">
+										<i class="ti ti-chevron-left block text-xs rtl:rotate-180"></i>
+									</button>
+
+									<span>
+										<span x-text="node.index+1"></span>
+										<span>/</span>
+										<span x-text="node.children.length"></span>
+									</span>
+
+									<button type="button" :disabled="node.index+1 >= node.children.length" @click="generateTree(node.children[node.index+1].id || null)" class="hover:text-content">
+										<i class="ti ti-chevron-right block text-xs rtl:rotate-180"></i>
+									</button>
+								</div>
+							</template>
+						</div>
+					</template>
+				</div>
+
+				{# Without this the panel's own answers cannot be quoted: every
+				   selection handler guards on $refs.quote and returns silently.
+				   The scroll container is `relative`, so it is the coordinate
+				   box handleTextSelection() positions against. #}
+				{% include "snippets/chat/selection-bar.twig" with {
+					show_side_discussion: false
+				} %}
+			</div>
+
+			<div class="relative px-4 pb-4 shrink-0">
+				{% include "snippets/chat/composer.twig" %}
+			</div>
+
+			{#
+				On the Chat page the surrounding page already renders the
+				Supercharged modal, and its name is deliberately not namespaced.
+				Rendering it again would put two elements under one name.
+			#}
+			{% include "snippets/chat/modals.twig" with {
+				chat_skip_supercharged: brainstorm_module == 'chat'
+			} %}
+		</div>
+	</template>
+
+	{# Resize grip, bottom-end corner. #}
+	<button
+		type="button"
+		class="absolute bottom-0 end-0 flex size-5 cursor-nwse-resize items-end justify-end p-1 text-content-dimmed hover:text-content"
+		aria-label="{{ __('Resize') }}"
+		@pointerdown="startResize($event)">
+		<i class="ti ti-chevron-down-right text-xs rtl:rotate-90"></i>
+	</button>
+</div>

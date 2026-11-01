@@ -1,0 +1,48 @@
+{# The "…" entries of an open launch (head.twig with `library: false`).
+   `menu` is the launch; the actions are the missions component's. Sharing
+   and stopping belong to its owner (can_steer); the server checks it too. #}
+<template x-if="menu.conversation_id">
+	<li>
+		<a class="menu-item" :href="`app/chat/${menu.conversation_id}`" @click="closeMenu()">
+			<i class="ti ti-message"></i>
+			{{ __('Open conversation') }}
+		</a>
+	</li>
+</template>
+
+<template x-if="menu.can_steer">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); openShare()">
+			<i class="ti ti-users"></i>
+			{{ __('Share tracking') }}
+		</button>
+	</li>
+</template>
+
+<template x-if="!isRunning()">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); openResume()">
+			<i class="ti ti-refresh"></i>
+			{{ __('Resume this request') }}
+		</button>
+	</li>
+</template>
+
+<li>
+	<a class="menu-item" :href="`app/missions?mission_id=${menu.id}`" target="_blank" rel="noopener" @click="closeMenu()">
+		<i class="ti ti-arrow-up-right"></i>
+		{{ p__('button', 'Open in new tab') }}
+	</a>
+</li>
+
+<template x-if="isRunning() && menu.can_steer">
+	<li>
+		<button type="button" class="menu-item text-failure" @click="closeMenu(); action('cancel')">
+			<i class="ti ti-player-stop-filled"></i>
+			{{ __('Stop request') }}
+		</button>
+	</li>
+</template>
+
+<li><button type="button" class="menu-item" @click="closeMenu(); openMemories()"><i class="ti ti-brain" aria-hidden="true"></i>{{ __('Agent memories') }}</button></li>
+<li><button type="button" class="menu-item" @click="closeMenu(); openClaudeTransfer()"><i class="ti ti-sparkles"></i>{{ __('Continue with another Agent') }}</button></li>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  bootstrap="tests/bootstrap.php"
+  cacheResultFile="var/cache/phpunit/phpunit.result.cache"
+  colors="true"
+  xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.3/phpunit.xsd">
+
+  <!--
+    Coverage (US-100): measured on every file of src/, tested or not. It needs
+    a driver (PCOV in CI); without one, run with "no-coverage" option.
+  -->
+  <coverage processUncoveredFiles="true">
+    <include>
+      <directory suffix=".php">src/</directory>
+    </include>
+    <report>
+      <clover outputFile="var/reports/coverage/clover.xml"/>
+      <html outputDirectory="var/reports/coverage/html"/>
+      <text outputFile="var/reports/coverage/summary.txt" showOnlySummary="true"/>
+    </report>
+  </coverage>
+
+  <php>
+    <env name="ENVIRONMENT" value="test" force="true"/>
+    <!-- Servers enforce sharing by default (AccessPolicyMode). Most unit tests
+         were written against the legacy rule and build handlers without the
+         access services, so the suite keeps shadow unless a test sets
+         enforce itself, as before the default changed. -->
+    <env name="ACCESS_POLICY_MODE" value="shadow" force="true"/>
+    <env name="DEBUG" value="true" force="true" verbatim="true"/>
+    <env name="CACHE" value="false" force="true" verbatim="true"/>
+    <env name="DB_DRIVER" value="sqlite" force="true"/>
+    <env name="SQLITE_PATH" value=":memory:" force="true"/>
+    <env name="JWT_TOKEN" value="test-only-jwt-token" force="true"/>
+    <env name="BYOK_KEK_KEYRING" value="{&quot;1&quot;:&quot;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=&quot;}" force="true"/>
+    <env name="BYOK_KEK_CURRENT_VERSION" value="1" force="true"/>
+  </php>
+
+  <testsuites>
+    <testsuite name="Project Test Suite">
+      <directory>./tests</directory>
+      <!-- Needs a migrated MySQL database: run with phpunit.mysql.xml (US-058). -->
+      <exclude>./tests/Integration</exclude>
+    </testsuite>
+  </testsuites>
+</phpunit>

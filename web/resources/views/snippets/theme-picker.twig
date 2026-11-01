@@ -1,0 +1,45 @@
+{# Three-way appearance control: follow the system, force light, force dark.
+
+   Writes `mode_preference` (the choice) and `mode` (the resolved value the
+   rest of the app reads); the pre-paint script in /layouts/base.twig applies
+   the same resolution on load. Purely client-side, like the rest of theming —
+   nothing here is persisted server-side. #}
+
+{% set available = option.color_scheme.modes|default(['light', 'dark']) %}
+
+{% if available|length > 1 %}
+	<div class="flex gap-4 justify-between items-center py-4 first:pt-0">
+		<div>
+			<div class="label">{{ p__('label', 'Appearance') }}</div>
+			<p class="text-sm text-content-dimmed">
+				{{ __('Switch between light, dark, or system default theme.') }}
+			</p>
+		</div>
+
+		<div class="flex gap-0.5 p-0.5 rounded-xl shrink-0 bg-intermediate" x-data="{
+				pref: localStorage.mode_preference || 'system',
+				choose(value) {
+					this.pref = value;
+					localStorage.mode_preference = value;
+					localStorage.mode = value === 'system'
+						? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+						: value;
+					document.documentElement.dataset.mode = localStorage.mode;
+				}
+			}">
+			{% set options = [
+				{value: 'system', icon: 'device-desktop', label: __('System')},
+				{value: 'light', icon: 'brightness-up', label: __('Light')},
+				{value: 'dark', icon: 'moon', label: __('Dark')}
+			] %}
+
+			{% for opt in options %}
+				{% if opt.value == 'system' or opt.value in available %}
+					<button type="button" data-testid="theme-{{ opt.value }}" class="flex justify-center items-center rounded-[0.625rem] transition size-8 hover:text-content" :class="pref === '{{ opt.value }}' ? 'bg-main text-content border-line border' : 'text-content-dimmed'" @click="choose('{{ opt.value }}')" x-tooltip.raw="{{ opt.label }}" aria-label="{{ opt.label }}">
+						<i class="text-lg ti ti-{{ opt.icon }}"></i>
+					</button>
+				{% endif %}
+			{% endfor %}
+		</div>
+	</div>
+{% endif %}

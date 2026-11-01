@@ -1,0 +1,141 @@
+{#
+  A Canvas document rendered in the conversation instead of in the panel.
+
+  Which documents land here is decided by their kind, never by their length —
+  a long email is still an email — so the body is clamped and given a "Show
+  more" rather than being sent to the panel for being tall.
+
+  Inline documents are always prose: ArtifactKind::forFormat sends every other
+  format to the panel, so there is one renderer here and no source/preview
+  toggle.
+
+  Expects `card`: the tool result, as CanvasCreate serialises it.
+#}
+<div class="box w-full max-w-2xl overflow-hidden p-0" x-data="artifactCard(card)">
+
+	<div class="flex h-12 shrink-0 items-center gap-2 border-b border-line-dimmed px-4">
+		{# An email leads with its subject, because that is what the reader is
+		   about to send — the title is the subject line. #}
+		<template x-if="isEmail">
+			<span class="shrink-0 text-xs text-content-dimmed">{{ p__('label', 'Subject:') }}</span>
+		</template>
+
+		<template x-if="!isEmail">
+			<i class="shrink-0 text-lg ti ti-file-description text-content-dimmed"></i>
+		</template>
+
+		<h3 class="min-w-0 truncate text-sm font-bold"
+			x-text="card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></h3>
+
+		<div class="ms-auto flex shrink-0 items-center gap-1">
+			<template x-if="card.pending">
+				<span class="text-xs text-content-dimmed shimmer">{{ __('Writing...') }}</span>
+			</template>
+
+			{# The panel's split button, worn by the card: Copy is the thing
+			   people reach for, everything else sits on the caret. #}
+			<div class="flex items-center" x-show="!card.pending && !loading && !failed">
+				<button type="button"
+					class="button button-outline button-sm rounded-e-none px-3"
+					@click="copy()">
+					{{ p__('button', 'Copy') }}
+				</button>
+
+				<div class="relative" @click.outside="menuOpen = false">
+					<button type="button"
+						class="button button-outline button-sm rounded-s-none -ms-px w-8 px-0"
+						aria-label="{{ p__('label', 'More') }}"
+						@click="menuOpen = !menuOpen">
+						<i class="ti ti-chevron-down"></i>
+					</button>
+
+					<ul class="menu max-w-72" :data-open="menuOpen ? true : null">
+						{# Each opens a compose window with the draft filled in;
+						   the user sends it themselves. A provider drops off
+						   the list once the draft is longer than its compose
+						   URL can carry, rather than handing over a silently
+						   truncated email. #}
+						<template x-for="target in mailTargets" :key="target.key">
+							<li>
+								<button type="button" class="menu-item w-full" @click="openMail(target.url)">
+									<i class="ti ti-mail"></i>
+									<span x-text="target.label"></span>
+								</button>
+							</li>
+						</template>
+
+						{# The formats the Writer offered before it moved into
+						   chat. Word is HTML wearing Word's namespaces, which
+						   is what the Writer did and what Word opens. #}
+						<template x-for="format in downloadFormats" :key="format.key">
+							<li>
+								<button type="button" class="menu-item w-full" :title="format.label" @click="download(format.key); menuOpen = false">
+									<i class="ti ti-download"></i>
+									<span class="truncate" x-text="format.label"></span>
+								</button>
+							</li>
+						</template>
+					</ul>
+				</div>
+			</div>
+
+			<button type="button"
+				class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+				x-show="canOpen"
+				aria-label="{{ p__('label', 'Open in Canvas') }}"
+				x-tooltip.raw="{{ __('Open in Canvas') }}"
+				@click="openCanvas(card)">
+				<i class="text-xl ti ti-layout-sidebar-right-expand"></i>
+			</button>
+		</div>
+	</div>
+
+	<div class="relative">
+		<div x-ref="clip"
+			:class="expanded
+				? 'max-h-[70vh] overflow-y-auto scrollbar-hairline'
+				: 'max-h-96 overflow-hidden'">
+
+			{# The same box the finished card is, so nothing shifts when the
+			   text lands: the title is already up in the head bar, and these
+			   bars sit at the body's real width and padding. #}
+			<template x-if="loading">
+				<div class="flex flex-col gap-3 p-4" aria-hidden="true">
+					<div class="h-4 w-1/3 rounded bg-line-dimmed shimmer"></div>
+					<div class="h-4 w-full rounded bg-line-dimmed shimmer"></div>
+					<div class="h-4 w-5/6 rounded bg-line-dimmed shimmer"></div>
+					<div class="h-4 w-11/12 rounded bg-line-dimmed shimmer"></div>
+					<div class="h-4 w-2/3 rounded bg-line-dimmed shimmer"></div>
+				</div>
+			</template>
+
+			{# Never a blank body: an empty card reads as a document that
+			   was wiped, which is the worst thing this could imply when the
+			   document is in fact fine and only the read failed. #}
+			<template x-if="failed">
+				<div class="flex items-center gap-2 p-4 text-sm text-content-dimmed">
+					<i class="text-base ti ti-alert-circle"></i>
+					{{ __('Could not load this document.') }}
+				</div>
+			</template>
+
+			<template x-if="!loading && !failed">
+				<div x-ref="body" class="selection:bg-accent/50">
+					<x-markdown class="block markdown-content p-4"
+						x-effect="$el.setContent(content)"></x-markdown>
+				</div>
+			</template>
+		</div>
+
+		{# Only while there is something hidden behind it. #}
+		<div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-main to-transparent"
+			x-show="overflowing && !expanded"></div>
+	</div>
+
+	<div class="border-t border-line-dimmed px-4 py-2" x-show="showToggle">
+		<button type="button"
+			class="text-sm text-content-dimmed hover:text-content"
+			@click="expanded = !expanded"
+			x-text="expanded ? `{{ p__('button', 'Show less') }}` : `{{ p__('button', 'Show more') }}`"></button>
+	</div>
+</div>

@@ -1,0 +1,99 @@
+modal-element {
+  /* The scrim never scrolls — the white card is the sole scroll container on
+     every breakpoint (see `.modal` max-h + overflow-auto below), so the
+     scrollbar stays inside the card and the card is always fully reachable. */
+  @apply fixed top-0 left-0 h-dvh w-full z-50 transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] opacity-0 invisible overflow-hidden;
+
+  /* Dark + blur live on ::before, behind the sheet, so a downward drag can
+     clear the background (via --scrim-fade) while the white card stays fully
+     opaque. --scrim-fade goes 1 → 0 as the sheet is dragged down (modal.js). */
+  &::before {
+    content: '';
+    @apply absolute inset-0 -z-10 bg-scrim/80 transition-opacity;
+    opacity: var(--scrim-fade, 1);
+  }
+
+  &.open {
+    @apply visible opacity-100;
+  }
+
+  &.open::before {
+    @apply backdrop-blur-xs;
+  }
+
+  /* While actively dragging, the scrim must track the finger with no lag. */
+  &[data-dragging]::before {
+    @apply transition-none;
+  }
+}
+
+/* Desktop: a vertically centered card that keeps a 2rem minimum gap to the
+   viewport's top/bottom edges (and 1.5rem to its sides), so it only starts
+   scrolling once the content genuinely outgrows the screen. Mobile keeps the
+   bottom-sheet geometry. */
+.modal {
+  @apply p-6 pt-11 pb-[calc(1.5rem+env(safe-area-inset-bottom))] rounded-t-[2rem] md:rounded-[1.25rem] bg-main shadow-2xl
+    fixed bottom-0 left-0 w-full max-h-[85dvh] overflow-auto overscroll-contain
+
+    before:absolute before:top-4 before:left-1/2 before:-translate-x-1/2 before:w-[40px] before:h-1 before:bg-line before:rounded-full before:transform before:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] group-[[clicked]]/modal:before:scale-x-125
+
+    md:max-h-[calc(100dvh-4rem)]
+    md:overflow-auto
+    md:before:hidden
+    md:p-8
+    md:pt-8
+    md:pb-8
+    md:w-[min(32.75rem,calc(100%_-_3rem))]
+    md:absolute
+    md:-translate-x-1/2
+    md:-translate-y-1/2
+    md:bottom-auto
+    md:top-1/2
+    md:left-1/2
+
+    transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility]
+    md:group-[[clicked]]/modal:scale-105;
+
+  /* The card is the scroll container (both breakpoints), so long modals scroll
+     inside it and can never run off-screen. Its rounded corners sit outside a
+     native scrollbar's rectangular track, so the bar would poke past the corner
+     onto the scrim — hide the chrome. It stays scrollable (touch / wheel), and
+     on mobile the drag pill signals it. */
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    @apply hidden;
+  }
+
+  /* Full-screen state, toggled by dragging the handle up (see modal.js).
+     Mobile only — desktop modals are centered cards and never get the attr. */
+  &[data-fullscreen] {
+    @apply max-md:h-dvh max-md:max-h-dvh max-md:rounded-none max-md:pt-[calc(2.75rem+env(safe-area-inset-top))];
+  }
+
+  & .scroll-area {
+    @apply max-h-96 pe-3 -me-3 overflow-y-auto relative before:sticky before:block after:block before:z-10 after:z-10 before:top-0 before:left-0 before:w-full before:h-4 before:bg-linear-to-b before:from-main before:to-transparent after:sticky after:bottom-0 after:left-0 after:w-full after:h-4 after:bg-linear-to-t after:from-main after:to-transparent;
+
+    &::-webkit-scrollbar-thumb {
+      @apply bg-line/0;
+    }
+
+    &:not(:hover)::-webkit-scrollbar-button {
+      background-image: none;
+    }
+
+    &:hover {
+      &::-webkit-scrollbar-thumb {
+        @apply bg-line;
+      }
+    }
+  }
+}
+
+/* ---- Avatawork : fenêtres propres à ses écrans (Dossiers, choix du modèle). ---- */
+
+.prompt-assist-modal {
+  @apply max-h-[92dvh] overflow-y-auto overflow-x-hidden overscroll-contain;
+  @apply md:w-[42rem] md:max-w-[calc(100vw-2rem)] md:max-h-[90dvh];
+  @apply md:top-1/2 md:-translate-y-1/2 md:overflow-y-auto md:overflow-x-hidden;
+}

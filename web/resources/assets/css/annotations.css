@@ -1,0 +1,47 @@
+/* Numbered points on a render (e26): placed by the client on the public page, shown to the agency
+   with the comment. The text colour ringed with the ground (this theme's accent is black, lost on a
+   dark photo), readable on any picture. */
+.cp-annot-box {
+  position: relative;
+  height: 100%;
+}
+
+/* The page lays the layer over the media at its exact size (offsets set in script). */
+.cp-annot-host {
+  position: relative;
+}
+
+.cp-annot-layer {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.cp-annot-layer:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.cp-annot-pin {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: var(--color-content);
+  color: var(--color-main);
+  box-shadow: 0 0 0 2px var(--color-main), 0 2px 6px rgb(0 0 0 / 0.35);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.cp-annot-pin--static {
+  position: static;
+  flex-shrink: 0;
+  transform: none;
+}

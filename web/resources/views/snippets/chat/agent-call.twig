@@ -1,0 +1,322 @@
+{# L'Agent mobilisé par le chat. L'expérience suit Atoms (25/09) : le chat crée
+   la tâche et montre la consigne, l'Agent répond « OK » puis parle sous sa
+   propre ligne, le chat clôt la tâche. Le rendu, lui, n'emploie que les
+   primitives V5 (26/09) : en-tête de message, ligne d'activité (`ti-point` et
+   filet `w-px bg-line`), `.badge`, `.composer-tag`, `.box`, `.menu`. #}
+<div x-data="agentCall(group.part, {{ ref }}, conversation?.id)" x-init="profile = () => (agents || []).find(agent => agent.id === group.part.params?.agent_id)" class="flex flex-col gap-2 max-w-2xl text-sm">
+	{# La passation, dans la voix du chat : une ligne d'outil V5, puis la consigne. #}
+	<div class="flex flex-col gap-2" x-data="{ briefOpen: false }">
+		<button type="button" class="flex gap-4 text-start" @click="briefOpen = !briefOpen" :aria-expanded="briefOpen.toString()">
+			<span class="flex justify-center pt-0.5 w-4 shrink-0"><i class="text-base ti ti-clipboard-plus text-content-dimmed" aria-hidden="true"></i></span>
+			<span class="flex gap-2 items-baseline min-w-0">
+				<span class="font-semibold truncate" x-text="{{ __('My brief for :name')|json_encode|e('html_attr') }}.replace(':name', agentName)"></span>
+			</span>
+		</button>
+		<template x-if="task">
+			<p class="break-words cursor-pointer ps-8" :class="!briefOpen && 'line-clamp-3'" @click="briefOpen = !briefOpen"><span class="whitespace-pre-wrap" x-text="task.trim()"></span></p>
+		</template>
+
+		{# L'accord, quand l'administration demande un budget avant de travailler. #}
+		<template x-if="pending">
+			<div class="flex flex-col gap-3 ps-8">
+				<template x-if="editBudget">
+					<div>
+						<label :for="'agent-budget-' + result.preparation_id">{{ __('Maximum budget') }}</label>
+						<div class="flex gap-2 items-center mt-2">
+							<input :id="'agent-budget-' + result.preparation_id" class="w-32 input input-sm" type="number" min="0" step="any" inputmode="decimal" x-model="budget" :disabled="busy" :aria-invalid="(!budgetValid()).toString()">
+							<span class="text-xs text-content-dimmed">{{ __('credits') }}</span>
+						</div>
+						<p class="mt-1 text-xs text-content-dimmed">
+							{{ __('The Agent stops at this amount. Only what it uses is charged.') }}
+							<template x-if="available != null">
+								<span x-text="{{ __('Available: :count credits')|json_encode|e('html_attr') }}.replace(':count', Math.floor(available).toLocaleString())"></span>
+							</template>
+						</p>
+					</div>
+				</template>
+				<div class="flex flex-wrap gap-2 items-center">
+					<button type="button" class="button button-sm" :disabled="busy || !budgetValid()" :processing="busy" @click="launch()">{{ __('Start') }}</button>
+					<button type="button" class="button button-sm button-outline" :disabled="busy" @click="cancel()">{{ p__('button', 'Cancel') }}</button>
+					<span class="text-xs ms-auto text-content-dimmed" x-text="modeLabel()"></span>
+					<button type="button" class="text-xs text-content-dimmed hover:text-content" x-show="!editBudget" @click="editBudget = true"
+						x-text="{{ __('Budget: :count credits')|json_encode|e('html_attr') }}.replace(':count', Math.ceil(Number(budget) || 0).toLocaleString())"></button>
+				</div>
+			</div>
+		</template>
+
+		{# L'Agent accuse réception. #}
+		<template x-if="missionId">
+			<span class="self-start badge ms-8" x-text="{{ __(':name is on it')|json_encode|e('html_attr') }}.replace(':name', agentName)"></span>
+		</template>
+	</div>
+
+	{# L'Agent, sous son propre en-tête de message V5. #}
+	<div class="flex gap-2 items-center mt-2 min-w-0" x-show="missionId">
+		<x-avatar class="avatar-sm shrink-0" :title="agentName" :src="profile()?.avatar"></x-avatar>
+		<span class="font-bold truncate" x-text="agentName"></span>
+		<span class="truncate text-content-dimmed" x-text="[profile()?.role || {{ __('Agent')|json_encode|e('html_attr') }}, clock()].filter(Boolean).join(' · ')"></span>
+		<span class="text-xs tabular-nums ms-auto shrink-0 text-content-dimmed" x-show="meta()" x-text="meta()"></span>
+	</div>
+	<div class="text-xs text-content-dimmed truncate" x-show="missionId && profile()?.mcp_connections?.length"
+		x-text="`{{ __('Uses: :names')|e('js') }}`.replace(':names', (profile()?.mcp_connections || []).join(', '))"></div>
+
+	<div class="flex flex-col gap-2 min-w-0 ps-8" x-show="missionId || unavailableReason() || error || ['dismissed', 'expired'].includes(phase())">
+		{# Son déroulé : la ligne d'activité V5, repliable, vivante pendant le travail. #}
+		<template x-if="group.steps.length > 0 || phase() === 'running' || phase() === 'loading'">
+			<div>
+				<div class="flex gap-2 items-center">
+					<button type="button" class="flex gap-1 items-center py-1 min-w-0 text-left text-content-dimmed hover:text-content grow" @click="toggle()" :aria-expanded="open.toString()">
+						<span class="min-w-0 truncate" :class="phase() === 'loading' && 'shimmer'"
+							x-text="phase() === 'loading' ? activity(group.steps) : processLabel(group.steps)"></span>
+						<i class="inline-flex ti ti-chevron-right shrink-0 transition-transform duration-200" x-show="group.steps.length > 0" :class="open && 'rotate-90'" aria-hidden="true"></i>
+					</button>
+					<template x-if="queuedHref()">
+						<a class="text-xs shrink-0 text-content-dimmed hover:text-content" :href="queuedHref()">{{ __('Open') }}</a>
+					</template>
+					<template x-if="waiting() && thread()?.canSteer()">
+						<button type="button" class="button button-xs button-outline shrink-0" :disabled="thread().busy" @click="confirmStop(thread())">{{ __('Stop') }}</button>
+					</template>
+				</div>
+
+				<div class="grid transition-[grid-template-rows,margin] duration-300 ease-out" :class="open && group.steps.length > 0 ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr]'">
+					<div class="flex overflow-hidden flex-col">
+						<template x-for="segment in segments(group.steps)" :key="segment.id">
+							<div>
+								<template x-if="segment.type === 'step'">
+									<div class="flex gap-4">
+										<div class="flex flex-col gap-2 items-center w-4 shrink-0"><i class="text-base ti ti-point text-content-dimmed" aria-hidden="true"></i><span class="w-px h-full bg-line grow"></span></div>
+										<div class="pb-2 min-w-0 text-content-dimmed" x-data="{ showFull: false }">
+											<div :class="!showFull && 'overflow-hidden max-h-10'"><x-markdown size="sm" x-effect="$el.setContent(segment.text)"></x-markdown></div>
+											<template x-if="segment.text.length > 160">
+												<button type="button" @click="showFull = !showFull" class="mt-1 text-sm font-medium text-content-dimmed hover:text-content" x-text="showFull ? {{ __('Show less')|json_encode|e('html_attr') }} : {{ __('Show more')|json_encode|e('html_attr') }}"></button>
+											</template>
+										</div>
+									</div>
+								</template>
+								{# Ses créations à leur place dans le fil, juste après l'étape qui les a lancées ; une génération
+								   en cours montre l'orbe du chat (media-progress.twig), comme partout ailleurs (27/09). #}
+								<template x-if="segment.type === 'creations'">
+									<div class="flex gap-4">
+										<div class="flex flex-col gap-2 items-center pt-0.5 w-4 shrink-0"><i class="text-base ti ti-sparkles text-content-dimmed" aria-hidden="true"></i><span class="w-px h-full bg-line grow"></span></div>
+										<div class="flex flex-col flex-1 gap-2 pb-3 min-w-0">
+											<template x-if="segment.items.some(c => c.type !== 'voice' && c.type !== 'music' && c.kind !== 'audio')">
+												<div class="grid gap-2 grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]">
+													<template x-for="creation in segment.items.filter(c => c.type !== 'voice' && c.type !== 'music' && c.kind !== 'audio')" :key="creation.id">
+														<figure class="flex flex-col gap-1 min-w-0">
+															<button type="button" class="relative overflow-hidden rounded-lg border aspect-[3/4] border-line-dimmed bg-line-dimmed disabled:cursor-default"
+																:disabled="creation.status !== 'ready'" :title="creation.title" :aria-label="creationLabel(creation) + (creation.title ? ' : ' + creation.title : '')"
+																@click="openAgentMedia({ kind: creation.kind, url: creation.url, name: creation.title || creationLabel(creation) })">
+																<template x-if="creation.status === 'ready' && creation.kind === 'image'">
+																	<img :src="creation.url" alt="" loading="lazy" class="object-cover size-full">
+																</template>
+																<template x-if="creation.status === 'ready' && creation.kind === 'video'">
+																	<span class="block size-full">
+																		<video :src="creation.url + '#t=0.5'" muted playsinline preload="metadata" class="object-cover size-full"></video>
+																		<span class="grid absolute inset-0 place-items-center"><i class="text-3xl text-white drop-shadow ti ti-player-play-filled" aria-hidden="true"></i></span>
+																	</span>
+																</template>
+																<template x-if="creation.status === 'pending'">
+																	<span class="block size-full">{% include "/snippets/media-progress.twig" with {size: 36} %}</span>
+																</template>
+																<template x-if="creation.status === 'failed'">
+																	<span class="grid place-items-center size-full text-content-dimmed"><i class="text-xl ti ti-alert-circle" aria-hidden="true"></i></span>
+																</template>
+															</button>
+															<figcaption class="text-xs truncate text-content-dimmed" x-text="creation.status === 'pending' ? {{ __('In progress…')|json_encode|e('html_attr') }} : creation.status === 'failed' ? {{ __('Did not work out')|json_encode|e('html_attr') }} : creationCaption(creation)"></figcaption>
+															{# t16 : un montage se retouche dans l'éditeur, sur sa feuille de montage. #}
+															<template x-if="creation.edit_url">
+																<a :href="creation.edit_url" class="flex gap-1 items-center text-xs font-medium hover:underline"><i class="ti ti-cut" aria-hidden="true"></i>{{ __('Retouch') }}</a>
+															</template>
+														</figure>
+													</template>
+												</div>
+											</template>
+											<template x-for="creation in segment.items.filter(c => c.type === 'voice' || c.type === 'music' || c.kind === 'audio')" :key="creation.id">
+												<div class="flex flex-col gap-1">
+													<span class="text-xs truncate text-content-dimmed" :title="creation.title" x-text="creationLabel(creation) + (creation.status === 'pending' ? ' · ' + {{ __('In progress…')|json_encode|e('html_attr') }} : creation.status === 'failed' ? ' · ' + {{ __('Did not work out')|json_encode|e('html_attr') }} : '')"></span>
+													<template x-if="creation.status === 'ready'">
+														<div>{% include "snippets/audio.twig" with {src: 'creation.url'} %}</div>
+													</template>
+													<template x-if="creation.status === 'pending'">
+														<div>{% include "snippets/audio.twig" %}</div>
+													</template>
+												</div>
+											</template>
+										</div>
+									</div>
+								</template>
+								<template x-if="segment.type === 'you'">
+									<div class="flex gap-4">
+										<div class="flex flex-col gap-2 items-center pt-0.5 w-4 shrink-0"><i class="text-base ti ti-user text-content-dimmed" aria-hidden="true"></i><span class="w-px h-full bg-line grow"></span></div>
+										<div class="pb-2 min-w-0">
+											<p class="font-semibold">{{ __('You') }}</p>
+											<p class="whitespace-pre-wrap break-words text-content-dimmed" x-text="segment.text.trim()"></p>
+										</div>
+									</div>
+								</template>
+								<template x-if="segment.type === 'tools'">
+									<div>
+										<template x-for="row in segment.rows" :key="row.id">
+											<div x-data="{ all: false, shown: null }">
+												<template x-for="tool in (all ? row.tools : row.tools.slice(-1))" :key="tool.id">
+													<div class="flex gap-4">
+														<div class="flex flex-col gap-2 items-center pt-0.5 w-4 shrink-0">
+															<i class="text-base ti text-content-dimmed" aria-hidden="true"
+																:class="{ command_execution: 'ti-terminal-2', shell_call: 'ti-terminal-2', web_search_call: 'ti-world-search', file_search_call: 'ti-file-text', mcp_call: 'ti-plug-connected', delegate: 'ti-users-group' }[tool.name] || 'ti-tool'"></i>
+															<span class="w-px h-full bg-line grow"></span>
+														</div>
+														<div class="flex flex-col flex-1 gap-1 pb-2 min-w-0">
+															<div class="flex gap-2 items-baseline min-w-0">
+																<button type="button" class="min-w-0 font-semibold text-start truncate hover:underline" :class="tool.result === null && running() && 'shimmer'"
+																	@click="(typeof focusAgentStep === 'function' && focusAgentStep(tool)) || (shown = shown === tool.id ? null : tool.id)"
+																	:aria-expanded="(shown === tool.id).toString()" x-text="tool.label"></button>
+																<template x-if="!all && row.tools.length > 1">
+																	<button type="button" class="text-sm font-medium shrink-0 text-content-dimmed hover:text-content" @click="all = true"
+																		x-text="{{ __(':count more')|json_encode|e('html_attr') }}.replace(':count', row.tools.length - 1)"></button>
+																</template>
+																<template x-if="all && row.tools.length > 1 && tool === row.tools[0]">
+																	<button type="button" class="text-sm font-medium shrink-0 text-content-dimmed hover:text-content" @click="all = false">{{ __('Hide') }}</button>
+																</template>
+															</div>
+															<p class="truncate text-content-dimmed" x-show="tool.command && !tool.plain" x-text="tool.command"></p>
+															<pre x-show="shown === tool.id" x-cloak class="overflow-auto p-3 m-0 max-h-40 font-mono text-xs whitespace-pre-wrap break-all rounded-lg border bg-line-dimmed border-line text-content"
+																x-text="[tool.command, typeof tool.output === 'string' ? tool.output : ''].filter(Boolean).join('\n\n')"></pre>
+														</div>
+													</div>
+												</template>
+											</div>
+										</template>
+									</div>
+								</template>
+							</div>
+						</template>
+						{# « Terminé » seulement pour un travail réussi : un travail arrêté le disait juste au-dessus de « a été arrêté » (recette 26/09). #}
+						<template x-if="phase() === 'succeeded'">
+							<div class="flex gap-4">
+								<div class="flex justify-center items-center w-4 shrink-0"><i class="text-base ti ti-circle-check text-content-dimmed" aria-hidden="true"></i></div>
+								<div class="font-semibold text-content">{{ __('Done') }}</div>
+							</div>
+						</template>
+					</div>
+				</div>
+				{# Ce qu'il fait maintenant, animé, en bas du fil : là où l'on regarde pendant une longue attente (27/09). #}
+				<template x-if="running() && !waiting()">
+					<div class="flex gap-3 items-center pt-1 min-w-0" role="status" aria-live="polite">
+						<span class="flex justify-center items-center w-4 shrink-0"><canvas is="x-orb" data-state="composing" data-size="16"></canvas></span>
+						<span class="min-w-0 truncate shimmer" x-text="liveActivity()"></span>
+						<span class="text-xs tabular-nums ms-auto shrink-0 text-content-dimmed" x-text="thread().elapsedLabel()"></span>
+						<template x-if="thread()?.canSteer()">
+							<button type="button" class="button button-xs button-outline shrink-0" :disabled="thread().busy" @click="confirmStop(thread())">{{ __('Stop') }}</button>
+						</template>
+					</div>
+				</template>
+			</div>
+		</template>
+
+		{# Ce qu'il attend de vous. #}
+		{% include 'snippets/chat/message-requests.twig' with { ref: ref } %}
+
+		<template x-if="waiting() || ['failed', 'cancelled', 'dismissed', 'expired', 'unavailable', 'gone'].includes(phase())">
+			<p class="flex gap-2 items-center" :class="phase() === 'failed' ? 'text-failure' : 'text-content-dimmed'">
+				<i class="text-base ti" :class="icon()" aria-hidden="true"></i>
+				<span x-text="agentName + ' ' + headline()"></span>
+			</p>
+		</template>
+
+		{# Sa réponse, en texte normal ; les livrables et le dossier qu'elle nomme s'ouvrent d'un clic. #}
+		<template x-for="part in group.answer" :key="part.id">
+			<div class="text-base content selection:bg-accent/50" @click="openMention($event, {{ ref }})">
+				<x-markdown x-effect="$el.setContent(linkDeliverables(part.text || '', {{ ref }}))"></x-markdown>
+			</div>
+		</template>
+
+		{# Ce qu'il a livré. Un clic ouvre la pièce dans le panneau droit (Canvas pour un
+		   texte, aperçu pour un média) ; le reste, partage compris, passe par le menu V5 « … ». #}
+		<template x-if="({{ ref }}.files || []).some(f => f.agent)">
+			<div class="flex flex-col gap-2">
+				<template x-if="({{ ref }}.files || []).some(f => f.agent && f.media === 'video')">
+					<div class="grid gap-2 grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
+						<template x-for="file in {{ ref }}.files.filter(f => f.agent && f.media === 'video').sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true }))" :key="'video-' + file.url">
+							<video :src="file.previewUrl || file.url" controls playsinline preload="metadata" :aria-label="file.name" class="block w-full h-auto rounded-xl border max-h-[32rem] border-line-dimmed bg-line-dimmed"></video>
+						</template>
+					</div>
+				</template>
+				<template x-for="file in ({{ ref }}.files || []).filter(f => f.agent && f.media === 'audio')" :key="'audio-' + file.url">
+					<div>
+						{% include "snippets/audio.twig" with {src: 'file.url', download: true} %}
+					</div>
+				</template>
+				<div class="grid gap-2 sm:grid-cols-2">
+					<template x-for="file in ({{ ref }}.files || []).filter(f => f.agent && f.media !== 'audio')" :key="'card-' + file.url">
+						<div class="flex gap-3 items-center p-2 box" data-density="compact"
+							x-data="{ get shareable() { const work = thread(); const artifact = (work?.mission?.artifacts || []).find(row => row.id === file.id); return work?.canSteer() && artifact?.share_fingerprint && !artifact.review_required ? artifact : null; } }">
+							<button type="button" class="flex gap-3 items-center min-w-0 text-start grow" @click="openDeliverable(file)">
+								<span class="grid overflow-hidden place-items-center rounded-lg size-9 shrink-0 bg-line-dimmed">
+									<template x-if="file.object == 'image_file'"><img :src="file.url" alt="" class="object-cover size-full"></template>
+									<template x-if="file.object != 'image_file'"><i class="text-lg ti text-content-dimmed" :class="deliverableType(file).icon" aria-hidden="true"></i></template>
+								</span>
+								<span class="min-w-0">
+									<span class="block font-medium truncate" x-text="file.name"></span>
+									<span class="block text-xs text-content-dimmed" x-text="[deliverableType(file).label, file.version ? {{ __('Version :number')|json_encode|e('html_attr') }}.replace(':number', file.version) : null].filter(Boolean).join(' · ')"></span>
+								</span>
+							</button>
+							<div class="relative shrink-0" x-data="{ menuOpen: false }" @click.outside="menuOpen = false">
+								<button type="button" class="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-intermediate hover:text-content" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="ti ti-dots-vertical" aria-hidden="true"></i></button>
+								<div class="w-60 menu" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
+									<ul>
+										<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
+										<template x-if="$store.canvas?.isAvailable && (file.missionId && ['md', 'txt'].includes(file.extension?.toLowerCase()) || file.kind === 'image' || file.media === 'video')">
+											<li><button type="button" class="menu-item" @click="openDeliverable(file)"><i class="ti ti-layout-sidebar-right" aria-hidden="true"></i>{{ __('Open in the Canvas') }}</button></li>
+										</template>
+										<template x-if="file.documentId && file.operations?.includes('edit') && (!file.canvasArtifactId || !$store.canvas?.isAvailable)">
+											<li><a class="menu-item" :href="`/app/editor/${file.documentId}`" @click="markOpened(file)"><i class="ti ti-pencil" aria-hidden="true"></i>{{ __('Edit in the editor') }}</a></li>
+										</template>
+										<template x-if="file.libraryItemId && file.operations?.includes('image_studio')">
+											<li><a class="menu-item" @click="markOpened(file)" :href="`/app/imagine/${encodeURIComponent(file.libraryItemId)}?return=${encodeURIComponent(conversation?.id || '')}`"><i class="ti ti-photo" aria-hidden="true"></i>{{ __('Image Studio') }}</a></li>
+										</template>
+										<template x-if="file.libraryItemId && file.operations?.includes('video_studio')">
+											<li><a class="menu-item" @click="markOpened(file)" :href="`/app/video/${encodeURIComponent(file.libraryItemId)}?return=${encodeURIComponent(conversation?.id || '')}`"><i class="ti ti-movie" aria-hidden="true"></i>{{ __('Video Studio') }}</a></li>
+										</template>
+										<template x-if="shareable">
+											<li><button type="button" class="menu-item" @click="confirmShare(thread(), shareable)"><i class="ti ti-users" aria-hidden="true"></i>{{ __('Share in the workspace') }}</button></li>
+										</template>
+									</ul>
+								</div>
+							</div>
+						</div>
+					</template>
+				</div>
+			</div>
+		</template>
+
+		{# Les suites de son travail : partage, budget, reprise. #}
+		{% include 'snippets/chat/message-work-actions.twig' with { ref: ref, share_in_menu: true } %}
+
+		<template x-if="unavailableReason()">
+			<p class="text-xs text-content-dimmed" x-text="unavailableReason()"></p>
+		</template>
+
+		<template x-if="error">
+			<p class="text-xs text-failure" role="alert" x-text="error"></p>
+		</template>
+	</div>
+
+	{# Le chat reprend la parole quand l'Agent a livré (26/09) : une phrase chaleureuse,
+	   sans carte ni ligne d'outil de plus ; le livrable est la carte juste au-dessus. #}
+	<template x-if="phase() === 'succeeded'">
+		<div class="flex flex-col gap-2 mt-2">
+			<div class="flex gap-2 items-center min-w-0">
+				<template x-if="{{ ref }}.assistant">
+					<x-avatar class="avatar-sm shrink-0" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
+				</template>
+				<template x-if="!{{ ref }}.assistant">
+					<x-avatar class="avatar-sm shrink-0" icon="sparkles" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
+				</template>
+				<span class="font-bold truncate" x-text="{{ ref }}.assistant?.name || {{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}"></span>
+			</div>
+			{# Un plan attend une décision : le chat le dit, au lieu de « c'est fait ». #}
+			<p class="ps-8" x-text="(thread()?.planReady() ? {{ __('Here is :name’s plan. Approve it to start the work, or tell me what to change.')|json_encode|e('html_attr') }}
+				: ({{ ref }}.files || []).some(f => f.agent) ? {{ __('That’s done: :name has finished, and what it prepared for you is just above.')|json_encode|e('html_attr') }} : {{ __('That’s done: :name has finished.')|json_encode|e('html_attr') }}).replace(':name', agentName)"></p>
+		</div>
+	</template>
+</div>

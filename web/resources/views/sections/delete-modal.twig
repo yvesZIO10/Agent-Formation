@@ -1,0 +1,39 @@
+{% set _resource = resource is defined ? resource : 'currentResource' %}
+<modal-element name="{{ name|default('delete-modal') }}">
+	{% if _resource %}
+	<template x-if="{{ _resource }}">
+	{% endif %}
+		<form class="flex flex-col gap-8 modal" @submit.prevent="{{ action|default('deleteResource(currentResource)') }}">
+			<div class="flex flex-col gap-2">
+				{# heading is optional: plugins built before the modal redesign don't pass it #}
+				{% if heading is defined and heading %}
+					<h2 class="text-xl">{{ heading }}</h2>
+				{% endif %}
+
+				{% set title_html %}<strong x-text="{{ title|default('')|e('html_attr') }}"></strong>{% endset %}
+
+				{% if details is defined and details %}
+					{# Avatawork : details était échappé avant V5 ; on l'échappe avant d'y placer le titre. #}
+					<p class="text-content-dimmed">{{ details|e|replace({':title': title_html, ':full_name': title_html, ':name': title_html})|raw }}</p>
+				{% endif %}
+
+				<p class="font-bold text-content-dimmed">
+					{{ message|replace({':title': title_html, ':full_name': title_html, ':name': title_html})|raw }}
+				</p>
+			</div>
+
+			<div class="flex gap-2 items-center">
+				<button class="grow button button-outline" @click="{{ cancel_action|default('modal.close()') }}" type="button">
+					{{ cancel_label|default(p__('button', 'Cancel')) }}
+				</button>
+
+				<button class="grow button button-failure" type="submit" :processing="{{ processing|default('isDeleting') }}">
+					{% include "/snippets/spinner.twig" %}
+					{{ confirm_label|default(p__('button', 'Delete')) }}
+				</button>
+			</div>
+		</form>
+	{% if _resource %}
+	</template>
+	{% endif %}
+</modal-element>

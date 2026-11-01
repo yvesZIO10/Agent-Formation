@@ -1,0 +1,166 @@
+{# The catalogue of user-toggleable assistant capabilities, and the row
+   renderer for it. Shared by the chat "Supercharged" modal
+   (/snippets/supercharged.twig) and the Capabilities settings page so both
+   stay in step — the list is defined once, here.
+
+   The user's opt-outs live in `user.preferences.disabled_tools`. The server
+   resolves the effective set per message in ToolCollection::getToolsForMessage(),
+   gating on the admin option, the plan entitlement, and that opt-out; this
+   snippet mirrors the first two gates so a capability the workspace cannot use
+   is shown as an upgrade prompt rather than a live switch.
+
+   Callers supply the surrounding `x-data="supercharged(...)"` scope.
+
+   variant  'modal' for the boxed cards in chat, 'page' for the divided rows
+            on the settings page. #}
+
+{% set variant = variant|default('modal') %}
+
+{% set capabilities = [
+  {
+    'key': 'embedding_search',
+    'icon': 'file-text-ai',
+    'name': __('Document Intelligence'),
+    'description': __('Upload and chat with your documents - PDFs, Word files, and more')
+  },
+  {
+    'key': 'web_search',
+    'icon': 'world-search',
+    'name': __('Live Web Search'),
+    'description': __('Get real-time information from across the web')
+  },
+  {
+    'key': 'google_search',
+    'icon': 'brand-google',
+    'name': __('Legacy Web Search'),
+    'description': __('Fallback web search provider')
+  },
+  {
+    'key': 'youtube',
+    'icon': 'brand-youtube',
+    'name': __('YouTube Insights'),
+    'description': __('Get detailed information about YouTube videos and channels')
+  },
+  {
+    'key': 'web_read',
+    'icon': 'world-www',
+    'name': __('Smart Web Reading'),
+    'description': __('Extract and analyze information from any webpage')
+  },
+  {
+    'key': 'web_extract',
+    'icon': 'schema',
+    'name': __('Structured Web Extraction'),
+    'description': __('Extract JSON data from public webpages')
+  },
+  {
+    'key': 'web_scrap',
+    'icon': 'world-www',
+    'name': __('Legacy Web Reading'),
+    'description': __('Fallback web page reader')
+  },
+  {
+    'key': 'generate_media',
+    'icon': 'sparkles',
+    'name': __('AI Media Creation'),
+    'description': __('Create images, video, voice-overs and transcripts right in the chat')
+  },
+  {
+    'key': 'memory',
+    'icon': 'database',
+    'name': __('Conversation Memory'),
+    'description': __('Remember your preferences and conversation history')
+  },
+  {
+    'key': 'canvas',
+    'icon': 'layout-sidebar-right-expand',
+    'name': __('Canvas'),
+    'description': __('Write documents to a side panel and edit them in place')
+  },
+  {
+    'key': 'ask_questions',
+    'icon': 'help-circle',
+    'name': __('Clarifying questions'),
+    'description': __('Ask you a few multiple-choice questions before answering an ambiguous request')
+  },
+  {
+    'key': 'connectors',
+    'icon': 'plug-connected',
+    'name': __('Connectors'),
+    'description': __('Use the apps and services you have connected, like your docs, tickets and data')
+  }
+] %}
+
+{% if variant == 'page' %}
+	<div class="flex flex-col divide-y divide-line-dimmed">
+		{% for capability in capabilities %}
+			{% if option.features.tools[capability.key].is_enabled|default(false) %}
+				<div class="flex gap-4 justify-between items-center py-4 first:pt-0 last:pb-0">
+					<div class="flex gap-4 items-center min-w-0">
+						<x-avatar icon="{{ capability.icon }}" class="shrink-0 avatar-outline"></x-avatar>
+
+						<div class="flex flex-col gap-1 min-w-0">
+							<div class="font-bold">{{ capability.name }}</div>
+							<div class="text-sm text-content-dimmed">{{ capability.description }}</div>
+						</div>
+					</div>
+
+					{% if workspace.subscription.plan.config.tools[capability.key]|default(false) %}
+						{% if capability.key != 'embedding_search' %}
+							<label class="shrink-0 cursor-pointer has-disabled:cursor-auto" :class="{ 'opacity-50': isSaving }">
+								<input type="checkbox" class="hidden peer" :checked="isEnabled('{{ capability.key }}')" :disabled="isSaving" @change="toggle('{{ capability.key }}')">
+
+								<span class="block relative w-10 h-6 rounded-3xl transition-colors bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</label>
+						{% else %}
+							<span class="text-sm shrink-0 text-content-dimmed" x-tooltip.raw="{{ __('Always on when a conversation has attachments') }}">
+								{{ __('Automatic') }}
+							</span>
+						{% endif %}
+					{% else %}
+						<a href="app/billing" class="shrink-0 button button-outline button-sm" x-tooltip.raw="{{ __('Upgrade to use this feature') }}">
+							<i class="ti ti-diamond"></i>
+							{{ p__('button', 'Upgrade') }}
+						</a>
+					{% endif %}
+				</div>
+			{% endif %}
+		{% endfor %}
+	</div>
+{% else %}
+	<div class="flex flex-col gap-1">
+		{% for capability in capabilities %}
+			{% if option.features.tools[capability.key].is_enabled|default(false) %}
+				{% if workspace.subscription.plan.config.tools[capability.key]|default(false) %}
+					<label class="flex gap-4 items-center font-normal box hover:border-line">
+						<x-avatar icon="{{ capability.icon }}" class="avatar-outline"></x-avatar>
+
+						<div class="flex flex-col gap-1">
+							<div class="font-bold">{{ capability.name }}</div>
+							<div class="text-content-dimmed">{{ capability.description }}</div>
+						</div>
+
+						{% if capability.key != 'embedding_search' %}
+							<div class="shrink-0 ms-auto has-disabled:cursor-auto cursor-pointer" :class="{ 'opacity-50': isSaving }">
+								<input type="checkbox" class="hidden peer" :checked="isEnabled('{{ capability.key }}')" :disabled="isSaving" @change="toggle('{{ capability.key }}')">
+
+								<span class="block relative w-10 h-6 rounded-3xl transition-colors bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						{% endif %}
+					</label>
+				{% else %}
+					<a href="app/billing" class="flex relative gap-2 items-center opacity-50 box hover:opacity-100">
+						<x-avatar icon="{{ capability.icon }}" class="avatar-outline"></x-avatar>
+
+						<div class="flex flex-col">
+							<div class="text-sm font-bold">{{ capability.name }}</div>
+							<div class="text-xs text-content-dimmed">{{ capability.description }}</div>
+						</div>
+
+						<i class="text-xl ti ti-diamond ms-auto" x-tooltip.raw="{{ __('Upgrade to use this feature') }}"></i>
+					</a>
+				{% endif %}
+			{% endif %}
+		{% endfor %}
+	</div>
+{% endif %}

@@ -1,0 +1,77 @@
+{#
+  What a generation was made from: the media the user attached, and every
+  setting they chose.
+
+  Shared by the Imagine and Video panes. Takes:
+    label  what to call the attached media -- the composer's own noun, so the
+           panel names it the way the user saw it when attaching ("Images" on
+           Imagine, "Frames" on Video)
+
+  Nothing here is hardcoded per model. The rows come from
+  $insights.generationParams, which reads the selected model's card for labels
+  and falls back to a humanised key, so a model that gains a setting gains a
+  row without anyone touching this file.
+#}
+
+<template x-if="item.input_files?.length">
+	<hr>
+</template>
+
+<template x-if="item.input_files?.length">
+	<div class="flex flex-col gap-2">
+		<h4 class="text-xs text-content-dimmed font-normal">{{ label }}</h4>
+
+		<div class="flex flex-wrap items-center gap-2">
+			<template x-for="(file, index) in item.input_files" :key="file.url || index">
+				<button type="button"
+					class="size-6 shrink-0 overflow-hidden rounded-lg border border-line bg-line-dimmed transition-transform hover:scale-110"
+					@click="window.preview.open({
+						src: file.url,
+						title: file.meta?.name || `{{ label|e('js') }}`,
+						type: 'image',
+						size: file.size,
+					})"
+					x-tooltip.placement.bottom.delay.500-0="file.meta?.name || ''">
+					<img :src="file.url" alt="" class="size-full object-cover object-center">
+				</button>
+			</template>
+
+			{# One attachment is the common case and the design gives it its
+			   name. Past that the names have nowhere to go, and the tooltips
+			   carry them. #}
+			<template x-if="item.input_files.length === 1 && item.input_files[0].meta?.name">
+				<span class="truncate text-sm" x-text="item.input_files[0].meta.name"></span>
+			</template>
+		</div>
+	</div>
+</template>
+
+{# Held in `rows` rather than iterated straight off the function: an x-for over
+   a call rebuilds its items on every reactive read, and the discarded ones
+   evaluate their bindings once more against a loop scope that is already gone.
+   `contents` keeps the parent's flex gap applying to the sections themselves.
+
+   findAdapter is guarded so this stays safe if a tool without a model picker
+   ever includes it. #}
+<div class="contents"
+	x-data="{ rows: [] }"
+	x-effect="rows = $insights.generationParams(
+		item,
+		typeof findAdapter === 'function' ? findAdapter(item.model) : null
+	)">
+
+	<template x-if="rows.length">
+		<hr>
+	</template>
+
+	<template x-if="rows.length">
+		<div class="flex flex-col gap-4">
+			<template x-for="row in rows" :key="row.key">
+				<div class="flex flex-col">
+					<h4 class="text-xs text-content-dimmed font-normal" x-text="row.label"></h4>
+					<span class="truncate text-sm" x-text="row.value"></span>
+				</div>
+			</template>
+		</div>
+	</template>
+</div>

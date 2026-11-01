@@ -1,0 +1,45 @@
+{# Shared by the PromptKit create and edit screens so the two cannot drift
+   apart again. `state` is the Alpine path holding the settings object. #}
+{% import "snippets/fields/writer-fields.twig" as writer_fields %}
+
+{% set settings_help = __('These values apply when the person running the template leaves the matching field empty.') %}
+{% set no_default = p__('input-value', 'No default') %}
+
+<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable">
+	<div class="md:col-span-2">
+		<h2>{{ p__('heading', 'Default values') }}</h2>
+		<p class="mt-1 text-sm text-content-dimmed">{{ settings_help }}</p>
+	</div>
+
+	<div>
+		<label for="settings-language">{{ p__('label', 'Default language') }}</label>
+
+		{# Same options, and the same submitted value, as the Writer form. #}
+		<select id="settings-language" class="mt-2 input" x-model="{{ state }}.language">
+			{{ writer_fields.language_options('label', null, no_default) }}
+		</select>
+	</div>
+
+	<div>
+		<label for="settings-tone">{{ p__('label', 'Tone of voice') }}</label>
+
+		<select id="settings-tone" class="mt-2 input" x-model="{{ state }}.tone">
+			{{ writer_fields.tone_options(null, no_default) }}
+		</select>
+	</div>
+
+	<div>
+		<label for="settings-title-template">{{ p__('label', 'Document title template') }}</label>
+		<input
+			type="text"
+			id="settings-title-template"
+			class="mt-2 input"
+			autocomplete="off"
+			placeholder="{{ __('E.g. Brief — { client }') }}"
+			x-model="{{ state }}.document_title_template"
+		/>
+		<ul class="info mt-2">
+			<li>{{ __('Use the template fields here to name every generated document. Leave empty to let the AI name it.') }}</li>
+		</ul>
+	</div>
+</section>

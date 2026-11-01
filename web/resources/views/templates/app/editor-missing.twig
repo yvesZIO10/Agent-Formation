@@ -1,0 +1,13 @@
+{% extends "/layouts/main.twig" %}
+{# A link to a document that is gone or not shared (r08): it used to open a new, empty document. #}
+{% set active_menu = '/app/library' %}
+
+{% block title p__('title', 'Document unavailable')|title %}
+
+{% block template %}
+	{% include "sections/empty.twig" with { title: __('This document is no longer available'), message: __('It was deleted, or it isn’t shared with you. Ask its author to share it again.') } %}
+	<div class="flex flex-wrap gap-2 justify-center -mt-8">
+		<a href="app/library/documents" class="button button-outline">{{ __('Open the Library') }}</a>
+		<a href="app/editor" class="button">{{ p__('button', 'New document') }}</a>
+	</div>
+{% endblock %}

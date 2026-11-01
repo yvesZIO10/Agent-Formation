@@ -1,0 +1,8 @@
+{# What the editor's side conversation has spent, shown the way V5's
+   composer shows a model's credits. #}
+<template x-if="item">
+	<span class="flex gap-1 items-center text-xs font-semibold me-1 text-content-dimmed">
+		<i class="text-base ti ti-coins"></i>
+		<x-credit :data-value="item.cost" format="{{ __(":count credits") }}"></x-credit>
+	</span>
+</template>

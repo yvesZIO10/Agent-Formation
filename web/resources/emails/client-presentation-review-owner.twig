@@ -1,0 +1,27 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}
+{% if status == 'approved' %}
+{{ __('Presentation approved: :title')|replace({':title': presentation.title}) }}
+{% else %}
+{{ __('Changes requested: :title')|replace({':title': presentation.title}) }}
+{% endif %}
+{% endblock %}
+
+{% block content %}
+  {% if status == 'approved' %}
+    <p>{{ __('<strong>:name</strong> approved the presentation <strong>:title</strong>.')|replace({':name': actor_name|e, ':title': presentation.title|e})|raw }}</p>
+  {% else %}
+    <p>{{ __('<strong>:name</strong> requested changes to the presentation <strong>:title</strong>.')|replace({':name': actor_name|e, ':title': presentation.title|e})|raw }}</p>
+  {% endif %}
+
+  <p>{{ actor_email }}</p>
+
+  {% if message is not empty %}
+    <p>{{ message|nl2br }}</p>
+  {% endif %}
+
+  <p>
+    <a href="{{ presentation_url }}" class="button">{{ __('Open presentation') }}</a>
+  </p>
+{% endblock %}

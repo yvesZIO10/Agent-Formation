@@ -1,0 +1,56 @@
+{#
+  t30: the edits to finish, above the films of the « Montages » tab (montage-drafts.js).
+  Hidden while there are none: the tab then reads as it did.
+#}
+<div x-data="montageDrafts" x-show="drafts.length" x-cloak>
+	<section class="flex flex-col gap-3">
+		<div>
+			<h2 class="text-sm font-semibold">{{ p__('heading', 'Drafts') }}</h2>
+			<p class="mt-0.5 text-xs text-content-dimmed">{{ __('Montages to finish: never rendered, or with changes not rendered yet.') }}</p>
+		</div>
+
+		<ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+			<template x-for="draft in drafts" :key="draft.mission_id + draft.timeline_id">
+				<li class="relative">
+					<a :href="href(draft)" class="flex gap-3 items-center p-3 box hover:border-line" :class="draft.discard && 'pe-11'">
+						<span class="flex overflow-hidden relative justify-center items-center rounded-lg size-14 bg-line-dimmed shrink-0">
+							<template x-if="draft.cover"><img :src="draft.cover" alt="" loading="lazy" class="object-cover absolute inset-0 w-full h-full"></template>
+							<template x-if="!draft.cover"><i class="text-2xl ti ti-movie text-content-dimmed" aria-hidden="true"></i></template>
+						</span>
+
+						<span class="flex flex-col gap-0.5 min-w-0 grow">
+							<span class="text-sm font-medium truncate" x-text="draft.name"></span>
+							<span class="text-xs truncate text-content-dimmed" x-text="[state(draft), shots(draft)].join(' · ')"></span>
+							<span class="text-xs truncate text-content-dimmed" x-text="saved(draft)"></span>
+						</span>
+
+						<i class="ti ti-chevron-right text-content-dimmed shrink-0" aria-hidden="true" x-show="!draft.discard"></i>
+					</a>
+
+					<template x-if="draft.discard">
+						<button type="button" class="flex absolute top-2 end-2 justify-center items-center rounded-full size-8 text-content-dimmed hover:bg-intermediate hover:text-content"
+							:aria-label="discardLabel(draft)" :title="discardLabel(draft)" @click="asking = draft"><i class="ti ti-trash" aria-hidden="true"></i></button>
+					</template>
+				</li>
+			</template>
+		</ul>
+	</section>
+
+	{# One question, in the page's own words, before anything is thrown away. #}
+	<template x-teleport="body">
+		<div class="flex fixed inset-0 z-50 justify-center items-center p-4 bg-black/50" x-show="asking" x-cloak @keydown.escape.window="asking = null" @click.self="asking = null">
+			<template x-if="asking">
+			<div class="flex flex-col gap-4 p-5 w-full max-w-sm rounded-2xl shadow-2xl bg-main" role="alertdialog" aria-modal="true" aria-labelledby="montage-draft-discard-title">
+				<div class="flex flex-col gap-1">
+					<h3 id="montage-draft-discard-title" class="font-semibold" x-text="discardLabel(asking)"></h3>
+					<p class="text-sm text-content-dimmed" x-text="discardMessage(asking)"></p>
+				</div>
+				<div class="flex gap-2 justify-end">
+					<button type="button" class="button button-sm button-outline" @click="asking = null">{{ __('Cancel') }}</button>
+					<button type="button" class="button button-sm" :disabled="discarding" :processing="discarding" @click="discard(asking)" x-text="discardLabel(asking)"></button>
+				</div>
+			</div>
+			</template>
+		</div>
+	</template>
+</div>

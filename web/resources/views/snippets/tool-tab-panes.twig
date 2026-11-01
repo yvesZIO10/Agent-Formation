@@ -1,0 +1,61 @@
+{#
+  The content behind the Templates / Community / Library tabs.
+
+  Rendered in place of the tool's empty state, so opening a tab replaces the
+  "Imagine" splash rather than pushing it around. Each pane loads its own data
+  the first time it is opened (see templates.js).
+
+  Takes:
+    item_url  where a generation opens, e.g. 'app/imagine'
+    gutter    horizontal inset, default px-6 (empty in the Avatawork studio column)
+#}
+{% set item_url = item_url|default('app/imagine') %}
+{% set gutter = gutter ?? 'px-6' %}
+
+<template x-if="activeTab === 'templates'">
+	<div class="{{ gutter }} pb-4">
+		<div class="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
+			<template x-for="template in templates" :key="template.id">
+				{% include "/snippets/cards/template.twig" %}
+			</template>
+
+			{# Skeletons only while the first page is in flight. Later pages
+			   arrive behind the stack card, which is where the user just
+			   clicked and so where they are already looking. #}
+			<template x-if="templatesLoading && templates.length === 0">
+				<template x-for="i in 23" :key="`skeleton-${i}`">
+					{% include "/snippets/cards/template.twig" with {placeholder: true} %}
+				</template>
+			</template>
+
+			{# Scrolling pages this grid too, but only where there is something
+			   to scroll: on a tall screen the first page can fit without
+			   overflowing the content column, no scroll event fires, and the
+			   rest never arrive. The same stack the shelf ends on, so the grid
+			   keeps reading as cards rather than sprouting a text link. #}
+			{% include "/snippets/cards/stack.twig" with {
+				label: __('Load more'),
+				action: 'loadTab("templates")',
+				icon: 'arrow-right',
+				show: "hasMore('templates')",
+			} %}
+		</div>
+	</div>
+</template>
+
+{# No Library pane: that tab is a link out to app/library/images, which owns
+   the grid, the filters and the delete menu. #}
+<template x-if="activeTab === 'community'">
+	{% include "/snippets/media-grid.twig" with {
+		collection: 'community',
+		loading: 'communityLoading',
+		item_url: item_url,
+		gutter: gutter,
+		empty: __('Nothing has been shared yet.')
+	} %}
+</template>
+
+{# Avatawork: the Créations feed. #}
+<template x-if="activeTab === 'creations'">
+	{% include "/snippets/creations-feed.twig" with {gutter: gutter} %}
+</template>

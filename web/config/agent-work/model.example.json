@@ -1,0 +1,23 @@
+{
+  "qualified": false,
+  "evidence": null,
+  "credits": {"input": null, "cached_input": null, "output": null, "sandbox": null, "web_search": null},
+  "instructions": "Respecte les sources autorisées et les validations Avatawork. Fournis les preuves de tes résultats.",
+  "environment": {"type": "openai_hosted", "network": {"access": "disabled"}},
+  "multi_agent": {"enabled": false, "max_concurrent_subagents": 2},
+  "native_tools": [],
+  "tools": {
+    "read_selected_document": {
+      "handler": "source", "description": "Lire un document sélectionné dans la mission.", "read_only": true, "credits": null,
+      "parameters": {"type": "object", "properties": {"source_index": {"type": "integer", "minimum": 0}}, "required": ["source_index"], "additionalProperties": false}
+    },
+    "search_folder": {
+      "handler": "folder_context", "description": "Rechercher le contexte du dossier sélectionné et conserver ses sources.", "read_only": true, "credits": null,
+      "parameters": {"type": "object", "properties": {"source_index": {"type": "integer", "minimum": 0}, "query": {"type": "string", "maxLength": 4000}}, "required": ["source_index", "query"], "additionalProperties": false}
+    },
+    "search_documents": {
+      "handler": "knowledge", "description": "Rechercher les documents autorisés du dossier avec citations.", "read_only": true, "credits": null,
+      "parameters": {"type": "object", "properties": {"source_index": {"type": "integer", "minimum": 0}, "query": {"type": "string", "maxLength": 4000}}, "required": ["source_index", "query"], "additionalProperties": false}
+    }
+  }
+}

@@ -1,0 +1,277 @@
+<modal-element name="new-file-source-modal">
+	<div x-data="source">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="create">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl">{{ p__('heading', 'Add files') }}</h2>
+
+				{% include "/snippets/modal-close.twig" with { disabled: 'isProcessing' } %}
+			</div>
+
+			<div class="flex flex-col gap-4">
+				<div class="flex relative flex-col gap-4 items-center py-5 px-10 group">
+					<svg class="absolute top-0 left-0 w-full h-full rounded-lg text-line group-hover:text-content-dimmed group-data-selected:hidden stroke-2 stroke-current" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+						<rect cx="56" width="100%" height="100%" stroke-dasharray="4 4" rx="8" ry="8"/>
+					</svg>
+
+					<i class="text-3xl text-content-dimmed ti ti-upload"></i>
+
+					<div class="flex flex-col gap-1 items-center">
+						<h3>{{ p__('heading', 'Import files') }}</h3>
+						<p class="text-sm text-content-dimmed">
+							{{ p__('info', 'Drag and drop files here or click to browse.') }}
+						</p>
+					</div>
+
+					<p class="text-xs text-content-dimmed">
+						{{ p__('info', 'Supported file types: pdf, doc, docx, odt, txt, md, csv, json, xml, yaml') }}
+					</p>
+
+					<button type="button" class="absolute inset-0 z-10" @click="$refs.file.click()"></button>
+
+					<x-dropzone>
+						<input type="file" @change="pushFiles($refs.file.files)" name="file" multiple class="hidden" x-ref="file" accept=".pdf,.doc,.docx,.odt,.txt,.md,.csv,.json,.xml,.yml,.yaml,text/*">
+
+						<div class="flex flex-col gap-6 items-center">
+							<i class="text-6xl ti ti-upload text-content-dimmed"></i>
+							<div class="flex flex-col gap-2 text-center max-w-[30rem]">
+								<h2>{{ p__('heading', 'Drop files here') }}</h2>
+
+								<div class="text-sm text-content-dimmed">
+									{{ p__('info', 'Supported file types: pdf, doc, docx, odt, txt, md, csv, json, xml, yaml') }}
+								</div>
+							</div>
+						</div>
+					</x-dropzone>
+				</div>
+
+				<template x-if="resources.filter(r => r.type === 'file').length > 0">
+					<div class="grid grid-cols-1 gap-1">
+						<template x-for="file in resources.filter(r => r.type === 'file')">
+							<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line" :class="['pending', 'error'].includes(file.status) ? 'opacity-50 hover:opacity-100' : null" :key="file.id">
+								<div class="flex justify-center items-center w-10 h-10 shrink-0">
+									<i class="text-2xl ti ti-file-text"></i>
+								</div>
+
+								<div class="min-w-0 grow">
+									<div class="text-sm font-bold truncate" x-text="file.name"></div>
+
+									<div class="mt-0.5 text-xs truncate text-content-dimmed">
+										<span class="uppercase" x-text="file.extension"></span>
+										·
+										<x-filesize :data-value="file.size"></x-filesize>
+										·
+										<template x-if="file.status == 'uploading'">
+											<span class="text-content animate-pulse">{{ __('Processing') }}</span>
+										</template>
+
+										<template x-if="file.status == 'pending'">
+											<span class="text-orange-500">{{ __('Pending') }}</span>
+										</template>
+
+										<template x-if="file.status == 'error'">
+											<span class="inline-flex gap-1 items-center text-failure">
+												{{ __('Error') }}
+												<i class="text-sm ti ti-alert-circle" x-tooltip="file.error"></i>
+											</span>
+										</template>
+									</div>
+								</div>
+
+								<div class="text-content-dimmed shrink-0">
+									<template x-if="['pending', 'error'].includes(file.status)">
+										<button type="button" @click="removeSource(file)">
+											<i class="text-2xl ti ti-trash" x-tooltip.raw="{{ __('Remove') }}"></i>
+										</button>
+									</template>
+
+									<template x-if="file.status == 'uploading'">
+										{% include "snippets/spinner.twig" %}
+									</template>
+								</div>
+							</div>
+						</template>
+					</div>
+				</template>
+
+				<div class="flex flex-col gap-2">
+					<button type="submit" class="button" :processing="isProcessing" :disabled="resources.filter(r => r.type === 'file' && r.status === 'pending').length === 0">
+						{% include "/snippets/spinner.twig" %}
+
+						<span>{{ p__('button', 'Upload') }}</span>
+					</button>
+
+					<template x-if="!isProcessing">
+						<button type="button" class="button button-outline" @click="modal.close();" type="button">
+							{{ p__('button', 'Cancel') }}
+						</button>
+					</template>
+				</div>
+			</div>
+		</form>
+	</div>
+</modal-element>
+
+<modal-element name="new-link-source-modal">
+	<div x-data="source">
+		<div class="flex flex-col gap-8 modal">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl">{{ p__('heading', 'Add links') }}</h2>
+
+				{% include "/snippets/modal-close.twig" with { disabled: 'isProcessing' } %}
+			</div>
+
+			<div class="flex flex-col gap-4">
+				<form x-data="{ urlValue: '' }" @submit.prevent="addPage(urlValue); urlValue = ''">
+					<label for="new-page">{{ p__('label', 'URL') }}</label>
+
+					<div class="relative">
+						<input type="url" class="mt-2 input pe-11" id="new-page" required placeholder="https://example.com" x-ref="url" x-model="urlValue">
+
+						<button type="submit" class="absolute end-3 top-1/2 text-2xl -translate-y-1/2 text-content-dimmed hover:text-content disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-content-dimmed" x-tooltip.raw="{{ __('Add page') }}" :disabled="!urlValue || !$refs.url.checkValidity()">
+							<i class="block ti ti-plus"></i>
+						</button>
+					</div>
+				</form>
+
+				<template x-if="resources.filter(r => r.type === 'page').length > 0">
+					<div class="grid grid-cols-1 gap-1">
+						<template x-for="page in resources.filter(r => r.type === 'page')">
+							<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line" :class="['pending', 'error'].includes(page.status) ? 'opacity-50 hover:opacity-100' : null" :key="page.id">
+								<div class="flex justify-center items-center w-10 h-10 shrink-0">
+									<i class="text-2xl ti ti-link"></i>
+								</div>
+
+								<div class="min-w-0 grow">
+									<div class="text-sm font-bold truncate" x-text="page.url"></div>
+
+									<div class="mt-0.5 text-xs truncate text-content-dimmed">
+										<template x-if="page.status == 'pending'">
+											<span class="text-orange-500">{{ __('Pending') }}</span>
+										</template>
+
+										<template x-if="page.status == 'error'">
+											<span class="inline-flex gap-1 items-center text-failure">
+												{{ __('Error') }}
+												<i class="text-sm ti ti-alert-circle" x-tooltip="page.error"></i>
+											</span>
+										</template>
+									</div>
+								</div>
+
+								<div class="text-content-dimmed shrink-0">
+									<template x-if="['pending', 'error'].includes(page.status)">
+										<button type="button" @click="removeSource(page)">
+											<i class="text-2xl ti ti-trash" x-tooltip.raw="{{ __('Remove') }}"></i>
+										</button>
+									</template>
+
+									<template x-if="page.status == 'uploading'">
+										{% include "snippets/spinner.twig" %}
+									</template>
+								</div>
+							</div>
+						</template>
+					</div>
+				</template>
+
+				<form class="flex flex-col gap-2" @submit.prevent="create">
+					<button type="submit" class="button" :processing="isProcessing" :disabled="resources.filter(r => r.type === 'page' && r.status === 'pending').length === 0">
+						{% include "/snippets/spinner.twig" %}
+
+						<span>{{ p__('button', 'Import') }}</span>
+					</button>
+
+					<template x-if="!isProcessing">
+						<button type="button" class="button button-outline" @click="modal.close();" type="button">
+							{{ p__('button', 'Cancel') }}
+						</button>
+					</template>
+				</form>
+			</div>
+		</div>
+	</div>
+</modal-element>
+
+<modal-element name="select-source-modal">
+	<div x-data="source({ fetch: true })">
+		<div class="flex flex-col gap-8 modal" @submit.prevent="create">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl">{{ p__('heading', 'Select documents') }}</h2>
+
+				{% include "/snippets/modal-close.twig" with { disabled: 'isProcessing' } %}
+			</div>
+
+			<div class="flex flex-col gap-2">
+				<input type="text" class="mt-2 input" placeholder="{{ __('Search documents...') }}" x-model="query" name="query">
+
+				<template x-if="sources.length > 0">
+					<div class="grid grid-cols-1 gap-1 scroll-area" @scroll.throttle="fetchSources()">
+						<template x-for="item in sources">
+							<button type="button" class="flex gap-2 items-center text-start p-2 box hover:border-line group" :key="item.id" @click="toggleSelection(item)">
+								<div class="flex justify-center items-center w-10 h-10 shrink-0">
+									<i class="text-2xl ti " :class="item.object == 'file_unit' ? 'ti-file-description' : 'ti-link'"></i>
+								</div>
+
+								<div>
+									<div class="flex items-center gap-2">
+										<div class="flex items-center gap-1">
+											<template x-if="item.user">
+												<span x-tooltip="item.user?.id && item.user?.id == $store.user?.id ? `{{ __('Owned by you') }}` : `{{ __('Owned by :name')|replace({':name': '${item.user.first_name}'})|raw }}`">
+													<x-avatar :title="`${item.user.first_name} ${item.user.last_name}`" :src="item.user.avatar" class="avatar-xs"></x-avatar>
+												</span>
+											</template>
+
+											<template x-if="item.visibility == 1">
+												<span class="avatar avatar-xs" x-tooltip.raw="{{ __('Accessible to all workspace members') }}">
+													<i class="text-sm ti ti-building"></i>
+												</span>
+											</template>
+
+											<template x-if="item.visibility == 0">
+												<span class="avatar avatar-xs" x-tooltip="item.user?.id && item.user?.id == $store.user?.id ? `{{ __('Accessible to you only') }}` : `{{ __('Accessible only by owner') }}`">
+													<i class="text-sm ti ti-lock"></i>
+												</span>
+											</template>
+										</div>
+
+										<div x-text="item.title || `{{ __('Untitled resource') }}`" class="line-clamp-1 text-sm font-bold" :class="item.title ? '' : 'text-content-dimmed'"></div>
+									</div>
+
+									<div class="mt-1 text-xs text-content-dimmed [&>*]:before:content-['·'] [&>*]:before:mx-1  [&>*]:first:before:hidden">
+										<x-time :datetime="item.created_at" data-type="date"></x-time>
+
+										<template x-if="item.indexed === false">
+											<span class="text-alert">{{ __('Needs reindexing') }}</span>
+										</template>
+
+										<template x-if="item.object == 'file_unit'">
+											<span class="uppercase" x-text="item.file.extension"></span>
+										</template>
+
+										<template x-if="item.object == 'file_unit'">
+											<x-filesize :data-value="item.file.size"></x-filesize>
+										</template>
+									</div>
+								</div>
+
+								<template x-if="item.selected">
+									<i class="text-2xl ms-auto ti ti-square-rounded-check-filled"></i>
+								</template>
+
+								<template x-if="!item.selected">
+									<i class="text-2xl ms-auto ti ti-square-rounded text-content-dimmed"></i>
+								</template>
+							</button>
+						</template>
+					</div>
+				</template>
+
+				<div class="flex flex-col gap-2">
+					<button type="button" class="button button-outline" @click="modal.close();" type="button">
+						{{ p__('button', 'Close') }}
+					</button>
+				</div>
+			</div>
+		</div>
+	</div>
+</modal-element>

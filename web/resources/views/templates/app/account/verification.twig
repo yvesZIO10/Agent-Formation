@@ -1,0 +1,67 @@
+{% extends "/layouts/main.twig" %}
+
+{% block title p__('title', 'Verification')|title %}
+{% set xdata = 'account' %}
+
+{% block template %}
+<x-form>
+	<form class="flex flex-col gap-8" x-ref="form">
+		<div class="flex flex-col items-start gap-2">
+			<a href="app/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+				<span>{{ p__('button', 'Account') }}</span>
+				<i class="ti ti-chevron-right"></i>
+			</a>
+
+			<div class="flex flex-col gap-1">
+				<h1>{{ p__('heading', 'Email verification') }}</h1>
+				<p class="text-content-dimmed text-sm">
+					{{ __('Your account email needs to be verified. Please follow the instruction sent to your email address.') }}
+				</p>
+			</div>
+		</div>
+
+		<section class="grid gap-6 box" data-density="comfortable">
+			<div>
+				<div class="flex items-center justify-between">
+					<label for="email">{{ p__('label', 'Email') }}</label>
+
+					<a href="app/settings/security/email" class="text-xs font-semibold hover:underline">
+						{{ p__('button', 'Change email') }}
+					</a>
+				</div>
+
+				<input type="text" id="email" class="mt-2 input" autocomplete="off" placeholder="{{ user.email }}" value="{{ user.email }}" disabled/>
+			</div>
+
+			<div class="flex flex-col gap-3 text-sm">
+				<div class="flex flex-col items-start gap-1 md:flex-row md:items-center">
+					<span class="flex items-center gap-1">
+						<i class="text-base ti ti-help-square-rounded"></i>
+						{{ __("Didn't receive email?") }}
+					</span>
+
+					<button type="button" class="font-semibold"
+						:class="{'opacity-50': resendIn > 0, 'cursor-pointer hover:underline': resendIn <= 0}"
+						:disabled="resendIn > 0" @click="resendVerificationEmail">
+						<span x-show="resendIn <= 0">{{ p__('button', 'Resend email') }}</span>
+						<span x-show="resendIn > 0" x-text="`{{ __('Sent again. You can resend in') }} ${resendIn} s`"></span>
+					</button>
+				</div>
+
+				{# Exigence 10 : quand le mail n'arrive pas, dire pourquoi et ouvrir une autre voie. #}
+				<ul class="flex flex-col gap-1 text-content-dimmed">
+					<li>{{ __('Check your spam folder. The sender is Avatawork.') }}</li>
+					<li>{{ __('Some companies filter outside emails: if nothing arrives after two attempts, use another address, a personal one for example.') }}
+						<a href="app/account/email" class="font-semibold text-content hover:underline">{{ __('Change address') }}</a>
+					</li>
+					{% if option.mail.from.address|default('') %}
+					<li>{{ __('Still stuck? Write to us and we’ll verify your account manually:') }}
+						<a href="mailto:{{ option.mail.from.address }}" class="font-semibold text-content hover:underline">{{ option.mail.from.address }}</a>
+					</li>
+					{% endif %}
+				</ul>
+			</div>
+		</section>
+  </form>
+</x-form>
+{% endblock %}

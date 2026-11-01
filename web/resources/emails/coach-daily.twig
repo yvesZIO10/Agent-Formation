@@ -1,0 +1,21 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{{ __('Your Coach session is ready — :title')|replace({':title': session_title}) }}{% endblock %}
+
+{% block content %}
+<div>
+	<p>{{ __('Hi <strong>:name</strong>,')|replace({':name': user.first_name|e})|raw }}</p>
+
+	<p>{% if source_count > 1 %}{{ __('Your session draws on %d recent sources.')|format(source_count) }}{% elseif source_count == 1 %}{{ __('Your session draws on %d recent source.')|format(source_count) }}{% else %}{{ __('Your next session is ready.') }}{% endif %}</p>
+
+	<p>
+		{% set base = (option.site.is_secure is defined and option.site.is_secure ? 'https://' : 'http://') ~ option.site.domain %}
+		<a class="button" href="{{ base }}/app/coach">{{ __('Start my session') }}</a>
+	</p>
+
+	<p style="font-size:13px;color:#8A8D90;margin-top:24px;">
+		{{ __('You’re receiving this email because your program <em>:goal</em> is active.')|replace({':goal': goal_title|e})|raw }}<br>
+		<a href="{{ base }}/app/coach">{{ __('Manage my notifications') }}</a>
+	</p>
+</div>
+{% endblock %}

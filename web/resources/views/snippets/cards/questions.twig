@@ -1,0 +1,163 @@
+{#
+	Clarifying questions the model asked mid-turn.
+
+	Two states, both driven by the tool part in `group.part`:
+
+	- `call` with no result — the interactive card, answered in place inside the
+	  assistant message.
+	- a result — a static Q -> A summary, which is also what an old conversation
+	  renders on reload. A round the user dismissed collapses to one line.
+
+	`ref` is the JS expression naming the message, as everywhere else in
+	cards/message.twig.
+#}
+
+{# Pending: the user still has to answer. Only the last message on the visible
+   branch is answerable — an older pending card belongs to a branch the user
+   navigated away from, and answering it would resume the wrong turn. #}
+<template x-if="!group.part.result && isAnswerable({{ ref }})">
+	<div x-data="questions({{ ref }}.id, group.part)"
+		class="box flex flex-col gap-4 w-full max-w-2xl focus:outline-none"
+		@keydown.escape.prevent.stop="dismiss()"
+		@keydown.stop="onKey($event)"
+		tabindex="-1"
+		x-ref="card">
+
+		<div class="flex flex-col">
+			{# The pager sits on the question's own line, so the preamble is a
+			   sibling below rather than a second line inside the left column —
+			   otherwise the controls would centre against a two-line block on
+			   the first question and a one-line block on every other. #}
+			<div class="flex gap-2 items-center">
+				<div class="min-w-0 text-sm font-bold grow" x-text="current.question"></div>
+
+				<div class="flex gap-1 items-center shrink-0 text-content-dimmed">
+					<template x-if="total > 1">
+						<div class="flex gap-1 items-center">
+							<button type="button" class="p-1 disabled:opacity-30" :disabled="index === 0"
+								@click="prev()" x-tooltip.raw="{{ __('Previous question') }}">
+								<i class="ti ti-chevron-left"></i>
+							</button>
+
+							<span class="text-xs tabular-nums" x-text="pagerLabel"></span>
+
+							<button type="button" class="p-1 disabled:opacity-30" :disabled="index === total - 1"
+								@click="next()" x-tooltip.raw="{{ __('Next question') }}">
+								<i class="ti ti-chevron-right"></i>
+							</button>
+						</div>
+					</template>
+
+					<button type="button" class="p-1 hover:text-content" @click="dismiss()"
+						x-tooltip.raw="{{ __('Close and reply in your own words') }}">
+						<i class="ti ti-x"></i>
+					</button>
+				</div>
+			</div>
+
+			<template x-if="index === 0 && preamble">
+				<div class="text-sm text-content-dimmed" x-text="preamble"></div>
+			</template>
+		</div>
+
+		<div class="flex flex-col gap-1">
+			{# Keyed by question, not just index: the list's identity changes
+			   every time the pager moves, and reusing a row's <input> across
+			   two different questions carries its checked state with it. #}
+			<template x-for="(option, i) in current.options" :key="current.id + ':' + i">
+				<label class="flex gap-3 items-start p-3 font-normal rounded-2xl border cursor-pointer transition-colors"
+					:class="isSelected(i) ? 'border-line bg-line-dimmed' : 'border-line-dimmed hover:border-line'">
+
+					{# A real input so the row stays keyboard- and
+					   screen-reader-addressable, but the icon is driven from
+					   Alpine rather than `peer`: the login form can use
+					   peer-checked because its icons are direct siblings of the
+					   input, and here they are not. Same visual language —
+					   outline becomes filled-check — in content colour.
+
+					   Whether several answers may stand at once is the model's
+					   call, so the shape follows `multiple`: squares check,
+					   circles pick. #}
+					<input type="checkbox" class="hidden" :checked="isSelected(i)" @change="select(i)">
+
+					<span class="mt-0.5 w-4 text-xs shrink-0 text-content-dimmed tabular-nums" x-text="i + 1"></span>
+
+					<span class="min-w-0 grow">
+						<span class="flex flex-wrap gap-2 items-center">
+							<span class="text-sm" x-text="option.label"></span>
+							{# The one the agent would pick (e16). #}
+							<template x-if="option.recommended">
+								<span class="badge badge-success">{{ __('Recommended') }}</span>
+							</template>
+						</span>
+
+						<template x-if="option.description">
+							<span class="block text-xs text-content-dimmed" x-text="option.description"></span>
+						</template>
+					</span>
+
+					<i class="text-xl ti shrink-0" :class="[
+						current.multiple
+							? (isSelected(i) ? 'ti-square-rounded-check-filled' : 'ti-square-rounded')
+							: (isSelected(i) ? 'ti-circle-check-filled' : 'ti-circle'),
+						isSelected(i) ? 'text-content' : 'text-content-dimmed'
+					]"></i>
+				</label>
+			</template>
+
+			{# Offered only when the model said the options are not exhaustive.
+
+			   Deliberately not `.autogrow-input`: that primitive sizes to its
+			   replicated value, so an empty field would collapse to a stub the
+			   user has to aim at. A single-line answer wants the whole row. #}
+			<template x-if="current.allow_other">
+				<label class="flex gap-3 items-center p-3 font-normal rounded-2xl border cursor-text transition-colors"
+					:class="other.trim() ? 'border-line bg-line-dimmed' : 'border-line-dimmed hover:border-line'">
+					<i class="ti ti-pencil w-4 text-xs shrink-0 text-content-dimmed"></i>
+
+					<input type="text" x-model="other" @input="onOtherInput($event.target.value)"
+						class="block p-0 w-full min-w-0 text-sm bg-transparent border-none grow focus:ring-0 placeholder:text-content-dimmed"
+						placeholder="{{ __('Something else...') }}">
+				</label>
+			</template>
+		</div>
+
+		<div class="flex gap-2 items-center">
+			<button type="button" class="button button-outline button-sm" @click="skip()">
+				{{ __('Skip question') }}
+			</button>
+
+			<button type="button" class="button button-sm ms-auto" :disabled="isSubmitting"
+				:processing="isSubmitting" @click="advance()"
+				x-text="index === total - 1 ? `{{ __('Continue') }}` : `{{ __('Next') }}`">
+			</button>
+		</div>
+	</div>
+</template>
+
+{# Answered. A pending card on a branch the user navigated away from renders
+   nothing at all — there is no answer to show and answering it would resume the
+   wrong turn. #}
+<template x-if="group.part.result">
+	<div>
+		{# Dismissed rounds get one line, not a list of every question marked
+		   "Skipped" — the user said they did not want to answer, and repeating
+		   the questions back at them is just clutter. #}
+		<template x-if="isDeclined(group.part)">
+			<div class="text-sm text-content-dimmed">
+				{{ __('Asked for details — you replied directly instead') }}
+			</div>
+		</template>
+
+		<template x-if="!isDeclined(group.part)">
+			<div class="box flex flex-col gap-3 w-full max-w-2xl">
+				<template x-for="(row, i) in summarize(group.part)" :key="i">
+					<div>
+						<div class="text-sm font-medium" x-text="row.question"></div>
+						<div class="text-sm text-content-dimmed" x-text="row.answer"></div>
+					</div>
+				</template>
+			</div>
+		</template>
+	</div>
+</template>

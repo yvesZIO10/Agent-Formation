@@ -1,0 +1,28 @@
+{#
+  t27 lot 3: picks a creation for a montage, numbered in the order of the
+  clicks. Shown on hover, then on every tile once something is picked, so the
+  numbers read across the grid. The store is in montage.js (montagePick).
+
+  Drawn as V5 draws a tile's controls (the white ⋮ of its menu) and its
+  multiple choice (cards/questions.twig): a rounded square, filled once picked,
+  with the pick's rank up to nine.
+
+  Takes:
+    id     JS expression of the library item's id
+    ready  JS expression, true when the item can go into a montage
+#}
+{% if option.features.video.is_enabled|default(false) %}
+	<template x-if="{{ ready }}">
+		<button type="button" role="checkbox"
+			class="hidden absolute top-2 start-2 z-20 group-hover:block"
+			:class="$store.montagePick.ids.length ? '!block' : null"
+			:aria-checked="$store.montagePick.rank({{ id }}) ? 'true' : 'false'"
+			aria-label="{{ __('Pick for a montage') }}"
+			x-tooltip.raw="{{ __('Pick for a montage') }}"
+			@click.stop.prevent="$store.montagePick.toggle({{ id }})">
+			<i class="text-2xl text-white ti" :class="$store.montagePick.rank({{ id }}) > 9
+				? 'ti-square-rounded-check-filled'
+				: ($store.montagePick.rank({{ id }}) ? `ti-square-rounded-number-${$store.montagePick.rank({{ id }})}-filled` : 'ti-square-rounded')"></i>
+		</button>
+	</template>
+{% endif %}

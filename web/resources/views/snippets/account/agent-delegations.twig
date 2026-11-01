@@ -1,0 +1,145 @@
+{# Autoriser un membre à utiliser un compte connecté.
+
+   Cette décision vit ici, avec les comptes eux-mêmes : elle porte sur celui que
+   la personne vient de brancher, et non dans une seconde gestion des
+   connexions ailleurs dans le produit. #}
+{# Embedded in a disclosure, its summary already carries the heading. #}
+<section x-data="agentDelegations" class="{{ embedded|default(false) ? 'mt-4' : 'mt-8' }} flex flex-col gap-4" aria-label="{{ __('Allow a member to use one of your accounts') }}">
+	{% if not embedded|default(false) %}
+	<div>
+		<h2 class="text-sm text-content-dimmed">
+			{{ __('Allow a member to use one of your accounts') }}
+		</h2>
+		<p class="mt-2 text-sm text-content-dimmed">
+			{{ __('The authorization stays limited to the chosen actions and to its end date. Your password is never shared.') }}
+		</p>
+	</div>
+	{% endif %}
+
+	<template x-if="loadError">
+		<div class="flex gap-4 items-start box">
+			<x-avatar class="text-failure bg-failure/10" icon="alert-square-rounded-filled"></x-avatar>
+			<div class="grow">
+				<h3>{{ __('Authorizations can’t be loaded') }}</h3>
+				<p class="text-sm text-content-dimmed">{{ __('Your accounts and their authorizations are unchanged.') }}</p>
+			</div>
+			<button type="button" class="button button-sm button-outline" @click="reload()">{{ __('Try again') }}</button>
+		</div>
+	</template>
+
+	<template x-if="!loading && !loadError && !available">
+		<p class="box text-sm text-content-dimmed">
+			{{ __('No connected account can be shared yet. Connect an account above; if sharing is still unavailable, your administrator needs to publish a run capability.') }}
+		</p>
+	</template>
+
+	<template x-if="available">
+		<div class="box grid gap-4">
+			<template x-if="capabilities.length > 1">
+				<label class="grid gap-2">
+					<span class="text-sm">{{ __('Use case') }}</span>
+					<select class="input" x-model="capability" @change="actions = []">
+						<template x-for="entry in capabilities" :key="entry.id">
+							<option :value="entry.id" x-text="entry.label"></option>
+						</template>
+					</select>
+				</label>
+			</template>
+
+			<label class="grid gap-2">
+				<span class="text-sm">{{ __('Account') }}</span>
+				<select class="input" x-model="account" @change="actions = []">
+					<option value="">{{ __('Choose my account') }}</option>
+					<template x-for="connection in connections.filter(c => !c.delegation_id)" :key="connection.id">
+						<option :value="connections.indexOf(connection)" x-text="connection.label"></option>
+					</template>
+				</select>
+			</label>
+
+			<fieldset class="grid gap-2">
+				<legend class="text-sm mb-1">{{ __('Authorized members') }}</legend>
+				<template x-for="member in members" :key="member.id">
+					<label class="flex gap-2 items-center cursor-pointer">
+						<input type="checkbox" class="sr-only peer" :value="member.id" x-model="users">
+						<i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i>
+						<i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
+						<span x-text="member.name || member.email"></span>
+					</label>
+				</template>
+			</fieldset>
+
+			<fieldset class="grid gap-2">
+				<legend class="text-sm mb-1">{{ __('Authorized actions') }}</legend>
+				<template x-for="action in delegationActions()" :key="action">
+					<label class="flex gap-2 items-center cursor-pointer">
+						<input type="checkbox" class="sr-only peer" :value="action" x-model="actions">
+						<i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i>
+						<i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
+						<span x-text="toolLabel(action)"></span>
+					</label>
+				</template>
+				<p class="text-xs text-content-dimmed" x-show="account !== '' && delegationActions().length === 0">
+					{{ __('This account has no actions for this use case.') }}
+				</p>
+			</fieldset>
+
+			<label class="grid gap-2">
+				<span class="text-sm">{{ __('Authorization ends') }}</span>
+				<x-datepicker class="block" id="agent-delegation-ends-at"
+					placeholder="{{ __('Choose a date') }}"
+					with-time time-label="{{ __('Time') }}" confirm-label="{{ __('Confirm') }}"
+					:data-value="endsAt || null"
+					@change="endsAt = $el.getValue() || ''"></x-datepicker>
+			</label>
+
+			<button type="button" class="button button-sm justify-self-start"
+				:disabled="busy || !users.length || !actions.length || !endsAt"
+				:processing="busy"
+				@click="save()">
+				{% include "/snippets/spinner.twig" %}
+				{{ __('Save authorization') }}
+			</button>
+		</div>
+	</template>
+
+	<ul class="flex flex-col gap-1 text-sm" x-show="delegations.length">
+		<template x-for="grant in delegations" :key="grant.id">
+			<li class="flex gap-3 items-center p-3 box">
+				<x-avatar icon="users"></x-avatar>
+				<div class="flex flex-col gap-1 min-w-0 grow">
+					<p class="font-semibold" x-text="accountLabel(grant)"></p>
+					<p class="text-xs text-content-dimmed" x-text="grantMembers(grant)"></p>
+					<p class="text-xs" x-text="grantActions(grant)"></p>
+					<p class="text-xs text-content-dimmed">
+						<span x-text="label(grant.status)"></span>
+						<template x-if="grant.payload.expires_at">
+							<span>· {{ __('Until') }}
+								<x-time :datetime="grant.payload.expires_at"></x-time>
+							</span>
+						</template>
+					</p>
+				</div>
+
+				<template x-if="grant.status === 'active'">
+					<button type="button" class="button button-sm button-outline shrink-0" :disabled="busy" @click="confirmRevoke(grant)">
+						{{ __('Revoke') }}
+					</button>
+				</template>
+			</li>
+		</template>
+	</ul>
+
+	{# Revoking stops the member's access at once: V5's one confirmation asks first. #}
+	{% include "sections/delete-modal.twig" with {
+		name: 'agent-delegation-revoke-modal',
+		heading: __('Revoke authorization'),
+		resource: 'revokeTarget',
+		title: 'accountLabel(revokeTarget)',
+		message: __('Revoke the authorization on :title?'),
+		details: __('The members concerned will no longer be able to use this account. You can grant a new authorization at any time.'),
+		action: 'revoke(revokeTarget)',
+		processing: 'busy',
+		cancel_action: 'modal.close(); revokeTarget = null',
+		confirm_label: __('Revoke'),
+	} %}
+</section>

@@ -1,0 +1,298 @@
+{% extends "/layouts/main.twig" %}
+
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/settings/connectors' %}
+
+{% set xdata %}
+connectorView({{ connector|json_encode|raw }})
+{% endset %}
+
+{% block title connector.name|default(p__('title', 'Connector')) %}
+
+{% set group_labels = {
+	read_only: __('Read-only tools'),
+	write: __('Write/delete tools'),
+	other: __('Other tools'),
+	app_only: __('App-only tools'),
+	unavailable: __('Unavailable tools')
+} %}
+
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="app/settings/connections" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Connectors') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+	</div>
+
+	<div class="flex flex-col gap-2">
+		{# Header #}
+		<section class="flex flex-col gap-4 sm:flex-row sm:items-center box" data-density="comfortable">
+			<div class="flex gap-4 items-center min-w-0 grow">
+				<x-avatar :title="connector.name" :src="connector.icon_url" class="shrink-0"></x-avatar>
+
+				<div class="min-w-0">
+					<div class="flex gap-2 items-center">
+						<h1 class="text-xl truncate" x-text="connector.name"></h1>
+
+						<template x-if="connector.is_custom">
+							<i class="text-lg ti ti-code-circle text-content-dimmed shrink-0" x-tooltip.raw="{{ p__('label', 'Custom') }}"></i>
+						</template>
+					</div>
+
+					<x-copy :data-copy="connector.server_url" data-msg="{{ __('Copied to clipboard') }}" class="flex gap-1 items-center text-sm cursor-pointer text-content-dimmed hover:text-content">
+						<span class="truncate" x-text="connector.server_url"></span>
+						<i class="ti ti-copy shrink-0"></i>
+					</x-copy>
+				</div>
+			</div>
+
+			<div class="flex gap-2 items-center shrink-0">
+				<a :href="`app/settings/connectors/${connector.id}`" class="button button-outline button-sm">
+					{{ p__('button', 'View listing') }}
+				</a>
+
+				<div class="relative" @click.outside="$refs.menu.removeAttribute('data-open')">
+					<button type="button" class="flex justify-center items-center w-8 h-8 rounded-full hover:bg-intermediate" @click="$refs.menu.toggleAttribute('data-open')">
+						<i class="text-2xl ti ti-dots-vertical text-content-dimmed"></i>
+					</button>
+
+					<div class="menu" x-ref="menu" @click="$el.removeAttribute('data-open')">
+						<ul>
+							<template x-if="connection && connection.state == 'ready'">
+								<li>
+									<button type="button" class="menu-item" @click="refresh">
+										<i class="ti ti-refresh"></i>
+										{{ p__('button', 'Refresh tools') }}
+									</button>
+								</li>
+							</template>
+
+							<template x-if="connection && ownHeaders.length > 0">
+								<li>
+									<button type="button" class="menu-item" @click="editHeaders">
+										<i class="ti ti-key"></i>
+										{{ p__('button', 'Request headers') }}
+									</button>
+								</li>
+							</template>
+
+							<template x-if="connector.can_manage">
+								<li>
+									<button type="button" class="menu-item" @click="modal.open('connector-form')">
+										<i class="ti ti-pencil"></i>
+										{{ p__('button', 'Edit connector') }}
+									</button>
+								</li>
+							</template>
+
+							<template x-if="connection">
+								<li>
+									<button type="button" class="menu-item" @click="modal.open('connector-disconnect')">
+										<i class="ti ti-plug-connected-x"></i>
+										{{ p__('button', 'Disconnect') }}
+									</button>
+								</li>
+							</template>
+
+							<template x-if="connector.can_manage">
+								<li>
+									<button type="button" class="menu-item text-failure" @click="modal.open('connector-delete')">
+										<i class="ti ti-trash"></i>
+										{{ p__('button', 'Delete connector') }}
+									</button>
+								</li>
+							</template>
+						</ul>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<template x-if="connector.description">
+			<p class="px-1 text-sm text-content-dimmed" x-text="connector.description"></p>
+		</template>
+
+		{# Why it cannot be used #}
+		<template x-if="!connector.is_enabled">
+			<div class="flex gap-3 items-center p-3 text-sm rounded-lg bg-intermediate text-intermediate-content">
+				<i class="text-lg ti ti-lock"></i>
+				<p>{{ __('This connector has been turned off, so its tools are not offered in chats.') }}</p>
+			</div>
+		</template>
+
+		<template x-if="connector.is_enabled && !connector.is_available">
+			<div class="flex gap-3 items-center p-3 text-sm rounded-lg bg-intermediate text-intermediate-content">
+				<i class="text-lg ti ti-lock"></i>
+				<p>{{ __('Your plan does not include this connector, so its tools are not offered in chats.') }}</p>
+			</div>
+		</template>
+
+		{# Connected, but not working #}
+		<template x-if="connection && connection.state != 'ready' && connector.is_available && connector.is_enabled">
+			<section class="flex flex-col gap-4 items-start sm:flex-row sm:items-center box" data-density="comfortable">
+				<div class="flex gap-3 items-start grow">
+					<i class="text-2xl ti ti-alert-circle-filled text-failure"></i>
+
+					<div>
+						<h2 x-text="{
+							needs_auth: `{{ __('Sign in again to keep using this connector') }}`,
+							error: `{{ __('This connector is not working') }}`,
+							pending: `{{ __('Not finished connecting') }}`
+						}[connection.state]"></h2>
+
+						<template x-if="connection.state_message">
+							<p class="text-sm text-content-dimmed" x-text="connection.state_message"></p>
+						</template>
+					</div>
+				</div>
+
+				<button type="button" class="button button-outline button-sm shrink-0" @click="connect" :processing="isConnecting">
+					{% include "/snippets/spinner.twig" %}
+					<span x-text="connection.state == 'needs_auth' ? `{{ p__('button', 'Sign in') }}` : `{{ p__('button', 'Try again') }}`"></span>
+				</button>
+			</section>
+		</template>
+
+		{# Connected #}
+		<template x-if="connection && tools.length > 0">
+			<div class="flex flex-col gap-2">
+				<label class="flex gap-4 items-center cursor-pointer box" data-density="comfortable">
+					<div class="grow">
+						<h2>{{ p__('heading', 'Use in chats') }}</h2>
+						<p class="text-sm text-content-dimmed">{{ __('Offer this connector\'s tools in your chats. Turn off to pause it without disconnecting.') }}</p>
+					</div>
+
+					<input type="checkbox" class="hidden peer" :checked="connection.status == 1" @change="toggle($el)">
+					<span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+				</label>
+
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<div class="flex gap-4 justify-between items-start">
+						<div>
+							<h2>{{ p__('heading', 'Tool permissions') }}</h2>
+							<p class="text-sm text-content-dimmed">{{ __('Choose when the AI is allowed to use these tools.') }}</p>
+						</div>
+
+						<button type="button" class="shrink-0 button button-outline button-sm" @click="refresh" :processing="isRefreshing" x-tooltip.raw="{{ __('Check the server for new or changed tools') }}">
+							{% include "/snippets/spinner.twig" %}
+							<i class="ti ti-refresh"></i>
+						</button>
+					</div>
+
+					<div class="flex flex-col divide-y divide-line-dimmed">
+						<template x-for="group in groups" :key="group.key">
+							<div class="py-2 first:pt-0 last:pb-0" x-data="{ open: !['unavailable', 'app_only'].includes(group.key) }">
+								<div class="flex gap-4 items-center py-2">
+									<button type="button" class="flex gap-2 items-center text-start grow" @click="open = !open">
+										<i class="ti ti-chevron-right transition-transform text-content-dimmed" :class="open && 'rotate-90'"></i>
+										<span class="font-medium" x-text="{{ group_labels|json_encode }}[group.key]"></span>
+										<span class="text-sm text-content-dimmed" x-text="group.tools.length"></span>
+									</button>
+
+									<template x-if="!['unavailable', 'app_only'].includes(group.key)">
+										<select class="py-1 w-auto text-sm input shrink-0" :value="groupPermission(group)" @change="setGroupPermission(group, $event.target.value)">
+											<option value="custom" disabled>{{ __('Custom') }}</option>
+											<option value="always">{{ __('Always allow') }}</option>
+											<option value="ask">{{ __('Needs approval') }}</option>
+											<option value="never">{{ __('Never allow') }}</option>
+										</select>
+									</template>
+								</div>
+
+								<template x-if="group.key == 'unavailable' && open">
+									<p class="pb-2 text-sm text-content-dimmed">
+										{{ __('The server offers these tools, but they cannot be used here.') }}
+									</p>
+								</template>
+
+								<template x-if="group.key == 'app_only' && open">
+									<p class="pb-2 text-sm text-content-dimmed">
+										{{ __('The AI never uses these tools. Only this connector\'s own interface calls them, inside a chat, without asking.') }}
+									</p>
+								</template>
+
+								<div class="flex flex-col" x-show="open">
+									<template x-for="tool in group.tools" :key="tool.key">
+										<div class="flex gap-4 items-center py-2 ps-6">
+											<div class="min-w-0 grow" x-data="{ more: false }">
+												<div class="text-sm font-medium truncate" x-text="tool.name"></div>
+
+												<template x-if="tool.is_valid && tool.description">
+													<p class="text-xs cursor-pointer text-content-dimmed" :class="more ? '' : 'line-clamp-1'" @click="more = !more" x-text="tool.description"></p>
+												</template>
+
+												<template x-if="!tool.is_valid">
+													<p class="text-xs text-content-dimmed" x-text="tool.invalid_reason"></p>
+												</template>
+											</div>
+
+											<template x-if="tool.is_valid && !tool.is_app_only">
+												<div class="flex gap-0.5 p-0.5 rounded-lg shrink-0 bg-intermediate">
+													<button type="button" class="flex justify-center items-center w-8 h-7 rounded-md" :class="tool.permission == 'always' ? 'bg-main text-success shadow-sm' : 'text-content-dimmed hover:text-content'" @click="setPermission(tool, 'always')" x-tooltip.raw="{{ __('Always allow') }}">
+														<i class="text-lg ti ti-circle-check"></i>
+													</button>
+
+													<button type="button" class="flex justify-center items-center w-8 h-7 rounded-md" :class="tool.permission == 'ask' ? 'bg-main text-content shadow-sm' : 'text-content-dimmed hover:text-content'" @click="setPermission(tool, 'ask')" x-tooltip.raw="{{ __('Needs approval') }}">
+														<i class="text-lg ti ti-hand-stop"></i>
+													</button>
+
+													<button type="button" class="flex justify-center items-center w-8 h-7 rounded-md" :class="tool.permission == 'never' ? 'bg-main text-failure shadow-sm' : 'text-content-dimmed hover:text-content'" @click="setPermission(tool, 'never')" x-tooltip.raw="{{ __('Never allow') }}">
+														<i class="text-lg ti ti-ban"></i>
+													</button>
+												</div>
+											</template>
+										</div>
+									</template>
+								</div>
+							</div>
+						</template>
+					</div>
+				</section>
+			</div>
+		</template>
+
+		<template x-if="connection && connection.state == 'ready' && tools.length == 0">
+			<section class="flex flex-col gap-2 items-center py-12 text-center box" data-density="comfortable">
+				<p class="text-content-dimmed">{{ __('This server offers no tools.') }}</p>
+
+				<button type="button" class="button button-outline button-sm" @click="refresh" :processing="isRefreshing">
+					{% include "/snippets/spinner.twig" %}
+					{{ p__('button', 'Check again') }}
+				</button>
+			</section>
+		</template>
+	</div>
+
+	{# Request header values #}
+	{% include "/snippets/connector-headers-modal.twig" %}
+
+	{# Disconnect #}
+	<modal-element name="connector-disconnect">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="disconnect">
+			<div class="flex flex-col gap-2">
+				<h2 class="text-xl">{{ p__('heading', 'Disconnect') }}</h2>
+
+				<p class="text-content-dimmed">
+					{{ __('Your sign-in, request header values and tool permissions for this connector will be deleted. Conversations keep what its tools already returned.') }}
+				</p>
+			</div>
+
+			<div class="flex gap-2 items-center">
+				<button type="button" class="grow button button-outline" @click="modal.close()">
+					{{ p__('button', 'Cancel') }}
+				</button>
+
+				<button type="submit" class="grow button button-failure" :processing="isDisconnecting">
+					{% include "/snippets/spinner.twig" %}
+					{{ p__('button', 'Disconnect') }}
+				</button>
+			</div>
+		</form>
+	</modal-element>
+
+	{% if connector.can_manage %}
+		{% include "/snippets/connector-delete-modal.twig" %}
+		{% include "/snippets/connector-form-modal.twig" %}
+	{% endif %}
+{% endblock %}

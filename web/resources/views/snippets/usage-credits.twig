@@ -1,0 +1,207 @@
+{% set xdata %}
+usageCredits({
+    currency: `{{ currency|json_encode }}`,
+    rate: '{{ option.billing.credits_per_currency|default(0) }}',
+    max: '{{ option.billing.custom_credits.maximum_amount|default(0) }}',
+    min: '{{ option.billing.custom_credits.minimum_amount|default(0) }}',
+		custom: {{ option.billing.custom_credits.enabled|default(false) ? 'true' : 'false' }}
+})
+{% endset %}
+
+<modal-element name="usage-credits" x-data="{{ xdata }}">
+	<form class="flex flex-col gap-8 modal" method="GET" action="/app/billing/checkout/custom" @submit="isProcessing = true">
+		<div class="flex justify-between items-center">
+			<div>
+				<h2 class="text-xl">{{ p__('heading', 'Need more usage?') }}</h2>
+				<p class="text-sm">{{ __('Choose an amount to start. You can always buy more later.') }}</p>
+			</div>
+
+			{% include "/snippets/modal-close.twig" %}
+		</div>
+
+		<template x-if="packs === null">
+			<div class="grid grid-cols-3 gap-1">
+				{% for i in range(1,3) %}
+					<div class="box">
+						<div class="w-2/3 h-4 loading"></div>
+						<div class="w-4/5 h-3 mt-1 loading"></div>
+					</div>
+				{% endfor %}
+			</div>
+		</template>
+
+		<template x-if="packs !== null">
+			<div class="grid gap-1 grid-cols-3" :class="packs.length === 0 ? 'hidden' : null">
+				<template x-for="pack in packs" :key="pack.id">
+					<button type="button" class="box text-start" @click="selected = pack" :class="selected === pack ? 'border-line' : ''">
+						<h3 class="text-sm">
+							<x-money :data-value="pack.price" currency="{{ currency.code }}" minor-units="{{ currency.fraction_digits }}"></x-money>
+						</h3>
+
+						<div class="text-xs text-content-dimmed">
+							{% if option.billing.usage_mode|default('unpaced') == 'unpaced' %}
+								<x-credit :data-value="pack.credit_count" :format="`{{ __(':count credits') }}`"></x-credit>
+							{% endif %}
+
+							{% if option.billing.usage_mode|default('unpaced') == 'session' %}
+								{% set val %}
+									<x-money :data-value="(pack.credit_count / rate) * (10 ** currency.fraction_digits)" :currency="currency.code" :minor-units="currency.fraction_digits" fraction="auto"></x-money>
+								{% endset %}
+
+								{{ __(':val usage', { ':val': val })|raw }}
+							{% endif %}
+						</div>
+					</button>
+				</template>
+
+				{% if option.billing.custom_credits.enabled|default(false) %}
+					<template x-if="packs.length > 0">
+						<button type="button" class="box text-start" @click="selected = 'custom'" :class="selected === 'custom' ? 'border-line' : ''">
+							<h3 class="text-sm">{{ p__('label', 'Other') }}</h3>
+							<div class="text-xs text-content-dimmed">
+								{% if option.billing.usage_mode|default('unpaced') == 'unpaced' %}
+										<x-credit :data-value="rate" :format="`{{ __(':count credits per :currency', { ':currency': '${currency.code}' }) }}`"></x-credit>
+								{% endif %}
+
+								{% if option.billing.usage_mode|default('unpaced') == 'session' %}
+									{{ __('Custom amount') }}
+								{% endif %}
+							</div>
+						</button>
+					</template>
+				{% endif %}
+			</div>
+		</template>
+
+
+
+		<div class="flex flex-col gap-4">
+			{% if not option.billing.custom_credits.enabled|default(false) %}
+				<template x-if="packs !== null && packs.length === 0">
+					<p class="text-xs text-center">
+							{{ __('No options available at the moment.') }}
+					</p>
+				</template>
+
+				<template x-if="packs !== null && packs.length === 0 && selected===null">
+					<button type="button" class="button w-full" @click="modal.close()">
+						{{ p__('button', 'Close') }}
+					</button>
+				</template>
+			{% endif %}
+
+			{% if option.billing.custom_credits.enabled|default(false) %}
+				<template x-if="selected === 'custom'">
+					<div class="flex flex-col gap-2">
+						<div class="grid gap-4 {{ option.billing.usage_mode|default('unpaced') == 'session' ? 'grid-cols-1' : 'grid-cols-2' }}">
+							<div>
+								<label for="value">
+									{{ option.billing.usage_mode|default('unpaced') == 'session' ? p__('label', 'Amount') : p__('label', 'Amount to spend') }}
+								</label>
+
+								<div class="relative mt-2">
+									<input type="hidden" name="amount" x-model="amount">
+									<input type="text" maxlength="17" id="value" x-model="value" class="pe-11 input" required autocomplete="off" x-mask:dynamic="$money($input, '.', ' ', {{ currency.fraction_digits }})"/>
+									<code class="absolute end-3 top-1/2 text-sm font-medium -translate-y-1/2 pointer-events-none text-content-dimmed">{{ currency.code }}</code>
+								</div>
+							</div>
+
+							{% if option.billing.usage_mode|default('unpaced') == 'unpaced' %}
+								<div>
+									<label for="value">
+										{{ p__('label', "You'll receive") }}
+									</label>
+
+									<div class="flex items-center justify-between mt-2 input">
+										<x-credit :data-value="amount * rate / Math.pow(10, currency.fraction_digits)"></x-credit>
+										<code class="text-sm font-medium text-content-dimmed uppercase">{{ __('credits') }}</code>
+									</div>
+								</div>
+							{% endif %}
+						</div>
+
+						{% set min = null %}
+						{% set max = null %}
+
+						{% if option.billing.custom_credits.minimum_amount|default(0) > 0 %}
+							{% set min %}
+							<x-money :data-value="{{ option.billing.custom_credits.minimum_amount }}" currency="{{ currency.code }}" minor-units="{{ currency.fraction_digits }}"></x-money>
+							{% endset %}
+						{% endif %}
+
+						{% if option.billing.custom_credits.maximum_amount|default(0) > 0 %}
+							{% set max %}
+							<x-money :data-value="{{ option.billing.custom_credits.maximum_amount }}" currency="{{ currency.code }}" minor-units="{{ currency.fraction_digits }}"></x-money>
+							{% endset %}
+						{% endif %}
+
+						{% if min and max %}
+							<template x-if="invalidValue">
+								<ul class="info text-failure">
+									<li>
+										{{ __('Enter an amount between :min and :max', { ':min': min, ':max': max })|raw }}
+									</li>
+								</ul>
+							</template>
+						{% elseif min %}
+							<template x-if="invalidValue">
+								<ul class="info text-failure">
+									<li>
+										{{ __('Enter an amount greater than :min', { ':min': min })|raw }}
+									</li>
+								</ul>
+							</template>
+						{% elseif max %}
+							<template x-if="invalidValue">
+								<ul class="info text-failure">
+									<li>
+										{{ __('Enter an amount less than :max', { ':max': max })|raw }}
+									</li>
+								</ul>
+							</template>
+						{% endif %}
+					</div>
+				</template>
+
+				<template x-if="selected == 'custom'">
+					<button type="submit" class="button w-full" :processing="isProcessing" :disabled="invalidValue || amount <= 0 || isProcessing">
+						{% include "/snippets/spinner.twig" %}
+
+						{{ p__('button', 'Continue') }}
+					</button>
+				</template>
+			{% endif %}
+
+			<template x-if="selected && selected !== 'custom'">
+				<a :href="`app/billing/checkout/${selected.id}`" class="button w-full">
+					{{ p__('button', 'Continue') }}
+				</a>
+			</template>
+
+			<template x-if="selected===null && (packs === null || packs.length > 0)">
+				<button type="button" class="button w-full" disabled>
+					{{ p__('button', 'Continue') }}
+				</button>
+			</template>
+
+			<div class="flex flex-col gap-2">
+					<p class="text-xs text-center">
+						<i class="ti ti-info-square-rounded"></i>
+						{{ __('Usage credits are permanent, non-renewing extras for your subscription, used only after your usage limit run out.') }}
+					</p>
+
+					{% if option.billing.usage_mode|default('unpaced') == 'unpaced' %}
+						<div class="text-xs flex justify-center">
+							<a href="app/models" class="font-bold group text-content flex items-center gap-1" target="_blank">
+								<span class="group-hover:underline">
+									{{ __('View model pricing') }}
+								</span>
+
+								<i class="ti ti-external-link"></i>
+							</a>
+						</div>
+					{% endif %}
+			</div>
+		</div>
+	</form>
+</modal-element>

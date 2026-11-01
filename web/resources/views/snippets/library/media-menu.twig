@@ -1,0 +1,114 @@
+<div @resource-access-updated.window="updateMediaAccess($event)">
+{# One V5 popover for the five media libraries, backed by itemActions(). #}
+<template x-if="menu">
+    <div class="min-w-56 menu" data-open data-testid="library-media-menu"
+        :style="menuStyle()" @click.outside="closeMenu()"
+        @scroll.window.capture="if (!$el.contains($event.target)) closeMenu()" @resize.window="closeMenu()"
+        @keydown.escape.prevent.stop="closeMenu(true)"
+        @keydown.arrow-down.prevent="moveMediaMenuFocus($event)" @keydown.arrow-up.prevent="moveMediaMenuFocus($event)"
+        @keydown.home.prevent="moveMediaMenuFocus($event)" @keydown.end.prevent="moveMediaMenuFocus($event)"
+        x-init="$nextTick(() => $el.querySelector('a, button')?.focus())">
+        <ul class="flex flex-col">
+            <li>
+                <a :href="itemUrl(menu)" class="menu-item" @click="closeMenu()">
+                    <i aria-hidden="true" class="ti ti-external-link"></i>{{ p__('button', 'Open in studio') }}
+                </a>
+            </li>
+            <template x-if="mediaCan(menu, 'edit')">
+                <li><button type="button" class="menu-item" @click="startMediaRename(menu)">
+                    <i aria-hidden="true" class="ti ti-pencil"></i>{{ p__('button', 'Rename') }}
+                </button></li>
+            </template>
+            <template x-if="mediaReady(menu) && mediaCan(menu, 'download') && mediaFiles(menu).length <= 1">
+                <li><a :href="menu.output_file.url" :download="mediaFilename(menu)" target="_blank" rel="noopener" class="menu-item" @click="closeMenu()">
+                    <i aria-hidden="true" class="ti ti-download"></i>{{ p__('button', 'Download') }}
+                </a></li>
+            </template>
+            <template x-if="mediaReady(menu) && mediaCan(menu, 'download') && mediaFiles(menu).length > 1">
+                <li><details>
+                    <summary class="menu-item cursor-pointer"><i aria-hidden="true" class="ti ti-download"></i>{{ p__('button', 'Download an image from the batch') }}</summary>
+                    <ul class="ps-4">
+                        <template x-for="(file, index) in mediaFiles(menu)" :key="file.id || file.url">
+                            <li><a :href="file.url" :download="mediaFilename(menu, file, index)" target="_blank" rel="noopener" class="menu-item" @click="closeMenu()">
+                                <i aria-hidden="true" class="ti ti-photo"></i><span x-text="'{{ __('Image :number')|e('js') }}'.replace(':number', index + 1)"></span>
+                            </a></li>
+                        </template>
+                    </ul>
+                </details></li>
+            </template>
+            <template x-if="menu.object === 'image' && mediaReady(menu) && mediaCan(menu, 'download')">
+                <li><button type="button" class="menu-item" :disabled="Boolean(copyingMediaId)" @click="copyMediaImage(menu)">
+                    <i aria-hidden="true" class="ti ti-copy"></i>{{ p__('button', 'Copy image') }}
+                </button></li>
+            </template>
+            <template x-if="menu.cover_image?.url && mediaCan(menu, 'download')">
+                <li><a :href="menu.cover_image.url" :download="mediaFilename(menu, menu.cover_image)" target="_blank" rel="noopener" class="menu-item" @click="closeMenu()">
+                    <i aria-hidden="true" class="ti ti-photo-down"></i>{{ p__('button', 'Download cover image') }}
+                </a></li>
+            </template>
+            {% if option.features.video.is_enabled|default(false) %}
+                <template x-if="menu.object === 'image' && mediaReady(menu) && mediaCan(menu, 'use')">
+                    <li><a :href="`app/video?image=${menu.id}`" class="menu-item" @click="closeMenu()">
+                        <i aria-hidden="true" class="ti ti-video-plus"></i>{{ p__('button', 'Animate into video') }}
+                    </a></li>
+                </template>
+                {# t27: a film rendered from a montage goes back to it. #}
+                <template x-if="menu.meta?.montage?.timeline_id && mediaCan(menu, 'use')">
+                    <li><a :href="`app/missions/${menu.meta.montage.mission_id}/timelines/${menu.meta.montage.timeline_id}`" class="menu-item" @click="closeMenu()">
+                        <i aria-hidden="true" class="ti ti-scissors"></i>{{ p__('button', 'Resume the montage') }}
+                    </a></li>
+                </template>
+                {# t27: the creation opens in the montage editor, a new edit made from it. #}
+                <template x-if="['image', 'video'].includes(menu.object) && mediaReady(menu) && mediaCan(menu, 'use')">
+                    <li><button type="button" class="menu-item" @click="const id = menu.id; closeMenu(); montageFrom([id])">
+                        <i aria-hidden="true" class="ti ti-movie"></i>{{ p__('button', 'Edit into a video') }}
+                    </button></li>
+                </template>
+                {% include "snippets/montage-uses.twig" with {item: 'menu'} %}
+            {% endif %}
+            <li><button type="button" class="menu-item" @click="const item = menu; closeMenu(); openWorkFolderLinkModal(item)">
+                <i aria-hidden="true" class="ti ti-folder-plus"></i>{{ p__('button', 'Link to a folder') }}
+            </button></li>
+            <template x-if="mediaCan(menu, 'share')">
+                <li><button type="button" class="menu-item" @click="shareMedia(menu)">
+                    <i aria-hidden="true" class="ti ti-share-2"></i>{{ p__('button', 'Share') }}
+                </button></li>
+            </template>
+            <template x-if="canToggleRead(menu) && mediaCan(menu, 'edit')">
+                <li><button type="button" class="menu-item" @click="$itemState.unread(menu.state) ? markReadFromMenu(menu) : markUnread(menu)">
+                    <i aria-hidden="true" class="ti" :class="$itemState.unread(menu.state) ? 'ti-circle-check' : 'ti-circle-dot'"></i>
+                    <span x-text="$itemState.unread(menu.state) ? {{ p__('button', 'Mark as read')|json_encode }} : {{ p__('button', 'Mark as unread')|json_encode }}"></span>
+                </button></li>
+            </template>
+            <li><button type="button" class="menu-item" @click="openInNewTab(menu)">
+                <i aria-hidden="true" class="ti ti-arrow-up-right"></i>{{ p__('button', 'Open in new tab') }}
+            </button></li>
+            <template x-if="mediaCan(menu, 'trash')">
+                <li><button type="button" class="menu-item text-failure" @click="confirmMediaRemove(menu)">
+                    <i aria-hidden="true" class="ti ti-trash"></i>{{ p__('button', 'Delete') }}
+                </button></li>
+            </template>
+        </ul>
+    </div>
+</template>
+
+<modal-element name="library-media-rename">
+    <template x-if="renameResource">
+        <form class="flex flex-col gap-8 modal" @submit.prevent="saveMediaRename()">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl">{{ p__('heading', 'Rename') }}</h2>
+                {% include '/snippets/modal-close.twig' %}
+            </div>
+            <div>
+                <label for="library-media-title">{{ p__('label', 'Title') }}</label>
+                <input id="library-media-title" type="text" class="mt-2 input" x-model="renameValue" required maxlength="255"
+                    x-init="$nextTick(() => { $el.focus(); $el.select() })" :disabled="isRenamingMedia">
+            </div>
+            <button type="submit" class="button" :disabled="isRenamingMedia || !renameValue.trim()" :processing="isRenamingMedia">
+                {% include '/snippets/spinner.twig' %}{{ p__('button', 'Save') }}
+            </button>
+        </form>
+    </template>
+</modal-element>
+
+</div>

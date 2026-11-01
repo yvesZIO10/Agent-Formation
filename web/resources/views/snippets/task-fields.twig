@@ -1,0 +1,86 @@
+{#
+	The rows of a task's window (31/10): a label on the left, its value on the
+	right, in a box of `divide-y` rows. Used wherever a task is written.
+
+	The window's component holds `taskMenu`, the menu open.
+#}
+{% macro choice(key, icon, label, model, choices, up = false) %}
+	<div class="flex relative gap-4 justify-between items-center px-4 min-h-12">
+		<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-{{ icon }}"></i>{{ label }}</span>
+		<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed" @click.stop="taskMenu = taskMenu === '{{ key }}' ? null : '{{ key }}'">
+			<span x-text="{ {% for choice in choices %}{{ choice.value }}: `{{ choice.label|e('js') }}`, {% endfor %} }[{{ model }}]"></span>
+			<i class="text-xs ti ti-chevron-down"></i>
+		</button>
+		<div class="w-56 menu{{ up ? ' menu-tr' : '' }}" :data-open="taskMenu === '{{ key }}'">
+			<ul>
+				{% for choice in choices %}
+					<li>
+						<button type="button" class="menu-item" @click="{{ model }} = '{{ choice.value }}'">
+							{{ choice.label }}
+							<i class="ti ti-check ms-auto text-success" x-show="{{ model }} === '{{ choice.value }}'"></i>
+						</button>
+					</li>
+				{% endfor %}
+			</ul>
+		</div>
+	</div>
+{% endmacro %}
+
+{#
+	people   expression of the list of people
+	name     expression of the name chosen, empty when nobody is
+	nobody   the label of « nobody yet », when a task may stay without anyone
+	disabled expression that closes the row
+#}
+{% macro person(icon, label, model, people, name, nobody = null, disabled = 'false') %}
+	<div class="flex relative gap-4 justify-between items-center px-4 min-h-12">
+		<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-{{ icon }}"></i>{{ label }}</span>
+		<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="{{ name }} ? '' : 'text-content-dimmed'" :disabled="{{ disabled }}" @click.stop="taskMenu = taskMenu === 'person' ? null : 'person'">
+			<template x-if="{{ name }}">
+				<x-avatar class="avatar-xs" :title="{{ name }}"></x-avatar>
+			</template>
+			<span class="truncate" x-text="{{ name }} || `{{ (nobody ?? '')|e('js') }}`"></span>
+			<i class="text-xs ti ti-chevron-down"></i>
+		</button>
+		<div class="overflow-y-auto w-72 menu max-h-64" :data-open="taskMenu === 'person'">
+			<ul>
+				{% if nobody %}
+					<li>
+						<button type="button" class="menu-item" @click="{{ model }} = ''">
+							{{ nobody }}
+							<i class="ti ti-check ms-auto text-success" x-show="!{{ model }}"></i>
+						</button>
+					</li>
+				{% endif %}
+				<template x-for="person in {{ people }}" :key="person.id">
+					<li>
+						<button type="button" class="menu-item" @click="{{ model }} = person.id">
+							<x-avatar class="avatar-xs" :title="person.name || person.email"></x-avatar>
+							<span class="truncate" x-text="person.name || person.email"></span>
+							<i class="ti ti-check ms-auto text-success" x-show="{{ model }} === person.id"></i>
+						</button>
+					</li>
+				</template>
+			</ul>
+		</div>
+	</div>
+{% endmacro %}
+
+{% macro date(id, icon, label, model, placeholder, with_time = false) %}
+	<div class="flex relative gap-4 justify-between items-center px-4 min-h-12">
+		<label class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed" for="{{ id }}"><i class="text-lg ti ti-{{ icon }}"></i>{{ label }}</label>
+		<div class="w-60 max-w-full [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input]:text-end [&_.input:hover]:bg-line-dimmed">
+			<x-datepicker id="{{ id }}" placeholder="{{ placeholder }}"{% if with_time %} with-time time-label="{{ __('Time') }}" confirm-label="{{ __('Confirm') }}"{% endif %} :data-value="{{ model }} || null" @change="{{ model }} = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
+		</div>
+	</div>
+{% endmacro %}
+
+{# The priorities, in the words of the Folders. #}
+{% macro priority(model, up = false) %}
+	{{ _self.choice('priority', 'flag', p__('label', 'Priority'), model, [
+		{value: 'urgent', label: p__('input-value', 'Urgent')},
+		{value: 'high', label: p__('input-value', 'Major')},
+		{value: 'normal', label: p__('input-value', 'Normal')},
+		{value: 'low', label: p__('input-value', 'Minor')},
+	], up) }}
+{% endmacro %}

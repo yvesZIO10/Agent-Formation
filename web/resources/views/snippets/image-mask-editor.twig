@@ -1,0 +1,67 @@
+{#
+	The Image studio's brush (the mask editor), on the image being edited: brush, eraser, size,
+	undo and redo. Shared by the Image studio and a document (e10); the imagine() component around it.
+#}
+	{# The brush: a view of the content column, like an open generation. The
+	   composer below stays the prompt. Kept mounted (x-show) so the painted
+	   mask survives closing and reopening it. #}
+	<div x-cloak x-show="targetEditOpen && editSource()" data-mask-editor class="flex flex-col gap-4 grow" @keydown.escape.window="closeTargetEdit()">
+		<div class="flex gap-4 items-center">
+			<div class="min-w-0">
+				<h2 class="text-xl">{{ p__('heading', "Edit image") }}</h2>
+				<p class="text-sm text-content-dimmed" x-text="targetEditHasSelection ? '{{ __('Only the painted area will be edited.')|e('js') }}' : '{{ __("No selection. The instruction will apply to the whole image.")|e('js') }}'"></p>
+			</div>
+
+			<div class="flex gap-1 items-center ms-auto">
+				<button type="button" class="flex justify-center items-center rounded-xl border size-8 hover:bg-line-dimmed hover:text-content hover:border-line disabled:opacity-50" :class="targetEditTool === 'brush' ? 'bg-line-dimmed text-content border-line' : 'text-content-dimmed border-transparent'" @click="setTargetEditTool('brush')" :disabled="!supportsTargetedEdit()" x-tooltip.raw="{{ p__('button', 'Brush') }}">
+					<i class="text-xl ti ti-brush"></i>
+				</button>
+
+				<button type="button" class="flex justify-center items-center rounded-xl border size-8 hover:bg-line-dimmed hover:text-content hover:border-line disabled:opacity-50" :class="targetEditTool === 'eraser' ? 'bg-line-dimmed text-content border-line' : 'text-content-dimmed border-transparent'" @click="setTargetEditTool('eraser')" :disabled="!supportsTargetedEdit()" x-tooltip.raw="{{ p__('button', 'Eraser') }}">
+					<i class="text-xl ti ti-eraser"></i>
+				</button>
+
+				<template x-if="supportsTargetedEdit()">
+					<div class="flex items-center">
+						<button type="button" class="flex justify-center items-center rounded-xl size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content" @click="targetEditBrushSize = Math.max(12, Number(targetEditBrushSize || 56) - 8)" x-tooltip.raw="{{ __('Smaller brush') }}">
+							<i class="text-xl ti ti-minus"></i>
+						</button>
+
+						<span class="w-12 text-sm text-center tabular-nums text-content-dimmed" x-text="`${targetEditBrushSize}px`"></span>
+
+						<button type="button" class="flex justify-center items-center rounded-xl size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content" @click="targetEditBrushSize = Math.min(160, Number(targetEditBrushSize || 56) + 8)" x-tooltip.raw="{{ __('Larger brush') }}">
+							<i class="text-xl ti ti-plus"></i>
+						</button>
+					</div>
+				</template>
+
+				<button type="button" class="flex justify-center items-center rounded-xl size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content disabled:opacity-50" @click="undoTargetEditMask()" :disabled="targetEditHistoryIndex <= 0" x-tooltip.raw="{{ p__('button', 'Cancel') }}">
+					<i class="text-xl ti ti-arrow-back-up"></i>
+				</button>
+
+				<button type="button" class="flex justify-center items-center rounded-xl size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content disabled:opacity-50" @click="redoTargetEditMask()" :disabled="targetEditHistoryIndex >= targetEditHistory.length - 1" x-tooltip.raw="{{ p__('button', 'Redo change') }}">
+					<i class="text-xl ti ti-arrow-forward-up"></i>
+				</button>
+
+				<button type="button" class="flex justify-center items-center rounded-xl size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content disabled:opacity-50" @click="clearTargetEditMask()" :disabled="!targetEditHasSelection" x-tooltip.raw="{{ p__('button', 'Clear selection') }}">
+					<i class="text-xl ti ti-trash"></i>
+				</button>
+
+				{% include "/snippets/modal-close.twig" with {click: 'closeTargetEdit()'} %}
+			</div>
+		</div>
+
+		<div class="overflow-hidden mx-auto w-full rounded-3xl border-2 border-line-dimmed" :style="sourceImageAspectStyle()">
+			<div class="relative w-full h-full bg-line-dimmed">
+				<img x-ref="targetEditSourceImage" :src="editSource()?.url || ''" alt="" class="object-cover absolute inset-0 w-full h-full pointer-events-none select-none" @load="syncTargetEditCanvas()">
+
+				<canvas x-ref="targetEditMaskCanvas" class="absolute inset-0 w-full h-full touch-none" :class="supportsTargetedEdit() ? 'cursor-crosshair' : 'pointer-events-none'" @pointerdown.prevent="beginTargetEditStroke($event)" @pointermove.prevent="moveTargetEditStroke($event)" @pointerup.prevent="endTargetEditStroke()" @pointercancel.prevent="endTargetEditStroke()" @pointerleave.prevent="endTargetEditStroke()"></canvas>
+
+				<template x-if="!supportsTargetedEdit()">
+					<p class="absolute inset-x-4 bottom-4 p-3 text-sm rounded-2xl bg-main/90 text-content-dimmed">
+						{{ __('The selected model can edit the whole image but doesn’t support painted masks. Choose GPT Image 2 for targeted edits.') }}
+					</p>
+				</template>
+			</div>
+		</div>
+	</div>

@@ -1,0 +1,178 @@
+{% extends "/layouts/main.twig" %}
+
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/settings/api-keys' %}
+
+{% block title p__('title', 'API Keys')|title %}
+{% set xdata %}
+account({{ user|json_encode|raw }})
+{% endset %}
+
+{% set apiEnabled = false %}
+{% if user.role == 'admin' and option.features.admin_api.is_enabled is defined and option.features.admin_api.is_enabled %}
+	{% set apiEnabled = true %}
+{% elseif option.features.api.is_enabled is defined and option.features.api.is_enabled %}
+	{% set apiEnabled = true %}
+{% endif %}
+
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="app/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>{{ p__('heading', 'API Keys') }}</h1>
+	</div>
+
+	<div class="flex flex-col gap-2">
+		{% if apiEnabled %}
+			<section class="flex flex-col gap-6 box" data-density="comfortable">
+				<h2>{{ p__('heading', 'API credentials') }}</h2>
+
+				<div class="flex flex-col divide-y divide-line-dimmed">
+					<div class="flex flex-col gap-4 justify-between py-4 first:pt-0 md:items-center md:flex-row">
+						<div class="flex gap-4 items-center min-w-0">
+							<span class="flex justify-center items-center w-10 h-10 rounded-lg shrink-0 bg-intermediate text-intermediate-content">
+								<i class="text-2xl ti ti-key"></i>
+							</span>
+
+							<template x-if="user.api_key">
+								<div class="min-w-0">
+									<div class="font-medium">{{ __('Secret key') }}</div>
+
+									<x-copy class="mt-1 badge" :data-copy="user.api_key">
+										<span x-text="user.api_key"></span>
+									</x-copy>
+								</div>
+							</template>
+
+							<template x-if="!user.api_key">
+								<div class="text-sm text-content-dimmed">
+									{{ __('Click to Generate button to create an API key') }}
+								</div>
+							</template>
+						</div>
+
+						<div class="flex gap-2 items-center md:ms-auto shrink-0">
+							<template x-if="user.api_key">
+								<button type="button" class="button button-outline button-sm text-failure" @click="modal.open('api-revoke-modal')" :processing="revokingApiKey">
+									{% include "/snippets/spinner.twig" %}
+									{{ p__('button', 'Revoke') }}
+								</button>
+							</template>
+
+							<button type="button" class="button button-outline button-sm" @click="user.api_key ? modal.open('api-confirmation-modal') : generateApiKey()" :processing="generatingApiKey">
+								{% include "/snippets/spinner.twig" %}
+
+								<span x-text="user.api_key ? `{{ p__('button', 'Regenerate') }}` : `{{ p__('button', 'Generate') }}`"></span>
+							</button>
+						</div>
+					</div>
+
+					<div class="flex gap-4 justify-between items-center py-4 last:pb-0">
+						<div class="label">{{ p__('label', 'Documentation') }}</div>
+
+						<a href="/app/api-docs" target="_blank" class="text-sm shrink-0 text-content-dimmed hover:text-content">
+							{{ p__('button', 'View documentation') }}
+							<i class="text-xs ti ti-external-link"></i>
+						</a>
+					</div>
+				</div>
+			</section>
+
+			<modal-element name="api-confirmation-modal">
+				<form class="flex flex-col gap-8 modal" @submit.prevent>
+					<div class="flex justify-between items-center">
+						<h2 class="text-xl">{{ p__('heading', 'New API key') }}</h2>
+
+						{% include "/snippets/modal-close.twig" %}
+					</div>
+
+					<p class="mt-2 text-sm">
+						{{ __('Do you really want to generate a new API key? Current key will be replaced and will no longer be usable.') }}
+					</p>
+
+					<div class="flex items-center">
+						<button class="w-full button" type="button" @click="generateApiKey" :processing="generatingApiKey">
+							{% include "/snippets/spinner.twig" %}
+							{{ p__('button', 'Generate new key') }}
+						</button>
+					</div>
+				</form>
+			</modal-element>
+
+			<modal-element name="api-revoke-modal">
+				<form class="flex flex-col gap-8 modal" @submit.prevent>
+					<div class="flex justify-between items-center">
+						<h2 class="text-xl">{{ p__('heading', 'Revoke API key') }}</h2>
+
+						{% include "/snippets/modal-close.twig" %}
+					</div>
+
+					<p class="mt-2 text-sm">
+						{{ __('Do you really want to revoke your API key? Any application using it will stop working immediately. This cannot be undone.') }}
+					</p>
+
+					<div class="flex gap-2 items-center">
+						<button class="grow button button-outline" type="button" @click="modal.close()">
+							{{ p__('button', 'Cancel') }}
+						</button>
+
+						<button class="grow button button-failure" type="button" @click="revokeApiKey" :processing="revokingApiKey">
+							{% include "/snippets/spinner.twig" %}
+							{{ p__('button', 'Revoke key') }}
+						</button>
+					</div>
+				</form>
+			</modal-element>
+
+			<modal-element name="api-modal">
+				<form class="flex flex-col gap-8 modal" @submit.prevent>
+					<div class="flex justify-between items-center">
+						<h2 class="text-xl">{{ p__('heading', 'New API key') }}</h2>
+
+						{% include "/snippets/modal-close.twig" %}
+					</div>
+
+					<div>
+						<label>{{ p__('label', 'Api Key') }}</label>
+
+						<div class="relative mt-2" x-data="{isVisible: false}">
+							<input type="text" class="pe-10 input" readonly x-model="user.api_key">
+
+							<button type="button" class="absolute end-3 top-1/2 text-2xl -translate-y-1/2 text-content-dimmed">
+								<x-copy data-msg="{{ __('Copied to clipboard') }}" :data-copy="user.api_key">
+									<i class="ti ti-copy"></i>
+								</x-copy>
+							</button>
+						</div>
+					</div>
+
+					<div>
+						<div class="flex gap-1 items-center text-sm font-bold">
+							<i class="text-lg ti ti-info-square-rounded"></i>
+							{{ __('Important') }}
+						</div>
+
+						<p class="mt-2 text-sm">
+							{{ __('Keep this secret key in a safe and accessible place. For security purposes, it will not be viewable again through your account. If you lose it, you will have to generate a new one.') }}
+						</p>
+					</div>
+
+					<div class="flex items-center">
+						<button class="w-full button" type="button" @click="modal.close()">
+							{{ p__('button', 'I copied the key, close') }}
+						</button>
+					</div>
+				</form>
+			</modal-element>
+		{% else %}
+			<section class="box" data-density="comfortable">
+				<p class="text-content-dimmed">
+					{{ __('The API is not enabled on this site.') }}
+				</p>
+			</section>
+		{% endif %}
+	</div>
+{% endblock %}

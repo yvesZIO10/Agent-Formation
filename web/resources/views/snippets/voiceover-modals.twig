@@ -1,0 +1,58 @@
+{#
+	The voice library and a voice's languages, for snippets/voiceover-composer.twig.
+#}
+	<modal-element name="voice-list-modal">
+		<div class="flex flex-col gap-8 modal">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl">{{ p__('heading', 'Voice library') }}</h2>
+
+				{% include "/snippets/modal-close.twig" %}
+			</div>
+
+			<div>
+				<input type="text" class="mt-2 input" id="new-voice-search" placeholder="{{ __('Search voices') }}" x-model="query" @keyup.debounce="getVoices(null,true)">
+			</div>
+
+			<div class="flex flex-col gap-1 pe-1 overflow-y-scroll max-h-[424px]" @scroll.throttle="getVoices(voices.length > 0 ? voices[voices.length-1].id : null)">
+				<template x-for="v in voices" :key="v.id">
+					<div>
+						{% include "/snippets/voice-row.twig" with {
+							'voice': 'v',
+							'select': 'selectVoice(v); showList=false;',
+							'selectable': "$store.workspace.subscription?.plan.config.models === null || $store.workspace.subscription?.plan.config.models[v.model]",
+							'more': "currentResource = v; modal.open('voice-modal')",
+						} %}
+					</div>
+				</template>
+			</div>
+		</div>
+	</modal-element>
+
+	<modal-element name="voice-modal">
+		<template x-if="currentResource">
+			<div class="flex flex-col gap-8 modal">
+				<div class="flex justify-between items-center">
+					<h2 class="text-xl" x-text="currentResource.name"></h2>
+
+					{% include "/snippets/modal-close.twig" with { click: "showList ?  modal.open('voice-list-modal') : modal.close()" } %}
+				</div>
+
+				<div>
+					<div class="flex gap-1 items-center text-sm font-bold">
+						<i class="text-lg ti ti-language"></i>
+						{{ __('Supported languages') }}
+					</div>
+
+					<ul class="flex overflow-y-auto flex-wrap gap-1 items-center mt-4 max-h-80">
+						<template x-for="locale in currentResource.supported_languages">
+							<li class="flex gap-1 items-center px-2 py-1 rounded-md border border-line-dimmed">
+								<x-avatar class="avatar-xs" :title="locale.country_code" :src="`https://flagcdn.com/${locale.country_code.toLowerCase()}.svg`"></x-avatar>
+
+								<span x-text="locale.name || locale.code" class="text-sm"></span>
+							</li>
+						</template>
+					</ul>
+				</div>
+			</div>
+		</template>
+	</modal-element>

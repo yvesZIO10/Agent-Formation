@@ -1,0 +1,4 @@
+{# Heure d'envoi (Veille, Coach, Routines) : le sélecteur d'heure de l'app,
+   <x-timepicker>, bâti comme le calendrier V5 (même champ, même .menu).
+   `ref` reste accepté par les appelants, il ne sert plus. #}
+<x-timepicker class="block"{% if id is defined %} id="{{ id }}"{% endif %} :data-value="{{ model }}" @change="{{ model }} = $el.getValue()" :disabled="{{ disabled|default('false') }}"></x-timepicker>

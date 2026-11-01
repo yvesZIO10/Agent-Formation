@@ -1,0 +1,28 @@
+version: "3"
+
+rpc:
+  listen: tcp://127.0.0.1:6002
+
+server:
+  command: "php bin/veille-temporal-worker.php"
+  relay: pipes
+
+temporal:
+  address: ${TEMPORAL_ADDRESS}
+  namespace: ${TEMPORAL_NAMESPACE}
+  cache_size: ${TEMPORAL_CACHE_SIZE:-10000}
+  activities:
+    num_workers: ${TEMPORAL_ACTIVITY_WORKERS:-4}
+  tls:
+    key: ${TEMPORAL_TLS_KEY_PATH}
+    cert: ${TEMPORAL_TLS_CERT_PATH}
+    root_ca: ${TEMPORAL_TLS_CA_PATH:-}
+    client_auth_type: require_and_verify_client_cert
+    server_name: ${TEMPORAL_TLS_SERVER_NAME}
+
+status:
+  address: ${TEMPORAL_STATUS_ADDRESS:-127.0.0.1:2114}
+
+logs:
+  mode: production
+  level: ${TEMPORAL_LOG_LEVEL:-info}

@@ -1,0 +1,35 @@
+{#
+  The row of template tiles above the composer, ending in a "View all" card.
+
+  Figma: six equal columns across the 832px content width with a 4px gutter --
+  five templates and the stack -- sitting 16px above the composer.
+
+  Shown only on the tool's own page with nothing else going on: no tab open,
+  no generation selected, and only once there are enough templates for a row
+  to look deliberate rather than sparse (SHELF_MIN in templates.js).
+
+  Desktop only. Below `lg` -- the same line the sidebar and the mobile menu
+  turn on -- there is no room for a row of tiles above the composer without
+  pushing the prompt itself off the first screen, so the shelf stands down and
+  the Templates tab is the way in.
+
+  Reads `shelf` (the first few templates, rendered server-side).
+
+  Takes `gutter` (default px-6): the horizontal inset, empty inside the
+  Avatawork studio column, which already has its own.
+#}
+{% set gutter = gutter ?? 'px-6' %}
+<template x-if="showShelf()">
+	<div class="hidden gap-1 {{ gutter }} pb-4 lg:grid lg:grid-cols-6">
+		<template x-for="template in shelf" :key="template.id">
+			{% include "/snippets/cards/template.twig" %}
+		</template>
+
+		{% include "/snippets/cards/stack.twig" with {
+			label: __('View all templates'),
+			action: "selectTab('templates')",
+			icon: 'arrow-right',
+			aspect: 'aspect-[135/182]',
+		} %}
+	</div>
+</template>

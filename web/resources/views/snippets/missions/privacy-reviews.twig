@@ -1,0 +1,49 @@
+{# Les livrables restreints que le propriétaire de l'espace doit examiner.
+
+   C'était sur l'écran de suivi, entre les demandes et les automatismes, alors
+   que rien n'y est un réglage d'utilisateur : personne d'autre que le
+   propriétaire ne peut ouvrir ce bloc, et lui ne le cherchait pas là.
+   Section de réglages V5 ; chaque livrable en carte `.box`. #}
+<section class="flex flex-col gap-6 box" data-density="comfortable" aria-label="{{ __('Privacy business review') }}" x-data="missionPrivacyReviews()" x-init="load()" x-show="documents.length" x-cloak>
+	<div>
+		<h2>{{ __('Review restricted deliverables') }}</h2>
+		<p class="mt-1 text-sm text-content-dimmed">{{ __('Your review applies to the version shown. The platform then validates the decision; sharing remains a separate action.') }}</p>
+	</div>
+
+	<template x-for="document in documents" :key="document.document_id">
+		<div class="box flex flex-col gap-4">
+			<h3 x-text="document.title"></h3>
+
+			<div x-data="{ expanded: false }">
+				<button type="button" class="flex gap-1 items-center py-1 text-sm text-content-dimmed hover:text-content" @click="expanded = !expanded" :aria-expanded="expanded">
+					<span>{{ __('View this version’s text') }}</span>
+					<i class="inline-flex transition-transform duration-200 ti ti-chevron-right" :class="expanded && 'rotate-90'"></i>
+				</button>
+				<p class="mt-2 text-sm whitespace-pre-wrap" x-show="expanded" x-cloak x-text="document.text"></p>
+			</div>
+
+			<a x-show="document.review_file_url" :href="document.review_file_url" class="self-start button button-sm button-outline">{{ __('Download the file to review') }}</a>
+
+			<form class="flex flex-col gap-4" @submit.prevent="submitOpinion(document)">
+				<div>
+					<label :for="`privacy-choice-${document.document_id}`">{{ __('Suggestion') }}</label>
+					<select :id="`privacy-choice-${document.document_id}`" class="mt-2 input" x-model="choice"><option value="keep">{{ __('Keep after review') }}</option><option value="replace">{{ __('Replace with a corrected version') }}</option><option value="delete">{{ __('Delete') }}</option></select>
+				</div>
+
+				<div x-show="choice === 'replace'">
+					<label :for="`privacy-replacement-${document.document_id}`">{{ __('Corrected version to review') }}</label>
+					<select :id="`privacy-replacement-${document.document_id}`" class="mt-2 input" x-model="replacement"><option value="">{{ __('Choose an accessible document') }}</option><template x-for="replacement in replacements" :key="replacement.document_id"><option :value="replacement.document_id" x-text="replacement.title"></option></template></select>
+					<p x-show="replacement" class="mt-2 text-sm whitespace-pre-wrap" x-text="replacements.find(d => d.document_id === replacement)?.text"></p>
+					<a x-show="replacements.find(d => d.document_id === replacement)?.library_file_url" :href="replacements.find(d => d.document_id === replacement)?.library_file_url" class="mt-2 button button-sm button-outline">{{ __('Download the corrected version') }}</a>
+				</div>
+
+				<div>
+					<label :for="`privacy-reason-${document.document_id}`">{{ __('Reason') }}</label>
+					<textarea :id="`privacy-reason-${document.document_id}`" rows="3" class="mt-2 input" x-model="reason" maxlength="2000" required></textarea>
+				</div>
+
+				<button type="submit" class="self-start button button-sm" :disabled="busy" :processing="busy">{% include "/snippets/spinner.twig" %}{{ __('Submit review to the platform') }}</button>
+			</form>
+		</div>
+	</template>
+</section>

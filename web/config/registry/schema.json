@@ -1,0 +1,368 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "directory": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "icon": {
+                        "type": "string",
+                        "format": "uri-reference"
+                    },
+                    "rates": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string"
+                                },
+                                "unit": {
+                                    "type": "string"
+                                },
+                                "type": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "examples": [
+                                        "input",
+                                        "output",
+                                        "image",
+                                        "all"
+                                    ]
+                                },
+                                "default": {
+                                    "type": "number",
+                                    "description": "Credits per unit while the admin has set none (shown pre-filled on the Credits page)."
+                                },
+                                "label": {
+                                    "type": "string",
+                                    "description": "Short name of the tier on the Credits page, in place of its type."
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "unit"
+                            ],
+                            "additionalProperties": false
+                        },
+                        "minItems": 1
+                    },
+                    "models": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "provider": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "icon": {
+                                            "type": "string",
+                                            "format": "uri-reference"
+                                        }
+                                    },
+                                    "required": [
+                                        "name"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                "type": {
+                                    "type": "string",
+                                    "enum": [
+                                        "llm",
+                                        "image",
+                                        "transcription",
+                                        "embedding",
+                                        "rerank",
+                                        "tts",
+                                        "video",
+                                        "voice-isolation",
+                                        "composition",
+                                        "capability"
+                                    ]
+                                },
+                                "key": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "description": {
+                                    "type": "string",
+                                    "maxLength": 255
+                                },
+                                "icon": {
+                                    "type": "string",
+                                    "format": "uri-reference"
+                                },
+                                "custom": {
+                                    "type": "boolean"
+                                },
+                                "enabled": {
+                                    "type": "boolean"
+                                },
+                                "modalities": {
+                                    "type": "object",
+                                    "properties": {
+                                        "input": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "text",
+                                                    "image",
+                                                    "audio",
+                                                    "video"
+                                                ]
+                                            },
+                                            "uniqueItems": true
+                                        },
+                                        "output": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "text",
+                                                    "image",
+                                                    "audio",
+                                                    "video"
+                                                ]
+                                            },
+                                            "uniqueItems": true
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "capabilities": {
+                                    "type": "object",
+                                    "properties": {
+                                        "function_calling": {
+                                            "type": "boolean"
+                                        },
+                                        "streaming": {
+                                            "type": "boolean"
+                                        },
+                                        "reasoning": {
+                                            "$ref": "#/$defs/reasoningProfile"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "specs": {
+                                    "type": "object",
+                                    "properties": {
+                                        "reasoning_level": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 5
+                                        },
+                                        "performance": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 5
+                                        },
+                                        "intelligence": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 5
+                                        },
+                                        "speed": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 5
+                                        },
+                                        "context_window": {
+                                            "type": "integer"
+                                        },
+                                        "max_output_tokens": {
+                                            "type": "integer"
+                                        },
+                                        "knowledge_cutoff": {
+                                            "type": "integer",
+                                            "description": "Timestamp in seconds",
+                                            "minimum": 0
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "attributes": {
+                                    "type": "object",
+                                    "properties": {
+                                        "preview": {
+                                            "type": "boolean"
+                                        },
+                                        "turbo": {
+                                            "type": "boolean"
+                                        },
+                                        "deprecated": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "rates": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "key": {
+                                                "type": "string"
+                                            },
+                                            "unit": {
+                                                "type": "string"
+                                            },
+                                            "type": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "examples": [
+                                                    "input",
+                                                    "output",
+                                                    "image",
+                                                    "all"
+                                                ]
+                                            },
+                                            "default": {
+                                                "type": "number",
+                                                "description": "Credits per unit while the admin has set none (shown pre-filled on the Credits page)."
+                                            },
+                                            "label": {
+                                                "type": "string",
+                                                "description": "Short name of the tier on the Credits page, in place of its type."
+                                            }
+                                        },
+                                        "required": [
+                                            "key",
+                                            "unit"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "multiplier": {
+                                    "type": "number"
+                                },
+                                "config": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                }
+                            },
+                            "required": [
+                                "type",
+                                "key",
+                                "name"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "custom": {
+                        "type": "boolean"
+                    },
+                    "allowed_custom_types": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "llm",
+                                "image",
+                                "transcription",
+                                "embedding",
+                                "rerank",
+                                "tts",
+                                "video",
+                                "voice-isolation",
+                                "composition",
+                                "capability"
+                            ]
+                        },
+                        "uniqueItems": true
+                    },
+                    "server": {
+                        "type": "string",
+                        "format": "uri"
+                    },
+                    "headers": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string"
+                                },
+                                "value": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "value"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "api_key": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "key",
+                    "name",
+                    "models"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    "$defs": {
+        "reasoningProfile": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "extended",
+                        "adaptive",
+                        "optional",
+                        "intrinsic"
+                    ]
+                },
+                "effort": {
+                    "type": "object",
+                    "properties": {
+                        "options": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "uniqueItems": true
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "required": [
+                "mode"
+            ],
+            "additionalProperties": false
+        }
+    },
+    "required": [
+        "directory"
+    ],
+    "additionalProperties": false
+}

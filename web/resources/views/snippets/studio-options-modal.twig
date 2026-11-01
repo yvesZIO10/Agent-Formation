@@ -1,0 +1,36 @@
+{#
+	V5's "options" modal of Imagine and Video, shared by the three media
+	studios: the model, every parameter the model declares (paramsList, one
+	model-param-field each), the negative prompt, then what Avatawork adds.
+
+	Takes:
+	  references  true to list the reference zones (referenceSlots())
+	  cinema      true for the cinema section (cinemaBindings())
+#}
+<modal-element name="{{ studio_modal_prefix|default('') }}options">
+	<template x-if="adapter">
+		<form @submit.prevent="modal.close()" class="flex flex-col gap-8 modal">
+			<div class="flex justify-between items-center">
+				<div class="flex gap-2 items-center">
+					<h2 class="text-xl">{{ p__('heading', 'Options') }}</h2>
+
+					<template x-if="JSON.stringify(original) != JSON.stringify(params)">
+						<button type="button" class="button button-xs button-dimmed" @click="reset">
+							{{ p__('button', 'Reset') }}
+						</button>
+					</template>
+				</div>
+
+				{% include "/snippets/modal-close.twig" %}
+			</div>
+
+			{% include "/snippets/studio-options-fields.twig" %}
+
+			<div>
+				<button type="submit" class="w-full button">
+					{{ p__('button', 'Confirm') }}
+				</button>
+			</div>
+		</form>
+	</template>
+</modal-element>

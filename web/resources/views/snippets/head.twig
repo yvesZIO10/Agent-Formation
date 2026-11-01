@@ -1,0 +1,293 @@
+{#
+  Tool head bar.
+
+  The 48px strip at the top of the content column: the open item's title on the
+  left, share and the "…" overflow on the right. Rendered from a tool template's
+  `{% block head %}`.
+
+  Takes:
+    ref   the scope variable holding the open item — 'preview' in most tools,
+          'conversation' in chat, 'docs[index]' in writer. Bound with
+          x-modelable, the same handshake audience.twig uses.
+    head  optional overrides merged over the tool's `recents` config:
+            remove_fn         the tool's delete method, when not called remove()
+            delete_modal      name of the modal confirmRemove() opens
+            own_delete_modal  false when the tool already renders that modal
+            actions           partial of extra <li> menu entries
+            tabs              partial rendered centred in the bar, e.g. the
+                              Templates/Community/Library switcher.
+            buttons           partial of extra icon buttons, before share.
+                              Rendered whether or not an item is open, so the
+                              partial must state its own condition.
+            library           Avatawork: false for an item that is not a
+                              library one (a watch, a mission). The bar and
+                              its "…" stay; the library entries (rename,
+                              share, read state, new tab, delete) give way to
+                              the `actions` partial.
+            title             Avatawork: expression naming the item when
+                              `library` is false (default item.title).
+            studio            Avatawork: 'image', 'video' or 'music' -- a
+                              media studio, which gets the studio menu
+                              (head/studio-switcher.twig) before the title.
+
+  The actions come from itemActions(), shared with the Recents row menu.
+#}
+{% set ref = ref|default('preview') %}
+{% set head_config = {
+	delete_modal: 'item-delete-modal',
+	own_delete_modal: true,
+}|merge(recents|default({}))|merge(head|default({})) %}
+{% set library_item = head_config.library is not defined or head_config.library is not same as(false) %}
+{# Avatawork: a tab (Créations, Templates, Community) covers the open item, so
+   its title, share and "…" stand down with it -- they would act on
+   something the page no longer shows. activeTab lives on the tools that
+   carry the strip. #}
+{% set shown_item = head_config.tabs|default(null) ? 'item && !activeTab' : 'item' %}
+
+{# `display: contents` so the bar below is still a direct flex child of the
+   scrolling content column — sticky would otherwise resolve against this
+   wrapper and scroll away — while the menu and the delete modal stay outside
+   the bar. #}
+<div class="contents"
+	x-data="itemHead({{ ref }}, {{ head_config|json_encode }})"
+	x-modelable="item"
+	x-model="{{ ref }}"
+	@keydown.escape.window="closeMenu(); cancelRename()"
+	@keydown.window="menuKeydown($event)">
+
+	<div class="sticky top-0 z-20 h-head shrink-0 bg-main has-[[data-open]]:z-50">
+		<div class="flex relative gap-2 items-center px-4 h-head">
+			{# With a strip centred over the bar, what sits left of it has to
+			   stop short of it: the strip is absolutely positioned there, so
+			   nothing else reserves its space. Half the widest strip plus a
+			   gutter -- Avatawork's Créations tab widened it, and the studio
+			   menu now shares this side with the title, hence one cap on both. #}
+			<div class="flex flex-1 gap-2 items-center min-w-0{% if head_config.tabs|default(null) %} md:max-w-[calc(50%-12rem)]{% endif %}">
+			{# Avatawork: the media studios' switcher, before the title. #}
+			{% if head_config.studio|default(null) %}
+				{% include "/snippets/head/studio-switcher.twig" %}
+			{% endif %}
+
+			{# Avatawork: what leads to the item, e.g. the document's folder (e19). #}
+			{% if head_config.before|default(null) %}
+				{% include head_config.before %}
+			{% endif %}
+
+			{% if head_config.api_type|default(null) == 'conversations' %}
+				<template x-if="{{ shown_item }}">
+					{% include '/snippets/conversation-kind.twig' with {item_ref: 'item'} only %}
+				</template>
+			{% endif %}
+
+			{# Title. Reads as plain text until hovered, becomes a field on
+			   click — the rename is the same commitRename() the sidebar uses. #}
+			<div class="min-w-0 flex-1" data-head-title>
+				{% if not library_item %}
+				<template x-if="{{ shown_item }}">
+					<span class="block max-w-full truncate px-2 py-1 text-sm border border-transparent" x-text="{{ head_config.title|default('item.title') }}"></span>
+				</template>
+				{% endif %}
+
+				<template x-if="{{ library_item ? shown_item ~ ' && !isRenaming' : 'false' }}">
+					<button type="button"
+						class="max-w-full truncate rounded-lg px-2 py-1 text-start text-sm transition-colors border border-transparent hover:border-line hover:bg-intermediate hover:text-intermediate-content"
+						:class="item.title ? '' : 'text-content-dimmed'"
+						x-tooltip.raw="{{ __('Rename') }}"
+						@click="startRename(item)"
+						x-text="item.title || (item.object === 'conversation' ? `{{ __('New chat') }}` : `{{ __('Untitled resource') }}`)">
+					</button>
+				</template>
+
+				{# Sized to what is typed rather than to the column: the
+				   replicated value drives the width (see .autogrow-input). #}
+				<template x-if="isRenaming">
+					<span class="autogrow-input text-sm"
+						:data-replicated-value="renameValue">
+						<input type="text"
+							size="1"
+							x-model="renameValue"
+							x-init="$nextTick(() => { $el.focus(); $el.select() })"
+							class="min-w-24 rounded-lg border border-line bg-transparent px-2 py-1 text-sm outline-hidden focus:border-line focus:ring-0"
+							aria-label="{{ p__('label', 'Title') }}"
+							@keydown.enter.prevent="commitRename(item)"
+							@keydown.escape.prevent.stop="cancelRename()"
+							@blur="commitRename(item)">
+					</span>
+				</template>
+			</div>
+			</div>
+
+			{# Centred absolutely rather than as a flex child: the title grows
+			   and the button cluster varies, so ordinary flow would drift the
+			   strip off-centre as either changes. #}
+			{% if head_config.tabs|default(null) %}
+				{% include head_config.tabs %}
+			{% endif %}
+
+			{# The buttons slot sits outside the `item` guard, so each partial
+			   states its own condition. #}
+			{# ms-auto rather than relying on the title to fill the bar: with a
+			   centred strip the title is capped short of the middle, so there
+			   is slack between the two and the cluster would sit in it. #}
+			<div class="flex gap-1 items-center ms-auto shrink-0">
+				{% include "/snippets/private-badge.twig" %}
+
+				{# A saved item opened while private mode is on: what is added to
+				   it is kept, so say so where the user is about to act. #}
+				<template x-if="item && !item.is_temporary && $store.privateMode.active">
+					<span class="text-sm text-content-dimmed"
+						x-tooltip.raw="{{ __('Saved in your library. Anything you add here is kept.') }}">
+						{{ p__('label', 'Saved') }}
+					</span>
+				</template>
+
+				{% if head_config.buttons|default(null) %}
+					{% include head_config.buttons %}
+				{% endif %}
+
+				{# Avatawork: the bell (e21) — mentions, client comments, Routines, watches;
+				   once a page (`head.bell: false` on a second bar). #}
+				{% if head_config.bell is not defined or head_config.bell is not same as(false) %}
+					{% include "/snippets/head/notifications.twig" %}
+				{% endif %}
+
+				{# A private item cannot be shared — it expires, and is reachable
+				   only from its own session — so Share gives way to Save. #}
+				<template x-if="{{ library_item ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
+					<button type="button"
+						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+						aria-label="{{ p__('label', 'Share') }}"
+						x-tooltip.raw="{{ __('Share') }}"
+						@click="share(item)">
+						<i class="text-xl ti ti-share-2"></i>
+					</button>
+				</template>
+
+				<template x-if="{{ library_item ? shown_item ~ ' && item.is_temporary' : 'false' }}">
+					<button type="button"
+						class="button button-sm h-8 button-outline"
+						:processing="isSaving"
+						aria-label="{{ p__('label', 'Save') }}"
+						x-tooltip.raw="{{ __('Save · keep it after private mode') }}"
+						@click="save(item)">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Save') }}
+					</button>
+				</template>
+
+				<template x-if="{{ shown_item }}">
+					<button type="button"
+						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+						:class="menuOpen ? 'bg-intermediate text-content' : ''"
+						aria-label="{{ p__('label', 'Options') }}"
+						@click.stop="toggleMenu(item, $event, 'end')">
+						<i class="text-xl ti ti-dots"></i>
+					</button>
+				</template>
+			</div>
+		</div>
+	</div>
+
+	{# Positioned fixed, like the Recents popover, so the scrolling content
+	   column cannot clip it. #}
+	<template x-if="menuOpen">
+		<div class="min-w-56 menu" data-open
+			:style="menuStyle()"
+			@click.outside="closeMenu()"
+			@scroll.window="closeMenu()"
+			@resize.window="closeMenu()">
+			<ul class="flex flex-col">
+				<li>
+					<button type="button" class="menu-item" @click="togglePane('details')">
+						<i class="ti ti-info-circle"></i>
+						{{ p__('button', 'Details') }}
+						<kbd dir="ltr" x-text="shortcuts.hint('toggle_panel')"></kbd>
+					</button>
+				</li>
+
+				{# Embedded in the chat's Canvas (02/10), the page is the Canvas document's own: its name is the
+				   document's, and it is not deleted from there. #}
+				{% if library_item and not embedded|default(false) %}
+				<li>
+					<button type="button" class="menu-item" @click="startRename(menu)">
+						<i class="ti ti-pencil"></i>
+						{{ p__('button', 'Rename') }}
+						<kbd dir="ltr" x-text="shortcuts.hint('item_rename')"></kbd>
+					</button>
+				</li>
+				{% endif %}
+
+				<template x-if="menu.is_temporary">
+					<li>
+						<button type="button" class="menu-item" @click="save(menu)">
+							<i class="ti ti-device-floppy"></i>
+							{{ p__('button', 'Save') }}
+						</button>
+					</li>
+				</template>
+
+				{% if head_config.actions|default(null) %}
+					{% include head_config.actions %}
+				{% endif %}
+
+				{% if library_item %}
+
+				{# Read state only means something for a finished item, so the
+				   entry is absent while one is generating or after it failed. #}
+				<template x-if="canToggleRead(menu) && $itemState.unread(menu.state)">
+					<li>
+						<button type="button" class="menu-item" @click="markReadFromMenu(menu)">
+							<i class="ti ti-circle-check"></i>
+							{{ p__('button', 'Mark as read') }}
+							<kbd dir="ltr" x-text="shortcuts.hint('item_read')"></kbd>
+						</button>
+					</li>
+				</template>
+
+				<template x-if="canToggleRead(menu) && !$itemState.unread(menu.state)">
+					<li>
+						<button type="button" class="menu-item" @click="markUnread(menu)">
+							<i class="ti ti-circle-dot"></i>
+							{{ p__('button', 'Mark as unread') }}
+							<kbd dir="ltr" x-text="shortcuts.hint('item_read')"></kbd>
+						</button>
+					</li>
+				</template>
+
+				<li>
+					<button type="button" class="menu-item" @click="openInNewTab(menu)">
+						<i class="ti ti-arrow-up-right"></i>
+						{{ p__('button', 'Open in new tab') }}
+						<kbd dir="ltr" x-text="shortcuts.hint('item_new_tab')"></kbd>
+					</button>
+				</li>
+
+				{# Avatawork: a tool with nothing to delete sets delete_modal: false. #}
+				{% if head_config.delete_modal and not embedded|default(false) %}
+				<li>
+					<button type="button" class="menu-item text-failure" @click="confirmRemove(menu)">
+						<i class="ti ti-trash"></i>
+						{{ p__('button', 'Delete') }}
+						<kbd dir="ltr" x-text="shortcuts.hint('item_delete')"></kbd>
+					</button>
+				</li>
+				{% endif %}
+				{% endif %}
+			</ul>
+		</div>
+	</template>
+
+{% if library_item and head_config.own_delete_modal %}
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Delete item'),
+		name: head_config.delete_modal,
+		resource: 'pendingDelete',
+		action: 'deleteItem(pendingDelete)',
+		processing: 'isRemoving || isDeleting',
+		cancel_action: 'modal.close(); pendingDelete = null',
+		message: __('Are you sure you want to delete :title?'),
+		details: __('This item and all of its associated data will be permanently removed. This action cannot be reverted once confirmed.'),
+		title: 'pendingDelete.title || `' ~ __('Untitled resource') ~ '`'
+	} %}
+{% endif %}
+</div>

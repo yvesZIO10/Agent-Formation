@@ -1,0 +1,373 @@
+{#
+  The chosen item's sections of the edit editor's panel (t24): a shot (its list of settings, each
+  opening one page) and a title, a logo, a sound track or a subtitle line.
+#}
+{% import "/snippets/timeline/macros.twig" as tl %}
+
+{# ======== Le plan choisi ======== #}
+{# Boucle à un élément : `clip` est le plan choisi, reconstruit quand le choix change. #}
+<template x-for="clip in (sel?.kind === 'clip' && timeline.clips[sel.index] ? [timeline.clips[sel.index]] : [])" :key="keyOf(clip)">
+	<div class="flex flex-col gap-6">
+
+		{# La liste des réglages du plan, avec leur valeur (la liste « Basic » de CapCut). #}
+		<div class="flex flex-col gap-4" x-show="section === 'clip'">
+			<div class="overflow-hidden relative rounded-xl aspect-video bg-black">
+				<img :src="frameOf(clip.take, Number(clip.in || 0) + (spans()[sel.index]?.source || 1) / 2) || ''" alt="" class="object-contain absolute inset-0 size-full">
+				<span class="absolute bottom-2 px-1.5 rounded text-xs font-semibold tabular-nums bg-black/60 text-white start-2" x-text="timecode(spans()[sel.index]?.span || 0)"></span>
+			</div>
+			<div class="flex flex-col gap-0.5 -mx-1">
+				{{ tl.row('ti-replace', __('Take'), 'take') }}
+				{{ tl.row('ti-scissors', __('Trim'), 'trim') }}
+				{{ tl.row('ti-gauge', __('Speed'), 'speed') }}
+				<template x-if="sel.index > 0">{{ tl.row('ti-transition-right', __('Transition in'), 'transition') }}</template>
+				{{ tl.row('ti-crop', __('Framing and camera move'), 'frame') }}
+				{{ tl.row('ti-color-filter', __('Colour'), 'color') }}
+				{{ tl.row('ti-wand', __('Effects'), 'effects') }}
+				{{ tl.row('ti-volume', __('Sound'), 'sound') }}
+				{{ tl.row('ti-background', __('Green screen'), 'key') }}
+			</div>
+			<div class="grid grid-cols-2 gap-2">
+				<button x-show="studios().includes('video')" type="button" class="button button-sm button-dimmed" @click="openRegen(sel.index)" :disabled="pendingFor(sel.index)"><i class="ti ti-refresh"></i>{{ __('Make again') }}</button>
+				<button x-show="studios().includes('video')" type="button" class="button button-sm button-dimmed" @click="openStudio('video', { replaces: clip.take, seconds: spans()[sel.index]?.source })"><i class="ti ti-sparkles"></i>{{ __('Create another') }}</button>
+			</div>
+		</div>
+
+		{# Prise : une autre prise du travail pour ce plan. #}
+		<div class="flex flex-col gap-4" x-show="section === 'clip:take'">
+			<div class="grid cinema-grid tl-grid">
+				<button x-show="studios().includes('video')" type="button" class="w-full cinema-tile" @click="openStudio('video', { replaces: clip.take, seconds: spans()[sel.index]?.source })">
+					<span class="cinema-tile-art"><i class="ti ti-sparkles"></i></span>
+					<span class="cinema-tile-label">{{ __('Create a new one') }}</span>
+				</button>
+				<template x-for="take in takes('video').concat(takes('image'))" :key="take.id">
+					<button type="button" class="w-full cinema-tile" :class="clip.take === take.id && 'is-active'" @click="setTake(sel.index, take.id)" :aria-pressed="clip.take === take.id">
+						<span class="cinema-tile-art">
+							<template x-if="frameOf(take.id)"><img :src="frameOf(take.id)" alt="" class="cinema-tile-img"></template>
+							<template x-if="take.kind === 'image'"><span class="absolute top-1 z-[3] px-1 rounded text-[10px] bg-black/60 text-white start-1"><i class="ti ti-photo"></i></span></template>
+							<template x-if="durations[take.id]"><span class="absolute bottom-1 z-[3] px-1 rounded text-[10px] font-semibold tabular-nums bg-black/60 text-white end-1" x-text="timecode(durations[take.id])"></span></template>
+						</span>
+						<span class="cinema-tile-label" x-text="take.title || '{{ __('Take')|e('js') }}'"></span>
+					</button>
+				</template>
+			</div>
+		</div>
+
+		{# Découper : la prise entière, la partie gardée entre deux poignées. #}
+		<div class="flex flex-col gap-4" x-show="section === 'clip:trim'" x-data="{ strip() { const d = durations[clip.take]; return d ? Array.from({ length: 8 }, (_, k) => frameOf(clip.take, (k + 0.5) / 8 * d)) : []; } }">
+			<template x-if="durations[clip.take] || takeOf(clip.take)?.kind === 'image'">
+				<div class="flex flex-col gap-3">
+					<div class="relative h-16 rounded-lg select-none bg-black touch-none" x-ref="trimbar"
+						@pointerdown="const box = $refs.trimbar.getBoundingClientRect(); const d = durations[clip.take] || 10; const s = ($event.clientX - box.left) / box.width * d; const out = clip.out ?? d; if (Math.abs(s - clip.in) < Math.abs(s - out)) { clip.in = Math.round(Math.min(out - 0.2, Math.max(0, s)) * 10) / 10 } else { clip.out = Math.round(Math.max(clip.in + 0.2, Math.min(d, s)) * 10) / 10 } refresh(); $el.setPointerCapture($event.pointerId); $el._drag = true"
+						@pointermove="if (!$el._drag) return; const box = $refs.trimbar.getBoundingClientRect(); const d = durations[clip.take] || 10; const s = ($event.clientX - box.left) / box.width * d; const out = clip.out ?? d; if (Math.abs(s - clip.in) < Math.abs(s - out)) { clip.in = Math.round(Math.min(out - 0.2, Math.max(0, s)) * 10) / 10 } else { clip.out = Math.round(Math.max(clip.in + 0.2, Math.min(d, s)) * 10) / 10 } refresh()"
+						@pointerup="$el._drag = false; touch()">
+						<div class="flex overflow-hidden absolute inset-0 rounded-lg"><template x-for="(src, k) in strip()" :key="k"><img :src="src || ''" alt="" class="object-cover h-full min-w-0 grow"></template></div>
+						<div class="absolute inset-y-0 start-0 bg-black/60" :style="'width:' + (clip.in / (durations[clip.take] || 10) * 100) + '%'"></div>
+						<div class="absolute inset-y-0 end-0 bg-black/60" :style="'width:' + (100 - (clip.out ?? durations[clip.take] ?? 10) / (durations[clip.take] || 10) * 100) + '%'"></div>
+						<div class="absolute inset-y-0 rounded-md border-2 border-white pointer-events-none" :style="'left:' + (clip.in / (durations[clip.take] || 10) * 100) + '%;right:' + (100 - (clip.out ?? durations[clip.take] ?? 10) / (durations[clip.take] || 10) * 100) + '%'"></div>
+					</div>
+					<div class="grid grid-cols-3 gap-2 text-center">
+						<div class="p-2 rounded-xl bg-intermediate"><div class="text-[11px] text-content-dimmed">{{ __('From') }}</div><div class="text-sm font-semibold tabular-nums" x-text="timecode(clip.in)"></div></div>
+						<div class="p-2 rounded-xl bg-intermediate"><div class="text-[11px] text-content-dimmed">{{ __('To') }}</div><div class="text-sm font-semibold tabular-nums" x-text="timecode(clip.out ?? durations[clip.take])"></div></div>
+						<div class="p-2 rounded-xl bg-intermediate"><div class="text-[11px] text-content-dimmed">{{ __('In the film') }}</div><div class="text-sm font-semibold tabular-nums" x-text="timecode(spans()[sel.index]?.span || 0)"></div></div>
+					</div>
+					<p class="text-xs text-content-dimmed">{{ __('Drag near an edge of the take to move it. The edges of the shot on the timeline do the same.') }}</p>
+					<button type="button" class="self-start button button-xs button-dimmed" @click="clip.in = 0; clip.out = takeOf(clip.take)?.kind === 'image' ? clip.out : null; touch()">{{ __('Keep the whole take') }}</button>
+				</div>
+			</template>
+			<template x-if="!durations[clip.take] && takeOf(clip.take)?.kind !== 'image'"><div class="h-16 rounded-lg loading"></div></template>
+		</div>
+
+		{# Vitesse : constante (une roue), ou une courbe (des tuiles, comme CapCut). #}
+		<div class="flex flex-col gap-4" x-show="section === 'clip:speed'" x-data="{ mode: clip.speed_end ? 'curve' : 'steady' }">
+			<div class="self-start tabs tabs-sm" role="tablist">
+				<button type="button" role="tab" :class="mode === 'steady' && 'active'" @click="mode = 'steady'">{{ __('Steady') }}</button>
+				<button type="button" role="tab" :class="mode === 'curve' && 'active'" @click="mode = 'curve'">{{ __('Curve') }}</button>
+			</div>
+			<template x-if="mode === 'steady'">
+				{{ tl.wheels(tl.wheel(__('Speed'), 'choices.speeds()', 'Number(clip.speed || 1)', '(v) => setSpeed(clip, v)')) }}
+			</template>
+			<template x-if="mode === 'curve'">
+				<div class="grid grid-cols-3 gap-2">
+					<template x-for="c in choices.curves()" :key="c.key">
+						<button type="button" class="w-full cinema-tile" :class="curveOf(clip) === c.key && 'is-active'" @click="setCurve(clip, c)">
+							<span class="cinema-tile-art">
+								<svg viewBox="0 0 64 40" class="relative z-[1] w-4/5 h-4/5 text-content" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path :d="curvePath(c.a, c.b)"/><path d="M4 20 H60" stroke-width="0.75" stroke-dasharray="2 3" opacity="0.4"/></svg>
+							</span>
+							<span class="cinema-tile-label" x-text="c.label"></span>
+						</button>
+					</template>
+				</div>
+			</template>
+			<p class="text-xs text-content-dimmed" x-text="clip.speed_end ? '{{ __('From :a× to :b× along the shot.')|e('js') }}'.replace(':a', speedLabel(clip.speed)).replace(':b', speedLabel(clip.speed_end)) : '{{ __('The shot plays at :a× from start to end.')|e('js') }}'.replace(':a', speedLabel(clip.speed))"></p>
+			<template x-if="Number(clip.volume) > 0 && clip.speed_end"><p class="flex gap-2 items-start text-xs text-content-dimmed"><i class="ti ti-info-circle"></i>{{ __('A shot on a curve is silent in the film.') }}</p></template>
+		</div>
+
+		{# Transition d'entrée : des tuiles qui la jouent, et sa durée. #}
+		<div class="flex flex-col gap-4" x-show="section === 'clip:transition'">
+			<template x-if="sel.index === 0"><p class="text-sm text-content-dimmed">{{ __('The first shot opens the film: no transition in.') }}</p></template>
+			<template x-if="sel.index > 0">
+				<div class="flex flex-col gap-4">
+					<div class="grid cinema-grid tl-grid">
+						<template x-for="o in choices.transitions()" :key="o.value">
+							<button type="button" class="w-full cinema-tile" :class="(clip.transition?.type || '') === o.value && 'is-active'" @click="setTransition(sel.index, o.value)" :data-demo="o.value || 'none'">
+								<span class="cinema-tile-art"><span class="tl-art"><img class="tl-demo-a" :src="joinFrames(sel.index)[0] || ''" alt=""><img class="tl-demo-b" :src="joinFrames(sel.index)[1] || ''" alt=""></span></span>
+								<span class="cinema-tile-label" x-text="o.label"></span>
+							</button>
+						</template>
+					</div>
+					<template x-if="clip.transition">
+						<div class="flex flex-col gap-2">
+							{{ tl.wheels(tl.wheel(__('Length'), 'choices.transitionTimes()', 'Number(clip.transition.duration)', '(v) => setTransition(sel.index, clip.transition.type, v)')) }}
+							<template x-if="!joinFits(sel.index)">
+								<p class="flex gap-2 items-start text-xs text-failure"><i class="ti ti-alert-triangle"></i>{{ __('Too long for these two shots: the film will cut straight. Shorten it or lengthen the shots.') }}</p>
+							</template>
+						</div>
+					</template>
+					<button type="button" class="self-start button button-xs button-dimmed" x-show="clip.transition" @click="transitionAll(clip.transition.type)">{{ __('Use it at every join') }}</button>
+				</div>
+			</template>
+		</div>
+
+		{# Cadrage : remplir ou montrer le plan entier, où garder le sujet, et un mouvement de caméra. #}
+		<div class="flex flex-col gap-5" x-show="section === 'clip:frame'">
+			<div class="flex flex-col gap-2">
+				{{ tl.heading(__('In the frame')) }}
+				<div class="grid grid-cols-3 gap-2">
+					<template x-for="o in choices.fits()" :key="o.value">
+						<button type="button" class="w-full cinema-tile" :class="(clip.fit || timeline.format.fit || 'cover') === o.value && 'is-active'" @click="setFit(clip, o.value)">
+							<span class="cinema-tile-art">
+								<span class="tl-art bg-black">
+									<template x-if="o.value === 'blur'"><img :src="frameOf(clip.take) || ''" alt="" style="filter: blur(6px) brightness(0.8); transform: scale(1.15)"></template>
+									<img :src="frameOf(clip.take) || ''" alt="" :style="o.value === 'cover' ? '' : 'object-fit: contain'">
+								</span>
+							</span>
+							<span class="cinema-tile-label" x-text="o.label"></span>
+						</button>
+					</template>
+				</div>
+			</div>
+			<div class="flex flex-col gap-2" x-show="(clip.fit || timeline.format.fit || 'cover') === 'cover'">
+				{{ tl.heading(__('Keep the subject'), __('Click the subject: a cropped shot keeps it in view.')) }}
+				<div class="overflow-hidden relative mx-auto max-w-full rounded-xl cursor-crosshair bg-black" :style="'aspect-ratio:' + (previews[clip.take]?.aspect || 16 / 9) + ';height:' + ((previews[clip.take]?.aspect || 16 / 9) > 1.2 ? '9rem' : '12rem')" @click="setFocusAt(clip, $event)">
+					<img :src="frameOf(clip.take) || ''" alt="" class="object-cover absolute inset-0 size-full">
+					<template x-if="clip.focus && typeof clip.focus === 'object'">
+						<span class="absolute rounded-full border-2 border-white shadow size-6 -translate-x-1/2 -translate-y-1/2" :style="'left:' + ((clip.focus.x + 1) / 2 * 100) + '%;top:' + ((clip.focus.y + 1) / 2 * 100) + '%'"></span>
+					</template>
+				</div>
+				<div class="flex flex-wrap gap-1">
+					<button type="button" class="px-3 h-8 text-sm rounded-lg" :class="!clip.focus ? 'bg-button text-button-content' : 'border border-line hover:bg-intermediate'" @click="clip.focus = null; touch()">{{ __('Centred') }}</button>
+					<button type="button" class="px-3 h-8 text-sm rounded-lg" :class="clip.focus === 'auto' ? 'bg-button text-button-content' : 'border border-line hover:bg-intermediate'" @click="clip.focus = 'auto'; touch()"><i class="me-1 ti ti-focus-centered"></i>{{ __('Follow the subject') }}</button>
+				</div>
+			</div>
+			<div class="flex flex-col gap-2">
+				{{ tl.heading(__('Camera move')) }}
+				<div class="grid grid-cols-3 gap-2">
+					<template x-for="o in choices.motions()" :key="o.value">
+						<button type="button" class="w-full cinema-tile" :class="motionName(clip) === o.value && 'is-active'" @click="setMotion(clip, o.value)" :data-move="o.value">
+							<span class="cinema-tile-art"><span class="tl-art"><img class="tl-move" :src="frameOf(clip.take) || ''" alt=""></span></span>
+							<span class="cinema-tile-label" x-text="o.label"></span>
+						</button>
+					</template>
+				</div>
+				<template x-if="clip.motion">{{ tl.wheels(tl.wheel(__('Strength'), 'choices.strengths()', 'motionStrength(clip)', '(v) => setMotion(clip, motionName(clip) === \'custom\' ? \'zoom-in\' : motionName(clip), v)')) }}</template>
+			</div>
+		</div>
+
+		{# Couleur du plan : ses réglages, ajoutés à ceux du film. #}
+		<div class="flex flex-col gap-4" x-show="section === 'clip:color'">
+			<div class="flex justify-between items-center">{{ tl.heading(__('This shot only'), __('Added to the film’s look and adjustments.')) }}<button type="button" class="button button-xs button-dimmed" x-show="graded(clip.grade)" @click="resetGrade(clip.grade)">{{ __('Reset') }}</button></div>
+			{{ tl.range('clip.grade.exposure', 'clip-exposure', -1, 1, 0.05, __('Exposure'), "(clip.grade.exposure > 0 ? '+' : '') + Math.round(clip.grade.exposure * 100)", 'ti-sun') }}
+			{{ tl.range('clip.grade.contrast', 'clip-contrast', -1, 1, 0.05, __('Contrast'), "(clip.grade.contrast > 0 ? '+' : '') + Math.round(clip.grade.contrast * 100)", 'ti-contrast') }}
+			{{ tl.range('clip.grade.saturation', 'clip-saturation', -1, 1, 0.05, __('Saturation'), "(clip.grade.saturation > 0 ? '+' : '') + Math.round(clip.grade.saturation * 100)", 'ti-droplet-half-2') }}
+			{{ tl.range('clip.grade.temperature', 'clip-temperature', -1, 1, 0.05, __('Warmth'), "(clip.grade.temperature > 0 ? '+' : '') + Math.round(clip.grade.temperature * 100)", 'ti-temperature') }}
+			<button type="button" class="self-start button button-xs button-dimmed" @click="openSection('filters')"><i class="ti ti-color-filter"></i>{{ __('Look of the whole film') }}</button>
+		</div>
+
+		{# Effets du plan. #}
+		<div class="flex flex-col gap-4" x-show="section === 'clip:effects'">
+			<div class="grid cinema-grid tl-grid">
+				<template x-for="o in choices.effects()" :key="o.value">
+					<button type="button" class="w-full cinema-tile" :class="effectOn(clip.effects, o.value) && 'is-active'" @click="toggleEffect(clip.effects, o.value)" :aria-pressed="!!effectOn(clip.effects, o.value)">
+						<span class="cinema-tile-art"><span class="tl-art"><img :src="frameOf(clip.take) || ''" alt="" :style="tileStyle('none', [{ type: o.value, amount: 0.8 }])"></span>
+							<span class="absolute inset-0 z-[1]" x-show="o.value === 'vignette'" style="background: radial-gradient(ellipse at center, transparent 40%, rgb(0 0 0 / 0.85))"></span>
+							<span class="absolute inset-0 z-[1] tl-grain !opacity-50" x-show="o.value === 'grain'"></span>
+							<span class="absolute inset-0 z-[1] tl-glow !opacity-60" x-show="o.value === 'glow'"></span>
+						</span>
+						<span class="cinema-tile-label" x-text="o.label"></span>
+					</button>
+				</template>
+			</div>
+			<template x-for="effect in clip.effects" :key="effect.type">
+				{{ tl.wheels(tl.wheel('', 'choices.amounts()', 'Number(effect.amount)', '(v) => { effect.amount = v; touch() }', 'choices.effects().find(o => o.value === effect.type)?.label')) }}
+			</template>
+		</div>
+
+		{# Son du plan : son propre son, coupé par défaut. #}
+		<div class="flex flex-col gap-4" x-show="section === 'clip:sound'">
+			{{ tl.switch(__('Keep the take’s own sound'), 'Number(clip.volume) > 0', 'clip.volume = $event.target.checked ? 1 : 0; touch()', __('Under the music and the voice. Off by default.')) }}
+			<template x-if="Number(clip.volume) > 0">{{ tl.range('clip.volume', 'clip-volume', 0, 2, 0.05, __('Level'), "Math.round(clip.volume * 100) + ' %'", 'ti-volume') }}</template>
+		</div>
+
+		{# Fond vert : remplacer le fond, ou détourer le sujet par IA. #}
+		<div class="flex flex-col gap-5" x-show="section === 'clip:key'">
+			{{ tl.switch(__('Replace a green or blue background'), '!!clip.key', 'toggleKey(clip)', __('Seen in the render; the live preview shows the take as it is.')) }}
+			<template x-if="clip.key">
+				<div class="flex flex-col gap-4">
+					<div class="flex flex-col gap-2">
+						{{ tl.heading(__('Screen colour')) }}
+						<div class="flex gap-2">
+							<template x-for="c in [['#00FF00', '{{ __('Green')|e('js') }}'], ['#0000FF', '{{ __('Blue')|e('js') }}']]" :key="c[0]">
+								<button type="button" class="flex gap-2 items-center px-3 h-9 text-sm rounded-lg" :class="clip.key.color === c[0] ? 'bg-button text-button-content' : 'border border-line hover:bg-intermediate'" @click="clip.key.color = c[0]; touch()">
+									<span class="rounded-full border size-4 border-white/40" :style="'background:' + c[0]"></span><span x-text="c[1]"></span>
+								</button>
+							</template>
+						</div>
+					</div>
+					<div class="flex flex-col gap-2">
+						{{ tl.heading(__('New background')) }}
+						<div class="grid grid-cols-4 gap-1.5">
+							<button type="button" class="flex justify-center items-center rounded-lg border-2 aspect-square bg-black text-[10px] text-white" :class="!clip.key.background ? 'border-content' : 'border-transparent hover:border-line'" @click="clip.key.background = null; touch()">{{ __('Black') }}</button>
+							<template x-for="take in takes('image').concat(takes('video')).filter(t => t.id !== clip.take)" :key="take.id">
+								<button type="button" class="overflow-hidden relative rounded-lg border-2 aspect-square bg-line-dimmed" :class="clip.key.background === take.id ? 'border-content' : 'border-transparent hover:border-line'" @click="clip.key.background = take.id; touch()">
+									<img :src="frameOf(take.id) || ''" alt="" class="object-cover absolute inset-0 size-full">
+								</button>
+							</template>
+						</div>
+					</div>
+					<details class="text-sm">
+						<summary class="cursor-pointer text-content-dimmed">{{ __('Refine the edges') }}</summary>
+						<div class="flex flex-col gap-3 mt-3">
+							{{ tl.range('clip.key.similarity', 'key-similarity', 0.01, 0.6, 0.01, __('Tolerance'), 'Math.round(clip.key.similarity * 100)') }}
+							{{ tl.range('clip.key.blend', 'key-blend', 0, 0.5, 0.01, __('Soft edges'), 'Math.round(clip.key.blend * 100)') }}
+							{{ tl.range('clip.key.spill', 'key-spill', 0, 1, 0.01, __('Remove colour spill'), 'Math.round(clip.key.spill * 100)') }}
+						</div>
+					</details>
+				</div>
+			</template>
+			<template x-if="takeOf(clip.take)?.kind === 'video'">
+				<div class="flex gap-3 items-center p-3 rounded-2xl border border-line-dimmed">
+					<span class="flex justify-center items-center rounded-lg size-9 bg-intermediate shrink-0"><i class="ti ti-scissors"></i></span>
+					<span class="flex flex-col min-w-0 grow"><span class="text-sm font-semibold">{{ __('No green screen?') }}</span><span class="text-xs text-content-dimmed">{{ __('The subject is detoured by AI, then placed on the new background.') }}</span></span>
+					<button x-show="studios().includes('video')" type="button" class="button button-xs button-dimmed shrink-0" :disabled="pendingFor(sel.index)" @click="openRegen(sel.index, true)">{{ __('Detour') }}</button>
+				</div>
+			</template>
+		</div>
+
+		{# Refaire ce plan : même modèle et mêmes premières images, l'invite corrigée ; le coût d'abord. #}
+		<div class="flex flex-col gap-4" x-show="section === 'clip:regen'">
+			<template x-if="pendingFor(sel.index)"><p class="flex gap-2 items-center text-sm text-content-dimmed"><i class="ti ti-loader-2 animate-spin"></i>{{ __('New take in progress… it replaces the shot when ready.') }}</p></template>
+			<template x-if="regen.index === sel.index">
+				<div class="flex flex-col gap-4">
+					<p class="text-sm" x-show="regen.detour">{{ __('Detour this shot by AI: its subject is kept on plain green, then placed on the new background.') }}</p>
+					<div x-show="!regen.detour">
+						<label for="tl-regen-prompt">{{ __('What to change in this shot') }}</label>
+						<textarea id="tl-regen-prompt" rows="4" class="mt-2 input" maxlength="4000" x-model="regen.prompt" @change="regen.estimate = null"></textarea>
+					</div>
+					<template x-if="!regen.detour">
+						{{ tl.wheels(tl.wheel(__('Length'), '[1, 2, 3, 4, 5, 6, 8, 10].map(v => ({ value: v, big: v + \' s\', label: \'' ~ __('seconds')|e('js') ~ '\' }))', 'Math.round(regen.seconds)', '(v) => { regen.seconds = v; previewRegen() }')) }}
+					</template>
+					<template x-if="regen.error"><p class="flex gap-2 items-start text-sm text-failure"><i class="mt-0.5 ti ti-alert-triangle"></i><span x-text="regen.error"></span></p></template>
+					<p class="text-sm" x-show="regen.estimate !== null">
+						<span x-text="regen.model"></span> · <span x-text="(regen.duration || regen.seconds) + ' s'"></span> ·
+						<span class="font-semibold tabular-nums" x-text="'≈ ' + Math.round(regen.estimate) + ' {{ __('credits')|e('js') }}'"></span>
+						<span class="text-content-dimmed">{{ __('paid by your workspace') }}</span>
+					</p>
+					{# Kling O1 only makes 5 or 10 s: the wheel said 3 s, the price 5 s (04/10). #}
+					<p class="text-xs text-content-dimmed" x-show="regen.estimate !== null && regen.duration && Math.round(regen.duration) > Math.round(regen.seconds)"
+						x-text="{{ __('This model makes :take s takes: you pay for :take s, the edit keeps :keep s.')|json_encode|e('html_attr') }}.replaceAll(':take', Math.round(regen.duration)).replace(':keep', Math.round(regen.seconds))"></p>
+					<div class="flex gap-2">
+						<button type="button" class="button button-sm button-outline" x-show="!regen.detour" :disabled="regen.busy" @click="previewRegen()">{{ __('Update the cost') }}</button>
+						<button type="button" class="grow button button-sm button-accent" :disabled="regen.busy || regen.estimate === null" :processing="regen.busy" @click="launchRegen()">
+							{% include "/snippets/spinner.twig" %}<span x-text="regen.detour ? {{ __('Detour the shot')|json_encode|e('html_attr') }} : {{ __('Launch the new take')|json_encode|e('html_attr') }}"></span>
+						</button>
+					</div>
+					<button type="button" class="self-start text-sm text-content-dimmed hover:text-content" x-show="studios().includes('video') && (!regen.detour)" @click="openStudio('video', { replaces: clip.take, prompt: regen.prompt, seconds: regen.seconds })"><i class="ti ti-sparkles me-1"></i>{{ __('Another model, a style or the Cinéma: open the Studio') }}</button>
+				</div>
+			</template>
+			<template x-if="regen.index !== sel.index && !pendingFor(sel.index)">
+				<button x-show="studios().includes('video')" type="button" class="self-start button button-sm button-dimmed" @click="openRegen(sel.index)"><i class="ti ti-refresh"></i>{{ __('Make this shot again') }}</button>
+			</template>
+		</div>
+	</div>
+</template>
+
+{# ======== Un titre ======== #}
+<template x-for="title in (sel?.kind === 'title' && timeline.titles[sel.index] ? [timeline.titles[sel.index]] : [])" :key="'title' + sel.index">
+	<div class="flex flex-col gap-5" x-show="section === 'title'">
+		<div>
+			<label for="tl-title-text">{{ __('Text') }}</label>
+			<textarea id="tl-title-text" rows="2" maxlength="300" class="mt-2 input" x-model="title.text" @input="refresh()" @change="touch()" placeholder="{{ __('Type your title') }}"></textarea>
+		</div>
+		<div class="flex flex-col gap-2">
+			{{ tl.heading(__('Style')) }}
+			<div class="grid grid-cols-3 gap-2">
+				<template x-for="s in choices.textStyles()" :key="s.key">
+					<button type="button" class="w-full cinema-tile" :class="styleOf(title) === s.key && 'is-active'" @click="applyStyle(title, s)">
+						<span class="cinema-tile-art !aspect-[16/9] bg-black"><span class="relative z-[1] px-1.5 text-sm font-bold" :style="'color:' + s.color + (s.box ? ';background:' + s.box_color : '')">{{ __('Title') }}</span></span>
+						<span class="cinema-tile-label" x-text="s.label"></span>
+					</button>
+				</template>
+			</div>
+		</div>
+		{{ tl.fonts('title.font', '(id) => { title.font = id; touch() }') }}
+		<div class="flex flex-col gap-2">{{ tl.heading(__('Colour')) }}{{ tl.swatches('title.color', '(c) => { title.color = c; touch() }', __('Colour')) }}</div>
+		<div class="flex flex-col gap-2">{{ tl.heading(__('Place')) }}{{ tl.placements('title.position', "(v) => { title.position = v; touch() }") }}</div>
+		{{ tl.wheels(tl.wheel(__('Size'), 'choices.sizes()', 'sizeFactor(64, title.size)', '(v) => { title.size = sizeFor(64, v); touch() }') ~ tl.wheel(__('Fade'), 'choices.titleFades()', 'Number(title.fade)', '(v) => { title.fade = v; touch() }')) }}
+		<div class="flex flex-col gap-2">
+			{{ tl.heading(__('On screen'), __('Drag it on the timeline, or pick a length.')) }}
+			{{ tl.chips('[1, 2, 3, 5].map(v => ({ value: v, label: v + \' s\' }))', 'Math.round((title.end - title.start) * 10) / 10', '(v) => setLength(title, v)', __('Length')) }}
+			<button type="button" class="self-start button button-xs button-dimmed" @click="startHere(title)"><i class="ti ti-arrow-bar-to-right"></i>{{ __('Start at the playhead') }}</button>
+		</div>
+	</div>
+</template>
+
+{# ======== Un logo ======== #}
+<template x-for="overlay in (sel?.kind === 'overlay' && timeline.overlays[sel.index] ? [timeline.overlays[sel.index]] : [])" :key="'overlay' + sel.index">
+	<div class="flex flex-col gap-5" x-show="section === 'overlay'">
+		<div class="flex flex-col gap-2">{{ tl.heading(__('Place')) }}{{ tl.corners('overlay.position', "(v) => { overlay.position = v; touch() }") }}</div>
+		{{ tl.wheels(tl.wheel(__('Size'), 'choices.logoSizes()', 'Number(overlay.width)', '(v) => { overlay.width = v; touch() }')) }}
+		<div class="flex flex-col gap-2">
+			{{ tl.heading(__('On screen')) }}
+			{{ tl.chips("[{ value: 'all', label: '" ~ __('The whole film')|e('js') ~ "' }, { value: 'start', label: '" ~ __('At the start')|e('js') ~ "' }, { value: 'end', label: '" ~ __('At the end')|e('js') ~ "' }]", 'overlayLength(overlay)', '(v) => setOverlayLength(overlay, v)', __('On screen')) }}
+		</div>
+		<div class="flex flex-col gap-2">
+			{{ tl.heading(__('Image')) }}
+			<div class="grid grid-cols-4 gap-1.5">
+				<template x-for="take in takes('image')" :key="take.id">
+					<button type="button" class="overflow-hidden relative rounded-lg border-2 aspect-square bg-line-dimmed" :class="overlay.take === take.id ? 'border-content' : 'border-transparent hover:border-line'" @click="overlay.take = take.id; touch()">
+						<img :src="frameOf(take.id) || take.url" alt="" class="object-contain absolute inset-0 p-1 size-full">
+					</button>
+				</template>
+			</div>
+		</div>
+	</div>
+</template>
+
+{# ======== Une piste son ======== #}
+<template x-for="track in (sel?.kind === 'track' && timeline.audio[sel.index] ? [timeline.audio[sel.index]] : [])" :key="'track' + sel.index">
+	<div class="flex flex-col gap-5" x-show="section === 'track'">
+		<div class="flex gap-3 items-center">
+			<span class="flex justify-center items-center rounded-lg size-10 bg-intermediate shrink-0"><i class="text-xl ti" :class="{ voice: 'ti-microphone', music: 'ti-music', sfx: 'ti-wave-sine' }[roleOf(track)]"></i></span>
+			<span class="flex flex-col min-w-0"><span class="text-sm font-semibold truncate" x-text="takeTitle(track.take)"></span><span class="text-xs tabular-nums text-content-dimmed" x-text="'{{ __('From')|e('js') }} ' + timecode(track.start) + ' · ' + timecode(trackSpan(track))"></span></span>
+		</div>
+		<div class="flex flex-col gap-2">{{ tl.heading(__('It is')) }}{{ tl.chips('choices.roles()', 'roleOf(track)', '(v) => { track.role = v; touch() }', __('Kind')) }}</div>
+		{{ tl.range('track.volume', 'track-volume', 0, 2, 0.05, __('Volume'), "Math.round((track.volume ?? 1) * 100) + ' %'", 'ti-volume') }}
+		{{ tl.wheels(tl.wheel(__('Fade in'), 'choices.fades()', 'Number(track.fade_in)', '(v) => { track.fade_in = v; touch() }') ~ tl.wheel(__('Fade out'), 'choices.fades()', 'Number(track.fade_out)', '(v) => { track.fade_out = v; touch() }')) }}
+		<div class="flex flex-wrap gap-2">
+			<button type="button" class="button button-xs button-dimmed" @click="track.start = 0; touch()"><i class="ti ti-arrow-bar-to-left"></i>{{ __('From the start') }}</button>
+			<button type="button" class="button button-xs button-dimmed" @click="track.start = Math.round(time * 10) / 10; touch()"><i class="ti ti-arrow-bar-to-right"></i>{{ __('At the playhead') }}</button>
+		</div>
+	</div>
+</template>
+
+{# ======== Une ligne de sous-titre ======== #}
+<template x-for="cue in (sel?.kind === 'cue' && timeline.subtitles.cues[sel.index] ? [timeline.subtitles.cues[sel.index]] : [])" :key="'cue' + sel.index">
+	<div class="flex flex-col gap-5" x-show="section === 'cue'">
+		<div>
+			<label for="tl-cue-text">{{ __('Text') }}</label>
+			<textarea id="tl-cue-text" rows="2" maxlength="120" class="mt-2 input" x-model="cue.text" @input="refresh()" @change="touch()"></textarea>
+		</div>
+		<p class="text-xs tabular-nums text-content-dimmed" x-text="timecode(cue.start) + ' → ' + timecode(cue.end) + ' · {{ __('drag it on the timeline to move it')|e('js') }}'"></p>
+		<button type="button" class="self-start button button-xs button-dimmed" @click="openSection('subtitles')"><i class="ti ti-badge-cc"></i>{{ __('Style of every line') }}</button>
+	</div>
+</template>

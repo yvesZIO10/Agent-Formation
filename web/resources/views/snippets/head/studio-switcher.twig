@@ -1,0 +1,52 @@
+{#
+  Avatawork: the studio's name in the head bar opens a menu of the three media
+  studios, so one moves to the next without going back to the navigation, as
+  the studios' tabs allowed before version 5. The prompt goes along
+  (studio-handoff.js), and so does an open image when the next studio is Vidéo
+  (its ?image= way in, the one « Animer en vidéo » uses).
+
+  Takes (from head_config):
+    studio  'image' | 'video' | 'music', the studio this page is
+#}
+{% set studios = [
+	{key: 'image', label: p__('nav', 'Image'), icon: 'ti-photo', url: 'app/imagine'},
+	{key: 'video', label: p__('nav', 'Video'), icon: 'ti-movie', url: 'app/video'},
+	{key: 'music', label: p__('nav', 'Music'), icon: 'ti-music', url: 'app/composer'},
+] %}
+{% set current = studios|filter(s => s.key == head_config.studio)|first %}
+
+<div class="relative shrink-0" x-data="{ studioMenu: false }" @click.outside="studioMenu = false" @keydown.escape.window="studioMenu = false">
+	<button type="button"
+		class="flex gap-1 items-center px-2 h-8 text-sm font-semibold rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content peer"
+		:data-open="studioMenu ? '' : null"
+		:aria-expanded="studioMenu ? 'true' : 'false'"
+		aria-haspopup="menu"
+		@click="studioMenu = !studioMenu">
+		<i class="text-base ti {{ current.icon }}"></i>
+		<span>{{ current.label }}</span>
+		<i class="text-xs ti ti-chevron-down"></i>
+	</button>
+
+	<div class="menu menu-bl" role="menu" :data-open="studioMenu ? '' : null">
+		<ul>
+			{% for studio in studios %}
+				<li>
+					{% if studio.key == head_config.studio %}
+						<button type="button" class="menu-item" role="menuitem" @click="studioMenu = false">
+							<i class="ti {{ studio.icon }}"></i>
+							<span>{{ studio.label }}</span>
+							<i class="ti ti-check ms-auto text-success"></i>
+						</button>
+					{% else %}
+						<a class="menu-item hover:no-underline" role="menuitem"
+							:href="`{{ studio.url }}` + ({{ studio.key == 'video' ? 'true' : 'false' }} && item?.object === 'image' && item?.output_file ? `?image=${item.id}` : '')"
+							@click="$studioHandoff.give(prompt)">
+							<i class="ti {{ studio.icon }}"></i>
+							<span>{{ studio.label }}</span>
+						</a>
+					{% endif %}
+				</li>
+			{% endfor %}
+		</ul>
+	</div>
+</div>

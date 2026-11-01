@@ -1,0 +1,97 @@
+{% extends "/layouts/main.twig" %}
+{# Private mode does not cover this screen yet (k04): no switch, nothing temporary. #}
+{% set private_mode_excluded = true %}
+
+{% set active_menu = '/app/chat' %}
+{# t16 lot 2 : la retouche d'un montage d'Agent, sur sa feuille de montage. Chaque
+   « Rendre » crée une version ; rien n'est rendu dans le navigateur sinon une
+   impression en direct du montage (timeline-stage.js).
+   t24 : l'expérience de CapCut et de Canva avec les pièces V5 d'Avatawork -- un rail
+   de sections, le film sur une scène qui le joue en direct, une ligne de temps à
+   pistes, une section à la fois dans le panneau droit, des choix qu'on prend
+   (tuiles et roues du Cinéma, pastilles, interrupteurs) au lieu de chiffres à taper.
+   Toutes les fonctions de t16, t17 et t18 restent ; le document envoyé ne change pas. #}
+{% set xdata %}timelineEditor({{ mission_id|json_encode|raw }}, {{ timeline_id|json_encode|raw }}){% endset %}
+{% set main_container_class = 'w-full !mt-0 px-0 lg:ps-8 lg:pe-0 min-h-0 overflow-hidden' %}
+{% set main_content_max_width = 'max-w-none min-h-0 overflow-hidden !pt-0 [&>main]:!p-0 [&>main]:min-h-0' %}
+{% set head = {
+	library: false,
+	title: 'item.name',
+	buttons: '/snippets/head/timeline.twig',
+	actions: '/snippets/head/timeline-actions.twig',
+} %}
+
+{% block title __('Retouch the edit') %}
+{% block footer %}{% endblock %}
+
+{% block head %}
+	{% include "/snippets/head.twig" with {ref: 'data'} %}
+{% endblock %}
+
+{% block sidebar %}
+	{% include "/snippets/details.twig" with {ref: 'data', insights: '/snippets/details/timeline.twig'} %}
+	{% include "/snippets/timeline/panel.twig" %}
+{% endblock %}
+
+{% set rail = [
+	['media', 'ti-photo-video', __('Media')],
+	['generate', 'ti-sparkles', __('Create')],
+	['text', 'ti-typography', __('Text')],
+	['subtitles', 'ti-badge-cc', __('Subtitles')],
+	['audio', 'ti-music', __('Audio')],
+	['transitions', 'ti-transition-right', __('Transitions')],
+	['effects', 'ti-wand', __('Effects')],
+	['filters', 'ti-color-filter', __('Filters')],
+	['logo', 'ti-photo-star', __('Logo')],
+	['format', 'ti-aspect-ratio', __('Format')],
+] %}
+
+{% block template %}
+	<template x-if="loading && !data">
+		<div class="flex flex-col gap-3 p-4 grow">
+			<div class="rounded-2xl loading grow"></div>
+			<div class="h-10 rounded-xl loading"></div>
+			<div class="h-32 rounded-xl loading"></div>
+		</div>
+	</template>
+
+	<template x-if="data && timeline">
+		<div class="flex min-h-0 grow" @keydown.window="keydown($event)">
+			{# Le rail : chaque section du film, d'un clic (Médias, Texte, Audio…). #}
+			<nav class="hidden flex-col gap-0.5 items-center py-2 w-20 border-e border-line-dimmed shrink-0 overflow-y-auto scrollbar-hairline lg:flex" x-show="can('edit')" aria-label="{{ __('Sections') }}">
+				{% for item in rail %}
+					<button type="button" class="flex flex-col gap-1 justify-center items-center w-[4.5rem] h-14 rounded-xl text-[10.5px] leading-none transition-colors"
+						:class="paneOpen && section === '{{ item[0] }}' ? 'bg-intermediate text-content font-semibold' : 'text-content-dimmed hover:bg-intermediate hover:text-content'"
+						:aria-pressed="paneOpen && section === '{{ item[0] }}' ? 'true' : 'false'"
+						{{ item[0] == 'generate' ? 'x-show="studios().length"' }} @click="{{ item[0] == 'generate' ? 'openStudio()' : 'openSection(\'' ~ item[0] ~ '\')' }}">
+						<i class="text-xl ti {{ item[1] }}"></i>
+						<span class="max-w-full text-center">{{ item[2] }}</span>
+					</button>
+				{% endfor %}
+				<div class="grow"></div>
+				<button type="button" class="flex justify-center items-center rounded-xl size-10 text-content-dimmed hover:bg-intermediate hover:text-content" @click="modal.open('timeline-keys')" aria-label="{{ __('Keyboard shortcuts') }}" x-tooltip.raw="{{ __('Keyboard shortcuts') }}">
+					<i class="text-xl ti ti-keyboard"></i>
+				</button>
+			</nav>
+
+			<div class="flex flex-col min-w-0 grow">
+				{% include "/snippets/timeline/stage.twig" %}
+				{% include "/snippets/timeline/tracks.twig" %}
+
+				{# Sur un téléphone, le rail passe en bas, en bande qui défile. #}
+				<nav class="flex overflow-x-auto gap-1 px-2 py-1.5 border-t border-line-dimmed shrink-0 scrollbar-hairline lg:hidden" x-show="can('edit')" aria-label="{{ __('Sections') }}">
+					{% for item in rail %}
+						<button type="button" class="flex flex-col gap-1 justify-center items-center px-2 min-w-[3.75rem] h-12 rounded-xl text-[10px] leading-none shrink-0"
+							:class="paneOpen && section === '{{ item[0] }}' ? 'bg-intermediate text-content font-semibold' : 'text-content-dimmed'"
+							{{ item[0] == 'generate' ? 'x-show="studios().length"' }} @click="{{ item[0] == 'generate' ? 'openStudio()' : 'openSection(\'' ~ item[0] ~ '\')' }}">
+							<i class="text-lg ti {{ item[1] }}"></i>
+							<span>{{ item[2] }}</span>
+						</button>
+					{% endfor %}
+				</nav>
+			</div>
+		</div>
+	</template>
+
+	{% include "/snippets/timeline/modals.twig" %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{# Identity card at the top of the settings General page.
+
+   Replaces the older account header, which painted a map of the user's
+   location behind the name. Pass `button_url` and `button_label` to render a
+   link on the right. #}
+
+{% set joined %}<x-time :datetime="user.created_at" data-type="date"></x-time>{% endset %}
+
+<section class="flex gap-4 items-center justify-between box" data-density="comfortable">
+	<div class="flex gap-4 items-center min-w-0">
+		<x-avatar :title="`${user.first_name} ${user.last_name}`" :src="user.avatar" class="shrink-0 avatar-lg" x-tooltip.raw="{{ __('Profile images are provided by %s', 'Gravatar') }}"></x-avatar>
+
+		<div class="flex flex-col items-start min-w-0">
+			<h2 class="truncate" x-text="`${user.first_name} ${user.last_name}`"></h2>
+
+			{# The date is part of the sentence rather than a value following a
+			   label, so the whole phrase is translatable and the placeholder
+			   can sit wherever the language needs it. #}
+			<p class="text-sm text-content-dimmed">
+				{{ __('Member since %s', joined)|raw }}
+			</p>
+		</div>
+	</div>
+
+	{% if button_url is defined and button_url %}
+		<a href="{{ button_url }}" class="shrink-0 button button-outline button-sm">
+			{{ button_label }}
+		</a>
+	{% endif %}
+</section>

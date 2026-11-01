@@ -1,0 +1,160 @@
+{% extends "/layouts/main.twig" %}
+
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/settings/general' %}
+
+{% block title p__('title', 'General')|title %}
+{% set xdata %}
+account({{ user|json_encode|raw }})
+{% endset %}
+
+{% set memoryEnabled = option.features.tools.memory.is_enabled|default(false) %}
+{% set memoryAccessible = workspace.subscription.plan.config.tools.memory|default(false) %}
+
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="app/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>{{ p__('heading', 'General') }}</h1>
+	</div>
+
+	<div class="flex flex-col gap-2">
+		<x-form>
+			<form class="flex flex-col gap-2" @submit.prevent="submit" x-ref="form">
+				{% include "/sections/settings/head.twig" with {
+					button_url: 'app/settings/account',
+					button_label: p__('button', 'Account settings')
+				} %}
+
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<h2>{{ p__('heading', 'Preferences') }}</h2>
+
+					<div class="flex flex-col divide-y divide-line-dimmed">
+						{% include "/snippets/theme-picker.twig" %}
+
+						<div class="flex gap-4 justify-between items-center py-4">
+							<div>
+								<label for="language">{{ p__('label', 'Language') }}</label>
+								<p class="text-sm text-content-dimmed">
+									{{ __('Set the display language for the interface.') }}
+								</p>
+							</div>
+
+							<select name="language" id="language" class="w-40 input input-sm shrink-0" @change="submit">
+								{% for locale in locales %}
+									{% if locale.enabled %}
+										<option value="{{ locale.code }}" {{ locale.code == user.language ? 'selected' : '' }}>
+											{{ locale.label }}
+										</option>
+									{% endif %}
+								{% endfor %}
+							</select>
+						</div>
+
+						{# The design gives Capabilities no entry point of its own,
+																																																   so Preferences is where it is reachable from. #}
+						<div class="flex gap-4 justify-between items-center py-4 last:pb-0">
+							<div>
+								<div class="label">{{ p__('label', 'Capabilities') }}</div>
+								<p class="text-sm text-content-dimmed">
+									{{ __('Choose which tools the assistant may use on your account.') }}
+								</p>
+							</div>
+
+							<a href="app/settings/capabilities" class="shrink-0 button button-outline button-sm">
+								{{ p__('button', 'Manage') }}
+							</a>
+						</div>
+					</div>
+				</section>
+
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<h2>{{ p__('heading', 'Personalizations') }}</h2>
+
+					<div>
+						<label for="instructions">{{ p__('label', 'Instruction for chat') }}</label>
+						<p class="mt-1 text-sm text-content-dimmed">
+							{{ __('These will be remembered across your chats.') }}
+						</p>
+
+						<textarea id="instructions" name="preferences[instructions]" rows="4" maxlength="2000" class="mt-3 input" placeholder="{{ __('e.g. keep a casual, conversational tone') }}">{{ user.preferences.instructions|default('') }}</textarea>
+					</div>
+
+					<div class="flex">
+						<button type="submit" class="button button-sm" :processing="isProcessing">
+							{% include "/snippets/spinner.twig" %}
+							{{ p__('button', 'Save changes') }}
+						</button>
+					</div>
+				</section>
+
+				{% if memoryEnabled %}
+					<section class="flex flex-col gap-6 box" data-density="comfortable">
+						<div class="flex gap-2 justify-between items-center">
+							<h2>{{ p__('heading', 'Memory') }}</h2>
+
+							{% if memoryAccessible is same as false %}
+								<a href="app/billing" class="button button-outline button-sm" x-tooltip.raw="{{ __('Upgrade plan to enable the feature') }}">
+									<i class="ti ti-lock-up"></i>
+									{{ p__('button', 'Not available') }}
+								</a>
+							{% endif %}
+						</div>
+
+						<div class="flex flex-col divide-y divide-line-dimmed">
+							{% include "/snippets/settings-toggle.twig" with {
+								name: 'preferences[memories]',
+								label: p__('label', 'Saved memories'),
+								description: __('When enabled, new memories can be saved and referenced in the chat conversations.'),
+								checked: user.preferences.memories|default(false) and memoryAccessible is same as true,
+								disabled: memoryAccessible is same as false
+							} %}
+
+							{% include "/snippets/settings-toggle.twig" with {
+								name: 'preferences[history]',
+								label: p__('label', 'Chat history'),
+								description: __('When enabled, messages from recent chat conversations may be referenced.'),
+								checked: user.preferences.history|default(false) and memoryAccessible is same as true,
+								disabled: memoryAccessible is same as false
+							} %}
+
+							<div class="flex gap-4 justify-between items-center py-4 last:pb-0">
+								<div class="label">{{ p__('label', 'Manage memories') }}</div>
+
+								<a href="app/settings/memories" class="shrink-0 button button-outline button-sm">
+									{{ p__('button', 'Manage') }}
+								</a>
+							</div>
+						</div>
+					</section>
+				{% endif %}
+
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<h2>{{ p__('heading', 'Notifications') }}</h2>
+
+					<div class="flex flex-col divide-y divide-line-dimmed">
+						{% include "/snippets/settings-toggle.twig" with {
+							name: 'preferences[marketing]',
+							label: p__('label', 'News and offers'),
+							description: __('News, tips, and promo codes about the product.'),
+							checked: user.preferences.marketing|default(false),
+							disabled: false
+						} %}
+					</div>
+				</section>
+			</form>
+		</x-form>
+
+		{# Sections injected by plugins built against the pre-settings account
+						page. Kept rendering here, in the same shape, so already-installed
+						plugin builds keep working. #}
+		{% for section in nav.app.account.sections.items|default([]) %}
+			{% if section.template is defined and section.template %}
+				{% include section.template %}
+			{% endif %}
+		{% endfor %}
+	</div>
+{% endblock %}

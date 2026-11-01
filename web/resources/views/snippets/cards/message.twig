@@ -1,0 +1,1194 @@
+<template x-if="{{ ref }}">
+	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" x-data="{
+		editing: false,
+
+		/* Generations no media card already draws (history written before the
+		   card existed, or a pruned tool part), so none is shown twice. */
+		get unclaimedItems() {
+			const claimed = new Set(
+				({{ ref }}.parts || [])
+					.filter(p => (p.type === 'tool' || p.type === 'tool_call') && p.result)
+					.map(p => { try { return JSON.parse(p.result)?.id; } catch (e) { return null; } })
+					.filter(Boolean)
+			);
+
+			return ({{ ref }}.items || []).filter(i => !claimed.has(i.id));
+		},
+
+		isMediaFile(file) {
+			return ['mp3', 'mp4', 'mpeg', 'mpga', 'm4a', 'wav', 'webm']
+				.includes((file.extension || '').toLowerCase());
+		},
+
+		/* Opens the message's images as one set, positioned on the one clicked. */
+		openFilePreview(file) {
+			const images = ({{ ref }}.files || [])
+				.filter(f => f.object == 'image_file')
+				.map(f => ({
+					src: f.url,
+					title: f.meta?.name || f.name || {{ __('Image')|json_encode|e('html_attr') }},
+					type: 'image',
+					size: f.size,
+				}));
+
+			window.preview.open({
+				items: images,
+				index: Math.max(images.findIndex(i => i.src === file.url), 0),
+			});
+		},
+	}" :data-editing="editing ? true : null">
+		<div class="sticky top-2 group" :processing="{{ ref }}.isProcessing ? true : null">
+			<template x-if="{{ ref }}.role == 'user' && {{ ref }}.user">
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :title="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`" :src="{{ ref }}.user.avatar"></x-avatar>
+			</template>
+
+			<template x-if="{{ ref }}.role == 'user' && !{{ ref }}.user">
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="question-mark"></x-avatar>
+			</template>
+
+			<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.assistant">
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
+			</template>
+
+			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant">
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="sparkles" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
+			</template>
+
+			<span class="absolute top-0 left-0 w-full h-full hidden group-[[processing]]:block text-content-dimmed">
+				{% include "snippets/spinner.twig" with {size: '24px', duration:'0.4s'} %}
+			</span>
+		</div>
+
+		<div class="flex flex-col gap-2 min-w-0 grow">
+            {# Execution transport only. All output uses the ordinary message renderer. #}
+            <template x-if="{{ ref }}.agent">
+                <span hidden x-data="agentThread()" x-effect="attach({{ ref }}, conversation?.id)"></span>
+            </template>
+			<template x-if="{{ ref }}.role == 'user' && {{ ref }}.user">
+				<div class="font-bold" x-text="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`"></div>
+			</template>
+
+			<template x-if="{{ ref }}.role == 'user' && !{{ ref }}.user">
+				<div class="font-bold text-content-dimmed">
+					{{ __('Deleted user') }}
+				</div>
+			</template>
+
+			<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.assistant">
+				<div class="font-bold" x-text="{{ ref }}.assistant?.name || ''"></div>
+			</template>
+
+			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant">
+				<div class="font-bold">
+					{{ option.features.chat.name ?? 'AI' }}
+				</div>
+			</template>
+
+			<template x-if="editing">
+				<form @submit.prevent="edit({{ ref }}, content); editing=false" x-data="{content: {{ ref }}.content}" class="flex flex-col gap-2">
+					<div class="p-2 rounded-3xl bg-line-dimmed">
+						<div class="overflow-y-auto autogrow-textarea text-content grow font-primary bg-main rounded-2xl p-4 border border-line" :data-replicated-value="content">
+							<textarea class="block p-0 text-base bg-transparent border-none placeholder:text-content-dimmed ring-0" autocomplete="off" rows="1" required x-model="content" x-ref="content" x-init="$el.focus()"></textarea>
+						</div>
+					</div>
+
+					<div class="flex flex-col gap-2 px-2">
+						<p class="text-xs text-content-dimmed">
+							<i class="ti ti-info-circle translate-y-px inline-block"></i>
+							{{ __('Editing message creates a new branch. Switch between branches using the arrows.') }}
+						</p>
+
+						<div class="flex gap-2 items-center">
+							<button type="submit" :disabled="isProcessing" class="button button-xs">
+								{{ p__('button', 'Submit') }}
+							</button>
+
+							<button @click="editing=false" type="button" class="button button-xs button-outline">
+								{{ p__('button', 'Cancel') }}
+							</button>
+						</div>
+					</div>
+				</form>
+			</template>
+
+			<template x-if="!editing && {{ ref }}.quote && !{{ ref }}.comments?.length">
+				<div class="flex gap-1 items-start text-sm text-content-dimmed">
+					<i class="text-sm ti ti-corner-down-right"></i>
+
+					<div class="grow" x-text="{{ ref }}.quote"></div>
+				</div>
+			</template>
+
+			{# Canvas comments: several passages can ride on one message, each with
+			   the note left on it and the document it came from. #}
+			<template x-if="!editing && {{ ref }}.comments?.length > 0">
+				<div class="flex flex-col gap-2">
+					<template x-for="(note, noteIdx) in {{ ref }}.comments" :key="noteIdx">
+						<div class="flex gap-1 items-start text-sm">
+							<i class="mt-0.5 text-sm ti ti-corner-down-right text-content-dimmed"></i>
+
+							<div class="grow min-w-0">
+								<div class="text-content-dimmed truncate" x-text="note.text"></div>
+								<div x-text="note.comment"></div>
+							</div>
+
+							<span class="badge shrink-0" x-text="note.artifact_title" x-show="note.artifact_title"></span>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="!editing && {{ ref }}.speech">
+				{% include "snippets/audio.twig" with {src: ref ~ '.speech.url', download: true} %}
+			</template>
+
+			<template x-if="!editing && {{ ref }}.input_labels?.length">
+				<div class="flex flex-wrap gap-x-4 gap-y-2 text-sm text-content-dimmed" aria-label="Documents joints">
+					<template x-for="(name, index) in {{ ref }}.input_labels" :key="index">
+						<span class="inline-flex items-center gap-2 min-w-0"><i class="ti ti-paperclip shrink-0" aria-hidden="true"></i><span class="break-all" x-text="name"></span></span>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="{{ ref }}.call && {{ ref }}.call.name == 'dictation'">
+				{% include "snippets/audio.twig" with {download: true} %}
+			</template>
+
+			{# Les livrables d'un Agent se lisent dans son bloc de travail. #}
+			<template x-if="!editing && ({{ ref }}.files || []).some(f => !f.agent)">
+				<div class="flex flex-wrap gap-2">
+					<template x-for="file in {{ ref }}.files.filter(f => !f.agent)" :key="file.url">
+						<a :href="file.url" target="_blank" class="flex gap-2 items-center p-2 pe-4 box min-w-72 max-w-full hover:border-line" download
+							:class="file.object == 'image_file' && 'cursor-zoom-in'"
+							@click="file.object == 'image_file' && ($event.preventDefault(), openFilePreview(file))">
+							<div class="flex justify-center items-center size-10">
+								<template x-if="file.object == 'image_file'">
+									<img :src="file.url" :width="file.width" :height="file.height" alt="" class="object-cover object-center w-full h-full rounded-lg"/>
+								</template>
+
+								<template x-if="file.object == 'file'">
+									<i class="text-2xl ti ti-file-description"></i>
+								</template>
+							</div>
+
+							<div class="flex min-w-0 flex-col gap-0.5">
+								<div class="flex gap-2 items-center text-sm font-bold">
+									<template x-if="file.object == 'image_file'">
+										<span>{{ __('Image file') }}</span>
+									</template>
+
+									<template x-if="file.object == 'file'">
+										<span class="break-all" x-text="file.name || {{ __('File')|json_encode }}"></span>
+									</template>
+
+									<template x-if="file.object == 'file' && !file.generated && !file.is_vectorized && !isMediaFile(file)">
+										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __("Couldn't extract the file contents") }}"></i>
+									</template>
+								</div>
+
+								<div class="text-xs text-content-dimmed">
+									<template x-if="file.object == 'image_file'">
+										<div>
+											<span class="uppercase" x-text="file.extension"></span>
+											·
+											<span>
+												<span x-text="file.width"></span>
+												x
+												<span x-text="file.height"></span>
+											</span>
+										</div>
+									</template>
+
+									<template x-if="file.object == 'file'">
+										<div>
+											<span class="uppercase" x-text="file.extension"></span>
+											·
+											<x-filesize x-show="file.size !== null && file.size !== undefined" :data-value="file.size"></x-filesize>
+										</div>
+									</template>
+								</div>
+							</div>
+
+							<i class="text-2xl ms-auto ti text-content-dimmed"
+								:class="file.object == 'image_file' ? 'ti-arrows-diagonal' : 'ti-download'"></i>
+						</a>
+					</template>
+				</div>
+			</template>
+
+			{# Les plans, voix et musiques qu'un Agent a livrés se lisent ici, avec les
+			   lecteurs de la carte média (cards/media.twig), plutôt qu'en téléchargement seul. #}
+			<template x-if="!editing && ({{ ref }}.files || []).some(f => f.generated && f.media && !f.agent)">
+				<div class="grid gap-2 max-w-2xl">
+					{# Côte à côte : des plans verticaux empilés occupaient plusieurs écrans. #}
+					<div class="grid gap-2 grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
+						<template x-for="file in ({{ ref }}.files || []).filter(f => f.generated && f.media === 'video' && !f.agent).sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true }))" :key="'video-' + file.url">
+							<video :src="file.url" controls playsinline preload="metadata" :aria-label="file.name" class="block h-auto w-full max-h-[32rem] rounded-xl border border-line-dimmed bg-line-dimmed"></video>
+						</template>
+					</div>
+					<template x-for="file in ({{ ref }}.files || []).filter(f => f.generated && f.media === 'audio' && !f.agent).sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true }))" :key="'audio-' + file.url">
+						<div>
+							{% include "snippets/audio.twig" with {src: 'file.url', download: true} %}
+						</div>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="{{ ref }}.call && {{ ref }}.call.name == 'file_analyse'">
+				<div class="flex">
+					<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line">
+						<div class="flex justify-center items-center w-10 h-10">
+							<i class="text-2xl ti ti-file-description"></i>
+						</div>
+
+						<div>
+							<div class="flex gap-2 items-center text-sm font-bold">
+								{{ __('File') }}
+							</div>
+
+							<div class="mt-0.5 text-xs text-content-dimmed shimmer">
+								{{ __('Analysing file content...') }}
+							</div>
+						</div>
+					</div>
+				</div>
+			</template>
+
+			<template x-if="!editing && {{ ref }}.role == 'assistant' && (!{{ ref }}.parts || {{ ref }}.parts.length === 0) && !{{ ref }}.content && ({{ ref }}.isProcessing || {{ ref }}.status_label)">
+				<div class="py-1 text-sm text-content-dimmed" aria-live="polite">
+					<span class="truncate" :class="{{ ref }}.isProcessing ? 'shimmer' : 'text-failure'" x-text="{{ ref }}.status_label || processingLabel"></span>
+				</div>
+			</template>
+
+			{# An empty bubble has no footer, so a failed or interrupted answer
+			   would otherwise leave nothing to click. The two flags live only
+			   in the running page: a reloaded conversation used to render such
+			   an answer as a void, with neither an explanation nor a way out,
+			   so an assistant turn that holds nothing counts as one too. #}
+			<template x-if="!editing && {{ ref }}.role == 'assistant' && !{{ ref }}.agent && !{{ ref }}.isProcessing && !{{ ref }}.status_label && (!{{ ref }}.parts || {{ ref }}.parts.length === 0) && !{{ ref }}.content">
+				<div class="flex flex-col items-start gap-2">
+					<div class="flex items-center gap-2 text-sm text-content-dimmed">
+						<i class="ti ti-exclamation-circle text-base text-failure"></i>
+						<span>{{ __('This response didn’t complete.') }}</span>
+					</div>
+					<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="button button-xs button-outline">
+						<i class="ti ti-refresh"></i>
+						{{ __('Retry') }}
+					</button>
+				</div>
+			</template>
+
+			<template x-if="!editing && {{ ref }}.parts?.length > 0">
+				<div class="flex flex-col gap-2" x-data="{
+					/* Resolves the [S1] markers in the answer. Same list the
+					   Sources block shows, so a chip and its row agree. */
+					get citationSources() {
+						return ({{ ref }}.parts || []).filter(p => p.type === 'source' || p.type === 'citation');
+					},
+
+					get groups() {
+						const result = [];
+						const sources = [];
+						let activity = null;
+						let steps = null;
+						let agentCall = null;
+						let canvas = null;
+						let media = null;
+						let views = null;
+
+						// A run of Canvas writes gets one card group of its
+						// own, placed after the activity row it came out of, so
+						// documents written back to back read as one step with
+						// its cards rather than an alternating ladder. Keyed by
+						// artifact so a document written and then revised in the
+						// same turn is one card in its latest position, not two.
+						const cardIndex = new Map();
+
+						const flush = () => {
+							if (steps) { result.push(steps); steps = null; }
+							if (activity) { result.push(activity); activity = null; }
+							if (canvas) { result.push(canvas); canvas = null; }
+							if (media) { result.push(media); media = null; }
+							if (views) { result.push(views); views = null; }
+						};
+
+						// The generations this turn produced, as the server
+						// last described them. A message reopened after the
+						// fact carries these; the tool result it was streamed
+						// with does not, having been frozen mid-flight.
+						// Preferring the item means a finished image is drawn
+						// finished on load instead of polling to discover it.
+						const items = new Map(
+							({{ ref }}.items || []).map(i => [i.id, i])
+						);
+
+						// The marker QuestionAnswerResolver writes when it
+						// releases a turn parked on a tool that no longer
+						// exists.
+						const isReleased = (part) => {
+							if (!part.result) { return false; }
+							try { return JSON.parse(part.result)?.unavailable === true; } catch (e) { return false; }
+						};
+
+						const mediaTools = {
+							generate_image: 'image',
+							generate_video: 'video',
+							generate_speech: 'speech',
+							generate_music: 'music',
+							transcribe_media: 'transcription',
+						};
+
+						// The card as it is drawn, once there is something to
+						// draw. A call still in flight gets no card at all: the
+						// activity row above already names what is running
+						// (Generating image..., Transcribing...), so a
+						// second placeholder under it says the same thing
+						// twice — and says it in the wrong shape, since the
+						// kind is known long before the result that gives the
+						// card its form.
+						//
+						// The waiting state that remains is the one nothing
+						// else covers: a generation the provider has accepted
+						// and is still working on after the turn has ended.
+						// That one has a result, and an item to poll.
+						const mediaCard = (part) => {
+							const kind = mediaTools[part.name];
+
+							if (!kind) { return null; }
+
+							if (!part.result) { return null; }
+
+							let card;
+							try { card = JSON.parse(part.result); } catch (e) { return null; }
+
+							// Everything written before this card existed has
+							// a prose result, not JSON. Those fall through to
+							// the chip below, which is why it is kept.
+							if (!card || !card.id) { return null; }
+
+							card.kind = card.kind || kind;
+
+							const item = items.get(card.id);
+
+							if (item) {
+								card.state = item.state;
+								card.progress = item.progress;
+								card.title = item.title || card.title;
+								card.url = item.output_file?.url || card.url;
+								card.text = item.content?.text ?? item.content ?? card.text;
+								card.voice = item.voice?.name ?? card.voice;
+								card.language = item.content?.language ?? card.language;
+
+								// Timed segments, when the provider returned
+								// them. Read from the item rather than the tool
+								// result: they would multiply the size of the
+								// transcript the model re-reads every turn, and
+								// it has no use for the timings.
+								card.segments = item.content?.segments ?? card.segments;
+								// A video's output file is an mp4 and carries no
+								// dimensions; its cover image does.
+								card.width = item.output_file?.width || item.cover_image?.width || card.width;
+								card.height = item.output_file?.height || item.cover_image?.height || card.height;
+								card.blur_hash = item.output_file?.blur_hash || card.blur_hash;
+								card.cover = item.cover_image?.url || card.cover;
+
+								// What the generation was actually made from,
+								// after the tool truncated the references to
+								// what the model could take. Read from the item
+								// rather than from the result's `used_images`,
+								// which carries only the references and not the
+								// files -- putting URLs in the tool result would
+								// hand the model something to print. Absent
+								// mid-stream, since items only arrive with the
+								// message event that closes the turn.
+								card.inputs = (item.input_files || [])
+									.filter(f => f.url)
+									.map(f => ({
+										url: f.url,
+										width: f.width,
+										height: f.height,
+										blur_hash: f.blur_hash,
+									}));
+							}
+
+							return { key: card.id, card };
+						};
+
+						// The text of the document as the call carried it, so
+						// an inline card can paint from the write itself
+						// instead of asking the server for what it already
+						// has. Undefined when the call did not carry it — a
+						// patch — and the card fetches instead.
+						//
+						// This has to agree with the server, which applies
+						// `edits` in preference to `content` and would not
+						// have used a rewrite here. Models do send an empty
+						// `content` alongside their edits, and taking that at
+						// face value blanked the card while the document
+						// itself was fine.
+						const draftOf = (part) => {
+							const params = part.params || {};
+							const patched = Array.isArray(params.edits) && params.edits.length > 0;
+
+							if (patched || typeof params.content !== 'string' || params.content === '') {
+								return undefined;
+							}
+
+							return params.content;
+						};
+
+						const canvasCard = (part) => {
+							if (!part.result) {
+								// The write is still in flight. The title and
+								// the kind arrive well before the document does
+								// — the server reads them out of the arguments
+								// as they are written and sends them on as
+								// `tool-args` — so the card stands in for it in
+								// the shape it will land in, and nothing jumps
+								// when it does.
+								//
+								// Before that first read there is nothing to
+								// take the shape of, and a placeholder put down
+								// in the wrong one and corrected a moment later
+								// is worse than one that waits: the activity
+								// row above already says a document is being
+								// written. `canvas_create` states its kind
+								// first of all, so the wait is the length of
+								// one short argument. `canvas_update` only
+								// states a kind when it is changing one, so it
+								// stands in as soon as anything at all is
+								// known — where the revision belongs is settled
+								// by the result.
+								// `argsSettled` is the server saying no further
+								// argument will arrive before the call
+								// completes: a model that wrote its kind after
+								// the document costs the card its shape, not
+								// its existence.
+								const params = part.params || {};
+
+								if (
+									Object.keys(params).length === 0
+									|| (part.name === 'canvas_create'
+										&& !params.kind
+										&& !part.argsSettled)
+								) {
+									return null;
+								}
+
+								return {
+									key: part.id || part.name,
+									card: {
+										pending: true,
+										kind: params.kind || 'document',
+										title: params.title || params.identifier || '',
+										draft: draftOf(part),
+									},
+								};
+							}
+
+							let card;
+							try { card = JSON.parse(part.result); } catch (e) { return null; }
+							if (!card || !card.id) { return null; }
+
+							const draft = draftOf(part);
+							if (draft !== undefined) { card.draft = draft; }
+
+							return { key: card.id, card };
+						};
+
+
+						for (const rawPart of {{ ref }}.parts || []) {
+							const type = rawPart.type === 'citation'
+								? 'source'
+								: ((rawPart.type === 'reasoning' || rawPart.type === 'thinking')
+									? 'reasoning'
+									: (rawPart.type === 'tool_call' ? 'tool' : rawPart.type));
+							const part = { ...rawPart, type };
+
+							if (agentCall && (part.step || part.agent)) {
+								// L'Agent parle sous sa propre ligne de parole, comme chez Atoms :
+								// son déroulé d'abord, puis sa réponse.
+								(part.step ? agentCall.steps : agentCall.answer).push(part);
+								continue;
+							}
+							if (part.step) {
+								// Le travail d'un Agent : ses étapes et ses commandes
+								// se suivent dans un bloc compact, sa réponse non.
+								if (activity || canvas || media) { flush(); }
+								if (!steps) { steps = { type: 'agent_steps', parts: [] }; }
+								steps.parts.push(part);
+								continue;
+							}
+							if (steps) { result.push(steps); steps = null; }
+
+							if (type === 'preset') {
+								// The seed turn of a conversation started from a
+								// preset: rendered as the wizard's answers.
+								flush();
+								result.push({ type: 'preset', part });
+							} else if (type === 'text') {
+								flush();
+								result.push({ type: 'text', content: part.text ?? part.content ?? '' });
+							} else if (type === 'error') {
+								flush();
+								result.push({ type: 'error', part });
+							} else if (type === 'source') {
+								// Collected, not placed here. Sources arrive next to the
+								// search that produced them, so leaving them inline would
+								// cut the answer into fragments and repeat the block once
+								// per search. One list, under the answer, is what a reader
+								// expects — and what they can act on.
+								if (!sources.some(s => s.url === part.url)) { sources.push(part); }
+							} else if (type === 'tool' && isReleased(part)) {
+								// A call the turn was parked on whose tool has
+								// since gone -- a connector removed, a plugin
+								// uninstalled. One line, not a card to answer.
+								flush();
+								result.push({ type: 'released', part });
+							} else if (
+								type === 'tool'
+								&& isApprovalTool(part.name)
+								&& !part.result
+								&& !{{ ref }}.isProcessing
+							) {
+								// A connector (5.1) call waiting on the
+								// user's approval. While the turn streams, a
+								// call with no result is simply running, and
+								// stays in the activity row.
+								flush();
+								result.push({ type: 'connector_approval', part });
+							} else if (type === 'tool' && part.name === 'ask_questions') {
+								// Its own card, never folded into the activity row:
+								// this is the turn's live surface.
+								flush();
+								result.push({ type: 'questions', part });
+							} else if (type === 'tool' && part.name === 'pick_voice') {
+								flush();
+								result.push({ type: 'voices', part });
+							} else if (type === 'tool' && part.name === 'schedule_agent' && part.result) {
+								flush();
+								result.push({ type: 'agent_schedule', part });
+							} else if (type === 'tool' && part.name === 'call_agent' && part.result) {
+								// L'Agent mobilisé par le chat : sa propre carte, avec l'accord
+								// à donner puis le suivi du travail.
+								flush();
+								agentCall = { type: 'agent_call', part, steps: [], answer: [] };
+								result.push(agentCall);
+							} else {
+								if (!activity) { activity = { type: 'activity', parts: [] }; }
+								activity.parts.push(part);
+
+								// A connector call whose result the
+								// connector's own interface shows: drawn
+								// after the activity row, so it stays in
+								// view while the row is folded.
+								const view = type === 'tool' ? getConnectorView(part) : null;
+
+								if (view) {
+									if (!views) { views = { type: 'views', cards: [] }; }
+									views.cards.push({ id: view });
+								}
+
+								if (type === 'tool' && mediaTools[part.name]) {
+									const entry = mediaCard(part);
+
+									if (entry) {
+										if (!media) { media = { type: 'media', cards: [] }; }
+
+										// Keyed by the item, so a generation that
+										// appears twice in one turn is one card in
+										// its latest position rather than two.
+										const previous = cardIndex.get(entry.key);
+
+										if (previous) {
+											const at = previous.group.cards.indexOf(previous.card);
+											if (at !== -1) { previous.group.cards.splice(at, 1); }
+										}
+
+										cardIndex.set(entry.key, { group: media, card: entry.card });
+										media.cards.push(entry.card);
+									}
+								}
+								if (type === 'tool' && (part.name === 'canvas_create' || part.name === 'canvas_update')) {
+									const entry = canvasCard(part);
+
+									if (entry) {
+										if (!canvas) { canvas = { type: 'canvas', cards: [] }; }
+
+										// The pending card is replaced in place
+										// once the result lands, and a later
+										// revision pulls the card out of the
+										// earlier group into this one.
+										const previous = cardIndex.get(entry.key)
+											?? (part.id ? cardIndex.get(part.id) : undefined);
+
+										if (previous) {
+											const at = previous.group.cards.indexOf(previous.card);
+											if (at !== -1) { previous.group.cards.splice(at, 1); }
+										}
+
+										cardIndex.delete(part.id);
+										cardIndex.set(entry.key, { group: canvas, card: entry.card });
+										canvas.cards.push(entry.card);
+									}
+								}
+							}
+						}
+
+						flush();
+
+						if (sources.length) { result.push({ type: 'sources', parts: sources }); }
+						// Le chat parle d'abord, l'Agent ensuite, comme le chef d'équipe puis l'ingénieur chez Atoms.
+						if (agentCall) { result.splice(result.indexOf(agentCall), 1); result.push(agentCall); }
+
+						// A group can be emptied by a later revision claiming its
+						// only card. Canvas cards split by where they are read.
+						return result
+							.filter(g => g && (g.type !== 'canvas' || g.cards.length > 0))
+							.filter(g => g && (g.type !== 'media' || g.cards.length > 0))
+							.map(g => {
+								if (g.type !== 'canvas') { return g; }
+
+								const placement = (c) => (c.kind && c.kind !== 'document')
+									? 'inline'
+									: 'panel';
+
+								return {
+									...g,
+									inline: g.cards.filter(c => placement(c) === 'inline'),
+									panel: g.cards.filter(c => placement(c) === 'panel'),
+								};
+							});
+					}
+				}">
+					{# Keyed by what the group is, so Alpine never reuses a text row
+					   as a questions card when the parts change under it. #}
+					<template x-for="(group, groupIdx) in groups"
+						:key="group.type + ':' + groupIdx + ':' + (group.part?.id || group.cards?.[0]?.id || '')">
+						<div>
+							<template x-if="group.type === 'activity' && {{ ref }}.role == 'assistant'">
+								<div x-data="{ expanded: false }">
+									<button type="button" @click="expanded = !expanded" :aria-expanded="expanded.toString()" class="flex w-full items-center gap-1 py-1 text-left text-sm text-content-dimmed hover:text-content">
+										<span class="min-w-0 truncate" :class="groupIdx === groups.length - 1 && {{ ref }}.isProcessing && 'shimmer'" x-text="getGroupSummary(group, {{ ref }}.isProcessing)"></span>
+
+										<i class="ti ti-chevron-right shrink-0 transition-transform duration-200 inline-flex" :class="expanded && 'rotate-90'"></i>
+									</button>
+
+									<div class="grid transition-[grid-template-rows,margin] duration-300 ease-out" :class="expanded ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr]'">
+										<div class="overflow-hidden flex flex-col gap-2">
+											<template x-for="(part, partIdx) in group.parts" :key="partIdx">
+												<div>
+													<template x-if="part.type === 'reasoning' && ((part.sections && part.sections.some(s => (s.text || '').trim().length > 0 || s.title)) || ((!part.sections || part.sections.length === 0) && (part.text || '').trim().length > 0))">
+														<div class="flex gap-4">
+															<div class="flex flex-col gap-2 items-center w-4 shrink-0">
+																<i class="ti ti-point text-base text-content-dimmed"></i>
+																<span class="w-px h-full grow bg-line"></span>
+															</div>
+
+															<div class="text-content-dimmed flex flex-col gap-4 w-full min-w-0" :class="groupIdx < groups.length-1 || !{{ ref }}.isProcessing ? 'pb-2' : ''">
+																<template x-if="part.sections && part.sections.length > 0">
+																	<template x-for="(section, sIdx) in part.sections" :key="sIdx">
+																		<div class="flex flex-col gap-1" x-data="{ showFull: false }" x-show="(section.text || '').trim().length > 0 || section.title">
+																			<template x-if="section.title">
+																				<p class="font-semibold text-sm text-content" x-text="section.title"></p>
+																			</template>
+																			<template x-if="(section.text || '').trim().length > 0">
+																				<div>
+																					<div :class="!showFull && 'line-clamp-2'">
+																						<x-markdown size="sm" x-effect="$el.setContent(section.text || '')" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
+																					</div>
+																					<button type="button" @click="showFull = !showFull" class="font-medium text-sm text-content-dimmed hover:text-content mt-1">
+																						<span x-text="showFull ? {{ __('Show less')|json_encode|e('html_attr') }} : {{ __('Show more')|json_encode|e('html_attr') }}"></span>
+																					</button>
+																				</div>
+																			</template>
+																		</div>
+																	</template>
+																</template>
+																<template x-if="(!part.sections || part.sections.length === 0) && (part.text || '').trim().length > 0">
+																	<div x-data="{ showFull: false }">
+																		<div :class="!showFull && 'line-clamp-2'">
+																			<x-markdown size="sm" x-effect="$el.setContent(part.text)" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
+																		</div>
+																		<button type="button" @click="showFull = !showFull" class="font-medium text-sm text-content-dimmed hover:text-content" :class="showFull ? 'mt-5' : 'mt-2'">
+																			<span x-text="showFull ? {{ __('Show less')|json_encode|e('html_attr') }} : {{ __('Show more')|json_encode|e('html_attr') }}"></span>
+																		</button>
+																	</div>
+																</template>
+															</div>
+														</div>
+													</template>
+
+													<template x-if="part.type === 'tool'">
+														<div class="flex gap-4">
+															<div class="flex flex-col gap-2 items-center w-4 shrink-0 pt-0.5">
+																<i class="ti text-base text-content-dimmed" :class="getToolIcon(part)"></i>
+																<span class="w-px h-full grow bg-line"></span>
+															</div>
+
+															<div class="text-sm flex flex-col gap-1 min-w-0 flex-1" :class="groupIdx < groups.length-1 || !{{ ref }}.isProcessing ? 'pb-2' : ''">
+																<p class="truncate font-semibold" :class="part.result === null && {{ ref }}.isProcessing && 'shimmer'" x-text="getToolLabel(part, {{ ref }}.isProcessing)"></p>
+
+																<template x-if="part.agentOutput">
+																	<div class="grid gap-3 min-w-0 mt-2">
+																		<pre x-show="part.command" class="m-0 rounded-lg bg-line-dimmed border border-line p-3 text-xs text-content font-mono whitespace-pre-wrap break-all max-h-40 overflow-auto"><code x-text="part.command"></code></pre>
+																		<div x-show="part.output" class="content prose-sm text-content min-w-0 max-h-80 overflow-auto">
+																			<x-markdown x-effect="$el.setContent(part.output || '')" :animate="false"></x-markdown>
+																		</div>
+																	</div>
+																</template>
+																<template x-if="!part.agentOutput && getToolParamDetail(part)">
+																	<p x-text="getToolParamDetail(part)" class="text-content-dimmed whitespace-pre-wrap break-words max-h-64 overflow-auto"></p>
+																</template>
+
+															</div>
+														</div>
+											</template>
+
+											<template x-if="part.type === 'file'">
+												<div class="flex gap-4">
+													<div class="flex flex-col gap-2 items-center w-4 shrink-0 pt-0.5">
+														<i class="ti ti-file-check text-base text-content-dimmed"></i>
+														<span class="w-px h-full grow bg-line"></span>
+													</div>
+													<p class="text-sm pb-2 font-semibold text-content-dimmed">{{ __('File') }}</p>
+												</div>
+											</template>
+										</div>
+									</template>
+
+											<template x-if="!(groupIdx === groups.length - 1 && {{ ref }}.isProcessing)">
+												<div class="flex gap-4">
+													<div class="flex flex-col gap-2 items-center w-4 shrink-0 justify-center">
+														<i class="ti ti-circle-check text-base text-content-dimmed"></i>
+													</div>
+
+													<div class="text-content text-sm font-semibold">
+														{{ __('Done') }}
+													</div>
+												</div>
+											</template>
+										</div>
+									</div>
+								</div>
+							</template>
+
+							<template x-if="group.type === 'error'">
+								<div class="flex gap-4">
+									<div class="flex flex-col gap-2 items-center w-4 shrink-0 pt-0.5">
+										<i class="ti ti-exclamation-circle text-base text-failure"></i>
+										<span class="w-px h-full grow bg-failure"></span>
+									</div>
+
+									<div class="flex flex-col gap-1 w-full min-w-0 text-sm">
+										<p class="font-semibold text-failure">{{ __('Error') }}</p>
+										<p class="text-content" x-text="$__(group.part.message)"></p>
+
+										{# The category tells the reader which side broke; the
+										   reference is the key its log line is filed under. Both
+										   are ASCII identifiers, so they are shown rather than
+										   translated — they exist to be quoted in a bug report. #}
+										<template x-if="group.part.code || group.part.reference">
+											<p class="text-xs text-content-dimmed font-mono select-all break-all"
+												x-text="[group.part.code, group.part.reference].filter(Boolean).join(' · ')"></p>
+										</template>
+									</div>
+								</div>
+							</template>
+
+							<template x-if="group.type === 'sources'">
+								<div x-data="{ expanded: false }">
+									<button type="button" @click="expanded = !expanded" :aria-expanded="expanded.toString()" class="flex w-full items-center gap-1 py-1 text-left text-sm text-content-dimmed hover:text-content">
+										<span class="min-w-0 truncate" x-text="getGroupSummary(group, {{ ref }}.isProcessing)"></span>
+
+										<i class="ti ti-chevron-right shrink-0 transition-transform duration-200 inline-flex" :class="expanded && 'rotate-90'"></i>
+									</button>
+
+									<div class="grid transition-[grid-template-rows,margin] duration-300 ease-out" :class="expanded ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr]'">
+										<div class="overflow-hidden flex flex-col gap-2">
+											<template x-for="(part, partIdx) in group.parts" :key="partIdx">
+												<div class="flex gap-4 group">
+													<div class="flex flex-col gap-2 items-center w-4 shrink-0 pt-0.5">
+														<i class="ti text-base text-content-dimmed group-hover:text-content" :class="/^D\d+$/.test(part.citation_id || '') ? 'ti-brand-office' : 'ti-link'"></i>
+														<span class="w-px h-full grow bg-line"></span>
+													</div>
+
+													<div class="text-sm flex flex-col group/link" :class="groupIdx < groups.length-1 || !{{ ref }}.isProcessing ? 'pb-2' : ''">
+														<a :href="part.url" target="_blank" rel="noopener noreferrer" class="truncate font-semibold group-hover/link:underline" x-text="part.title || part.url"></a>
+														<a :href="part.url" target="_blank" rel="noopener noreferrer" class="pt-1 text-content-dimmed truncate group-hover/link:text-content" x-text="/^D\d+$/.test(part.citation_id || '') ? ['SharePoint', part.snippet].filter(Boolean).join(' · ') : part.url"></a>
+													</div>
+												</div>
+											</template>
+										</div>
+									</div>
+								</div>
+							</template>
+
+							<template x-if="group.type === 'text'">
+								<div class="content selection:bg-accent/50">
+									{# setSources first: the chips are built during the render,
+									   so the sources have to be known by then. #}
+									<x-markdown x-effect="$el.setSources(citationSources); $el.setContent(group.content)" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
+								</div>
+							</template>
+
+							{# Canvas document cards. Where each one is read
+							   follows its kind: an email, a message, a post or
+							   a letter is rendered here in the thread, while a
+							   long-form document stays a chip that opens the
+							   panel. Either way the contents are fetched
+							   rather than carried in the tool result. #}
+							<template x-if="group.type === 'canvas'">
+								<div class="flex flex-col gap-2">
+									{# Documents whose kind puts them in the
+									   thread are read here, one under another
+									   at full width. The rest keep the chip
+									   that opens the panel, and those wrap. #}
+									<template x-for="(card, cardIdx) in group.inline" :key="card.id || `inline-${cardIdx}`">
+										<div>
+											{% include "/snippets/cards/artifact.twig" %}
+										</div>
+									</template>
+
+									<div class="flex flex-wrap gap-2" x-show="group.panel.length > 0">
+									<template x-for="(card, cardIdx) in group.panel" :key="card.id || cardIdx">
+										{# `=== true` on purpose: x-bind replaces an undefined result with
+										   an empty string when the expression contains a dot, and for a
+										   boolean attribute that reads as "set" — so `:disabled="card.pending"`
+										   would disable every resolved card. #}
+										<button type="button"
+											class="flex grow basis-72 max-w-sm gap-2 items-center p-2 pe-4 box text-start cursor-pointer hover:border-line disabled:cursor-default"
+											:disabled="card.pending === true"
+											@click="openCanvas(card)">
+											<div class="flex justify-center items-center size-10 shrink-0">
+												<i class="text-2xl ti ti-file-description" :class="card.pending && 'shimmer'"></i>
+											</div>
+
+											<div class="min-w-0 grow">
+												<div class="text-sm font-bold truncate" x-text="card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></div>
+
+												<template x-if="card.pending">
+													<div class="mt-0.5 text-xs text-content-dimmed shimmer">
+														{{ __('Writing document...') }}
+													</div>
+												</template>
+
+												<template x-if="!card.pending">
+													<div class="mt-0.5 text-xs text-content-dimmed flex items-center gap-1">
+														<span class="uppercase" x-text="card.format === 'code' ? (card.language || 'code') : card.format"></span>
+														<span>·</span>
+														<x-filesize :data-value="card.size"></x-filesize>
+													</div>
+												</template>
+											</div>
+
+											<i class="text-xl ti ti-layout-sidebar-right-expand text-content-dimmed shrink-0" x-show="!card.pending"></i>
+										</button>
+									</template>
+									</div>
+								</div>
+							</template>
+
+							{# Generations, at a size worth looking at. `data-media-group`
+							   scopes the preview gallery to this turn, so paging moves
+							   between the images of one reply rather than the page.
+
+							   Stacked rather than wrapped, as Canvas stacks its inline
+							   documents: two of these do not fit side by side anyway, and
+							   a flex row sizes its items to their content -- which
+							   collapsed a card that had no image in it yet to a fraction
+							   of its width, so the placeholder was a different shape from
+							   the thing it was standing in for. #}
+							<template x-if="group.type === 'media'">
+								<div class="flex flex-col gap-3" data-media-group>
+									<template x-for="(card, cardIdx) in group.cards" :key="card.id || `media-${cardIdx}`">
+										<div>
+											{% include "/snippets/cards/media.twig" %}
+										</div>
+									</template>
+								</div>
+							</template>
+							<template x-if="group.type === 'questions'">
+								<div @questions:submit.stop="submitAnswers($event.detail)" @questions:dismiss.stop="dismissQuestions($event.detail)">
+									{% include "/snippets/cards/questions.twig" with { 'ref': ref } %}
+								</div>
+							</template>
+
+							<template x-if="group.type === 'agent_steps' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/agent-steps.twig" %}
+							</template>
+
+							<template x-if="group.type === 'agent_call' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/agent-call.twig" with { 'ref': ref } %}
+							</template>
+
+							<template x-if="group.type === 'agent_schedule' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/agent-schedule.twig" %}
+							</template>
+
+
+							<template x-if="group.type === 'views'">
+								<div class="flex flex-col gap-3">
+									<template x-for="card in group.cards" :key="card.id">
+										<x-connector-view :data-view="card.id"></x-connector-view>
+									</template>
+								</div>
+							</template>
+
+							<template x-if="group.type === 'connector_approval'">
+								<div @questions:submit.stop="submitAnswers($event.detail)" @questions:dismiss.stop="dismissQuestions($event.detail)">
+									{% include "/snippets/cards/connector-approval.twig" with { 'ref': ref } %}
+								</div>
+							</template>
+
+							<template x-if="group.type === 'released'">
+								<div class="flex gap-2 items-center text-sm text-content-dimmed">
+									<i class="ti ti-plug-connected-x"></i>
+									<span>{{ __('A step here waited on a tool that is no longer available, so it was skipped.') }}</span>
+								</div>
+							</template>
+
+							<template x-if="group.type === 'voices'">
+								<div @questions:submit.stop="submitAnswers($event.detail)" @questions:dismiss.stop="dismissQuestions($event.detail)">
+									{% include "/snippets/cards/voices.twig" with { 'ref': ref } %}
+								</div>
+							</template>
+
+							{# The wizard's questions and answers, standing in
+							   for a message body the user never wrote. Same
+							   shape as an answered ask_questions card, on
+							   purpose — from the reader's side both are "here
+							   is what was asked, here is what I said" — but
+							   with no tool machinery behind it: the rows come
+							   ready-made from the server. #}
+							<template x-if="group.type === 'preset'">
+								<div class="box flex flex-col gap-4 w-full max-w-2xl">
+									{# Which template was filled in, above the
+									   answers to it. The preset is the
+									   provenance of this turn rather than of the
+									   conversation — the follow-ups after it are
+									   nobody's template — so it belongs in the
+									   message and scrolls away with it.
+
+									   Read from the conversation, not from
+									   `group.part.preset`: the association is
+									   resolved live, so a renamed preset reads
+									   correctly here, and documents converted
+									   from the old Writer stored only an id in
+									   the part. Absent when the preset has since
+									   been deleted, which is why this is guarded
+									   rather than assumed. #}
+									<template x-if="conversation?.preset">
+										<div class="flex gap-3 items-center pb-4 border-b border-line-dimmed">
+											<x-avatar :style="{backgroundColor: conversation.preset.color, color: '#fff'}" :title="conversation.preset.title" :icon="conversation.preset.image"></x-avatar>
+
+											<div class="min-w-0 grow">
+												<div class="text-sm font-bold" x-text="conversation.preset.title"></div>
+												<div class="text-sm text-content-dimmed line-clamp-2" x-text="conversation.preset.description"></div>
+											</div>
+
+											<a :href="`app/writer/${conversation.preset.id}`" class="button button-outline button-sm shrink-0">
+												{{ p__('button', 'Use again') }}
+											</a>
+										</div>
+									</template>
+
+									<template x-for="(row, i) in (group.part.answers || [])" :key="i">
+										<div>
+											<div class="text-sm font-medium" x-text="row.label"></div>
+											<div class="text-sm text-content-dimmed" x-text="row.value"></div>
+										</div>
+									</template>
+								</div>
+							</template>
+						</div>
+					</template>
+
+					{# Closes the message rather than sitting in the card: the
+					   turn is unfinished until the card is dealt with, and that
+					   is a fact about the message. isAnswerable() is false the
+					   moment it is answered, skipped or dismissed, so this
+					   disappears with it. The wording follows whichever card is
+					   open — "answer the questions" over a list of voices reads
+					   like a second, missing prompt. #}
+					<template x-if="isAnswerable({{ ref }})">
+						<div class="text-sm text-content-dimmed"
+							x-text="pendingPrompt === 'pick_voice'
+								? `{{ __('Choose a voice above to continue') }}`
+								: (pendingPrompt === 'approval'
+									? `{{ __('Allow or deny the request above to continue') }}`
+									: `{{ __('Answer the questions above to continue') }}`)"></div>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="!editing && (!{{ ref }}.parts || {{ ref }}.parts.length === 0) && {{ ref }}.content">
+				<div class="content selection:bg-accent/50">
+					<x-markdown x-effect="$el.setContent({{ ref }}.content)" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
+				</div>
+			</template>
+
+			{# Kept for what the media cards cannot draw: older conversations whose
+			   tool results are prose, and items whose tool part was pruned. #}
+			<template x-if="!editing && unclaimedItems.length > 0">
+				<div class="flex flex-wrap gap-2">
+					<template x-for="item in unclaimedItems">
+						<div class="flex shrink-0">
+							<a :href="`app/${toolKey(item)}/${item.id}`" class="flex gap-2 items-center p-2 pe-4 box min-w-64 max-w-full hover:border-line" target="_blank" x-tooltip="item.title || item.params?.prompt">
+								<div class="flex items-center justify-center size-10 rounded-lg bg-line overflow-hidden text-main">
+									<template x-if="item.object == 'image' && item.output_file">
+										<img :src="item.output_file.url" alt="" class="object-cover object-center w-full h-full"/>
+									</template>
+
+									<template x-if="item.object == 'image' && !item.output_file">
+										<i class="text-2xl ti ti-photo text-content"></i>
+									</template>
+
+									<template x-if="item.object == 'video' && item.cover_image">
+										<img :src="item.cover_image.url" alt="" class="object-cover object-center w-full h-full"/>
+									</template>
+
+									<template x-if="item.object == 'video' && !item.cover_image">
+										<i class="text-2xl ti ti-video text-content"></i>
+									</template>
+
+									<template x-if="item.object == 'speech'">
+										<i class="text-2xl ti ti-microphone text-content"></i>
+									</template>
+
+									<template x-if="item.object == 'composition'">
+										<i class="text-2xl ti ti-music text-content"></i>
+									</template>
+
+									<template x-if="item.object == 'transcription'">
+										<i class="text-2xl ti ti-file-text text-content"></i>
+									</template>
+
+									<template x-if="item.object == 'document'">
+										<i class="text-2xl ti ti-file-text text-content"></i>
+									</template>
+								</div>
+
+								<div>
+									<div class="text-sm font-bold truncate max-w-48" x-text="item.title || item.params?.prompt"></div>
+
+									<div class="mt-0.5 text-xs uppercase text-content-dimmed" x-text="item.model"></div>
+								</div>
+
+								<i class="text-2xl ms-auto ti ti-arrow-up-right text-content-dimmed"></i>
+							</a>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			{# Mobilisé par le chat, l'Agent porte ses demandes et ses suites dans son bloc. #}
+			<template x-if="!({{ ref }}.parts || []).some(p => p.name === 'call_agent' && p.result)">
+				<div class="contents">
+					{% include 'snippets/chat/message-requests.twig' with { ref: ref } %}
+					{% include 'snippets/chat/message-work-actions.twig' with { ref: ref } %}
+				</div>
+			</template>
+
+			{# A preset seed turn is excluded: the user did not write it, so
+			   there is nothing to copy or edit. #}
+			<template x-if="!editing && !isPresetSeed({{ ref }}) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
+				<div class="avata-message-footer flex gap-4 items-center mt-2 text-sm text-content-dimmed">
+					<template x-if="{{ ref }}.silent">
+						<button type="button" @click="{{ ref }}.silent = false" class="flex gap-1 items-center px-2 py-px rounded-lg border border-line-dimmed hover:border-line">
+							<i class="text-base ti ti-loader animate-[spin_5s_linear_infinite]"></i>
+							<span x-tooltip.raw="{{ __('Message will update automatically when completed') }}">
+								{{ __("Running in background") }}
+							</span>
+						</button>
+					</template>
+
+					<template x-if="!{{ ref }}.silent">
+						<div class="flex flex-wrap gap-2 items-center">
+							<button type="button" @click="copy({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
+								<i class="text-xl ti ti-copy"></i>
+							</button>
+
+							<template x-if="{{ ref }}.role == 'assistant' && !({{ ref }}.parts || []).some(part => String(part.id || '').startsWith('automation-'))">
+								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip.raw="{{ __('Regenerate') }}">
+									<i class="text-xl ti ti-refresh"></i>
+								</button>
+							</template>
+
+							<template x-if="{{ ref }}.role == 'user' && (!{{ ref }}.files || {{ ref }}.files.length === 0)">
+								<button type="button" @click="editing=true" :disabled="hasActiveGeneration" class="transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Edit') }}" x-tooltip.raw="{{ __('Edit') }}">
+									<i class="text-xl ti ti-pencil"></i>
+								</button>
+							</template>
+
+							<template x-if="{{ ref }}.role == 'assistant'">
+								<button type="button" @click="showOptions({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Change model') }}">
+									<i class="text-xl ti ti-sparkles"></i>
+								</button>
+							</template>
+
+							{# Avatawork's actions on an answer, in the same shape. #}
+							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0">
+								<span class="contents">
+									<button type="button" @click="openMessageInEditor({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Open in editor') }}">
+										<i class="text-xl ti ti-file-text-spark"></i>
+									</button>
+
+									<template x-if="selectedWorkFolderId">
+										<button type="button" @click="openMemorySaveModal({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Save to folder memory') }}">
+											<i class="text-xl ti ti-database-plus"></i>
+										</button>
+									</template>
+
+									{# The floating panel writes into its host module's field
+									   (`apply` comes from brainstormWidget); the editor side
+									   chat inserts into, or replaces, the document selection. #}
+									<template x-if="brainstorm">
+										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Use this text') }}">
+											<i class="text-xl ti ti-arrow-bar-to-down"></i>
+										</button>
+									</template>
+
+									<template x-if="embedded && !brainstorm">
+										<button type="button" @click="window.dispatchEvent(new CustomEvent('editor-insert-assistant', { detail: { content: messagePlainText({{ ref }}) } }))" class="transition-all hover:text-content" x-tooltip="assistantInsertLabel()">
+											<i class="text-xl ti ti-table-plus"></i>
+										</button>
+									</template>
+
+									<template x-if="embedded && !brainstorm">
+										<button type="button" @click="window.dispatchEvent(new CustomEvent('editor-replace-selection', { detail: { content: messagePlainText({{ ref }}) } }))" class="transition-all hover:text-content" x-tooltip="assistantReplaceLabel()">
+											<i class="text-xl ti ti-replace"></i>
+										</button>
+									</template>
+								</span>
+							</template>
+						</div>
+					</template>
+
+					<template x-if="!{{ ref }}.silent">
+						<div class="avata-message-meta flex gap-2 items-center px-2 py-px rounded-lg border opacity-0 transition-all border-line-dimmed group-hover/message:opacity-100 group-hover/message:delay-200">
+							<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.model">
+								<span class="flex gap-1 items-center">
+									<i class="text-base ti ti-cpu"></i>
+
+									<span x-text="findAdapter({{ ref }}.model)?.model.name || {{ ref }}.model"></span>
+								</span>
+							</template>
+
+							<template x-if="({{ ref }}.content || '').trim().length > 0">
+								<span class="flex gap-1 items-center">
+									{% set count %}
+									<span x-text="({{ ref }}.content || '').length"></span>
+									{% endset %}
+
+									<i class="text-base ti ti-square-rounded-letter-t"></i>
+									{{ __(":count chars", {':count': count})|raw }}
+								</span>
+							</template>
+						</div>
+					</template>
+				</div>
+			</template>
+		</div>
+	</div>
+</template>

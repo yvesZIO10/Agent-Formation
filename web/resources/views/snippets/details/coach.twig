@@ -1,0 +1,40 @@
+{#
+  Insights of an open Coach programme, in the Details pane (details.twig).
+  `item` is the programme; the figures and labels come from coachApp.
+#}
+{% import "/snippets/details/stats.twig" as stats %}
+
+<div class="flex flex-col gap-2">
+	<h4>{{ p__('heading', 'Insights') }}</h4>
+
+	<div class="grid grid-cols-2 gap-1">
+		{{ stats.tile(p__('label', 'Reflexes to review'), 'dueReflexes.length') }}
+		{{ stats.tile(__('Mastered'), 'snapshots.length') }}
+	</div>
+</div>
+
+<hr>
+
+<div class="flex flex-col gap-4">
+	{{ stats.row(p__('label', 'Field'), 'vocab.goalTypeLabel[item.goal_type] || item.goal_type') }}
+	{{ stats.row(p__('label', 'Pace'), 'vocab.frequencyLabel[item.frequency] || item.frequency') }}
+	{{ stats.row(p__('label', 'Intensity'), 'vocab.intensityLabel[item.intensity] || item.intensity') }}
+
+	<template x-if="item.frequency !== 'manual' && item.schedule_time">
+		{{ stats.row(p__('label', 'Time'), 'normalizeTime(item.schedule_time)') }}
+	</template>
+
+	<template x-if="item.frequency === 'selected_days' && item.schedule_days?.length">
+		{{ stats.row(p__('label', 'Days'), "item.schedule_days.map((day) => vocab.weekdayLabel[day] || day).join(', ')") }}
+	</template>
+
+	{{ stats.row(p__('label', 'Notifications'), "notificationsEnabled ? `" ~ __('Switched on') ~ "` : `" ~ __('Switched off') ~ "`") }}
+	{{ stats.row(p__('label', 'Sources'), 'sourceSummaryText()') }}
+</div>
+
+<hr>
+
+<button type="button" class="self-start button button-sm button-outline" @click="openProgramSettings()">
+	<i class="ti ti-adjustments-horizontal"></i>
+	{{ p__('button', 'Edit program') }}
+</button>

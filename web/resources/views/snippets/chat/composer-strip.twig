@@ -1,0 +1,72 @@
+{#
+	The one strip above the composer (26/09). It carries the most urgent notice
+	(read-only, resuming, budget, workspace knowledge: composerNotice()) on its
+	left and, while an Agent works, where the next message goes on its right, so
+	notices never stack into several strips.
+
+	Takes: composer_strip, composer_icon_button, composer_testid (composer.twig).
+#}
+<template x-if="composerNotice() || (agentWorking && !resumingMessageId && !queue.length)">
+	<div class="{{ composer_strip }}" data-testid="{{ composer_testid }}-strip" x-data="{ get notice() { return composerNotice(); } }">
+		<div class="flex gap-2 items-center min-w-0 grow">
+			<template x-if="notice === 'readonly'">
+				<span class="flex gap-2 items-center"><i class="text-base ti ti-eye"></i>{{ __('This conversation is read-only.') }}</span>
+			</template>
+
+			<template x-if="notice === 'resume'">
+				<span class="flex gap-4 justify-between items-center w-full">
+					<span>{{ __('Resuming the work: add a note for the Agent, then send.') }}</span>
+					<button type="button" class="font-bold hover:underline shrink-0" @click="resumingMessageId = null">{{ p__('button', 'Cancel') }}</button>
+				</span>
+			</template>
+
+			{# Un Agent bloqué par son budget ou les crédits (25/09, comme le bandeau de quota d'Atoms). #}
+			<template x-if="notice === 'budget'">
+				<span class="flex gap-2 justify-between items-center w-full min-w-0" data-testid="{{ composer_testid }}-budget" x-data="{ get thread() { return budgetBlocked; } }">
+					<span class="flex gap-2 items-center min-w-0">
+						<i class="text-base ti ti-coins text-alert" aria-hidden="true"></i>
+						<span class="truncate" x-text="thread.outOfCredits() ? {{ __('Your workspace is out of credits: :name is paused.')|json_encode|e('html_attr') }}.replace(':name', agentOf(thread)?.name || {{ __('the Agent')|json_encode|e('html_attr') }}) : (thread.mission?.committed_credits > 0
+									? {{ __(':name has reached its budget: :spent of :cap credits used.')|json_encode|e('html_attr') }}.replace(':spent', Math.ceil(thread.mission.committed_credits).toLocaleString()).replace(':cap', Math.floor(thread.mission.credit_cap || 0).toLocaleString())
+									: {{ __(':name has reached its budget.')|json_encode|e('html_attr') }}).replace(':name', agentOf(thread)?.name || {{ __('the Agent')|json_encode|e('html_attr') }})"></span>
+					</span>
+					<span class="flex gap-2 items-center shrink-0">
+						<template x-if="thread.outOfCredits()">
+							<a href="app/billing" class="button button-xs">{{ __('Add credits') }}</a>
+						</template>
+						<template x-if="!thread.outOfCredits() && thread.signedBudget()">
+							<span class="flex gap-2 items-center">
+								<label class="sr-only" :for="'budget-strip-' + thread.missionId">{{ __('Credits to add') }}</label>
+								<input :id="'budget-strip-' + thread.missionId" type="number" min="0" step="any" inputmode="decimal" class="w-24 input input-sm" x-model="thread.extraBudget" placeholder="{{ __('Credits') }}">
+								<button type="button" class="button button-xs" :disabled="thread.busy || !(Number(thread.extraBudget) > 0)" @click="thread.extendBudget()">{{ __('Add') }}</button>
+							</span>
+						</template>
+						<template x-if="!thread.outOfCredits() && !thread.signedBudget()">
+							<button type="button" class="button button-xs" :disabled="thread.busy" @click="thread.continueBudget()">{{ __('Continue') }}</button>
+						</template>
+						<button type="button" class="{{ composer_icon_button }}" @click="budgetBannerDismissed = { ...budgetBannerDismissed, [thread.missionId]: true }" aria-label="{{ p__('label', 'Close') }}"><i class="ti ti-x"></i></button>
+					</span>
+				</span>
+			</template>
+
+			{# AX BRAIN: whether the workspace's sources answer in this chat. #}
+			<template x-if="notice === 'knowledge'">
+				<span class="flex gap-2 items-center min-w-0">
+					<i class="text-base ti ti-database-search" :class="workspaceKnowledge.status === 'ready' ? 'text-success' : 'text-content-dimmed'"></i>
+					<span class="truncate" x-text="workspaceKnowledge.label"></span>
+					<template x-if="workspaceKnowledge.action === 'link_microsoft' || workspaceKnowledge.action === 'reconnect_microsoft'">
+						<a :href="knowledgeLinkHref()" class="font-bold whitespace-nowrap hover:underline" x-text="workspaceKnowledge.actionLabel"></a>
+					</template>
+					<template x-if="workspaceKnowledge.status !== 'ready' && workspaceKnowledge.action !== 'link_microsoft' && workspaceKnowledge.action !== 'reconnect_microsoft'">
+						<a href="/app/sources#knowledge" class="font-bold whitespace-nowrap hover:underline">{{ __('See why') }}</a>
+					</template>
+				</span>
+			</template>
+
+			<template x-if="!notice">
+				<span class="truncate text-content-dimmed">{{ __('Your next message') }}</span>
+			</template>
+		</div>
+
+		{% include "snippets/chat/composer-route.twig" %}
+	</div>
+</template>

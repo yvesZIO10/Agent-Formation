@@ -1,0 +1,188 @@
+{% extends '/layouts/main.twig' %}
+
+{% set active_menu = '/admin/settings' %}
+{% set xdata = 'agentAdministration' %}
+
+{% block title __('Agent infrastructure') %}
+
+{% block template %}
+	<div class="flex flex-col gap-6 w-full min-w-0">
+		<header class="flex flex-wrap gap-3 items-end justify-between">
+			<div class="flex flex-col gap-2">
+				<a class="text-xs font-semibold text-content-dimmed hover:text-content" href="/admin/settings">{{ __('Settings') }} <i class="ti ti-chevron-right" aria-hidden="true"></i></a>
+				<h1>{{ __('Agent infrastructure') }}</h1>
+				<p class="text-content-dimmed">{{ __('Connect engines and make models available to agents.') }}</p>
+			</div>
+			<a class="button button-sm button-outline" href="/admin/settings/missions">{{ __('Mission tracking') }}</a>
+		</header>
+
+		<div class="box flex flex-wrap gap-3 items-center justify-between" x-show="loadError || settingsError" x-cloak role="alert">
+			<p class="text-sm text-failure" x-text="settingsError || '{{ __('Configuration is temporarily unavailable.')|e('js') }}'"></p>
+			<button class="button button-sm button-outline" @click="refresh(); loadSettings()">{{ __('Try again') }}</button>
+		</div>
+
+		<section class="flex flex-col gap-3">
+			<div>
+				<h2>{{ __('Activation') }}</h2>
+				<p class="text-sm text-content-dimmed">{{ __('Turn Agents on for this server and choose the workspaces that can use them. Nothing to edit on the server.') }}</p>
+			</div>
+			<form class="flex flex-col gap-4 p-4 box" @submit.prevent="saveActivation()">
+				<label class="flex gap-4 items-center cursor-pointer">
+					<div class="min-w-0"><div class="label">{{ __('Agents turned on') }}</div><p class="text-xs text-content-dimmed">{{ __('Turned off, no workspace can start an Agent and Routines disappear from the menu.') }}</p></div>
+					<div class="ms-auto shrink-0"><input type="checkbox" class="hidden peer" x-model="activation.enabled" :disabled="!activationLoaded" aria-label="{{ __('Agents turned on') }}"><span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span></div>
+				</label>
+				<div class="flex flex-wrap gap-4 justify-between items-center">
+					<div class="flex-1 min-w-0">
+						<label for="agents-stage" class="text-sm font-medium">{{ __('Stage') }}</label>
+						<p class="text-xs text-content-dimmed">{{ __('Production opens only once its qualification is recorded on the server.') }}</p>
+					</div>
+					<div class="w-48 shrink-0">
+						<select id="agents-stage" class="input" x-model="activation.stage" :disabled="!activationLoaded">
+							<option value="">{{ __('Not set') }}</option>
+							<option value="recette">{{ __('Acceptance testing') }}</option>
+							<option value="production">{{ __('Production') }}</option>
+						</select>
+					</div>
+				</div>
+				<div class="flex flex-col gap-3">
+					<div>
+						<span class="text-sm font-medium">{{ p__('heading', 'Workspaces') }}</span>
+						<p class="text-xs text-content-dimmed">{{ __('Only these workspaces can start Agents. A stopped workspace keeps its place but can no longer start one.') }}</p>
+					</div>
+					<div class="flex flex-wrap gap-2" x-show="activation.workspace_ids.length">
+						<template x-for="workspaceId in activation.workspace_ids" :key="workspaceId">
+							<span class="flex gap-1.5 items-center py-1 pr-1 pl-3 text-sm rounded-full border bg-main border-line-dimmed">
+								<span x-text="activationWorkspaceName(workspaceId)"></span>
+								<span class="badge badge-alert" x-show="activation.stopped_workspace_ids.includes(workspaceId)">{{ __('Stopped') }}</span>
+								<button type="button" class="flex justify-center items-center rounded-full size-5 text-content-dimmed hover:bg-intermediate hover:text-content" @click="toggleStoppedWorkspace(workspaceId)" :aria-label="(activation.stopped_workspace_ids.includes(workspaceId) ? '{{ __('Resume')|e('js') }} ' : '{{ __('Stop')|e('js') }} ') + activationWorkspaceName(workspaceId)" x-tooltip="activation.stopped_workspace_ids.includes(workspaceId) ? '{{ __('Resume')|e('js') }}' : '{{ __('Stop')|e('js') }}'"><i class="text-xs ti" :class="activation.stopped_workspace_ids.includes(workspaceId) ? 'ti-player-play' : 'ti-player-pause'" aria-hidden="true"></i></button>
+								<button type="button" class="flex justify-center items-center rounded-full size-5 text-content-dimmed hover:bg-intermediate hover:text-content" @click="removeActivationWorkspace(workspaceId)" :aria-label="'{{ __('Unlink')|e('js') }} ' + activationWorkspaceName(workspaceId)"><i class="text-xs ti ti-x" aria-hidden="true"></i></button>
+							</span>
+						</template>
+					</div>
+					<p class="text-xs text-content-dimmed" x-show="activationLoaded && !activation.workspace_ids.length">{{ __('No workspace yet: no one can start an Agent.') }}</p>
+					<div class="relative"><label for="agents-workspace-search" class="sr-only">{{ __('Search workspaces') }}</label><i class="absolute left-3.5 top-1/2 -translate-y-1/2 ti ti-search text-content-dimmed" aria-hidden="true"></i><input id="agents-workspace-search" type="search" class="ps-10 input" x-model="activationQuery" @input.debounce.300ms="searchActivationWorkspaces()" :disabled="!activationLoaded" placeholder="{{ __('Workspace name, owner name or email') }}"></div>
+					<div class="flex flex-col gap-1" x-show="activationResults.length"><template x-for="workspace in activationResults" :key="workspace.id"><button type="button" class="flex gap-2 items-center p-2 text-sm rounded-lg text-start hover:bg-intermediate" @click="addActivationWorkspace(workspace)"><i class="ti ti-plus" aria-hidden="true"></i><span class="min-w-0"><span class="block" x-text="workspace.name"></span><span class="block text-xs text-content-dimmed" x-text="activationWorkspaceOwner(workspace)"></span></span></button></template></div>
+				</div>
+				<div class="flex justify-end">
+					<button type="submit" class="button button-sm" :disabled="savingActivation || !activationLoaded" :processing="savingActivation">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Save') }}
+					</button>
+				</div>
+			</form>
+		</section>
+
+		<section class="flex flex-col gap-3">
+			<div>
+				<h2>{{ __('Engines') }}</h2>
+				<p class="text-sm text-content-dimmed">{{ __('Keys stay in the integrations. This page simply shows whether an engine is ready for agents.') }}</p>
+			</div>
+
+			<template x-for="provider in [{id:'openai_agents',name:'OpenAI',icon:'brand-openai',settings:'openai'},{id:'anthropic_managed_agents',name:'Claude',icon:'brand-anthropic',settings:'anthropic'}]" :key="provider.id">
+				<div class="flex flex-wrap gap-4 justify-between items-center p-4 box">
+					<div class="flex gap-3 items-center min-w-0">
+						<x-avatar :icon="provider.icon"></x-avatar>
+						<div class="min-w-0">
+							<strong class="block text-sm" x-text="provider.name"></strong>
+							<div class="flex gap-2 items-center mt-1">
+								<i class="text-base ti ti-circle-filled" :class="providerConnection(provider).tone"></i>
+								<span class="text-sm font-medium" :class="providerConnection(provider).tone" x-text="providerConnection(provider).label"></span>
+							</div>
+							<p class="mt-1 text-sm text-content-dimmed" x-text="providerConnection(provider).detail"></p>
+						</div>
+					</div>
+					<div class="flex flex-wrap gap-2">
+						<a class="button button-sm button-outline" :href="'/admin/settings/' + provider.settings" x-text="providerConnection(provider).connectionAction"></a>
+						<button class="button button-sm" type="button" x-show="providerConnection(provider).retry" @click="refreshConnection()" :disabled="loading">{{ __('Check again') }}</button>
+						<a class="button button-sm" x-show="providerConnection(provider).canConfigureModel" :href="'/admin/settings/agents/model?provider=' + provider.id" x-text="providerConnection(provider).modelAction"></a>
+					</div>
+				</div>
+			</template>
+		</section>
+
+		<section class="flex flex-col gap-3">
+			<div>
+				<h2>{{ __('Parallel jobs') }}</h2>
+				<p class="text-sm text-content-dimmed">{{ __('How many Agent jobs can run at the same time. Jobs over the limit wait for their turn, and the person sees which job they are waiting for.') }}</p>
+			</div>
+			<form class="flex flex-col gap-4 p-4 box" @submit.prevent="saveLimits()">
+				<div class="flex flex-wrap gap-4 justify-between items-center">
+					<div class="flex-1 min-w-0">
+						<label for="max-concurrent-workspace" class="text-sm font-medium">{{ __('Per workspace') }}</label>
+						<p class="text-xs text-content-dimmed">{{ __('So that one customer never takes every place. Empty: no limit.') }}</p>
+					</div>
+					<input id="max-concurrent-workspace" type="number" min="1" max="10000" step="1" class="w-36 input" x-model="limits.workspace" :disabled="!limitsLoaded" :placeholder="{{ __('No limit')|json_encode|e('html_attr') }}">
+				</div>
+				<div class="flex flex-wrap gap-4 justify-between items-center">
+					<div class="flex-1 min-w-0">
+						<label for="max-concurrent-platform" class="text-sm font-medium">{{ __('Across the platform') }}</label>
+						<p class="text-xs text-content-dimmed">{{ __('A technical safety net, set only if the servers or a provider saturate. Empty: no limit.') }}</p>
+					</div>
+					<input id="max-concurrent-platform" type="number" min="1" max="10000" step="1" class="w-36 input" x-model="limits.platform" :disabled="!limitsLoaded" :placeholder="{{ __('No limit')|json_encode|e('html_attr') }}">
+				</div>
+				<div class="flex flex-wrap gap-4 justify-between items-center">
+					<div class="flex-1 min-w-0">
+						<label for="max-mission-minutes" class="text-sm font-medium">{{ __('Maximum working time (minutes)') }}</label>
+						<p class="text-xs text-content-dimmed">{{ __('Waiting for an answer, an approval or a budget does not count. A video takes 20 to 40 minutes of work.') }}</p>
+					</div>
+					<input id="max-mission-minutes" type="number" min="1" max="1440" step="1" required class="w-36 input" x-model="limits.minutes" :disabled="!limitsLoaded">
+				</div>
+				<div class="flex justify-end">
+					<button type="submit" class="button button-sm" :disabled="savingLimits || !limitsLoaded" :processing="savingLimits">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Save') }}
+					</button>
+				</div>
+			</form>
+		</section>
+
+		<section class="flex flex-col gap-3">
+			<div>
+				<h2>{{ __('Available models') }}</h2>
+				<p class="text-sm text-content-dimmed">{{ __('Each model keeps its version and rates for missions already started.') }}</p>
+			</div>
+			<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs" x-show="availableProfiles().length">
+				<div class="col-span-6">{{ __('Model') }}</div>
+				<div class="col-span-3">{{ __('Engine') }}</div>
+				<div class="col-span-2">{{ __('Status') }}</div>
+				<div class="col-span-1"></div>
+			</div>
+
+			<ul class="flex flex-col gap-1 text-sm">
+				<template x-for="profile in availableProfiles()" :key="profile.id || profile.runtime_model">
+					<li class="flex relative grid-cols-12 gap-3 justify-between items-center p-3 md:grid box hover:border-line" x-data>
+						<a :href="'/admin/settings/agents/model?profile=' + encodeURIComponent(profile.id || profile.runtime_model)" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
+
+						<div class="flex col-span-6 gap-3 items-center min-w-0">
+							<x-avatar :title="profile.payload.label || profile.payload.model"></x-avatar>
+							<div class="min-w-0">
+								<div class="font-bold truncate" x-text="profile.payload.label || profile.payload.model"></div>
+								<div class="text-content-dimmed md:hidden" x-text="profile.payload.provider === 'anthropic_managed_agents' ? 'Claude' : 'OpenAI'"></div>
+							</div>
+						</div>
+
+						<div class="hidden md:block md:col-span-3" x-text="profile.payload.provider === 'anthropic_managed_agents' ? 'Claude' : 'OpenAI'"></div>
+
+						<div class="hidden md:block md:col-span-2">
+							<span class="font-medium" :class="modelStatus(profile).tone" x-text="modelStatus(profile).label"></span>
+							<p class="mt-1 text-xs text-content-dimmed" x-text="modelStatus(profile).detail"></p>
+						</div>
+
+						<div class="justify-self-end md:col-span-1">
+							<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+								<button class="relative z-10" @click="$refs.context.toggleAttribute('data-open')" aria-label="{{ __('Model actions') }}">
+									<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
+								</button>
+								<div class="menu" x-ref="context">
+									<ul><li><a :href="'/admin/settings/agents/model?profile=' + encodeURIComponent(profile.id || profile.runtime_model)" class="menu-item"><i class="ti ti-pencil"></i>{{ __('Edit') }}</a></li></ul>
+								</div>
+							</div>
+						</div>
+					</li>
+				</template>
+			</ul>
+			<p x-show="!availableProfiles().length" class="text-sm text-content-dimmed">{{ __('No model is available for agents yet.') }}</p>
+		</section>
+	</div>
+
+{% endblock %}

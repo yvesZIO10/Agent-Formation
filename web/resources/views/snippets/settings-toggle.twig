@@ -1,0 +1,26 @@
+{# A labelled switch row on a settings page. Submits through the surrounding
+   x-form on change, matching the rest of the account forms.
+
+   name        form field name
+   label       row label
+   description supporting copy under the label
+   checked     initial state
+   disabled    render inert (e.g. the plan does not include the feature) #}
+
+{% set disabled = disabled|default(false) %}
+
+<div class="flex gap-4 justify-between items-center py-4 first:pt-0 last:pb-0">
+	<div>
+		<div class="label">{{ label }}</div>
+
+		{% if description is defined and description %}
+			<p class="text-sm text-content-dimmed">{{ description }}</p>
+		{% endif %}
+	</div>
+
+	<label class="inline-flex gap-2 items-center shrink-0 cursor-pointer has-disabled:cursor-auto">
+		<input type="checkbox" name="{{ name }}" class="hidden peer" {{ checked ? 'checked' : '' }} value="1" @change="submit" {{ disabled ? 'disabled' : ':disabled="isProcessing"' }}>
+
+		<span class="block relative w-10 h-6 rounded-3xl transition-colors bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition after:rounded-full after:bg-white peer-checked:after:left-4 {{ disabled ? 'opacity-50' : '' }}"></span>
+	</label>
+</div>

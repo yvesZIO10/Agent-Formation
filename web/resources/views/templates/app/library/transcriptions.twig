@@ -1,0 +1,194 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/app/library' %}
+
+{% set strings = {
+  delete_success: __("Transcription deleted.")
+} %}
+
+{% set xdata %}
+list("/library/transcriptions",
+{{ strings|json_encode|raw }})
+{% endset %}
+
+{% block title p__('title', 'Meetings')|title %}
+
+{% block template %}
+	{# Header #}
+	<div class="flex flex-col items-start gap-2">
+		<a href="app/library" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Library') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>{{ p__('heading', 'Meetings') }}</h1>
+	</div>
+
+	{# Filters #}
+	{% include "/snippets/filters.twig" with { 
+  total: __(":count meetings in total"),
+  sort: [
+    {
+      value: null,
+      label: p__('label', 'Default')
+    },
+  
+    {
+      value: 'created_at',
+      label: p__('label', 'Date')
+    },
+  
+    {
+      value: 'title',
+      label: p__('label', 'Title')
+    }
+  ]
+} %}
+
+	{# List #}
+	<div class="group/list" data-state="initial" :data-state="state">
+		<div class="hidden group-data-[state=empty]/list:block">
+			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('No transcribed meetings yet.'), reset: __('No meetings match your search.') } %}
+		</div>
+
+		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
+			<div class="col-span-11">{{ p__('label', 'Transcription') }}</div>
+			<div class="col-span-1"></div>
+		</div>
+
+		<ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-1">
+			{% for i in range(1,5) %}
+				<li class="hidden md:grid-cols-12 justify-between gap-3 items-center p-3 box group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
+					<div class="flex col-span-11 gap-3 items-center">
+
+						<div class="avatar loading"></div>
+
+						<div>
+							<div class="my-0.5 w-32 h-5 loading"></div>
+
+							<div class="my-0.5 w-20 h-5 loading md:hidden"></div>
+						</div>
+					</div>
+
+					<div class="justify-self-end md:col-span-1">
+						<i class="text-2xl ti ti-dots-vertical text-content-dimmed"></i>
+					</div>
+				</li>
+			{% endfor %}
+
+			<template x-for="doc in resources" :key="doc.id">
+				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
+					<a :href="`app/transcriber/${doc.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
+
+					<div class="flex gap-3 items-center md:col-span-11">
+						<x-avatar :title="doc.title"></x-avatar>
+
+						<div>
+							<div x-text="doc.title || `{{ __('Untitled resource') }}`" class="line-clamp-1" :class="doc.title ? '' : 'text-content-dimmed'"></div>
+
+							<div class="flex gap-1 items-center mt-1 text-xs text-content-dimmed">
+								<x-time :datetime="doc.created_at" data-type="date"></x-time>
+
+								<span class="text-xs ti ti-point-filled"></span>
+
+								<span x-text="doc.content.language" class="capitalize"></span>
+
+								<span class="text-xs ti ti-point-filled"></span>
+								<span>
+									{% set count %}
+									<span x-text="Math.round(doc.content.duration)"></span>
+									{% endset %}
+
+									{{ __(":count seconds", {':count': count})|raw }}
+								</span>
+							</div>
+						</div>
+					</div>
+
+					<div class="justify-self-end md:col-span-1">
+						<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+							{% include "snippets/context-menu-trigger.twig" with {
+								menu_ref: 'context',
+								label: __('Actions')
+							} only %}
+
+							<div class="menu" x-ref="context">
+								<ul>
+									<li>
+										<a :href="`app/transcriber/${doc.id}`" class="menu-item">
+											<i class="ti ti-pencil"></i>
+											{{ __('Edit') }}
+										</a>
+									</li>
+
+									<li>
+										<button class="menu-item" @click.prevent="openTranscriptionInEditor(doc)">
+											<i class="ti ti-file-text-spark"></i>
+											{{ __('Open in the editor') }}
+										</button>
+									</li>
+
+									<li>
+										<button class="menu-item" @click.prevent="runTranscriptionAction(doc, 'summary')" :disabled="transcriptionActionResourceId !== null" :processing="transcriptionActionResourceId === doc.id && transcriptionAction === 'summary'">
+											{% include "/snippets/spinner.twig" with { size: '16px' } %}
+											<i class="ti ti-notes" x-show="!(transcriptionActionResourceId === doc.id && transcriptionAction === 'summary')"></i>
+											{{ p__('button', 'Summarize') }}
+										</button>
+									</li>
+
+									<li>
+										<button class="menu-item" @click.prevent="runTranscriptionAction(doc, 'action_items')" :disabled="transcriptionActionResourceId !== null" :processing="transcriptionActionResourceId === doc.id && transcriptionAction === 'action_items'">
+											{% include "/snippets/spinner.twig" with { size: '16px' } %}
+											<i class="ti ti-list-check" x-show="!(transcriptionActionResourceId === doc.id && transcriptionAction === 'action_items')"></i>
+											{{ p__('button', 'Action items') }}
+										</button>
+									</li>
+
+									<li>
+										<button class="menu-item" @click.prevent="runTranscriptionAction(doc, 'meeting_notes')" :disabled="transcriptionActionResourceId !== null" :processing="transcriptionActionResourceId === doc.id && transcriptionAction === 'meeting_notes'">
+											{% include "/snippets/spinner.twig" with { size: '16px' } %}
+											<i class="ti ti-clipboard-text" x-show="!(transcriptionActionResourceId === doc.id && transcriptionAction === 'meeting_notes')"></i>
+											{{ p__('button', 'Minutes') }}
+										</button>
+									</li>
+
+									<li>
+										<button class="menu-item" @click.prevent="runTranscriptionAction(doc, 'follow_up_email')" :disabled="transcriptionActionResourceId !== null" :processing="transcriptionActionResourceId === doc.id && transcriptionAction === 'follow_up_email'">
+											{% include "/snippets/spinner.twig" with { size: '16px' } %}
+											<i class="ti ti-mail-forward" x-show="!(transcriptionActionResourceId === doc.id && transcriptionAction === 'follow_up_email')"></i>
+											{{ p__('button', 'Follow-up email') }}
+										</button>
+									</li>
+
+
+									<li>
+										<button class="menu-item" @click.prevent="openWorkFolderLinkModal(doc)">
+											<i class="ti ti-folder"></i>
+											{{ p__("button", "Link to a folder") }}
+										</button>
+									</li>
+
+									<li x-show="can(doc, 'trash')">
+										<button class="menu-item" @click.prevent="currentResource = doc; modal.open('delete-modal')">
+											<i class="ti ti-trash"></i>
+											{{ __('Delete') }}
+										</button>
+									</li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</li>
+			</template>
+		</ul>
+	</div>
+
+	{% include "snippets/library/work-folder-link-modal.twig" %}
+
+	{% include "sections/delete-modal.twig" with {
+  heading: p__('heading', 'Delete transcription'),
+  message: __('Are you sure you want to delete this transcription?'),
+  title: 'currentResource.title',
+  details: __('All related content and files will be permanently deleted. This can’t be undone.')
+} %}
+{% endblock %}

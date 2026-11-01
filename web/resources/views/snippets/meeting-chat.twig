@@ -1,0 +1,63 @@
+{#
+	The chat of the meeting's panel (01/11): the `chat` component and composer of the
+	document editor, on the report's own conversation. Its assistant reads the report
+	and, when it needs to, the transcript.
+#}
+{% set meeting_chat_xdata %}
+chat(
+{{ (option.features.chat.default_model ?? 'gpt-4.1-mini')|json_encode|raw }},
+{{ chat_services|default([])|json_encode|raw }},
+null,
+meetingChat,
+{{ chat_file_types|default([])|json_encode|raw }},
+{{ __('Thinking...')|json_encode|raw }},
+{{ __('Processing...')|json_encode|raw }},
+{
+	embedded: true,
+	preserveCurrentUrl: true,
+	disableHistory: true,
+	modalPrefix: 'meeting-',
+	conversationEndpoint: `/editor/documents/${report.id}/conversation`,
+	effortLabel: {{ {
+		'none': __('Disabled'),
+		'minimal': __('Minimal'),
+		'low': __('Low'),
+		'medium': __('Medium'),
+		'high': __('High'),
+		'xhigh': __('Extra high'),
+		'max': __('Max'),
+	}|json_encode|raw }}
+},
+{{ user|json_encode|raw }}
+)
+{% endset %}
+<div class="flex overflow-hidden flex-col min-h-0 avata-chat-narrow grow" x-data="{{ meeting_chat_xdata|e('html_attr') }}" x-init="$nextTick(() => sendChatRequest())">
+	<div x-ref="messages" class="overflow-y-auto relative px-4 py-4 min-h-0 avata-editor-chat-scroll grow">
+		<template x-if="tree.length === 0">
+			<div class="flex flex-col gap-3 pt-2">
+				<p class="text-sm text-content-dimmed">{{ __('Ask about this meeting') }}</p>
+				{% for question in [__('What was decided, and who does what?'), __('Write the follow-up email'), __('What stayed open?')] %}
+					<button type="button" class="px-3 py-2 text-sm rounded-xl border transition-colors text-start border-line-dimmed hover:bg-line-super-dimmed" @click="receiveEditorPrompt({ prompt: {{ question|json_encode|e('html_attr') }}, send: true })">{{ question }}</button>
+				{% endfor %}
+			</div>
+		</template>
+
+		<div class="flex flex-col gap-7 pb-3 avata-editor-chat-thread">
+			<template x-for="node in tree" :key="node.children[node.index]?.id">
+				<div>
+					{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]'} %}
+				</div>
+			</template>
+		</div>
+
+		<button x-ref="quote" class="hidden absolute top-0 left-1/2 z-40 gap-1 justify-center items-center px-2 py-1 -mt-8 h-6 text-sm font-bold rounded-md border shadow-md border-line bg-main" @click="selectQuote">
+			<i class="text-lg ti ti-corner-down-right"></i>
+			{{ p__('button', 'Reply') }}
+		</button>
+	</div>
+
+	<div class="relative px-4 pb-3 shrink-0 bg-main">
+		{% include "snippets/chat/composer.twig" with {composer_testid: 'meeting-chat'} %}
+	</div>
+	{% include "snippets/chat/modals.twig" %}
+</div>

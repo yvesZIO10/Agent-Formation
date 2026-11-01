@@ -1,0 +1,102 @@
+{#
+  Réglages pane of the right panel, for the media studios.
+
+  Every setting at a glance, as the studios showed them before version 5: the
+  tool, the model and its parameters, the references, the style. Not a second
+  set of controls -- the tool and style rows drive the same state as the
+  composer's chips, and the rest is studio-options-fields.twig, the options
+  modal's own list. Change the format here and the chip follows.
+
+  Visible when the right panel's key is 'settings', like Details.
+
+  Takes:
+    references  true to list the reference zones
+    cinema      true for the cinema section
+    styles      true for the style row
+#}
+<div class="hidden min-h-0 flex-col gap-6 group-data-[key=settings]/sidebar:flex px-4 pb-6 grow" data-pane="settings">
+	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
+		<div class="flex gap-2 items-center">
+			<h2>{{ p__('heading', 'Setup') }}</h2>
+
+			<template x-if="adapter && JSON.stringify(original) != JSON.stringify(params)">
+				<button type="button" class="button button-xs button-dimmed" @click="reset">
+					{{ p__('button', 'Reset') }}
+				</button>
+			</template>
+		</div>
+
+		<button type="button"
+			class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+			aria-label="{{ p__('label', 'Close') }}"
+			@click="window.sidebar.close()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<template x-if="!adapter">
+		<p class="text-sm text-content-dimmed">{{ __('No models are available for this studio.') }}</p>
+	</template>
+
+	<template x-if="adapter">
+		<div class="flex flex-col gap-8">
+			{# The tool: what the next generation does. #}
+			<template x-if="visibleWorkflowTabs().length > 1 && !isTemplateLocked()">
+				<div class="flex flex-col gap-2">
+					<label>
+						<i class="text-xl ti ti-tools"></i>
+						<span>{{ __('Tool') }}</span>
+					</label>
+
+					<div class="flex flex-wrap gap-1 items-center">
+						<template x-for="tab in visibleWorkflowTabs()" :key="tab.key">
+							<button type="button" class="flex gap-2 items-center px-3 py-1 text-base rounded-lg" @click="selectWorkflow(tab.key)" :class="workflow === tab.key ? 'bg-button text-button-content' : 'bg-transparent hover:bg-intermediate border border-line'">
+								<i class="ti" :class="tab.icon"></i>
+								<span x-text="tab.label"></span>
+							</button>
+						</template>
+					</div>
+				</div>
+			</template>
+
+			{% include "/snippets/studio-options-fields.twig" %}
+
+			{% if styles|default(false) %}
+				<template x-if="stylesEnabled()">
+					<div class="flex flex-col gap-2" x-init="fetchStyles()">
+						<div class="flex justify-between items-center">
+							<label>
+								<i class="text-xl ti ti-palette"></i>
+								<span>{{ p__('label', 'Style') }}</span>
+							</label>
+
+							<button type="button" class="flex gap-1 items-center text-sm text-content-dimmed hover:text-content" @click="openStyles()">
+								{{ p__('button', 'All styles') }}
+								<i class="ti ti-chevron-right"></i>
+							</button>
+						</div>
+
+						<div class="grid grid-cols-3 gap-1">
+							<template x-for="s in quickStyles()" :key="s.id">
+								<button type="button" class="overflow-hidden relative rounded-lg border-2 aspect-square bg-line-dimmed" :class="isStyleActive(s) ? 'border-content' : 'border-transparent hover:border-line'" :style="s.image ? '' : styleTileStyle(s)" @click="isStyleActive(s) ? clearStyle() : applyStyle(s)" :aria-pressed="isStyleActive(s) ? 'true' : 'false'">
+									<template x-if="s.image">
+										<img :src="s.image" alt="" class="object-cover absolute inset-0 size-full">
+									</template>
+
+									<span class="absolute inset-x-0 bottom-0 px-2 py-1 text-xs text-white truncate bg-linear-to-t from-black/70 to-transparent text-start" x-text="styleLabel(s)"></span>
+
+									{# The chosen one, as the chip's menu marks it. #}
+									<template x-if="isStyleActive(s)">
+										<span class="flex absolute top-1.5 justify-center items-center rounded-full end-1.5 size-6 bg-success text-white shadow-sm">
+											<i class="text-sm ti ti-check"></i>
+										</span>
+									</template>
+								</button>
+							</template>
+						</div>
+					</div>
+				</template>
+			{% endif %}
+		</div>
+	</template>
+</div>

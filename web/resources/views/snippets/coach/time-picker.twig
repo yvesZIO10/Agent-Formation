@@ -1,0 +1,5 @@
+{% include "/snippets/time-picker.twig" with {
+	model: model,
+	ref: ref,
+	disabled: disabled|default('false')
+} only %}

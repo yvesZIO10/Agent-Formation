@@ -1,0 +1,70 @@
+{# A work folder's entries in the head bar "…" menu
+   (templates/app/work-folder.twig). #}
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); openInChat()">
+		<i class="ti ti-message-circle"></i>
+		{{ p__('button', 'Work in chat') }}
+	</button>
+</li>
+
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); openCreateChildProject()">
+		<i class="ti ti-folder-plus"></i>
+		<span x-text="item.type === 'client' ? `{{ p__('button', 'New project') }}` : `{{ p__('button', 'New subfolder') }}`">{{ p__('button', 'New project') }}</span>
+	</button>
+</li>
+
+<template x-if="canMove(item)">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); openMove(item)">
+			<i class="ti ti-folder-symlink"></i>
+			{{ p__('button', 'Move…') }}
+		</button>
+	</li>
+</template>
+
+<template x-if="item.type === 'project'">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); openCreateItem('note')">
+			<i class="ti ti-notes"></i>
+			{{ p__('button', 'Note') }}
+		</button>
+	</li>
+</template>
+
+<template x-if="item.type === 'project'">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); openCreateItem('artifact')">
+			<i class="ti ti-sparkles"></i>
+			{{ p__('button', 'AI output') }}
+		</button>
+	</li>
+</template>
+
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); openCreateLink()">
+		<i class="ti ti-link"></i>
+		{{ p__('button', 'Link an item') }}
+	</button>
+</li>
+
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); openWebImport()">
+		<i class="ti ti-world-plus"></i>
+		{{ p__('button', 'Import from the web') }}
+	</button>
+</li>
+
+<li>
+	<button type="button" class="menu-item" :disabled="loading.presentation" @click="closeMenu(); openPresentation()">
+		<i class="ti ti-presentation"></i>
+		{{ p__('button', 'Present') }}
+	</button>
+</li>
+
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); openEditFolderProfile()">
+		<i class="ti ti-adjustments-horizontal"></i>
+		<span x-text="item.type === 'project' ? `{{ p__('button', 'Edit context') }}` : `{{ p__('button', 'Edit profile') }}`"></span>
+	</button>
+</li>

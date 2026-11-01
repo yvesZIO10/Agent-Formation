@@ -1,0 +1,64 @@
+{% extends "/layouts/main.twig" %}
+{# Private mode does not cover this screen yet (k04): no switch, nothing temporary. #}
+{% set private_mode_excluded = true %}
+
+{% set active_menu = '/app/tasks' %}
+{% set xdata = 'myTasks' %}
+
+{% block title p__('title', 'My tasks')|title %}
+
+{% block template %}
+	<div class="flex flex-col gap-1">
+		<h1>{{ p__('heading', 'My tasks') }}</h1>
+		<p class="text-content-dimmed text-sm">{{ __('The open tasks you must do, in every folder. The earliest due date first.') }}</p>
+	</div>
+
+	<template x-if="loading">
+		<div class="flex flex-col gap-1">
+			<div class="h-16 box loading"></div>
+			<div class="h-16 box loading"></div>
+		</div>
+	</template>
+
+	<template x-if="!loading && tasks.length === 0">
+		{% include "sections/empty.twig" with {
+			title: p__('heading', 'No tasks'),
+			message: __('When someone gives you a task, it shows up here.')
+		} %}
+	</template>
+
+	<ul class="flex flex-col gap-1 text-sm" x-show="!loading && tasks.length > 0">
+		<template x-for="task in tasks" :key="task.id">
+			<li class="flex flex-wrap gap-3 items-start p-3 box hover:border-line">
+				<button type="button" class="text-2xl shrink-0" aria-label="{{ p__('button', 'Complete') }}" @click="complete(task)"
+					x-show="!isApproval(task)">
+					<i class="ti ti-square-rounded text-content-dimmed hover:text-content"></i>
+				</button>
+				<i class="text-2xl shrink-0 ti ti-circle-check text-content-dimmed" x-show="isApproval(task)"></i>
+
+				<a class="flex flex-col gap-1 min-w-0 grow" :href="`/app/work-folders/${task.folder_id}`">
+					<span class="break-words" x-text="task.title"></span>
+					<span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-content-dimmed">
+						<span><i class="ti ti-folder"></i> <span x-text="task.folder_name"></span></span>
+						<span x-show="task.due_at" :class="isLate(task) ? 'text-failure' : ''">
+							<i class="ti ti-calendar"></i> <span x-text="task.due_at ? formatDate(task.due_at) : ''"></span>
+							<span x-show="isLate(task)">· {{ p__('label', 'Late') }}</span>
+						</span>
+						<span x-show="task.priority && task.priority !== 'normal'" x-text="task.priority_label"></span>
+					</span>
+				</a>
+
+				{# A process's approval (trou n°13): answered here too, with the reason the folder's tab asks for. #}
+				<template x-if="isApproval(task)">
+					<div class="flex flex-wrap gap-2 items-center basis-full ps-9">
+						<input type="text" class="input grow" maxlength="1000"
+							placeholder="{{ __('Reason (required to refuse)') }}"
+							x-model="reasons[task.id]">
+						<button type="button" class="button button-sm" :disabled="busy" @click="answer(task, 'approve')">{{ p__('button', 'Approve') }}</button>
+						<button type="button" class="button button-sm button-outline" :disabled="busy" @click="answer(task, 'refuse')">{{ p__('button', 'Refuse') }}</button>
+					</div>
+				</template>
+			</li>
+		</template>
+	</ul>
+{% endblock %}

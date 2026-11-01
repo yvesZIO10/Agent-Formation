@@ -1,0 +1,40 @@
+{# The editor's entries in the head bar "…" menu: export the text, and go
+   back to the work folder the document belongs to. #}
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); copyMarkdown()">
+		<i class="ti ti-copy"></i>
+		{{ p__('button', 'Copy') }}
+	</button>
+</li>
+
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); downloadMarkdown()">
+		<i class="ti ti-download"></i>
+		{{ p__('button', 'Download') }}
+	</button>
+</li>
+
+{# The page's shots, voices and music, edited into a film by an Agent (e24). #}
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); openMountFilm()">
+		<i class="ti ti-movie"></i>
+		{{ __('Edit the film') }}
+	</button>
+</li>
+
+{# The page becomes the client's (e25): a presentation of its folder, then the client's view. #}
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); window.modal.open('editor-present-modal')">
+		<i class="ti ti-presentation"></i>
+		{{ __('Present to the client') }}
+	</button>
+</li>
+
+<template x-if="item.work_folder?.href">
+	<li>
+		<a :href="item.work_folder.href" class="menu-item">
+			<i class="ti ti-folder"></i>
+			{{ __('Back to folder') }}
+		</a>
+	</li>
+</template>

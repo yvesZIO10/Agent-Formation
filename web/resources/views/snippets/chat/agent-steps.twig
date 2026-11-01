@@ -1,0 +1,29 @@
+{# Le travail d'un Agent, à la manière de Claude Code : une ligne par étape,
+   une ligne par commande (dépliable), en petit et en retrait. La réponse de
+   l'Agent reste en texte normal sous ce bloc. #}
+<div class="flex flex-col gap-1.5 my-2 ps-3 border-s border-line text-sm" x-data="{ open: {} }">
+	<template x-for="(step, stepIdx) in group.parts" :key="step.id || stepIdx">
+		<div class="min-w-0">
+			<template x-if="step.type === 'text'">
+				<p class="flex gap-2 text-content-dimmed">
+					<span class="mt-[0.55rem] size-1.5 shrink-0 rounded-full bg-current opacity-60" aria-hidden="true"></span>
+					<span class="min-w-0 line-clamp-3 break-words" x-text="step.text.replaceAll('`', '')"></span>
+				</p>
+			</template>
+
+			<template x-if="step.type === 'tool'">
+				<div class="min-w-0">
+					<button type="button" class="flex gap-2 items-center w-full min-w-0 text-start text-content-dimmed hover:text-content"
+						@click="open[stepIdx] = !open[stepIdx]" :aria-expanded="(!!open[stepIdx]).toString()">
+						<i class="ti shrink-0" :class="step.result === null ? 'ti-loader-2 animate-spin' : ({ web_search_call: 'ti-world-search', mcp_call: 'ti-plug-connected' }[step.name] || 'ti-terminal-2')" aria-hidden="true"></i>
+						<span class="shrink-0" x-text="step.label"></span>
+						<code class="min-w-0 truncate font-mono text-xs opacity-80" x-show="step.command" x-text="step.command"></code>
+						<i class="ti ti-chevron-right shrink-0 ms-auto transition-transform" :class="open[stepIdx] && 'rotate-90'" aria-hidden="true"></i>
+					</button>
+					<pre x-show="open[stepIdx]" x-cloak class="mt-1 ms-6 max-h-64 overflow-auto rounded-lg bg-line-dimmed p-2 font-mono text-xs whitespace-pre-wrap break-all text-content-dimmed"
+						x-text="[step.command, typeof step.output === 'string' ? step.output : ''].filter(Boolean).join('\n\n')"></pre>
+				</div>
+			</template>
+		</div>
+	</template>
+</div>

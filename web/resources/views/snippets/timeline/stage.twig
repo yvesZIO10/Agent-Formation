@@ -1,0 +1,134 @@
+{#
+  The stage of the edit editor (t24): the edit played live at the film's aspect ratio, with its
+  titles, subtitle and logo drawn like the render, and above it the bar of the item chosen
+  (CapCut's and Canva's contextual toolbar), whose buttons open that one setting in the panel.
+#}
+{% set bar = 'flex gap-1.5 items-center px-2 h-8 text-sm rounded-lg whitespace-nowrap transition-colors shrink-0' %}
+{% set bar_idle = 'text-content-dimmed hover:bg-intermediate hover:text-content' %}
+{% set icon = 'flex justify-center items-center rounded-lg transition-colors size-9 shrink-0' %}
+
+<div class="@container relative flex flex-col min-h-36 grow bg-intermediate" @click.self="deselect()">
+	{# Le haut de la scène, comme chez CapCut : le format à gauche, la barre de l'élément choisi au milieu, ce que
+	   l'aperçu ne montre pas à droite. Une bande à part : rien ne se pose sur le film. #}
+	<div class="grid grid-cols-[1fr_minmax(0,auto)_1fr] gap-3 items-center px-4 h-14 shrink-0" @click.self="deselect()">
+		<div class="flex gap-2 items-center justify-self-start" @click.self="deselect()">
+			<button type="button" class="flex gap-1.5 items-center px-2.5 h-9 text-xs rounded-lg shadow-sm transition-colors bg-main text-content-dimmed hover:text-content" @click.stop="openSection('format')" x-tooltip.raw="{{ __('Format') }}">
+				<i class="text-lg ti ti-aspect-ratio"></i><span class="font-semibold tabular-nums" x-text="format()"></span>
+			</button>
+		</div>
+		<template x-if="sel">
+			<div class="flex gap-0.5 items-center p-1 min-w-0 max-w-full rounded-xl ring-1 shadow-sm bg-main ring-line-dimmed">
+				<template x-if="sel.kind === 'clip'">
+					<div class="flex gap-0.5 items-center min-w-0">
+						<div class="flex overflow-x-auto gap-0.5 items-center min-w-0 [scrollbar-width:none]">
+						{% for b in [['take', 'ti-replace', __('Replace')], ['speed', 'ti-gauge', __('Speed')], ['frame', 'ti-crop', __('Framing')], ['color', 'ti-color-filter', __('Colour')], ['effects', 'ti-wand', __('Effects')], ['sound', 'ti-volume', __('Sound')]] %}
+							<button type="button" class="{{ icon }}" :class="paneOpen && section === 'clip:{{ b[0] }}' ? 'bg-intermediate text-content' : '{{ bar_idle }}'" @click="openSection('clip:{{ b[0] }}')" x-tooltip.raw="{{ b[2] }}" aria-label="{{ b[2] }}">
+								<i class="text-lg ti {{ b[1] }}"></i>
+							</button>
+						{% endfor %}
+						<span class="mx-1 w-px h-5 bg-line-dimmed"></span>
+						<button type="button" class="{{ bar }}" :class="paneOpen && section === 'clip:trim' ? 'bg-intermediate text-content' : '{{ bar_idle }}'" @click="openSection('clip:trim')" x-tooltip.raw="{{ __('Trim') }}">
+							<i class="text-base ti ti-scissors"></i><span class="tabular-nums" x-text="timecode(spans()[sel.index]?.span || 0)"></span>
+						</button>
+						<button x-show="studios().includes('video')" type="button" class="{{ bar }}" :class="paneOpen && section === 'clip:regen' ? 'bg-intermediate text-content' : '{{ bar_idle }}'" @click="openRegen(sel.index)" :disabled="pendingFor(sel.index)" x-tooltip.raw="{{ __('Make this shot again') }}">
+							<i class="text-base ti" :class="pendingFor(sel.index) ? 'ti-loader-2 animate-spin' : 'ti-refresh'"></i><span>{{ __('Make again') }}</span>
+						</button>
+						</div>
+						<div class="relative shrink-0" @click.outside="more = false">
+							<button type="button" class="{{ icon }} {{ bar_idle }}" @click="more = !more" aria-label="{{ p__('label', 'Options') }}" x-tooltip.raw="{{ p__('label', 'Options') }}"><i class="text-lg ti ti-dots"></i></button>
+							<div class="menu min-w-56" :data-open="more || null">
+								<ul class="flex flex-col">
+									<li><button type="button" class="menu-item" @click="more = false; openSection('clip:transition')" :disabled="sel.index === 0"><i class="ti ti-transition-right"></i>{{ __('Transition in') }}</button></li>
+									<li><button type="button" class="menu-item" @click="more = false; openSection('clip:key')"><i class="ti ti-background"></i>{{ __('Green screen') }}</button></li>
+									<li><button type="button" class="menu-item" @click="more = false; split()"><i class="ti ti-cut"></i>{{ __('Cut at the playhead') }}<span class="ms-auto text-xs text-content-dimmed">Ctrl B</span></button></li>
+									<li><button type="button" class="menu-item" @click="more = false; duplicateSelected()"><i class="ti ti-copy"></i>{{ __('Duplicate') }}<span class="ms-auto text-xs text-content-dimmed">Ctrl D</span></button></li>
+									<li><button type="button" class="menu-item" @click="more = false; moveClip(sel.index, -1)" :disabled="sel.index === 0"><i class="ti ti-arrow-left"></i>{{ __('Move before') }}</button></li>
+									<li><button type="button" class="menu-item" @click="more = false; moveClip(sel.index, 1)" :disabled="sel.index === timeline.clips.length - 1"><i class="ti ti-arrow-right"></i>{{ __('Move after') }}</button></li>
+									<li><button type="button" class="menu-item text-failure" @click="more = false; removeSelected()" :disabled="timeline.clips.length === 1"><i class="ti ti-trash"></i>{{ __('Remove') }}</button></li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</template>
+
+				<template x-if="sel.kind !== 'clip'">
+					<div class="flex gap-0.5 items-center">
+						<span class="px-2 text-sm font-semibold whitespace-nowrap" x-text="{ title: '{{ __('Title')|e('js') }}', overlay: '{{ __('Logo')|e('js') }}', track: '{{ __('Sound track')|e('js') }}', cue: '{{ __('Subtitle line')|e('js') }}' }[sel.kind] + ' ' + (sel.index + 1)"></span>
+						<span class="mx-0.5 w-px h-5 bg-line-dimmed"></span>
+						<button type="button" class="{{ bar }}" :class="paneOpen && section === sel.kind ? 'bg-intermediate text-content' : '{{ bar_idle }}'" @click="openSection(sel.kind)">
+							<i class="text-base ti ti-adjustments-horizontal"></i><span>{{ __('Edit') }}</span>
+						</button>
+						<button type="button" class="{{ icon }} {{ bar_idle }}" @click="startHere(item())" x-show="sel.kind === 'title' || sel.kind === 'cue' || sel.kind === 'overlay'" x-tooltip.raw="{{ __('Start at the playhead') }}" aria-label="{{ __('Start at the playhead') }}">
+							<i class="text-lg ti ti-arrow-bar-to-right"></i>
+						</button>
+						<button type="button" class="{{ icon }} {{ bar_idle }}" @click="duplicateSelected()" x-tooltip.raw="{{ __('Duplicate') }}" aria-label="{{ __('Duplicate') }}"><i class="text-lg ti ti-copy"></i></button>
+						<button type="button" class="{{ icon }} text-content-dimmed hover:bg-intermediate hover:text-failure" @click="removeSelected()" x-tooltip.raw="{{ __('Remove') }}" aria-label="{{ __('Remove') }}"><i class="text-lg ti ti-trash"></i></button>
+					</div>
+				</template>
+			</div>
+		</template>
+		<template x-if="!sel"><span></span></template>
+		<div class="flex gap-2 items-center justify-self-end">
+			{# The film's size, as Canva has it: a slider and its real %, a click on the % fits it again (02/10). #}
+			<div class="hidden gap-2 items-center px-2 h-9 rounded-lg shadow-sm bg-main @2xl:flex">
+				<span class="range-control w-24" :style="{ '--range-progress': ((stagePercent() - 10) / 140 * 100) + '%' }" style="--range-thumb-size: 0.875rem; --range-track-height: 0.3125rem; height: 1.5rem">
+					<span class="range-control-track"></span><span class="range-control-fill"></span><span class="range-control-thumb"></span>
+					<input type="range" class="range-input" min="10" max="150" step="1" :value="stagePercent()" @input="stageZoom = Number($event.target.value)" aria-label="{{ __('Film size') }}">
+				</span>
+				<button type="button" class="w-12 text-xs font-semibold tabular-nums text-end hover:underline" @click="stageZoom = null"
+					x-tooltip="stageZoom === null ? '{{ __('Fitted to the screen')|e('js') }}' : '{{ __('Fit to the screen')|e('js') }}'" x-text="stagePercent() + ' %'"></button>
+			</div>
+			<span class="badge" x-show="approximations().length" x-cloak
+				x-tooltip="'{{ __('Live preview: close to the film. Only the render shows')|e('js') }} ' + approximations().join(', ') + '.'">
+				<i class="ti ti-info-circle"></i><span class="hidden @3xl:inline">{{ __('Live preview') }}</span>
+			</span>
+			<template x-if="pendingTakes().length">
+				<span class="badge" x-tooltip.raw="{{ __('New takes are being made. They take their place when ready.') }}">
+					<i class="ti ti-loader-2 animate-spin"></i><span x-text="pendingTakes().length"></span>
+				</span>
+			</template>
+		</div>
+	</div>
+
+	{# La scène : le montage joué en direct, au format du film. #}
+	{# Larger than the room, the film scrolls; m-auto centres it without cutting its top or left (02/10). #}
+	<div class="flex relative px-6 pt-1 pb-5 min-h-0 grow overflow-auto scrollbar-hairline" x-ref="room" @click.self="deselect()">
+		<div class="m-auto shrink-0 tl-frame" :style="'width:' + frameBox.w + 'px;height:' + frameBox.h + 'px'" x-init="initStage($refs.room, $el)" @click="togglePlay()">
+			<template x-for="t in showing().titles" :key="'t' + t.index">
+				<div class="tl-text" :style="textStyle(t.title.size, t.title.color, t.title.position, 'title', isSel('title', t.index) && !playing ? 1 : t.alpha, t.title.font)">
+					<span :style="bandStyle(t.title.box, t.title.box_color, t.title.size)" x-text="t.title.text"></span>
+				</div>
+			</template>
+			<template x-if="showing().cue">
+				<div class="tl-text" :style="textStyle(timeline.subtitles.style.size, timeline.subtitles.style.color, timeline.subtitles.style.position, timeline.subtitles.style.highlight ? 'cue-karaoke' : 'cue', 1, timeline.subtitles.style.font)">
+					<span :style="bandStyle(timeline.subtitles.style.box, timeline.subtitles.style.box_color, timeline.subtitles.style.size, 0.6)">
+						<template x-if="timeline.subtitles.style.highlight && showing().cue.words">
+							<span>
+								<template x-for="(w, i) in showing().cue.words" :key="i">
+									<span :style="i <= showing().word ? 'color:' + timeline.subtitles.style.highlight : ''" x-text="(timeline.subtitles.style.uppercase ? w.text.toUpperCase() : w.text) + ' '"></span>
+								</template>
+							</span>
+						</template>
+						<template x-if="!(timeline.subtitles.style.highlight && showing().cue.words)">
+							<span x-text="cueText(showing().cue)"></span>
+						</template>
+					</span>
+				</div>
+			</template>
+			<template x-for="l in showing().logos" :key="'l' + l.index">
+				<img class="tl-logo" :src="takeUrl(l.overlay.take)" alt="" :style="logoStyle(l.overlay)">
+			</template>
+			<template x-if="!timeline.clips.length">
+				<div class="flex absolute inset-0 justify-center items-center text-sm text-white/60">{{ __('No shot yet.') }}</div>
+			</template>
+		</div>
+
+		{# Le rendu d'une version prend une minute ou deux : on le dit, et l'on peut continuer à regarder. #}
+		<div class="flex absolute bottom-4 z-20 justify-center pointer-events-none inset-x-4" x-show="rendering || previewing || exporting" x-cloak>
+			<span class="flex gap-2 items-center px-3 py-2 text-sm rounded-xl border shadow-sm pointer-events-auto bg-main border-line-dimmed">
+				<i class="ti ti-loader-2 animate-spin"></i>
+				<span class="tabular-nums" x-text="renderingText()"></span>
+			</span>
+		</div>
+	</div>
+</div>

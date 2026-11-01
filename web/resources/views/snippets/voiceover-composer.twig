@@ -1,0 +1,75 @@
+{#
+	The Voiceover studio's box: the voice, the text, its price and the send. Shared by the
+	Voiceover studio and a document (e08); the voiceover() component around it, and
+	snippets/voiceover-modals.twig for the voice library.
+#}
+			<template x-if="!voice">
+				<div class="flex gap-2 items-center py-3">
+					<button type="button" class="button button-sm button-outline" @click="showList=true; modal.open('voice-list-modal');">
+						<i class="ti ti-microphone"></i>
+						<span>{{ __('Choose a voice') }}</span>
+					</button>
+				</div>
+			</template>
+			<template x-if="voice">
+				<form @submit.prevent="{{ workspace.subscription.plan.config.voiceover.is_enabled is defined and workspace.subscription.plan.config.voiceover.is_enabled ? 'submit' : '' }}">
+					<div class="flex items-center gap-2 py-3">
+						<div class="avatar avatar-sm bg-linear-to-br from-[#BCE143] to-[#30C862] text-main">
+							{% include "snippets/icons/voiceover.twig" %}
+						</div>
+
+						<div class="flex gap-1 items-center">
+							<button type="button" class="button button-xs button-dimmed" @click="showList=true; modal.open('voice-list-modal');">
+								<i class="ti ti-player-play-filled text-xs"></i>
+								<span x-text="voice.name"></span>
+							</button>
+
+							<template x-if="voice.supported_languages.length > 0">
+								<button type="button" class="text-content-dimmed hover:text-content" @click="currentResource = voice; modal.open('voice-modal')">
+									<i class="ti ti-info-square-rounded-filled"></i>
+								</button>
+							</template>
+						</div>
+					</div>
+
+					<div class="relative p-0.5 rounded-3xl bg-line-dimmed has-[textarea:focus]:bg-linear-to-br has-[textarea:focus]:from-gradient-from has-[textarea:focus]:to-gradient-to">
+						<div class="flex gap-2 items-end p-2 ps-4 rounded-[1.375rem] bg-main">
+							<div class="overflow-y-auto mb-2 max-h-36 autogrow-textarea text-content grow" :data-replicated-value="prompt">
+								<textarea placeholder="{{ __('Type a prompt here...') }}" autocomplete="off" rows="1" x-model="prompt" x-ref="prompt" class="block p-0 text-base bg-transparent border-none focus:ring-0 placeholder:text-content-dimmed" required></textarea>
+							</div>
+
+							<div class="flex gap-2 items-center ms-auto">
+								{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+									<template x-if="estimate() > 0">
+										<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" x-tooltip.raw="{{ __('Credits for this text with this voice') }}">
+											<i class="text-base ti ti-coins"></i>
+											<x-credit data-empty-label="—" :data-value="estimate()" format="{{ __(":count") }}"></x-credit>
+										</span>
+									</template>
+								{% endif %}
+								{% if workspace.subscription.plan.config.voiceover.is_enabled is defined and workspace.subscription.plan.config.voiceover.is_enabled %}
+									<template x-if="$store.workspace.subscription?.plan.config.models === null || $store.workspace.subscription?.plan.config.models[voice.model]">
+										<button type="submit" class="p-0 w-10 h-10 button button-accent rounded-[0.875rem]" :processing="isProcessing" :disabled="!voice || !prompt">
+											{% include "/snippets/spinner.twig" %}
+
+											<template x-if="!isProcessing">
+												<i class="ti ti-arrow-up"></i>
+											</template>
+										</button>
+									</template>
+
+									<template x-if="$store.workspace.subscription?.plan.config.models !== null && !$store.workspace.subscription?.plan.config.models[voice.model]">
+										<a href="app/billing" class="p-0 w-10 h-10 button button-dimmed rounded-[0.875rem]" x-tooltip.raw="{{ __('Selected voice is not available in your plan. Either upgrade your plan or select another voice.') }}">
+											<i class="ti ti-lock"></i>
+										</a>
+									</template>
+								{% else %}
+									<a href="app/billing" class="p-0 w-10 h-10 button button-dimmed rounded-[0.875rem]" x-tooltip.raw="{{ __('Upgrade your plan') }}">
+										<i class="ti ti-lock"></i>
+									</a>
+								{% endif %}
+							</div>
+						</div>
+					</div>
+				</form>
+			</template>

@@ -1,0 +1,41 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{% if every_change|default(false) %}{{ __('[Page changed] :name')|replace({':name': watch_name}) }}{% elseif signals|length > 1 %}{{ __('[Critical watch] :name — :count signals')|replace({':name': watch_name, ':count': signals|length}) }}{% else %}{{ __('[Critical watch] :name')|replace({':name': watch_name}) }}{% endif %}{% endblock %}
+
+{% block content %}
+<div>
+  {% if every_change|default(false) %}
+    <p>{{ __('The page watched by <strong>:name</strong> has changed. Before and after:')|replace({':name': watch_name|e})|raw }}</p>
+  {% elseif signals|length > 1 %}
+    <p>{{ __(':count critical alerts have just been confirmed for <strong>:name</strong>.')|replace({':count': signals|length, ':name': watch_name|e})|raw }}</p>
+  {% else %}
+    <p>{{ __('A critical alert has just been confirmed for <strong>:name</strong>.')|replace({':name': watch_name|e})|raw }}</p>
+  {% endif %}
+
+  {% for signal in signals %}
+    <div style="border-left:3px solid #C7382F;padding-left:12px;margin:16px 0;">
+      {# « Every change »: the before → after line itself, never a title written over it (27/10). #}
+      <p style="margin:0 0 4px;"><strong>{{ every_change|default(false) ? signal.claim : signal.headline|default(signal.claim) }}</strong></p>
+      {% if signal.summary and not every_change|default(false) %}
+        <p style="margin:0 0 8px;">{{ signal.summary }}</p>
+      {% endif %}
+      {% if signal.takeaways %}
+        <ul style="margin:0 0 8px;padding-left:18px;">
+          {% for takeaway in signal.takeaways %}<li style="margin:0 0 2px;">{{ takeaway }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+      {% if every_change|default(false) %}
+        {% if signal.page_url %}<p style="margin:0;font-size:13px;"><a href="{{ signal.page_url }}">{{ __('Open the page') }}</a></p>{% endif %}
+      {% else %}
+      <p style="margin:0;font-size:13px;color:#8A8D90;">{{ __('Confidence: :percent% · Independent sources: :count')|replace({':percent': signal.confidence_percent, ':count': signal.corroboration_count}) }}</p>
+      {% endif %}
+    </div>
+  {% endfor %}
+
+  <p><a class="button" href="{{ watch_url }}">{{ __('Check the evidence in Avatawork') }}</a></p>
+  <p style="font-size:13px;color:#8A8D90;margin-top:24px;">{% if signals|length > 1 %}{{ __('These alerts meet your watch’s thresholds and preferences. You can acknowledge them one by one or adjust notifications in Avatawork.') }}{% else %}{{ __('This alert meets your watch’s thresholds and preferences. You can acknowledge it or adjust notifications in Avatawork.') }}{% endif %}</p>
+{% if stop_url|default(null) %}
+<p style="font-size:13px;color:#8A8D90;margin-top:24px;">{{ __('You receive this alert because its creator added you.') }} <a href="{{ stop_url }}">{{ __('Stop receiving these alerts') }}</a></p>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{# Extra "…" entries for the music head bar. #}
+<template x-if="item.output_file">
+	<li>
+		<a :href="item.output_file.url" download target="_blank" class="menu-item" @click="closeMenu()">
+			<i class="ti ti-download"></i>
+			{{ p__('button', 'Download audio') }}
+		</a>
+	</li>
+</template>
+
+<template x-if="item.cover_image">
+	<li>
+		<a :href="item.cover_image.url" download target="_blank" class="menu-item" @click="closeMenu()">
+			<i class="ti ti-photo-down"></i>
+			{{ p__('button', 'Download cover image') }}
+		</a>
+	</li>
+</template>

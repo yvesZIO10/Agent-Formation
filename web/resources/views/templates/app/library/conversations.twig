@@ -1,0 +1,159 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/app/library' %}
+
+{% set strings = {
+  delete_success: __("Conversation has been deleted successfully.")
+} %}
+
+{% set xdata %}
+list("/library/conversations",
+{{ strings|json_encode|raw }},
+25,
+true,
+"conversation")
+{% endset %}
+
+{% block title p__('title', 'Conversations')|title %}
+
+{% block template %}
+	{# Header #}
+	<div class="flex flex-col items-start gap-2">
+		<a href="app/library" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Library') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>{{ p__('heading', 'Conversations') }}</h1>
+	</div>
+
+	{# Filters #}
+	{% include "/snippets/filters.twig" with {
+  total: __("Total :count conversations"),
+  sort: [
+    {
+      value: null,
+      label: p__('label', 'Default')
+    },
+
+    {
+      value: 'updated_at',
+      label: p__('label', 'Date')
+    },
+
+    {
+      value: 'title',
+      label: p__('label', 'Title')
+    }
+  ]
+} %}
+
+	{# List #}
+	<div class="group/list" data-state="initial" :data-state="state">
+		<div class="hidden group-data-[state=empty]/list:block">
+			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('There are no conversation yet.'), reset: __('There are no conversation matching your search.') } %}
+		</div>
+
+		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
+			<div class="col-span-11">{{ p__('label', 'Conversation') }}</div>
+			<div class="col-span-1"></div>
+		</div>
+
+		<ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-1">
+			{% for i in range(1,5) %}
+				<li class="hidden md:grid-cols-12 justify-between gap-3 items-center p-3 box group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
+					<div class="flex col-span-11 gap-3 items-center">
+
+						<div class="avatar loading"></div>
+
+						<div>
+							<div class="my-0.5 w-32 h-5 loading"></div>
+
+							<div class="my-0.5 w-20 h-5 loading md:hidden"></div>
+						</div>
+					</div>
+
+					<div class="justify-self-end md:col-span-1">
+						<i class="text-2xl ti ti-dots-vertical text-content-dimmed"></i>
+					</div>
+				</li>
+			{% endfor %}
+
+			<template x-for="doc in resources" :key="doc.id">
+				<li data-testid="conversation-row" :data-conversation-id="doc.id" class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" :class="doc.is_pinned ? 'border-accent/40 bg-accent/5' : ''" x-data>
+					<a :href="`app/chat/${doc.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
+
+					<div class="flex gap-3 items-center md:col-span-11">
+						<x-avatar :title="doc.title"></x-avatar>
+
+						<div class="min-w-0">
+							<div class="flex items-center gap-2">
+								<i data-testid="conversation-pinned-indicator" x-show="doc.is_pinned" class="ti ti-pin shrink-0 text-accent" x-tooltip.raw="{{ __('Pinned item') }}"></i>
+								<div data-testid="conversation-title" x-text="doc.title || `{{ __('Untitled resource') }}`" class="line-clamp-1" :class="doc.title ? '' : 'text-content-dimmed'"></div>
+							</div>
+
+							<div class="mt-1 flex items-center gap-2 text-xs text-content-dimmed">
+								<x-time :datetime="doc.updated_at || doc.created_at" data-type="date"></x-time>
+
+								{% include '/snippets/conversation-kind.twig' with {item_ref: 'doc'} only %}
+							</div>
+						</div>
+					</div>
+
+						<div class="justify-self-end md:col-span-1">
+							<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+								{% include "snippets/context-menu-trigger.twig" with {
+									menu_ref: 'context',
+									label: __('Actions'),
+									test_id: 'conversation-actions'
+								} only %}
+
+								<div class="menu" x-ref="context">
+									<ul>
+										<li>
+											<a :href="`app/chat/${doc.id}`" class="menu-item">
+												<i class="ti ti-pencil"></i>
+												{{ __('Edit') }}
+											</a>
+										</li>
+
+									<li x-show="can(doc, 'edit')">
+										<button type="button" data-testid="conversation-pin-toggle" class="menu-item" @click.prevent="togglePin(doc)">
+											<i class="ti" :class="doc.is_pinned ? 'ti-pin' : 'ti-pin'"></i>
+											<span x-text="doc.is_pinned ? {{ __('Unpin')|json_encode }} : {{ __('Pin')|json_encode }}"></span>
+										</button>
+									</li>
+
+
+									<li>
+										<button class="menu-item" @click.prevent="openWorkFolderLinkModal(doc)">
+											<i class="ti ti-folder"></i>
+											{{ p__("button", "Link to a folder") }}
+										</button>
+									</li>
+
+									<li x-show="can(doc, 'trash')">
+										<button class="menu-item" @click.prevent="currentResource = doc; modal.open('delete-modal')">
+												<i class="ti ti-trash"></i>
+												{{ __('Delete') }}
+											</button>
+										</li>
+									</ul>
+								</div>
+							</div>
+						</div>
+					</div>
+				</li>
+			</template>
+		</ul>
+	</div>
+
+	{% include "snippets/library/work-folder-link-modal.twig" %}
+
+	{% include "sections/delete-modal.twig" with {
+  heading: p__('heading', 'Delete conversation'),
+  message: __('Do you really want to delete the conversation?'),
+  title: 'currentResource.title',
+  details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+} %}
+{% endblock %}

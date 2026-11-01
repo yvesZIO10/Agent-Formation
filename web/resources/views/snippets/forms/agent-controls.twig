@@ -1,0 +1,28 @@
+{# Compositions des primitives V5. Aucun token ni style local. #}
+{% macro input(id, label, model, type = 'text', hint = '', attributes = {}) %}
+<div class="min-w-0">
+ <label for="{{ id }}">{{ __(label) }}</label>
+ <input id="{{ id }}" type="{{ type }}" class="input mt-2" x-model="{{ model }}" {% if hint %}aria-describedby="{{ id }}-help"{% endif %}{% for key, value in attributes %} {{ key }}="{{ value }}"{% endfor %}>
+ {% if hint %}<ul id="{{ id }}-help" class="info mt-2"><li>{{ __(hint) }}</li></ul>{% endif %}
+</div>
+{% endmacro %}
+{% macro textarea(id, label, model, hint = '', rows = 4, attributes = {}) %}
+<div class="min-w-0">
+ <label for="{{ id }}">{{ __(label) }}</label>
+ <textarea id="{{ id }}" class="input mt-2" rows="{{ rows }}" x-model="{{ model }}" {% if hint %}aria-describedby="{{ id }}-help"{% endif %}{% for key, value in attributes %} {{ key }}="{{ value }}"{% endfor %}></textarea>
+ {% if hint %}<ul id="{{ id }}-help" class="info mt-2"><li>{{ __(hint) }}</li></ul>{% endif %}
+</div>
+{% endmacro %}
+{% macro select(id, label, model, options, hint = '', attributes = {}) %}
+<div class="min-w-0">
+ <label for="{{ id }}">{{ __(label) }}</label>
+ <select id="{{ id }}" class="input mt-2" x-model="{{ model }}" {% if hint %}aria-describedby="{{ id }}-help"{% endif %}{% for key, value in attributes %} {{ key }}="{{ value }}"{% endfor %}>{% for value, text in options %}<option value="{{ value }}">{{ __(text) }}</option>{% endfor %}</select>
+ {% if hint %}<ul id="{{ id }}-help" class="info mt-2"><li>{{ __(hint) }}</li></ul>{% endif %}
+</div>
+{% endmacro %}
+{% macro check(label, model, description = '', attributes = {}) %}
+<label class="flex gap-3 items-start font-normal cursor-pointer has-disabled:opacity-50">
+ <input type="checkbox" class="checkbox" x-model="{{ model }}"{% for key, value in attributes %} {{ key }}="{{ value }}"{% endfor %}>
+ <span class="min-w-0 text-sm"><span class="block font-medium">{{ __(label) }}</span>{% if description %}<span class="block mt-1 text-xs text-content-dimmed">{{ __(description) }}</span>{% endif %}</span>
+</label>
+{% endmacro %}

@@ -1,0 +1,22 @@
+{#
+  t27 lot 3: what is picked for a montage, and the way to it.
+
+  Takes:
+    place  where it sits, default at the foot of the content column, centred on it
+#}
+{% if option.features.video.is_enabled|default(false) %}
+	<div class="{{ place ?? 'sticky bottom-6 mx-auto w-fit' }} z-40" x-data x-show="$store.montagePick.ids.length" x-cloak x-transition.opacity>
+		<div class="box flex items-center gap-3 py-2 ps-4 pe-2 shadow-lg bg-main">
+			<span class="text-sm whitespace-nowrap" x-text="$store.montagePick.ids.length === 1 ? '{{ __('1 creation picked')|e('js') }}' : '{{ __(':count creations picked')|e('js') }}'.replace(':count', $store.montagePick.ids.length)"></span>
+
+			<button type="button" class="button button-sm" @click="$store.montagePick.go()">
+				<i class="ti ti-movie"></i>
+				{{ p__('button', 'Edit into a video') }}
+			</button>
+
+			<button type="button" class="flex size-8 items-center justify-center rounded-lg hover:bg-intermediate" aria-label="{{ p__('button', 'Clear the selection') }}" x-tooltip.raw="{{ p__('button', 'Clear the selection') }}" @click="$store.montagePick.clear()">
+				<i class="ti ti-x"></i>
+			</button>
+		</div>
+	</div>
+{% endif %}

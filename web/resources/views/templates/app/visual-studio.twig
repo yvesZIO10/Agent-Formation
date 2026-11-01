@@ -1,0 +1,47 @@
+{% extends "/layouts/main.twig" %}
+{# Private mode does not cover this screen yet (k04): no switch, nothing temporary. #}
+{% set private_mode_excluded = true %}
+
+{% set mobile_head_button = { link: 'app/visual-studio' } %}
+{% set active_menu = '/app/visual-studio' %}
+{# Full-bleed like a V5 tool page: the canvas fills the content column and
+   its head bar sits flush at the top, with no card around it. #}
+{% set main_container_class = 'w-full !mt-0 px-0 lg:ps-8 lg:pe-0 min-h-0 overflow-hidden' %}
+{% set main_content_max_width = 'max-w-none min-h-0 overflow-hidden !pt-0 [&>main]:!p-0 [&>main]:min-h-0' %}
+
+{% set xdata %}
+visualStudio({
+  imageDefaultModel: {{ option.features.imagine.default_model|default(null)|json_encode|raw }},
+  videoDefaultModel: {{ option.features.video.default_model|default(null)|json_encode|raw }},
+  usageMode: {{ option.billing.usage_mode|default('unpaced')|json_encode|raw }},
+  currentUser: {{ {
+    id: user.id|default(null),
+    first_name: user.first_name|default(''),
+    last_name: user.last_name|default(''),
+    name: user.name|default(''),
+    email: user.email|default(''),
+    avatar: user.avatar|default(''),
+    is_admin: user.role == 'admin'
+  }|json_encode|raw }},
+  capabilities: {{ capabilities|json_encode|raw }},
+  imageServices: {{ image_services|json_encode|raw }},
+  videoServices: {{ video_services|json_encode|raw }},
+  ttsServices: {{ tts_services|json_encode|raw }}
+})
+{% endset %}
+
+{% block title p__('title', 'Canva')|title %}
+
+{% block styles %}
+  {% include "/snippets/react-refresh-preamble.twig" %}
+{% endblock %}
+
+{% block template %}
+  <div
+    x-ref="visualStudioMount"
+    class="overflow-hidden min-h-0 grow bg-main">
+    <div x-ignore class="h-full min-h-0"></div>
+  </div>
+{% endblock %}
+
+{% block footer %}{% endblock %}

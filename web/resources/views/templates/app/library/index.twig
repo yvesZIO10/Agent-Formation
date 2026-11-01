@@ -1,0 +1,175 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/app/library' %}
+{% block title p__('title', 'Library')|title %}
+
+{% block template %}
+	<h1>{{ __('Library') }}</h1>
+
+	<div class="grid grid-cols-2 gap-1 md:grid-cols-3">
+		{% if option.features.chat.is_enabled is defined and option.features.chat.is_enabled %}
+			<a href="app/library/conversations" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#00A6FB] to-[#006ABF]">
+					{% include "snippets/icons/chat.twig" %}
+				</span>
+
+				<div>
+					<h3>{{ p__('heading', 'Conversations') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Conversations and AI replies saved from Chat.') }}
+					</p>
+				</div>
+			</a>
+		{% endif %}
+
+		{% if option.features.writer.is_enabled is defined and option.features.writer.is_enabled %}
+			<a href="app/library/documents" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#FCBF49] to-[#F77F00]">
+					{% include "snippets/icons/writer.twig" %}
+				</span>
+
+				<div>
+					<h3>{{ p__('heading', 'Documents') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Documents generated or edited with PromptKit and the editor.') }}
+					</p>
+				</div>
+			</a>
+		{% endif %}
+
+		{% if option.features.tools.canvas.is_enabled|default(false) %}
+			<a href="app/library/artifacts" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#F099C3] to-[#984CF8]">
+					<i class="text-xl ti ti-layout-sidebar-right-expand"></i>
+				</span>
+
+				<div>
+					<h3>{{ p__('heading', 'Artifacts') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Documents the assistant wrote to the Canvas panel in chat') }}
+					</p>
+				</div>
+			</a>
+		{% endif %}
+
+		{% if option.features.imagine.is_enabled is defined and option.features.imagine.is_enabled %}
+			<a href="app/library/images" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#E6C0FE] to-[#984CF8]">
+					{% include "snippets/icons/imagine.twig" %}
+				</span>
+
+				<div>
+					<h3>{{ p__('heading', 'Images') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Visuals created, edited or enhanced with Image.') }}
+					</p>
+				</div>
+			</a>
+		{% endif %}
+
+		{% if option.features.video.is_enabled is defined and option.features.video.is_enabled %}
+			<a href="app/library/videos" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#FF188F] to-[#F38383]">
+					{% include "snippets/icons/video.twig" %}
+				</span>
+
+				<div>
+					<h3>{{ p__('heading', 'Videos') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Videos created, edited or enhanced with Video.') }}
+					</p>
+				</div>
+			</a>
+		{% endif %}
+
+		{% if option.features.transcriber.is_enabled is defined and option.features.transcriber.is_enabled %}
+			<a href="app/library/transcriptions" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#30C862] to-[#00A6FB]">
+					{% include "snippets/icons/transcriber.twig" %}
+				</span>
+
+				<div>
+					<h3>{{ p__('heading', 'Meetings') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Meetings, summaries and minutes created in Meetings.') }}
+					</p>
+				</div>
+			</a>
+		{% endif %}
+
+		{% if option.features.voiceover.is_enabled is defined and option.features.voiceover.is_enabled %}
+			<a href="app/library/speeches" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#BCE143] to-[#30C862]">
+					{% include "snippets/icons/voiceover.twig" %}
+				</span>
+
+				<div>
+					<h3>{{ p__('heading', 'Voice-overs') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Voices generated from your text.') }}
+					</p>
+				</div>
+			</a>
+
+			{% if option.features.voiceover.is_voice_cloning_enabled|default(false) %}
+				<a href="app/voiceover/voices?owner=me" class="flex flex-col gap-4 box hover:border-line">
+					<span class="avatar text-white bg-linear-to-br from-[#2ECC71] to-[#27AE60]">
+						{% include "snippets/icons/voice-cloning.twig" %}
+					</span>
+
+					<div>
+						<h3>{{ p__('heading', 'Cloned voices') }}</h3>
+						<p class="text-sm text-content-dimmed">
+							{{ __('Your cloned voices') }}
+						</p>
+					</div>
+				</a>
+			{% endif %}
+		{% endif %}
+
+		{% if option.features.voice_isolator.is_enabled is defined and option.features.voice_isolator.is_enabled %}
+			<a href="app/library/isolated-voices" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#6283FB] to-[#C883F3]">
+					{% include "snippets/icons/voice-isolator.twig" %}
+				</span>
+
+				<div>
+					<h3>{{ p__('heading', 'Isolated voices') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Voices cleaned up and separated from background noise.') }}
+					</p>
+				</div>
+			</a>
+		{% endif %}
+
+		{% if option.features.classifier.is_enabled is defined and option.features.classifier.is_enabled %}
+			<a href="app/library/classifications" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#E562FB] to-[#F8C06D]">
+					{% include "snippets/icons/classifier.twig" %}
+				</span>
+
+				<div>
+					<h3>{{ p__('heading', 'Classifications') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Reports created with the Classifier tool') }}
+					</p>
+				</div>
+			</a>
+		{% endif %}
+
+		{% if option.features.composer.is_enabled is defined and option.features.composer.is_enabled %}
+			<a href="app/library/compositions" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#600989] to-[#CF83F3]">
+					{% include "snippets/icons/composer.twig" %}
+				</span>
+
+				<div>
+					<h3>{{ p__('heading', 'Music tracks') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Music, sound effects and tracks created with Music.') }}
+					</p>
+				</div>
+			</a>
+		{% endif %}
+	</div>
+{% endblock %}

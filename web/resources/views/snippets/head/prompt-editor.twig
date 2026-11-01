@@ -1,0 +1,14 @@
+{# The prompt editor of the media studios, in the head bar: it opens the
+   floating brainstorm discussion on the current prompt and writes the answer
+   back into the composer. Offered while the composer is. #}
+<template x-if="form">
+	<span class="contents">
+		{% include "snippets/chat/brainstorm-trigger.twig" with {
+			brainstorm_target: 'prompt',
+			brainstorm_label: __('Prompt editor'),
+			brainstorm_seed: 'prompt',
+			brainstorm_icon: 'ti-message-plus',
+			brainstorm_button_class: 'flex size-8 items-center justify-center rounded-lg text-xl transition-colors hover:bg-intermediate hover:text-intermediate-content',
+		} %}
+	</span>
+</template>

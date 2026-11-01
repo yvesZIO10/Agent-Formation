@@ -1,0 +1,36 @@
+{#
+  Insights of an open edit, in the Details pane (details.twig, t24). `item` is
+  the timeline version the editor shows.
+#}
+{% import "/snippets/details/stats.twig" as stats %}
+
+<div class="flex flex-col gap-2">
+	<h4>{{ p__('heading', 'Insights') }}</h4>
+
+	<div class="grid grid-cols-2 gap-1">
+		{{ stats.tile(__('Version'), 'item.revision') }}
+		{{ stats.tile(__('Length'), 'timecode(item.duration)') }}
+		{{ stats.tile(__('Shots'), '(item.timeline?.clips || []).length') }}
+		{{ stats.tile(__('Format'), '(item.timeline?.format?.width || 0) + " × " + (item.timeline?.format?.height || 0)') }}
+	</div>
+</div>
+
+<hr>
+
+<div class="flex flex-col gap-4">
+	<template x-if="item.loudness">
+		{{ stats.row(__('Loudness'), 'item.loudness.integrated + " LUFS · " + item.loudness.true_peak + " dBTP"') }}
+	</template>
+	<template x-if="item.upscale">
+		{{ stats.row(__('4K'), '{ pending: "' ~ __('In progress…')|e('js') ~ '", ready: "' ~ __('Ready')|e('js') ~ '", failed: "' ~ __('Did not work out')|e('js') ~ '" }[item.upscale.status] || item.upscale.status') }}
+	</template>
+	<template x-if="(item.versions || []).length > 1">
+		<div class="flex flex-col">
+			<h4 class="text-xs font-normal text-content-dimmed">{{ __('Versions') }}</h4>
+			<template x-for="version in item.versions" :key="version.id">
+				<button type="button" class="text-start text-sm hover:text-content" :class="version.id === timelineId ? 'font-semibold' : 'text-content-dimmed'" @click="openVersion(version.id)"
+					x-text="'{{ __('Version')|e('js') }} ' + version.revision + ' · ' + timecode(version.duration)"></button>
+			</template>
+		</div>
+	</template>
+</div>

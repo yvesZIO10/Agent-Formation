@@ -1,0 +1,21 @@
+version: "3"
+
+rpc:
+  listen: tcp://127.0.0.1:6002
+
+server:
+  command: "php bin/veille-temporal-worker.php"
+  relay: pipes
+
+temporal:
+  address: ${TEMPORAL_ADDRESS:-127.0.0.1:7233}
+  namespace: ${TEMPORAL_NAMESPACE:-default}
+  activities:
+    num_workers: ${TEMPORAL_ACTIVITY_WORKERS:-4}
+
+status:
+  address: ${TEMPORAL_STATUS_ADDRESS:-127.0.0.1:2114}
+
+logs:
+  mode: production
+  level: ${TEMPORAL_LOG_LEVEL:-info}

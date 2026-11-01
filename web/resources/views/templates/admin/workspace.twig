@@ -1,0 +1,936 @@
+{% extends "/layouts/main.twig" %}
+
+{% set ranges = [
+  {
+    "range": "today",
+    "label": __("Today"),
+  },
+  {
+    "range": "last_7_days",
+    "label": __("Last 7 days"),
+  },
+  {
+    "range": "last_30_days",
+    "label": __("Last 30 days"),
+  },
+  {
+    "range": "month_to_date",
+    "label": __("Month to date"),
+  },
+  {
+    "range": "last_month",
+    "label": __("Last month"),
+  },
+  {
+    "range": "last_3_months",
+    "label": __("Last 3 months"),
+  },
+] %}
+
+{% set active_menu = '/admin/workspaces' %}
+
+{% set xdata %}
+workspace({{ current_workspace|json_encode|raw }},
+{{ ranges|json_encode|raw }},
+"last_30_days",
+{{ knowledge_status|json_encode|raw }})
+{% endset %}
+
+{% block title p__('title', 'Workspace details')|title %}
+
+{% block template %}
+<div class="flex flex-col gap-8">
+	<div class="flex flex-col items-start gap-2">
+		<a href="admin/workspaces" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Workspaces') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<div class="flex flex-col gap-1">
+			<h1>
+				{{ p__('heading', 'Workspace') }}:
+				<span class="font-normal text-intermediate-content" x-text="workspace.name"></span>
+			</h1>
+
+			<x-uuid x-text="workspace.id"></x-uuid>
+		</div>
+	</div>
+
+	<div class="flex flex-col gap-2">
+		<section class="flex flex-col gap-6 box" data-density="comfortable">
+			<div>
+				<h2>{{ p__('heading', 'General') }}</h2>
+				<p class="text-sm text-content-dimmed">
+					{{ __('Workspace created on %s', '<x-time :datetime="workspace.created_at"></x-time>')|raw }}
+				</p>
+			</div>
+
+			<div class="flex flex-col gap-1">
+				<div class="grid gap-3 p-4 rounded-2xl bg-intermediate sm:grid-cols-[1fr_auto] sm:items-end">
+					<label>
+						<span class="label">{{ __('Workspace type') }}</span>
+						<select class="mt-2 input" x-model="kindSelection">
+							<option value="personal">{{ __('Personal — no SharePoint') }}</option>
+							<option value="shared">{{ __('Shared — team') }}</option>
+						</select>
+						<small class="mt-2 block text-content-dimmed">{{ __('Only a shared workspace can use Microsoft 365 and SharePoint knowledge.') }}</small>
+					</label>
+					<button class="button button-sm button-dimmed" @click="updateKind()" :disabled="isProcessing || (kindSelection === workspace.kind && !workspace.kind_review_required)" x-text="workspace.kind_review_required ? '{{ __('Confirm the classification')|e('js') }}' : '{{ __('Save type')|e('js') }}'">{{ __('Save type') }}</button>
+					<p x-cloak x-show="workspace.kind_review_required" class="text-sm text-alert sm:col-span-2">{{ __('Legacy classification to be reviewed by an administrator.') }}</p>
+				</div>
+
+				<div class="flex gap-3 justify-between items-center p-4 rounded-2xl bg-intermediate text-intermediate-content">
+					<x-avatar class="bg-main text-content" icon="building"></x-avatar>
+
+					<div>
+						<label>{{ p__('label', 'Workspace name') }}</label>
+						<div x-text="workspace.name"></div>
+					</div>
+
+					<button type="button" @click="modal.open('workspace-name')" class="flex justify-center items-center ms-auto w-8 h-8 rounded-full bg-main outline-1 outline-line hover:outline outline-offset-0">
+						<i class="text-base ti ti-pencil"></i>
+					</button>
+				</div>
+
+				<div class="flex gap-3 items-center p-4 rounded-2xl bg-intermediate text-intermediate-content">
+					<x-avatar class="bg-main text-content" :title="`${workspace.owner.first_name} ${workspace.owner.last_name}`" :src="workspace.owner.avatar"></x-avatar>
+
+					<div>
+						<label x-text="`${workspace.owner.first_name} ${workspace.owner.last_name}`"></label>
+						<div class="text-sm text-content-dimmed">{{ p__('role', 'Owner') }}
+						</div>
+					</div>
+
+					<a type="button" :href="`admin/users/${workspace.owner.id}`" class="flex justify-center items-center ms-auto w-8 h-8 rounded-full bg-main outline-1 outline-line hover:outline outline-offset-0">
+						<i class="text-base ti ti-chevron-right"></i>
+					</a>
+				</div>
+
+				<template x-if="workspace.address">
+					<div class="flex gap-3 items-center p-4 rounded-2xl bg-intermediate text-intermediate-content">
+						<x-avatar class="bg-main text-content" icon="map-pin-filled"></x-avatar>
+
+						<div class="flex flex-col gap-1">
+							<div class="label">{{ p__('label', 'Billing address') }}</div>
+
+							<address class="text-sm not-italic text-content-dimmed">
+								<div>
+									<span x-text="workspace.address.line1"></span>
+
+									<template x-if="workspace.address.line2">
+										<span x-text="`, ${workspace.address.line2}`"></span>
+									</template>
+								</div>
+
+								<div>
+									<span x-text="workspace.address.city"></span>
+
+									<template x-if="workspace.address.state">
+										<span x-text="`, ${workspace.address.state}`"></span>
+									</template>
+									<span x-text="`, ${workspace.address.zip}`"></span>
+									,
+									<span x-text="workspace.address.country"></span>
+								</div>
+							</address>
+						</div>
+					</div>
+				</template>
+			</div>
+		</section>
+
+		<section class="flex flex-col gap-5 box" data-density="comfortable">
+			<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+				<div>
+					<h2>{{ __('SharePoint knowledge') }}</h2>
+					<p class="text-sm text-content-dimmed">{{ __('Activation and security validation specific to this workspace.') }}</p>
+				</div>
+				<span class="badge shrink-0" :class="{
+					'badge-success': knowledgeState === 'operational',
+					'badge-failure': knowledgeState === 'interrupted',
+					'badge-info': knowledgeState === 'verifying',
+				}">
+					<i class="ti" :class="{
+						'ti-circle-check': knowledgeState === 'operational',
+						'ti-plug-connected-x': knowledgeState === 'interrupted',
+						'ti-clock': knowledgeState === 'verifying',
+						'ti-adjustments': knowledgeState === 'setup',
+						'ti-lock': knowledgeState === 'personal',
+					}"></i>
+					<span x-text="{
+						operational: '{{ __('Operational')|e('js') }}',
+						interrupted: '{{ __('Interrupted')|e('js') }}',
+						verifying: '{{ __('Awaiting verification')|e('js') }}',
+						setup: '{{ __('Setup required')|e('js') }}',
+						personal: '{{ __('Not available')|e('js') }}',
+					}[knowledgeState]"></span>
+				</span>
+			</div>
+
+			<template x-if="knowledgeState === 'personal'">
+				<p class="text-sm text-content-dimmed">{{ __('A personal workspace can’t use Microsoft 365 or SharePoint knowledge. Change its type to « Shared — team » to offer them.') }}</p>
+			</template>
+
+			<template x-if="knowledgeState !== 'personal'">
+				<div class="flex flex-col gap-5">
+					<div class="grid gap-2 sm:grid-cols-2">
+						<div class="rounded-xl bg-intermediate p-4"><strong class="block text-sm">{{ __('Global authorization') }}</strong><span class="text-xs text-content-dimmed" x-text="knowledge.globally_authorized ? '{{ __('Turned on')|e('js') }}' : '{{ __('Turned off')|e('js') }}'"></span></div>
+						<div class="rounded-xl bg-intermediate p-4">
+							<strong class="block text-sm">{{ __('Document service') }}</strong>
+							<span class="text-xs" :class="knowledgeState === 'interrupted' ? 'text-failure' : 'text-content-dimmed'" x-text="{
+								operational: '{{ __('Connected')|e('js') }}',
+								interrupted: '{{ __('Interrupted')|e('js') }}',
+								verifying: '{{ __('Not verified yet')|e('js') }}',
+								setup: knowledge.platform_operational ? '{{ __('Not connected')|e('js') }}' : '{{ __('Platform setup incomplete')|e('js') }}',
+							}[knowledgeState]"></span>
+						</div>
+						<div class="rounded-xl bg-intermediate p-4"><strong class="block text-sm">{{ __('Workspace') }}</strong><span class="text-xs text-content-dimmed" x-text="knowledge.workspace_enabled ? '{{ __('Enabled')|e('js') }}' : '{{ __('Disabled')|e('js') }}'"></span></div>
+						<div class="rounded-xl bg-intermediate p-4"><strong class="block text-sm">{{ __('SharePoint permission check') }}</strong><span class="text-xs text-content-dimmed" x-text="knowledge.effective_access_approved ? '{{ __('Pilot approved')|e('js') }}' : '{{ __('Approval required')|e('js') }}'"></span></div>
+					</div>
+
+					<template x-if="knowledgeState === 'interrupted'">
+						<div class="flex gap-4 items-start box" role="status">
+							<x-avatar class="text-failure bg-failure/10" icon="plug-connected-x"></x-avatar>
+							<div class="flex flex-col gap-1 grow min-w-0">
+								<h3>{{ __('AX BRAIN is off for this workspace') }}</h3>
+								<p class="text-sm text-content-dimmed" x-text="knowledge.error_label"></p>
+								<p class="text-xs text-content-dimmed">
+									{{ __('Last failure') }} <x-time :datetime="knowledge.last_failure_at"></x-time> · {{ __('Avatawork checks the service again every minute.') }}
+								</p>
+							</div>
+						</div>
+					</template>
+
+					<div class="flex flex-wrap gap-2 justify-end">
+						<button type="button" class="button button-sm button-outline" x-show="knowledge.workspace_enabled && knowledgeState !== 'operational'" :disabled="knowledgeVerifying" :processing="knowledgeVerifying" @click="verifyKnowledge()">
+							{% include "/snippets/spinner.twig" %}
+							<i class="ti ti-refresh" x-show="!knowledgeVerifying"></i>
+							{{ __('Verify now') }}
+						</button>
+						<button class="button button-sm" :class="knowledge.effective_access_approved ? 'button-failure' : 'button-accent'" :disabled="knowledgeProcessing" @click="updateKnowledgeApproval(!knowledge.effective_access_approved)" x-text="knowledge.effective_access_approved ? '{{ __('Withdraw pilot approval')|e('js') }}' : '{{ __('Approve secure check V2')|e('js') }}'"></button>
+					</div>
+				</div>
+			</template>
+		</section>
+
+		<section class="flex flex-col gap-6 box" data-density="comfortable">
+			<div class="flex gap-2 items-center">
+				<h2>{{ p__('heading', 'Credit usage') }}</h2>
+
+				<div class="relative ms-auto" @click.outside=" $refs.context.removeAttribute('data-open')" x-data>
+					<button type="button" class="button button-sm button-dimmed" @click="$refs.context.toggleAttribute('data-open')">
+						<span x-text="range.label"></span>
+						<i class="ti ti-chevron-down"></i>
+					</button>
+
+					<div class="menu" x-ref="context">
+						<ul>
+							<template x-for="r in ranges">
+								<li>
+									<button type="button" class="menu-item" @click="range = r; $refs.context.removeAttribute('data-open');">
+										<span x-text="r.label"></span>
+									</button>
+								</li>
+							</template>
+						</ul>
+					</div>
+				</div>
+
+				<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+					<button class="relative z-10" @click="$refs.context.toggleAttribute('data-open')">
+						<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
+					</button>
+
+					<div class="menu mt-2" x-ref="context">
+						<ul>
+							<li><a :href="`admin/workspaces/${workspace.id}/logs/usage`" class="menu-item"><i class="ti ti-mist"></i>{{ p__('button', 'Usage log') }}</a></li>
+						</ul>
+					</div>
+				</div>
+			</div>
+
+			<div class="h-64">
+				<x-chart :set="JSON.stringify(datasets.usage)" class="block">
+					<div chart class="h-64"></div>
+				</x-chart>
+			</div>
+		</section>
+
+		<section class="flex flex-col gap-6 box" data-density="comfortable">
+			<div>
+				<div class="flex gap-2 items-center">
+					<h2>{{ p__('heading', 'Subscription') }}</h2>
+
+					<template x-if="workspace.subscription">
+						<div>
+							<template x-if="workspace.subscription.status == 'active'">
+								<span class="badge badge-success">{{ p__('subscription-status', 'Active') }}</span>
+							</template>
+
+							<template x-if="workspace.subscription.status == 'trialing'">
+								<span class="badge badge-info">{{ p__('subscription-status', 'Trialing') }}</span>
+							</template>
+
+							<template x-if="workspace.subscription.status == 'canceled'">
+								<span class="badge">{{ p__('subscription-status', 'Canceled') }}</span>
+							</template>
+
+							<template x-if="workspace.subscription.status == 'ended'">
+								<span class="badge badge-failure">{{ p__('subscription-status', 'Ended') }}</span>
+							</template>
+						</div>
+					</template>
+				</div>
+
+				<template x-if="workspace.subscription">
+					<p class="text-sm text-content-dimmed">
+						{{ __('Workspace is subscribed to %s plan.', '<a class="hover:underline" :href="`admin/plan-snapshots/${workspace.subscription.plan.id}`" x-text="workspace.subscription.plan.title"></a>')|raw }}
+					</p>
+				</template>
+
+				<template x-if="!workspace.subscription">
+					<p class="text-sm text-content-dimmed">
+						{{ __('This workspace is not subscribed to any plan.') }}
+					</p>
+				</template>
+			</div>
+
+			<template x-if="workspace.subscription">
+				<div class="flex flex-col gap-6">
+					<div class="flex flex-wrap gap-6 items-center">
+						<div class="w-40 min-w-min">
+							<div class="label">{{ p__('label', 'Plan') }}</div>
+							<div>
+								<a :href="`admin/plan-snapshots/${workspace.subscription.plan.id}`" class="inline-flex gap-1 items-center group">
+									<span class="group-hover:underline" x-text="workspace.subscription.plan.title"></span>
+									<i class="text-base ti ti-corner-right-up text-content-dimmed"></i>
+								</a>
+							</div>
+						</div>
+
+						<div class="w-40 min-w-min">
+							<div class="label">
+								{{ p__('label', 'Monthly credits') }}
+							</div>
+
+							<x-credit :data-value="workspace.subscription.plan.credit_count"></x-credit>
+						</div>
+
+						<div class="w-40 min-w-min">
+							<div class="label">
+								{{ p__('label', 'Credits left') }}
+							</div>
+
+							<x-credit :data-value="workspace.subscription.credit_count"></x-credit>
+						</div>
+
+						<div class="w-40 min-w-min">
+							<template x-if="workspace.subscription.plan.billing_cycle == 'monthly'">
+								<div class="label">{{ __('Monthly') }}</div>
+							</template>
+
+							<template x-if="workspace.subscription.plan.billing_cycle == 'yearly'">
+								<div class="label">{{ __('Yearly') }}</div>
+							</template>
+
+							<template x-if="workspace.subscription.plan.billing_cycle == 'lifetime'">
+								<div class="label">{{ __('Lifetime') }}</div>
+							</template>
+
+							<div class="flex gap-2 items-center">
+								<x-money :data-value="workspace.subscription.order ? workspace.subscription.plan.price : 0" :currency="workspace.subscription.order ? workspace.subscription.order.currency.code : `{{ currency.code }}`" :minor-units="workspace.subscription.order ? workspace.subscription.order.currency.fraction_digits : `{{ currency.fraction_digits }}`"></x-money>
+
+								<template x-if="!workspace.subscription.order">
+									<i class="text-lg ti ti-info-square-rounded" x-tooltip.raw="{{ __('Subscription created with no charge') }}"></i>
+								</template>
+							</div>
+						</div>
+					</div>
+
+					<hr>
+
+					<template x-if="workspace.subscription.cancel_at">
+						<p class="text-xs text-content-dimmed">
+							{{ __("Subscription will be cancelled at %s", '<x-time :datetime="workspace.subscription.cancel_at"></x-time>')|raw }}
+						</p>
+					</template>
+
+					<template x-if="!workspace.subscription.cancel_at && workspace.subscription.renew_at">
+						<p class="text-xs text-content-dimmed">
+							{{ __("Usage renews at %s", '<x-time :datetime="workspace.subscription.renew_at"></x-time>')|raw }}
+						</p>
+					</template>
+
+					<div class="flex gap-1 items-center">
+						<button type="button" class="button button-accent button-sm" @click="modal.open('workspace-subscription')">
+							<i class="ti ti-click"></i>
+
+							{{ p__('button', 'Change plan') }}
+						</button>
+
+						<a :href="`admin/subscriptions/${workspace.subscription.id}`" class="button button-outline button-sm">
+							{{ p__('button', 'View details')}}
+						</a>
+					</div>
+				</div>
+			</template>
+
+			<template x-if="!workspace.subscription">
+				<div class="flex gap-1 items-center">
+					<button type="button" class="button button-accent button-sm" @click="modal.open('workspace-subscription')">
+						<i class="ti ti-click"></i>
+
+						{{ p__('button', 'Create subscription') }}
+					</button>
+				</div>
+			</template>
+
+			<div class="flex">
+				<a :href="`admin/subscriptions/?workspace=${workspace.id}&sort=created_at:desc`" class="flex gap-1 items-center text-xs text-content-dimmed hover:text-content">
+					<i class="text-base ti ti-history"></i>
+
+					{{ p__('button', 'View subscription history')}}
+				</a>
+			</div>
+		</section>
+
+		<section class="flex flex-col gap-6 box" data-density="comfortable">
+			<div>
+				<h2>{{ p__('heading', 'Add-on credits') }}</h2>
+
+				<p class="text-sm text-content-dimmed">
+					{{ __('Permanent, non-renewing extras for the subscription, used only after recurring credits run out.') }}
+				</p>
+			</div>
+
+			<div>
+				<div class="label">{{ p__('label', 'Credits left') }}</div>
+
+				<div class="flex gap-1 items-center">
+					<x-credit :data-value="workspace.credit_count === null ? 'null' : workspace.credit_count"></x-credit>
+					<button type="button" class="text-lg ti ti-square-rounded-plus text-content-dimmed hover:text-content" @click="modal.open('workspace-addon-credits')" x-tooltip.raw="{{ __('Add add-on credits') }}"></button>
+				</div>
+
+				<template x-if="workspace.credits_adjusted_at">
+					<div class="mt-2 text-sm text-content-dimmed">
+						{{ __('Credits last adjusted at %s', '<x-time :datetime="workspace.credits_adjusted_at"></x-time>')|raw }}
+					</div>
+				</template>
+			</div>
+
+			<hr>
+
+			<p class="text-xs text-content-dimmed">
+				{{ __("Add-on credits are valid with a subscription and transferable between plan changes.") }}
+			</p>
+
+			<div class="flex">
+				<a :href="`admin/orders?billing_cycle=one-time&workspace=${workspace.id}`" class="button button-sm">
+					<i class="ti ti-history"></i>
+
+					{{ p__('button', 'View addon credit orders') }}
+				</a>
+			</div>
+		</section>
+
+		<section class="grid gap-6 box" data-density="comfortable">
+			<div>
+				<h2>{{ p__('heading', 'Team') }}</h2>
+				<template x-if="workspace.users.concat(workspace.invitations).length == 0">
+					<p class="text-sm text-content-dimmed">
+						{{ __('This workspace has no members yet.') }}
+					</p>
+				</template>
+			</div>
+
+			<template x-if="workspace.users.concat(workspace.invitations).length > 0">
+				<ul class="flex flex-col gap-1">
+					<template x-for="u in workspace.users" :key="u.id">
+						<li>
+							<a :href="`admin/users/${u.id}`" class="grid relative grid-cols-2 gap-3 items-center p-3 box hover:border-line">
+								<div class="flex gap-3 items-center">
+									<div class="avatar">
+										<span x-text="`${u.first_name} ${u.last_name}`.match(/(\b\S)?/g).join('').slice(0, 2)"></span>
+
+										<template x-if="u.avatar">
+											<img :src="u.avatar" :alt="`${u.first_name} ${u.last_name}`">
+										</template>
+									</div>
+
+									<div>
+										<div class="flex gap-2 items-center">
+											<div class="font-bold" x-text="`${u.first_name} ${u.last_name}`"></div>
+
+											<template x-if="u.id == `{{ user.id }}`">
+												<span class="badge badge-success">{{ __('You') }}</span>
+											</template>
+										</div>
+
+
+										<div class="text-xs text-content-dimmed" x-text="u.email"></div>
+									</div>
+								</div>
+
+								<div class="justify-self-start">
+									<div class="badge">
+										{{ p__('input-value', 'Member') }}
+									</div>
+								</div>
+							</a>
+						</li>
+					</template>
+
+					<template x-for="u in workspace.invitations" :key="u.id">
+						<li class="grid relative grid-cols-4 gap-3 items-center p-3 box" x-data>
+							<div class="flex col-span-2 gap-3 items-center">
+								<x-avatar :title="u.email"></x-avatar>
+
+								<div class="text-xs text-content-dimmed" x-text="u.email"></div>
+							</div>
+
+							<div class="justify-self-start">
+								<div class="flex gap-2 items-center">
+									<div class="opacity-50 badge">
+										{{ p__('input-value', 'Invited') }}
+									</div>
+
+									<x-copy class="button button-xs button-dimmed" x-tooltip.raw="{{ __("Click to copy invitation link") }}" class="flex gap-1 items-center" :data-copy="`${window.location.origin}/app/workspace/${ workspace.id }/invitations/${ u.id}`">
+										<i class="ti ti-link"></i>
+									</x-copy>
+								</div>
+							</div>
+						</li>
+					</template>
+				</ul>
+			</template>
+		</section>
+
+		<template x-if="voices.length > 0">
+			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+				<div class="flex gap-2 items-center">
+					<h2>{{ p__('heading', 'Cloned voices') }}</h2>
+
+					<a class="badge" :href="`admin/voices?workspace=${workspace.id}`">
+						{{ p__('button', 'View all') }}
+					</a>
+				</div>
+
+				<ul class="flex flex-col gap-1">
+					<template x-for="voice in voices" :key="voice.id">
+						<li class="grid relative grid-cols-4 gap-3 items-center p-3 box" x-data>
+							<div class="flex col-span-3 gap-3 items-start md:col-span-2">
+								<x-avatar :title="`${voice.name}`"></x-avatar>
+
+								<div>
+									<div class="font-bold" x-text="`${voice.name}`"></div>
+
+									<div class="flex gap-1 items-center text-xs text-content-dimmed">
+										<div>
+											{% set by %}
+											<span x-text="`${voice.user.first_name} ${voice.user.last_name}`"></span>
+											{% endset %}
+
+											{{ __('By :owner')|replace({':owner': by})|raw }}
+										</div>
+
+										<i class="text-xs text-content-success ti ti-point-filled"></i>
+
+										<x-time :datetime="voice.created_at" data-type="datetime"></x-time>
+									</div>
+								</div>
+							</div>
+
+							<div class="hidden justify-self-start md:block"></div>
+
+							<div class="justify-self-end">
+								<template x-if="voice.visibility === 0">
+									<i class="text-2xl ti ti-lock" x-tooltip.placement.left.raw="{{ __('Accessible to owner only') }}"></i>
+								</template>
+
+								<template x-if="voice.visibility === 1">
+									<i class="text-2xl ti ti-building" x-tooltip.placement.left.raw="{{ __('Accessible to all workspace members') }}"></i>
+								</template>
+
+								<template x-if="voice.visibility === 2">
+									<i class="text-2xl ti ti-world" x-tooltip.placement.left.raw="{{ __('Accessible to all users') }}"></i>
+								</template>
+							</div>
+						</li>
+					</template>
+				</ul>
+
+				<div>
+					<div class="label">{{ p__('label', 'Important notes:') }}</div>
+
+					<ul class="info mt-2">
+						<li>
+							{{ p__('label', 'Workspace owner can view and delete all cloned voices created by other members.') }}
+						</li>
+
+						<li>
+							{{ p__('label', 'Only owner of the cloned voice can manage it.') }}
+						</li>
+
+						<li>
+							{{ p__('label', 'Cloned voices are not accessible to other workspace members unless shared.') }}
+						</li>
+					</ul>
+				</div>
+			</section>
+		</template>
+
+		<template x-if="assistants.length > 0">
+			{% if agent_executions is defined and agent_executions and agent_executions.enabled %}
+				{% set agent_status_labels = {
+					'queued': __('Ready to launch'), 'running': __('In progress'),
+					'waiting_user': __('Your reply is needed'), 'waiting_approval': __('Action to approve'),
+					'waiting_budget': __('Budget to top up'), 'succeeded': __('Completed'),
+					'failed': __('Did not finish'), 'cancelled': __('Halted'),
+					'reconciliation': __('Verifying'),
+					'reserved': __('Budget reserved'), 'settled': __('Billing complete')
+				} %}
+				{# Les exécutions agent de cet espace, avec sa consommation et ses
+				   assistants. L'inspection détaillée reste dans l'exploitation. #}
+				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+					<div class="flex gap-2 items-center">
+						<h2>{{ p__('heading', 'Agent runs') }}</h2>
+
+						<a class="badge" href="admin/settings/missions">
+							{{ p__('button', 'Operations') }}
+						</a>
+					</div>
+
+					{% if agent_executions.total == 0 %}
+						<p class="text-sm text-content-dimmed">
+							{{ __('No runs for this workspace.') }}
+						</p>
+					{% else %}
+						<p class="text-sm text-content-dimmed">
+							{{ agent_executions.total }} {{ __('in total') }} ·
+							{{ agent_executions.running }} {{ __('in progress') }}
+						</p>
+
+						<div class="overflow-x-auto">
+							<table class="w-full text-sm">
+								<thead class="text-xs text-content-dimmed">
+									<tr class="border-b border-line">
+										<th class="py-2 font-normal text-start">{{ __('Started') }}</th>
+										<th class="py-2 font-normal text-start">{{ __('State') }}</th>
+										<th class="py-2 font-normal text-start">{{ __('Billing') }}</th>
+										<th class="py-2 font-normal text-start">{{ __('Credits') }}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{% for row in agent_executions.rows %}
+										<tr class="border-b border-line-dimmed">
+											<td class="py-2 whitespace-nowrap"><x-time datetime="{{ row.created_at }}" data-type="date"></x-time></td>
+											<td class="py-2"><div class="flex"><span class="badge">{{ agent_status_labels[row.status] ?? row.status }}</span></div></td>
+											<td class="py-2"><div class="flex"><span class="badge">{{ agent_status_labels[row.financial_status] ?? row.financial_status }}</span></div></td>
+											<td class="py-2 whitespace-nowrap">
+												{% if row.charged_credits is null %}
+													<span class="text-content-dimmed">—</span>
+												{% else %}
+													<x-credit data-value="{{ row.charged_credits }}"></x-credit>
+												{% endif %}
+												<span class="text-content-dimmed">/ <x-credit data-value="{{ row.credit_cap }}"></x-credit></span>
+											</td>
+										</tr>
+									{% endfor %}
+								</tbody>
+							</table>
+						</div>
+					{% endif %}
+				</section>
+			{% endif %}
+
+			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+				<div class="flex gap-2 items-center">
+					<h2>{{ p__('heading', 'Custom assistants') }}</h2>
+
+					<a class="badge" :href="`admin/assistants?workspace=${workspace.id}`">
+						{{ p__('button', 'View all') }}
+					</a>
+				</div>
+
+				<ul class="flex flex-col gap-1">
+					<template x-for="assistant in assistants" :key="assistant.id">
+						<li class="grid relative grid-cols-4 gap-3 items-center p-3 box" x-data>
+							<div class="flex col-span-3 gap-3 items-start md:col-span-2">
+								<x-avatar icon="box" :src="assistant.avatar" :title="assistant.name"></x-avatar>
+
+								<div>
+									<div class="font-bold" x-text="`${assistant.name}`"></div>
+
+									<div class="flex gap-1 items-center text-xs text-content-dimmed">
+										<div>
+											{% set by %}
+											<span x-text="`${assistant.user.first_name} ${assistant.user.last_name}`"></span>
+											{% endset %}
+
+											{{ __('By :owner')|replace({':owner': by})|raw }}
+										</div>
+
+										<i class="text-xs text-content-success ti ti-point-filled"></i>
+
+										<x-time :datetime="assistant.created_at" data-type="datetime"></x-time>
+									</div>
+								</div>
+							</div>
+
+							<div class="hidden justify-self-start md:block"></div>
+
+							<div class="justify-self-end">
+								<template x-if="assistant.visibility === 0">
+									<i class="text-2xl ti ti-lock" x-tooltip.placement.left.raw="{{ __('Accessible to owner only') }}"></i>
+								</template>
+
+								<template x-if="assistant.visibility === 1">
+									<i class="text-2xl ti ti-building" x-tooltip.placement.left.raw="{{ __('Accessible to all workspace members') }}"></i>
+								</template>
+
+								<template x-if="assistant.visibility === 2">
+									<i class="text-2xl ti ti-world" x-tooltip.placement.left.raw="{{ __('Accessible to all users') }}"></i>
+								</template>
+							</div>
+						</li>
+					</template>
+				</ul>
+
+				<div>
+					<div class="label">{{ p__('label', 'Important notes:') }}</div>
+
+					<ul class="info mt-2">
+						<li>
+							{{ p__('label', 'Workspace owner can view and delete all custom assistants created by other members.') }}
+						</li>
+
+						<li>
+							{{ p__('label', 'Only owner of the custom assistant can manage it.') }}
+						</li>
+
+						<li>
+							{{ p__('label', 'Custom assistants are not accessible to other workspace members unless shared.') }}
+						</li>
+					</ul>
+				</div>
+			</section>
+		</template>
+
+		<template x-if="orders.length > 0">
+			<section class="flex flex-col gap-6 box" data-density="comfortable">
+				<div class="flex gap-2 items-center">
+					<h2>{{ p__('heading', 'Latest orders') }}</h2>
+
+					<a class="badge" :href="`admin/orders?workspace=${workspace.id}&sort=created_at:desc`">
+						{{ p__('button', 'View all') }}
+					</a>
+				</div>
+
+				<div>
+					<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
+						<div class="col-span-3">{{ p__('label', 'Order') }}</div>
+						<div class="col-span-2">{{ p__('label', 'Status') }}</div>
+						<div class="col-span-2">{{ p__('label', 'Credits') }}</div>
+						<div class="col-span-2">{{ p__('label', 'Total') }}</div>
+						<div class="col-span-2">{{ p__('label', 'Created') }}</div>
+						<div class="col-span-1"></div>
+					</div>
+
+					<div class="text-sm flex flex-col gap-1 group-data-[state=empty]:hidden">
+						<template x-for="order in orders" :key="order.id">
+							{% include "snippets/cards/order.twig" with {ref: 'order', type: 'admin'} %}
+						</template>
+					</div>
+				</div>
+			</section>
+		</template>
+	</div>
+</div>
+
+<modal-element name="workspace-name">
+	<x-form>
+		<form class="flex flex-col gap-8 modal" @submit.prevent="rename($refs.name.value)">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl">{{ p__('heading', 'Rename workspace') }}</h2>
+
+				{% include "/snippets/modal-close.twig" %}
+			</div>
+
+			<div>
+				<label for="workspace-name">{{ p__('label', 'Workspace name') }}</label>
+				<input type="text" class="mt-2 input" id="workspace-name" required x-ref="name" :value.trim="workspace.name">
+			</div>
+
+			<div class="flex gap-4 justify-end">
+				<button type="button" class="button button-outline" @click="modal.close()" type="button">
+					{{ p__('button', 'Cancel') }}
+				</button>
+
+				<button type="submit" class="button button-accent" :processing="isProcessing" :disabled="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Save changes') }}
+				</button>
+			</div>
+		</form>
+	</x-form>
+</modal-element>
+
+<modal-element name="workspace-subscription">
+	<x-form>
+		<form class="flex flex-col gap-8 modal" @submit.prevent="subscribe($refs.plan.value)">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl">{{ p__('heading', 'New subscription') }}</h2>
+
+				{% include "/snippets/modal-close.twig" %}
+			</div>
+
+			<div>
+				<label for="plan">{{ p__('label', 'Plan') }}</label>
+				<select name="plan" id="plan" class="mt-2 input" :disabled="plans.length == 0" x-ref="plan" required>
+					<option value="">{{ p__('input-value', 'Select a plan') }}</option>
+
+					<template x-for="plan in plans" :key="plan.id">
+						<option :value="plan.id" x-text="`${plan.title} / ${plan.billing_cycle}`"></option>
+					</template>
+				</select>
+			</div>
+
+			<div>
+				<div class="flex gap-1 items-center text-sm font-bold">
+					<i class="text-lg ti ti-info-square-rounded"></i>
+					{{ __('Important') }}
+				</div>
+
+				<p class="mt-2 text-sm">
+					{{ __('This action creates a new subscription with the selected plan for the workspace, ending the current one.') }}
+					<strong>{{ __('No charges apply, even if the plan isn\'t free.') }}</strong>
+        </p>
+      </div>
+
+      <div class="flex gap-4 justify-end">
+        <button type="button" class="button button-outline"
+          @click="modal.close()" type="button">
+          {{ p__('button', 'Cancel') }}
+        </button>
+
+        <button type="submit" class="button button-accent"
+          :processing="isProcessing">
+          {% include "/snippets/spinner.twig" %}
+
+          {{ p__('button', 'Create subscription') }}
+        </button>
+      </div>
+    </form>
+  </x-form>
+</modal-element>
+
+<modal-element name="workspace-addon-credits" x-data="{ 
+    total: workspace.credit_count === null ? true : false,
+    value: workspace.credit_count === null ? workspace.credit_count : ''
+}">
+  <x-form>
+    <form class="flex flex-col gap-8 modal"
+      @submit.prevent="adjustCredits(value, total)">
+      <div class="flex justify-between items-center"> 
+        <h2 class="text-xl">{{ p__('heading', 'Adjust add-on credits') }}</h2>
+
+        {% include "/snippets/modal-close.twig" %}
+      </div>
+
+      <div>
+        <label for="addon-credits" x-text="total ? `{{ p__('label', 'Total add-on credits') }}` : `{{ p__('label', 'Add-on credits') }}`"></label>
+        <input type="number" class="mt-2 input" id="addon-credits" :placeholder="total ? workspace.credit_count : `{{ __('Include a number of new add-on credits') }}`"
+          x-model="value"  min="0" step="0.00000000001" maxlength="23" max="99999999999.99999999999"
+          :required="!total">
+
+        <ul class="info mt-2" x-show="total">
+          <li>
+            {{ __('Leave blank for unlimited.') }}
+          </li>
+        </ul>
+      </div>
+
+      <div class="flex justify-between items-center p-3 rounded-lg bg-intermediate">
+        {{ p__('label', 'Set as total') }}
+
+        <label class="inline-flex gap-2 items-center cursor-pointer">
+          <input type="checkbox" name="total" class="hidden peer" x-model="total" :disabled="workspace.credit_count == null">
+
+          <span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-disabled:opacity-50 peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+
+          <span class="text-content-dimmed peer-checked:hidden peer-disabled:opacity-50">
+            {{ p__('input-value', 'No') }}
+          </span>
+
+          <span class="hidden text-success peer-checked:inline peer-disabled:opacity-50">
+            {{ p__('input-value', 'Yes') }}
+          </span>
+        </label>
+      </div>
+
+      <div class="grid grid-cols-2 gap-8">
+        <div>
+          <div class="label">{{ p__('label', 'Current value') }}</div>
+          <x-credit :data-value="workspace.credit_count === null ? 'null' : workspace.credit_count"></x-credit>
+        </div>
+
+        <div>
+          <div class="label">{{ p__('label', 'New value') }}</div>
+          <x-credit :data-value="total ? value : 1 * value + workspace.credit_count"></x-credit>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex gap-1 items-center text-sm font-bold">
+          <i class="text-lg ti ti-info-square-rounded"></i>
+          {{ __('Important') }}
+        </div>
+
+        <p class="mt-2 text-sm">
+          {{ __('This action adjusts the add-on credits for the workspace. No transactional data will be generated. This action is irreversible, use with caution.') }}
+        </p>
+      </div>
+
+      <div class="flex gap-4 justify-end">
+        <button type="button" class="button button-outline"
+          @click="modal.close()" type="button">
+          {{ p__('button', 'Cancel') }}
+        </button>
+
+        <button type="submit" class="button button-accent"
+          :processing="isProcessing">
+          {% include "/snippets/spinner.twig" %}
+
+          <span x-text="total ? `{{ p__('button', 'Set total') }}` : `{{ p__('button', 'Adjust credits') }}`"></span>
+        </button>
+      </div>
+    </form>
+  </x-form>
+</modal-element>
+
+{% include "sections/delete-modal.twig" with {
+	name: 'workspace-kind-modal',
+	resource: false,
+	heading: __('Mark this workspace as personal?'),
+	message: __('Microsoft 365 and SharePoint knowledge will be blocked immediately for this workspace.'),
+	action: 'saveKind()',
+	cancel_action: 'kindSelection = workspace.kind; modal.close()',
+	processing: 'isProcessing',
+	confirm_label: __('Save type')
+} %}
+
+<modal-element name="workspace-knowledge-approval-modal">
+	<form class="flex flex-col gap-8 modal" @submit.prevent="saveKnowledgeApproval(true)">
+		<div class="flex flex-col gap-2">
+			<h2 class="text-xl">{{ __('Approve secure check V2') }}</h2>
+			<p class="text-content-dimmed">{{ __('Only approve this pilot after validating that SharePoint permissions are actually enforced.') }}</p>
+		</div>
+
+		<div class="flex gap-2 items-center">
+			<button class="grow button button-outline" type="button" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+			<button class="grow button" type="submit" :processing="knowledgeProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Approve') }}</button>
+		</div>
+	</form>
+</modal-element>
+{% endblock %}

@@ -1,0 +1,56 @@
+{# The client presentation's entries in the head bar "…" menu: publishing,
+   review, exports, refresh and the way back to its work folder. #}
+<template x-if="can('publish')">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); publish()" :disabled="isPublishing">
+			<i class="ti ti-link"></i>
+			{{ __('Publish link') }}
+		</button>
+	</li>
+</template>
+
+<template x-if="can('publish') && item.public_url && item.status === 'published'">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); disablePublicLink()">
+			<i class="ti ti-link-off"></i>
+			{{ p__('button', 'Disable link') }}
+		</button>
+	</li>
+</template>
+
+<template x-if="can('publish')">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); requestReview()">
+			<i class="ti ti-circle-check"></i>
+			{{ p__('button', 'Request approval') }}
+		</button>
+	</li>
+</template>
+
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); exportPresentation('html')">
+		<i class="ti ti-code"></i>
+		HTML
+	</button>
+</li>
+
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); exportPresentation('pdf')">
+		<i class="ti ti-file-type-pdf"></i>
+		PDF
+	</button>
+</li>
+
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); loadAssets(); loadPresentation()">
+		<i class="ti ti-refresh"></i>
+		{{ __('Refresh') }}
+	</button>
+</li>
+
+<li>
+	<a :href="item.folder.href" class="menu-item">
+		<i class="ti ti-folder"></i>
+		{{ __('Back to folder') }}
+	</a>
+</li>

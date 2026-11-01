@@ -1,0 +1,18 @@
+{% extends '/layouts/main.twig' %}
+
+{% set active_menu = '/admin/settings' %}
+{% set xdata = 'agentAdministration' %}
+
+{% block title __('Set up an agent model') %}
+
+{% block template %}
+	<div class="flex flex-col gap-8">
+		<div class="flex flex-col items-start gap-2">
+			<a href="/admin/settings/agents" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center"><span>{{ __('Agent infrastructure') }}</span><i class="ti ti-chevron-right"></i></a>
+			<h1 x-text="editingBaseProfile ? '{{ __('Edit model')|e('js') }}' : '{{ __('Add model')|e('js') }}'"></h1>
+			<p class="text-content-dimmed">{{ __('Choose the model, its capabilities and its rates before making it available.') }}</p>
+		</div>
+
+		{% include 'snippets/agents/admin-engine.twig' %}
+	</div>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/feedback' %}
+{% set xdata %}generationFeedback(){% endset %}
+{% block title p__('title', 'Result feedback')|title %}
+
+{% block template %}
+  <div class="flex flex-col gap-8">
+    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div>
+        <h1>{{ p__('heading', 'Result feedback') }}</h1>
+        <p class="text-content-dimmed">{{ __('Triage user feedback without exposing prompts, media URLs or provider identifiers.') }}</p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <label class="relative">
+          <i class="absolute -translate-y-1/2 ti ti-search top-1/2 start-3 text-content-dimmed"></i>
+          <input class="input ps-9" type="search" x-model="filters.query" @input.debounce.400ms="load()" placeholder="{{ __('Search feedback') }}">
+        </label>
+
+        <select class="input" x-model="filters.sentiment" aria-label="{{ __('Sentiment') }}">
+          <option value="">{{ __('All sentiments') }}</option>
+          <option value="useful">{{ __('Useful') }}</option>
+          <option value="problem">{{ __('Problem') }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <template x-for="status in ['new', 'in_review', 'resolved', 'dismissed']" :key="status">
+        <button type="button" class="box text-start" @click="filters.status = filters.status === status ? '' : status" :class="filters.status === status && 'ring-2 ring-accent'">
+          <div class="text-sm text-content-dimmed" x-text="statusLabel(status)"></div>
+          <div class="mt-1 text-2xl font-semibold" x-text="summary[status] || 0"></div>
+        </button>
+      </template>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-line">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-line bg-line-super-dimmed">
+        <span class="font-medium">{{ __('Feedback queue') }}</span>
+        <span class="text-sm text-content-dimmed" x-text="`${total} résultat${total > 1 ? 's' : ''}`"></span>
+      </div>
+
+      <div x-show="loading" class="p-8 text-center text-content-dimmed">{{ __('Loading...') }}</div>
+      <div x-show="!loading && rows.length === 0" class="p-8 text-center text-content-dimmed">{{ __('No feedback matches these filters.') }}</div>
+
+      <div x-show="!loading && rows.length" class="divide-y divide-line">
+        <template x-for="row in rows" :key="row.id">
+          <article class="grid gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_11rem_14rem]">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="badge" :class="row.sentiment === 'problem' ? 'badge-failure' : 'badge-success'" x-text="row.sentiment === 'problem' ? '{{ __('Problem') }}' : '{{ __('Useful') }}'"></span>
+                <span class="badge" x-text="categoryLabel(row.category)"></span>
+                <span class="text-xs text-content-dimmed" x-text="`${row.result_type} · ${row.surface}`"></span>
+              </div>
+
+              <p class="mt-3 whitespace-pre-wrap" x-text="row.comment || '{{ __('No comment provided.') }}'"></p>
+
+              <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-content-dimmed">
+                <span x-text="row.author.name || row.author.email"></span>
+                <span x-text="row.workspace.name"></span>
+                <span x-text="row.model || '—'"></span>
+                <span x-text="`UI ${row.ui_version}`"></span>
+                <span x-show="row.error_code" x-text="row.error_code"></span>
+                <x-uuid x-text="row.library_item_id"></x-uuid>
+              </div>
+            </div>
+
+            <label class="flex flex-col gap-1 text-sm">
+              <span class="text-content-dimmed">{{ p__('label', 'Status') }}</span>
+              <select class="input" x-model="row.status" @change="save(row)" :disabled="row.saving">
+                <option value="new">{{ __('New') }}</option>
+                <option value="in_review">{{ __('In review') }}</option>
+                <option value="resolved">{{ __('Resolved') }}</option>
+                <option value="dismissed">{{ __('Dismissed') }}</option>
+              </select>
+            </label>
+
+            <label class="flex flex-col gap-1 text-sm">
+              <span class="text-content-dimmed">{{ __('Responsible') }}</span>
+              <select class="input" :value="row.assignee?.id || ''" @change="setAssignee(row, $event.target.value)" :disabled="row.saving">
+                <option value="">{{ __('Unassigned') }}</option>
+                <template x-for="admin in admins" :key="admin.id">
+                  <option :value="admin.id" x-text="`${admin.first_name} ${admin.last_name}`"></option>
+                </template>
+              </select>
+            </label>
+          </article>
+        </template>
+      </div>
+    </div>
+  </div>
+{% endblock %}

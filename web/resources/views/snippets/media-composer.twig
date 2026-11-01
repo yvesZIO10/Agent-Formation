@@ -1,0 +1,153 @@
+{#
+	The composer of the media studios (Imagine, Video, Music): V5's box at
+	the foot of the page -- the prompt with Surprise me / Enhance, then one row
+	of references, chips, cost and send.
+
+	Takes:
+	  plan        plan feature key: 'imagine', 'video' or 'composer'
+	  submit      Alpine expression run on submit, e.g. 'submit()'
+	  placeholder Alpine expression for the prompt placeholder
+	  pattern     optional Alpine expression for x-composer-input tags (video)
+	  attachments true for the "+" and the pile of references
+	  brush       true for the brush button (imagine)
+	  styles      true for the style chip
+	  cinema      true for the list of the cinema settings kept (cinemaBindings())
+
+	Another page that hosts the box (the edit editor, t24) sends it elsewhere:
+	  enter       Alpine expression for Enter in the prompt (default: the studio's enter)
+	  ready       Alpine expression: the send button is enabled (default: canSubmit())
+	  busy        Alpine expression: a generation is under way (default: isProcessing)
+	  cost        Alpine expression: the credits shown (default: generationEstimate())
+	  cost_shown  Alpine expression: when they are shown (default: the model has a price)
+#}
+{% set busy = busy|default('isProcessing') %}
+{# A batch dearer than the credits left does not start (studio-batch.js); a session plan counts no credits. #}
+{% set shortfall = option.billing.usage_mode|default('unpaced') != 'session' ? 'creditShortfall()' : "''" %}
+{% set cost_shown = cost_shown|default('adapter.model.estimation && adapter.model.estimation > 0') %}
+{% set plan_enabled = workspace.subscription.plan.config[plan].is_enabled|default(false) %}
+
+<template x-if="form && adapter?.model">
+	<form @submit.prevent="{{ plan_enabled ? submit : '' }}">
+		<div class="bg-main relative p-4 rounded-3xl border border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-4 shadow-xs min-h-[7.625rem] transition-all duration-300"{% if attachments|default(false) %} @dragover.prevent @drop.prevent="dropOnReferences($event)"{% endif %}>
+			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]" @click="$refs.prompt.focus()">
+				<x-composer-input
+					x-ref="prompt"
+					:value="prompt"
+					@input="prompt = $event.target.value"
+					:placeholder="{{ placeholder }}"
+					:maxlength="activeModelConfig().prompt_length"
+					{% if pattern is defined %}:pattern="{{ pattern }}"{% endif %}
+					:disabled="isTemplateLocked() && !allowsExtraPrompt()"
+					@keydown.enter="{{ plan_enabled ? enter|default('enter') : '' }}">
+				{% if option.features.prompt_composer.surprise_enabled|default(false) and plan != 'composer' %}
+					{# The placeholder row: the element writes its placeholder into the
+					   span, and the chip sits inline right after it. #}
+					<div data-placeholder-overlay class="composer-input-overlay">
+						<span data-placeholder-text></span>
+						<button type="button" data-placeholder-action class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg border border-line-dimmed text-content-dimmed bg-main hover:text-content hover:border-line disabled:opacity-50" @click.stop="surprise()" :disabled="!!promptMode || isProcessing" x-show="!isTemplateLocked()" x-tooltip.raw="{{ __('Let the model write a prompt') }}">
+							<i class="text-sm ti" :class="promptMode === 'generate' ? 'ti-loader-2 animate-spin' : 'ti-sparkles'"></i>
+							<span>{{ p__('button', 'Surprise me') }}</span>
+						</button>
+					</div>
+				{% endif %}
+				{% if option.features.prompt_composer.enhance_enabled|default(false) and plan != 'composer' %}
+					{# Parked at the end of the text once typing has stopped. #}
+					<div data-trailing-action class="composer-input-trailing">
+						<button type="button" class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg border border-line-dimmed text-content-dimmed bg-main hover:text-content hover:border-line disabled:opacity-50" @click.stop="enhance()" :disabled="!!promptMode || isProcessing" x-show="!isTemplateLocked()" x-tooltip.raw="{{ p__('button', 'Enhance prompt') }}">
+							<i class="text-sm ti" :class="promptMode === 'enhance' ? 'ti-loader-2 animate-spin' : 'ti-wand'"></i>
+							<span>{{ p__('button', 'Enhance') }}</span>
+						</button>
+					</div>
+				{% endif %}
+				</x-composer-input>
+			</div>
+
+			{% if cinema|default(false) %}
+				{# Les réglages cinéma retenus, à la suite sur une ligne qui passe
+				   à la ligne si besoin : un clic rouvre le panneau, la croix
+				   remet le réglage sur Auto. #}
+				<template x-if="cinema.on && cinemaAvailable() && cinemaChoices().length">
+					<ul class="flex flex-wrap gap-x-4 gap-y-1 items-center text-sm" aria-label="{{ p__('label', 'Cinematic') }}">
+						<template x-for="c in cinemaChoices()" :key="c.group.key">
+							<li class="flex gap-1.5 items-center min-w-0">
+								<i class="text-base ti text-content-dimmed" :class="c.group.icon"></i>
+
+								<button type="button" class="flex gap-1.5 items-center min-w-0 text-start hover:text-content" @click="modal.open('{{ studio_modal_prefix|default('') }}options')">
+									<span class="text-content-dimmed shrink-0" x-text="c.group.label"></span>
+									<span class="font-medium truncate" x-text="c.option.label"></span>
+								</button>
+
+								<button type="button" class="flex justify-center items-center rounded-md size-5 shrink-0 text-content-dimmed hover:text-content hover:bg-line-dimmed" @click="cinemaSelect(c.group, c.group.options[0].value)" aria-label="{{ __('Remove') }}">
+									<i class="text-xs ti ti-x"></i>
+								</button>
+							</li>
+						</template>
+					</ul>
+				</template>
+			{% endif %}
+
+			{# Wraps rather than scrolls: on a narrow screen the send button has
+			   to stay reachable. #}
+			<div class="flex flex-wrap gap-1 items-center cursor-text [&>*]:cursor-auto" @click.self="$refs.prompt.focus()">
+				{% if attachments|default(false) %}
+					{% include "/snippets/composer-attachments.twig" %}
+				{% endif %}
+
+				{% if brush|default(false) %}
+					{# The brush, once there is an image to edit. #}
+					<template x-if="editSource() && workflow !== 'image.create' && (supportsTargetedEdit() || hasGrantedMaskEditModel())">
+						<button type="button" class="flex justify-center items-center rounded-xl shrink-0 size-8 hover:bg-line-dimmed hover:text-content hover:border hover:border-line" :class="targetEditHasSelection ? 'text-content' : 'text-content-dimmed'" @click="supportsTargetedEdit() ? openTargetEdit() : switchToMaskEditModel()" x-tooltip.raw="{{ p__('button', 'Select the area to edit') }}">
+							<i class="text-xl ti" :class="targetEditHasSelection ? 'ti-mask' : 'ti-brush'"></i>
+						</button>
+					</template>
+				{% endif %}
+
+				{# The model and its params step aside while the attachments are
+				   opened out: the row needs the width. #}
+				<template x-if="!attachmentsExpanded">
+					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false)} %}
+				</template>
+
+				<div class="flex gap-2 items-center ms-auto">
+					{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+						<template x-if="{{ cost_shown }}">
+							<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" :class="{{ shortfall }} ? 'text-failure' : ''" x-tooltip="batchSize() > 1 ? '{{ __(':times times × :formats formats, each priced in its own format')|e('js') }}'.replace(':times', batchTimes).replace(':formats', Math.max(1, chosenFormats().length)) : '{{ __('Minimum credits required to use this model')|e('js') }}'">
+								<i class="text-base ti ti-coins"></i>
+								<x-credit data-empty-label="—" :data-value="{{ cost|default('generationEstimate()') }}" format="{{ __(":count") }}"></x-credit>
+								<template x-if="batchSize() > 1">
+									<span class="font-normal" x-text="'· {{ __(':count creations')|e('js') }}'.replace(':count', batchSize())"></span>
+								</template>
+							</span>
+						</template>
+					{% endif %}
+
+					{% if plan_enabled %}
+						{# Wrapped, because a disabled button receives no pointer
+						   events and so can never show why it is disabled. #}
+						<template x-if="adapter.model.granted">
+							<span class="inline-flex" x-tooltip="{{ shortfall }} || submitHint()">
+								<button type="submit" class="p-0 rounded-xl size-8 button" :disabled="!({{ ready|default('canSubmit()') }}) || {{ busy }} || !!{{ shortfall }}" :processing="{{ busy }}">
+									{% include "/snippets/spinner.twig" %}
+
+									<template x-if="!({{ busy }})">
+										<i class="ti ti-arrow-up"></i>
+									</template>
+								</button>
+							</span>
+						</template>
+
+						<template x-if="!adapter.model.granted">
+							<a href="app/billing" class="p-0 rounded-xl size-8 button button-dimmed" x-tooltip.raw="{{ __('Selected model is not available in your plan. Either upgrade your plan or select another model.') }}">
+								<i class="ti ti-lock-up"></i>
+							</a>
+						</template>
+					{% else %}
+						<a href="app/billing" class="p-0 rounded-xl size-8 button button-dimmed" x-tooltip.raw="{{ __('Upgrade your plan') }}">
+							<i class="ti ti-lock-up"></i>
+						</a>
+					{% endif %}
+				</div>
+			</div>
+		</div>
+	</form>
+</template>

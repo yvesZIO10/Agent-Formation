@@ -1,0 +1,171 @@
+{#
+  Audience/visibility control.
+
+  `with_chip` and `with_modal` let the two halves be rendered in different
+  places: the details panel shows the chip, but the modal has to live outside
+  the panel, which is display:none whenever another pane is showing.
+
+  Library items use Avatawork's scoped access: the chip opens the shared access
+  panel (snippets/access/share-panel.twig, mounted by layouts/main.twig) and no
+  local modal is rendered. `access_resource_type` defaults to 'library_item'
+  and `access_resource_id_expression` to the bound item's id; pass
+  `access_resource_type: false` to get the V5 audience modal instead.
+
+  `with_community` opts a tool into the community option. It is off by default
+  because the feed carries image and video generations only -- Imagine and
+  Video pass it, and every other tool gets the plain private/workspace choice.
+  The chip is unconditional: an item that is already shared should say so
+  wherever it is shown.
+#}
+{% set modal_name = modal_name ?? 'audience-modal' %}
+{% set access_resource_type = access_resource_type is defined ? access_resource_type : 'library_item' %}
+{% set access_resource_id_expression = access_resource_id_expression ?? 'item?.id' %}
+{% set unified_access = access_resource_type is not same as(false) %}
+
+<div
+	x-data="audience({{ ref ?? 'preview' }})"
+	x-model="{{ ref ?? 'preview' }}"
+	x-modelable="item"
+	{% if unified_access %}@resource-access-updated.window="if ($event.detail?.type === '{{ access_resource_type }}' && String($event.detail?.id) === String({{ access_resource_id_expression }})) { item.access = $event.detail?.state?.access || item.access; item.is_community = $event.detail?.state?.community?.enabled ?? item.is_community }"{% endif %}>
+
+{% if with_chip is not defined or with_chip %}
+	<template x-if="item">
+		{# Legacy `visibility` is the fallback for items predating scoped access.
+		   The wrapper above already refreshes `item.access` on the update event,
+		   so the trigger does not listen a second time. #}
+		{% include "snippets/access/scope-trigger.twig" with {
+			resource_type: unified_access ? access_resource_type : '',
+			resource_id_expression: access_resource_id_expression ?? 'null',
+			scope_expression: "(item.is_community ? 'COMMUNITY' : (item.access?.scope || (item.visibility === 1 ? 'WORKSPACE' : 'PRIVATE')))",
+			on_click: unified_access
+				? "window.openResourceAccessPanel('" ~ access_resource_type ~ "', " ~ access_resource_id_expression ~ ")"
+				: "modal.open('" ~ modal_name ~ "')",
+			track_updates: false
+		} only %}
+	</template>
+{% endif %}
+
+{% if not unified_access and (with_modal is not defined or with_modal) %}
+	<template x-if="item">
+		<modal-element name="{{ modal_name }}">
+			<div class="flex flex-col gap-8 modal">
+				<div class="flex justify-between items-center">
+					<h2 class="text-xl">{{ p__('heading', 'Select audience') }}</h2>
+
+					{% include "/snippets/modal-close.twig" %}
+				</div>
+
+				<div class="flex flex-col gap-1">
+					<template x-if="item.user && item.user.id != $store.user.id">
+						<div class="flex gap-4 items-center box group">
+							<x-avatar :title="`${item.user.first_name} ${item.user.last_name}`" :src="item.user.avatar"></x-avatar>
+
+							<div>
+								<div class="font-bold" x-text="`${item.user.first_name} ${item.user.last_name}`"></div>
+								<div class="text-xs text-content-dimmed">
+									{{ __('Item will be accessible only by owner.') }}</div>
+							</div>
+
+							<template x-if="item.visibility === 0 && !item.is_community">
+								<button type="button" disabled class="ms-auto button button-xs button-dimmed">
+									{{ p__('badge', 'Selected') }}
+								</button>
+							</template>
+
+							<template x-if="item.visibility !== 0 || item.is_community">
+								<button type="button" :processing="isProcessing===0" class="invisible ms-auto button button-xs button-dimmed group-hover:visible" @click="changeAudience(0)">
+									{% include "/snippets/spinner.twig" %}
+									{{ p__('badge', 'Select') }}
+								</button>
+							</template>
+						</div>
+					</template>
+
+					<template x-if="item.user && item.user.id == $store.user.id">
+						<div class="flex gap-4 items-center box group">
+							<x-avatar icon="lock"></x-avatar>
+
+							<div>
+								<div class="font-bold">{{ p__('audience', 'Only me') }}</div>
+								<div class="text-xs text-content-dimmed">
+									{{ __('Item is only accessible by you.') }}</div>
+							</div>
+
+							<template x-if="item.visibility === 0 && !item.is_community">
+								<button type="button" disabled class="ms-auto button button-xs button-dimmed">
+									{{ p__('badge', 'Selected') }}
+								</button>
+							</template>
+
+							<template x-if="item.visibility !== 0 || item.is_community">
+								<button type="button" :processing="isProcessing===0" class="invisible ms-auto button button-xs button-dimmed group-hover:visible" @click="changeAudience(0)">
+									{% include "/snippets/spinner.twig" %}
+									{{ p__('badge', 'Select') }}
+								</button>
+							</template>
+						</div>
+					</template>
+
+					<div class="flex gap-4 items-center box group">
+						<x-avatar icon="building"></x-avatar>
+
+						<div>
+							<div class="font-bold">{{ p__('audience', 'Workspace') }}</div>
+							<div class="text-xs text-content-dimmed">
+								{{ __('Accessible by workspace members. Members can edit; owner controls sharing and deletion.') }}
+							</div>
+						</div>
+
+						<template x-if="item.visibility === 1 && !item.is_community">
+							<button type="button" disabled class="ms-auto button button-xs button-dimmed">
+								{{ p__('badge', 'Selected') }}
+							</button>
+						</template>
+
+						<template x-if="item.visibility !== 1">
+							<button type="button" :processing="isProcessing===1" class="invisible ms-auto button button-xs button-dimmed group-hover:visible" @click="changeAudience(1)">
+								{% include "/snippets/spinner.twig" %}
+								{{ p__('badge', 'Select') }}
+							</button>
+						</template>
+					</div>
+
+					{# Publishing is a step beyond the workspace, so it is a
+					   choice in the same list rather than a separate control:
+					   picking it replaces whatever came before. Only the tools
+					   the feed lists offer it -- see with_community above. #}
+					{% if with_community|default(false) and option.features.community.is_enabled|default(false) %}
+						<div class="flex gap-4 items-center box group">
+							<x-avatar icon="users"></x-avatar>
+
+							<div>
+								<div class="font-bold">{{ p__('audience', 'Share with community') }}</div>
+								<div class="text-xs text-content-dimmed">
+									{{ __('Everyone can see it in the community feed.') }}
+								</div>
+							</div>
+
+							<template x-if="item.is_community">
+								<button type="button" disabled class="ms-auto button button-xs button-dimmed">
+									{{ p__('badge', 'Selected') }}
+								</button>
+							</template>
+
+							<template x-if="!item.is_community">
+								<button type="button" :processing="isProcessing==='community'" class="invisible ms-auto button button-xs button-dimmed group-hover:visible" @click="changeAudience(2, true)">
+									{% include "/snippets/spinner.twig" %}
+									{{ p__('badge', 'Select') }}
+								</button>
+							</template>
+						</div>
+
+						<p class="mt-1 text-xs text-content-dimmed">
+							{{ __("Don't share personal information or third-party content without permission.") }}
+						</p>
+					{% endif %}
+				</div>
+			</div>
+		</modal-element>
+	</template>
+{% endif %}
+</div>

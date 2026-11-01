@@ -1,0 +1,19 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}
+{{ presentation.title }}
+{% endblock %}
+
+{% block content %}
+  <p>{{ __('Hi :name,')|replace({':name': recipient.name}) }}</p>
+
+  <p>{{ __(':sender shared an Avatawork presentation with you for the project <strong>:project</strong>.')|replace({':sender': sender.first_name.value|default('Avatawork')|e, ':project': presentation.folder.name|e})|raw }}</p>
+
+  <p>
+    <a href="{{ public_url }}" class="button">{{ __('View presentation') }}</a>
+  </p>
+
+  <p>{{ __('You can leave your feedback directly on the presentation page.') }}</p>
+
+  <p>{{ __('Approving or requesting changes is tied to this personal link. These actions expire within 7 days and stop working after the first decision.') }}</p>
+{% endblock %}

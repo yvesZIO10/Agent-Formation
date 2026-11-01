@@ -1,0 +1,125 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/settings' %}
+
+{% set xdata = 'settings' %}
+{% block title p__('title', 'Provider balances') %}
+
+{# t23 : l'admin voit le solde des comptes de la plateforme chez chaque fournisseur, avant qu'un travail ne s'arrête. #}
+{% set labels = {fal: 'fal.ai', openrouter: 'OpenRouter', anthropic: 'Anthropic', openai: 'OpenAI', elevenlabs: 'ElevenLabs', firecrawl: 'Firecrawl'} %}
+{% set readable = ['fal', 'openrouter', 'elevenlabs', 'firecrawl'] %}
+{% set states = option.provider_alerts ?? {} %}
+
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="admin/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>{{ p__('heading', 'Provider balances') }}</h1>
+		<p class="text-sm text-content-dimmed">{{ __('Balances are read every hour where the provider allows it. For the others, the first refusal for an empty account raises the alert. Admins get one e-mail per alert and a bar at the top of the app.') }}</p>
+	</div>
+
+	<section class="flex flex-col gap-4 box" data-density="comfortable">
+		<h2>{{ p__('heading', 'Accounts') }}</h2>
+
+		{% for key, label in labels %}
+			{% set state = states[key] ?? {} %}
+			<div class="flex flex-wrap gap-3 items-center justify-between py-2 border-t border-line first-of-type:border-t-0">
+				<div class="flex flex-col gap-1">
+					<div class="flex gap-2 items-center">
+						<span class="font-semibold">{{ label }}</span>
+						{% if state.status|default('ok') == 'exhausted' %}
+							<span class="badge badge-failure">{{ __('Empty') }}</span>
+						{% elseif state.status|default('ok') == 'low' %}
+							<span class="badge badge-alert">{{ __('Low') }}</span>
+						{% else %}
+							<span class="badge badge-success">{{ __('OK') }}</span>
+						{% endif %}
+					</div>
+					<span class="text-sm text-content-dimmed">
+						{% if state.readable|default(false) %}
+							{{ __('Balance: :amount :unit · threshold :threshold · read :date')|replace({':amount': state.balance, ':unit': state.unit|default('') ? __(state.unit) : '', ':threshold': state.threshold, ':date': state.read_at|date('d/m H:i')}) }}
+						{% elseif key in readable and state.why|default('') != '' %}
+							{{ state.why ? __(state.why) : '' }}
+						{% elseif key in readable %}
+							{{ __('Not read yet.') }}
+						{% else %}
+							{{ __('This provider does not give its balance: the alert comes from its first refusal.') }}
+						{% endif %}
+					</span>
+					{% if state.detail|default('') != '' %}
+						<span class="text-xs text-content-dimmed">{{ state.detail }}</span>
+					{% endif %}
+				</div>
+
+				{% if state.status|default('ok') != 'ok' %}
+					<button type="button" class="button button-sm button-outline" @click="recharged('{{ key }}')">{{ __('It was topped up') }}</button>
+				{% endif %}
+			</div>
+		{% endfor %}
+	</section>
+
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form">
+			<section class="flex flex-col gap-6 box" data-density="comfortable">
+				<h2>{{ p__('heading', 'Alert thresholds') }}</h2>
+
+				<div class="grid gap-4 sm:grid-cols-3">
+					<div>
+						<label for="provider_balance.fal_threshold">{{ __('fal.ai (USD)') }}</label>
+						<input id="provider_balance.fal_threshold" type="number" min="0" step="1" class="mt-2 input" name="provider_balance[fal_threshold]" value="{{ option.provider_balance.fal_threshold ?? '' }}" placeholder="20">
+					</div>
+					<div>
+						<label for="provider_balance.openrouter_threshold">{{ __('OpenRouter (USD)') }}</label>
+						<input id="provider_balance.openrouter_threshold" type="number" min="0" step="1" class="mt-2 input" name="provider_balance[openrouter_threshold]" value="{{ option.provider_balance.openrouter_threshold ?? '' }}" placeholder="10">
+					</div>
+					<div>
+						<label for="provider_balance.elevenlabs_threshold">{{ __('ElevenLabs (characters)') }}</label>
+						<input id="provider_balance.elevenlabs_threshold" type="number" min="0" step="100" class="mt-2 input" name="provider_balance[elevenlabs_threshold]" value="{{ option.provider_balance.elevenlabs_threshold ?? '' }}" placeholder="5000">
+					</div>
+					<div>
+						<label for="provider_balance.firecrawl_threshold">{{ __('Firecrawl (credits)') }}</label>
+						<input id="provider_balance.firecrawl_threshold" type="number" min="0" step="100" class="mt-2 input" name="provider_balance[firecrawl_threshold]" value="{{ option.provider_balance.firecrawl_threshold ?? '' }}" placeholder="500">
+					</div>
+				</div>
+			</section>
+
+			<section class="flex flex-col gap-6 box" data-density="comfortable">
+				<h2>{{ p__('heading', 'Keys that can read a balance') }}</h2>
+
+				<div>
+					<label for="provider_balance.fal_admin_api_key">{{ __('fal.ai admin key') }}</label>
+					{% include "/snippets/secret-field.twig" with {
+						name: 'provider_balance[fal_admin_api_key]',
+						current: environment == 'demo' ? 'hidden-in-demo' : option.provider_balance.fal_admin_api_key ?? '',
+						placeholder: __('A key with the ADMIN scope; the generation key cannot read the balance')|e('html_attr'),
+						id: 'provider_balance.fal_admin_api_key',
+					} only %}
+				</div>
+
+				<div>
+					<label for="provider_balance.openrouter_management_api_key">{{ __('OpenRouter management key') }}</label>
+					{% include "/snippets/secret-field.twig" with {
+						name: 'provider_balance[openrouter_management_api_key]',
+						current: environment == 'demo' ? 'hidden-in-demo' : option.provider_balance.openrouter_management_api_key ?? '',
+						placeholder: __('Only needed when the OpenRouter key has no spending limit')|e('html_attr'),
+						id: 'provider_balance.openrouter_management_api_key',
+					} only %}
+				</div>
+			</section>
+
+			<div class="flex gap-4 justify-end">
+				<a href="admin/settings" class="button button-outline">
+					{{ p__('button', 'Cancel') }}
+				</a>
+
+				<button class="button button-accent" type="submit" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Save changes') }}
+				</button>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

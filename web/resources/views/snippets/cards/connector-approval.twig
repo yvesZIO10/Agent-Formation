@@ -1,0 +1,75 @@
+{#
+	A connector call waiting on the user's approval.
+
+	Rendered only while it can be answered: the last message on the visible
+	branch, with no result yet. Once answered, the call joins the activity
+	row like any other tool call, labelled with how it went.
+
+	`ref` is the JS expression naming the message, as everywhere else in
+	cards/message.twig.
+#}
+<template x-if="isAnswerable({{ ref }})">
+	<div x-data="connectorApproval({{ ref }}.id, group.part)"
+		class="box flex flex-col gap-4 w-full max-w-2xl focus:outline-none"
+		@keydown.escape.prevent.stop="dismiss()"
+		tabindex="-1"
+		x-ref="card">
+
+		<div class="flex gap-3 items-start">
+			<template x-if="config.connectorTools?.[part.name]?.icon">
+				<img :src="config.connectorTools[part.name].icon" alt="" class="w-8 h-8 rounded-lg shrink-0">
+			</template>
+
+			<template x-if="!config.connectorTools?.[part.name]?.icon">
+				<span class="flex justify-center items-center w-8 h-8 rounded-lg shrink-0 bg-intermediate text-intermediate-content">
+					<i class="text-lg ti ti-plug-connected"></i>
+				</span>
+			</template>
+
+			<div class="min-w-0 grow">
+				<div class="text-sm font-bold">{{ __('Allow this connector to run?') }}</div>
+				<div class="text-sm text-content-dimmed truncate" x-text="getConnectorToolName(part)"></div>
+			</div>
+
+			<button type="button" class="p-1 shrink-0 text-content-dimmed hover:text-content" @click="dismiss()"
+				x-tooltip.raw="{{ __('Close and reply in your own words') }}">
+				<i class="ti ti-x"></i>
+			</button>
+		</div>
+
+		<template x-if="hasArguments">
+			<div x-data="{ open: argumentsText.length < 400 }">
+				<button type="button" class="flex gap-1 items-center text-xs text-content-dimmed hover:text-content" @click="open = !open">
+					<i class="ti ti-chevron-right transition-transform" :class="open && 'rotate-90'"></i>
+					{{ __('What it will send') }}
+				</button>
+
+				<pre x-show="open" class="overflow-auto p-3 mt-2 max-h-64 text-xs whitespace-pre-wrap break-words rounded-lg bg-intermediate text-intermediate-content" x-text="argumentsText"></pre>
+			</div>
+		</template>
+
+		<p class="text-xs text-content-dimmed">
+			{{ __('Only allow tools you expect the AI to use for this request. Connectors act with your account on the service they connect to.') }}
+		</p>
+
+		<div class="flex flex-wrap gap-2 items-center">
+			<button type="button" class="button button-outline button-sm" :disabled="!!isSubmitting"
+				:processing="isSubmitting === 'deny'" @click="decide('deny')">
+				{% include "/snippets/spinner.twig" %}
+				{{ p__('button', 'Deny') }}
+			</button>
+
+			<button type="button" class="button button-outline button-sm ms-auto" :disabled="!!isSubmitting"
+				:processing="isSubmitting === 'always'" @click="decide('always')">
+				{% include "/snippets/spinner.twig" %}
+				{{ p__('button', 'Always allow') }}
+			</button>
+
+			<button type="button" class="button button-sm" :disabled="!!isSubmitting"
+				:processing="isSubmitting === 'allow_once'" @click="decide('allow_once')">
+				{% include "/snippets/spinner.twig" %}
+				{{ p__('button', 'Allow once') }}
+			</button>
+		</div>
+	</div>
+</template>

@@ -1,0 +1,20 @@
+.git
+.github
+.githooks
+.env
+.env.local
+node_modules
+vendor
+# Nothing of the local runtime state reaches the image (C2-50 found a local
+# SBOM of var/reports/ in a locally built image); the container recreates
+# the directories it needs at start.
+var/*
+!var/.htaccess
+dist
+empreinte_output
+public/uploads/*
+.DS_Store
+*.log
+tests
+coverage
+.phpunit.cache

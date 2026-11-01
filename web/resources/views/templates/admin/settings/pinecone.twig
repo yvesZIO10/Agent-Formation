@@ -1,0 +1,212 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/settings' %}
+{% set xdata = 'settings' %}
+{% set api_version_label = pinecone.api_version == 'missing' ? __('not configured') : pinecone.api_version %}
+{% set connection_labels = {
+  disabled: __('Deactivated'), configured: __('Set up'), ready: __('Connection ready'),
+  degraded: __('Degraded'), revoked: __('Key revoked')
+} %}
+{% set assistant_labels = {
+  not_created: __('Not created'), initializing: __('Initializing'), ready: __('Ready'),
+  degraded: __('Impaired'), deleting: __('Deleting'), deleted: __('Deleted')
+} %}
+{% set circuit_labels = {closed: __('Closed'), open: __('Open (tripped)'), half_open: __('Checking')} %}
+{% block title 'Pinecone Assistant & AX Brain' %}
+
+{% block template %}
+  <div class="flex flex-col items-start gap-2">
+    <a href="admin/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+      <span>{{ p__('button', 'Settings') }}</span>
+      <i class="ti ti-chevron-right"></i>
+    </a>
+
+    <div class="flex flex-col gap-4 w-full sm:flex-row sm:items-start sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <h1>Pinecone Assistant & AX Brain</h1>
+        <p class="text-sm text-content-dimmed">{{ __('Avatawork keeps the ACLs, provenance and generation. Pinecone prepares and searches the explicitly imported documents.') }}</p>
+      </div>
+
+      <span class="badge {{ pinecone.operational ? 'badge-success' : 'badge-alert' }} shrink-0">
+        <i class="ti {{ pinecone.operational ? 'ti-circle-check' : 'ti-progress-alert' }}"></i>
+        {% if pinecone.operational %}{{ __('Service operational') }}{% elseif pinecone.ready %}{{ __('Service check required') }}{% else %}{{ __('Incomplete configuration') }}{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <x-form>
+    <form class="flex flex-col gap-8" @submit.prevent="submit($event)" x-ref="form" data-path="/pinecone" data-reload="true">
+      <section class="flex flex-col gap-6 box" data-density="comfortable">
+        <div class="flex gap-4 justify-between items-start">
+          <div>
+            <h2>{{ __('Document service connection') }}</h2>
+            <p class="mt-1 text-sm text-content-dimmed">{{ __('Enter the Pinecone API key from your account. Avatawork encrypts it before saving it and won’t display it again.') }}</p>
+          </div>
+          <span class="badge {{ pinecone.credentials_configured ? 'badge-success' : 'badge-alert' }} shrink-0"><i class="ti {{ pinecone.credentials_configured ? 'ti-circle-check' : 'ti-alert-square-rounded' }}"></i>{{ pinecone.credentials_configured ? __('Key saved') : __('Key required') }}</span>
+        </div>
+
+        <div>
+          <label for="pinecone-api-key">{{ __('Pinecone API key') }}</label>
+          <div class="mt-2">
+            {% include "/snippets/secret-field.twig" with {
+              name: 'pinecone[api_key]',
+              current: option.pinecone.api_key ?? '',
+              placeholder: __('Paste the Pinecone API key'),
+              id: 'pinecone-api-key',
+            } only %}
+          </div>
+          <ul class="mt-2 info">
+            <li>{{ __('The internal reference protection key is created automatically on first save.') }}</li>
+          </ul>
+        </div>
+        <input type="hidden" name="pinecone[reference_key]" value="{{ option.pinecone.reference_key ?? '' }}">
+      </section>
+
+      <div class="flex gap-4 justify-end">
+        <button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ __('Save connection') }}</button>
+      </div>
+    </form>
+  </x-form>
+
+  <section class="flex flex-col gap-6 box" data-density="comfortable">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        <h2>{{ __('Readiness') }}</h2>
+        <p class="mt-1 text-sm text-content-dimmed">{{ __('No key, secret value, Pinecone URL or data host is shown on this page.') }}</p>
+      </div>
+      <div class="flex gap-2 shrink-0 whitespace-nowrap"><span class="badge">API {{ api_version_label }}</span><span class="badge">{{ __('Region') }} {{ pinecone.region|upper }}</span></div>
+    </div>
+
+    <details class="group">
+      <summary class="flex gap-2 items-center font-semibold cursor-pointer">
+        <i class="transition-all ti ti-chevron-right group-open:rotate-90"></i>
+        {{ __('Advanced technical diagnostics') }}
+      </summary>
+      <div class="grid gap-1 mt-4 md:grid-cols-2">
+        {% for check in pinecone.checks %}
+          <div class="flex gap-3 items-start box">
+            <i class="ti {{ check.ready ? 'ti-circle-check text-success' : 'ti-alert-square-rounded text-alert' }} mt-0.5"></i>
+            <div><strong class="block text-sm">{{ check.label }}</strong><span class="text-xs {{ check.ready ? 'text-content-dimmed' : 'text-alert' }}">{{ check.detail ?? (check.ready ? __('Configured') : __('Action required')) }}</span></div>
+          </div>
+        {% endfor %}
+      </div>
+    </details>
+  </section>
+
+  <x-form>
+    <form class="flex flex-col gap-8" @submit.prevent="submit($event)" x-ref="form" data-reload="true">
+      <section class="flex flex-col gap-6 box" data-density="comfortable">
+        <div class="flex gap-4 justify-between items-start">
+          <div>
+            <h2>{{ __('SharePoint knowledge activation') }}</h2>
+            <p class="mt-1 text-sm text-content-dimmed">{{ __('The effective status combines the server authorization and the Avatawork authorization.') }}</p>
+          </div>
+          <span class="badge {{ pinecone.globally_enabled and pinecone.operational ? 'badge-success' : 'badge-alert' }} shrink-0">
+            <i class="ti {{ pinecone.globally_enabled and pinecone.operational ? 'ti-circle-check' : 'ti-alert-square-rounded' }}"></i>
+            {% if pinecone.globally_enabled and pinecone.operational %}{{ __('Authorized and operational') }}{% elseif pinecone.globally_enabled %}{{ __('Authorized but not operational') }}{% else %}{{ __('Disabled') }}{% endif %}
+          </span>
+        </div>
+
+        {% if not pinecone.environment_enabled %}
+          <div class="flex gap-4 items-start box"><x-avatar class="text-alert bg-alert/10" icon="alert-square-rounded-filled"></x-avatar><div class="grow"><h3>{{ __('Server authorization disabled') }}</h3><p class="text-sm text-content-dimmed">{{ __('The Avatawork switch can’t enable knowledge while the server authorization stays off.') }}</p></div></div>
+        {% endif %}
+        {% if pinecone.remote_verification_failed %}
+          <div class="flex gap-4 items-start box"><x-avatar class="text-alert bg-alert/10" icon="alert-square-rounded-filled"></x-avatar><div class="grow"><h3>{{ __('The document service is temporarily down') }}</h3><p class="text-sm text-content-dimmed">{{ __('A call to the service failed. Avatawork checks it again every minute; the workspaces concerned are listed below with the cause. Only replace the key if Pinecone rejects it.') }}</p></div></div>
+        {% endif %}
+
+        <input type="hidden" name="pinecone[is_enabled]" value="0">
+        <div>
+          <label class="flex gap-4 justify-between items-center p-3 rounded-lg cursor-pointer bg-intermediate">
+            <span class="min-w-0">
+              <span class="block">{{ __('Avatawork authorization') }}</span>
+              <span class="block text-xs font-normal text-content-dimmed">{{ __('Authorizes or suspends knowledge in Avatawork. The effective status is still shown above.') }}</span>
+            </span>
+            <span class="flex relative shrink-0">
+              <input type="checkbox" class="peer sr-only" name="pinecone[is_enabled]" value="1" {{ pinecone.operator_enabled ? 'checked' : '' }}>
+              <span class="block relative w-10 h-6 rounded-3xl transition-all bg-line {{ pinecone.environment_enabled ? 'peer-checked:bg-success' : 'peer-checked:bg-alert' }} after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <div class="flex gap-4 justify-end">
+        <button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ __('Save authorization') }}</button>
+      </div>
+    </form>
+  </x-form>
+
+  <x-form>
+    <form class="flex flex-col gap-8" @submit.prevent="submit($event)" x-ref="form" data-reload="true">
+      <section class="flex flex-col gap-6 box" data-density="comfortable">
+        <div>
+          <h2>{{ __('Knowledge settings') }}</h2>
+          <p class="mt-1 text-sm text-content-dimmed">{{ __('Left empty, a field keeps the value set on the server, shown in grey.') }}</p>
+        </div>
+        <div>
+          <label for="knowledge-min-score">{{ __('Minimum relevance score') }}</label>
+          <input id="knowledge-min-score" type="number" name="knowledge[min_score]" min="0" max="1" step="0.01" class="mt-2 w-36 input" value="{{ option.knowledge.min_score ?? '' }}" placeholder="{{ server_settings.min_score ?: '0' }}">
+          <ul class="info mt-2"><li>{{ __('From 0 to 1. Passages below this score are not given to the model.') }}</li></ul>
+        </div>
+        <div>
+          <label for="knowledge-internal-models">{{ __('Models allowed to read internal documents') }}</label>
+          <textarea id="knowledge-internal-models" name="knowledge[internal_models]" rows="4" class="mt-2 input" placeholder="{{ server_settings.internal_models|replace({',': '\n'}) }}">{{ (option.knowledge.internal_models ?? [])|join('\n') }}</textarea>
+          <ul class="info mt-2"><li>{{ __('One model identifier per line, as in the model registry. Internal documents are never sent to a model outside this list.') }}</li></ul>
+        </div>
+      </section>
+      <div class="flex gap-4 justify-end">
+        <button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Save changes') }}</button>
+      </div>
+    </form>
+  </x-form>
+
+  <div class="grid grid-cols-2 gap-1">
+    <div class="flex flex-col gap-1 box bg-line-super-dimmed">
+      <span class="text-xs text-content-dimmed">{{ __('Context queries · 30 days') }}</span>
+      <span class="text-xl font-bold">{{ pinecone.usage_30d.context_queries }}</span>
+    </div>
+    <div class="flex flex-col gap-1 box bg-line-super-dimmed">
+      <span class="text-xs text-content-dimmed">{{ __('Metered ingestion units · 30 days') }}</span>
+      <span class="text-xl font-bold">{{ pinecone.usage_30d.ingestion_units }}</span>
+    </div>
+  </div>
+
+  <section class="flex flex-col gap-6 box" data-density="comfortable">
+    <div>
+      <h2>{{ __('Assistants per workspace') }}</h2>
+      <p class="mt-1 text-sm text-content-dimmed">{{ __('No remote provider IDs. Open a workspace to check its connection again.') }}</p>
+    </div>
+
+    {% if pinecone.workspaces is empty %}
+      <p class="text-sm text-content-dimmed">{{ __('No workspace has enabled Pinecone yet.') }}</p>
+    {% else %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead><tr class="text-xs text-left text-content-dimmed"><th class="p-2 font-normal">{{ __('Workspace') }}</th><th class="p-2 font-normal">{{ __('Region') }}</th><th class="p-2 font-normal">{{ __('Connection') }}</th><th class="p-2 font-normal">Assistant</th><th class="p-2 font-normal">Circuit</th></tr></thead>
+          <tbody>
+            {% for item in pinecone.workspaces %}
+              <tr class="border-t border-line-dimmed align-top">
+                <td class="p-2">
+                  <a href="admin/workspaces/{{ item.workspace_id }}" class="font-medium hover:underline">{{ item.workspace_name }}</a>
+                  <span class="block font-mono text-xs text-content-dimmed">{{ item.workspace_ref }}</span>
+                </td>
+                <td class="p-2">{{ item.region|upper }}</td>
+                <td class="p-2">
+                  {% if item.healthy %}
+                    {{ connection_labels[item.status]|default(__('Unavailable')) }}
+                  {% else %}
+                    <span class="flex gap-1 items-center text-failure"><i class="ti ti-plug-connected-x"></i>{{ __('Interrupted') }}</span>
+                    <span class="block max-w-xs text-xs text-content-dimmed">{{ item.error_label }}</span>
+                    {% if item.last_failure_at %}<span class="block text-xs text-content-dimmed">{{ __('Last failure') }} <x-time datetime="{{ item.last_failure_at }}"></x-time></span>{% endif %}
+                  {% endif %}
+                </td>
+                <td class="p-2">{{ assistant_labels[item.assistant_status]|default(__('Unavailable')) }}</td>
+                <td class="p-2">{{ circuit_labels[item.circuit]|default(__('Unknown')) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="flex gap-4 items-start box"><x-avatar class="text-alert bg-alert/10" icon="alert-square-rounded-filled"></x-avatar><div class="grow"><h3>{{ __('Pilot HOLD') }}</h3><p class="text-sm text-content-dimmed">{{ __('The EU Assistant region alone doesn’t prove where files reside. Confirm the DPA, storage, deletion and DPO/CISO approval before any sensitive client document.') }}</p></div></section>
+{% endblock %}

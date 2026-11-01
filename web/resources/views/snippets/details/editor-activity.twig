@@ -1,0 +1,100 @@
+{#
+  The document's activity (e20), a pane of the right panel beside Details: one
+  line per version (who, the assistant on whose say-so, a restore; when; the
+  blocks touched). A version opens on what it changed against the one before,
+  block by block, and can be restored from there.
+#}
+{% set icon_button = 'flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content' %}
+
+<div class="hidden min-h-0 flex-col gap-4 group-data-[key=activity]/sidebar:flex px-4 grow" data-pane="activity">
+	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
+		<h2>{{ p__('heading', 'Activity') }}</h2>
+
+		<div class="flex gap-1 items-center">
+			<button type="button" class="{{ icon_button }}" @click="activityComparison = null; activityRevision = null; loadRevisions()" :processing="revisionsLoading" aria-label="{{ p__('button', 'Refresh') }}" x-tooltip.raw="{{ p__('button', 'Refresh') }}">
+				{% include "/snippets/spinner.twig" with { size: '20px' } %}
+				<i class="text-xl ti ti-refresh" x-show="!revisionsLoading"></i>
+			</button>
+
+			<button type="button" class="{{ icon_button }}" aria-label="{{ p__('label', 'Close') }}" @click="window.sidebar.close()">
+				<i class="text-xl ti ti-x"></i>
+			</button>
+		</div>
+	</div>
+
+	{# The versions, the latest first. #}
+	<template x-if="!activityRevision">
+		<div class="flex flex-col gap-1 min-h-0 grow overflow-y-auto scrollbar-hairline pb-4">
+			<template x-for="revision in revisions" :key="revision.id">
+				<button type="button" class="flex gap-3 items-start p-2 w-full rounded-xl transition-colors text-start hover:bg-intermediate" @click="compareRevision(revision)">
+					<template x-if="['agent', 'routine'].includes(revision.reason)">
+						<span class="avatar avatar-sm shrink-0"><i class="ti" :class="revision.reason === 'routine' ? 'ti-clock-play' : 'ti-sparkles'"></i></span>
+					</template>
+					<template x-if="!['agent', 'routine'].includes(revision.reason)">
+						<x-avatar class="avatar-sm shrink-0" :title="collaboratorName({ user: revision.user })"></x-avatar>
+					</template>
+
+					<span class="flex flex-col gap-0.5 min-w-0 text-sm">
+						<span class="truncate" x-text="revisionOrigin(revision)"></span>
+						<span class="text-xs text-content-dimmed" x-text="[revisionWhen(revision), revisionChangesLabel(revision)].join(' · ')"></span>
+					</span>
+				</button>
+			</template>
+
+			{# Older versions, page by page (r29). #}
+			<template x-if="revisionsNextOffset !== null">
+				<button type="button" class="self-center mt-1 button button-sm button-outline" @click="loadRevisions(true)" :processing="revisionsLoading">
+					{% include "/snippets/spinner.twig" %}
+					{{ p__('button', 'Load more') }}
+				</button>
+			</template>
+
+			{# A page a Routine wrote: its first line. #}
+			<template x-if="revisionsRoutine">
+				<div class="flex gap-3 items-start p-2">
+					<span class="avatar avatar-sm shrink-0"><i class="ti ti-repeat"></i></span>
+					<span class="flex flex-col gap-0.5 min-w-0 text-sm">
+						<span class="truncate" x-text="{{ __('Written by a Routine for :name')|json_encode|e('html_attr') }}.replace(':name', collaboratorName({ user: revisionsRoutine.user }))"></span>
+						<span class="text-xs text-content-dimmed" x-text="revisionWhen(revisionsRoutine)"></span>
+					</span>
+				</div>
+			</template>
+
+			<template x-if="revisionsLoading && revisions.length === 0">
+				<div class="flex flex-col gap-1"><div class="h-12 rounded-xl loading"></div><div class="h-12 rounded-xl loading"></div></div>
+			</template>
+
+			<p x-show="!revisionsLoading && revisions.length === 0 && !revisionsRoutine" class="py-2 text-sm text-content-dimmed">
+				{{ __('No saved version yet.') }}
+			</p>
+		</div>
+	</template>
+
+	{# One version: what it changed, then « Restore this version ». #}
+	<template x-if="activityRevision">
+		<div class="flex flex-col gap-3 min-h-0 grow">
+			<button type="button" class="flex gap-1 items-center self-start text-sm text-content-dimmed hover:text-content" @click="activityRevision = null; activityComparison = null">
+				<i class="ti ti-chevron-left"></i>
+				{{ __('All versions') }}
+			</button>
+
+			<div class="flex flex-col gap-0.5 text-sm">
+				<span class="font-semibold" x-text="revisionOrigin(activityRevision)"></span>
+				<span class="text-xs text-content-dimmed" x-text="[revisionWhen(activityRevision), activityComparison?.first ? {{ __('First version of the document')|json_encode|e('html_attr') }} : {{ __('Compared with the version before')|json_encode|e('html_attr') }}].join(' · ')"></span>
+			</div>
+
+			<template x-if="activityComparing">
+				<div class="flex flex-col gap-1"><div class="h-16 rounded-xl loading"></div><div class="h-16 rounded-xl loading"></div></div>
+			</template>
+
+			<div class="flex flex-col gap-2 min-h-0 grow overflow-y-auto scrollbar-hairline text-sm" x-effect="void activityComparison; renderRevisionChanges($el)"></div>
+
+			<div class="shrink-0 pb-4" x-show="canEditDocument && activityComparison">
+				<button type="button" class="w-full button button-sm" @click="askRestoreRevision(activityRevision)">
+					<i class="ti ti-restore"></i>
+					{{ __('Restore this version') }}
+				</button>
+			</div>
+		</div>
+	</template>
+</div>

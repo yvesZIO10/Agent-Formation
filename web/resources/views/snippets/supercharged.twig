@@ -1,0 +1,17 @@
+{% set initialDisabledTools = user.preferences.disabled_tools|default([]) %}
+
+<modal-element name="supercharged">
+	<div class="flex flex-col gap-8 modal" x-data="supercharged({{ initialDisabledTools|json_encode }})">
+		<div class="flex justify-between items-center">
+			<h2 class="text-xl">{{ p__('heading', 'Supercharged') }}</h2>
+
+			{% include "/snippets/modal-close.twig" %}
+		</div>
+
+		<p class="text-content-dimmed">
+			{{ __('Supercharged models can use powerful tools to provide you with the most accurate and up-to-date responses.') }}
+		</p>
+
+		{% include "/snippets/capabilities-list.twig" with {variant: 'modal'} %}
+	</div>
+</modal-element>

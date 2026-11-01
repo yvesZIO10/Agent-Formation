@@ -1,0 +1,23 @@
+{# Removing a server the workspace added; for members who can manage it. #}
+<modal-element name="connector-delete">
+	<form class="flex flex-col gap-8 modal" @submit.prevent="deleteConnector">
+		<div class="flex flex-col gap-2">
+			<h2 class="text-xl">{{ p__('heading', 'Delete connector') }}</h2>
+
+			<p class="text-content-dimmed">
+				{{ __('The connector is removed from your workspace, and every member is disconnected from it. This cannot be undone.') }}
+			</p>
+		</div>
+
+		<div class="flex gap-2 items-center">
+			<button type="button" class="grow button button-outline" @click="modal.close()">
+				{{ p__('button', 'Cancel') }}
+			</button>
+
+			<button type="submit" class="grow button button-failure" :processing="isDeleting">
+				{% include "/snippets/spinner.twig" %}
+				{{ p__('button', 'Delete') }}
+			</button>
+		</div>
+	</form>
+</modal-element>

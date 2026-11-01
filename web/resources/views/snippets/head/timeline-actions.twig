@@ -1,0 +1,84 @@
+{# The "…" entries of an open edit (head.twig with `library: false`, t24). The
+   actions are the timelineEditor component's. #}
+<template x-if="data?.film">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); watchFilm()">
+			<i class="ti ti-player-play"></i>
+			{{ __('Watch the rendered film') }}
+		</button>
+	</li>
+</template>
+
+{# Sur un téléphone, le sélecteur de version de la barre laisse la place au titre : les versions sont ici. #}
+<template x-for="version in (data?.versions || []).length > 1 ? data.versions : []" :key="version.id">
+	<li class="sm:hidden">
+		<button type="button" class="menu-item" @click="closeMenu(); openVersion(version.id)">
+			<i class="ti" :class="version.id === timelineId ? 'ti-circle-check-filled' : 'ti-history'"></i>
+			<span x-text="'{{ __('Version')|e('js') }} ' + version.revision"></span>
+		</button>
+	</li>
+</template>
+
+<template x-if="dirty && can('edit')">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); revert()">
+			<i class="ti ti-restore"></i>
+			{{ __('Back to the version shown') }}
+		</button>
+	</li>
+</template>
+
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); exportForEditor()" :disabled="exporting">
+		<i class="ti" :class="exporting ? 'ti-loader-2 animate-spin' : 'ti-file-zip'"></i>
+		{{ __('Export for an editor') }}
+	</button>
+</li>
+
+<template x-if="(!data?.upscale || data.upscale.status === 'failed') && can('edit') && can('video')">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); openUpscale()">
+			<i class="ti ti-arrows-maximize"></i>
+			{{ __('Deliver in 4K') }}
+		</button>
+	</li>
+</template>
+
+<template x-if="data?.upscale?.status === 'pending'">
+	<li>
+		<button type="button" class="menu-item" disabled>
+			<i class="ti ti-loader-2 animate-spin"></i>
+			{{ __('4K being made…') }}
+		</button>
+	</li>
+</template>
+
+<template x-if="data?.upscale?.status === 'ready'">
+	<li>
+		<a class="menu-item" :href="data.upscale.url" target="_blank" rel="noopener" @click="closeMenu()">
+			<i class="ti ti-download"></i>
+			{{ __('4K film') }}
+		</a>
+	</li>
+</template>
+
+<li x-show="can('edit')">
+	<button type="button" class="menu-item" @click="closeMenu(); openVariant()">
+		<i class="ti ti-aspect-ratio"></i>
+		{{ __('Another format') }}
+	</button>
+</li>
+
+<li>
+	<button type="button" class="menu-item" @click="closeMenu(); modal.open('timeline-keys')">
+		<i class="ti ti-keyboard"></i>
+		{{ __('Keyboard shortcuts') }}
+	</button>
+</li>
+
+<li x-show="!data?.standalone">
+	<a class="menu-item" :href="'app/missions?mission_id=' + missionId" @click="closeMenu()">
+		<i class="ti ti-arrow-back-up"></i>
+		{{ __('Back to the work') }}
+	</a>
+</li>

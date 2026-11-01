@@ -1,0 +1,4 @@
+{% block subject %}{{ __('Avatawork — a mission was updated') }}{% endblock %}
+<p>{% if needs_action %}{{ __('One of your missions needs your input.') }}{% else %}{{ __('One of your missions has finished running.') }}{% endif %}</p>
+<p>{{ __('<a href=":url">View progress in Avatawork</a>. You need to sign in and have viewing rights.')|replace({':url': mission_url|e('html_attr')})|raw }}</p>
+<p>{{ __('Reference: :id')|replace({':id': mission_id}) }}</p>

@@ -1,0 +1,214 @@
+{# The client presentation's controls in the head bar, before Share and
+   "…": save state, undo / redo, add a block, send to the client, the
+   client's comments and the published versions — V5 icon buttons, the
+   pickers and lists in `.menu`s. #}
+{% set icon_button = 'flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content disabled:pointer-events-none disabled:opacity-40' %}
+
+<template x-if="item">
+  <div class="flex gap-1 items-center">
+    <span
+      class="hidden justify-center items-center size-8 md:flex text-content-dimmed"
+      :class="{ 'text-alert': isSaving, 'text-failure': ['{{ __('Loading error')|e('js') }}', '{{ __('Saving failed')|e('js') }}'].includes(saveLabel) }"
+      :aria-label="saveLabel"
+      x-tooltip="saveLabel">
+      <i class="text-xl ti" :class="isSaving ? 'ti-cloud-upload' : 'ti-cloud-check'"></i>
+    </span>
+
+    <button type="button" class="{{ icon_button }}" aria-label="{{ __('Cancel') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Cancel') }}">
+      <i class="text-xl ti ti-arrow-back-up"></i>
+    </button>
+
+    <button type="button" class="{{ icon_button }}" aria-label="{{ __('Redo change') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Redo change') }}">
+      <i class="text-xl ti ti-arrow-forward-up"></i>
+    </button>
+
+    <div class="relative" x-show="can('edit')" x-data @click.outside="$refs.presentationBlockMenu.removeAttribute('data-open')">
+      <button type="button" class="{{ icon_button }}" aria-label="{{ __('Add a block') }}" @click="$refs.presentationBlockMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ __('Add a block') }}">
+        <i class="ti ti-square-rounded-plus text-xl"></i>
+      </button>
+
+      <div class="menu w-[min(26rem,calc(100vw-2rem))] max-h-[72vh] whitespace-normal p-2" x-ref="presentationBlockMenu">
+        <div class="mb-2">
+          <div class="flex items-center gap-2 rounded-xl border border-line-dimmed px-3 py-2">
+            <i class="ti ti-search text-content-dimmed"></i>
+            <input type="search" class="min-w-0 grow border-0 bg-transparent p-0 text-sm outline-none ring-0 placeholder:text-content-dimmed" x-model="assetQuery" placeholder="{{ __('Filter folder blocks') }}">
+          </div>
+        </div>
+
+        <div class="px-2 pb-2 pt-1 text-xs font-medium uppercase tracking-wide text-content-dimmed">{{ __('Folder assets') }}</div>
+        <div class="grid gap-1">
+          <template x-for="asset in filteredAssets" :key="asset.id">
+            <button type="button" class="menu-item items-start whitespace-normal" @click="insertAssetFromPicker(asset)">
+              <span class="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-intermediate text-content-dimmed">
+                <template x-if="asset.thumbnail_url">
+                  <img :src="asset.thumbnail_url" alt="" class="size-full object-cover">
+                </template>
+                <template x-if="!asset.thumbnail_url">
+                  <i class="ti text-lg" :class="assetIcon(asset)"></i>
+                </template>
+              </span>
+              <span class="min-w-0">
+                <span class="block truncate font-medium" x-text="asset.title"></span>
+                <span class="mt-0.5 block truncate text-xs text-content-dimmed" x-text="assetTypeLabel(asset)"></span>
+              </span>
+            </button>
+          </template>
+
+          <div x-show="assetsLoading" class="px-3 py-2 text-sm text-content-dimmed">{{ __('Loading assets...') }}</div>
+          <div x-show="!assetsLoading && filteredAssets.length === 0" class="px-3 py-2 text-sm text-content-dimmed">{{ __('No assets available.') }}</div>
+        </div>
+
+        <div class="mt-3 border-t border-line-dimmed px-2 pb-2 pt-3 text-xs font-medium uppercase tracking-wide text-content-dimmed">{{ __('Templates') }}</div>
+        <div class="grid gap-1">
+          <template x-for="template in templates" :key="template.key">
+            <button type="button" class="menu-item items-start whitespace-normal" @click="applyTemplateFromPicker(template.key)" :disabled="isApplyingTemplate">
+              <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-intermediate">
+                <i class="ti text-lg" :class="`ti-${template.icon}`"></i>
+              </span>
+              <span class="min-w-0">
+                <span class="block truncate font-medium" x-text="template.title"></span>
+                <span class="mt-0.5 block line-clamp-2 text-xs text-content-dimmed" x-text="template.description"></span>
+              </span>
+            </button>
+          </template>
+
+          <div x-show="templatesLoading" class="px-3 py-2 text-sm text-content-dimmed">{{ __('Loading templates...') }}</div>
+        </div>
+      </div>
+    </div>
+
+    <button type="button" class="{{ icon_button }}" aria-label="{{ __('See it as the client will') }}" @click="previewAsClient()" x-tooltip.raw="{{ __('See it as the client will') }}">
+      <i class="text-xl ti ti-eye"></i>
+    </button>
+
+    <button x-show="can('publish')" type="button" class="{{ icon_button }}" aria-label="{{ __('Share presentation') }}" @click="openSharePanel()" x-tooltip.raw="{{ __('Share presentation') }}">
+      <i class="text-xl ti ti-send"></i>
+    </button>
+
+    <div class="relative" x-data @click.outside="$refs.presentationCommentsMenu.removeAttribute('data-open')">
+      <button
+        type="button"
+        class="relative {{ icon_button }}"
+        :aria-label="openComments > 0 ? '{{ __('Comments')|e('js') }} (' + openComments + ')' : '{{ __('Comments')|e('js') }}'"
+        @click="$refs.presentationCommentsMenu.toggleAttribute('data-open')"
+        x-tooltip.raw="{{ __('Comments') }}">
+        <i class="ti ti-message-plus text-xl"></i>
+        <span
+          x-cloak
+          x-show="openComments > 0"
+          x-text="openComments > 99 ? '99+' : openComments"
+          aria-hidden="true"
+          class="absolute -end-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-none text-accent-content ring-2 ring-main">
+        </span>
+      </button>
+
+      <div class="menu w-[min(28rem,calc(100vw-2rem))] max-h-[70vh] whitespace-normal p-3" x-ref="presentationCommentsMenu">
+        <div class="mb-3 flex items-center justify-between gap-3">
+          <div class="font-medium">{{ __('Comments') }}</div>
+          <button type="button" class="flex shrink-0 justify-center items-center size-8 rounded-xl text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" aria-label="{{ __('Refresh comments') }}" @click="loadPresentation()" :processing="isLoading">
+            {% include "/snippets/spinner.twig" with { size: '20px' } %}
+            <i class="text-xl ti ti-refresh" x-show="!isLoading"></i>
+          </button>
+        </div>
+
+        <div class="grid gap-2">
+          <form x-show="can('comment')" class="flex gap-2" @submit.prevent="addComment()">
+            <input class="input input-sm grow" x-model="commentDraft" placeholder="{{ p__('placeholder', 'Add a comment') }}">
+            <button type="submit" class="button button-sm" :disabled="!commentDraft.trim()">
+              <i class="ti ti-send"></i>
+              {{ p__('button', 'Comment') }}
+            </button>
+          </form>
+
+          <template x-for="comment in comments" :key="comment.id">
+            <article class="p-3 box">
+              <div class="flex gap-3 justify-between items-start">
+                <div class="min-w-0">
+                  <div class="font-medium truncate" x-text="comment.author_name"></div>
+                  <div class="text-xs truncate text-content-dimmed" x-text="comment.author_email"></div>
+                </div>
+                <span class="badge" x-text="comment.status === 'resolved' ? '{{ __('Resolved')|e('js') }}' : (comment.block_id ? '{{ __('Block')|e('js') }}' : '{{ __('Global')|e('js') }}')"></span>
+              </div>
+
+              <template x-if="annotatedMedia(comment)">
+                <div class="mt-3 overflow-hidden rounded-lg border border-line-dimmed bg-line-dimmed">
+                  <div class="cp-annot-box">
+                    <template x-if="annotatedMedia(comment).type === 'image'">
+                      <img :src="annotatedMedia(comment).url" alt="" class="block w-full h-auto">
+                    </template>
+                    <template x-if="annotatedMedia(comment).type === 'video'">
+                      <video :src="annotatedMedia(comment).url" preload="auto" muted playsinline class="block w-full h-auto"></video>
+                    </template>
+                    <template x-for="(point, n) in comment.annotations" :key="n">
+                      <span class="cp-annot-pin" :style="`left:${point.x * 100}%;top:${point.y * 100}%`" x-text="n + 1"></span>
+                    </template>
+                  </div>
+                </div>
+              </template>
+
+              <p x-show="editingCommentId !== comment.id" class="mt-3 text-sm whitespace-pre-line text-content-dimmed" x-text="comment.message"></p>
+
+              <form x-show="editingCommentId === comment.id" class="flex gap-2 mt-3" @submit.prevent="saveComment(comment)">
+                <input class="input input-sm grow" x-model="editingCommentDraft">
+                <button type="submit" class="button button-xs" :disabled="!editingCommentDraft.trim()">{{ p__('button', 'Save') }}</button>
+                <button type="button" class="button button-xs button-outline" @click="cancelEditingComment()">{{ p__('button', 'Cancel') }}</button>
+              </form>
+
+              <div class="flex flex-wrap gap-2 mt-3">
+                <button type="button" class="button button-xs" x-show="annotatedMedia(comment)?.libraryId && can('edit')" @click="retouchInStudio(comment)">
+                  <i class="ti ti-photo-ai"></i>
+                  {{ p__('button', 'Retouch in the Studio') }}
+                </button>
+                <button type="button" class="button button-xs button-outline" x-show="comment.capabilities?.edit && editingCommentId !== comment.id" @click="startEditingComment(comment)">
+                  <i class="ti ti-pencil"></i>
+                  {{ p__('button', 'Edit') }}
+                </button>
+                <button type="button" class="button button-xs button-outline" x-show="comment.capabilities?.moderate && comment.status !== 'resolved'" @click="updateCommentStatus(comment, 'resolved')">
+                  <i class="ti ti-check"></i>
+                  {{ p__('button', 'Resolve') }}
+                </button>
+                <button type="button" class="button button-xs button-outline" x-show="comment.capabilities?.moderate && comment.status === 'resolved'" @click="updateCommentStatus(comment, 'open')">
+                  <i class="ti ti-arrow-back-up"></i>
+                  {{ p__('button', 'Reopen') }}
+                </button>
+                <button type="button" class="button button-xs button-outline text-failure" x-show="comment.capabilities?.delete" @click="$refs.presentationCommentsMenu.removeAttribute('data-open'); pendingComment = comment; modal.open('presentation-comment-delete-modal')">
+                  <i class="ti ti-trash"></i>
+                  {{ p__('button', 'Delete') }}
+                </button>
+              </div>
+            </article>
+          </template>
+
+          <div x-show="comments.length === 0" class="px-1 py-2 text-sm text-content-dimmed">
+            {{ __('No client feedback yet.') }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="relative" x-data @click.outside="$refs.presentationHistoryMenu.removeAttribute('data-open')">
+      <button type="button" class="{{ icon_button }}" aria-label="{{ __('History') }}" @click="$refs.presentationHistoryMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ __('History') }}">
+        <i class="text-xl ti ti-history"></i>
+      </button>
+
+      <div class="w-80 whitespace-normal menu" x-ref="presentationHistoryMenu">
+        <div class="px-4 py-2 font-semibold">{{ __('History') }}</div>
+        <ul>
+          <template x-for="version in history" :key="version.published_at">
+            <li>
+              <button
+                type="button"
+                class="flex-col items-start menu-item"
+                :class="can('edit') && historyVersionIsRestorable(version) ? 'cursor-pointer' : 'cursor-help opacity-75'"
+                @click="$refs.presentationHistoryMenu.removeAttribute('data-open'); restoreHistoryVersion(version)">
+                <span class="w-full truncate" x-text="version.title"></span>
+                <span class="text-xs text-content-dimmed" x-text="`${version.blocks || 0} blocs · ${version.published_at || ''}`"></span>
+              </button>
+            </li>
+          </template>
+        </ul>
+        <p x-show="history.length === 0" class="px-4 py-2 text-sm text-content-dimmed">{{ __('No published versions yet.') }}</p>
+      </div>
+    </div>
+  </div>
+</template>

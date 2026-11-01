@@ -1,0 +1,260 @@
+{#
+	The chat's modals, V5's set, rendered once per chat instance: the Chat
+	page, the editor side chat, the floating panel and the hosted composer.
+
+	window.modal.open() resolves a name against the whole document and two chat
+	instances can share a page, so every name goes through modalName().
+
+	Takes:
+	  chat_skip_supercharged  true when the host page already renders the
+	                          (page-level) Supercharged modal
+#}
+{% include "/snippets/models-modal.twig" with { modal_name: "modalName('models')" } %}
+
+<modal-element :name="modalName('chat-options')">
+	<form @submit.prevent="applyOptions" class="flex flex-col gap-8 modal">
+		<div class="flex justify-between items-center">
+			<h2 class="text-xl">{{ p__('heading', 'Options') }}</h2>
+
+			{% include "/snippets/modal-close.twig" %}
+		</div>
+
+		<div>
+			<label>{{ p__('label', 'Model & assistant') }}</label>
+
+			<button type="button" class="flex relative gap-2 items-center mt-1 w-full text-start box hover:border-line group" @click="openAssistantList()">
+				<div class="relative shrink-0"><x-avatar class="mt-0.5" :icon="options?.assistant ? 'box' : 'sparkles'" :src="options?.assistant ? options.assistant.avatar : {{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
+				</div>
+
+				<div class="grow">
+					<div class="flex gap-2 items-start">
+						<h3 x-text="options?.assistant ? options.assistant.name : {{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}" class="line-clamp-1"></h3>
+					</div>
+
+					<template x-if="options?.assistant && options.assistant.expertise">
+						<div class="text-sm text-content-dimmed" x-text="options.assistant.expertise"></div>
+					</template>
+
+					<template x-if="!options?.assistant">
+						<div class="text-sm text-content-dimmed">
+							{{ __('Universal AI bot') }}
+						</div>
+					</template>
+				</div>
+
+				<i class="mt-1 text-2xl ti ti-selector text-content-dimmed"></i>
+			</button>
+
+			<button type="button" class="flex relative gap-2 items-center mt-1 w-full text-start box hover:border-line group" @click="modal.open(modalName('models'))">
+				<x-avatar :mask="options?.adapter?.model.icon || options?.adapter?.model.provider?.icon || options?.adapter?.icon" :icon="!options?.adapter?.model.icon && !options?.adapter?.model.provider?.icon && !options?.adapter?.icon ? 'cpu' : null" class="contain avatar-outline"></x-avatar>
+
+				<div class="grow">
+					<div class="flex gap-2 items-start">
+						<h3 x-text="options?.adapter ? options.adapter.model.name : `{{ __('Choose model') }}`" class="line-clamp-1"></h3>
+					</div>
+
+					<template x-if="options?.adapter">
+						<div class="text-sm text-content-dimmed" x-text="options.adapter.model.provider?.name || options.adapter.name"></div>
+					</template>
+				</div>
+
+				<i class="mt-1 text-2xl ti ti-selector text-content-dimmed"></i>
+			</button>
+		</div>
+
+		<div>
+			<button type="submit" class="w-full button" :disabled="hasActiveGeneration">
+				{{ p__('button', 'Confirm') }}
+			</button>
+		</div>
+	</form>
+</modal-element>
+
+<modal-element :name="modalName('assistant-list-modal')">
+	<div class="flex flex-col gap-8 modal">
+		<div class="flex justify-between items-center">
+			<h2 class="text-xl">{{ p__('heading', 'Assistants') }}</h2>
+
+			{% include "/snippets/modal-close.twig" %}
+		</div>
+
+		<div class="flex flex-col gap-2">
+			<input type="text" class="mt-2 input" placeholder="{{ __('Search assistants') }}" x-model="query">
+
+			<div class="scroll-area">
+				<div class="grid grid-cols-2 gap-1">
+					<div class="relative flex group">
+						<button type="button" @click="chooseAssistant(null)" class="box w-full flex flex-col items-center text-center gap-4">
+							<div class="flex flex-col items-center gap-2">
+								<x-avatar icon="box" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}" :title="{{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}"></x-avatar>
+
+								<div class="flex flex-col items-center">
+									<h3 class="text-sm line-clamp-1" x-text="{{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}"></h3>
+									<div class="text-xs text-content-dimmed line-clamp-1">{{ __('Universal AI bot') }}</div>
+								</div>
+							</div>
+						</button>
+					</div>
+
+					<template x-for="a in assistants" :key="a.id">
+						<template x-if="search(query, a, 'assistant')">
+							<div class="relative flex group" :class="a.granted ? null : 'opacity-50 hover:opacity-100'">
+								<button type="button" @click="chooseAssistant(a)" class="box w-full flex flex-col text-center items-center gap-4">
+									<div class="flex flex-col items-center gap-2">
+										<div class="relative"><x-avatar icon="box" :src="a.avatar" :title="a.name"></x-avatar>
+										</div>
+
+										<div class="flex flex-col">
+											<h3 class="text-sm line-clamp-1" x-text="a.name" :title="a.name"></h3>
+											<template x-if="a.expertise">
+												<div class="text-xs text-content-dimmed line-clamp-1" x-text="a.expertise"></div>
+											</template>
+										</div>
+									</div>
+
+									<template x-if="a.description">
+										<p x-text="a.description" class="text-xs text-content-dimmed line-clamp-3"></p>
+									</template>
+
+									<template x-if="!a.granted">
+										<span class="flex items-center justify-center w-full gap-1">
+											<i class="ti ti-diamond"></i>
+											<span class="text-xs">{{ __('Upgrade plan') }}</span>
+										</span>
+									</template>
+								</button>
+
+								<template x-if="a.granted && !a.pinned">
+									<button type="button" class="ti ti-pin text-base opacity-0 group-hover:opacity-100 text-content-dimmed hover:text-content absolute top-7 right-4" x-tooltip.raw="{{ __('Pin') }}" @click="togglePin(a, 'assistant')"></button>
+								</template>
+
+								<template x-if="a.granted && a.pinned">
+									<button type="button" class="ti ti-pinned-filled text-base text-content-dimmed hover:text-content absolute top-7 right-4" x-tooltip.raw="{{ __('Unpin') }}" @click="togglePin(a, 'assistant')"></button>
+								</template>
+
+								<template x-if="!a.granted">
+									<a href="app/billing" class="full"></a>
+								</template>
+							</div>
+						</template>
+					</template>
+				</div>
+			</div>
+		</div>
+	</div>
+</modal-element>
+
+{# Avatawork: the work folder a conversation reads from. The assistants
+   modal's pattern — search, one-column list of boxes, check on the current. #}
+<modal-element :name="modalName('work-folder-context')">
+	<div class="flex flex-col gap-8 modal">
+		<div class="flex justify-between items-center">
+			<h2 class="text-xl">{{ p__('heading', 'Work context') }}</h2>
+
+			{% include "/snippets/modal-close.twig" %}
+		</div>
+
+		<div class="flex flex-col gap-2">
+			<input type="search" class="mt-2 input" placeholder="{{ p__('placeholder', 'Search folders') }}" x-model="workFolderQuery">
+
+			<div class="scroll-area">
+				<div class="flex flex-col gap-1">
+					<button type="button" class="box flex items-center gap-3 text-start hover:border-line" @click="clearWorkFolder()">
+						<x-avatar icon="folder-off"></x-avatar>
+
+						<div class="min-w-0 grow">
+							<h3 class="text-sm">{{ __('No folder') }}</h3>
+							<div class="text-xs text-content-dimmed">{{ __('Use the conversation without folder context.') }}</div>
+						</div>
+
+						<template x-if="!selectedWorkFolderId">
+							<i class="text-xl ti ti-check text-success"></i>
+						</template>
+					</button>
+
+					<template x-if="workFoldersLoading && workFolders.length === 0">
+						<div class="flex flex-col gap-1">
+							<div class="h-[4.625rem] rounded-2xl loading"></div>
+							<div class="h-[4.625rem] rounded-2xl loading"></div>
+						</div>
+					</template>
+
+					<template x-if="!workFoldersLoading && workFolders.length === 0">
+						<p class="py-6 text-sm text-center text-content-dimmed">{{ __('No folders found.') }}</p>
+					</template>
+
+					<template x-for="folder in workFolders" :key="folder.id">
+						<div class="relative flex group">
+							<button type="button" class="box w-full flex items-center gap-3 text-start hover:border-line" @click="chooseWorkFolder(folder)">
+								<x-avatar :icon="folder.type === 'client' ? 'building' : 'folder'"></x-avatar>
+
+								<div class="min-w-0 grow">
+									<h3 class="text-sm truncate" x-text="folder.name"></h3>
+									<div class="text-xs text-content-dimmed line-clamp-1" x-text="[workFolderContextLabel(folder), workFolderContextDescription(folder)].filter(Boolean).join(' · ')"></div>
+								</div>
+
+								<template x-if="selectedWorkFolderId === folder.id">
+									<i class="text-xl ti ti-check text-success"></i>
+								</template>
+							</button>
+
+							<a :href="folder.href || `/app/work-folders/${folder.id}`" class="ti ti-arrow-up-right absolute bottom-4 text-content-dimmed hover:text-content end-4 transition-all invisible group-hover:visible" x-tooltip.raw="{{ __('Open folder') }}"></a>
+						</div>
+					</template>
+				</div>
+			</div>
+		</div>
+	</div>
+</modal-element>
+
+{% include "snippets/chat/save-memory-output-modal.twig" %}
+
+{% if not (chat_skip_supercharged|default(false)) %}
+	{% include "snippets/supercharged.twig" %}
+{% endif %}
+
+{# Arrêter un Agent se confirme (Atoms, 26/09), dans la modale V5. #}
+<modal-element :name="modalName('agent-stop')">
+	<div class="flex flex-col gap-6 modal">
+		<div class="flex justify-between items-center">
+			<h2 class="text-xl">{{ __('Stop this work?') }}</h2>
+			{% include "/snippets/modal-close.twig" %}
+		</div>
+		<p class="text-sm text-content-dimmed">{{ __('The Agent stops where it is. What it has already delivered stays in the conversation, and you can resume later.') }}</p>
+		<div class="flex gap-2 items-center">
+			<button type="button" class="grow button button-outline" @click="modal.close(); stoppingThread = null">{{ __('Keep working') }}</button>
+			<button type="button" class="grow button button-failure" :disabled="stoppingThread?.busy" @click="stopConfirmed()">{{ __('Stop') }}</button>
+		</div>
+	</div>
+</modal-element>
+
+{# Partager un livrable d'Agent : depuis le menu « … » de sa carte, après relecture (26/09). #}
+<modal-element :name="modalName('agent-share')">
+	<template x-if="sharing">
+		<div class="flex flex-col gap-6 modal">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl">{{ __('Share in the workspace') }}</h2>
+				{% include "/snippets/modal-close.twig" %}
+			</div>
+			<div class="flex flex-col gap-4 text-sm">
+				<p class="text-content-dimmed">
+					<span class="composer-tag" x-text="sharing.artifact.path?.split('/').pop()"></span>
+					{{ __('Members of your workspace will be able to open this document.') }}
+				</p>
+				<label class="flex gap-2 items-start font-normal cursor-pointer">
+					<input type="checkbox" class="hidden peer" x-model="sharing.artifact.reviewAccepted" :disabled="sharing.thread.busy">
+					<i class="text-xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i>
+					<i class="hidden text-xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
+					<span>{{ __('I have checked this document and allow it to be shared.') }}</span>
+				</label>
+			</div>
+			<div class="flex gap-2 items-center">
+				<button type="button" class="grow button button-outline" @click="modal.close(); sharing = null">{{ p__('button', 'Cancel') }}</button>
+				<button type="button" class="grow button" :disabled="sharing.thread.busy || !sharing.artifact.reviewAccepted" :processing="sharing.thread.busy" @click="shareConfirmed()">
+					{% include '/snippets/spinner.twig' %}
+					{{ __('Share') }}
+				</button>
+			</div>
+		</div>
+	</template>
+</modal-element>

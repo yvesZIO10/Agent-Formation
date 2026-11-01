@@ -1,0 +1,418 @@
+{#
+	Every setting of a media studio: the model, each parameter the model
+	declares (paramsList), the negative prompt, then what Avatawork adds.
+	Shown by the options modal and by the studio's Réglages pane, so the two
+	are one list over the same state.
+
+	Takes:
+	  references  true to list the reference zones (referenceSlots())
+	  cinema      true for the cinema section (cinemaBindings())
+#}
+{# A locked template runs on the model its author pinned. #}
+<template x-if="!isTemplateLocked()">
+	<button type="button" class="flex gap-2 items-center w-full box text-start" @click="modal.open('{{ studio_modal_prefix|default('') }}models')">
+		<x-avatar :mask="adapter.model.icon || adapter.model.provider?.icon || adapter.icon" :icon="!adapter.model.icon && !adapter.model.provider?.icon && !adapter.icon ? 'cpu' : null" class="contain avatar-outline"></x-avatar>
+
+		<div>
+			<div class="font-bold" x-text="adapterDisplayName()"></div>
+			<div class="text-xs text-content-dimmed" x-text="adapter.model.provider?.name || adapter.model.name"></div>
+		</div>
+
+		<i class="text-base ti ti-caret-up-down-filled ms-auto"></i>
+	</button>
+</template>
+
+{# How many times the prompt runs, each run its own creation (studio-batch.js). #}
+<div class="flex flex-col gap-2" x-show="batchOffered">
+	<label>
+		<i class="text-xl ti ti-stack-2"></i>
+		<span>{{ __('Number of times') }}</span>
+	</label>
+
+	<div class="flex flex-wrap gap-1 items-center">
+		<template x-for="times in [1, 2, 4, 8]" :key="times">
+			<button type="button" class="flex gap-2 items-center px-3 py-1 text-base rounded-lg disabled:opacity-50" @click="batchTimes = times" :disabled="!batchTimesAllowed(times)" :class="batchTimes === times ? 'bg-button text-button-content' : 'bg-transparent hover:bg-intermediate border border-line'">
+				<span x-text="times + '×'"></span>
+			</button>
+		</template>
+	</div>
+</div>
+
+{# Keyed by model too: a field kept across a change of model kept its old labels (02/10). #}
+<template x-for="f in paramsList" :key="(adapter?.model?.key || '') + ':' + f.key">
+	{% include "snippets/model-param-field.twig" %}
+</template>
+
+{# Not when the model declares its own « Avoid » field (r18): two fields, one of them never sent. #}
+<template x-if="activeModelConfig().negative_prompt && !(paramsList || []).some((f) => f.key === 'negative_prompt')">
+	<div>
+		<label for="negative_prompt">
+			{{ p__('label', 'Negative prompt') }}
+		</label>
+
+		<input type="text" id="negative_prompt" class="mt-2 input" autocomplete="off" placeholder="{{ __('Type negative prompt here') }}" x-model="negativePrompt"/>
+	</div>
+</template>
+
+{% if references|default(false) %}
+	{# Each reference zone of the model: V5's image block, one
+	   per zone, with the library as a second way in. #}
+	<template x-for="slot in referenceSlots()" :key="slot.key">
+		<div class="flex flex-col gap-2">
+			<label>
+				<i class="text-xl ti" :class="slot.icon"></i>
+				<span x-text="slot.label"></span>
+			</label>
+
+			<div class="flex flex-wrap gap-1" :required="slot.required">
+				<template x-for="(item, index) in slot.items" :key="item.key">
+					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group border-line bg-line-dimmed" :title="item.positionTitle || item.name || slot.label">
+						<template x-if="referenceItemUrl(item) && !referenceItemIsVideo(item)">
+							<img :src="referenceItemUrl(item)" :alt="item.name || slot.label" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105">
+						</template>
+
+						<template x-if="referenceItemUrl(item) && referenceItemIsVideo(item)">
+							<video :src="referenceItemUrl(item)" muted playsinline preload="metadata" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105"></video>
+						</template>
+
+						<template x-if="!referenceItemUrl(item)">
+							<div class="flex flex-col gap-2 justify-center items-center p-3 w-full h-full text-center text-content-dimmed">
+								<i class="text-2xl ti" :class="slot.icon"></i>
+								<span class="text-xs line-clamp-3" x-text="item.name"></span>
+							</div>
+						</template>
+
+						<span class="absolute bottom-2 px-1.5 py-0.5 text-xs font-semibold rounded start-2 bg-main/90 text-content" x-text="item.positionLabel || (slot.orderable ? (slot.referenceTag ? `@${slot.referenceTag}${index + 1}` : `${index + 1}`) : slot.shortLabel)"></span>
+
+						<template x-if="slot.orderable && slot.items.length > 1">
+							<div class="hidden absolute top-2 gap-1 start-2 group-hover:flex">
+								<button type="button" class="flex justify-center items-center rounded-full size-6 bg-button text-button-content disabled:opacity-50" :disabled="index === 0" @click="moveReferenceItem(slot, item, -1)" aria-label="{{ __('Move forward') }}">
+									<i class="ti ti-chevron-left"></i>
+								</button>
+
+								<button type="button" class="flex justify-center items-center rounded-full size-6 bg-button text-button-content disabled:opacity-50" :disabled="index === slot.items.length - 1" @click="moveReferenceItem(slot, item, 1)" aria-label="{{ __('Move back') }}">
+									<i class="ti ti-chevron-right"></i>
+								</button>
+							</div>
+						</template>
+
+						<button type="button" class="hidden absolute top-2 justify-center items-center rounded-full group-hover:flex end-2 size-6 bg-button text-button-content" @click="removeReferenceItem(slot, item)" aria-label="{{ __('Remove') }}">
+							<i class="ti ti-x"></i>
+						</button>
+					</div>
+				</template>
+
+				<template x-if="slot.canAdd">
+					<button type="button" class="flex flex-col gap-2 justify-between items-start p-3 w-28 h-36 rounded-lg border border-dashed text-start border-line hover:bg-intermediate hover:text-intermediate-content" :title="slot.nextTitle || slot.label" @click="pickReferenceFromComputer(slot)">
+						<i class="ti ti-plus"></i>
+						<span class="w-full text-xs font-medium tracking-tight uppercase break-words" x-text="slot.nextLabel || slot.shortLabel"></span>
+					</button>
+				</template>
+
+				<template x-if="slot.canAdd && slot.supportsLibrary">
+					<button type="button" class="flex flex-col gap-2 justify-between items-start p-3 w-28 h-36 rounded-lg border border-dashed text-start border-line hover:bg-intermediate hover:text-intermediate-content" @click="openReferenceLibrary(slot)">
+						<i class="ti ti-books"></i>
+						<span class="w-full text-xs font-medium tracking-tight uppercase break-words">{{ p__('label', 'Library') }}</span>
+					</button>
+				</template>
+			</div>
+		</div>
+	</template>
+{% endif %}
+
+{% if cinema|default(false) %}
+	{# Le panneau Caméra, à la façon de Higgsfield mais en pièces V5 : onglets
+	   Setup / Mouvement / Look, puis une molette par réglage -- le choix au
+	   centre, cerclé, ses voisins estompés au-dessus et au-dessous. Chaque
+	   choix s'écrit dans l'invite à l'envoi (studio-cinema.js). #}
+	<template x-if="cinemaAvailable()">
+	<div class="cinema-panel" x-data="{ cinemaTab: 'setup', cinemaDrag: null, cinemaDragged: false }">
+		<div class="flex gap-3 justify-between items-center">
+			<label class="flex gap-2 items-center cursor-pointer">
+				<i class="text-xl ti ti-movie"></i>
+				<span>{{ p__('label', 'Cinematic') }}</span>
+			</label>
+
+			<div class="flex gap-2 items-center">
+				<template x-if="cinema.on && cinemaTouched()">
+					<button type="button" class="button button-xs button-dimmed" @click="cinemaReset()">
+						{{ p__('button', 'Reset all') }}
+					</button>
+				</template>
+
+				<label class="cursor-pointer" aria-label="{{ p__('label', 'Cinematic') }}">
+					<input type="checkbox" class="hidden peer" x-model="cinema.on">
+					<span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+				</label>
+			</div>
+		</div>
+
+		<template x-if="cinema.on">
+			<div class="cinema-body">
+				<div class="cinema-nav" role="tablist">
+					<template x-for="t in cinemaTabs()" :key="t.key">
+						<button type="button" class="cinema-tab" :class="cinemaTab === t.key && 'is-active'" role="tab" :aria-selected="cinemaTab === t.key ? 'true' : 'false'" @click="cinemaTab = t.key">
+							<i class="ti" :class="t.icon"></i>
+							<span x-text="t.label"></span>
+							<template x-if="cinemaTabTouched(t.key)">
+								<span class="cinema-dot" aria-hidden="true"></span>
+							</template>
+						</button>
+					</template>
+				</div>
+
+				{# Palette et Lumière : une grille de vignettes, façon Higgsfield. #}
+				<template x-if="cinemaTabGrid(cinemaTab)">
+					<div class="cinema-grid-pane" :class="paletteEditor && cinemaTab === 'palette' && 'is-editing'">
+						{# L'éditeur de palette : « Depuis une image » (pipettes posées
+						   sur les couleurs dominantes) ou « Roue chromatique » (poignées
+						   et harmonies), à côté des nuances de la palette. #}
+						<template x-if="paletteEditor && cinemaTab === 'palette'">
+							<div class="cinema-pe">
+								<div class="cinema-pe-head">
+									<button type="button" class="cinema-pe-icon" @click="cinemaPaletteClose()" aria-label="{{ p__('button', 'Back') }}">
+										<i class="ti ti-arrow-left"></i>
+									</button>
+
+									<h5 class="font-semibold" x-text="paletteEditor.id ? '{{ p__('heading', 'Edit palette')|e('js') }}' : '{{ p__('heading', 'New palette')|e('js') }}'"></h5>
+
+									<template x-if="paletteEditor.id">
+										<button type="button" class="cinema-pe-icon ms-auto hover:text-failure" @click="cinemaPaletteDelete()" :disabled="paletteEditor.saving" x-tooltip.raw="{{ p__('button', 'Delete palette') }}">
+											<i class="ti ti-trash"></i>
+										</button>
+									</template>
+								</div>
+
+								<div class="cinema-pe-body">
+									<div class="cinema-pe-source">
+										<div class="cinema-pe-modes" role="tablist">
+											<button type="button" role="tab" :class="paletteEditor.mode === 'image' && 'is-active'" :aria-selected="paletteEditor.mode === 'image' ? 'true' : 'false'" @click="paletteEditor.mode = 'image'">
+												<i class="ti ti-photo-scan"></i>
+												<span>{{ p__('button', 'From an image') }}</span>
+											</button>
+
+											<button type="button" role="tab" :class="paletteEditor.mode === 'wheel' && 'is-active'" :aria-selected="paletteEditor.mode === 'wheel' ? 'true' : 'false'" @click="paletteEditor.mode = 'wheel'">
+												<i class="ti ti-color-picker"></i>
+												<span>{{ p__('button', 'Color wheel') }}</span>
+											</button>
+										</div>
+
+										<template x-if="paletteEditor.mode === 'image' && !paletteEditor.image">
+											<label class="cinema-pe-drop" @dragover.prevent @drop.prevent="cinemaPaletteImage($event.dataTransfer.files[0])">
+												<input type="file" accept="image/*" class="hidden" @change="cinemaPaletteImage($event.target.files[0]); $event.target.value = ''">
+												<i class="text-2xl ti ti-photo-up"></i>
+												<span class="font-medium">{{ __('Choose an image') }}</span>
+												<span class="text-xs text-content-dimmed">{{ __('Its dominant colors make up the palette.') }}</span>
+											</label>
+										</template>
+
+										<template x-if="paletteEditor.mode === 'image' && paletteEditor.image">
+											<div class="cinema-pe-stage">
+												<div class="cinema-pe-surface" data-palette-surface @pointerdown.prevent="cinemaPaletteDrag($event, $el, paletteEditor.active)">
+													<img :src="paletteEditor.image" alt="" draggable="false">
+
+													<template x-for="(point, i) in paletteEditor.points" :key="i">
+														<template x-if="point">
+															<span class="cinema-pe-dot" :class="i === paletteEditor.active && 'is-active'" :style="`left:${point.x * 100}%;top:${point.y * 100}%;background:${paletteEditor.colors[i]}`" @pointerdown.prevent.stop="cinemaPaletteDrag($event, $el.closest('[data-palette-surface]'), i)"></span>
+														</template>
+													</template>
+												</div>
+
+												<div class="cinema-pe-stage-tools">
+													<button type="button" class="cinema-pe-icon" @click="cinemaPaletteExtract()" x-tooltip.raw="{{ p__('button', 'Recalculate from image') }}">
+														<i class="ti ti-refresh"></i>
+													</button>
+
+													<button type="button" class="cinema-pe-icon" @click="cinemaPaletteClearImage()" x-tooltip.raw="{{ p__('button', 'Remove image') }}">
+														<i class="ti ti-trash"></i>
+													</button>
+												</div>
+											</div>
+										</template>
+
+										<template x-if="paletteEditor.mode === 'wheel'">
+											<div class="flex flex-col gap-3">
+												<div class="cinema-pe-wheel" data-palette-surface @pointerdown.prevent="cinemaPaletteDrag($event, $el, paletteEditor.active)">
+													<template x-for="handle in cinemaWheelHandles()" :key="handle.i">
+														<span class="cinema-pe-dot" :class="{ 'is-active': handle.i === paletteEditor.active, 'is-main': handle.i === 0 }" :style="`left:${handle.x * 100}%;top:${handle.y * 100}%;background:${handle.hex}`" @pointerdown.prevent.stop="cinemaPaletteDrag($event, $el.closest('[data-palette-surface]'), handle.i)"></span>
+													</template>
+												</div>
+
+												<label class="flex gap-2 items-center text-xs text-content-dimmed">
+													<i class="text-base ti ti-brightness-half"></i>
+													<span class="shrink-0">{{ p__('label', 'Brightness') }}</span>
+													<input type="range" min="0" max="100" class="w-full accent-current" :value="cinemaPaletteActiveValue()" @input="cinemaPaletteValue($event.target.value)" :disabled="!paletteEditor.colors.length">
+												</label>
+
+												<div class="flex flex-col gap-2">
+													<div class="text-xs text-content-dimmed">
+														{{ p__('label', 'Harmony') }} :
+														<span class="font-semibold text-content" x-text="paletteHarmonies.find(h => h.key === paletteEditor.harmony)?.label"></span>
+													</div>
+
+													<div class="cinema-pe-harmonies">
+														<template x-for="h in paletteHarmonies" :key="h.key">
+															<button type="button" :class="paletteEditor.harmony === h.key && 'is-active'" @click="cinemaPaletteHarmony(h.key)" :aria-pressed="paletteEditor.harmony === h.key ? 'true' : 'false'" :title="h.label">
+																<i class="ti" :class="{ custom: 'ti-dots', analogous: 'ti-chart-arcs', complementary: 'ti-arrows-horizontal', triad: 'ti-triangle', square: 'ti-square', split: 'ti-git-fork' }[h.key]"></i>
+															</button>
+														</template>
+													</div>
+												</div>
+											</div>
+										</template>
+									</div>
+
+									<div class="cinema-pe-palette">
+										<div class="flex justify-between items-center">
+											<span class="font-semibold">{{ p__('label', 'Palette') }}</span>
+
+											<button type="button" class="button button-xs button-dimmed" @click="cinemaPaletteRandom()">
+												<i class="ti ti-arrows-shuffle"></i>
+												{{ p__('button', 'Random') }}
+											</button>
+										</div>
+
+										<div class="cinema-pe-swatches">
+											<template x-for="(hex, i) in paletteEditor.colors" :key="i">
+												<div class="cinema-pe-swatch" :class="i === paletteEditor.active && 'is-active'" :style="`background:${hex};color:${cinemaReadableOn(hex)}`" @click="paletteEditor.active = i">
+													<template x-if="i === 0">
+														<span class="text-[0.6875rem] font-semibold">{{ p__('label', 'Main') }}</span>
+													</template>
+
+													<button type="button" class="cinema-pe-swatch-x" @click.stop="cinemaPaletteRemove(i)" aria-label="{{ __('Remove') }}">
+														<i class="ti ti-x"></i>
+													</button>
+
+													<div class="flex gap-1 items-center mt-auto">
+														<input type="text" class="cinema-pe-hex" :value="hex" maxlength="7" spellcheck="false" @click.stop @change="cinemaPaletteHex(i, $event.target.value); $event.target.value = paletteEditor.colors[i]" aria-label="{{ p__('label', 'Color code') }}">
+
+														<button type="button" class="ms-auto opacity-70 hover:opacity-100" @click.stop="cinemaPaletteCopy(hex)" x-tooltip.raw="{{ p__('button', 'Copy') }}">
+															<i class="ti ti-copy"></i>
+														</button>
+													</div>
+												</div>
+											</template>
+
+											<template x-if="paletteEditor.colors.length < 12">
+												<button type="button" class="cinema-pe-add" @click="cinemaPaletteAdd()" aria-label="{{ p__('button', 'Add a color') }}">
+													<i class="ti ti-plus"></i>
+												</button>
+											</template>
+										</div>
+									</div>
+								</div>
+
+								<div class="cinema-pe-foot">
+									<input type="text" class="input" maxlength="40" placeholder="{{ __('Palette name') }}" x-model="paletteEditor.name" @keydown.enter.prevent="cinemaPaletteSave()">
+
+									<button type="button" class="button shrink-0" @click="cinemaPaletteSave()" :disabled="!paletteEditor.colors.length || paletteEditor.saving">
+										{{ p__('button', 'Save') }}
+									</button>
+								</div>
+
+								<template x-if="paletteEditor.error">
+									<p class="text-xs text-failure" x-text="paletteEditor.error"></p>
+								</template>
+							</div>
+						</template>
+
+						<template x-if="!(paletteEditor && cinemaTab === 'palette')">
+							<div>
+								<template x-for="g in cinemaTabGroups(cinemaTab)" :key="g.key">
+									<div class="cinema-grid" role="radiogroup" :aria-label="g.label">
+										<template x-if="g.key === 'palette'">
+											<button type="button" class="cinema-tile disabled:opacity-50" @click="cinemaPaletteNew()" :disabled="cinemaPalettesFull()">
+												<span class="cinema-tile-art">
+													<span class="cinema-tile-new"><i class="ti ti-plus"></i></span>
+												</span>
+
+												<span class="cinema-tile-label" x-text="cinemaPalettesFull() ? '{{ __('Up to 24 palettes')|e('js') }}' : '{{ p__('button', 'New palette')|e('js') }}'"></span>
+											</button>
+										</template>
+
+										<template x-for="(o, i) in cinemaGridOptions(g)" :key="o.value">
+											<div class="relative group/tile">
+												<button type="button" class="w-full cinema-tile" :class="cinemaIsActive(g, o.value) && 'is-active'" role="radio" :aria-checked="cinemaIsActive(g, o.value) ? 'true' : 'false'" @click="cinemaSelect(g, o.value)">
+													<span class="cinema-tile-art">
+														<template x-if="o.image">
+															<img :src="o.image" alt="" loading="lazy" class="cinema-tile-img">
+														</template>
+
+														{# Avec une image, les couleurs passent en bande sous le plan. #}
+														<template x-if="o.colors?.length">
+															<span class="cinema-swatches" :class="o.image && 'is-strip'">
+																<template x-for="(c, ci) in o.colors" :key="ci">
+																	<span :style="'background:' + c"></span>
+																</template>
+															</span>
+														</template>
+
+														<template x-if="i === 0 && !o.image">
+															<i class="ti ti-sparkles"></i>
+														</template>
+													</span>
+
+													<span class="cinema-tile-label" x-text="i === 0 ? '{{ p__('option', 'Auto')|e('js') }}' : o.label"></span>
+												</button>
+
+												{# Les palettes de l'utilisateur se modifient ou se suppriment. #}
+												<template x-if="o.custom">
+													<button type="button" class="cinema-tile-edit" @click="cinemaPaletteEdit(o.custom)" aria-label="{{ p__('button', 'Edit palette') }}">
+														<i class="ti ti-pencil"></i>
+													</button>
+												</template>
+											</div>
+										</template>
+									</div>
+								</template>
+							</div>
+						</template>
+					</div>
+				</template>
+
+				<div class="cinema-cols" x-show="!cinemaTabGrid(cinemaTab)">
+					<template x-for="g in cinemaTabGrid(cinemaTab) ? [] : cinemaTabGroups(cinemaTab)" :key="g.key">
+						<section class="cinema-col" :aria-label="g.label" @keydown.up.prevent="cinemaStep(g, -1)" @keydown.down.prevent="cinemaStep(g, 1)">
+							<h5 class="cinema-col-title" x-text="g.label"></h5>
+
+							<button type="button" class="cinema-step" @click="cinemaStep(g, -1)" :disabled="cinemaIndex(g) === 0" aria-label="{{ __('Previous') }}">
+								<i class="ti ti-chevron-up"></i>
+							</button>
+
+							{# Le tambour : toute la liste, glissée pour amener le choix au centre.
+							   Molette ou glissement (souris, doigt) le font tourner d'un cran. #}
+							<div class="cinema-drum" @wheel.prevent="cinemaStep(g, Math.sign($event.deltaY))" @pointerdown="cinemaDragStart(g, $event)" @pointermove="cinemaDragMove(g, $event)" @pointerup="cinemaDragEnd(g, $el.clientHeight / 3)" @pointercancel="cinemaDragEnd(g, $el.clientHeight / 3)" @click.capture="cinemaDragged && ($event.stopPropagation(), cinemaDragged = false)">
+								<div class="cinema-track" :class="cinemaDragOffset(g) !== null && 'is-dragging'" :style="'--i:' + cinemaIndex(g) + ';--drag:' + (cinemaDragOffset(g) ?? 0) + 'px'">
+									<template x-for="(o, i) in g.options" :key="o.value">
+										<div class="cinema-slot">
+											<button type="button" class="cinema-card" :class="{ 'is-active': i === cinemaIndex(g), 'is-near': Math.abs(i - cinemaIndex(g)) === 1, 'has-image': o.image }" :aria-pressed="i === cinemaIndex(g) ? 'true' : 'false'" :tabindex="i === cinemaIndex(g) ? 0 : -1" @click="cinemaSelect(g, o.value)">
+												<template x-if="o.image">
+													<img :src="o.image" alt="" class="cinema-card-img">
+												</template>
+
+												<template x-if="o.icon && !o.image">
+													<i class="ti" :class="o.icon"></i>
+												</template>
+
+												<template x-if="!o.icon && i !== 0">
+													<span class="cinema-card-big" x-text="o.label"></span>
+												</template>
+
+												<span class="cinema-card-label" x-show="o.icon || i === 0" x-text="i === 0 ? '{{ p__('option', 'Auto')|e('js') }}' : o.label"></span>
+											</button>
+										</div>
+									</template>
+								</div>
+							</div>
+
+							<button type="button" class="cinema-step" @click="cinemaStep(g, 1)" :disabled="cinemaIndex(g) === g.options.length - 1" aria-label="{{ __('Next') }}">
+								<i class="ti ti-chevron-down"></i>
+							</button>
+						</section>
+					</template>
+				</div>
+			</div>
+		</template>
+	</div>
+</template>
+{% endif %}

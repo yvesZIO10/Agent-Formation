@@ -1,0 +1,92 @@
+{#
+	The voices the model offered the user to listen to and choose from.
+
+	Two states, both driven by the tool part in `group.part`, exactly as the
+	questions card:
+
+	- `call` with no result — the playable list, answered in place inside the
+	  assistant message.
+	- a result — one line naming the voice that was picked, which is also what
+	  an old conversation renders on reload. A dismissed card says so.
+
+	`ref` is the JS expression naming the message, as everywhere else in
+	cards/message.twig.
+#}
+
+{# Pending: the user still has to choose. Only the last message on the visible
+   branch is answerable — an older pending card belongs to a branch the user
+   navigated away from, and answering it would resume the wrong turn. #}
+<template x-if="!group.part.result && isAnswerable({{ ref }})">
+	<div x-data="voicePicker({{ ref }}.id, group.part)"
+		class="box flex flex-col gap-4 w-full max-w-2xl focus:outline-none"
+		@keydown.escape.prevent.stop="dismiss()"
+		tabindex="-1">
+
+		<div class="flex gap-2 items-center">
+			<div class="min-w-0 text-sm font-bold grow">
+				{{ p__('heading', 'Pick a voice') }}
+			</div>
+
+			<button type="button" class="p-1 shrink-0 text-content-dimmed hover:text-content"
+				@click="dismiss()" x-tooltip.raw="{{ __('Close and reply in your own words') }}">
+				<i class="ti ti-x"></i>
+			</button>
+		</div>
+
+		<template x-if="reason">
+			<div class="-mt-3 text-sm text-content-dimmed" x-text="reason"></div>
+		</template>
+
+		<template x-if="isLoading">
+			<div class="text-sm text-content-dimmed">{{ __('Loading voices...') }}</div>
+		</template>
+
+		<template x-if="!isLoading && failed">
+			<div class="text-sm text-content-dimmed">
+				{{ __('Could not load the voices.') }}
+			</div>
+		</template>
+
+		<template x-if="!isLoading && !failed && !voices.length">
+			<div class="text-sm text-content-dimmed" x-text="emptyLabel"></div>
+		</template>
+
+		<template x-if="!isLoading && voices.length">
+			<div class="flex flex-col gap-1 pe-1 overflow-y-auto max-h-[386px] scrollbar scrollbar-hairline">
+				<template x-for="voice in voices" :key="voice.id">
+					<div>
+						{% include "/snippets/voice-row.twig" with { 'voice': 'voice', 'select': 'pick(voice)', 'selectable': '!isSubmitting' } %}
+					</div>
+				</template>
+			</div>
+		</template>
+	</div>
+</template>
+
+{# Chosen. A pending card on a branch the user navigated away from renders
+   nothing at all — there is nothing to show and answering it would resume the
+   wrong turn. #}
+<template x-if="group.part.result">
+	<div>
+		{# A dismissed card gets one line, not an empty summary — the user said
+		   they did not want to choose, and showing them the prompt again is just
+		   clutter. #}
+		<template x-if="isDeclined(group.part)">
+			<div class="text-sm text-content-dimmed">
+				{{ __('Offered some voices — you replied directly instead') }}
+			</div>
+		</template>
+
+		{# Read back the same shape an answered round of questions does: what was
+		   asked, then what the user said. A voice picked is an answer given, and
+		   the two sit in the same message list. #}
+		<template x-if="!isDeclined(group.part)">
+			<div class="box flex flex-col gap-3 w-full max-w-2xl">
+				<div>
+					<div class="text-sm font-medium" x-text="group.part.params?.reason || `{{ __('Pick a voice') }}`"></div>
+					<div class="text-sm text-content-dimmed" x-text="pickedVoiceName(group.part)"></div>
+				</div>
+			</div>
+		</template>
+	</div>
+</template>

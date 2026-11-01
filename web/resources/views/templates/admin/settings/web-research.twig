@@ -1,0 +1,152 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/settings' %}
+
+{% set xdata = 'settings' %}
+{% block title p__('title', 'Web research configuration') %}
+
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="admin/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>{{ p__('heading', 'Web search') }}</h1>
+	</div>
+
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form">
+			<div class="flex flex-col gap-2">
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<h2>{{ p__('heading', 'Provider') }}</h2>
+
+					<input type="hidden" name="web_research[provider]" value="firecrawl">
+
+					<div>
+						<label for="web_research[firecrawl][api_key]">
+							{{ p__('label', 'API Key') }}
+						</label>
+
+						{% include "/snippets/secret-field.twig" with {
+							name: 'web_research[firecrawl][api_key]',
+							current: environment == 'demo' ? 'hidden-in-demo' : option.web_research.firecrawl.api_key ?? '',
+							placeholder: __('Include your web research API key'),
+							id: 'web_research[firecrawl][api_key]',
+						} only %}
+					</div>
+
+					<div class="grid gap-6 md:grid-cols-3">
+						<div>
+							<label for="web_research[defaults][region_profile]">
+								{{ p__('label', 'Default region profile') }}
+							</label>
+							<select class="input mt-2" id="web_research[defaults][region_profile]" name="web_research[defaults][region_profile]">
+								<option value="ci_africa_world" {{ option.web_research.defaults.region_profile|default('ci_africa_world') == 'ci_africa_world' ? 'selected' : '' }}>{{ __('Cote d Ivoire / Africa, then world') }}</option>
+								<option value="world" {{ option.web_research.defaults.region_profile|default('ci_africa_world') == 'world' ? 'selected' : '' }}>{{ __('World only') }}</option>
+								<option value="custom" {{ option.web_research.defaults.region_profile|default('ci_africa_world') == 'custom' ? 'selected' : '' }}>{{ __('Custom per request') }}</option>
+							</select>
+						</div>
+
+						<div>
+							<label for="web_research[defaults][search_limit]">
+								{{ p__('label', 'Search limit') }}
+							</label>
+							<input class="input mt-2" id="web_research[defaults][search_limit]" name="web_research[defaults][search_limit]" type="number" min="1" max="10" value="{{ option.web_research.defaults.search_limit|default(5) }}">
+						</div>
+
+						<div>
+							<label for="web_research[defaults][map_limit]">
+								{{ p__('label', 'Map preview limit') }}
+							</label>
+							<input class="input mt-2" id="web_research[defaults][map_limit]" name="web_research[defaults][map_limit]" type="number" min="1" max="100" value="{{ option.web_research.defaults.map_limit|default(50) }}">
+						</div>
+
+						<div>
+							<label for="web_research[defaults][crawl_limit]">
+								{{ p__('label', 'Crawl page limit') }}
+							</label>
+							<input class="input mt-2" id="web_research[defaults][crawl_limit]" name="web_research[defaults][crawl_limit]" type="number" min="1" max="25" value="{{ option.web_research.defaults.crawl_limit|default(25) }}">
+						</div>
+
+						<div>
+							<label for="web_research[defaults][crawl_max_limit]">
+								{{ p__('label', 'Confirmed crawl max') }}
+							</label>
+							<input class="input mt-2" id="web_research[defaults][crawl_max_limit]" name="web_research[defaults][crawl_max_limit]" type="number" min="25" max="100" value="{{ option.web_research.defaults.crawl_max_limit|default(100) }}">
+						</div>
+
+						<div>
+							<label for="web_research[defaults][extract_url_limit]">
+								{{ p__('label', 'Extract URL limit') }}
+							</label>
+							<input class="input mt-2" id="web_research[defaults][extract_url_limit]" name="web_research[defaults][extract_url_limit]" type="number" min="1" max="5" value="{{ option.web_research.defaults.extract_url_limit|default(5) }}">
+						</div>
+					</div>
+				</section>
+
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<div>
+						<h2>{{ p__('heading', 'Admin controls') }}</h2>
+						<p class="text-sm text-content-dimmed">
+							{{ __('Use the standard admin screens below to manage web research like the other metered search capabilities.') }}
+						</p>
+					</div>
+
+					<div class="grid gap-2 md:grid-cols-2">
+						<a href="admin/settings/models" class="box hover:border-line">
+							<div class="flex items-center gap-3">
+								<i class="text-2xl ti ti-cpu"></i>
+								<div>
+									<h3 class="text-sm">{{ __('Model and activation') }}</h3>
+									<p class="text-xs text-content-dimmed">{{ __('Enable or disable the Web research capability in the model registry.') }}</p>
+								</div>
+							</div>
+						</a>
+
+						<a href="admin/settings/credits" class="box hover:border-line">
+							<div class="flex items-center gap-3">
+								<i class="text-2xl ti ti-coins"></i>
+								<div>
+									<h3 class="text-sm">{{ __('Credit ratio') }}</h3>
+									<p class="text-xs text-content-dimmed">{{ __('Set the web_research credit ratio used for provider credits.') }}</p>
+								</div>
+							</div>
+						</a>
+
+						<a href="admin/settings/features/chat" class="box hover:border-line">
+							<div class="flex items-center gap-3">
+								<i class="text-2xl ti ti-toggle-right"></i>
+								<div>
+									<h3 class="text-sm">{{ __('Global tool activation') }}</h3>
+									<p class="text-xs text-content-dimmed">{{ __('Activate web search, web reading and controlled ingestion tools globally.') }}</p>
+								</div>
+							</div>
+						</a>
+
+						<a href="admin/plans" class="box hover:border-line">
+							<div class="flex items-center gap-3">
+								<i class="text-2xl ti ti-packages"></i>
+								<div>
+									<h3 class="text-sm">{{ __('Plan features') }}</h3>
+									<p class="text-xs text-content-dimmed">{{ __('Grant web tools and the Web research capability per plan.') }}</p>
+								</div>
+							</div>
+						</a>
+					</div>
+				</section>
+			</div>
+
+			<div class="flex justify-end gap-4">
+				<a href="admin/settings" class="button button-outline">
+					{{ p__('button', 'Cancel') }}
+				</a>
+
+				<button class="button button-accent" type="submit" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Save changes') }}
+				</button>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

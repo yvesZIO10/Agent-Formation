@@ -1,0 +1,200 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/settings' %}
+
+{% set llm = llm|default({'key': id, 'models': [], 'headers': []}) %}
+
+{% set xdata %}
+llm({{ (llm ?: {'key': id})|json_encode|raw }})
+{% endset %}
+{% block title (llms is defined ? p__('title', 'Edit LLM Server') ~ ': ' ~ llms.name : p__('title', 'New LLM Server'))|title %}
+
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="admin/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<div class="flex flex-col gap-1">
+			<h1>
+				{{ llms is defined ? p__('heading', 'Edit LLM Server') ~ ': '  : p__('heading', 'New LLM Server') }}
+
+				{% if llms is defined %}
+					<span class="font-normal text-intermediate-content">{{ llms.name	}}</span>
+				{% endif %}
+			</h1>
+
+			{% if llms is defined %}
+				<x-uuid>{{ id }}</x-uuid>
+			{% endif %}
+		</div>
+	</div>
+
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form">
+			<div class="flex flex-col gap-2">
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<div class="flex items-center gap-4 justify-between">
+						<h2>{{ p__('heading', 'API Server') }}</h2>
+
+						{% if llm %}
+							<a href="/admin/settings/models" class="button button-outline button-sm">
+								{{ __('Manage models') }}
+							</a>
+						{% endif %}
+					</div>
+
+					<div>
+						<label for="host">
+							{{ p__('label', 'Name') }}
+						</label>
+
+						<input class="mt-2 input" type="text" id="name" autocomplete="off" placeholder="Groq" x-model="llm.name" required @input="setLlmKey(llm.name)" x-init="setLlmKey(llm.name)">
+
+						<ul class="info mt-2">
+							<li>
+								{{ __('Will be used as the name of the LLM server in the UI') }}
+							</li>
+						</ul>
+					</div>
+
+					<div>
+						<label for="host">
+							{{ p__('label', 'Server address') }}
+						</label>
+
+						<input class="mt-2 input" type="url" id="host" autocomplete="off" placeholder="https://api.groq.com/openai/v1" x-model="llm.server" required>
+
+						<ul class="info mt-2">
+							<li>
+								{{ __('The server address must include the complete base URL including API version if required. Example: https://api.groq.com/openai/v1') }}
+							</li>
+							<li>
+								{{ __('The app will automatically append endpoints like /chat/completions or /models to this base URL') }}
+							</li>
+							<li>
+								{{ __('API version (like /v1 or /v1beta) must be included in the server address if required by the provider') }}
+							</li>
+						</ul>
+					</div>
+
+					<div>
+						<label for="key">
+							{{ p__('label', 'API key / Authorization token') }}
+						</label>
+
+						<div class="relative mt-2" x-data="{isVisible: false}">
+							<input class="input pe-11" type="password" :type="isVisible ? 'text' : 'password'" id="key" autocomplete="new-password" x-model="llm.api_key">
+
+							<button type="button" class="absolute end-3 top-1/2 text-2xl -translate-y-1/2 text-content-dimmed" @click="isVisible = !isVisible">
+								<i class="block ti" :class="{'ti-eye-closed' : isVisible, 'ti-eye':!isVisible}"></i>
+							</button>
+						</div>
+
+						<ul class="info mt-2">
+							<li>
+								{{ __('The API key will be included in the Authorization header as a Bearer token. Example: Authorization: Bearer {{key}}') }}
+							</li>
+						</ul>
+					</div>
+				</section>
+
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<h2>{{ p__('heading', 'Headers') }}</h2>
+
+					<div class="grid grid-cols-2 gap-6">
+						<div>
+							<label>
+								{{ p__('label', 'Key') }}
+							</label>
+
+							<input class="mt-2 input" type="text" autocomplete="off" value="Content-Type" disabled>
+						</div>
+
+						<div>
+							<label>
+								{{ p__('label', 'Value') }}
+							</label>
+
+							<input class="mt-2 input" type="text" autocomplete="off" value="application/json" disabled>
+						</div>
+					</div>
+
+					<template x-if="llm.api_key && llm.api_key.trim()">
+						<div>
+							<div class="grid grid-cols-2 gap-6">
+								<div>
+									<label>
+										{{ p__('label', 'Key') }}
+									</label>
+
+									<input class="mt-2 input" type="text" autocomplete="off" value="Authorization" disabled>
+								</div>
+
+								<div>
+									<label>
+										{{ p__('label', 'Value') }}
+									</label>
+
+									<input class="mt-2 input" type="text" autocomplete="off" :value="maskAuthKey(llm.api_key)" disabled>
+								</div>
+							</div>
+
+							<ul class="info mt-2">
+								<li>
+									{{ __('This Authorization header will be added automatically with Bearer token. If the server requires different type of Authorization header, you can add it manually below.') }}
+								</li>
+							</ul>
+						</div>
+					</template>
+
+					<template x-for="(header, index) in llm.headers">
+						<div class="pt-6 border-t border-dashed border-line">
+							<div class="grid relative grid-cols-2 gap-6">
+								<div>
+									<label :for="`headers[${index}][key]`">
+										{{ p__('label', 'Key') }}
+									</label>
+
+									<input class="mt-2 input" type="text" :id="`headers[${index}][key]`" autocomplete="off" x-model="header.key" required>
+								</div>
+
+								<div>
+									<label :for="`headers[${index}][value]`">
+										{{ p__('label', 'Value') }}
+									</label>
+
+									<input class="mt-2 input" type="text" :id="`headers[${index}][value]`" autocomplete="off" x-model="header.value" required>
+								</div>
+
+								<button type="button" @click="removeHeader(index)" class="absolute bottom-3 start-full ms-3 text-content-dimmed group hover:text-content" x-tooltip.raw="{{ __('Remove header') }}">
+									<i class="text-2xl hidden ti ti-circle-x-filled group-hover:block"></i>
+									<i class="text-2xl block ti ti-circle-x group-hover:hidden"></i>
+								</button>
+							</div>
+						</div>
+					</template>
+
+					<div>
+						<button type="button" class="w-full button button-dimmed" @click="addHeader">
+							<i class="ti ti-circle-plus"></i>
+							{{ p__('button', 'Add header') }}
+						</button>
+					</div>
+				</section>
+			</div>
+
+			<div class="flex gap-4 justify-end">
+				<a href="admin/settings" class="button button-outline">
+					{{ p__('button', 'Cancel') }}
+				</a>
+
+				<button class="button button-accent" type="submit" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Save changes') }}
+				</button>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

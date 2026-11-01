@@ -1,0 +1,156 @@
+/*
+ * The app's dropdown: select-enhancer.js lays V5's .menu over every single
+ * <select> so the list looks the same on every browser, iPhone included. The
+ * real <select> stays underneath, invisible, and keeps the value.
+ */
+.select-enhanced-anchor {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.select-enhanced-anchor > select.select-enhanced-native:not(.input) {
+  min-height: 2.25rem;
+}
+
+.select-enhanced-native {
+  opacity: 0 !important;
+  color: transparent !important;
+  caret-color: transparent !important;
+  pointer-events: none !important;
+}
+
+/*
+ * Le déclencheur remplace visuellement le <select> natif (rendu invisible) : il
+ * reprend donc la primitive .input de V5 (bordure pleine border-line, fond
+ * transparent, rounded-xl ; rounded-lg en taille compacte comme .input-sm).
+ */
+.select-enhanced-trigger {
+  @apply absolute inset-0 z-10 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-transparent px-3 py-0 text-left text-base font-normal text-content outline-hidden transition-colors;
+  height: 100%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.select-enhanced-trigger > * {
+  pointer-events: none;
+}
+
+.select-enhanced-trigger[data-variant='compact'] {
+  @apply rounded-lg px-3 text-sm;
+}
+
+.select-enhanced-trigger[data-open='true'],
+.select-enhanced-trigger:focus-visible {
+  @apply border-content;
+}
+
+.select-enhanced-trigger[data-disabled='true'] {
+  @apply cursor-not-allowed bg-line-dimmed text-content-dimmed opacity-50;
+}
+
+.select-enhanced-trigger[data-invalid='true'] {
+  border-color: var(--color-failure);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-failure) 50%, transparent);
+}
+
+.select-enhanced-trigger-content {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.select-enhanced-trigger-add {
+  @apply inline-flex shrink-0 items-center justify-center rounded-full text-sm;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: color-mix(in oklab, var(--color-content) 22%, transparent);
+  color: var(--color-main);
+}
+
+.select-enhanced-avatar {
+  @apply shrink-0;
+}
+
+.select-enhanced-trigger-text {
+  @apply min-w-0 flex-1;
+}
+
+.select-enhanced-trigger-title {
+  @apply block truncate leading-5 text-content;
+}
+
+.select-enhanced-trigger[data-empty='true'] .select-enhanced-trigger-title {
+  @apply text-content-super-dimmed;
+}
+
+.select-enhanced-trigger[data-variant='compact'] .select-enhanced-trigger-title {
+  @apply text-sm;
+}
+
+.select-enhanced-trigger-subtitle {
+  @apply mt-0.5 block truncate text-xs text-content-dimmed;
+}
+
+.select-enhanced-trigger-chevron {
+  @apply text-base text-content-super-dimmed shrink-0;
+}
+
+.select-enhanced-menu {
+  @apply fixed z-50 overflow-hidden rounded-2xl border border-line-dimmed bg-main text-content shadow-xl shadow-content/10;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+}
+
+.select-enhanced-search-wrap {
+  @apply border-b border-line-dimmed p-1;
+}
+
+.select-enhanced-search {
+  @apply h-10 text-sm;
+}
+
+.select-enhanced-list {
+  @apply overflow-y-auto p-1;
+  min-height: 0;
+}
+
+.select-enhanced-option {
+  @apply flex w-full items-center gap-2 rounded-xl px-4 py-2 text-left text-sm text-content transition-colors;
+  min-width: 0;
+}
+
+.select-enhanced-option:hover,
+.select-enhanced-option:focus-visible {
+  @apply bg-intermediate outline-hidden;
+}
+
+.select-enhanced-option:disabled {
+  @apply cursor-not-allowed text-content-dimmed;
+  opacity: 0.6;
+}
+
+.select-enhanced-option-label {
+  @apply min-w-0 flex-1 whitespace-normal break-words leading-5;
+}
+
+/* A person: name, then their email, dimmed (data-description). */
+.select-enhanced-option-text {
+  @apply flex min-w-0 flex-1 flex-col;
+}
+
+.select-enhanced-option-text .select-enhanced-option-label {
+  @apply truncate font-medium;
+}
+
+.select-enhanced-option-description {
+  @apply truncate text-xs leading-4 text-content-dimmed;
+}
+
+/* Same row as a V5 .menu-item, with its green check on the chosen option. */
+.select-enhanced-option-check {
+  @apply shrink-0 ms-auto text-base text-success;
+}
+
+.select-enhanced-empty {
+  @apply px-3 py-4 text-sm text-content-dimmed;
+}

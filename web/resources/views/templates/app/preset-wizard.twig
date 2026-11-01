@@ -1,0 +1,226 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/app/presets' %}
+{% set new_button = { label: p__('button', 'New document'), link: 'app/presets' } %}
+
+{% set xdata = 'presetWizard' %}
+
+{% block title (preset.title)|title %}
+
+{% block template %}
+	{# Assembled by hand rather than as one json_encode: the builtin options are
+	   translated, so they come from a Twig snippet that prints its own JSON. #}
+	<script type="application/json" x-ref="config">
+		{
+			"preset": {{ preset|json_encode|raw }},
+			"placeholders": {{ placeholders|json_encode|raw }},
+			"source": {{ (selected_source ?? null)|json_encode|raw }},
+			"services": {{ services|json_encode|raw }},
+			"model": {{ (option.features.chat.default_model|default(null))|json_encode|raw }},
+			"optionalLabel": {{ p__('label', 'Optional')|json_encode|raw }},
+			"builtins": {% include "/snippets/wizard/builtins.twig" %}
+		}
+	</script>
+
+	<div class="flex flex-col gap-6 py-6 md:py-12">
+		<div class="flex flex-col gap-2 w-full">
+			{# Who is asking. Stays put across steps so the preset never becomes
+			   an unlabelled interrogation. #}
+			<div class="box flex gap-3 items-center">
+				<x-avatar :style="{backgroundColor: config.preset.color, color: '#fff'}" :title="config.preset.title" :icon="config.preset.image"></x-avatar>
+
+				<div class="min-w-0 grow">
+					<h1 class="text-sm" x-text="config.preset.title"></h1>
+					<p class="text-sm text-content-dimmed line-clamp-2" x-text="config.preset.description"></p>
+				</div>
+			</div>
+
+			{# ---- A question ---- #}
+			<template x-if="!isReviewing && current">
+				<div class="box flex flex-col gap-6" data-density="comfortable" @keydown="onKey($event)">
+					<h2>
+						{% set index %}
+							<span x-text="index + 1"></span>
+						{% endset %}
+
+						{% set total %}
+							<span x-text="total"></span>
+						{% endset %}
+
+						{{ __('Question %s of %s', index, total)|raw }}
+					</h2>
+
+					<fieldset>
+						<label>
+							<span x-text="current.label"></span>
+
+							<template x-if="!current.required">
+								<span class="font-normal text-content-dimmed" x-text="` · ${config.optionalLabel}`"></span>
+							</template>
+						</label>
+
+						{# Enum steps, including the builtin language and tone ones.
+							A short list is worth clicking; a long one (every language
+							there is) wants a select. #}
+						<template x-if="current.type === 'enum' && current.options.length <= 12">
+							<div class="flex flex-col gap-1">
+								<template x-for="(option, i) in current.options" :key="current.name + ':' + i">
+									<label class="flex gap-3 items-start p-3 font-normal rounded-2xl border cursor-pointer transition-colors"
+										:class="values[current.name] === option.value ? 'border-line bg-line-dimmed' : 'border-line-dimmed hover:border-line'">
+										<input type="radio" class="hidden" :checked="values[current.name] === option.value"
+											@change="values[current.name] = option.value">
+
+										<span class="mt-0.5 w-4 text-xs shrink-0 text-content-dimmed tabular-nums" x-text="i + 1"></span>
+										<span class="min-w-0 text-sm grow" x-text="option.label"></span>
+
+										<i class="text-xl ti shrink-0" :class="values[current.name] === option.value
+											? 'ti-circle-check-filled text-content'
+											: 'ti-circle text-content-dimmed'"></i>
+									</label>
+								</template>
+							</div>
+						</template>
+
+						{# Not x-model. It applies its value to the element on init,
+						   and the options below are built by x-for, which has not
+						   run yet — so the assignment lands on an empty select and
+						   the browser then shows the first option instead. State
+						   said English while the field read Albanian, and the user
+						   got the language they never saw selected.
+
+						   Binding the selection per option means each one decides
+						   for itself as it is created, which is after it exists.
+						   @change keeps state in step with real edits. #}
+						<template x-if="current.type === 'enum' && current.options.length > 12">
+							<select class="input" x-ref="field"
+								@change="values[current.name] = $event.target.value">
+								<template x-for="option in current.options" :key="option.value">
+									<option :value="option.value" :selected="option.value === values[current.name]" x-text="option.label"></option>
+								</template>
+							</select>
+						</template>
+
+						<template x-if="current.type === 'text' && current.multiline">
+							<textarea rows="4" class="input" x-ref="field" x-model="values[current.name]"
+								:placeholder="current.placeholder || ''" autocomplete="off"></textarea>
+						</template>
+
+						<template x-if="current.type === 'text' && !current.multiline">
+							<input type="text" class="input" x-ref="field" x-model="values[current.name]"
+								:placeholder="current.placeholder || ''" autocomplete="off">
+						</template>
+
+						<template x-if="current.info">
+							<ul class="info">
+								<li x-text="current.info"></li>
+							</ul>
+						</template>
+					</fieldset>
+				</div>
+			</template>
+
+			{# ---- Review ---- #}
+			<template x-if="isReviewing">
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<div>
+						<h2>{{ p__('heading', 'Review your answers') }}</h2>
+
+						<template x-if="rows.length === 0">
+							<p class="text-sm text-content-dimmed">{{ __('This template needs no details.') }}</p>
+						</template>
+					</div>
+
+					<div class="flex flex-col gap-3">
+						<template x-for="(row, i) in rows" :key="i">
+							<div class="flex gap-3 items-center">
+								<div class="min-w-0 grow">
+									<div class="label" x-text="row.label"></div>
+									<div class="text-sm text-content-dimmed" x-text="row.value"></div>
+								</div>
+
+								<button type="button" class="button button-outline button-sm" @click="goto(row.name)">
+									{{ p__('button', 'Edit') }}
+								</button>
+							</div>
+						</template>
+					</div>
+
+					<hr>
+
+					<div class="flex gap-3 items-center">
+						<div class="min-w-0 grow">
+							<div class="label">{{ p__('label', 'Model') }}</div>
+							<div class="text-sm text-content-dimmed" x-text="adapter?.model?.name"></div>
+						</div>
+
+						<button type="button" class="button button-outline button-sm" @click="modal.open('models')">
+							{{ p__('button', 'Change') }}
+						</button>
+					</div>
+
+					{# The knowledge the reply draws on. Remembered per template,
+					   so the next run starts from the same one. #}
+					<div class="flex gap-3 items-center">
+						<div class="min-w-0 grow">
+							<div class="label">
+								{{ __('Source for this generation') }}
+								<span class="font-normal text-content-dimmed" x-text="` · ${config.optionalLabel}`"></span>
+							</div>
+							<div class="text-sm text-content-dimmed truncate"
+								x-text="source ? (source.title || `{{ __('Untitled resource') }}`) : `{{ __('No source selected yet.') }}`"></div>
+						</div>
+
+						<template x-if="source">
+							<button type="button" class="button button-outline button-sm" @click="setSource(null)">
+								{{ p__('button', 'Remove') }}
+							</button>
+						</template>
+
+						<button type="button" class="button button-outline button-sm" @click="openSources()"
+							x-text="source ? `{{ __('Change source') }}` : `{{ __('Choose a source') }}`">
+						</button>
+					</div>
+				</section>
+			</template>
+		</div>
+
+		<template x-if="!isReviewing && current">
+			<div class="flex gap-4 items-center justify-end">
+				<button type="button" class="button button-outline" @click="prev()" x-show="index > 0">
+					{{ p__('button', 'Back') }}
+				</button>
+
+				<button type="button" class="button" :disabled="!canAdvance" @click="next()"
+					x-text="index === total - 1 ? `{{ p__('button', 'Review') }}` : `{{ p__('button', 'Next') }}`">
+				</button>
+			</div>
+		</template>
+
+		<template x-if="isReviewing">
+			<div class="flex gap-4 items-center justify-end">
+				<button type="button" class="button button-outline" @click="back()">
+					{{ p__('button', 'Back') }}
+				</button>
+
+				{# Both, and Chat first: the Writer's output is a conversation,
+				   so a plan carrying the Writer without Chat cannot run one.
+				   The endpoint enforces the same pair. #}
+				{% if workspace.subscription.plan.config.chat.is_enabled|default(false)
+					and workspace.subscription.plan.config.writer.is_enabled|default(false) %}
+					<button type="button" class="button" :disabled="isProcessing"
+						:processing="isProcessing" @click="submit()">
+						{{ p__('button', 'Generate') }}
+					</button>
+				{% else %}
+					<a href="app/billing" class="button">
+						<i class="ti ti-diamond"></i>
+						{{ __('Upgrade plan') }}
+					</a>
+				{% endif %}
+			</div>
+		</template>
+	</div>
+
+	{% include "/snippets/models-modal.twig" %}
+	{% include "/snippets/add-source-modals.twig" %}
+{% endblock %}
