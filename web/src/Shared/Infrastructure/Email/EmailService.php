@@ -12,7 +12,9 @@ use Symfony\Component\Mime\Email;
 use Shared\Infrastructure\I18n\LocaleTranslator;
 use Twig\Environment;
 use Shared\Infrastructure\Email\Attachment;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\Transport\NullTransport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Throwable;
 use Twig\Loader\FilesystemLoader;
@@ -149,6 +151,13 @@ class EmailService
      */
     private function deliver(Email $email, ?string $template): void
     {
+        // The default transport accepts everything and delivers nothing.
+        if ($this->transport instanceof NullTransport) {
+            $error = new TransportException('No mail transport is configured.');
+            $this->alert($template, 0, $error, count($email->getTo()));
+            throw new EmailDeliveryException($template, 0, $error);
+        }
+
         for ($attempt = 1; $attempt <= self::DELIVERY_ATTEMPTS; $attempt++) {
             try {
                 $this->transport->send($email);
@@ -200,9 +209,10 @@ class EmailService
     {
         $email = new Email();
 
-        if ($this->fromAddress) {
+        $from = $this->fromAddress ?: env('MAIL_FROM_ADDRESS');
+        if ($from) {
             $email->from(new Address(
-                $this->fromAddress,
+                $from,
                 $this->fromName ?: ''
             ));
         }

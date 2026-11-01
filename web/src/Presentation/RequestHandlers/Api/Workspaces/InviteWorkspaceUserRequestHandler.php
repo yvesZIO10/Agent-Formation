@@ -18,6 +18,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\Email\EmailDeliveryException;
 use User\Domain\Entities\UserEntity;
 use Workspace\Application\Commands\InviteMemberCommand;
 use Workspace\Domain\Entities\WorkspaceInvitationEntity;
@@ -68,6 +69,13 @@ class InviteWorkspaceUserRequestHandler extends WorkspaceApi implements
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 previous: $th,
                 errorCode: 'member_cap_reached',
+            );
+        } catch (EmailDeliveryException $th) {
+            throw new HttpException(
+                message: 'The invitation e-mail could not be sent. Nothing was saved: try again.',
+                statusCode: StatusCode::BAD_GATEWAY,
+                previous: $th,
+                errorCode: 'invitation_email_failed',
             );
         }
 

@@ -36,6 +36,13 @@ services:
       # .env is read whole (env_file): the database administrator password
       # belongs to the db container only, never to the application.
       MYSQL_ROOT_PASSWORD: ""
+      # Where the links of e-mails and payments point, unless the back office says otherwise.
+      SITE_DOMAIN: "${SITE_DOMAIN:-127.0.0.1:${APP_PORT:-8000}}"
+      # The e-mail catcher below, unless .env or the back office say otherwise.
+      MAIL_TRANSPORT: "${MAIL_TRANSPORT:-smtp}"
+      SMTP_HOST: "${SMTP_HOST:-mailpit}"
+      SMTP_PORT: "${SMTP_PORT:-1025}"
+      MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-noreply@agent-formation.test}"
     volumes:
       - app_var:/var/www/html/var
       - app_uploads:/var/www/html/public/uploads
@@ -66,6 +73,15 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  # Catches every e-mail of a local stack, for the invitation path among others.
+  # Read them on http://127.0.0.1:8025. Not for production: nothing leaves it.
+  mailpit:
+    image: axllent/mailpit:v1.27.11@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
+    container_name: agent_formation_mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
   test:
     profiles: [test]
