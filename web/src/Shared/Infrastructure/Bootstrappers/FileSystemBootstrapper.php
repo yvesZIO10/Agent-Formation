@@ -20,8 +20,6 @@ use Shared\Infrastructure\FileSystem\FileSystem;
 use Shared\Infrastructure\FileSystem\FileSystemInterface;
 use Shared\Infrastructure\FileSystem\PrivateStorage;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
-use Shared\Infrastructure\FileSystem\PrivateEmbeddingStorage;
-use Shared\Infrastructure\FileSystem\PrivateEmbeddingStorageInterface;
 
 class FileSystemBootstrapper implements BootstrapperInterface
 {
@@ -32,8 +30,6 @@ class FileSystemBootstrapper implements BootstrapperInterface
         private string $rootDir,
         #[Inject('config.dirs.private_uploads')]
         private string $privateUploadsDir,
-        #[Inject('config.dirs.private_embeddings')]
-        private string $privateEmbeddingsDir,
     ) {
     }
 
@@ -48,10 +44,6 @@ class FileSystemBootstrapper implements BootstrapperInterface
             ->set(
                 PrivateStorageInterface::class,
                 $this->getPrivateUploadsFs()
-            )
-            ->set(
-                PrivateEmbeddingStorageInterface::class,
-                $this->getPrivateEmbeddingsFs()
             )
             ->set(CdnAdapterCollectionInterface::class, $collection)
             ->set(CdnInterface::class, Cdn::class);
@@ -83,7 +75,7 @@ class FileSystemBootstrapper implements BootstrapperInterface
             $endpoint = (string) env('PRIVATE_STORAGE_S3_ENDPOINT', '');
             if ($endpoint !== '') {
                 $host = parse_url($endpoint, PHP_URL_HOST);
-                $localTestEndpoint = strtolower((string) env('ENVIRONMENT', 'install')) === 'test'
+                $localTestEndpoint = strtolower((string) env('ENVIRONMENT', 'prod')) === 'test'
                     && in_array($host, ['127.0.0.1', 'localhost', '::1'], true)
                     && str_starts_with($endpoint, 'http://');
                 if (!str_starts_with($endpoint, 'https://') && !$localTestEndpoint) { throw new \RuntimeException('Private object storage requires HTTPS.'); }
@@ -93,13 +85,6 @@ class FileSystemBootstrapper implements BootstrapperInterface
         }
         return new PrivateStorage(
             $this->createPrivateAdapter($this->privateUploadsDir)
-        );
-    }
-
-    private function getPrivateEmbeddingsFs(): PrivateEmbeddingStorageInterface
-    {
-        return new PrivateEmbeddingStorage(
-            $this->createPrivateAdapter($this->privateEmbeddingsDir)
         );
     }
 

@@ -33,9 +33,6 @@ class CountUsersCommandHandler
             $users = $users->filterByEmailVerificationStatus($cmd->isEmailVerified);
         }
 
-        if ($cmd->ref) {
-            $users = $users->filterByRef($cmd->ref);
-        }
 
         if ($cmd->after) {
             $users = $users->createdAfter($cmd->after);

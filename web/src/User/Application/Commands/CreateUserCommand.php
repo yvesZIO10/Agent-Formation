@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace User\Application\Commands;
 
-use Affiliate\Domain\ValueObjects\Code;
 use Shared\Domain\ValueObjects\CityName;
 use Shared\Domain\ValueObjects\CountryCode;
 use Shared\Domain\ValueObjects\Ip;
@@ -36,7 +35,6 @@ class CreateUserCommand
 
     public ?Role $role = null;
     public ?Status $status = null;
-    public ?Code $refCode = null;
     public ?WorkspaceCap $workspaceCap = null;
     public ?IsEmailVerified $isEmailVerified = null;
 
@@ -95,12 +93,6 @@ class CreateUserCommand
     public function setStatus(int $status): self
     {
         $this->status = Status::from($status);
-        return $this;
-    }
-
-    public function setRefCode(?string $refCode): self
-    {
-        $this->refCode = new Code($refCode);
         return $this;
     }
 

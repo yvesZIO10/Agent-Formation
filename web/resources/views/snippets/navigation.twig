@@ -152,7 +152,6 @@
 	{% endfor %}
 
 	{% if recents is defined and view_namespace == 'app' and nav_mode != 'settings' %}
-		{% include "/snippets/recents.twig" %}
 	{% elseif page_history|default('')|trim is not empty and nav_mode != 'settings' %}
 		{{ page_history|raw }}
 	{% endif %}

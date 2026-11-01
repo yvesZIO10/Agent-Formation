@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Workspace\Application\CommandHandlers;
 
-use Access\Application\Services\WorkspaceMemberDepartureService;
 use Exception;
 use Workspace\Application\Commands\DeleteWorkspaceUserCommand;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -16,7 +15,6 @@ class DeleteWorkspaceUserCommandHandler
 {
     public function __construct(
         private WorkspaceRepositoryInterface $repo,
-        private WorkspaceMemberDepartureService $departure,
     ) {
     }
 
@@ -28,7 +26,7 @@ class DeleteWorkspaceUserCommandHandler
     public function handle(DeleteWorkspaceUserCommand $cmd): WorkspaceEntity
     {
         $ws = $this->repo->ofId($cmd->workspaceId);
-        $this->departure->remove($ws, $cmd->userId);
+        $ws->removeUser($cmd->userId);
 
         return $ws;
     }

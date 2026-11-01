@@ -60,9 +60,6 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
             $cmd->setOwnerId($payload->owner_id);
         }
 
-        $this->applyTeamLabels($cmd, $payload, $request);
-        $this->applyOpenAiKeyChange($cmd, $payload);
-        $this->applyAnthropicKeyChange($cmd, $payload);
 
         try {
             /** @var WorkspaceEntity */
@@ -80,27 +77,6 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
 
         /** @var UserEntity $actor */
         $actor = $request->getAttribute(UserEntity::class);
-        foreach (['openai', 'anthropic'] as $provider) {
-            $property = $provider . '_api_key_action';
-            if (!property_exists($payload, $property)) {
-                continue;
-            }
-
-            $this->audit?->recordBestEffort(
-                'workspace.byok_change',
-                'success',
-                'user',
-                (string) $actor->getId()->getValue(),
-                'workspace',
-                (string) $ws->getId()->getValue(),
-                (string) $ws->getId()->getValue(),
-                [
-                    'provider' => $provider,
-                    'action' => (string) $payload->{$property},
-                ],
-            );
-        }
-
         if (property_exists($payload, 'owner_id')) {
             $this->audit?->recordBestEffort(
                 'workspace.owner_change',
@@ -125,12 +101,6 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
             'name' => 'string|max:50',
             'owner_id' => 'sometimes|uuid',
             'address' => 'sometimes|array',
-            'team_label_singular' => 'sometimes|nullable|string|max:40',
-            'team_label_plural' => 'sometimes|nullable|string|max:40',
-            'openai_api_key_action' => 'sometimes|string|in:replace,delete',
-            'openai_api_key' => 'sometimes|string|max:1024',
-            'anthropic_api_key_action' => 'sometimes|string|in:replace,delete',
-            'anthropic_api_key' => 'sometimes|string|max:1024',
         ]);
 
         /** @var UserEntity */
@@ -143,91 +113,4 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
         );
     }
 
-    /** What the workspace calls its teams (« BU »…): the owner alone names them (trou n°7, 23/10). */
-    private function applyTeamLabels(
-        UpdateWorkspaceCommand $command,
-        object $payload,
-        ServerRequestInterface $request,
-    ): void {
-        if (!property_exists($payload, 'team_label_singular') && !property_exists($payload, 'team_label_plural')) {
-            return;
-        }
-
-        $this->ac->denyUnlessGranted(
-            Permission::WORKSPACE_OWNER,
-            $request->getAttribute(UserEntity::class),
-            $request->getAttribute('id')
-        );
-        $command->setTeamLabels($payload->team_label_singular ?? null, $payload->team_label_plural ?? null);
-    }
-
-    private function applyOpenAiKeyChange(
-        UpdateWorkspaceCommand $command,
-        object $payload,
-    ): void {
-        $this->applyKeyChange(
-            $payload,
-            'openai_api_key_action',
-            'openai_api_key',
-            $command->replaceOpenaiApiKey(...),
-            $command->deleteOpenaiApiKey(...),
-        );
-    }
-
-    private function applyAnthropicKeyChange(
-        UpdateWorkspaceCommand $command,
-        object $payload,
-    ): void {
-        $this->applyKeyChange(
-            $payload,
-            'anthropic_api_key_action',
-            'anthropic_api_key',
-            $command->replaceAnthropicApiKey(...),
-            $command->deleteAnthropicApiKey(...),
-        );
-    }
-
-    private function applyKeyChange(
-        object $payload,
-        string $actionProperty,
-        string $keyProperty,
-        callable $replace,
-        callable $delete,
-    ): void {
-        $hasAction = property_exists($payload, $actionProperty);
-        $hasKey = property_exists($payload, $keyProperty);
-
-        if (!$hasAction && !$hasKey) {
-            return;
-        }
-
-        if (!$hasAction || !is_string($payload->{$actionProperty})) {
-            throw new HttpException(
-                'An explicit replace or delete action is required.',
-            );
-        }
-
-        if ($payload->{$actionProperty} === 'delete') {
-            if (
-                $hasKey
-                && (!is_string($payload->{$keyProperty})
-                    || trim($payload->{$keyProperty}) !== '')
-            ) {
-                throw new HttpException('Delete actions cannot include a key.');
-            }
-            $delete();
-            return;
-        }
-
-        if (
-            $payload->{$actionProperty} !== 'replace'
-            || !$hasKey
-            || !is_string($payload->{$keyProperty})
-            || trim($payload->{$keyProperty}) === ''
-        ) {
-            throw new HttpException('A replacement key is required.');
-        }
-
-        $replace($payload->{$keyProperty});
-    }
 }

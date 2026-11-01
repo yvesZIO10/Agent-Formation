@@ -7,7 +7,6 @@
 
 @import './base.css' layer(base);
 
-@import './quick-access.css' layer(components);
 @import './components.css' layer(components);
 @import './avatar.css' layer(components);
 @import './button.css' layer(components);
@@ -17,17 +16,13 @@
 @import './menu.css' layer(components);
 @import './select-enhanced.css' layer(components);
 @import './modal.css' layer(components);
-@import './message.css' layer(components);
 /* Code and drop-zone styles load with their elements (base/*-element.js). */
-@import './connector-view.css' layer(components);
 @import 'tippy.js/dist/tippy' layer(components);
 @import 'tippy.js/dist/backdrop.css' layer(components);
 @import 'tippy.js/animations/shift-away.css' layer(components);
 
 @import './utilities.css' layer(utilities);
 
-/* Unlayered on purpose — see the note at the top of canvas.css. */
-@import './canvas.css';
 @utility container {
   @apply mx-auto px-4 md:px-6 max-w-4xl;
 }

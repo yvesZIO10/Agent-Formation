@@ -8,15 +8,12 @@ use Billing\Application\Commands\CancelSubscriptionCommand;
 use Billing\Application\Commands\FulfillOrderCommand;
 use Billing\Application\Commands\PayOrderCommand;
 use Billing\Domain\Entities\OrderEntity;
-use Billing\Domain\Services\WorkspaceCreditLedger;
 use Billing\Domain\ValueObjects\OrderStatus;
 use Billing\Domain\ValueObjects\PaymentGateway;
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
-use Billing\Infrastructure\Payments\OfflinePaymentGatewayInterface;
 use Billing\Infrastructure\Payments\PaymentGatewayFactoryInterface;
 use Billing\Infrastructure\Payments\PurchaseToken;
 use Doctrine\ORM\EntityManagerInterface;
-use Easy\Container\Attributes\Inject;
 use Psr\Http\Message\UriInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
@@ -24,26 +21,19 @@ use Shared\Infrastructure\Audit\SecurityAuditTrail;
 /**
  * Coordinates payment proof and fulfillment under a database write lock.
  *
- * Provider callbacks and administrative offline approval deliberately share
- * this service so that there is a single paid-only, exactly-once transition.
+ * Provider callbacks share this service so that there is a single paid-only,
+ * exactly-once transition.
  */
 final class OrderPaymentService
 {
-    private WorkspaceCreditLedger $ledger;
-
     private OrderPaymentTransaction $transaction;
 
     public function __construct(
         private Dispatcher $dispatcher,
         private PaymentGatewayFactoryInterface $factory,
         EntityManagerInterface $em,
-        #[Inject('config.security.offline_payments_enabled')]
-        private bool $offlinePaymentsEnabled = false,
         ?SecurityAuditTrail $audit = null,
     ) {
-        // Credits granted by the fulfilment change the workspace balance:
-        // they go through the credit ledger, under the row lock (C2-31).
-        $this->ledger = new WorkspaceCreditLedger($em);
         $this->transaction = new OrderPaymentTransaction(
             $dispatcher,
             $em,
@@ -201,12 +191,6 @@ final class OrderPaymentService
             $requestedGateway,
             $order->getPlan()
         );
-        if ($gateway instanceof OfflinePaymentGatewayInterface) {
-            throw new PaymentException(
-                'Offline payments cannot be completed by a public callback'
-            );
-        }
-
         $externalId = trim($gateway->completePurchase($order, $params));
         if ($externalId === '' || strlen($externalId) > 255) {
             throw new PaymentException('Provider returned invalid payment proof');
@@ -275,83 +259,6 @@ final class OrderPaymentService
         );
     }
 
-    /**
-     * Approve a pending offline order from the authenticated admin surface.
-     */
-    public function approveOfflinePayment(
-        string $orderId,
-        string $paymentReference,
-        ?string $actorId = null,
-    ): OrderEntity {
-        if (!$this->offlinePaymentsEnabled) {
-            throw new PaymentException('Offline payments are disabled');
-        }
-
-        $paymentReference = trim($paymentReference);
-        if (
-            strlen($paymentReference) < 3
-            || strlen($paymentReference) > 255
-        ) {
-            throw new PaymentException('A valid payment reference is required');
-        }
-
-        return $this->transaction->withLockedOrder(
-            $orderId,
-            function (OrderEntity $order) use ($paymentReference): void {
-                $this->approveOfflineOrder($order, $paymentReference);
-            },
-            'billing.offline_approval',
-            'admin',
-            $actorId,
-            ['channel' => 'admin'],
-        );
-    }
-
-    private function approveOfflineOrder(
-        OrderEntity $order,
-        string $paymentReference,
-    ): void {
-        $boundGateway = $order->getPaymentGateway()->value;
-        if ($boundGateway === null || $boundGateway === '') {
-            throw new PaymentException('Order has no bound payment gateway');
-        }
-
-        $gateway = $this->factory->createAvailableForPlan(
-            $boundGateway,
-            $order->getPlan()
-        );
-        if (!$gateway instanceof OfflinePaymentGatewayInterface) {
-            throw new PaymentException(
-                'Only offline orders can be approved administratively'
-            );
-        }
-
-        if ($order->isPaid()) {
-            if ($order->getExternalId()->value !== $paymentReference) {
-                throw new PaymentException(
-                    'Payment reference does not match the approved order'
-                );
-            }
-
-            if (!$order->isFulfilled()) {
-                $this->fulfillAndReplaceSubscription($order);
-            }
-
-            return;
-        }
-
-        if ($order->getStatus() !== OrderStatus::PENDING) {
-            throw new PaymentException('Order is not awaiting payment');
-        }
-
-        $this->dispatcher->dispatch(new PayOrderCommand(
-            $order,
-            $boundGateway,
-            $paymentReference
-        ));
-        $this->fulfillAndReplaceSubscription($order);
-    }
-
     private function assertGatewayBinding(
         OrderEntity $order,
         string $callbackGateway,
@@ -374,17 +281,12 @@ final class OrderPaymentService
         $workspace = $order->getWorkspace();
         $previousSubscription = $workspace->getSubscription();
 
-        if (
-            $previousSubscription
-            && $order->getPlan()->getBillingCycle()->isRenewable()
-        ) {
+        if ($previousSubscription) {
             $this->dispatcher->dispatch(
                 new CancelSubscriptionCommand($previousSubscription)
             );
         }
 
-        $this->ledger->apply($workspace, function () use ($order): void {
-            $this->dispatcher->dispatch(new FulfillOrderCommand($order));
-        });
+        $this->dispatcher->dispatch(new FulfillOrderCommand($order));
     }
 }

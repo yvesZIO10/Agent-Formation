@@ -22,7 +22,7 @@ final class CanonicalPublicUrl
         bool $isSecure = true,
     ) {
         if (
-            strtolower((string) env('ENVIRONMENT', 'install')) === 'prod'
+            strtolower((string) env('ENVIRONMENT', 'prod')) === 'prod'
             && !$isSecure
         ) {
             throw new InvalidArgumentException(

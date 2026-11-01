@@ -42,7 +42,7 @@ class UserRequestHandler extends AbstractAdminViewRequestHandler implements
 
             $data['current_user'] = new UserResource(
                 $user,
-                ['workspace', 'affiliate', 'ref']
+                ['workspace']
             );
         }
 

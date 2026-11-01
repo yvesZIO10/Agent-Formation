@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace User\Application\CommandHandlers;
 
-use Affiliate\Domain\Exceptions\AffiliateNotFoundException;
-use Affiliate\Domain\Repositories\AffiliateRepositoryInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shared\Infrastructure\I18n\LocaleSettings;
 use User\Application\Commands\CreateUserCommand;
@@ -20,7 +18,6 @@ class CreateUserCommandHandler
 {
     public function __construct(
         private UserRepositoryInterface $repo,
-        private AffiliateRepositoryInterface $affiliateRepo,
         private EventDispatcherInterface $dispatcher,
         private EmailChecker $service,
         private ?LocaleSettings $locales = null,
@@ -79,16 +76,6 @@ class CreateUserCommandHandler
 
         if ($cmd->workspaceCap) {
             $user->setWorkspaceCap($cmd->workspaceCap);
-        }
-
-        // Find the affiliate
-        if ($cmd->refCode) {
-            try {
-                $affiliate = $this->affiliateRepo->ofCode($cmd->refCode);
-                $user->setReferredBy($affiliate->getUser());
-            } catch (AffiliateNotFoundException $th) {
-                //throw $th;
-            }
         }
 
         if (

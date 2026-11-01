@@ -30,8 +30,6 @@ class ConsoleBootstrapper implements BootstrapperInterface
      * can be built.
      */
     private const WITHOUT_DATABASE = [
-        'app:locale:extract',
-        'app:locale:translate',
         'app:locale:build',
     ];
 

@@ -95,30 +95,7 @@
 	</div>
 
 	{% include "/snippets/workspace/switcher.twig" %}
-	{% include "/snippets/shortcuts-modal.twig" %}
 
-	{% if view_namespace == 'app' %}
-		{% include "snippets/usage-credits.twig" %}
-		{% include "snippets/access/share-panel.twig" only %}
-
-		{#
-			The floating brainstorm panel, mounted once per page that opts in by
-			setting `brainstorm_module`. Opt-in rather than truly global because
-			the panel carries the chat modal set: on a page that already renders
-			it — the Chat page, the editor — the same modal names would be
-			declared twice.
-		#}
-		{% if brainstorm_module is defined and brainstorm_module
-			and option.features.chat.is_enabled|default(false)
-			and workspace.subscription.plan.config.chat.is_enabled|default(false) %}
-			{% include "snippets/chat/floating-widget.twig" %}
-		{% endif %}
-
-		{% include "snippets/private-off-modal.twig" %}
-		{% if private_mode_excluded|default(false) %}
-			{% include "snippets/private-excluded-note.twig" %}
-		{% endif %}
-	{% endif %}
 
 {% endblock %}
 

@@ -7,17 +7,13 @@ namespace Presentation\RequestHandlers\Api;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Path;
 use Presentation\Middlewares\AuthorizationMiddleware;
-use Presentation\Middlewares\ByokMiddleware;
 use Presentation\Middlewares\EmailVerificationMiddleware;
 use Presentation\Middlewares\RequestBodyParserMiddleware;
-use Presentation\Middlewares\PrivateModeMiddleware;
 use Presentation\RequestHandlers\AbstractRequestHandler;
 use Psr\Http\Message\ServerRequestInterface;
 
 #[Middleware(AuthorizationMiddleware::class)]
 #[Middleware(EmailVerificationMiddleware::class)]
-#[Middleware(ByokMiddleware::class)]
-#[Middleware(PrivateModeMiddleware::class)]
 #[Path('/api')]
 abstract class Api extends AbstractRequestHandler
 {

@@ -37,21 +37,14 @@ function tablerFilled() {
     };
 }
 
-let input = {
+const input = {
     base: './resources/assets/js/base/index.js',
     app: './resources/assets/js/app/index.js',
     auth: './resources/assets/js/auth/index.js',
     admin: './resources/assets/js/admin/index.js',
-    visualStudioShared: './resources/assets/js/visual-studio-shared.jsx',
-    clientPresentationPublic: './resources/assets/js/client-presentation-public.js',
     style: './resources/assets/css/index.css',
     icons: './resources/assets/css/icons.css',
-    visualStudioSharedStyle: './resources/assets/css/visual-studio-shared.css',
 };
-
-if (fs.existsSync('./resources/assets/js/install/index.js')) {
-    input.install = './resources/assets/js/install/index.js';
-}
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), '');
@@ -71,42 +64,6 @@ export default defineConfig(({ mode }) => {
                 input: input,
             },
         },
-        optimizeDeps: {
-            include: [
-                'alpinejs',
-                'react',
-                'react-dom/client',
-                '@xyflow/react',
-                '@alpinejs/mask',
-                '@alpinejs/sort',
-                '@ryangjchandler/alpine-tooltip',
-                'apexcharts',
-                'card-validator',
-                'eventsource-parser',
-                'fast-blurhash',
-                'filesize',
-                'highlight.js',
-                'jwt-decode',
-                'remarkable',
-                'restricted-input',
-                'wavesurfer.js',
-                'katex',
-                'libphonenumber-js',
-                'morphdom',
-                '@tiptap/core',
-                '@tiptap/pm/model',
-                '@tiptap/pm/state',
-                '@tiptap/pm/view',
-                '@tiptap/starter-kit',
-                '@tiptap/extension-list',
-                '@tiptap/extension-table',
-                '@tiptap/extension-highlight',
-                '@tiptap/extensions',
-                'lexical',
-                '@lexical/plain-text',
-                '@lexical/history',
-            ], // Explicitly include required dependencies
-        },
         server: {
             host: devServerHost,
             cors: true,
@@ -117,8 +74,6 @@ export default defineConfig(({ mode }) => {
                 clientPort: devServerPort,
                 overlay: true,
             },
-            // Scripts Windows verrouillés (install-local-cron.ps1) faisaient
-            // tomber le serveur au démarrage ; le front n'en dépend pas.
             watch: { ignored: ['**/scripts/**', '**/var/**', '**/vendor/**', '**/.pnpm-store/**'] },
         },
         css: {

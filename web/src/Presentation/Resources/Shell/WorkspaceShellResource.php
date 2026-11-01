@@ -22,14 +22,8 @@ final readonly class WorkspaceShellResource implements JsonSerializable
         return [
             'id' => $workspace['id'],
             'name' => $workspace['name'],
-            'team_labels' => $workspace['team_labels'],
             'owner' => new UserResource($this->workspace->getOwner()),
-            'credit_count' => $workspace['credit_count'],
-            'total_credit_count' => $workspace['total_credit_count'],
-            'credit_balance' => $workspace['credit_balance'] ?? null,
-            'credit_left_percent' => $workspace['credit_left_percent'] ?? null,
             'subscription' => $workspace['subscription'],
-            'usage_session' => $workspace['usage_session'],
         ];
     }
 }

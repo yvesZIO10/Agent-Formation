@@ -11,7 +11,6 @@ use Billing\Domain\Exceptions\NotDueException;
 use Billing\Domain\Exceptions\SubscriptionNotFoundException;
 use Billing\Domain\Exceptions\UnpaidSubscriptionException;
 use Billing\Domain\Repositories\SubscriptionRepositoryInterface;
-use Billing\Domain\Services\WorkspaceCreditLedger;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 class RenewSubscriptionCommandHandler
@@ -19,7 +18,6 @@ class RenewSubscriptionCommandHandler
     public function __construct(
         private SubscriptionRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher,
-        private ?WorkspaceCreditLedger $ledger = null,
     ) {}
 
     /**
@@ -32,8 +30,7 @@ class RenewSubscriptionCommandHandler
             : $this->repo->ofId($cmd->subscription);
 
         try {
-            $renew = static fn () => $sub->renew();
-            $this->ledger === null ? $renew() : $this->ledger->apply($sub->getWorkspace(), $renew);
+            $sub->renew();
 
             // Dispatch the subscription usage reset event
             $event = new SubscriptionUsageResetEvent($sub);
@@ -41,7 +38,7 @@ class RenewSubscriptionCommandHandler
         } catch (NotDueException $th) {
             // Subscription is not due for renewal
         } catch (UnpaidSubscriptionException $th) {
-            // The provider reported a failed charge (C2-30): no credits
+            // The provider reported a failed charge (C2-30): no renewal
             // until it reports a payment, the next run retries.
         }
 

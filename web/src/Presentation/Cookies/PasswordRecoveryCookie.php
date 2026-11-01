@@ -24,7 +24,7 @@ final class PasswordRecoveryCookie extends Cookie
         DateTimeImmutable $expiresAt,
         string $transportSecurity = '',
     ) {
-        $secure = strtolower(trim((string) env('ENVIRONMENT', 'install')))
+        $secure = strtolower(trim((string) env('ENVIRONMENT', 'prod')))
             === 'prod'
             || $transportSecurity === self::SECURE_TRANSPORT;
 

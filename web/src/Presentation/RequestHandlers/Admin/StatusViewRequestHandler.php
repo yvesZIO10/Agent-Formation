@@ -12,7 +12,6 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Cache\CacheItemPoolInterface;
-use Watch\Application\Services\WatchDiagnosticsService;
 
 #[Route(path: '/status', method: RequestMethod::GET)]
 class StatusViewRequestHandler extends AbstractAdminViewRequestHandler implements
@@ -26,7 +25,6 @@ class StatusViewRequestHandler extends AbstractAdminViewRequestHandler implement
         private CacheItemPoolInterface $cachePool,
         #[Inject('config.dirs.webroot')]
         private string $webroot,
-        private WatchDiagnosticsService $watchDiagnostics,
     ) {
     }
 
@@ -61,7 +59,6 @@ class StatusViewRequestHandler extends AbstractAdminViewRequestHandler implement
             'disk_total_space' => $diskTotalSpace === false
                 ? null
                 : $this->getHumanReadableSize((int) $diskTotalSpace),
-            'watch' => $this->watchDiagnostics->summary(),
         ];
 
         return new ViewResponse(

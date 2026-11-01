@@ -10,7 +10,6 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\HttpException;
-use Presentation\Middlewares\DemoEnvironmentMiddleware;
 use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
 use Psr\Http\Message\ResponseInterface;
@@ -25,7 +24,6 @@ use User\Domain\Exceptions\AccountDeletionBlockedException;
 use User\Domain\Exceptions\InvalidPasswordException;
 use User\Domain\ValueObjects\Role;
 
-#[Middleware(DemoEnvironmentMiddleware::class)]
 #[Route(path: '/', method: RequestMethod::DELETE)]
 class DeleteAccountRequestHandler extends AccountApi implements
     RequestHandlerInterface

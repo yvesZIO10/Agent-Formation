@@ -8,17 +8,13 @@ use Application;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DBALException;
-use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Types\Type;
-use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\ORMSetup;
-use Doctrine\ORM\Proxy\ProxyFactory;
 use Easy\Container\Attributes\Inject;
 use ErrorException;
 use Exception;
-use PDO;
 use Psr\Cache\CacheItemPoolInterface;
 use Ramsey\Uuid\Doctrine\UuidBinaryType;
 use RuntimeException;
@@ -70,10 +66,6 @@ class DoctrineBootstrapper implements BootstrapperInterface
             $platform = $em->getConnection()->getDatabasePlatform();
             $platform->registerDoctrineTypeMapping('uuid_binary', 'binary');
 
-            if ($platform instanceof SQLitePlatform) {
-                $platform->registerDoctrineTypeMapping('json', Types::JSON);
-            }
-
             $this->app
                 ->set(EntityManagerInterface::class, $em)
                 ->set(Connection::class, $em->getConnection());
@@ -107,19 +99,8 @@ class DoctrineBootstrapper implements BootstrapperInterface
             ]);
         }
 
-        if ($isDevMode && DIRECTORY_SEPARATOR === '\\') {
-            // On Windows, regenerating file-based Doctrine proxies during
-            // development can fail with "Access denied" when PHP still holds
-            // an existing proxy file. Using eval() avoids proxy file rewrites
-            // while preserving a smooth local dev workflow.
-            $config->setAutoGenerateProxyClasses(
-                ProxyFactory::AUTOGENERATE_EVAL
-            );
-        } elseif (!$isDevMode) {
-            $config->setAutoGenerateProxyClasses(
-                ProxyFactory::AUTOGENERATE_FILE_NOT_EXISTS
-            );
-        }
+        // Native lazy objects (PHP 8.4+): no proxy class on disk to generate.
+        $config->enableNativeLazyObjects(true);
 
         $connection = DriverManager::getConnection($params, $config);
 
@@ -137,18 +118,11 @@ class DoctrineBootstrapper implements BootstrapperInterface
             return null;
         }
 
-        switch ($driver) {
-            case 'mysql':
-                $connection = $this->getMysqlConnection();
-                break;
-            case 'sqlite':
-                $connection = $this->getSqliteConnection();
-                break;
-            default:
-                throw new Exception('Value of the DB_DRIVER env var is not valid.');
+        if ($driver !== 'mysql') {
+            throw new Exception('Value of the DB_DRIVER env var is not valid.');
         }
 
-        return $connection;
+        return $this->getMysqlConnection();
     }
 
     /**
@@ -165,7 +139,7 @@ class DoctrineBootstrapper implements BootstrapperInterface
             'dbname' => env('DB_NAME'),
             'charset' => env('DB_CHARSET'),
             'driverOptions' => [
-                PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES " . env('DB_CHARSET', 'utf8mb4')
+                \Pdo\Mysql::ATTR_INIT_COMMAND => "SET NAMES " . env('DB_CHARSET', 'utf8mb4')
             ]
         ];
 
@@ -178,20 +152,5 @@ class DoctrineBootstrapper implements BootstrapperInterface
         $connection['port'] = env('DB_PORT');
 
         return $connection;
-    }
-
-    /**
-     * Get connection config to create SQLite connection
-     *
-     * @return array
-     */
-    private function getSqliteConnection(): array
-    {
-        return [
-            'driver' => 'pdo_sqlite',
-            'user' => env('DB_USER'),
-            'password' => env('DB_PASSWORD'),
-            'path' => env('SQLITE_PATH')
-        ];
     }
 }

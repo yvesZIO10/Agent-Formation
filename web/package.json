@@ -1,7 +1,7 @@
 {
-  "name": "avatawork",
-  "version": "5.1.0",
-  "description": "Avatawork - AI Generator",
+  "name": "agent-formation-web",
+  "version": "0.1.0",
+  "description": "Agent-Formation : socle web",
   "main": "index.js",
   "directories": {
     "doc": "docs",
@@ -10,23 +10,6 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/prune-stale-assets.mjs",
-    "assets:locales": "php scripts/build-locales.php",
-    "test:unit": "vitest run --config vitest.config.mjs",
-    "test:e2e": "playwright test tests/e2e",
-    "test:e2e:release-authenticated": "node scripts/run-release-authenticated-e2e.mjs",
-    "test:e2e:performance": "playwright test tests/e2e/performance.spec.ts",
-    "test:e2e:chat:required": "node scripts/run-required-chat-e2e.cjs",
-    "test:smoke:promptkit": "node tests/e2e/promptkit-chat-smoke.mjs",
-    "test:quote-selection": "node tests/e2e/quote-selection.mjs",
-    "qa:falai": "node scripts/qa-falai-product.js && node scripts/audit-falai-models.js",
-    "qa:falai:audit": "node scripts/audit-falai-models.js --report",
-    "qa:visual-studio:models": "node scripts/audit-visual-studio-model-routing.js",
-    "qa:performance": "node scripts/qa-performance.mjs",
-    "qa:static-debt": "node scripts/static-debt-gate.mjs --check",
-    "qa:supply-chain": "node scripts/verify-supply-chain.mjs",
-    "qa:coverage": "node scripts/coverage-gate.mjs --check",
-    "sbom:generate": "node scripts/generate-sbom.mjs --output var/reports/avatawork.cdx.json",
-    "sbom:validate": "node scripts/generate-sbom.mjs --validate var/reports/avatawork.cdx.json",
     "serve": "vite preview"
   },
   "repository": {

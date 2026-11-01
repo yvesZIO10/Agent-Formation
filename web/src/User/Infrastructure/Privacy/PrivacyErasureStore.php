@@ -133,16 +133,6 @@ final class PrivacyErasureStore
                         $file['object_key']
                     );
                 }
-                foreach ($assets->embeddings as $embeddingId) {
-                    $this->insertAsset(
-                        $connection,
-                        $requestId->getBytes(),
-                        'embedding',
-                        $embeddingId,
-                        null,
-                        null
-                    );
-                }
             });
         } catch (UniqueConstraintViolationException) {
             $existing = $this->rowByDigest($subjectDigest);

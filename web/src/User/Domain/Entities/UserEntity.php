@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace User\Domain\Entities;
 
-use Affiliate\Domain\Entities\AffiliateEntity;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -173,13 +172,6 @@ class UserEntity
     #[ORM\JoinColumn(name: 'current_workspace_id', nullable: true, onDelete: 'SET NULL')]
     private ?WorkspaceEntity $currentWorkspace = null;
 
-    #[ORM\OneToOne(targetEntity: AffiliateEntity::class, cascade: ['persist', 'remove'], mappedBy: 'user')]
-    private ?AffiliateEntity $affiliate = null;
-
-    #[ORM\ManyToOne(targetEntity: UserEntity::class)]
-    #[ORM\JoinColumn(name: 'referred_by', nullable: true, onDelete: 'SET NULL')]
-    private ?UserEntity $referredBy = null;
-
     /** @var array<string,mixed>|null */
     #[ORM\Column(type: Types::JSON, name: "preferences", nullable: true)]
     private ?array $preferences = null;
@@ -228,20 +220,6 @@ class UserEntity
         if ($this->accountOrigin === AccountOrigin::LOCAL) {
             $this->createDefaultWorkspace();
         }
-        $this->createAffiliate();
-    }
-
-    public static function microsoftManaged(
-        FirstName $firstName,
-        LastName $lastName,
-        ?Email $contactEmail = null,
-    ): self {
-        return new self(
-            $contactEmail,
-            $firstName,
-            $lastName,
-            AccountOrigin::MICROSOFT_MANAGED,
-        );
     }
 
     public function getId(): Id
@@ -296,11 +274,6 @@ class UserEntity
     public function getAccountOrigin(): AccountOrigin
     {
         return $this->accountOrigin;
-    }
-
-    public function isMicrosoftManaged(): bool
-    {
-        return $this->accountOrigin === AccountOrigin::MICROSOFT_MANAGED;
     }
 
     public function getFirstName(): FirstName
@@ -789,35 +762,11 @@ class UserEntity
                 ? $workspace
                 : null;
         }
-
-        if (!$this->affiliate) {
-            $this->createAffiliate();
-        }
     }
 
     private function createDefaultWorkspace(): void
     {
         $this->createWorkspace(new Name('Personal'), WorkspaceKind::PERSONAL);
-    }
-
-    private function createAffiliate(): void
-    {
-        $this->affiliate = new AffiliateEntity($this);
-    }
-
-    public function getAffiliate(): AffiliateEntity
-    {
-        return $this->affiliate;
-    }
-
-    public function getReferredBy(): ?UserEntity
-    {
-        return $this->referredBy;
-    }
-
-    public function setReferredBy(UserEntity $referredBy): void
-    {
-        $this->referredBy = $referredBy;
     }
 
     public function getCurrentWorkspace(): ?WorkspaceEntity

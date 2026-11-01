@@ -41,7 +41,7 @@ final class OAuthRedirectUriPolicy
         }
 
         if (
-            strtolower(trim((string) env('ENVIRONMENT', 'install'))) === 'prod'
+            strtolower(trim((string) env('ENVIRONMENT', 'prod'))) === 'prod'
             && !$this->isSecure
         ) {
             throw new InvalidArgumentException(

@@ -41,14 +41,6 @@ class CustomExtension extends AbstractExtension implements ExtensionInterface
         // and the menu must not hide them when only the watch is closed (r06).
         // Resolved when a page asks, not with the extension: the console builds
         // the extension too, and can't build the Agents' profile (13/10).
-        $funcs[] = new TwigFunction('agents_enabled', function (mixed $workspaceId): bool {
-            if (!is_scalar($workspaceId) || (string) $workspaceId === '') { return false; }
-            try {
-                return \Application::make(\AgentWork\Infrastructure\RuntimeProfile::class)->enabled((string) $workspaceId);
-            } catch (\Throwable) {
-                return false;
-            }
-        });
 
         $funcs[] = new TwigFunction(
             'template',

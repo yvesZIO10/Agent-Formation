@@ -10,7 +10,6 @@ use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Override;
 use Presentation\Exceptions\NotFoundException;
-use Presentation\Middlewares\DemoEnvironmentMiddleware;
 use Presentation\Resources\Api\UserResource;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ServerRequestInterface;
@@ -22,7 +21,6 @@ use User\Application\Commands\RevokeApiKeyCommand;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role;
 
-#[Middleware(DemoEnvironmentMiddleware::class)]
 #[Route(path: '/rest-api-keys', method: RequestMethod::DELETE)]
 class RevokeApiKeyRequestHandler extends AccountApi implements
     RequestHandlerInterface

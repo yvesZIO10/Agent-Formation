@@ -18,7 +18,7 @@ use Throwable;
  * Single entry point for deleting local files (US-024).
  *
  * Every deletion is confined to an allowed root (system temporary directory,
- * cache, extensions, artifacts, and the installer's .env only) by
+ * and cache only) by
  * {@see FileRemovalPathResolver}, refused on traversal sequences and on
  * symbolic links, and reported: refusals and failures are always logged and
  * audited, successful deletions of sensitive files as well (US-025).
@@ -41,14 +41,8 @@ final class SafeFileRemover
     private string $temporaryDir;
 
     public function __construct(
-        #[Inject('config.dirs.root')]
-        ?string $projectDir = null,
         #[Inject('config.dirs.cache')]
         ?string $cacheDir = null,
-        #[Inject('config.dirs.extensions')]
-        ?string $extensionsDir = null,
-        #[Inject('config.dirs.artifacts')]
-        ?string $artifactsDir = null,
         private ?LoggerInterface $logger = null,
         private ?SecurityAuditTrail $audit = null,
         ?string $temporaryDir = null,
@@ -57,11 +51,6 @@ final class SafeFileRemover
         $this->temporaryDir = $temporaryDir ?? $this->applicationTemporaryDirectory();
         $this->resolver->addRoot('temporary', $this->temporaryDir);
         $this->resolver->addRoot('cache', $cacheDir);
-        $this->resolver->addRoot('extensions', $extensionsDir);
-        $this->resolver->addRoot('artifacts', $artifactsDir);
-        // The project directory is not a deletion area: only the installer
-        // may remove the .env it just generated, directly under the root.
-        $this->resolver->addRoot('project', $projectDir, ['.env']);
     }
 
     /**

@@ -29,8 +29,6 @@ class PlanResource implements JsonSerializable
             'sale_price' => $plan->getSalePrice(),
             'billing_cycle' => $plan->getBillingCycle(),
 
-            'credit_count' => is_null($plan->getCreditCount()->value)
-                ? null : (int) $plan->getCreditCount()->value,
 
             'member_cap' => $plan->getMemberCap(),
             'created_at' => new DateTimeResource($plan->getCreatedAt()),
@@ -38,7 +36,6 @@ class PlanResource implements JsonSerializable
             'is_featured' => $plan->getIsFeatured(),
             'superiority' => $plan->getSuperiority(),
             'snapshot' => new PlanSnapshotResource($plan->getSnapshot()),
-            'config' => $plan->getConfig(),
             'coupon' => $plan->getCoupon()
                 ? new CouponResource($plan->getCoupon()) : null,
             'discount' => $plan->getDiscount()

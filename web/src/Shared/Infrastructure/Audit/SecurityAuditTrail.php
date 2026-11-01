@@ -7,7 +7,6 @@ namespace Shared\Infrastructure\Audit;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Easy\Container\Attributes\Inject;
 use JsonException;
 use Psr\Log\LoggerInterface;
@@ -134,10 +133,8 @@ final class SecurityAuditTrail
             $keyVersion,
             $key,
         ): void {
-            $lock = $connection->getDatabasePlatform()
-                instanceof AbstractMySQLPlatform ? ' FOR UPDATE' : '';
             $previousHash = $connection->fetchOne(
-                'SELECT last_hash FROM security_audit_head WHERE id = 1' . $lock
+                'SELECT last_hash FROM security_audit_head WHERE id = 1 FOR UPDATE'
             );
 
             if (!is_string($previousHash) || strlen($previousHash) !== 64) {

@@ -9,7 +9,6 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\HttpException;
-use Presentation\Middlewares\DemoEnvironmentMiddleware;
 use Presentation\Response\Api\Auth\AuthResponse;
 use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
@@ -23,7 +22,6 @@ use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\InvalidPasswordException;
 use User\Domain\Exceptions\UserNotFoundException;
 
-#[Middleware(DemoEnvironmentMiddleware::class)]
 #[Route(path: '/password', method: RequestMethod::PUT)]
 #[Route(path: '/password', method: RequestMethod::POST)]
 class ChangePasswordRequestHandler extends AccountApi implements

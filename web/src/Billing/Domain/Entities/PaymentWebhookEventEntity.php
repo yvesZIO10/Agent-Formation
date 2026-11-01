@@ -22,9 +22,8 @@ final class PaymentWebhookEventEntity
     private string $gateway;
 
     #[ORM\Id]
-    // Provider event ids are opaque, case-sensitive identifiers. The MySQL
-    // migration pins this column to utf8mb4_bin, as for federated_identity.
-    #[ORM\Column(name: 'event_id', type: Types::STRING, length: 255)]
+    // Provider event ids are opaque, case-sensitive identifiers.
+    #[ORM\Column(name: 'event_id', type: Types::STRING, length: 255, options: ['collation' => 'utf8mb4_bin'])]
     private string $eventId;
 
     #[ORM\Column(name: 'received_at', type: Types::DATETIME_IMMUTABLE)]

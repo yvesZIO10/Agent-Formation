@@ -18,10 +18,6 @@ use Billing\Infrastructure\Currency\RateProviderCollection;
 use Billing\Infrastructure\Currency\RateProviderCollectionInterface;
 use Billing\Infrastructure\Currency\RateProviders\CurrencyApi\CurrencyApi;
 use Billing\Infrastructure\Currency\RateProviders\NullRateProvider;
-use Billing\Infrastructure\Payments\Gateways\BankTransfer\BankTransfer;
-use Billing\Infrastructure\Payments\Gateways\ManualPayment\ManualPayment;
-use Billing\Infrastructure\Payments\Gateways\PayPal\PayPal;
-use Billing\Infrastructure\Payments\Gateways\Stripe\Stripe;
 use Billing\Infrastructure\Payments\PaymentGatewayFactory;
 use Billing\Infrastructure\Repositories\DoctrineOrm\CouponRepository;
 use Billing\Infrastructure\Repositories\DoctrineOrm\OrderRepository;
@@ -31,7 +27,6 @@ use Billing\Infrastructure\Repositories\DoctrineOrm\PlanSnapshotRepository;
 use Billing\Infrastructure\Repositories\DoctrineOrm\SubscriptionRepository;
 use Billing\Infrastructure\Tax\NullTaxEngine;
 use Billing\Infrastructure\Tax\TaxEngineInterface;
-use Easy\Container\Attributes\Inject;
 use Override;
 use Psr\Container\ContainerInterface;
 use Shared\Infrastructure\BootstrapperInterface;
@@ -44,8 +39,6 @@ class BillingModuleBootstrapper implements BootstrapperInterface
         private PaymentGatewayFactory $factory,
         private ContainerInterface $container,
         private ServiceCollectionInterface $serviceCollection,
-        #[Inject('config.security.offline_payments_enabled')]
-        private bool $offlinePaymentsEnabled = false,
     ) {
     }
 
@@ -85,22 +78,8 @@ class BillingModuleBootstrapper implements BootstrapperInterface
             $this->factory
         );
 
-        $this->registerBuiltInPaymentGateways();
         $this->registerCurrencyLayer();
         $this->registerTaxLayer();
-    }
-
-    private function registerBuiltInPaymentGateways(): void
-    {
-        $this->factory
-            ->register(Stripe::LOOKUP_KEY, Stripe::class)
-            ->register(PayPal::LOOKUP_KEY, PayPal::class);
-
-        if ($this->offlinePaymentsEnabled) {
-            $this->factory
-                ->register(BankTransfer::LOOKUP_KEY, BankTransfer::class)
-                ->register(ManualPayment::LOOKUP_KEY, ManualPayment::class);
-        }
     }
 
     private function registerTaxLayer(): void

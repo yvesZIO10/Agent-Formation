@@ -51,27 +51,11 @@ class UserResource implements JsonSerializable
             'workspace' => $u->getCurrentWorkspace() === null
                 ? null
                 : new WorkspaceResource($u->getCurrentWorkspace()),
-            'referred_by' => $u->getReferredBy()
-                ? $u->getReferredBy()->getId()
-                : null,
         ];
 
         if (in_array('workspace', $this->extend)) {
             $data['workspaces'] = $this->getWorkspaces();
             $data['owned_workspaces'] = $this->getOwnedWorkspaces();
-        }
-
-        if (in_array('affiliate', $this->extend)) {
-            $extend = array_filter($this->extend, fn($item) => str_starts_with($item, 'affiliate.'));
-            $extend = array_map(fn($item) => substr($item, 10), $extend);
-
-            $data['affiliate'] = new AffiliateResource($u->getAffiliate(), $extend);
-        }
-
-        if (in_array('ref', $this->extend)) {
-            $data['referred_by'] = $u->getReferredBy()
-                ? new UserResource($u->getReferredBy())
-                : null;
         }
 
         if (env('ENVIRONMENT') == 'demo') {

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Shared\Infrastructure\Security;
 
 use DateTimeImmutable;
-use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Container\Attributes\Inject;
 use InvalidArgumentException;
@@ -59,24 +58,13 @@ final class PersistentRateLimiter
             'window_expires_at' => $expiresAt,
         ];
 
-        if ($connection->getDatabasePlatform() instanceof SQLitePlatform) {
-            $connection->executeStatement(
-                'INSERT INTO security_rate_limit '
-                . '(key_hash, attempts, window_expires_at) '
-                . 'VALUES (:key_hash, 1, :window_expires_at) '
-                . 'ON CONFLICT(key_hash) DO UPDATE SET '
-                . 'attempts = security_rate_limit.attempts + 1',
-                $parameters
-            );
-        } else {
-            $connection->executeStatement(
-                'INSERT INTO security_rate_limit '
-                . '(key_hash, attempts, window_expires_at) '
-                . 'VALUES (:key_hash, 1, :window_expires_at) '
-                . 'ON DUPLICATE KEY UPDATE attempts = attempts + 1',
-                $parameters
-            );
-        }
+        $connection->executeStatement(
+            'INSERT INTO security_rate_limit '
+            . '(key_hash, attempts, window_expires_at) '
+            . 'VALUES (:key_hash, 1, :window_expires_at) '
+            . 'ON DUPLICATE KEY UPDATE attempts = attempts + 1',
+            $parameters
+        );
 
         $attempts = (int) $connection->fetchOne(
             'SELECT attempts FROM security_rate_limit WHERE key_hash = :key_hash',

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
-use Ai\Application\Services\PrivateModeContext;
 use Easy\Container\Attributes\Inject;
 use Option\Application\OptionViewDataSanitizer;
 use Option\Infrastructure\OptionResolver;
@@ -17,7 +16,6 @@ use Presentation\Resources\Shell\UserShellResource;
 use Presentation\Resources\Shell\WorkspaceSelectorResource;
 use Presentation\Resources\Shell\WorkspaceShellResource;
 use Presentation\Response\ViewResponse;
-use Presentation\Security\ModelRegistrySecretPolicy;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -42,18 +40,14 @@ class ViewMiddleware implements MiddlewareInterface
         private StreamFactoryInterface $streamFactory,
         private OptionResolver $optionResolver,
         private OptionViewDataSanitizer $optionViewDataSanitizer,
-        private ModelRegistrySecretPolicy $modelRegistrySecretPolicy,
         private Registry $navigation,
         private Config $config,
         private PerformanceRecorder $performance,
         private LocaleSettings $localeSettings,
-        private PrivateModeContext $privateMode,
 
         #[Inject('version')]
         private string $version,
 
-        #[Inject('option.theme')]
-        private string $theme = 'avatawork/default',
     ) {
     }
 
@@ -77,9 +71,7 @@ class ViewMiddleware implements MiddlewareInterface
         $data = $resp->getData();
         $data = array_merge($data, $optionViewData['option_map']);
         $data = array_merge($data, [
-            'config' => $this->modelRegistrySecretPolicy->maskConfig(
-                $this->config->all()
-            ),
+            'config' => $this->config->all(),
             'intercom_user_hash' => $optionViewData['intercom_user_hash'],
         ]);
 
@@ -93,19 +85,12 @@ class ViewMiddleware implements MiddlewareInterface
         }
 
         $data['version'] = $this->version;
-        $data['theme'] = $this->theme;
         $data['environment'] = env('ENVIRONMENT');
         $data['nav'] = $this->navigation;
 
         $viewNamespace = $this->getViewNamespace($request);
         $data['view_namespace'] = $viewNamespace;
 
-        // Rendered server-side so the page paints in private mode from the
-        // first frame; the browser store takes over once Alpine starts.
-        $data['private_mode'] = [
-            'active' => $this->privateMode->isActive(),
-            'retention_days' => $this->privateMode->getRetentionDays(),
-        ];
         $data['currency'] = new CurrencyResource(
             $this->optionResolver->resolve('option.billing.currency') ?: 'USD'
         );
@@ -121,16 +106,12 @@ class ViewMiddleware implements MiddlewareInterface
                 $userExtend[] = 'profile';
                 $userExtend[] = 'api_key';
             }
-            if (str_starts_with($path, '/app/affiliates')) {
-                $userExtend[] = 'affiliate';
-            }
             if (str_starts_with($path, '/app/workspace')) {
                 $userExtend[] = 'workspace';
             }
             if (
                 str_starts_with($path, '/app/workspace')
                 || str_starts_with($path, '/app/billing')
-                || str_starts_with($path, '/app/sources')
             ) {
                 $workspaceExtend[] = 'user';
                 $workspaceExtend[] = 'invitations';
@@ -155,18 +136,7 @@ class ViewMiddleware implements MiddlewareInterface
 
         // LocaleSettings already carries the `name` alias older themes read.
         $data['locales'] = $this->localeSettings->all();
-        $data['locale'] = $request->getAttribute('theme.locale');
-        if (in_array($viewNamespace, ['app', 'admin'])) {
-            $data['locale'] = $request->getAttribute('locale');
-        }
-
-        /**
-         * @deprecated
-         * `theme_locale` twig variable is deprecated and kept for backward compatibility.
-         * Dont remove this variable until themese are updated.
-         */
-        $themeLocale = $request->getAttribute('theme.locale');
-        $data['theme_locale'] = $themeLocale ? $themeLocale['code'] : null;
+        $data['locale'] = $request->getAttribute('locale');
 
         $colors = ['accent', 'accent_content'];
         foreach ($colors as $color) {

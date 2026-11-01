@@ -9,14 +9,12 @@ use Billing\Domain\Exceptions\InvalidCouponException;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Billing\Domain\ValueObjects\BillingCycle;
-use Billing\Domain\ValueObjects\CreditCount;
 use Billing\Domain\ValueObjects\Description;
 use Billing\Domain\ValueObjects\DiscountType;
 use Billing\Domain\ValueObjects\FeatureList;
 use Billing\Domain\ValueObjects\Icon;
 use Billing\Domain\ValueObjects\IsFeatured;
 use Billing\Domain\ValueObjects\MemberCap;
-use Billing\Domain\ValueObjects\PlanConfig;
 use Billing\Domain\ValueObjects\Price;
 use Billing\Domain\ValueObjects\Status;
 use Billing\Domain\ValueObjects\Superiority;
@@ -69,7 +67,6 @@ class PlanEntity extends AbstractPlanSuperclass
         $this->featureList = new FeatureList();
         $this->price = $price;
         $this->billingCycle = $billingCycle;
-        $this->creditCount = new CreditCount();
         $this->memberCap = new MemberCap();
         $this->createdAt = new DateTimeImmutable();
 
@@ -118,14 +115,6 @@ class PlanEntity extends AbstractPlanSuperclass
         }
     }
 
-    public function setCreditCount(CreditCount $creditCount): void
-    {
-        if ($creditCount->value != $this->creditCount->value) {
-            $this->creditCount = $creditCount;
-            $this->pendingSnapshot = new PlanSnapshotEntity($this);
-        }
-    }
-
     public function setMemberCap(MemberCap $memberCap): void
     {
         if ($memberCap->value !== $this->memberCap->value) {
@@ -162,17 +151,6 @@ class PlanEntity extends AbstractPlanSuperclass
     public function setIsFeatured(IsFeatured $isFeatured): void
     {
         $this->isFeatured = $isFeatured;
-    }
-
-    public function setConfig(PlanConfig $config): void
-    {
-        // The comparison target stays the raw column, exactly as before: which
-        // saves produce a billing snapshot is not this fix's business.
-        if (json_encode($config) != json_encode($this->config)) {
-            $this->config = $config->jsonSerialize();
-            $this->configCache = $config;
-            $this->pendingSnapshot = new PlanSnapshotEntity($this);
-        }
     }
 
     #[ORM\PreFlush]

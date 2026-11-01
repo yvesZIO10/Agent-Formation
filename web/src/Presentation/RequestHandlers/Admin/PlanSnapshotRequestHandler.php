@@ -7,7 +7,6 @@ namespace Presentation\RequestHandlers\Admin;
 use Billing\Application\Commands\ReadPlanSnapshotCommand;
 use Billing\Domain\Entities\PlanSnapshotEntity;
 use Billing\Domain\Exceptions\PlanSnapshotNotFoundException;
-use Billing\Infrastructure\PlanConfig\PlanConfigExtensionInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Resources\Admin\Api\PlanSnapshotResource;
@@ -16,7 +15,6 @@ use Presentation\Response\ViewResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Shared\Infrastructure\Collections\ServiceCollectionInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 
 #[Route(path: '/plan-snapshots/[uuid:id]', method: RequestMethod::GET)]
@@ -24,8 +22,7 @@ class PlanSnapshotRequestHandler extends AbstractAdminViewRequestHandler impleme
     RequestHandlerInterface
 {
     public function __construct(
-        private Dispatcher $dispatcher,
-        private ServiceCollectionInterface $services
+        private Dispatcher $dispatcher
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -45,7 +42,6 @@ class PlanSnapshotRequestHandler extends AbstractAdminViewRequestHandler impleme
             '/templates/admin/plan-snapshot.twig',
             [
                 'plan_snapshot' => new PlanSnapshotResource($snapshot),
-                'extensions' => $this->services->ofType(PlanConfigExtensionInterface::class)
             ]
         );
     }

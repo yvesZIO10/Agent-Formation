@@ -29,7 +29,6 @@ class AccountApi extends Api implements RequestHandlerInterface
             'workspace',
             'profile',
             'preferences',
-            'affiliate',
             'api_key',
         ]));
     }

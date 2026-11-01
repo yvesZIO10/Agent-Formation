@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Workspace\Infrastructure\Repositories\DoctrineOrm;
 
 use Doctrine\ORM\EntityManagerInterface;
-use Microsoft\Domain\Entities\MicrosoftTenantConnectionEntity;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -28,18 +27,6 @@ final class WorkspaceMembershipRepository implements WorkspaceMembershipReposito
         return $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
             'workspace' => $workspaceId,
             'user' => $userId,
-        ]);
-    }
-
-    public function findMicrosoftMembership(
-        WorkspaceEntity $workspace,
-        UserEntity $user,
-        MicrosoftTenantConnectionEntity $connection,
-    ): ?WorkspaceMembershipEntity {
-        return $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
-            'workspace' => $workspace,
-            'user' => $user,
-            'tenantConnection' => $connection,
         ]);
     }
 }

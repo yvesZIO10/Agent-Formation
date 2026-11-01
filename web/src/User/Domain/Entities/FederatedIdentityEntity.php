@@ -18,11 +18,8 @@ final class FederatedIdentityEntity
     private string $provider;
 
     #[ORM\Id]
-    // Provider subjects are opaque, case-sensitive identifiers. The MySQL
-    // migration pins this column to utf8mb4_bin; SQLite is case-sensitive by
-    // default. Keeping the vendor-specific collation out of ORM metadata lets
-    // SchemaTool remain portable for tests and disaster-recovery rehearsals.
-    #[ORM\Column(type: Types::STRING, length: 255)]
+    // Provider subjects are opaque, case-sensitive identifiers.
+    #[ORM\Column(type: Types::STRING, length: 255, options: ['collation' => 'utf8mb4_bin'])]
     private string $subject;
 
     #[ORM\ManyToOne(targetEntity: UserEntity::class)]

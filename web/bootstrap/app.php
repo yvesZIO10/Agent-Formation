@@ -3,12 +3,9 @@
 declare(strict_types=1);
 
 use Easy\Container\Container;
-use Plugin\Infrastructure\ThemePreviewResolver;
-use Presentation\Cookies\PreviewCookie;
 use Shared\Infrastructure\BootstrapperInterface;
 use Shared\Infrastructure\ServiceProviderInterface;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
-use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 
 // Make everything relative to the application root directory.
 chdir(dirname(__DIR__));
@@ -24,21 +21,6 @@ $providers = $container->get('providers');
 
 /** @var (BootstrapperInterface|string)[] $bootstrappers */
 $bootstrappers = $container->get('bootstrappers');
-
-$previewCookie = $_COOKIE[PreviewCookie::NAME] ?? null;
-$themeCache = $container->get('config.enable_caching')
-    ? new FilesystemAdapter(directory: $container->get('config.dirs.cache'))
-    : null;
-$themePreviewResolver = new ThemePreviewResolver(
-    $container->get('config.dirs.extensions'),
-    $themeCache,
-);
-if (
-    is_string($previewCookie)
-    && $themePreviewResolver->resolve($previewCookie) !== null
-) {
-    $container->set('option.theme', $previewCookie);
-}
 
 $app = new Application(
     $container,

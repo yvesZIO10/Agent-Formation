@@ -81,10 +81,6 @@ class UserResource implements JsonSerializable
             $data['api_key'] = $u->getApiKey();
         }
 
-        if (in_array('affiliate', $this->extend, true)) {
-            $data['affiliate'] = new AffiliateResource($u->getAffiliate());
-        }
-
         if (in_array('preferences', $this->extend, true)) {
             $data['preferences'] = $u->getPreferences();
         }

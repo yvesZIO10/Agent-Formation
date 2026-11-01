@@ -36,10 +36,6 @@ class TargetLocator
         private string $localeDir,
         #[Inject('config.dirs.views')]
         private string $viewsDir,
-        #[Inject('config.dirs.extensions')]
-        private string $extDir,
-        #[Inject('config.dirs.artifacts')]
-        private string $artifactsDir,
     ) {}
 
     /**
@@ -76,21 +72,7 @@ class TargetLocator
      */
     public function packages(): array
     {
-        $targets = [];
-
-        foreach ([$this->artifactsDir, $this->extDir] as $parent) {
-            foreach (glob($parent . '/*/*', GLOB_ONLYDIR) ?: [] as $dir) {
-                $target = $this->packageAt($dir);
-
-                if ($target && !isset($targets[$target->key])) {
-                    $targets[$target->key] = $target;
-                }
-            }
-        }
-
-        ksort($targets);
-
-        return $targets;
+        return [];
     }
 
     /**

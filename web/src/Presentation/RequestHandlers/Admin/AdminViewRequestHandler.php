@@ -12,8 +12,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 #[Route(
-    path: '/[analytics|feedback|categories|presets|assistants|voices|users'
-        . '|workspaces|plans|subscriptions|orders|coupons|templates|plugins|themes:view]',
+    path: '/[users|workspaces|plans|subscriptions|orders|coupons:view]',
     method: RequestMethod::GET
 )]
 class AdminViewRequestHandler extends AbstractAdminViewRequestHandler implements
@@ -21,15 +20,8 @@ class AdminViewRequestHandler extends AbstractAdminViewRequestHandler implements
 {
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $view = $request->getAttribute('view');
-
-        $template = $view;
-        if ($view == 'templates') {
-            $template = 'presets';
-        }
-
         return new ViewResponse(
-            '/templates/admin/' . $template . '.twig'
+            '/templates/admin/' . $request->getAttribute('view') . '.twig'
         );
     }
 }

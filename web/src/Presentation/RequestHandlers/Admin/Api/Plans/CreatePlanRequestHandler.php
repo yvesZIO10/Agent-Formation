@@ -56,14 +56,6 @@ class CreatePlanRequestHandler extends PlanApi implements
             $cmd->setDescription($payload->description);
         }
 
-        if (property_exists($payload, 'credit_count')) {
-            $cmd->setCreditCount(
-                $payload->credit_count === null
-                    ? $payload->credit_count
-                    : (int) $payload->credit_count
-            );
-        }
-
         if (property_exists($payload, 'member_cap')) {
             $cmd->setMemberCap(
                 $payload->member_cap === null
@@ -94,10 +86,6 @@ class CreatePlanRequestHandler extends PlanApi implements
             $cmd->setFeatureList(...$list);
         }
 
-        if (property_exists($payload, 'config')) {
-            $cmd->setConfig(json_decode(json_encode($payload->config), true));
-        }
-
         /** @var PlanEntity $plan */
         $plan = $this->dispatcher->dispatch($cmd);
 
@@ -117,7 +105,6 @@ class CreatePlanRequestHandler extends PlanApi implements
                 BillingCycle::cases()
             )),
             'description' => 'string',
-            'credit_count' => 'integer|min:0',
             'member_cap' => 'integer|min:0|nullable',
             'superiority' => 'integer|min:0',
             'status' => 'integer|in:' . implode(",", array_map(

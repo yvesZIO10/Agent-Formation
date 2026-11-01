@@ -8,7 +8,6 @@ use Billing\Domain\Exceptions\NotDueException;
 use Billing\Domain\Exceptions\NotSubscriptionPlanException;
 use Billing\Domain\Exceptions\UnpaidSubscriptionException;
 use Billing\Domain\ValueObjects\BillingCycle;
-use Billing\Domain\ValueObjects\CreditCount;
 use Billing\Domain\ValueObjects\ExternalId;
 use Billing\Domain\ValueObjects\PaymentGateway;
 use Billing\Domain\ValueObjects\SubscriptionStatus;
@@ -33,9 +32,6 @@ class SubscriptionEntity
 
     #[ORM\Embedded(class: TrialPeriodDays::class, columnPrefix: false)]
     private TrialPeriodDays $trialPeriodDays;
-
-    #[ORM\Embedded(class: CreditCount::class, columnPrefix: 'usage_')]
-    private CreditCount $usageCount;
 
     #[ORM\Embedded(class: PaymentGateway::class, columnPrefix: false)]
     private PaymentGateway $paymentGateway;
@@ -64,10 +60,7 @@ class SubscriptionEntity
     private ?DateTimeInterface $endedAt = null;
 
     /**
-     * The date and time to reset the credit usage next time.
-     * For one time payments, this value is always null.
-     *
-     * For recurring payments, this value is set to the next current
+     * The date and time of the next renewal: this value is set to the next current
      * reset_at plus 30 days.
      *
      * First reset date is set at the time of the activation to the
@@ -79,7 +72,7 @@ class SubscriptionEntity
 
     /**
      * When the payment provider last reported a failed charge, until it
-     * reports a successful one (C2-30). While set, renew() gives no credit.
+     * reports a successful one (C2-30). While set, renew() refuses.
      */
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'payment_failed_at', nullable: true)]
     private ?DateTimeInterface $paymentFailedAt = null;
@@ -150,7 +143,6 @@ class SubscriptionEntity
 
         $this->id = new Id();
         $this->trialPeriodDays = $trialPeriodDays ?: new TrialPeriodDays(0);
-        $this->usageCount = new CreditCount(0);
         $this->paymentGateway = new PaymentGateway();
         $this->externalId = new ExternalId();
         $this->createdAt = new DateTimeImmutable();
@@ -177,17 +169,6 @@ class SubscriptionEntity
     public function getTrialPeriodDays(): TrialPeriodDays
     {
         return $this->trialPeriodDays;
-    }
-
-    public function getUsageCount(): CreditCount
-    {
-        return $this->usageCount;
-    }
-
-    /** Reserved to the credit ledger (C2-31): the value just read from the locked row. */
-    public function reloadUsageCount(CreditCount $usageCount): void
-    {
-        $this->usageCount = $usageCount;
     }
 
     public function getPaymentGateway(): PaymentGateway
@@ -237,7 +218,7 @@ class SubscriptionEntity
         return $this->paymentFailedAt;
     }
 
-    /** The provider reported a failed charge: credit renewals stop until it reports a payment (C2-30). */
+    /** The provider reported a failed charge: renewals stop until it reports a payment (C2-30). */
     public function recordPaymentFailure(?DateTimeInterface $reportedAt = null): void
     {
         if (!$this->acceptsReportFrom($reportedAt)) {
@@ -249,7 +230,7 @@ class SubscriptionEntity
         }
     }
 
-    /** The provider reported a successful charge: credit renewals resume (C2-30). */
+    /** The provider reported a successful charge: renewals resume (C2-30). */
     public function recordPayment(?DateTimeInterface $reportedAt = null): void
     {
         if (!$this->acceptsReportFrom($reportedAt)) {
@@ -348,61 +329,6 @@ class SubscriptionEntity
         return $this->plan;
     }
 
-    /**
-     * Get remaining credit
-     *
-     * @return CreditCount
-     */
-    public function getCredit(): CreditCount
-    {
-        $plan = $this->plan;
-
-        if ($plan->getCreditCount()->value === null) {
-            // Unlimited token credit
-            return new CreditCount();
-        }
-
-        if ($this->usageCount->value === null) {
-            // No usage yet
-            return $plan->getCreditCount();
-        }
-
-        $credit = (float) $plan->getCreditCount()->value - (float) $this->usageCount->value;
-        return new CreditCount($credit > 0 ? $credit : 0);
-    }
-
-    /**
-     * Deduct credit from the subscription
-     *
-     * @param CreditCount $count
-     * @return CreditCount The remaining credit after deduction
-     */
-    public function deductCredit(CreditCount $count): CreditCount
-    {
-        $credit = $this->getCredit();
-
-        if ((float) $credit->value <= 0) {
-            return $count;
-        }
-
-        if (
-            $credit->value === null
-            || (float)$credit->value > (float)$count->value
-        ) {
-            $this->usageCount = new CreditCount(
-                (float) $this->usageCount->value + (float) $count->value
-            );
-
-            return new CreditCount(0);
-        }
-
-        $this->usageCount = new CreditCount(
-            (float) $this->usageCount->value + (float) $credit->value
-        );
-
-        return new CreditCount((float) $count->value - (float) $credit->value);
-    }
-
     public function getStatus(): SubscriptionStatus
     {
         if ($this->endedAt) {
@@ -489,34 +415,8 @@ class SubscriptionEntity
             throw new UnpaidSubscriptionException($this);
         }
 
-        $ws = $this->getWorkspace();
-        $snapshot = $this->getPlan();
-
-        // Reset usage count
-        $this->usageCount = new CreditCount(0);
-
-        // Close debt if any
-        $balance = $ws->getCreditCount();
-        if ($balance->value !== null && (float) $balance->value < 0) {
-            $max = $snapshot->getCreditCount();
-            $debt = abs((float) $balance->value);
-
-            if ($debt <= (float) $max->value) {
-                // We have enough credits to close the debt
-                $this->usageCount = new CreditCount($debt);
-            } else {
-                // We don't have enough credits to close the debt
-                // So we use the max credit
-                $this->usageCount = $max;
-            }
-
-            // Deduct from debt
-            $ws->addCredits($this->usageCount);
-        }
-
         // Set next reset date. A renewal held back (unpaid period, cron
-        // outage) catches up in one step: the usage is reset once, not once
-        // per missed period.
+        // outage) catches up in one step.
         $now = new DateTime();
         $next = new DateTime($this->renewAt->format('Y-m-d H:i:s'));
         do {

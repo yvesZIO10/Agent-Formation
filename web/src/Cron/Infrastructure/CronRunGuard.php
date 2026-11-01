@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cron\Infrastructure;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 
 /**
  * Lets one application instance at a time run the scheduled tasks (US-090).
@@ -14,12 +13,10 @@ use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
  * load balancer, each of them asks for the run every minute; the database
  * grants it to one. The lock belongs to the database session: an instance
  * that dies releases it, and another instance takes over at its next tick.
- *
- * SQLite serves a single machine and has no such lock: the run is granted.
  */
 final class CronRunGuard
 {
-    public const LOCK = 'avatawork-cron';
+    public const LOCK = 'agent-formation-cron';
 
     /**
      * Seconds that must separate two runs. The loops of two instances are
@@ -37,10 +34,6 @@ final class CronRunGuard
 
     public function acquire(int $now): bool
     {
-        if (!$this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
-            return true;
-        }
-
         $granted = $this->connection->fetchOne('SELECT GET_LOCK(?, 0)', [self::LOCK]);
         if ((int) $granted !== 1) {
             return false;

@@ -18,86 +18,16 @@ final class PrivacyDatabaseEraser
         'workspace',
         'subscription',
         'order',
-        'stat',
     ];
 
     /**
      * Tables with a workspace_id column whose rows are deleted with the
-     * workspaces of the subject (audit C2-39, Levi's list completed with the
-     * V5.1 tables on 15/10). The list is explicit: a new table that carries a
+     * workspaces of the subject (audit C2-39). The list is explicit: a new table that carries a
      * workspace_id stops the erasure until it is classified here or in
      * RETAINED_WORKSPACE_TABLES, so nothing is purged or kept by accident.
      * Children are ordered before parents at run time.
      */
     private const PURGED_WORKSPACE_TABLES = [
-        'activity_learning_sources',
-        'agent_work_dependency',
-        'agent_work_record',
-        'assistant',
-        'canvas_documents',
-        'chatbot',
-        'chatbot_conversation',
-        'client_presentation',
-        'coach_generation_attempts',
-        'coach_session_feedback',
-        'coach_sessions',
-        'comfy_desktop_auth_request',
-        'comfy_desktop_device',
-        'comfy_document',
-        'comfy_execution',
-        'composio_connection',
-        'composio_execution',
-        'contact',
-        'conversation_generation_run',
-        'credit_reservation',
-        'data_unit',
-        'editor_document_revision',
-        'editor_document_session',
-        'fal_kling_voice',
-        'generation_feedback',
-        'import_job',
-        'learning_activities',
-        'learning_activity_attempts',
-        'learning_goals',
-        'learning_mastery_snapshots',
-        'learning_memory_cards',
-        'library_item',
-        'mcp_connection',
-        'mcp_connector',
-        'microsoft_capability_control',
-        'microsoft_delegated_credential',
-        'microsoft_enterprise_onboarding',
-        'microsoft_group_role_binding',
-        'microsoft_selected_grant',
-        'microsoft_tenant_connection',
-        'microsoft_token_secret',
-        'microsoft_workspace_identity',
-        'notification',
-        'preset',
-        'rag_assistant_binding',
-        'rag_remote_document',
-        'rag_remote_operation',
-        'rag_usage_metric',
-        'rag_workspace_connection',
-        'resource_access_grant',
-        'sharepoint_binding',
-        'sharepoint_document_provenance',
-        'sharepoint_document_user_access',
-        'sharepoint_drive_selection',
-        'sharepoint_import_job',
-        'sharepoint_site_connection',
-        'sharepoint_source_scope',
-        'sharepoint_write_confirmation',
-        'sharepoint_write_operation',
-        'visual_studio_migration',
-        'visual_studio_project',
-        'voice',
-        'watch',
-        'web_ingestion_job',
-        'web_monitor',
-        'work_folder',
-        'work_folder_closure',
-        'work_folder_context_block',
         'workspace_invitation',
         'workspace_membership',
         'workspace_user',
@@ -149,40 +79,8 @@ final class PrivacyDatabaseEraser
                         ($counts['workspace_records_deleted'] ?? 0) + $count;
                 }
 
-                if (
-                    $this->tableHasColumns(
-                        'library_item',
-                        ['user_id', 'visibility']
-                    )
-                ) {
-                    $counts['private_library_items_deleted'] =
-                        $connection->executeStatement(
-                            'DELETE FROM library_item WHERE user_id = ?'
-                            . ' AND visibility = 0',
-                            [$userId],
-                            [ParameterType::BINARY]
-                        );
-                }
-
-                if (
-                    $this->tableHasColumns(
-                        'data_unit',
-                        ['user_id', 'visibility']
-                    )
-                ) {
-                    $counts['private_data_units_deleted'] =
-                        $connection->executeStatement(
-                            'DELETE FROM data_unit WHERE user_id = ?'
-                            . ' AND COALESCE(visibility, 0) = 0',
-                            [$userId],
-                            [ParameterType::BINARY]
-                        );
-                }
-
                 foreach (
                     [
-                        'editor_document_session',
-                        'conversation_generation_run',
                         'federated_identity',
                     ] as $table
                 ) {
@@ -199,37 +97,12 @@ final class PrivacyDatabaseEraser
                         );
                 }
 
-                $this->deleteMicrosoftUserData(
-                    $connection,
-                    $userId,
-                    $counts,
-                );
-
-                // Composio holds the credential, not Avatawork: the remote
-                // revocation already happened in the external step, so only
-                // the local mapping is left to drop. The subject row is
-                // anonymized rather than deleted, so no cascade removes it.
-                if ($this->tableHasColumns('composio_connection', ['user_id'])) {
-                    $counts['composio_connections_deleted'] =
+                if ($this->tableHasColumns('workspace_membership', ['user_id'])) {
+                    $counts['workspace_memberships_deleted'] =
                         $connection->executeStatement(
-                            'DELETE FROM composio_connection WHERE user_id = ?',
+                            'DELETE FROM workspace_membership WHERE user_id = ?',
                             [$userId],
-                            [ParameterType::BINARY],
-                        );
-                }
-
-                if (
-                    $this->tableHasColumns(
-                        'microsoft_enterprise_onboarding',
-                        ['started_by_id'],
-                    )
-                ) {
-                    $counts['microsoft_onboarding_deleted'] =
-                        $connection->executeStatement(
-                            'DELETE FROM microsoft_enterprise_onboarding'
-                            . ' WHERE started_by_id = ?',
-                            [$userId],
-                            [ParameterType::BINARY],
+                            [ParameterType::BINARY]
                         );
                 }
 
@@ -295,39 +168,10 @@ final class PrivacyDatabaseEraser
                 $now,
             ): array {
                 $sharedRecords = $this->countSharedAuthorship($userId);
-                $connection->executeStatement(
-                    'UPDATE user SET referred_by = NULL WHERE referred_by = ?',
-                    [$userId],
-                    [ParameterType::BINARY]
-                );
-
-                if ($this->tableHasColumns('affiliate', ['user_id'])) {
-                    $fields = [
-                        'payout_method' => null,
-                        'paypal_email' => null,
-                        'bank_requisites' => null,
-                        'code' => 'erased-' . substr($receiptToken, 0, 24),
-                    ];
-                    $connection->update(
-                        'affiliate',
-                        $fields,
-                        ['user_id' => $userId],
-                        ['user_id' => ParameterType::BINARY]
-                    );
-                }
-
                 $workspaceFields = [
                     'name' => 'Erased workspace',
                     'address' => null,
                 ];
-                $workspace = $connection->createSchemaManager()
-                    ->introspectTable('workspace');
-                foreach ($workspace->getColumns() as $column) {
-                    $name = $column->getName();
-                    if (preg_match('/\A[a-z0-9]+_api_key(?:_|$)/', $name) === 1) {
-                        $workspaceFields[$name] = null;
-                    }
-                }
                 $connection->update(
                     'workspace',
                     $workspaceFields,
@@ -337,7 +181,7 @@ final class PrivacyDatabaseEraser
 
                 $userFields = [
                     'email' => 'erased-' . $receiptToken
-                        . '@invalid.avatawork.local',
+                        . '@invalid.agent-formation.local',
                     'password_hash' => null,
                     'first_name' => 'Erased',
                     'last_name' => 'User',
@@ -353,7 +197,6 @@ final class PrivacyDatabaseEraser
                     'email_verification_token' => null,
                     'preferences' => '{}',
                     'workspace_cap' => 0,
-                    'referred_by' => null,
                     'status' => 0,
                     'session_version' => 1,
                     'erased_at' => $now,
@@ -485,111 +328,6 @@ final class PrivacyDatabaseEraser
         }
 
         return $count;
-    }
-
-    /** @param array<string,int> $counts */
-    private function deleteMicrosoftUserData(
-        Connection $connection,
-        string $userId,
-        array &$counts,
-    ): void {
-        if (
-            $this->tableHasColumns(
-                'sharepoint_document_user_access',
-                ['user_id'],
-            )
-        ) {
-            $counts['sharepoint_access_decisions_deleted'] =
-                $connection->executeStatement(
-                    'DELETE FROM sharepoint_document_user_access'
-                    . ' WHERE user_id = ?',
-                    [$userId],
-                    [ParameterType::BINARY],
-                );
-        }
-
-        if (
-            $this->tableHasColumns(
-                'workspace_membership',
-                ['user_id'],
-            )
-        ) {
-            $counts['workspace_memberships_deleted'] =
-                $connection->executeStatement(
-                    'DELETE FROM workspace_membership WHERE user_id = ?',
-                    [$userId],
-                    [ParameterType::BINARY],
-                );
-        }
-
-        if (
-            !$this->tableHasColumns(
-                'microsoft_workspace_identity',
-                ['id', 'user_id'],
-            )
-        ) {
-            return;
-        }
-
-        $identityIds = 'SELECT id FROM microsoft_workspace_identity'
-            . ' WHERE user_id = ?';
-        if (
-            $this->tableHasColumns(
-                'microsoft_token_secret',
-                ['credential_id'],
-            )
-            && $this->tableHasColumns(
-                'microsoft_delegated_credential',
-                ['id', 'identity_id'],
-            )
-        ) {
-            $counts['microsoft_token_secrets_deleted'] =
-                $connection->executeStatement(
-                    'DELETE FROM microsoft_token_secret'
-                    . ' WHERE credential_id IN'
-                    . ' (SELECT id FROM microsoft_delegated_credential'
-                    . ' WHERE identity_id IN (' . $identityIds . '))',
-                    [$userId],
-                    [ParameterType::BINARY],
-                );
-        }
-
-        if (
-            $this->tableHasColumns(
-                'microsoft_delegated_credential',
-                ['identity_id'],
-            )
-        ) {
-            $counts['microsoft_credentials_deleted'] =
-                $connection->executeStatement(
-                    'DELETE FROM microsoft_delegated_credential'
-                    . ' WHERE identity_id IN (' . $identityIds . ')',
-                    [$userId],
-                    [ParameterType::BINARY],
-                );
-        }
-
-        if (
-            $this->tableHasColumns(
-                'microsoft_identity_migration_issue',
-                ['identity_id'],
-            )
-        ) {
-            $counts['microsoft_migration_issues_deleted'] =
-                $connection->executeStatement(
-                    'DELETE FROM microsoft_identity_migration_issue'
-                    . ' WHERE identity_id IN (' . $identityIds . ')',
-                    [$userId],
-                    [ParameterType::BINARY],
-                );
-        }
-
-        $counts['microsoft_identities_deleted'] =
-            $connection->executeStatement(
-                'DELETE FROM microsoft_workspace_identity WHERE user_id = ?',
-                [$userId],
-                [ParameterType::BINARY],
-            );
     }
 
     /**

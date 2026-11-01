@@ -16,7 +16,6 @@ use Billing\Domain\ValueObjects\OrderStatus;
 use Easy\Container\Attributes\Inject;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shared\Domain\ValueObjects\Id;
-use Workspace\Domain\Entities\WorkspaceEntity;
 
 class FulfillOrderCommandHandler
 {
@@ -32,13 +31,13 @@ class FulfillOrderCommandHandler
      * @throws OrderNotFoundException
      * @throws InvalidOrderStateException
      */
-    public function handle(FulfillOrderCommand $cmd): SubscriptionEntity|WorkspaceEntity
+    public function handle(FulfillOrderCommand $cmd): SubscriptionEntity
     {
         $order = $cmd->order instanceof Id
             ? $this->repo->ofId($cmd->order) : $cmd->order;
 
         // Fulfillment is a paid-only, exactly-once transition. Checking before
-        // credits/subscriptions are changed prevents a replay from granting the
+        // the subscription is changed prevents a replay from granting the
         // product and only then discovering that the order was completed.
         if ($order->isFulfilled()) {
             throw new AlreadyFulfilledException($order);
@@ -51,39 +50,26 @@ class FulfillOrderCommandHandler
             );
         }
 
-        $plan = $order->getPlan();
         $ws = $order->getWorkspace();
-
-        if ($plan->getBillingCycle()->isRenewable()) {
-            $subs = SubscriptionEntity::createFromOrder($order);
-            $ws->subscribe($subs);
-            $order->fulfill();
-
-            // Dispatch event
-            $event = new OrderFulfilledEvent($order);
-            $this->dispatcher->dispatch($event);
-
-            if (
-                $this->trialWithoutPayment
-                && $order->getTrialPeriodDays()->value > 0
-            ) {
-                $subs->cancel();
-            }
-
-            // Dispatch event
-            $event = new SubscriptionCreatedEvent($subs);
-            $this->dispatcher->dispatch($event);
-
-            return $subs;
-        }
-
-        $ws->addCredits($plan->getCreditCount());
+        $subs = SubscriptionEntity::createFromOrder($order);
+        $ws->subscribe($subs);
         $order->fulfill();
 
         // Dispatch event
         $event = new OrderFulfilledEvent($order);
         $this->dispatcher->dispatch($event);
 
-        return $ws;
+        if (
+            $this->trialWithoutPayment
+            && $order->getTrialPeriodDays()->value > 0
+        ) {
+            $subs->cancel();
+        }
+
+        // Dispatch event
+        $event = new SubscriptionCreatedEvent($subs);
+        $this->dispatcher->dispatch($event);
+
+        return $subs;
     }
 }

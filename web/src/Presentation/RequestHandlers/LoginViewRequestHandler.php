@@ -25,8 +25,6 @@ class LoginViewRequestHandler extends AbstractRequestHandler implements
 {
     public function __construct(
         private IdentityProviderFactoryInterface $factory,
-        #[Inject('option.microsoft.sso.login_v2_enabled')]
-        private bool $microsoftLoginV2Enabled = true,
     ) {
     }
 
@@ -60,9 +58,6 @@ class LoginViewRequestHandler extends AbstractRequestHandler implements
             : null;
 
         $providers = $this->factory->listAll();
-        if (!$this->microsoftLoginV2Enabled) {
-            unset($providers['microsoft']);
-        }
         // Le compte de démonstration ne s'affiche que sur un serveur de démo :
         // ailleurs, une variable oubliée publiait des identifiants (audit C2-18).
         $demo = env('ENVIRONMENT') === 'demo';

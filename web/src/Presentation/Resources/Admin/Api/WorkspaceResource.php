@@ -35,9 +35,6 @@ class WorkspaceResource implements JsonSerializable
             'created_at' => new DateTimeResource($ws->getCreatedAt()),
             'updated_at' => new DateTimeResource($ws->getUpdatedAt()),
             'invitations' => $this->getInvitations(),
-            'credit_count' => $ws->getCreditCount(),
-            'credits_adjusted_at' => new DateTimeResource($ws->getCreditsAdjustedAt()),
-            'total_credit_count' => $ws->getTotalCreditCount(),
             'subscription' => $sub ? new SubscriptionResource($sub) : null,
         ];
 

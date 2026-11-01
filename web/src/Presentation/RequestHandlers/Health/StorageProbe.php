@@ -19,8 +19,6 @@ final class StorageProbe
     public function __construct(
         #[Inject('config.dirs.private_uploads')]
         private string $privateUploadsPath,
-        #[Inject('config.dirs.private_embeddings')]
-        private string $embeddingsPath,
         #[Inject('config.dirs.cache')]
         private string $cachePath,
         #[Inject('config.dirs.uploads')]
@@ -33,7 +31,6 @@ final class StorageProbe
     {
         return [
             'private_uploads' => $this->writable($this->privateUploadsPath),
-            'private_embeddings' => $this->writable($this->embeddingsPath),
             'cache' => $this->writable($this->cachePath),
             'public_uploads' => $this->writable($this->publicUploadsPath),
         ];

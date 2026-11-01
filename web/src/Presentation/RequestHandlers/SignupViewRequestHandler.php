@@ -25,8 +25,6 @@ class SignupViewRequestHandler extends AbstractRequestHandler implements
 {
     public function __construct(
         private IdentityProviderFactoryInterface $factory,
-        #[Inject('option.microsoft.sso.login_v2_enabled')]
-        private bool $microsoftLoginV2Enabled = true,
         #[Inject('option.site.user_accounts_enabled')]
         private bool $userAccountsEnabled = true,
         #[Inject('option.site.user_signup_enabled')]
@@ -52,9 +50,6 @@ class SignupViewRequestHandler extends AbstractRequestHandler implements
         }
 
         $providers = $this->factory->listAll();
-        if (!$this->microsoftLoginV2Enabled) {
-            unset($providers['microsoft']);
-        }
         // Seulement sur un serveur de démo (audit C2-18).
         $demo = env('ENVIRONMENT') === 'demo';
         $data = [

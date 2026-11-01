@@ -6,15 +6,7 @@ namespace Presentation\RequestHandlers\App\Billing;
 
 use Billing\Application\Commands\ReadPlanCommand;
 use Billing\Domain\Entities\PlanEntity;
-use Billing\Domain\ValueObjects\BillingCycle;
-use Billing\Domain\ValueObjects\CreditCount;
-use Billing\Domain\ValueObjects\Price;
-use Billing\Domain\ValueObjects\Title;
-use Billing\Infrastructure\Payments\CryptoPaymentGatewayInterface;
-use Billing\Infrastructure\Payments\OfflinePaymentGatewayInterface;
-use Billing\Infrastructure\Payments\OffsitePaymentGatewayInterface;
 use Billing\Infrastructure\Payments\PaymentGatewayFactoryInterface;
-use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Exception;
@@ -26,48 +18,36 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Symfony\Component\Intl\Countries;
-use Symfony\Component\Intl\Currencies;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route(path: '/checkout/[uuid:id]', method: RequestMethod::GET)]
-#[Route(path: '/checkout/[custom:id]', method: RequestMethod::GET)]
 class ViewCheckoutRequestHandler extends BillingView implements
     RequestHandlerInterface
 {
     public function __construct(
         private Dispatcher $dispatcher,
         private PaymentGatewayFactoryInterface $factory,
-        #[Inject('option.billing.custom_credits.enabled')]
-        private bool $customCreditsEnabled = false,
-        #[Inject('option.billing.credits_per_currency')]
-        private float $creditsPerCurrency = 0,
-        #[Inject('option.billing.currency')]
-        private ?string $currency = "USD",
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $id = $request->getAttribute('id');
-        $amount = (int) ($request->getQueryParams()['amount'] ?? null);
 
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
         $ws = $user->getCurrentWorkspace();
 
         try {
-            $plan = $this->getPlan($id, $ws, $amount);
+            $plan = $this->getPlan($id, $ws);
         } catch (Exception $e) {
             return new RedirectResponse('/app/billing/plans');
         }
 
         $data = [
             'plan' => new PlanResource($plan),
-            'is_custom' => $id === 'custom',
             'countries' => Countries::getNames(),
-            'voice_count' => $ws->getVoiceCount(),
-            'assistant_count' => $ws->getAssistantCount(),
             'states' => [
                 'AL' => 'Alabama',
                 'AK' => 'Alaska',
@@ -132,43 +112,8 @@ class ViewCheckoutRequestHandler extends BillingView implements
 
     private function getPlan(
         string $id,
-        WorkspaceEntity $ws,
-        ?int $amount = null
+        WorkspaceEntity $ws
     ): PlanEntity {
-        if ($id === 'custom') {
-            if (!$this->customCreditsEnabled) {
-                throw new Exception('Custom credits are not enabled');
-            }
-
-            if (!$ws->getSubscription()) {
-                throw new Exception('Workspace does not have a subscription');
-            }
-
-            if (!$amount || $amount <= 0) {
-                throw new Exception('Invalid amount');
-            }
-
-            if ($this->creditsPerCurrency <= 0) {
-                throw new Exception(
-                    'Credits per currency must be greater than zero.'
-                );
-            }
-
-            $fraction = Currencies::getFractionDigits($this->currency);
-
-            // This is temporary plan, it won't be saved to the database
-            $plan = new PlanEntity(
-                new Title('Credit purchase'),
-                new Price($amount),
-                BillingCycle::ONE_TIME
-            );
-
-            $credits = ($amount / 10 ** $fraction) * $this->creditsPerCurrency;
-            $plan->setCreditCount(new CreditCount($credits));
-
-            return $plan;
-        }
-
         $command = new ReadPlanCommand($id);
         /** @var PlanEntity */
         $plan = $this->dispatcher->dispatch($command);
@@ -178,16 +123,6 @@ class ViewCheckoutRequestHandler extends BillingView implements
         }
 
         if ($plan->getPrice()->value <= 0) {
-            if (
-                !in_array(
-                    $plan->getBillingCycle()->value,
-                    ['monthly', 'yearly']
-                )
-            ) {
-                // Only recurring plans can be free
-                throw new Exception('Plan is not free');
-            }
-
             if (
                 $ws->getSubscription()
                 && $ws->getSubscription()->getPlan()->getPrice()->value <= 0
@@ -202,50 +137,17 @@ class ViewCheckoutRequestHandler extends BillingView implements
     private function getGateways(PlanEntity $plan): array
     {
         $gateways = [];
-        $cryptoGateways = [];
-        $offlineGateways = [];
-
-        try {
-            $cardGateway = $this->factory->createAvailableForPlan(
-                PaymentGatewayFactoryInterface::CARD_PAYMENT_GATEWAY_KEY,
-                $plan
-            );
-        } catch (\Throwable $th) {
-            $cardGateway = null;
-        }
 
         foreach ($this->factory as $key => $gateway) {
             try {
-                $gateway = $this->factory->createAvailableForPlan($key, $plan);
+                $gateways[$key] = $this->factory->createAvailableForPlan($key, $plan);
             } catch (\Throwable) {
-                continue;
-            }
-
-            if ($cardGateway && $cardGateway === $gateway) {
-                continue;
-            }
-
-            if ($gateway instanceof CryptoPaymentGatewayInterface) {
-                $cryptoGateways[$key] = $gateway;
-                continue;
-            }
-
-            if ($gateway instanceof OffsitePaymentGatewayInterface) {
-                $gateways[$key] = $gateway;
-                continue;
-            }
-
-            if ($gateway instanceof OfflinePaymentGatewayInterface) {
-                $offlineGateways[$key] = $gateway;
                 continue;
             }
         }
 
         return [
             'gateways' => $gateways,
-            'crypto_gateways' => $cryptoGateways,
-            'offline_gateways' => $offlineGateways,
-            'card_gateway' => $cardGateway,
         ];
     }
 }

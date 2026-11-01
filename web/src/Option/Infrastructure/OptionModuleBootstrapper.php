@@ -20,7 +20,7 @@ class OptionModuleBootstrapper implements BootstrapperInterface
         private Container $container,
         private OptionResolver $resolver,
         #[Inject('config.environment')]
-        private string $environment = 'install',
+        private string $environment = 'prod',
     ) {
     }
 
@@ -58,11 +58,6 @@ class OptionModuleBootstrapper implements BootstrapperInterface
      * put where every existing env() reader already looks.
      */
     private const ADMIN_SETTINGS = [
-        'option.knowledge.min_score' => 'PINECONE_MIN_SCORE',
-        'option.knowledge.internal_models' => 'INTERNAL_KNOWLEDGE_MODELS',
-        'option.sharepoint.max_queue_workspace' => 'MICROSOFT_GRAPH_IMPORT_MAX_QUEUE_WORKSPACE',
-        'option.sharepoint.max_queue_tenant' => 'MICROSOFT_GRAPH_IMPORT_MAX_QUEUE_TENANT',
-        'option.sharepoint.pilot_workspace_ids' => 'SHAREPOINT_TEMPORAL_PILOT_WORKSPACE_IDS',
         'option.policies.retention_version' => 'PRIVACY_RETENTION_POLICY_VERSION',
     ];
 

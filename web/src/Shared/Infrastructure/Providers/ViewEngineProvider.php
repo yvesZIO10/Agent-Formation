@@ -35,7 +35,7 @@ class ViewEngineProvider implements ServiceProviderInterface
         #[Inject('config.dirs.cache')]
         private string $cacheDir,
         #[Inject('config.environment')]
-        private string $environment = 'install',
+        private string $environment = 'prod',
         #[Inject('config.enable_debugging')]
         private bool $enableDebugging = false,
         #[Inject('config.enable_caching')]

@@ -17,8 +17,7 @@ $loader = new Autoloader();
 
 // Add namespaces to autoload
 $loader
-    ->appendNamespace(null, "src") # Root source
-    ->appendNamespace('Migrations\Update', "migrations/update"); # Migrations
+    ->appendNamespace(null, "src"); # Root source
 
 // Register the autoloader
 $loader->register();

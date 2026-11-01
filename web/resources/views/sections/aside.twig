@@ -14,13 +14,6 @@
 			<img src="{{ option.brand.logo ?? '/assets/logo-on-light.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="block dark:hidden max-w-[140px] h-6 object-contain object-left">
 		</a>
 
-		{% if nav_mode != 'settings' %}
-			<div class="flex gap-2 items-center">
-				{# Theme is chosen on the General settings page now. #}
-				{% include "/snippets/private-toggle.twig" with {variant: 'sidebar'} %}
-				{% include "/snippets/new-button.twig" with {variant: 'sidebar'} %}
-			</div>
-		{% endif %}
 	</div>
 
 	{% include "/snippets/navigation.twig" %}

@@ -1,6 +1,0 @@
-<div x-data="{ chatId: (() => { const id = new URLSearchParams(window.location.search).get('return'); return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '') ? id : null; })() }" x-show="chatId" x-cloak class="flex items-center px-4 min-h-11 border-b border-line-dimmed">
-	<a :href="`/app/chat/${encodeURIComponent(chatId)}`" class="button button-xs button-dimmed max-md:h-11">
-		<i class="ti ti-arrow-left" aria-hidden="true"></i>
-		{{ __('Back to the chat') }}
-	</a>
-</div>

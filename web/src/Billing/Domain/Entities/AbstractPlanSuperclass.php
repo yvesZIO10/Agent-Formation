@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace Billing\Domain\Entities;
 
 use Billing\Domain\ValueObjects\BillingCycle;
-use Billing\Domain\ValueObjects\CreditCount;
 use Billing\Domain\ValueObjects\Description;
 use Billing\Domain\ValueObjects\FeatureList;
 use Billing\Domain\ValueObjects\Icon;
 use Billing\Domain\ValueObjects\MemberCap;
-use Billing\Domain\ValueObjects\PlanConfig;
 use Billing\Domain\ValueObjects\Price;
 use Billing\Domain\ValueObjects\Title;
 use DateTime;
@@ -45,9 +43,6 @@ abstract class AbstractPlanSuperclass
     #[ORM\Column(type: Types::STRING, name: 'billing_cycle', enumType: BillingCycle::class, nullable: true)]
     protected BillingCycle $billingCycle;
 
-    #[ORM\Embedded(class: CreditCount::class, columnPrefix: 'credit_')]
-    protected CreditCount $creditCount;
-
     #[ORM\Embedded(class: MemberCap::class, columnPrefix: false)]
     protected MemberCap $memberCap;
 
@@ -58,19 +53,6 @@ abstract class AbstractPlanSuperclass
     /** The date and time when the entity was last modified. */
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'updated_at', nullable: true)]
     protected ?DateTimeInterface $updatedAt = null;
-
-    /** @var array<string,mixed>|null */
-    #[ORM\Column(type: Types::JSON, name: "config", nullable: true)]
-    protected ?array $config = null;
-
-    /**
-     * Deliberately not mapped.
-     *
-     * Caching the value object in the mapped field made a plain read look like a
-     * write to Doctrine, so every authenticated request flushed the plan and its
-     * PreUpdate hook restamped `updated_at` — leaving that column meaningless.
-     */
-    protected ?PlanConfig $configCache = null;
 
     public function getId(): Id
     {
@@ -107,11 +89,6 @@ abstract class AbstractPlanSuperclass
         return $this->billingCycle;
     }
 
-    public function getCreditCount(): CreditCount
-    {
-        return $this->creditCount;
-    }
-
     public function getMemberCap(): MemberCap
     {
         return $this->memberCap;
@@ -125,11 +102,6 @@ abstract class AbstractPlanSuperclass
     public function getUpdatedAt(): ?DateTimeInterface
     {
         return $this->updatedAt;
-    }
-
-    public function getConfig(): PlanConfig
-    {
-        return $this->configCache ??= new PlanConfig($this->config);
     }
 
     #[ORM\PreUpdate]

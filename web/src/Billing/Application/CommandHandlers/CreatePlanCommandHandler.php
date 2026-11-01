@@ -38,10 +38,6 @@ class CreatePlanCommandHandler
             $plan->setDescription($cmd->description);
         }
 
-        if ($cmd->creditCount) {
-            $plan->setCreditCount($cmd->creditCount);
-        }
-
         if ($cmd->superiority) {
             $plan->setSuperiority($cmd->superiority);
         }
@@ -60,10 +56,6 @@ class CreatePlanCommandHandler
 
         if ($cmd->featureList) {
             $plan->setFeatureList($cmd->featureList);
-        }
-
-        if ($cmd->config) {
-            $plan->setConfig($cmd->config);
         }
 
         if ($cmd->memberCap) {

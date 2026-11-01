@@ -6,13 +6,11 @@ namespace Billing\Application\Commands;
 
 use Billing\Application\CommandHandlers\CreatePlanCommandHandler;
 use Billing\Domain\ValueObjects\BillingCycle;
-use Billing\Domain\ValueObjects\CreditCount;
 use Billing\Domain\ValueObjects\Description;
 use Billing\Domain\ValueObjects\FeatureList;
 use Billing\Domain\ValueObjects\Icon;
 use Billing\Domain\ValueObjects\IsFeatured;
 use Billing\Domain\ValueObjects\MemberCap;
-use Billing\Domain\ValueObjects\PlanConfig;
 use Billing\Domain\ValueObjects\Price;
 use Billing\Domain\ValueObjects\Status;
 use Billing\Domain\ValueObjects\Superiority;
@@ -27,13 +25,11 @@ class CreatePlanCommand
     public BillingCycle $billingCycle;
 
     public ?Description $description = null;
-    public ?CreditCount $creditCount = null;
     public ?Superiority $superiority = null;
     public ?Status $status = null;
     public ?IsFeatured $isFeatured = null;
     public ?Icon $icon = null;
     public ?FeatureList $featureList = null;
-    public ?PlanConfig $config = null;
     public ?MemberCap $memberCap = null;
 
     /**
@@ -59,16 +55,6 @@ class CreatePlanCommand
     public function setDescription(?string $description): self
     {
         $this->description = new Description($description);
-        return $this;
-    }
-
-    /**
-     * @param null|int $creditCount 
-     * @return CreatePlanCommand 
-     */
-    public function setCreditCount(?int $creditCount): self
-    {
-        $this->creditCount = new CreditCount($creditCount);
         return $this;
     }
 
@@ -119,12 +105,6 @@ class CreatePlanCommand
     public function setFeatureList(string ...$features): self
     {
         $this->featureList = new FeatureList(...$features);
-        return $this;
-    }
-
-    public function setConfig(array $config): self
-    {
-        $this->config = new PlanConfig($config);
         return $this;
     }
 

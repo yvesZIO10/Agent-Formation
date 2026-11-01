@@ -9,13 +9,13 @@ use Workspace\Infrastructure\Security\KeyEncryptionKeyProviderInterface;
 
 /**
  * Whether the secrets the application cannot work without are present:
- * the session signing key and the audit and BYOK keyrings. Only a boolean is
+ * the session signing key and the audit and key encryption keyrings. Only a boolean is
  * exposed; values, versions and key material are never reported.
  */
 final class ConfigurationProbe
 {
     public function __construct(
-        private KeyEncryptionKeyProviderInterface $byokKeys,
+        private KeyEncryptionKeyProviderInterface $keyEncryptionKeys,
     ) {
     }
 
@@ -24,7 +24,7 @@ final class ConfigurationProbe
         return trim((string) env('JWT_TOKEN', '')) !== ''
             && (int) env('AUDIT_LOG_HMAC_CURRENT_VERSION', 0) >= 1
             && trim((string) env('AUDIT_LOG_HMAC_KEYS', '{}')) !== '{}'
-            && $this->byokKeyringIsReady();
+            && $this->keyEncryptionKeyringIsReady();
     }
 
     /**
@@ -33,10 +33,10 @@ final class ConfigurationProbe
      * KMS adapter; reading the environment variable alone took a working
      * server out of service.
      */
-    private function byokKeyringIsReady(): bool
+    private function keyEncryptionKeyringIsReady(): bool
     {
         try {
-            $this->byokKeys->assertReady();
+            $this->keyEncryptionKeys->assertReady();
 
             return true;
         } catch (Throwable) {

@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace User\Infrastructure\Privacy;
 
-use Ai\Domain\Embedding\VectorStoreInterface;
 use RuntimeException;
-use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\FileSystem\FileSystemInterface;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
@@ -17,43 +15,9 @@ final class PrivacyStorageEraser
         private PrivacyErasureStore $store,
         private PrivacyErasureAssetStore $assets,
         private PrivacyAssetRevalidator $revalidator,
-        private VectorStoreInterface $vectors,
         private CdnInterface $cdn,
         private PrivateStorageInterface $privateStorage,
     ) {
-    }
-
-    public function deleteEmbeddings(string $requestId): int
-    {
-        $deleted = 0;
-        $retained = 0;
-        $userId = $this->store->userId($requestId);
-        foreach ($this->assets->pending($requestId, 'embedding') as $asset) {
-            $target = (string) $asset['target_id'];
-            if (!$this->revalidator->embeddingRemainsExclusive($target, $userId)) {
-                $this->assets->retainAsShared($asset['id']);
-                $retained++;
-                continue;
-            }
-
-            $this->vectors->remove(new Id($target));
-            $this->assets->complete($asset['id']);
-            $deleted++;
-        }
-
-        if ($deleted > 0) {
-            $this->assets->incrementCounters(
-                $requestId,
-                ['embeddings_deleted' => $deleted]
-            );
-        }
-        if ($retained > 0) {
-            $this->assets->incrementCounters(
-                $requestId,
-                ['embeddings_reclassified_as_shared' => $retained]
-            );
-        }
-        return $deleted;
     }
 
     public function deleteFiles(string $requestId): int

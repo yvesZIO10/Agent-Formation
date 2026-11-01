@@ -100,12 +100,6 @@ interface UserRepositoryInterface extends RepositoryInterface
     public function filterByEmailVerificationStatus(IsEmailVerified $isEmailVerified): static;
 
     /**
-     * @param Id|UserEntity $ref
-     * @return static
-     */
-    public function filterByRef(Id|UserEntity $ref): static;
-
-    /**
      * Filter user entities collection by the created after the date
      *
      * @param DateTimeInterface $date

@@ -220,8 +220,7 @@ final class PrivacyLegalHoldService
         Connection $connection,
         string $digest,
     ): void {
-        // A real write is portable across MySQL and SQLite: it serializes the
-        // hold decision with claimNextStep without relying on SELECT FOR UPDATE.
+        // A real write serializes the hold decision with claimNextStep without relying on SELECT FOR UPDATE.
         $connection->executeStatement(
             'UPDATE privacy_erasure_request'
             . ' SET lock_version = lock_version + 1 WHERE subject_digest = ?',

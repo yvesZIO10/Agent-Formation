@@ -368,7 +368,6 @@ final class PrivacyErasureStepCoordinator
         return match ($value) {
             'governance' => PrivacyErasureStep::GOVERNANCE,
             'cancel_subscriptions' => PrivacyErasureStep::CANCEL_SUBSCRIPTIONS,
-            'delete_embeddings' => PrivacyErasureStep::DELETE_EMBEDDINGS,
             'delete_files' => PrivacyErasureStep::DELETE_FILES,
             'delete_private_data' => PrivacyErasureStep::DELETE_PRIVATE_DATA,
             'anonymize_shared_and_subject' =>

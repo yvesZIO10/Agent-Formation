@@ -8,10 +8,6 @@ use Doctrine\Migrations\Tools\Console\Command as MigrationsCommand;
 use Presentation\Commands;
 
 return [
-    'app:missions:diagnostics' => \AgentWork\Infrastructure\Commands\MissionDiagnosticsCommand::class,
-    'app:missions:events' => \AgentWork\Infrastructure\Commands\CollectMissionEventsCommand::class,
-    'app:missions:renders' => \AgentWork\Infrastructure\Commands\RenderEditsCommand::class,
-    'app:missions:costs' => \AgentWork\Infrastructure\Commands\MissionCostsCommand::class,
     // Doctrine DBAL Commands
     'dbal:run-sql' => RunSqlCommand::class,
 
@@ -47,43 +43,13 @@ return [
     'migrations:version' => MigrationsCommand\VersionCommand::class,
 
     // Application Commands
-    'app:missions:dispatch' => \AgentWork\Infrastructure\Commands\DispatchMissionsCommand::class,
-    'app:missions:operations' => \AgentWork\Infrastructure\Commands\MissionOperationsCommand::class,
-    'app:models:retire' => Commands\RetireModelsCommand::class,
-    'app:ops:alert' => Commands\AlertOperatorsCommand::class,
     // Off-site copy of the backups (US-080, C2-07, C2-08): scripts/backup/lib.sh calls it.
     'app:backup:vault' => Commands\BackupVaultCommand::class,
-    'app:access:audit' => Commands\AuditAccessCommand::class,
-    'app:access:purge-trash' => Commands\PurgeAccessTrashCommand::class,
-    'app:access:rebuild-folder-closure' => Commands\RebuildFolderClosureCommand::class,
-    'app:access:reconcile-links' => Commands\ReconcileAccessLinksCommand::class,
-    'app:import:seeds' => Commands\ImportSeedsCommand::class,
-    // Kept: the installer and existing deployment scripts call this name.
-    'app:import:presets' => Commands\ImportSeedsCommand::class,
-    'app:sync:style-catalog' => Commands\SyncStyleCatalogCommand::class,
-    'app:sync:fal-pricing' => Commands\SyncFalPricingCommand::class,
-    'app:make:module' => Commands\MakeModuleCommand::class,
-    'app:locale:extract' => Commands\ExtractLocaleMessagesCommand::class,
-    'app:locale:translate' => Commands\TranslateLocaleMessagesCommand::class,
     'app:locale:build' => Commands\BuildLocaleAssetsCommand::class,
     'app:cache:warm' => Commands\WarmCacheCommand::class,
-    'app:migrate:private-files' => Commands\MigratePrivateFilesCommand::class,
-    'app:microsoft:process-import' => Commands\ProcessSharePointImportCommand::class,
-    'app:microsoft:prepare-local' => Commands\PrepareMicrosoftLocalValidationCommand::class,
     'app:privacy:erasure' => Commands\PrivacyErasureCommand::class,
     'app:privacy:legal-hold' => Commands\PrivacyLegalHoldCommand::class,
-    'app:rag:reconcile' => Commands\ReconcileManagedRagOperationsCommand::class,
-    'app:rag:purge-local-sharepoint' => Commands\PurgeLocalSharePointArtifactsCommand::class,
-    'app:rag:smoke-test' => Commands\ManagedRagSmokeTestCommand::class,
-    'app:rag:verify-connection' => Commands\VerifyManagedRagConnectionCommand::class,
-    'app:security:migrate-byok' => Commands\MigrateByokSecretsCommand::class,
     'app:security:encrypt-option-secrets' => Commands\EncryptOptionSecretsCommand::class,
-    'app:security:encrypt-model-registry' => Commands\EncryptModelRegistrySecretsCommand::class,
-    'app:security:sweep-luma-inputs' => Commands\SweepLumaTemporaryInputsCommand::class,
     'app:security:verify-audit-log' => Commands\VerifySecurityAuditCommand::class,
-    'app:update' => Commands\UpdateCommand::class,
-    'app:work-folder:index-context' => Commands\IndexWorkFolderContextCommand::class,
-    'app:watch:refresh-excerpts' => Commands\RefreshWatchExcerptsCommand::class,
-    'app:watch:schedule' => Commands\ScheduleWatchesCommand::class,
     'app:generate-key' => Commands\GenerateKeyCommand::class,
 ];

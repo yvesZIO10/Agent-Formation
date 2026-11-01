@@ -12,7 +12,6 @@ use RuntimeException;
 use Shared\Infrastructure\BootstrapperInterface;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 use Workspace\Infrastructure\Repositories\DoctrineOrm\WorkspaceRepository;
-use Workspace\Infrastructure\Security\ByokSecretCipher;
 use Workspace\Infrastructure\Security\EnvironmentKeyEncryptionKeyProvider;
 use Workspace\Infrastructure\Security\KeyEncryptionKeyProviderInterface;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
@@ -24,7 +23,7 @@ class WorkspaceModuleBootstrapper implements BootstrapperInterface
         private Application $app,
         private ContainerInterface $container,
         #[Inject('config.environment')]
-        private string $environment = 'install',
+        private string $environment = 'prod',
         #[Inject('config.security.byok_kek_provider_class')]
         private string $keyProviderClass = EnvironmentKeyEncryptionKeyProvider::class,
     ) {
@@ -51,7 +50,7 @@ class WorkspaceModuleBootstrapper implements BootstrapperInterface
                 true,
             )
         ) {
-            throw new RuntimeException('The BYOK KEK provider is invalid.');
+            throw new RuntimeException('The key encryption key provider is invalid.');
         }
 
         $this->app->set(
@@ -60,8 +59,8 @@ class WorkspaceModuleBootstrapper implements BootstrapperInterface
         );
 
         if (strtolower($this->environment) === 'prod') {
-            // Production cannot boot with BYOK cryptography missing or invalid.
-            $this->container->get(ByokSecretCipher::class)->assertReady();
+            // Production cannot boot with its key encryption keys missing or invalid.
+            $this->container->get(KeyEncryptionKeyProviderInterface::class)->assertReady();
         }
     }
 }

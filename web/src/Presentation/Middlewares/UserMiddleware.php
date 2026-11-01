@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
-use Access\Domain\Services\AccessDecisionService;
 use DomainException;
 use Easy\Container\Attributes\Inject;
 use Firebase\JWT\BeforeValidException;
@@ -15,7 +14,6 @@ use Override;
 use Presentation\Cookies\UserCookie;
 use Presentation\Jwt\UserJwt;
 use Presentation\Security\AuthenticationContext;
-use Presentation\Security\AccessSerializationContext;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -46,7 +44,6 @@ class UserMiddleware implements MiddlewareInterface
         #[Inject('option.features.admin_api.is_enabled')]
         private ?bool $isAdminApiEnabled = null,
         private ?UserPresenceRecorder $presenceRecorder = null,
-        private ?AccessDecisionService $access = null,
     ) {
     }
 
@@ -105,14 +102,7 @@ class UserMiddleware implements MiddlewareInterface
             }
         }
 
-        AccessSerializationContext::set($user);
-        $this->access?->beginRequest();
-        try {
-            $response = $handler->handle($request);
-        } finally {
-            $this->access?->endRequest();
-            AccessSerializationContext::clear();
-        }
+        $response = $handler->handle($request);
 
         return $sessionMethod === AuthenticationContext::COOKIE && $session instanceof UserJwt && $user === $session->user
             ? self::renewSession($request, $response, $session)

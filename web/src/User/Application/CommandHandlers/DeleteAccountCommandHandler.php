@@ -50,10 +50,6 @@ class DeleteAccountCommandHandler
             }
 
             $user->verifyPassword($cmd->password);
-        } elseif ($user->isMicrosoftManaged()) {
-            throw new AccountDeletionBlockedException(
-                'Microsoft-managed account deletion requires the enterprise removal workflow.',
-            );
         } elseif (
             $cmd->emailConfirmation === null
             || !hash_equals(

@@ -71,9 +71,6 @@ class SignupRequestHandler extends AuthApi implements
             $cmd->setIp($payload->ip);
         }
 
-        if (property_exists($payload, 'ref')) {
-            $cmd->setRefCode($payload->ref);
-        }
 
         $ip = $request->getAttribute(ClientIpMiddleware::class);
         if ($ip) {
@@ -117,7 +114,6 @@ class SignupRequestHandler extends AuthApi implements
             'password' => 'required|string|min:8|max:128'
                 . '|regex:/\A[^\x00]*\z/D|different:email|uncommon_password',
             'locale' => 'string|max:5',
-            'ref' => 'string'
         ];
 
         if ($this->phoneRequirementPolicy === 'relaxed') {

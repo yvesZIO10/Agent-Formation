@@ -8,7 +8,6 @@ use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
-use Presentation\Middlewares\DemoEnvironmentMiddleware;
 use Presentation\Resources\Api\UserResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\ValidationException;
@@ -22,7 +21,6 @@ use User\Application\Commands\UpdateUserCommand;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\UserNotFoundException;
 
-#[Middleware(DemoEnvironmentMiddleware::class)]
 #[Route(path: '/', method: RequestMethod::PUT)]
 #[Route(path: '/', method: RequestMethod::POST)]
 class UpdateAccountRequestHandler extends AccountApi implements

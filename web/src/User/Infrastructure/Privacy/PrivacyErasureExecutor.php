@@ -37,8 +37,6 @@ final class PrivacyErasureExecutor
                 $this->assertGovernance($requestId),
             PrivacyErasureStep::CANCEL_SUBSCRIPTIONS =>
                 $this->cancelSubscriptions($requestId, (string) $userId),
-            PrivacyErasureStep::DELETE_EMBEDDINGS =>
-                $this->storage->deleteEmbeddings($requestId),
             PrivacyErasureStep::DELETE_FILES =>
                 $this->storage->deleteFiles($requestId),
             PrivacyErasureStep::DELETE_PRIVATE_DATA =>

@@ -6,7 +6,6 @@ namespace Billing\Infrastructure\Payments;
 
 use Billing\Domain\Entities\AbstractPlanSuperclass;
 use Billing\Infrastructure\Payments\Exceptions\GatewayNotFoundException;
-use Easy\Container\Attributes\Inject;
 use Override;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
@@ -21,9 +20,6 @@ class PaymentGatewayFactory implements PaymentGatewayFactoryInterface
 
     public function __construct(
         private ContainerInterface $container,
-        private ?string $cardPaymentGatewayKey = 'stripe',
-        #[Inject('config.security.offline_payments_enabled')]
-        private bool $offlinePaymentsEnabled = false,
     ) {
     }
 
@@ -35,10 +31,6 @@ class PaymentGatewayFactory implements PaymentGatewayFactoryInterface
     public function getIterator(): Traversable
     {
         foreach ($this->gateways as $key => $gateway) {
-            if ($key === PaymentGatewayFactoryInterface::CARD_PAYMENT_GATEWAY_KEY) {
-                continue;
-            }
-
             yield $key => $this->create($key);
         }
     }
@@ -78,13 +70,6 @@ class PaymentGatewayFactory implements PaymentGatewayFactoryInterface
         }
 
         if (
-            $resolved instanceof OfflinePaymentGatewayInterface
-            && !$this->offlinePaymentsEnabled
-        ) {
-            throw new GatewayNotFoundException($gateway);
-        }
-
-        if (
             $resolved instanceof PlanAwarePaymentGatewayInterface
             && !$resolved->supportsPlan($plan)
         ) {
@@ -97,11 +82,6 @@ class PaymentGatewayFactory implements PaymentGatewayFactoryInterface
     #[Override]
     public function canonicalKey(string $gateway): string
     {
-        if ($gateway === PaymentGatewayFactoryInterface::CARD_PAYMENT_GATEWAY_KEY) {
-            return $this->cardPaymentGatewayKey
-                ?: PaymentGatewayFactoryInterface::CARD_PAYMENT_GATEWAY_KEY;
-        }
-
         return $gateway;
     }
 
@@ -111,10 +91,6 @@ class PaymentGatewayFactory implements PaymentGatewayFactoryInterface
         string|PaymentGatewayInterface $gateway
     ): static {
         $this->gateways[$key] = $gateway;
-
-        if ($key == $this->cardPaymentGatewayKey) {
-            $this->gateways[PaymentGatewayFactoryInterface::CARD_PAYMENT_GATEWAY_KEY] = $gateway;
-        }
 
         return $this;
     }

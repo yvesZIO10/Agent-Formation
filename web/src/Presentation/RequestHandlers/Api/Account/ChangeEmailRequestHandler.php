@@ -9,7 +9,6 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\HttpException;
-use Presentation\Middlewares\DemoEnvironmentMiddleware;
 use Presentation\Resources\Api\UserResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\ValidationException;
@@ -25,7 +24,6 @@ use User\Domain\Exceptions\EmailTakenException;
 use User\Domain\Exceptions\InvalidPasswordException;
 use User\Domain\Exceptions\UserNotFoundException;
 
-#[Middleware(DemoEnvironmentMiddleware::class)]
 #[Route(path: '/email', method: RequestMethod::PUT)]
 #[Route(path: '/email', method: RequestMethod::POST)]
 class ChangeEmailRequestHandler extends AccountApi implements

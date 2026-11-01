@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace File\Domain\Entities;
 
-use Ai\Domain\ValueObjects\Embedding;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;

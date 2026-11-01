@@ -1,9 +1,0 @@
-{# Pinning the editor's side conversation, from its head bar "…" menu: the
-   same toggle the conversations library offers on each row. #}
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); toggleConversationPin(item)">
-		<i class="ti ti-pin"></i>
-		<span x-show="!item.is_pinned">{{ __('Pin') }}</span>
-		<span x-show="item.is_pinned">{{ __('Unpin') }}</span>
-	</button>
-</li>

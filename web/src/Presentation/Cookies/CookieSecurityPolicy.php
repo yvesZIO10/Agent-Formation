@@ -37,6 +37,6 @@ final class CookieSecurityPolicy
 
     private function isProduction(): bool
     {
-        return strtolower(trim((string) env('ENVIRONMENT', 'install'))) === 'prod';
+        return strtolower(trim((string) env('ENVIRONMENT', 'prod'))) === 'prod';
     }
 }

@@ -221,19 +221,6 @@ class UserRepository extends AbstractRepository implements
     }
 
     #[Override]
-    public function filterByRef(Id|UserEntity $ref): static
-    {
-        $id = $ref instanceof UserEntity
-            ? $ref->getId()
-            : $ref;
-
-        return $this->filter(static function (QueryBuilder $qb) use ($id) {
-            $qb->andWhere(self::ALIAS . '.referredBy = :ref')
-                ->setParameter(':ref', $id->getValue()->getBytes(), Types::BINARY);
-        });
-    }
-
-    #[Override]
     public function search(string $terms): static
     {
         return $this->filter(
@@ -274,19 +261,7 @@ class UserRepository extends AbstractRepository implements
         SortDirection $dir,
         ?SortParameter $sortParameter = null
     ): static {
-        $asp = [SortParameter::CLICKS, SortParameter::REFERRALS, SortParameter::WITHDRAWN];
-
-        $cloned = $this;
-
-        // First join the affiliate table if needed
-        if (in_array($sortParameter, $asp)) {
-            $cloned = $this->filter(static function (QueryBuilder $qb) {
-                $qb->leftJoin(self::ALIAS . '.affiliate', 'affiliate');
-            });
-        }
-
-        // Then do the sorting
-        $cloned = $cloned->doSort($dir, $this->getSortKey($sortParameter));
+        $cloned = $this->doSort($dir, $this->getSortKey($sortParameter));
         $cloned->sortParameter = $sortParameter;
 
         return $cloned;
@@ -328,9 +303,6 @@ class UserRepository extends AbstractRepository implements
             SortParameter::CREATED_AT => 'createdAt',
             SortParameter::UPDATED_AT => 'updatedAt',
 
-            SortParameter::CLICKS => 'affiliate/clickCount.value',
-            SortParameter::REFERRALS => 'affiliate/referralCount.value',
-            SortParameter::WITHDRAWN => 'affiliate/withdrawn.value',
             default => null
         };
     }
@@ -352,9 +324,6 @@ class UserRepository extends AbstractRepository implements
             SortParameter::CREATED_AT => $cursor->getCreatedAt(),
             SortParameter::UPDATED_AT => $cursor->getUpdatedAt(),
 
-            SortParameter::CLICKS => $cursor->getAffiliate()->getClickCount()->value,
-            SortParameter::REFERRALS => $cursor->getAffiliate()->getReferralCount()->value,
-            SortParameter::WITHDRAWN => $cursor->getAffiliate()->getWithdrawn()->value,
             default => null
         };
     }

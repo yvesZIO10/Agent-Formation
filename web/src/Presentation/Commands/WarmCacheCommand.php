@@ -42,7 +42,7 @@ final class WarmCacheCommand extends Command
         #[Inject('config.enable_debugging')]
         private bool $debuggingEnabled = false,
         #[Inject('config.environment')]
-        private string $environment = 'install',
+        private string $environment = 'prod',
     ) {
         parent::__construct();
     }

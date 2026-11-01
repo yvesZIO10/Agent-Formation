@@ -41,10 +41,6 @@ class UpdatePlanCommandHandler
             $plan->setDescription($cmd->description);
         }
 
-        if ($cmd->creditCount) {
-            $plan->setCreditCount($cmd->creditCount);
-        }
-
         if ($cmd->superiority) {
             $plan->setSuperiority($cmd->superiority);
         }
@@ -63,10 +59,6 @@ class UpdatePlanCommandHandler
 
         if ($cmd->featureList) {
             $plan->setFeatureList($cmd->featureList);
-        }
-
-        if ($cmd->config) {
-            $plan->setConfig($cmd->config);
         }
 
         if ($cmd->memberCap) {

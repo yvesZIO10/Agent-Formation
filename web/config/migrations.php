@@ -2,14 +2,6 @@
 
 declare(strict_types=1);
 
-$driver = function_exists('env')
-    ? (string) env('DB_DRIVER', 'mysql')
-    : (string) (getenv('DB_DRIVER') ?: 'mysql');
-
-$migrationsPaths = str_contains(strtolower($driver), 'sqlite')
-    ? ['Migrations\Sqlite' => './migrations/sqlite']
-    : ['Migrations\MySql' => './migrations/mysql'];
-
 return [
     'table_storage' => [
         'table_name' => 'migration',
@@ -19,5 +11,5 @@ return [
         'execution_time_column_name' => 'execution_time',
     ],
 
-    'migrations_paths' => $migrationsPaths,
+    'migrations_paths' => ['Migrations' => './migrations'],
 ];

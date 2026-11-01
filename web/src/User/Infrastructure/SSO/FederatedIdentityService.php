@@ -122,9 +122,6 @@ final class FederatedIdentityService
         if (isset($params['city_name']) && is_string($params['city_name'])) {
             $command->setCityName($params['city_name']);
         }
-        if (isset($params['ref'])) {
-            $command->setRefCode($params['ref']);
-        }
 
         /** @var UserEntity $user */
         $user = $this->dispatcher->dispatch($command);

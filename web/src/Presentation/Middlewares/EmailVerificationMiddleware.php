@@ -35,7 +35,6 @@ class EmailVerificationMiddleware implements MiddlewareInterface
             || strpos($path, '/app/settings') === 0
             || strpos($path, '/api/account') === 0
             || strpos($path, '/api/auth') === 0
-            || $user->isMicrosoftManaged()
             || $user->isEmailVerified()->value
         ) {
             return $handler->handle($request);

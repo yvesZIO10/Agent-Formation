@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shared\Infrastructure\Uploads;
 
-use Ai\Infrastructure\Services\Tools\Media\ConversationMediaCatalogue;
 use Psr\Http\Message\UploadedFileInterface;
 use ZipArchive;
 use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
@@ -195,10 +194,7 @@ final class UploadPolicy
         ];
 
         $allowed = match ($kind) {
-            // A recording too, as far as the chat's transcription tool reads it:
-            // the composer offers them since V5.1 and a refusal here broke it.
-            UploadKind::CHAT => $documents + $image
-                + array_intersect_key($audio, array_flip(ConversationMediaCatalogue::AUDIBLE)),
+            UploadKind::CHAT => $documents + $image,
             UploadKind::SOURCE => $documents,
             UploadKind::AUDIO, UploadKind::MEETING => $audio,
             UploadKind::AVATAR => $image,

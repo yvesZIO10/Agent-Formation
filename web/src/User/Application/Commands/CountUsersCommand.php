@@ -24,7 +24,6 @@ class CountUsersCommand
     public ?IsEmailVerified $isEmailVerified = null;
     public ?DateTimeInterface $after = null;
     public ?DateTimeInterface $before = null;
-    public null|Id|UserEntity $ref = null;
 
     /** Search terms/query */
     public ?string $query = null;
@@ -82,12 +81,6 @@ class CountUsersCommand
 
         $this->before = $date;
 
-        return $this;
-    }
-
-    public function setRef(string|Id|UserEntity $ref): self
-    {
-        $this->ref = is_string($ref) ? new Id($ref) : $ref;
         return $this;
     }
 }

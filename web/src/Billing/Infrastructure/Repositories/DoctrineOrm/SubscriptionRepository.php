@@ -215,7 +215,6 @@ class SubscriptionRepository extends AbstractRepository implements
             SubscriptionSortParameter::ID => $cursor->getId()->getValue()->getBytes(),
             SubscriptionSortParameter::CREATED_AT => $cursor->getCreatedAt(),
             SubscriptionSortParameter::UPDATED_AT => $cursor->getUpdatedAt(),
-            SubscriptionSortParameter::USAGE_COUNT => $cursor->getUsageCount()->value,
             default => null
         };
     }
@@ -227,7 +226,6 @@ class SubscriptionRepository extends AbstractRepository implements
             SubscriptionSortParameter::ID => 'id.value',
             SubscriptionSortParameter::CREATED_AT => 'createdAt',
             SubscriptionSortParameter::UPDATED_AT => 'updatedAt',
-            SubscriptionSortParameter::USAGE_COUNT => 'usageCount.value',
             default => null
         };
     }

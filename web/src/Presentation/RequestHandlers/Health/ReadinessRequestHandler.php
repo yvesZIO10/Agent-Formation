@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Health;
 
-use Ai\Infrastructure\Services\Luma\LumaSweeperHeartbeat;
 use Doctrine\ORM\EntityManagerInterface;
-use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
@@ -40,14 +38,6 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
         private EntityManagerInterface $entityManager,
         private StorageProbe $storage,
         private ConfigurationProbe $configuration,
-        private ?LumaSweeperHeartbeat $lumaSweeperHeartbeat = null,
-        #[Inject('config.security.provider_remote_assets_enabled')]
-        private bool $providerRemoteAssetsEnabled = false,
-        #[Inject('config.security.luma_temp_input_sweeper_enabled')]
-        private bool $lumaSweeperEnabled = false,
-        #[Inject('config.security.luma_temp_input_sweeper_max_staleness')]
-        private int $lumaSweeperMaxStaleness = 7_200,
-        private ?\AgentWork\Application\MissionObservability $missions = null,
         private ?CacheInterface $cache = null,
     ) {
     }
@@ -91,27 +81,13 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
     /** @return array<string, bool> */
     private function probe(): array
     {
-        $checks = [
+        return [
             'database' => $this->databaseIsReady(),
             'configuration' => $this->configuration->isConfigured(),
             ...$this->storage->checks(),
             // V5.1, 04/10: a stale metadata cache answered "ready" while every page failed.
             'doctrine_mapping' => $this->mappingIsReady(),
         ];
-
-        if ($this->missions !== null) {
-            $checks['mission_dispatcher'] = $this->missions->isFresh();
-        }
-
-        if ($this->providerRemoteAssetsEnabled) {
-            $checks['luma_input_sweeper'] = $this->lumaSweeperEnabled
-                && $this->lumaSweeperHeartbeat !== null
-                && $this->lumaSweeperHeartbeat->isFresh(
-                    $this->lumaSweeperMaxStaleness
-                );
-        }
-
-        return $checks;
     }
 
     /** @return array<string, bool>|null */

@@ -114,7 +114,6 @@
 			<a href="/app/settings/connections" class="button button-sm button-outline">{{ p__('mcp', 'Manage connections') }}</a>
 		</section>
 
-		{% include "snippets/missions/privacy-reviews.twig" %}
 
 		<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
 			<div class="flex justify-between items-center">
@@ -595,7 +594,6 @@
 					<h2>{{ p__('heading', 'Consumption') }}</h2>
 					<div class="text-sm text-content-dimmed">{{ __('Credits spent in this workspace, by member and by kind.') }}</div>
 				</div>
-				{% include "/snippets/consumption.twig" with {url: '`/workspaces/${$store.workspace.id}/consumption`', whole_workspace: true} %}
 			</section>
 		</template>
 

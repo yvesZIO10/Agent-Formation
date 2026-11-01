@@ -12,7 +12,4 @@ enum SortParameter: string
     case CREATED_AT = 'created_at';
     case UPDATED_AT = 'updated_at';
 
-    case CLICKS = 'clicks';
-    case REFERRALS = 'referrals';
-    case WITHDRAWN = 'withdrawn';
 }

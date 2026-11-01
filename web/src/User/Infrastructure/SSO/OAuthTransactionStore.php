@@ -11,7 +11,6 @@ use Ramsey\Uuid\Uuid;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use User\Infrastructure\SSO\Exceptions\InvalidOAuthTransactionException;
-use Microsoft\Domain\ValueObjects\MicrosoftTenantId;
 
 class OAuthTransactionStore
 {
@@ -39,52 +38,11 @@ class OAuthTransactionStore
         );
     }
 
-    public function beginWorkspaceScoped(
-        string $provider,
-        Id $workspaceId,
-        MicrosoftTenantId $expectedTenantId,
-        string $intent = OAuthTransaction::INTENT_LOGIN,
-        ?UserEntity $linkUser = null,
-    ): OAuthTransaction {
-        if (!in_array($intent, [
-            OAuthTransaction::INTENT_LOGIN,
-            OAuthTransaction::INTENT_ENTERPRISE_ONBOARDING,
-            OAuthTransaction::INTENT_GRAPH_CONNECT,
-        ], true)) {
-            throw new \InvalidArgumentException('Invalid workspace-scoped OAuth intent.');
-        }
-        return $this->beginTransaction(
-            $provider,
-            true,
-            $intent,
-            $linkUser,
-            $workspaceId,
-            $expectedTenantId,
-        );
-    }
-
-    public function beginWorkspaceMicrosoftSetup(
-        string $provider,
-        Id $workspaceId,
-        UserEntity $owner,
-    ): OAuthTransaction {
-        return $this->beginTransaction(
-            $provider,
-            true,
-            OAuthTransaction::INTENT_WORKSPACE_MICROSOFT_SETUP,
-            $owner,
-            $workspaceId,
-        );
-    }
-
     private function beginTransaction(
         string $provider,
         bool $withNonce,
         string $intent,
         ?UserEntity $linkUser = null,
-        ?Id $expectedWorkspaceId = null,
-        ?MicrosoftTenantId $expectedTenantId = null,
-        ?string $context = null,
     ): OAuthTransaction {
         $state = $this->randomToken(32);
         $codeVerifier = $this->randomToken(64);
@@ -102,9 +60,6 @@ class OAuthTransactionStore
             $expiresAt,
             $intent,
             $linkUser?->getId(),
-            $expectedWorkspaceId,
-            $expectedTenantId,
-            $context,
         );
 
         $connection = $this->em->getConnection();
@@ -120,13 +75,9 @@ class OAuthTransactionStore
             'browser_binding_hash' => hash('sha256', $browserBinding),
             'intent' => $intent,
             'link_user_id' => $linkUser?->getId()->getValue()->getBytes(),
-            'expected_workspace_id' => $expectedWorkspaceId?->getValue()->getBytes(),
-            'expected_tenant_id' => $expectedTenantId?->value,
             'created_at' => $now->format('Y-m-d H:i:s'),
             'expires_at' => $expiresAt->format('Y-m-d H:i:s'),
-        // Only MCP authorizations carry a context: sign-ins keep working on a
-        // database that has not received the column yet.
-        ] + ($context === null ? [] : ['context' => $context]));
+        ]);
 
         return $transaction;
     }
@@ -194,10 +145,6 @@ class OAuthTransactionStore
                 }
                 $linkUserId = new Id(Uuid::fromBytes($bytes)->toString());
             }
-            $workspaceId = $this->binaryId($row['expected_workspace_id'] ?? null);
-            $tenantId = isset($row['expected_tenant_id']) && is_string($row['expected_tenant_id'])
-                ? new MicrosoftTenantId($row['expected_tenant_id'])
-                : null;
 
             $codeVerifier = (string) $row['code_verifier'];
 
@@ -211,9 +158,6 @@ class OAuthTransactionStore
                 $expiresAt,
                 (string) $row['intent'],
                 $linkUserId,
-                $workspaceId,
-                $tenantId,
-                isset($row['context']) && is_string($row['context']) ? $row['context'] : null,
             );
         });
 
@@ -225,18 +169,6 @@ class OAuthTransactionStore
         }
 
         return $transaction;
-    }
-
-    private function binaryId(mixed $value): ?Id
-    {
-        if ($value === null) {
-            return null;
-        }
-        $bytes = is_resource($value) ? stream_get_contents($value) : $value;
-        if (!is_string($bytes) || strlen($bytes) !== 16) {
-            throw new InvalidOAuthTransactionException('Invalid OAuth workspace binding.');
-        }
-        return new Id(Uuid::fromBytes($bytes)->toString());
     }
 
     private function randomToken(int $bytes): string

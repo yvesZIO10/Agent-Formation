@@ -48,10 +48,6 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
             $cmd->setName($payload->name);
         }
 
-        if (property_exists($payload, 'credit_count')) {
-            $cmd->setCreditCount($payload->credit_count === '' ? null : (float) $payload->credit_count);
-        }
-
         if (property_exists($payload, 'kind')) {
             $cmd->setKind($payload->kind);
         }
@@ -95,7 +91,6 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
     {
         $this->validator->validateRequest($req, [
             'name' => 'string|max:50',
-            'credit_count' => 'nullable|numeric|min:0',
             'kind' => 'sometimes|string|in:personal,shared',
         ]);
     }

@@ -11,9 +11,6 @@ use Gettext\Translations;
 use Gettext\Translator;
 use Gettext\TranslatorFunctions;
 use Iterator;
-use Plugin\Application\Commands\ListPluginsCommand;
-use Plugin\Domain\PluginWrapper;
-use Plugin\Domain\ValueObjects\Type;
 use Presentation\Response\RedirectResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -36,16 +33,10 @@ class LocaleMiddleware implements MiddlewareInterface
         #[Inject('config.dirs.locale')]
         private string $localeDir,
 
-        #[Inject('config.dirs.extensions')]
-        private string $extDir,
-
         private LocaleSettings $localeSettings,
 
         #[Inject('config.dirs.cache')]
         private string $cacheDir,
-
-        #[Inject('option.theme')]
-        private string $theme = 'avatawork/default',
 
         #[Inject('option.site.name')]
         private mixed $siteName = null,
@@ -76,16 +67,6 @@ class LocaleMiddleware implements MiddlewareInterface
             $languages
         );
 
-        $themeLocale = $this->loadTranslations(
-            $this->extDir . '/' . $this->theme . '/locale' . "/{locale}/LC_MESSAGES/theme.po",
-            $translations,
-            $languages,
-            function ($translation) {
-                return $translation->setDomain('theme');
-            }
-        );
-
-        $this->loadPluginTranslations($translations, $languages);
 
         $translator = new Translator();
         foreach ($translations as $compiled) {
@@ -96,22 +77,13 @@ class LocaleMiddleware implements MiddlewareInterface
         TranslatorFunctions::register(\Shared\Infrastructure\I18n\BrandedTranslator::wrap($translator, $this->siteName));
 
         $localeObj = null;
-        $themeLocaleObj = null;
         foreach ($this->localeSettings->all() as $loc) {
             if ($loc['code'] === $locale && $loc['enabled'] === true) {
                 $localeObj = $loc;
             }
-
-            if ($loc['code'] === $themeLocale && $loc['enabled'] === true) {
-                $themeLocaleObj = $loc;
-            }
         }
 
-        return $handler->handle(
-            $request
-                ->withAttribute('locale', $localeObj)
-                ->withAttribute('theme.locale', $themeLocaleObj)
-        );
+        return $handler->handle($request->withAttribute('locale', $localeObj));
     }
 
     private function loadTranslations(
@@ -263,52 +235,4 @@ class LocaleMiddleware implements MiddlewareInterface
         return implode('-', $parts);
     }
 
-    /**
-     * Load translations from plugin locale files
-     *
-     * @param array $translations Array to store loaded translations
-     * @param array $languages Preferred languages in order
-     * @return void
-     */
-    private function loadPluginTranslations(
-        array &$translations,
-        array $languages
-    ): void {
-        $plugins = [];
-
-        $cmd = new ListPluginsCommand();
-        $cmd->type = Type::PLUGIN;
-
-        try {
-            /** @var Iterator<int,PluginWrapper> $plugins */
-            $plugins = $this->dispatcher->dispatch($cmd);
-        } catch (Throwable $e) {
-            // Fail silently
-        }
-
-        foreach ($plugins as $pluginWrapper) {
-            $plugin = $pluginWrapper->context;
-            $pluginDir = $this->extDir . '/' . $plugin->name->value . '/locale';
-
-            if (!is_dir($pluginDir)) {
-                continue;
-            }
-
-            $this->loadTranslations(
-                $pluginDir . "/{locale}/LC_MESSAGES/messages.po",
-                $translations,
-                $languages,
-                function (Translations $translation) {
-                    // Try to get domain from X-Domain header, fallback to plugin name
-                    $headers = $translation->getHeaders();
-                    $domain = 'plugin';
-                    if ($headers->get('X-Domain')) {
-                        $domain = $headers->get('X-Domain');
-                    }
-
-                    return $translation->setDomain($domain);
-                }
-            );
-        }
-    }
 }

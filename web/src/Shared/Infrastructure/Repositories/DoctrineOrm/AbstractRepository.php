@@ -11,7 +11,6 @@ use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\DBAL\ParameterType;
-use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\ORM\Query;
 use InvalidArgumentException;
 use Iterator;
@@ -88,15 +87,10 @@ abstract class AbstractRepository implements RepositoryInterface
         );
     }
 
-    /**
-     * The rows of a query, a page at a time. On SQLite the paginator's second
-     * query, « id IN (…) », sends binary ids as text and finds nothing: one
-     * LIMIT query is used there instead. MySQL keeps the two-step paginator.
-     */
+    /** The rows of a query, a page at a time. */
     private function paginate(Query $query): Paginator
     {
-        // ponytail: on SQLite a to-many fetch join would need the two-step paginator; none exists today.
-        return new Paginator($query, !$this->em->getConnection()->getDatabasePlatform() instanceof SQLitePlatform);
+        return new Paginator($query, true);
     }
 
     /**

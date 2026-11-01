@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Billing\Infrastructure\Currency;
 
-use Affiliate\Domain\ValueObjects\Amount;
 use Billing\Domain\ValueObjects\Price;
 use Override;
 use Shared\Domain\ValueObjects\CurrencyCode;
@@ -19,10 +18,10 @@ class Exchange implements ExchangeInterface
 
     #[Override]
     public function convert(
-        Price|Amount $amount,
+        Price $amount,
         CurrencyCode|string $from,
         CurrencyCode|string $to
-    ): Price|Amount {
+    ): Price {
         if (is_string($from)) {
             $from = CurrencyCode::tryFrom($from) ?? CurrencyCode::USD;
         }

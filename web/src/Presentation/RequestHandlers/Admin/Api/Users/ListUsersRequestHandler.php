@@ -60,9 +60,6 @@ class ListUsersRequestHandler extends UserApi implements
             $cmd->setIsEmailVerified((bool) $params->is_email_verified);
         }
 
-        if (property_exists($params, 'ref')) {
-            $cmd->setRef($params->ref);
-        }
 
         if (property_exists($params, 'created_at')) {
             $parts = explode(':', $params->created_at, 2);
