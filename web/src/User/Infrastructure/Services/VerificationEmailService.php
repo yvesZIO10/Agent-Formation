@@ -15,8 +15,9 @@ class VerificationEmailService
     public function __construct(
         private EmailService $service,
         private CanonicalPublicUrl $publicUrls,
+        // Not set yet: the mail still leaves, an invited person needs it to accept.
         #[Inject('option.site.email_verification_policy')]
-        private ?string $policy = null,
+        private ?string $policy = 'relaxed',
     ) {
     }
 

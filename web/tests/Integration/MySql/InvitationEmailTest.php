@@ -75,7 +75,22 @@ final class InvitationEmailTest extends HttpTestCase
         ]);
     }
 
-    private function invite(): \Psr\Http\Message\ResponseInterface
+    public function testAFreshStackSendsTheVerificationAnInvitedPersonNeeds(): void
+    {
+        $person = new \User\Domain\Entities\UserEntity(
+            new \User\Domain\ValueObjects\Email('nouvelle@mail.test'),
+            new \User\Domain\ValueObjects\FirstName('Awa'),
+            new \User\Domain\ValueObjects\LastName('Kone'),
+        );
+        $sent = count($this->transport->sent);
+
+        $this->service(\User\Infrastructure\Services\VerificationEmailService::class)->send($person);
+
+        self::assertCount($sent + 1, $this->transport->sent);
+        self::assertStringContainsString('/verification/email/', $this->transport->sent[$sent]->toString());
+    }
+
+    private function invite():\Psr\Http\Message\ResponseInterface
     {
         return $this->request(
             'POST',
