@@ -6,6 +6,8 @@ import { toast } from '../base/toast';
 
 import { __ } from '../base/translate';
 
+const GIGABYTE = 1073741824;
+
 export function planView() {
     Alpine.data('plan', (currency, plan = null, isDuplicate = false) => ({
         tab: 'overview',
@@ -49,6 +51,9 @@ export function planView() {
             this.model = { ...this.model, ...model };
             this.model.price = (model.price / Math.pow(10, currency.fraction_digits)).toFixed(currency.fraction_digits);
             this.model.status = parseInt(model.status) || 0;
+            this.model.storage_cap_gb = model.storage_cap_bytes === null || model.storage_cap_bytes === undefined
+                ? null
+                : Number(model.storage_cap_bytes) / GIGABYTE;
             this.model.is_featured = model.is_featured == 1;
 
             const event = new Event("input", { bubbles: true });
@@ -56,7 +61,7 @@ export function planView() {
         },
 
         watch() {
-            ['member_cap', 'storage_cap_bytes', 'video_minutes_cap'].forEach((cap) => {
+            ['member_cap', 'storage_cap_gb', 'video_minutes_cap'].forEach((cap) => {
                 this.$watch(
                     `model.${cap}`,
                     (value) => {
@@ -74,6 +79,10 @@ export function planView() {
 
             let data = { ...this.model }
 
+            data.storage_cap_bytes = data.storage_cap_gb === null
+                ? null
+                : Math.round(data.storage_cap_gb * GIGABYTE);
+            delete data.storage_cap_gb;
             data.is_featured = data.is_featured ? 1 : 0;
             data.price = (data.price.replaceAll(' ', '') * Math.pow(10, currency.fraction_digits)).toFixed(0);
 

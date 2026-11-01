@@ -120,9 +120,6 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 									<div>{{ __('Lifetime') }}</div>
 								</template>
 
-								<template x-if="snapshot.billing_cycle == 'one-time'">
-									<div>{{ __('Add-on credits') }}</div>
-								</template>
 							</div>
 						</div>
 
@@ -144,14 +141,6 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 
 					<div class="flex flex-wrap gap-y-6 gap-x-10 items-center">
 						<div class="min-w-min">
-							<div class="label" x-text="snapshot.billing_cycle == 'one-time' ? `{{ p__('label', 'Add-on credits') }}` : `{{ p__('label', 'Monthly credits') }}`"></div>
-
-							<div>
-								<x-credit :data-value="snapshot.credit_count"></x-credit>
-							</div>
-						</div>
-
-						<div class="min-w-min">
 							<div class="label">
 								{{ p__('label', 'Member cap') }}
 							</div>
@@ -167,7 +156,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 							</div>
 
 							<div>
-								<span x-text="snapshot.storage_cap_bytes === null ? `{{ __('Unlimited') }}` : snapshot.storage_cap_bytes"></span>
+								<span x-text="snapshot.storage_cap_bytes === null ? `{{ __('Unlimited') }}` : `${snapshot.storage_cap_bytes / 1073741824} GB`"></span>
 							</div>
 						</div>
 
@@ -209,7 +198,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 						<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
 							<div class="col-span-3">{{ p__('label', 'Order') }}</div>
 							<div class="col-span-2">{{ p__('label', 'Status') }}</div>
-							<div class="col-span-2">{{ p__('label', 'Credits') }}</div>
+							<div class="col-span-2">{{ p__('label', 'Members') }}</div>
 							<div class="col-span-2">{{ p__('label', 'Total') }}</div>
 							<div class="col-span-2">{{ p__('label', 'Created') }}</div>
 							<div class="col-span-1"></div>

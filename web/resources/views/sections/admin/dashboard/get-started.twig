@@ -1,14 +1,10 @@
 {% set collapsed = true %}
 
-{# Any AI provider, not OpenAI first: the models come from several (r30). #}
-{% set ai_connected = option.openai.api_secret_key is defined or option.anthropic.api_key is defined or option.falai.api_key is defined %}
-
 {% if
   not ai_connected
-  or option.credit_rate is not defined 
   or plans_count is not defined 
   or plans_count < 1
-  or (option.stripe is not defined and option.paypal is not defined)
+  or option.paystack.secret_key is not defined
   or option.site is not defined
 %}
 	{% set collapsed = false %}
@@ -26,75 +22,6 @@
 	</div>
 
 	<div class="flex flex-col gap-6 group-[[collapsed]]:hidden">
-		<div class="flex relative gap-4 justify-between items-center">
-			<div class="flex gap-4 items-center">
-				<x-avatar icon="plug-connected"></x-avatar>
-
-				<div>
-					<div>{{ __('Connect an AI provider') }}</div>
-					<div class="text-sm text-content-dimmed">
-						{{ __('Add the API key of at least one provider, such as OpenAI, Anthropic or fal.') }}
-					</div>
-				</div>
-			</div>
-
-			{% if ai_connected %}
-				<div class="flex gap-4 items-center text-success">
-					<span class="hidden font-medium md:inline">{{ __('Done') }}</span>
-
-					<x-avatar class="bg-success/25 text-success" icon="square-rounded-check-filled"></x-avatar>
-				</div>
-			{% else %}
-				<div class="hidden md:block">
-					<a href="admin/settings" class="button button-dimmed button-sm">
-						{{ p__('button', 'Connect') }}
-					</a>
-				</div>
-
-				<div class="block md:hidden">
-					<a href="admin/settings" class="absolute top-0 left-0 z-10 w-full h-full"></a>
-
-					<x-avatar icon="arrow-right"></x-avatar>
-				</div>
-			{% endif %}
-		</div>
-
-		<div class="flex relative gap-4 justify-between items-center">
-			<div class="flex gap-4 items-center">
-				<x-avatar icon="decimal"></x-avatar>
-
-				<div>
-					<div>
-						{{ __('Define credit usage rates') }}
-					</div>
-
-					<div class="text-sm text-content-dimmed">
-						{{ __('Set the credit ratios against 3rd party services.') }}
-					</div>
-				</div>
-			</div>
-
-			{% if option.credit_rate is defined %}
-				<div class="flex gap-4 items-center text-success">
-					<span class="hidden font-medium md:inline">{{ __('Done') }}</span>
-
-					<x-avatar class="bg-success/25 text-success" icon="square-rounded-check-filled"></x-avatar>
-				</div>
-			{% else %}
-				<div class="hidden md:block">
-					<a href="admin/settings/credits" class="button button-dimmed button-sm">
-						{{ p__('button', 'Credit ratios') }}
-					</a>
-				</div>
-
-				<div class="block md:hidden">
-					<a href="admin/settings/credits" class="absolute top-0 left-0 z-10 w-full h-full"></a>
-
-					<x-avatar icon="arrow-right"></x-avatar>
-				</div>
-			{% endif %}
-		</div>
-
 		<div class="flex relative gap-4 justify-between items-center">
 			<div class="flex gap-4 items-center">
 				<x-avatar icon="box"></x-avatar>
@@ -140,7 +67,7 @@
 				</div>
 			</div>
 
-			{% if option.stripe is defined or option.paypal is defined %}
+			{% if option.paystack.secret_key is defined %}
 				<div class="flex gap-4 items-center text-success">
 					<span class="hidden font-medium md:inline">{{ __('Done') }}</span>
 
@@ -148,13 +75,13 @@
 				</div>
 			{% else %}
 				<div class="hidden md:block">
-					<a href="admin/settings/payments" class="button button-dimmed button-sm">
+					<a href="admin/settings/payments/paystack" class="button button-dimmed button-sm">
 						{{ p__('button', 'Configure') }}
 					</a>
 				</div>
 
 				<div class="block md:hidden">
-					<a href="admin/settings/payments" class="absolute top-0 left-0 z-10 w-full h-full"></a>
+					<a href="admin/settings/payments/paystack" class="absolute top-0 left-0 z-10 w-full h-full"></a>
 
 					<x-avatar icon="arrow-right"></x-avatar>
 				</div>

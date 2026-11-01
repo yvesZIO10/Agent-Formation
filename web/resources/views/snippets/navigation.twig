@@ -60,7 +60,7 @@
 	{% set hidden_urls = [] %}
 	{% if option.features.api.is_enabled is not defined or not option.features.api.is_enabled %}
 		{% if user.role != 'admin' %}
-			{% set hidden_urls = hidden_urls|merge(['/app/settings/api-keys']) %}
+			{% set hidden_urls = hidden_urls|merge(['/app/account']) %}
 		{% endif %}
 	{% endif %}
 {% elseif view_namespace == 'admin' %}

@@ -82,14 +82,6 @@ order({{ (order is defined ? order : {})|json_encode|raw }})
 						</div>
 
 						<div class="min-w-min">
-							<div class="label" x-text="order.plan.billing_cycle == 'one-time' ? `{{ p__('label', 'Add-on credits') }}` : `{{ p__('label', 'Monthly credits') }}`"></div>
-
-							<div>
-								<x-credit :data-value="order.plan.credit_count"></x-credit>
-							</div>
-						</div>
-
-						<div class="min-w-min">
 							<template x-if="order.plan.billing_cycle == 'monthly'">
 								<div class="label">{{ __('Monthly') }}</div>
 							</template>
@@ -229,26 +221,6 @@ order({{ (order is defined ? order : {})|json_encode|raw }})
 										<span class="group-hover:underline" x-text="order.subscription.plan.title"></span>
 										<i class="text-base ti ti-corner-right-up text-content-dimmed"></i>
 									</a>
-								</div>
-							</div>
-
-							<div class="min-w-min">
-								<div class="label">
-									{{ p__('label', 'Monthly credits') }}
-								</div>
-
-								<div>
-									<x-credit :data-value="order.subscription.plan.credit_count"></x-credit>
-								</div>
-							</div>
-
-							<div class="min-w-min">
-								<div class="label">
-									{{ p__('label', 'Credits left') }}
-								</div>
-
-								<div>
-									<x-credit :data-value="order.subscription.credit_count"></x-credit>
 								</div>
 							</div>
 

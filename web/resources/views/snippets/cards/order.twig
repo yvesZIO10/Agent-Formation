@@ -33,9 +33,6 @@
 						<span class="text-content-dimmed text-xs">{{ p__('billing-cycle', 'Lifetime') }}</span>
 					</template>
 
-					<template x-if="{{ ref }}.plan.billing_cycle == 'one-time'">
-						<span class="text-content-dimmed text-xs">{{ p__('billing-cycle', 'Add-on credit') }}</span>
-					</template>
 				</div>
 
 				{% if type == 'admin' %}
@@ -78,7 +75,7 @@
 
 		{% if type == 'admin' or option.billing.usage_mode|default('unpaced') == 'unpaced' %}
 			<div class="hidden md:block md:col-span-2">
-				<x-credit :data-value="{{ ref }}.plan.credit_count"></x-credit>
+				<span x-text="{{ ref }}.plan.member_cap ?? '∞'"></span>
 			</div>
 		{% endif %}
 

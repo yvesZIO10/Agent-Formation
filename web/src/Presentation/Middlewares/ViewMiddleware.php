@@ -46,10 +46,8 @@ class ViewMiddleware implements MiddlewareInterface
         private PerformanceRecorder $performance,
         private LocaleSettings $localeSettings,
         private WorkspaceAccessControl $ac,
-
         #[Inject('version')]
         private string $version,
-
     ) {
     }
 
@@ -94,7 +92,7 @@ class ViewMiddleware implements MiddlewareInterface
         $data['view_namespace'] = $viewNamespace;
 
         $data['currency'] = new CurrencyResource(
-            $this->optionResolver->resolve('option.billing.currency') ?: 'USD'
+            $this->optionResolver->resolve('option.billing.currency') ?: 'XOF'
         );
 
         if ($user) {
