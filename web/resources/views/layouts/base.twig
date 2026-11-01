@@ -29,14 +29,14 @@
   <meta name="application-name" content="{{ site_name }}">
   <meta name="description" content="{{ site_description }}">
   <meta name="theme-color" content="#111827">
-  <meta name="avatawork-csrf-cookie" content="{{ config.security.csrf_cookie_name|default('csrf')|e('html_attr') }}">
+  <meta name="csrf-cookie" content="{{ config.security.csrf_cookie_name|default('csrf')|e('html_attr') }}">
 
   <style>[x-cloak]{display:none!important}</style>
 
   {# Embedded (02/10): a link leaves the Canvas for the whole window, never opens the app inside it. #}
   <base href="/"{{ embedded|default(false) ? ' target="_top"' : '' }}>
 
-  <link rel="icon" href="/assets/favicon.f7d410b6.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon.9990ff66.svg" type="image/svg+xml">
 
   {% if option.pwa.is_enabled is defined and option.pwa.is_enabled %}
   <link rel="manifest" href="/app.webmanifest">
@@ -131,7 +131,7 @@
     document.cookie = `locale={{ locale.code }}; expires=${new Date(new Date().getTime() + 1000 * 60 * 60 * 24 * 365).toGMTString()}; path=/`
   </script>
   <script>
-    window.avataworkPerformance = {
+    window.appPerformance = {
       enabled: {{ config.performance.rum_enabled|default(false) ? 'true' : 'false' }},
       sampleRate: {{ config.performance.rum_sample_rate|default(0) }},
       build: {{ version|json_encode|raw }},

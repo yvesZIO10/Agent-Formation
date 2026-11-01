@@ -3,8 +3,8 @@ import '../../css/markdown-content.css';
 
 import '../../css/code.css';
 import '../../css/markdown-links.css';
-import { markdownToHtml } from "../app/markdown";
-import { renderCitations, stripTrailingSourceList } from "../app/citations";
+import { markdownToHtml } from "./markdown";
+import { renderCitations, stripTrailingSourceList } from "./citations";
 import morphdom from 'morphdom';
 
 /**

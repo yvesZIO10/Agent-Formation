@@ -33,7 +33,7 @@ if (currentUrl.searchParams.has('jwt')) {
     window.history.replaceState({}, '', currentUrl);
 }
 
-window.avataworkLogout = async (redirect = '/') => {
+window.logout = async (redirect = '/') => {
     const csrf = getCsrfToken();
     const response = await fetch(
         `/logout?redirect=${encodeURIComponent(redirect)}`,
@@ -57,16 +57,10 @@ document.addEventListener('click', (event) => {
     }
 
     event.preventDefault();
-    window.avataworkLogout(link.dataset.redirect || '/');
+    window.logout(link.dataset.redirect || '/');
 });
 
 const lazyDefinitions = [
-    {
-        selector: 'x-connector-view',
-        define: () => import('../app/connector-view.js').then(({ ConnectorViewElement }) => {
-            defineCustomElement('x-connector-view', ConnectorViewElement);
-        }),
-    },
     {
         selector: 'x-preview',
         define: () => import('./preview-element.js').then(({ PreviewElement }) => {
@@ -271,7 +265,7 @@ defineCustomElement('x-filesize', FilesizeElement);
 defineCustomElement('x-avatar', AvatarElement);
 defineCustomElement('x-humanhash', HumanHash);
 
-window.avataworkBaseReady = ensureInitialLazyDefinitions().catch((error) => {
+window.baseReady = ensureInitialLazyDefinitions().catch((error) => {
     console.error('Unable to load lazy base components.', error);
 });
 observeLazyDefinitions();

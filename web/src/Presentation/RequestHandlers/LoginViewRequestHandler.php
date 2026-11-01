@@ -49,30 +49,9 @@ class LoginViewRequestHandler extends AbstractRequestHandler implements
             );
         }
 
-        $query = $request->getQueryParams();
-        $ssoProvider = ($query['provider'] ?? null) === 'microsoft'
-            ? 'microsoft'
-            : null;
-        $ssoReason = is_string($query['reason'] ?? null)
-            ? $query['reason']
-            : null;
-
-        $providers = $this->factory->listAll();
-        // Le compte de démonstration ne s'affiche que sur un serveur de démo :
-        // ailleurs, une variable oubliée publiait des identifiants (audit C2-18).
-        $demo = env('ENVIRONMENT') === 'demo';
-        $data = [
-            'demo_account_email' => $demo ? env('DEMO_ACCOUNT_EMAIL') : null,
-            'demo_account_password' => $demo ? env('DEMO_ACCOUNT_PASSWORD') : null,
-            'identity_providers' => $providers,
-            'sso_error' => ($query['error'] ?? null) === 'sso',
-            'sso_provider' => $ssoProvider,
-            'sso_reason' => $ssoReason,
-        ];
-
         return new ViewResponse(
-            '/templates/auth/login.twig',
-            $data
+            '/templates/product.twig',
+            ['identity_providers' => $this->factory->listAll()]
         );
     }
 }

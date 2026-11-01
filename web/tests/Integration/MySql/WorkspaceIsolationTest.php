@@ -44,6 +44,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
     private const IN_HEADER = [
         'GET /api/billing/orders',
         'GET /api/billing/orders/count',
+        'GET /api/billing/orders/[uuid:id]',
+        'GET /api/billing/overview',
         'POST /api/billing/checkout',
         'DELETE /api/billing/subscription',
     ];
@@ -72,21 +74,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/account/verification',
         'POST /api/workspaces',
         'GET /app',
-        'GET /app/account',
-        'GET /app/account/verification',
-        'GET /app/billing/[overview]?',
-        'GET /app/billing/orders',
-        'GET /app/billing/plans',
-        'GET /app/settings/[general|account|security|api-keys:name]?',
-        'GET /app/settings/security/[email|password:name]',
-        'GET /app/workspace',
-        'GET /app/workspace/invitations/[a:token]',
-    ];
-
-    /** Pages that name a B order: they send the visitor away. */
-    private const VIEWS_OF_AN_ORDER = [
-        'GET /app/billing/orders/[uuid:id]',
-        'GET /app/billing/orders/[uuid:id]/receipt',
+        'GET /app/[**:path]',
     ];
 
     /** Nothing of a company behind them: catalog, health, login, callbacks. */
@@ -102,7 +90,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/billing/plans/[uuid:id]',
         'GET /api/billing/plans/[uuid:id]/tax-estimate',
         'GET /api/billing/plans/count',
-        'GET /app/billing/checkout/[uuid:id]',
+        'GET /invitations/[a:token]',
         'GET /auth/[*:provider]',
         'GET /health',
         'GET /health/live',
@@ -114,6 +102,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /policies/[privacy|refund|terms:policy]',
         'GET /verification/email/[uuid:id]/[*:token]',
         'POST /api/auth/basic',
+        'POST /api/auth/invitation',
+        'POST /api/auth/invitation/signup',
         'POST /api/auth/recovery',
         'POST /api/auth/recovery/[uuid:id]',
         'POST /api/auth/signup',
@@ -141,7 +131,6 @@ final class WorkspaceIsolationTest extends HttpTestCase
             ...self::IN_HEADER,
             ...self::IN_BODY,
             ...self::OWN,
-            ...self::VIEWS_OF_AN_ORDER,
             ...self::OUTSIDE,
         ];
         $open = array_filter($routes, static fn(string $route): bool => !self::isAdmin($route));
@@ -202,17 +191,6 @@ final class WorkspaceIsolationTest extends HttpTestCase
         self::assertLessThan(500, $response->getStatusCode(), $route . ': ' . $response->getBody());
         $this->assertNothingOfB($response, $route);
         $this->assertBIsUntouched($route);
-    }
-
-    /** @dataProvider orderViewRoutes */
-    public function testAPageOfAnOrderOfAnotherCompanySendsTheVisitorAway(string $route): void
-    {
-        [$method, $path] = explode(' ', $route, 2);
-
-        $response = $this->request($method, self::fill($path, (string) $this->b->order->getId()), $this->a->owner);
-
-        self::assertSame(302, $response->getStatusCode(), $route);
-        $this->assertNothingOfB($response, $route);
     }
 
     /** @dataProvider adminRoutes */
@@ -326,12 +304,6 @@ final class WorkspaceIsolationTest extends HttpTestCase
     public static function ownRoutes(): iterable
     {
         return self::cases(self::OWN);
-    }
-
-    /** @return iterable<string,array{string}> */
-    public static function orderViewRoutes(): iterable
-    {
-        return self::cases(self::VIEWS_OF_AN_ORDER);
     }
 
     /** @return iterable<string,array{string}> */
