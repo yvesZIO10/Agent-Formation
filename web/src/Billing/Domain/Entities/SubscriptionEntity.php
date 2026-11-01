@@ -17,13 +17,14 @@ use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
+use Shared\Domain\WorkspaceScoped;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'subscription')]
 #[ORM\UniqueConstraint(columns: ['payment_gateway', 'external_id'])]
 #[ORM\HasLifecycleCallbacks]
-class SubscriptionEntity
+class SubscriptionEntity implements WorkspaceScoped
 {
     /**  A unique numeric identifier of the entity. */
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]

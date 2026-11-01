@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Workspace\Infrastructure\Repositories\DoctrineOrm;
 
 use Doctrine\ORM\EntityManagerInterface;
-use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Entities\WorkspaceMembershipEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 final class WorkspaceMembershipRepository implements WorkspaceMembershipRepositoryInterface
 {
@@ -17,16 +17,22 @@ final class WorkspaceMembershipRepository implements WorkspaceMembershipReposito
     {
     }
 
-    public function add(WorkspaceMembershipEntity $membership): void
+    /**
+     * A query, not WorkspaceEntity::roleOf(): it runs before the workspace
+     * is current, when the memberships collection would load partially and
+     * stay so for the rest of the request.
+     */
+    public function roleOf(WorkspaceEntity $workspace, UserEntity $user): ?WorkspaceMembershipRole
     {
-        $this->em->persist($membership);
-    }
+        if ($workspace->getOwner()->getId()->equals($user->getId())) {
+            return WorkspaceMembershipRole::OWNER;
+        }
 
-    public function findForWorkspaceAndUser(Id $workspaceId, Id $userId): ?WorkspaceMembershipEntity
-    {
-        return $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
-            'workspace' => $workspaceId,
-            'user' => $userId,
+        $membership = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
+            'workspace' => $workspace,
+            'user' => $user,
         ]);
+
+        return $membership?->isActive() ? $membership->getRole() : null;
     }
 }

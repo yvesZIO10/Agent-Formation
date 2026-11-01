@@ -28,6 +28,7 @@ use Workspace\Domain\ValueObjects\Address;
 use Workspace\Domain\ValueObjects\Email;
 use Workspace\Domain\ValueObjects\Name;
 use Workspace\Domain\ValueObjects\WorkspaceKind;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'workspace')]
@@ -43,6 +44,10 @@ class WorkspaceEntity
 
     #[ORM\Column(type: Types::BOOLEAN, name: 'is_trialed', options: ['default' => false])]
     private bool $isTrialed = false;
+
+    /** On the row itself: the free plan rule reads across the owner's workspaces. */
+    #[ORM\Column(type: Types::BOOLEAN, name: 'is_on_free_plan', options: ['default' => false])]
+    private bool $isOnFreePlan = false;
 
     #[ORM\Column(name: 'authz_version', type: Types::INTEGER, options: ['default' => 1])]
     private int $authzVersion = 1;
@@ -67,12 +72,17 @@ class WorkspaceEntity
     #[ORM\ManyToOne(targetEntity: UserEntity::class, inversedBy: 'ownedWorkspaces')]
     private UserEntity $owner;
 
-    /** @var Collection<int,UserEntity> */
-    #[ORM\ManyToMany(targetEntity: UserEntity::class, inversedBy: 'workspaces')]
-    #[ORM\JoinTable(name: 'workspace_user')]
-    #[ORM\JoinColumn(name: 'workspace_id', referencedColumnName: 'id')]
-    #[ORM\InverseJoinColumn(name: 'user_id', referencedColumnName: 'id')]
-    private Collection $users;
+    /**
+     * Everyone but the owner. A departure keeps its row, revoked (C2).
+     *
+     * @var Collection<int,WorkspaceMembershipEntity>
+     */
+    #[ORM\OneToMany(targetEntity: WorkspaceMembershipEntity::class, mappedBy: 'workspace', cascade: ['persist', 'remove'])]
+    private Collection $memberships;
+
+    /** @var Collection<int,TeamEntity> */
+    #[ORM\OneToMany(targetEntity: TeamEntity::class, mappedBy: 'workspace', orphanRemoval: true, cascade: ['persist', 'remove'])]
+    private Collection $teams;
 
     /** @var Collection<int,WorkspaceInvitationEntity> */
     #[ORM\OneToMany(targetEntity: WorkspaceInvitationEntity::class, mappedBy: 'workspace', orphanRemoval: true, cascade: ['persist', 'remove'])]
@@ -101,7 +111,8 @@ class WorkspaceEntity
         $this->kind = $kind;
         $this->createdAt = new DateTimeImmutable();
         $this->owner = $user;
-        $this->users = new ArrayCollection();
+        $this->memberships = new ArrayCollection();
+        $this->teams = new ArrayCollection();
         $this->invitations = new ArrayCollection();
         $this->subscriptions = new ArrayCollection();
         $this->orders = new ArrayCollection();
@@ -175,18 +186,8 @@ class WorkspaceEntity
 
     public function isEligibleForFreePlan(): bool
     {
-        $owner = $this->owner;
-
-        foreach ($owner->getOwnedWorkspaces() as $ws) {
-            if (!$ws->getSubscription()) {
-                continue;
-            }
-
-            if ($ws->getId()->equals($this->id)) {
-                continue;
-            }
-
-            if ($ws->getSubscription()->getPlan()->getPrice()->value == 0) {
+        foreach ($this->owner->getOwnedWorkspaces() as $ws) {
+            if ($ws->isOnFreePlan && !$ws->getId()->equals($this->id)) {
                 return false;
             }
         }
@@ -226,20 +227,20 @@ class WorkspaceEntity
 
     public function setOwner(UserEntity|Id $owner): self
     {
-        if ($owner instanceof Id) {
-            $owner = $this->getUserById($owner);
+        if ($owner instanceof UserEntity) {
+            $owner = $owner->getId();
         }
 
-        if (
-            $owner->getId()->getValue()->toString()
-            === $this->owner->getId()->getValue()->toString()
-        ) {
+        if ($owner->equals($this->owner->getId())) {
             return $this;
         }
 
-        $this->addUser($this->owner);
-        $this->removeUser($owner);
-        $this->owner = $owner;
+        // Ownership only goes to someone already in the workspace.
+        $membership = $this->activeMembership($owner) ?? throw new WorkspaceUserNotFoundException($owner);
+        $membership->revoke();
+
+        $this->addUser($this->owner, WorkspaceMembershipRole::ADMIN);
+        $this->owner = $membership->getUser();
 
         return $this;
     }
@@ -250,31 +251,119 @@ class WorkspaceEntity
      */
     public function getUsers(): Traversable
     {
-        return $this->users->getIterator();
+        foreach ($this->memberships as $membership) {
+            if ($membership->isActive()) {
+                yield $membership->getUser();
+            }
+        }
     }
 
-    public function addUser(UserEntity $user): self
-    {
-        $this->users->add($user);
+    public function addUser(
+        UserEntity $user,
+        WorkspaceMembershipRole $role = WorkspaceMembershipRole::LEARNER,
+    ): self {
+        foreach ($this->memberships as $membership) {
+            if ($membership->getUser()->getId()->equals($user->getId())) {
+                $membership->synchronizeRole($role);
+                return $this;
+            }
+        }
+
+        $this->memberships->add(new WorkspaceMembershipEntity($this, $user, $role));
         return $this;
+    }
+
+    public function roleOf(UserEntity|Id $user): ?WorkspaceMembershipRole
+    {
+        $userId = $user instanceof UserEntity ? $user->getId() : $user;
+
+        return $this->owner->getId()->equals($userId)
+            ? WorkspaceMembershipRole::OWNER
+            : $this->activeMembership($userId)?->getRole();
+    }
+
+    /**
+     * @throws WorkspaceUserNotFoundException
+     */
+    public function changeRole(Id $userId, WorkspaceMembershipRole $role): self
+    {
+        $membership = $this->activeMembership($userId) ?? throw new WorkspaceUserNotFoundException($userId);
+        $membership->synchronizeRole($role);
+
+        return $this;
+    }
+
+    private function activeMembership(Id $userId): ?WorkspaceMembershipEntity
+    {
+        foreach ($this->memberships as $membership) {
+            if ($membership->isActive() && $membership->getUser()->getId()->equals($userId)) {
+                return $membership;
+            }
+        }
+
+        return null;
     }
 
     public function hasUser(UserEntity|Id $user): bool
     {
-        $userId = $user instanceof UserEntity ? $user->getId() : $user;
+        return $this->roleOf($user) !== null;
+    }
 
+    /**
+     * The owner or an active member.
+     *
+     * @throws WorkspaceUserNotFoundException
+     */
+    public function getMember(Id $userId): UserEntity
+    {
         if ($this->owner->getId()->equals($userId)) {
-            return true;
+            return $this->owner;
         }
 
-        /** @var UserEntity */
-        foreach ($this->users as $member) {
-            if ($member->getId()->equals($userId)) {
+        $membership = $this->activeMembership($userId) ?? throw new WorkspaceUserNotFoundException($userId);
+
+        return $membership->getUser();
+    }
+
+    /** @return Traversable<TeamEntity> */
+    public function getTeams(): Traversable
+    {
+        return $this->teams->getIterator();
+    }
+
+    public function getTeam(Id $id): ?TeamEntity
+    {
+        foreach ($this->teams as $team) {
+            if ($team->getId()->equals($id)) {
+                return $team;
+            }
+        }
+
+        return null;
+    }
+
+    public function hasTeamNamed(Name $name, ?TeamEntity $except = null): bool
+    {
+        foreach ($this->teams as $team) {
+            if ($team !== $except && mb_strtolower($team->getName()->value) === mb_strtolower($name->value)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    public function addTeam(Name $name): TeamEntity
+    {
+        $team = new TeamEntity($this, $name);
+        $this->teams->add($team);
+
+        return $team;
+    }
+
+    public function removeTeam(TeamEntity $team): void
+    {
+        $this->teams->removeElement($team);
     }
 
     /**
@@ -283,33 +372,24 @@ class WorkspaceEntity
      */
     public function removeUser(UserEntity|Id $user): self
     {
-        if ($user instanceof Id) {
-            $user = $this->getUserById($user);
+        $userId = $user instanceof UserEntity ? $user->getId() : $user;
+        $membership = $this->activeMembership($userId) ?? throw new WorkspaceUserNotFoundException($userId);
+        $user = $membership->getUser();
+
+        $membership->revoke();
+
+        foreach ($this->teams as $team) {
+            $team->removeUser($userId);
         }
 
-        $this->users->removeElement($user);
-
-        foreach ($user->getOwnedWorkspaces() as $ownedWorkspace) {
-            $user->setCurrentWorkspace($ownedWorkspace);
-            break;
-        }
-
-        return $this;
-    }
-
-    /**
-     * @throws WorkspaceUserNotFoundException
-     */
-    private function getUserById(Id $id): UserEntity
-    {
-        /** @var UserEntity */
-        foreach ($this->users as $user) {
-            if ($user->getId()->getValue() == $id->getValue()) {
-                return $user;
+        if ($user->getCurrentWorkspace() === $this) {
+            foreach ($user->getOwnedWorkspaces() as $ownedWorkspace) {
+                $user->setCurrentWorkspace($ownedWorkspace);
+                break;
             }
         }
 
-        throw new WorkspaceUserNotFoundException($id);
+        return $this;
     }
 
     #[ORM\PreUpdate]
@@ -330,39 +410,56 @@ class WorkspaceEntity
     /**
      * @throws MemberAlreadyJoinedException
      */
-    public function invite(Email $email): WorkspaceInvitationEntity
-    {
-        if ($this->owner->getEmail()?->value === $email->value) {
+    public function invite(
+        Email $email,
+        WorkspaceMembershipRole $role = WorkspaceMembershipRole::LEARNER,
+    ): WorkspaceInvitationEntity {
+        // Stored in lower case: an address is compared without its case.
+        $email = new Email(mb_strtolower($email->value));
+
+        if (self::isSameEmail($this->owner, $email->value)) {
             throw new MemberAlreadyJoinedException($email);
         }
 
         // Check if member is already in workspace
-        foreach ($this->users as $user) {
-            if ($user->getEmail()?->value === $email->value) {
+        foreach ($this->getUsers() as $user) {
+            if (self::isSameEmail($user, $email->value)) {
                 throw new MemberAlreadyJoinedException($email);
             }
         }
 
         foreach ($this->invitations as $invitation) {
-            if ($invitation->getEmail()->value == $email->value) {
+            if ($invitation->getEmail()->value === $email->value) {
+                $invitation->renew($role);
                 return $invitation;
             }
         }
 
-        $plan = $this->getSubscription()?->getPlan();
-        $cap = $plan?->getMemberCap()->value;
+        $pending = 0;
+        foreach ($this->invitations as $invitation) {
+            $pending += $invitation->isExpired() ? 0 : 1;
+        }
 
-        if (
-            $cap !== null
-            && $cap <= $this->users->count() + $this->invitations->count()
-        ) {
+        if (!$this->hasRoomFor($pending + 1)) {
             throw new MemberCapExceededException();
         }
 
-        $invitation = new WorkspaceInvitationEntity($this, $email);
+        $invitation = new WorkspaceInvitationEntity($this, $email, $role);
         $this->invitations->add($invitation);
 
         return $invitation;
+    }
+
+    private function hasRoomFor(int $newMembers): bool
+    {
+        $cap = $this->getSubscription()?->getPlan()->getMemberCap()->value;
+
+        return $cap === null || iterator_count($this->getUsers()) + $newMembers <= $cap;
+    }
+
+    private static function isSameEmail(UserEntity $user, string $email): bool
+    {
+        return mb_strtolower((string) $user->getEmail()?->value) === mb_strtolower($email);
     }
 
     /**
@@ -381,20 +478,17 @@ class WorkspaceEntity
     /**
      * @throws InvitationNotFoundException
      * @throws InvitationEmailMismatchException
+     * @throws MemberCapExceededException
      */
     public function acceptInvitation(
-        WorkspaceInvitationEntity|Id $invitation,
+        WorkspaceInvitationEntity $invitation,
         UserEntity $user
     ): self {
-        if ($invitation instanceof Id) {
-            $invitation = $this->getInvitationById($invitation);
+        if ($invitation->isExpired()) {
+            throw new InvitationNotFoundException($invitation->getId());
         }
 
-        $email = $user->getEmail()?->value;
-        if (
-            $email === null
-            || mb_strtolower($invitation->getEmail()->value) !== mb_strtolower($email)
-        ) {
+        if (!self::isSameEmail($user, $invitation->getEmail()->value)) {
             throw new InvitationEmailMismatchException($invitation->getEmail()->value, false);
         }
 
@@ -402,8 +496,17 @@ class WorkspaceEntity
             throw new InvitationEmailMismatchException($invitation->getEmail()->value, true);
         }
 
+        // The plan may have shrunk, or other invitations been accepted, since
+        // this one was sent. Someone already in only uses up the invitation.
+        if (!$this->hasUser($user)) {
+            if (!$this->hasRoomFor(1)) {
+                throw new MemberCapExceededException();
+            }
+
+            $this->addUser($user, $invitation->getRole());
+        }
+
         $this->invitations->removeElement($invitation);
-        $this->addUser($user);
 
         return $this;
     }
@@ -432,6 +535,7 @@ class WorkspaceEntity
     public function subscribe(SubscriptionEntity $sub): self
     {
         $this->subscription = $sub;
+        $this->isOnFreePlan = $sub->getPlan()->getPrice()->value == 0;
 
         if ($sub->getTrialPeriodDays()->value > 0) {
             $this->isTrialed = true;
@@ -443,6 +547,7 @@ class WorkspaceEntity
     public function removeSubscription(): self
     {
         $this->subscription = null;
+        $this->isOnFreePlan = false;
         return $this;
     }
 

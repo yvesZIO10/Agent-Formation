@@ -9,6 +9,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use InvalidArgumentException;
 use Shared\Domain\ValueObjects\Id;
+use Shared\Domain\WorkspaceScoped;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\ValueObjects\WorkspaceMembershipOrigin;
 use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
@@ -17,16 +18,16 @@ use Workspace\Domain\ValueObjects\WorkspaceMembershipStatus;
 #[ORM\Entity]
 #[ORM\Table(name: 'workspace_membership')]
 #[ORM\UniqueConstraint(name: 'UNIQ_WORKSPACE_MEMBERSHIP_USER', columns: ['workspace_id', 'user_id'])]
-final class WorkspaceMembershipEntity
+final class WorkspaceMembershipEntity implements WorkspaceScoped
 {
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
 
-    #[ORM\ManyToOne(targetEntity: WorkspaceEntity::class)]
+    #[ORM\ManyToOne(targetEntity: WorkspaceEntity::class, inversedBy: 'memberships')]
     #[ORM\JoinColumn(name: 'workspace_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     private WorkspaceEntity $workspace;
 
-    #[ORM\ManyToOne(targetEntity: UserEntity::class)]
+    #[ORM\ManyToOne(targetEntity: UserEntity::class, inversedBy: 'memberships')]
     #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     private UserEntity $user;
 
@@ -62,6 +63,7 @@ final class WorkspaceMembershipEntity
         $this->status = WorkspaceMembershipStatus::ACTIVE;
         $this->createdAt = new DateTimeImmutable();
         $this->updatedAt = $this->createdAt;
+        $user->addMembership($this);
     }
 
     public function getId(): Id
@@ -129,8 +131,8 @@ final class WorkspaceMembershipEntity
 
     private function bumpAuthorization(): void
     {
+        // The role is read on each request: nothing to revoke but this row.
         $this->authzVersion++;
-        $this->user->revokeSessions();
         $this->updatedAt = new DateTimeImmutable();
     }
 }

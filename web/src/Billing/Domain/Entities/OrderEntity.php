@@ -23,6 +23,7 @@ use Doctrine\ORM\Mapping as ORM;
 use DomainException;
 use Shared\Domain\ValueObjects\CurrencyCode;
 use Shared\Domain\ValueObjects\Id;
+use Shared\Domain\WorkspaceScoped;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[ORM\Entity]
@@ -33,7 +34,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
     columns: ['payment_gateway', 'external_id'],
 )]
 #[ORM\HasLifecycleCallbacks]
-class OrderEntity
+class OrderEntity implements WorkspaceScoped
 {
     /** A unique numeric identifier of the entity. */
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
@@ -66,14 +67,14 @@ class OrderEntity
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private WorkspaceEntity $workspace;
 
-    #[ORM\ManyToOne(targetEntity: PlanSnapshotEntity::class, cascade: ['persist', 'remove'])]
+    #[ORM\ManyToOne(targetEntity: PlanSnapshotEntity::class, cascade: ['persist'])]
     #[ORM\JoinColumn(name: "plan_snapshot_id", nullable: false)]
     private PlanSnapshotEntity $plan;
 
     #[ORM\OneToOne(targetEntity: SubscriptionEntity::class, mappedBy: 'order')]
     private ?SubscriptionEntity $subscription = null;
 
-    #[ORM\ManyToOne(targetEntity: CouponEntity::class, inversedBy: 'orders')]
+    #[ORM\ManyToOne(targetEntity: CouponEntity::class)]
     private ?CouponEntity $coupon = null;
 
     /**
@@ -122,6 +123,7 @@ class OrderEntity
         $this->workspace = $workspace;
         $this->plan = $plan instanceof PlanEntity ? $plan->getSnapshot() : $plan;
         $this->coupon = $coupon;
+        $coupon?->countRedemption();
     }
 
     public function getId(): Id

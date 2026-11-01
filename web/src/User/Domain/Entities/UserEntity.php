@@ -39,6 +39,7 @@ use User\Domain\Exceptions\OwnedWorkspaceCapException;
 use User\Domain\ValueObjects\PhoneNumber;
 use User\Domain\ValueObjects\Preferences;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Workspace\Domain\Entities\WorkspaceMembershipEntity;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 use Workspace\Domain\ValueObjects\Name;
 use Workspace\Domain\ValueObjects\WorkspaceKind;
@@ -148,9 +149,9 @@ class UserEntity
     #[ORM\Embedded(class: WorkspaceCap::class, columnPrefix: false)]
     private WorkspaceCap $workspaceCap;
 
-    /** @var Collection<int,WorkspaceEntity> */
-    #[ORM\ManyToMany(targetEntity: WorkspaceEntity::class, mappedBy: 'users')]
-    private Collection $workspaces;
+    /** @var Collection<int,WorkspaceMembershipEntity> */
+    #[ORM\OneToMany(targetEntity: WorkspaceMembershipEntity::class, mappedBy: 'user')]
+    private Collection $memberships;
 
     /**
      * EXTRA_LAZY because postLoad() counts this collection on every hydrated
@@ -214,7 +215,7 @@ class UserEntity
         $this->emailVerificationToken = new EmailVerificationToken(Uuid::uuid4()->toString());
         $this->workspaceCap = new WorkspaceCap(0);
 
-        $this->workspaces = new ArrayCollection();
+        $this->memberships = new ArrayCollection();
         $this->ownedWorkspaces = new ArrayCollection();
 
         if ($this->accountOrigin === AccountOrigin::LOCAL) {
@@ -707,7 +708,17 @@ class UserEntity
      */
     public function getWorkspaces(): Traversable
     {
-        return $this->workspaces->getIterator();
+        foreach ($this->memberships as $membership) {
+            if ($membership->isActive()) {
+                yield $membership->getWorkspace();
+            }
+        }
+    }
+
+    /** @internal Set by the membership itself. */
+    public function addMembership(WorkspaceMembershipEntity $membership): void
+    {
+        $this->memberships->add($membership);
     }
 
     /**
@@ -726,7 +737,7 @@ class UserEntity
             : $workspace;
 
         /** @var WorkspaceEntity */
-        foreach ($this->workspaces as $memberWorkspace) {
+        foreach ($this->getWorkspaces() as $memberWorkspace) {
             if ($memberWorkspace->getId()->equals($workspaceId)) {
                 return true;
             }
@@ -782,7 +793,7 @@ class UserEntity
     public function getWorkspaceById(Id $id): WorkspaceEntity
     {
         /** @var WorkspaceEntity */
-        foreach ($this->workspaces as $workspace) {
+        foreach ($this->getWorkspaces() as $workspace) {
             if ($workspace->getId()->getValue() == $id->getValue()) {
                 return $workspace;
             }

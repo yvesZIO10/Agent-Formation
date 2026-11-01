@@ -15,12 +15,9 @@ use Billing\Domain\ValueObjects\Title;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
-use Doctrine\Common\Collections\ArrayCollection;
-use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
-use Traversable;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'coupon')]
@@ -73,8 +70,8 @@ class CouponEntity
     #[ORM\JoinColumn(name: "plan_id", nullable: true, onDelete: 'SET NULL')]
     private ?PlanEntity $plan = null;
 
-    #[ORM\OneToMany(targetEntity: OrderEntity::class, mappedBy: 'coupon')]
-    private Collection $orders;
+    #[ORM\Column(type: Types::INTEGER, name: 'redemption_count', options: ['default' => 0])]
+    private int $redemptionCount = 0;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'deleted_at', nullable: true)]
     private ?DateTimeInterface $deletedAt = null;
@@ -95,7 +92,6 @@ class CouponEntity
         $this->discountType = $discountType;
         $this->amount = $amount;
         $this->createdAt = new DateTimeImmutable();
-        $this->orders = new ArrayCollection();
     }
 
     public function getId(): Id
@@ -228,14 +224,16 @@ class CouponEntity
         $this->plan = $plan;
     }
 
+    /** A column: the limit counts every workspace, the orders of one only are readable. */
     public function getRedemptionCount(): int
     {
-        return $this->orders->count();
+        return $this->redemptionCount;
     }
 
-    public function getRedemptions(): Traversable
+    /** @internal Called by the order that uses this coupon. */
+    public function countRedemption(): void
     {
-        yield from $this->orders;
+        $this->redemptionCount++;
     }
 
     #[ORM\PreUpdate]

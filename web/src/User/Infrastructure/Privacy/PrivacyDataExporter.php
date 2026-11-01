@@ -40,11 +40,6 @@ final class PrivacyDataExporter
             ],
             'scope' => 'owned',
         ],
-        'workspace_memberships' => [
-            'table' => 'workspace_user',
-            'columns' => ['workspace_id'],
-            'scope' => 'authored',
-        ],
         'linked_identities' => [
             'table' => 'federated_identity',
             'columns' => [
@@ -59,6 +54,11 @@ final class PrivacyDataExporter
                 'id', 'workspace_id', 'role', 'origin', 'status',
                 'created_at', 'updated_at',
             ],
+            'scope' => 'authored',
+        ],
+        'team_memberships' => [
+            'table' => 'team_membership',
+            'columns' => ['team_id', 'workspace_id', 'origin', 'created_at'],
             'scope' => 'authored',
         ],
         'orders' => [

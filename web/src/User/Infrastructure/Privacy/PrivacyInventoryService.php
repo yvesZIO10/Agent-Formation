@@ -41,8 +41,8 @@ final class PrivacyInventoryService
                     [$userId]
                 ),
                 'shared_workspace_memberships' => $this->count(
-                    'workspace_user',
-                    'user_id = ?',
+                    'workspace_membership',
+                    "user_id = ? AND status = 'active'",
                     [$userId]
                 ),
                 'subscriptions_to_cancel' => $this->count(

@@ -6,12 +6,24 @@ namespace Workspace\Domain\ValueObjects;
 
 enum WorkspaceMembershipRole: string
 {
-    case VIEWER = 'viewer';
-    case EDITOR = 'editor';
-    case MANAGER = 'manager';
+    /** Never stored on a membership: the owner is workspace.owner_id. */
+    case OWNER = 'owner';
+    case ADMIN = 'admin';
+    case CREATOR = 'creator';
+    case LEARNER = 'learner';
 
     public function canManage(): bool
     {
-        return $this === self::MANAGER;
+        return $this === self::OWNER || $this === self::ADMIN;
+    }
+
+    /** Only the owner names the admins; nobody grants or takes ownership this way. */
+    public function outranks(self $role): bool
+    {
+        return match ($this) {
+            self::OWNER => $role !== self::OWNER,
+            self::ADMIN => $role === self::CREATOR || $role === self::LEARNER,
+            default => false,
+        };
     }
 }
