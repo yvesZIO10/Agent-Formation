@@ -15,6 +15,8 @@ use File\Domain\ValueObjects\Size;
 use File\Domain\ValueObjects\Storage;
 use File\Domain\ValueObjects\Url;
 use Shared\Domain\ValueObjects\Id;
+use Shared\Domain\WorkspaceScoped;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'file')]
@@ -26,7 +28,7 @@ use Shared\Domain\ValueObjects\Id;
     'image' => ImageFileEntity::class,
 ])]
 
-abstract class AbstractFileEntity
+abstract class AbstractFileEntity implements WorkspaceScoped
 {
     /** A unique numeric identifier of the entity. */
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
@@ -55,13 +57,20 @@ abstract class AbstractFileEntity
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'updated_at', nullable: true)]
     private ?DateTimeInterface $updatedAt = null;
 
+    /** Whose storage quota this file counts against. */
+    #[ORM\ManyToOne(targetEntity: WorkspaceEntity::class)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private WorkspaceEntity $workspace;
+
     public function __construct(
+        WorkspaceEntity $workspace,
         Storage $storage,
         ObjectKey $objectKey,
         Url $url,
         Size $size
     ) {
         $this->id = new Id();
+        $this->workspace = $workspace;
 
         $this->storage = $storage;
         $this->objectKey = $objectKey;
@@ -75,6 +84,11 @@ abstract class AbstractFileEntity
     public function getId(): Id
     {
         return $this->id;
+    }
+
+    public function getWorkspace(): WorkspaceEntity
+    {
+        return $this->workspace;
     }
 
     public function getCreatedAt(): DateTimeInterface

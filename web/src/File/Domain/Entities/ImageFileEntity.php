@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace File\Domain\Entities;
 
 use Doctrine\ORM\Mapping as ORM;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use File\Domain\ValueObjects\BlurHash;
 use File\Domain\ValueObjects\Height;
 use File\Domain\ValueObjects\ObjectKey;
@@ -26,6 +27,7 @@ class ImageFileEntity extends FileEntity
     private BlurHash $blurHash;
 
     public function __construct(
+        WorkspaceEntity $workspace,
         Storage $storage,
         ObjectKey $objectKey,
         Url $url,
@@ -35,6 +37,7 @@ class ImageFileEntity extends FileEntity
         BlurHash $blurHash,
     ) {
         parent::__construct(
+            $workspace,
             $storage,
             $objectKey,
             $url,

@@ -13,7 +13,7 @@ use Shared\Domain\Exceptions\InvalidValueException;
 #[ORM\Embeddable]
 class Size implements JsonSerializable
 {
-    #[ORM\Column(type: Types::INTEGER, name: "size")]
+    #[ORM\Column(type: Types::BIGINT, name: "size")]
     public readonly int $value;
 
     public function __construct(int $value)
