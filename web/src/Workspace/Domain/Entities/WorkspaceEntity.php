@@ -450,9 +450,15 @@ class WorkspaceEntity
         return $invitation;
     }
 
+    /** No right, no new member: the cap of a lapsed plan is zero, not unlimited. */
     private function hasRoomFor(int $newMembers): bool
     {
-        $cap = $this->getSubscription()?->getPlan()->getMemberCap()->value;
+        $subscription = $this->getEntitledSubscription();
+        if ($subscription === null) {
+            return false;
+        }
+
+        $cap = $subscription->getPlan()->getMemberCap()->value;
 
         return $cap === null || iterator_count($this->getUsers()) + $newMembers <= $cap;
     }
@@ -554,6 +560,12 @@ class WorkspaceEntity
     public function getSubscription(): ?SubscriptionEntity
     {
         return $this->subscription;
+    }
+
+    /** The subscription that gives rights right now, if any. */
+    public function getEntitledSubscription(): ?SubscriptionEntity
+    {
+        return $this->subscription?->isEntitled() ? $this->subscription : null;
     }
 
     /**

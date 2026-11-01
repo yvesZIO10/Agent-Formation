@@ -135,7 +135,7 @@
 
 				<template x-if="$store.user.id == $store.workspace.owner.id == 1">
 					<div class="relative">
-						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent" @click="modal.open('workspace-invite')" :disabled="!$store.workspace.subscription || ($store.workspace.subscription.plan.member_cap !== null && $store.workspace.users.length + $store.workspace.invitations.length >= $store.workspace.subscription.plan.member_cap)">
+						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent" @click="modal.open('workspace-invite')" :disabled="!$store.workspace.subscription?.is_entitled || ($store.workspace.subscription.plan.member_cap !== null && $store.workspace.users.length + $store.workspace.invitations.length >= $store.workspace.subscription.plan.member_cap)">
 							<i class="ti ti-plus"></i>
 
 							<span class="hidden md:inline">

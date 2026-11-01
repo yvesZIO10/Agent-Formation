@@ -17,12 +17,14 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
+use DateTimeImmutable;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\QueryBuilder;
 use DomainException;
 use InvalidArgumentException;
 use Iterator;
 use LogicException;
+use Override;
 use Psr\Cache\InvalidArgumentException as CacheInvalidArgumentException;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
@@ -35,6 +37,9 @@ class SubscriptionRepository extends AbstractRepository implements
 {
     private const ENTITY_CLASS = SubscriptionEntity::class;
     private const ALIAS = 'subscription';
+
+    /** Per cron run. The next run takes what is left. */
+    private const BATCH = 50;
     private ?SubscriptionSortParameter $sortParameter = null;
 
     /**
@@ -89,6 +94,48 @@ class SubscriptionRepository extends AbstractRepository implements
         return $object;
     }
 
+    #[Override]
+    public function dueForRenewal(
+        DateTimeInterface $periodEndsBefore,
+        DateTimeInterface $lastAttemptBefore,
+        int $maxAttempts,
+    ): array {
+        return $this->em->createQuery(
+            'SELECT s FROM ' . self::ENTITY_CLASS . ' s WHERE s.renewalReference IS NOT NULL OR ('
+            . ' s.paymentAuthorization IS NOT NULL AND s.endedAt IS NULL AND s.canceledAt IS NULL'
+            . ' AND s.renewAt <= :period_end AND s.renewalAttempts < :attempts'
+            . ' AND (s.renewalAttemptedAt IS NULL OR s.renewalAttemptedAt < :last_attempt))'
+        )
+            ->setParameter('period_end', $periodEndsBefore)
+            ->setParameter('attempts', $maxAttempts)
+            ->setParameter('last_attempt', $lastAttemptBefore)
+            ->setMaxResults(self::BATCH)
+            ->getResult();
+    }
+
+    #[Override]
+    public function ofRenewalReference(string $reference): ?SubscriptionEntity
+    {
+        return $this->em->getRepository(self::ENTITY_CLASS)->findOneBy(['renewalReference' => $reference]);
+    }
+
+    #[Override]
+    public function endingWithoutRenewal(DateTimeInterface $before): array
+    {
+        return $this->em->createQuery(
+            'SELECT s FROM ' . self::ENTITY_CLASS . ' s WHERE s.endedAt IS NULL AND s.canceledAt IS NULL'
+            . ' AND s.paidUntil > :now AND s.paidUntil <= :before'
+            . ' AND (s.paymentAuthorization IS NULL OR s.paymentFailedAt IS NOT NULL)'
+        )
+            ->setParameter('now', new DateTimeImmutable())
+            ->setParameter('before', $before)
+            ->setMaxResults(self::BATCH)
+            ->getResult();
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function filterByStatus(SubscriptionStatus $status): static
     {
         if ($status == SubscriptionStatus::ENDED) {

@@ -43,6 +43,12 @@ class CreateSubscriptionCommandHandler
             $cmd->trialPeriodDays
         );
 
+        // This command is the back office and the signup plan: a deliberate
+        // gift of one period, unless a trial already gives the days.
+        if ($sub->getPaidUntil() === null) {
+            $sub->grantPeriod();
+        }
+
         $ws->subscribe($sub);
 
         if ($activeSub) {

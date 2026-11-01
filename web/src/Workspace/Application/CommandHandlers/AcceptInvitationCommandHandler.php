@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Workspace\Application\CommandHandlers;
 
+use Billing\Application\Services\QuotaService;
+use Billing\Domain\ValueObjects\Quota;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Shared\Domain\ValueObjects\Id;
@@ -13,12 +15,14 @@ use Workspace\Application\Commands\AcceptInvitationCommand;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Entities\WorkspaceInvitationEntity;
 use Workspace\Domain\Exceptions\InvitationNotFoundException;
+use Workspace\Domain\Exceptions\MemberCapExceededException;
 
 class AcceptInvitationCommandHandler
 {
     public function __construct(
         private EntityManagerInterface $em,
         private WorkspaceScope $scope,
+        private QuotaService $quotas,
     ) {
     }
 
@@ -47,7 +51,11 @@ class AcceptInvitationCommandHandler
         $connection->beginTransaction();
         try {
             $this->em->lock($ws, LockMode::PESSIMISTIC_WRITE);
+            $joins = !$ws->hasUser($cmd->user);
             $ws->acceptInvitation($invitation, $cmd->user);
+            if ($joins && !$this->quotas->consume($ws, Quota::MEMBERS, 1)) {
+                throw new MemberCapExceededException();
+            }
             $cmd->user->setCurrentWorkspace($ws);
             $this->em->flush();
             $connection->commit();
