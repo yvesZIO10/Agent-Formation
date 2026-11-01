@@ -19,12 +19,15 @@ class PaystackClient
         private ClientInterface $http,
         private RequestFactoryInterface $requests,
         private StreamFactoryInterface $streams,
-
         #[Inject('option.paystack.secret_key')]
         private ?string $secretKey = null,
-
         private string $baseUrl = 'https://api.paystack.co',
     ) {
+        // The fake server of the browser tests, never in production.
+        $override = (string) env('PAYSTACK_BASE_URL', '');
+        if ($override !== '' && strtolower(trim((string) env('ENVIRONMENT', 'prod'))) !== 'prod') {
+            $this->baseUrl = $override;
+        }
     }
 
     /** The key of the back office, or else the one of the environment. */

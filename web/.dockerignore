@@ -17,3 +17,6 @@ public/uploads/*
 *.log
 coverage
 .phpunit.cache
+tests/e2e/node_modules
+tests/e2e/shots
+tests/e2e/test-results
