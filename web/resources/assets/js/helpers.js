@@ -8,7 +8,7 @@ export function getCookie(name) {
 
 export function getCsrfToken() {
     const name = document
-        .querySelector('meta[name="avatawork-csrf-cookie"]')
+        .querySelector('meta[name="csrf-cookie"]')
         ?.getAttribute('content') || 'csrf';
 
     return getCookie(name);

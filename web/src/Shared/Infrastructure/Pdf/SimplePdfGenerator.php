@@ -310,7 +310,7 @@ final class SimplePdfGenerator
         $objects[$infoId] = sprintf(
             "<< /Title (%s) /Producer (%s) >>",
             $this->escapePdfString($title),
-            $this->escapePdfString('Avatawork')
+            $this->escapePdfString('Agent-Formation')
         );
 
         ksort($objects);

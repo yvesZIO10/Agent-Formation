@@ -20,7 +20,7 @@ class Registry implements ArrayAccess, JsonSerializable
         $translator = new Translator();
         TranslatorFunctions::register($translator);
 
-        // Once priority option is implemented, 
+        // Once priority option is implemented,
         // we can move this to the ViewMiddleware.
         $this->helper->applyDefaults($this);
     }
@@ -99,14 +99,14 @@ class Registry implements ArrayAccess, JsonSerializable
 
     /**
      * Adds or retrieves a navigation section based on the provided key.
-     * 
+     *
      * The key can contain dots to indicate nested sections (e.g. 'app.primary').
-     * If the section doesn't exist, it will be created along with any missing 
+     * If the section doesn't exist, it will be created along with any missing
      * parent sections.
-     * 
-     * Since this method returns a reference, any modifications made to the 
+     *
+     * Since this method returns a reference, any modifications made to the
      * returned array will directly affect the internal navigation structure.
-     * 
+     *
      * @param string $key The section key/path (e.g. 'app.primary', 'admin.billing')
      * @param null|string $label Optional name for the section
      * @param null|bool $collapsible If true, the section is collapsible

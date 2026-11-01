@@ -55,7 +55,7 @@ class Item
 
     /**
      * Sets the icon for the navigation item with automatic type detection.
-     * 
+     *
      * Supports multiple icon formats:
      * - 'svg:path'     - SVG icon from a path
      * - 'include:path' - Icon from an include file

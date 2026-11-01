@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 final class OptionSecretPolicy
 {
-    public const SENTINEL = '__AVATAWORK_SECRET_CONFIGURED__';
+    public const SENTINEL = '__SECRET_CONFIGURED__';
 
     /**
      * Values emitted by historical demo-only templates. They are accepted as

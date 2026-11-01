@@ -155,7 +155,7 @@ export function initIntentPrefetch({ hoverDelay = 100 } = {}) {
 
     window.addEventListener('pageshow', (event) => {
         if (event.persisted) {
-            window.dispatchEvent(new CustomEvent('avatawork:bfcache-restored'));
+            window.dispatchEvent(new CustomEvent('app:bfcache-restored'));
         }
     });
 }

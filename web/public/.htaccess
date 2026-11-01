@@ -1,4 +1,4 @@
-# Avatawork release artifacts must have deterministic media types.
+# Release artifacts must have deterministic media types.
 <IfModule mod_mime.c>
     AddType application/manifest+json .webmanifest
 </IfModule>
@@ -156,7 +156,7 @@
     ExpiresByType image/svg+xml "access plus 1 month"
 </IfModule>
 
-# Public media may be consumed by Avatawork subdomains, but not read by an
+# Public media may be consumed by subdomains, but not read by an
 # arbitrary cross-site origin when a URL leaks. Private media never belongs in
 # this webroot.
 <IfModule mod_headers.c>

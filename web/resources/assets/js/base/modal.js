@@ -30,7 +30,7 @@ export class Modal extends HTMLElement {
         this.#initDragHandle();
     }
 
-    // Avatawork: a custom element must not gain attributes in its constructor
+    // A custom element must not gain attributes in its constructor
     // (document.createElement('modal-element') throws otherwise).
     connectedCallback() {
         this.classList.add('group/modal');

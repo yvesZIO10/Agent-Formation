@@ -40,7 +40,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         "worker-src 'self' blob:",
         "frame-src 'self' https:",
         'report-uri /security/csp-report',
-        'report-to avatawork-csp',
+        'report-to csp-endpoint',
     ];
 
     public function __construct(
@@ -74,7 +74,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
             )
             ->withHeader(
                 'Reporting-Endpoints',
-                'avatawork-csp="/security/csp-report"'
+                'csp-endpoint="/security/csp-report"'
             );
 
         if (!$response->hasHeader('Referrer-Policy')) {
