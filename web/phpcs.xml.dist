@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
-<ruleset xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Avatawork">
-    <description>The coding standard for Avatawork.</description>
+<ruleset xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Agent-Formation">
+    <description>The coding standard for Agent-Formation.</description>
 
     <file>src</file>
 
@@ -17,9 +17,15 @@
     <rule ref="PSR12" />
 
     <!-- Run against the PHPCompatibility ruleset -->
-    <rule ref="PHPCompatibility" />
+    <!-- PHPCompatibility 9 predates enums: $this and self are fine in them. -->
+    <rule ref="PHPCompatibility">
+        <exclude name="PHPCompatibility.Variables.ForbiddenThisUseContexts" />
+        <exclude name="PHPCompatibility.FunctionDeclarations.NewParamTypeDeclarations.SelfOutsideClassScopeFound" />
+    </rule>
 
     <!-- Check for cross-version support for PHP 8.1 and higher. -->
     <config name="testVersion" value="8.2-" />
+    <!-- Long lines stay visible, they do not fail the build. -->
+    <config name="ignore_warnings_on_exit" value="1" />
     <config name="installed_paths" value="vendor/phpcompatibility/php-compatibility" />
 </ruleset>

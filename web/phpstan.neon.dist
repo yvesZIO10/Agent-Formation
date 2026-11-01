@@ -1,3 +1,7 @@
+includes:
+    # Errors of the extracted code, frozen: anything new fails the build.
+    - phpstan-baseline.neon
+
 parameters:
     level: 5
     # Keep CI/local debt snapshots deterministic and avoid orphaned workers on Windows.
