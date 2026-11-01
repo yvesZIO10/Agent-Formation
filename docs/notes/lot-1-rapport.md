@@ -55,5 +55,6 @@ Le nombre d'assertions a baissé de 4 050 à 3 924 à la dernière étape : les 
 - Brancher les quotas de stockage et de minutes sur les envois et les exécutions, aux lots suivants.
 - Traiter les remboursements et les litiges, aujourd'hui coupés à la main.
 - Contrôler le cron `CalculateMRR`, qui vise des classes inconnues selon phpstan. 46 erreurs anciennes restent figées dans une référence.
+- Sous Windows, `bash` lancé depuis PowerShell peut être celui de WSL : `first-start.sh` doit se lancer avec Git Bash. Prévoir une commande de démarrage pour PowerShell.
 - Ne pas démarrer Mailpit dans une pile de production.
 - Limite de tentatives de connexion : `e2e.sh` relancé souvent peut bloquer le compte admin.
