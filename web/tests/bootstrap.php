@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Symfony\Component\Mailer\Transport\TransportInterface;
 use Tests\Integration\MySql\MySqlTestCase;
+use Tests\Support\RecordingTransport;
 
 $root = dirname(__DIR__);
 
@@ -38,5 +40,9 @@ foreach (glob($root . '/tests/Support/*.php') ?: [] as $file) {
 
 require_once __DIR__ . '/Integration/MySql/MySqlTestCase.php';
 require_once __DIR__ . '/Integration/MySql/HttpTestCase.php';
+require_once __DIR__ . '/Integration/MySql/PaystackTestCase.php';
+
+// The default transport now counts as a failure: messages go to this one.
+$container->set(TransportInterface::class, new RecordingTransport());
 
 MySqlTestCase::useContainer($container);

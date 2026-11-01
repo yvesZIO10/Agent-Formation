@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Workspace;
 
+use Billing\Domain\Entities\PlanEntity;
+use Billing\Domain\Entities\SubscriptionEntity;
+use Billing\Domain\ValueObjects\BillingCycle;
+use Billing\Domain\ValueObjects\Price;
+use Billing\Domain\ValueObjects\Title;
 use PHPUnit\Framework\TestCase;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email as UserEmail;
@@ -19,6 +24,8 @@ final class AcceptInvitationTest extends TestCase
     {
         $owner = new UserEntity(new UserEmail('owner@example.test'), new FirstName('Owner'), new LastName('Test'));
         $ws = $owner->createWorkspace(new Name("l'Agence X"));
+        $plan = new PlanEntity(new Title('Libre'), new Price(0), BillingCycle::MONTHLY);
+        $ws->subscribe(new SubscriptionEntity($ws, $plan->getSnapshot()));
         $invitation = $ws->invite(new Email('yann.n@example.test'));
 
         $yann = new UserEntity(new UserEmail('Yann.N@example.test'), new FirstName('Yann'), new LastName('N'));
