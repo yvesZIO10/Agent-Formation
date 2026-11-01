@@ -1,9 +1,9 @@
 # Application + MySQL 8.4, no secret in this file (everything sensitive comes
 # from .env, created by scripts/first-start.sh).
 #
-#   Start   : scripts/first-start.sh, then docker compose up -d --build
-#   Tests   : docker compose run --rm test
-#             (the "test" profile is enabled by the run command itself)
+#   Start   : bash scripts/first-start.sh
+#   Tests   : docker compose --profile test run --rm test
+#   Browser : bash scripts/e2e.sh
 
 services:
   app:
@@ -36,6 +36,8 @@ services:
       # .env is read whole (env_file): the database administrator password
       # belongs to the db container only, never to the application.
       MYSQL_ROOT_PASSWORD: ""
+      # The fake server of scripts/e2e.sh. Ignored when ENVIRONMENT=prod.
+      PAYSTACK_BASE_URL: "${PAYSTACK_BASE_URL:-}"
       # Where the links of e-mails and payments point, unless the back office says otherwise.
       SITE_DOMAIN: "${SITE_DOMAIN:-127.0.0.1:${APP_PORT:-8000}}"
       # The e-mail catcher below, unless .env or the back office say otherwise.
@@ -100,7 +102,43 @@ services:
       db:
         condition: service_healthy
 
+  # Answers like Paystack and shows a checkout page. Never in the normal stack:
+  # it only exists in this profile, and nothing publishes its port.
+  fake-paystack:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    entrypoint: ["php", "-S", "0.0.0.0:8080", "tests/fake-paystack.php"]
+    command: []
+    environment:
+      FAKE_PAYSTACK_STATE: /tmp/paystack.json
+      FAKE_PAYSTACK_PUBLIC_URL: "http://fake-paystack:8080"
+
+  # The customer journey in a real browser: scripts/e2e.sh. It shares the
+  # network of the application, for the plain HTTP of 127.0.0.1.
+  e2e:
+    profiles: [test]
+    image: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
+    network_mode: "service:app"
+    working_dir: /e2e
+    volumes:
+      - ./tests/e2e:/e2e
+      - e2e_modules:/e2e/node_modules
+    environment:
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    depends_on:
+      app:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      fake-paystack:
+        condition: service_started
+
 volumes:
+  e2e_modules:
   app_var:
   app_uploads:
   mysql_data:

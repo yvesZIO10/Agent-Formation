@@ -30,7 +30,7 @@ $optionSecretLegacyReadEnabled = EnvironmentBoolean::read(
     'OPTION_SECRET_LEGACY_READ_ENABLED',
 );
 $byokKekKeyringFile = trim((string) env(
-    'BYOK_KEK_KEYRING_FILE',
+    'OPTION_KEK_KEYRING_FILE',
     'var/security/byok-kek-keyring.json',
 ));
 if (
@@ -85,17 +85,17 @@ $config->set('security', [
     ),
     'csrf_cookie_name' => (string) env('COOKIE_PREFIX', '') . 'csrf',
     'byok_kek_provider_class' => (string) env(
-        'BYOK_KEK_PROVIDER_CLASS',
+        'OPTION_KEK_PROVIDER_CLASS',
         EnvironmentKeyEncryptionKeyProvider::class
     ),
-    'byok_kek_keyring' => (string) env('BYOK_KEK_KEYRING', '{}'),
+    'byok_kek_keyring' => (string) env('OPTION_KEK_KEYRING', '{}'),
     'byok_kek_current_version' => (int) env(
-        'BYOK_KEK_CURRENT_VERSION',
+        'OPTION_KEK_CURRENT_VERSION',
         0
     ),
     'byok_kek_keyring_file' => $byokKekKeyringFile,
     'byok_kek_local_auto_initialize' => strtolower($environment) !== 'prod'
-        && EnvironmentBoolean::read('BYOK_KEK_LOCAL_AUTO_INITIALIZE', true),
+        && EnvironmentBoolean::read('OPTION_KEK_LOCAL_AUTO_INITIALIZE', true),
     'option_secret_legacy_read_enabled' => $optionSecretLegacyReadEnabled,
 ]);
 
