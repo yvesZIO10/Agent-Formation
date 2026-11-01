@@ -30,6 +30,15 @@
 	</div>
 
 	<div class="flex flex-col gap-2">
+		{% if invitation_token is defined %}
+			<section class="flex flex-wrap items-center justify-between gap-4 box" data-density="comfortable" x-data="workspace">
+				<p>{{ __('You have received an invitation to join a workspace.') }}</p>
+				<button type="button" class="button button-sm button-accent" :disabled="isProcessing" @click="acceptInvitation('{{ invitation_token|e('js') }}')">
+					{{ p__('button', 'Accept the invitation') }}
+				</button>
+			</section>
+		{% endif %}
+
 		<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
 			<h2>{{ p__('heading', 'General') }}</h2>
 
@@ -216,28 +225,6 @@
 							</div>
 						</div>
 
-						{# The owner gives each member one position (trou n°3). #}
-						<template x-if="$store.user.id == $store.workspace.owner.id">
-							<div class="grid grid-cols-2 order-last col-span-4 gap-2 md:order-none md:col-span-1 md:w-80">
-								<select class="input" aria-label="{{ p__('label', 'Role')|e('html_attr') }}"
-									:disabled="!$store.agentAccess.loaded || $store.agentAccess.failed || $store.agentAccess.member(u.id).from_microsoft"
-									:title="$store.agentAccess.member(u.id).from_microsoft ? '{{ __('This role comes from a Microsoft group.')|e('js') }}' : ''"
-									@change="$store.agentAccess.setRole(u.id, $event.target.value)">
-									<option value="viewer" :selected="$store.agentAccess.member(u.id).role === 'viewer'">{{ p__('input-value', 'Reader') }}</option>
-									<option value="editor" :selected="($store.agentAccess.member(u.id).role || 'editor') === 'editor'">{{ p__('input-value', 'Editor') }}</option>
-									<option value="manager" :selected="$store.agentAccess.member(u.id).role === 'manager'">{{ p__('input-value', 'Manager') }}</option>
-								</select>
-								<select class="input" aria-label="{{ p__('label', 'Position')|e('html_attr') }}"
-									:disabled="!$store.agentAccess.loaded || $store.agentAccess.failed"
-									@change="$store.agentAccess.setPosition(u.id, $event.target.value)">
-									<option value="" :selected="!$store.agentAccess.positionOf(u.id)">{{ __('No position') }}</option>
-									<template x-for="p in $store.agentAccess.positions" :key="p.id">
-										<option :value="p.id" x-text="p.name" :selected="$store.agentAccess.positionOf(u.id) === p.id"></option>
-									</template>
-								</select>
-							</div>
-						</template>
-
 						<div class="justify-self-end">
 							<template x-if="$store.user.id == $store.workspace.owner.id || u.id == $store.user.id">
 								<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
@@ -298,9 +285,6 @@
 										{{ p__('input-value', 'Invited') }}
 									</div>
 
-									<x-copy class="button button-xs button-dimmed" x-tooltip.raw="{{ __("Click to copy invitation link") }}" class="flex gap-1 items-center" :data-copy="`${window.location.origin}/app/workspace/${ $store.workspace.id }/invitations/${ u.id}`">
-										<i class="ti ti-link"></i>
-									</x-copy>
 								</div>
 							</div>
 						</div>
@@ -311,9 +295,6 @@
 									{{ p__('input-value', 'Invited') }}
 								</div>
 
-								<x-copy class="button button-xs button-dimmed" x-tooltip.raw="{{ __("Click to copy invitation link") }}" class="flex gap-1 items-center" :data-copy="`${window.location.origin}/app/workspace/${ $store.workspace.id }/invitations/${ u.id}`">
-									<i class="ti ti-link"></i>
-								</x-copy>
 							</div>
 						</div>
 
@@ -1036,32 +1017,4 @@
 
 {% block scripts %}
 	{{ parent() }}
-
-	{% if show_invitation_accepted_toast is defined %}
-		<script>
-			// base/index.js is a module, so it runs before DOMContentLoaded but
-			// after this tag is parsed — wait for it to define window.toast.
-			document.addEventListener('DOMContentLoaded', () => {
-				window.toast.show(
-					{{ __("You've been added to the :name workspace!", {
-						':name': '<strong class="font-bold">' ~ workspace.name|e ~ '</strong>'
-					})|json_encode|raw }},
-					'text-2xl ti ti-square-rounded-check-filled'
-				);
-			});
-		</script>
-	{% endif %}
-
-	{% if invitation_refused is defined %}
-		<script>
-			document.addEventListener('DOMContentLoaded', () => {
-				window.toast.error(
-					{{ (invitation_refused.unverified
-						? __('Verify your email address first, then open the invitation link again.')
-						: __('This invitation was sent to :email. Sign in with that address to join.', {':email': invitation_refused.email})
-					)|json_encode|raw }}
-				);
-			});
-		</script>
-	{% endif %}
 {% endblock %}

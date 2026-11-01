@@ -9,6 +9,7 @@ use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\Exceptions\OrderNotFoundException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
+use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Resources\Api\OrderResource;
 use Presentation\Response\RedirectResponse;
 use Presentation\Response\ViewResponse;
@@ -17,6 +18,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 #[Route(path: '/orders/[uuid:id]/receipt', method: RequestMethod::GET)]
 class ReceiptViewRequestHandler extends BillingView implements
@@ -24,6 +26,7 @@ class ReceiptViewRequestHandler extends BillingView implements
 {
     public function __construct(
         private Dispatcher $dispatcher,
+        private WorkspaceAccessControl $ac,
     ) {
     }
 
@@ -31,6 +34,10 @@ class ReceiptViewRequestHandler extends BillingView implements
     {
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
+
+        if ($this->ac->roleOf($user, $user->getCurrentWorkspace()) !== WorkspaceMembershipRole::OWNER) {
+            return new RedirectResponse('/app/billing');
+        }
 
         $id = $request->getAttribute('id');
 

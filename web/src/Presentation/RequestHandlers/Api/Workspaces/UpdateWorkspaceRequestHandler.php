@@ -20,9 +20,11 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\OwnedWorkspaceCapException;
+use User\Domain\Exceptions\UserNotFoundException;
 use Workspace\Application\Commands\UpdateWorkspaceCommand;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
+use Workspace\Domain\Exceptions\WorkspaceUserNotFoundException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 
 #[Route(path: '/[uuid:id]', method: RequestMethod::PATCH)]
@@ -64,7 +66,7 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
         try {
             /** @var WorkspaceEntity */
             $ws = $this->dispatcher->dispatch($cmd);
-        } catch (WorkspaceNotFoundException $th) {
+        } catch (WorkspaceNotFoundException | WorkspaceUserNotFoundException | UserNotFoundException $th) {
             throw new NotFoundException(previous: $th);
         } catch (OwnedWorkspaceCapException $th) {
             throw new HttpException(
@@ -97,20 +99,22 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
 
     private function validateRequest(ServerRequestInterface $req): void
     {
+        /** @var UserEntity */
+        $user = $req->getAttribute(UserEntity::class);
+
+        $this->ac->denyUnlessGranted(
+            property_exists($req->getParsedBody(), 'owner_id')
+                ? Permission::WORKSPACE_OWNER
+                : Permission::WORKSPACE_MANAGE,
+            $user,
+            $req->getAttribute("id")
+        );
+
         $this->validator->validateRequest($req, [
             'name' => 'string|max:50',
             'owner_id' => 'sometimes|uuid',
             'address' => 'sometimes|array',
         ]);
-
-        /** @var UserEntity */
-        $user = $req->getAttribute(UserEntity::class);
-
-        $this->ac->denyUnlessGranted(
-            Permission::WORKSPACE_MANAGE,
-            $user,
-            $req->getAttribute("id")
-        );
     }
 
 }

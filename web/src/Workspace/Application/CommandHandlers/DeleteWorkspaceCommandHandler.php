@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Workspace\Application\CommandHandlers;
 
+use Billing\Application\Commands\CancelSubscriptionCommand;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Shared\Infrastructure\CommandBus\Dispatcher;
 use Workspace\Application\Commands\DeleteWorkspaceCommand;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Events\WorkspaceDeletedEvent;
@@ -17,6 +19,7 @@ class DeleteWorkspaceCommandHandler
     public function __construct(
         private WorkspaceRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher,
+        private Dispatcher $commands,
     ) {
     }
 
@@ -28,6 +31,13 @@ class DeleteWorkspaceCommandHandler
         $ws = $cmd->ws instanceof WorkspaceEntity
             ? $cmd->ws
             : $this->repo->ofId($cmd->ws);
+
+        // Deleting must not leave the payment provider charging: a refusal
+        // from the provider stops the deletion here.
+        $subscription = $ws->getSubscription();
+        if ($subscription !== null) {
+            $this->commands->dispatch(new CancelSubscriptionCommand($subscription));
+        }
 
         // External control planes must acknowledge deletion before local provenance is cascaded.
         $this->dispatcher->dispatch(new WorkspaceDeletingEvent($ws));

@@ -125,7 +125,7 @@ class CheckoutRequestHandler extends BillingApi implements
         $workspace = $req->getAttribute(WorkspaceEntity::class);
 
         $this->ac->denyUnlessGranted(
-            Permission::WORKSPACE_MANAGE,
+            Permission::WORKSPACE_OWNER,
             $user,
             $workspace
         );

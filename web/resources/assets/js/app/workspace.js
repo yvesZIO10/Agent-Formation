@@ -178,6 +178,16 @@ export function workspace() {
                 }).catch(error => this.isProcessing = false);
         },
 
+        acceptInvitation(token) {
+            this.isProcessing = true;
+
+            api.post('/workspaces/invitations/accept', { token: token })
+                .then(() => {
+                    toast.defer(__('Invitation accepted!'), 'ti ti-square-rounded-check-filled');
+                    window.location.href = '/app/workspace';
+                }).catch(error => this.isProcessing = false);
+        },
+
         deleteInvitation(wsid, uid) {
             this.isProcessing = true;
 
