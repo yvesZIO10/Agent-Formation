@@ -24,12 +24,15 @@ class AccountApi extends Api implements RequestHandlerInterface
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
 
-        return new JsonResponse(new UserResource($user, [
-            'private',
-            'workspace',
-            'profile',
-            'preferences',
-            'api_key',
-        ]));
+        return new JsonResponse([
+            ...(new UserResource($user, [
+                'private',
+                'workspace',
+                'profile',
+                'preferences',
+                'api_key',
+            ]))->jsonSerialize(),
+            'workspace_role' => $user->getCurrentWorkspace()?->roleOf($user)?->value,
+        ]);
     }
 }

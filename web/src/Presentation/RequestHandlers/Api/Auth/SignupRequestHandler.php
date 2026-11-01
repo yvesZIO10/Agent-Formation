@@ -55,6 +55,7 @@ class SignupRequestHandler extends AuthApi implements
         );
 
         $cmd->setPassword($payload->password);
+        $cmd->workspaceName = trim($payload->company);
 
         if (
             property_exists($payload, 'phone_number')
@@ -109,6 +110,7 @@ class SignupRequestHandler extends AuthApi implements
         $rules = [
             'first_name' => 'required|string|max:50',
             'last_name' => 'required|string|max:50',
+            'company' => 'required|string|max:50|regex:/\S/',
             'email' => 'required|email',
             // Not the e-mail, not a common password: the shared policy (C2-03).
             'password' => 'required|string|min:8|max:128'

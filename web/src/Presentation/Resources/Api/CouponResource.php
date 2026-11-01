@@ -12,9 +12,11 @@ use Presentation\Resources\Api\Traits\TwigResource;
 class CouponResource implements JsonSerializable
 {
     use TwigResource;
+
     public function __construct(
         private CouponEntity $coupon
-    ) {}
+    ) {
+    }
 
     #[Override]
     public function jsonSerialize(): array

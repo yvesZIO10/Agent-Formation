@@ -14,7 +14,8 @@ class PlanSnapshotResource implements JsonSerializable
 
     public function __construct(
         private PlanSnapshotEntity $plan
-    ) {}
+    ) {
+    }
 
     public function jsonSerialize(): array
     {

@@ -11,12 +11,13 @@ use Presentation\Resources\DateTimeResource;
 class PlanResource implements JsonSerializable
 {
     /**
-     * @param PlanEntity $plan 
-     * @return void 
+     * @param PlanEntity $plan
+     * @return void
      */
     public function __construct(
         private PlanEntity $plan
-    ) {}
+    ) {
+    }
 
     /** @return array  */
     public function jsonSerialize(): array

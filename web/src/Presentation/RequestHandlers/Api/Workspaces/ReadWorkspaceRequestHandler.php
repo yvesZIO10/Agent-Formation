@@ -16,6 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 #[Route(path: '/[uuid:id]', method: RequestMethod::GET)]
 class ReadWorkspaceRequestHandler extends WorkspaceApi implements
@@ -43,9 +44,11 @@ class ReadWorkspaceRequestHandler extends WorkspaceApi implements
 
         return new JsonResponse(new WorkspaceResource(
             $ws,
-            $this->ac->canManageWorkspace($user, $ws)
-                ? ['private', 'user', 'invitations']
-                : ['private', 'user']
+            match (true) {
+                $this->ac->canManageWorkspace($user, $ws) => ['private', 'user', 'invitations'],
+                $this->ac->roleOf($user, $ws) === WorkspaceMembershipRole::LEARNER => ['private'],
+                default => ['private', 'user'],
+            }
         ));
     }
 }

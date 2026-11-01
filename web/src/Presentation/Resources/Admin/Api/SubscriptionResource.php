@@ -42,7 +42,6 @@ class SubscriptionResource implements JsonSerializable
             // Workspace extends (Seatch $this->extend for values start with "workspace." and remove "workspace." from the value)
             $extend = array_map(
                 fn ($v) => str_replace('workspace.', '', $v),
-
                 array_filter(
                     $this->extend,
                     fn ($v) => str_starts_with($v, 'workspace.')
@@ -62,5 +61,4 @@ class SubscriptionResource implements JsonSerializable
 
         return $output;
     }
-
 }

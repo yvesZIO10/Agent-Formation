@@ -29,7 +29,8 @@ class ReadPlanRequestHandler extends BillingApi implements RequestHandlerInterfa
 {
     public function __construct(
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

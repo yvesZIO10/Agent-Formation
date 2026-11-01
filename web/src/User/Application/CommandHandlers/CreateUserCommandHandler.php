@@ -12,6 +12,8 @@ use User\Domain\Events\UserCreatedEvent;
 use User\Domain\Exceptions\EmailTakenException;
 use User\Domain\Repositories\UserRepositoryInterface;
 use User\Domain\ValueObjects\Language;
+use Workspace\Domain\ValueObjects\Name;
+use Workspace\Domain\ValueObjects\WorkspaceKind;
 use User\Infrastructure\Services\EmailChecker;
 
 class CreateUserCommandHandler
@@ -21,7 +23,8 @@ class CreateUserCommandHandler
         private EventDispatcherInterface $dispatcher,
         private EmailChecker $service,
         private ?LocaleSettings $locales = null,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws EmailTakenException
@@ -84,6 +87,12 @@ class CreateUserCommandHandler
         ) {
             $token = $user->getEmailVerificationToken();
             $user->verifyEmail($token);
+        }
+
+        if ($cmd->workspaceName !== null) {
+            $user->getCurrentWorkspace()
+                ->setName(new Name($cmd->workspaceName))
+                ->classifyAs(WorkspaceKind::SHARED);
         }
 
         $this->repo->add($user);

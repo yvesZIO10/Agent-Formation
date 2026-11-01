@@ -18,10 +18,10 @@ class CreateWorkspaceCommandHandler
     public function __construct(
         private WorkspaceRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher,
-
         #[Inject('option.site.workspace_cap')]
         private null|string|int $workspaceCap = null,
-    ) {}
+    ) {
+    }
 
     public function handle(CreateWorkspaceCommand $cmd): WorkspaceEntity
     {

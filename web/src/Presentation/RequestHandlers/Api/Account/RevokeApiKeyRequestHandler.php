@@ -27,13 +27,12 @@ class RevokeApiKeyRequestHandler extends AccountApi implements
 {
     public function __construct(
         private Dispatcher $dispatcher,
-
         #[Inject('option.features.api.is_enabled')]
         private ?bool $isApiEnabled = null,
-
         #[Inject('option.features.admin_api.is_enabled')]
         private ?bool $isAdminApiEnabled = null,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws NoHandlerFoundException

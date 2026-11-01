@@ -14,7 +14,8 @@ class PlanResource implements JsonSerializable
 
     public function __construct(
         private PlanEntity $plan
-    ) {}
+    ) {
+    }
 
     public function jsonSerialize(): array
     {

@@ -14,7 +14,8 @@ class OrderResource implements JsonSerializable
     public function __construct(
         private OrderEntity $order,
         private array $extend = []
-    ) {}
+    ) {
+    }
 
     public function jsonSerialize(): array
     {
@@ -40,7 +41,6 @@ class OrderResource implements JsonSerializable
             // Workspace extends (Seatch $this->extend for values start with "workspace." and remove "workspace." from the value)
             $extend = array_map(
                 fn($v) => str_replace('workspace.', '', $v),
-
                 array_filter(
                     $this->extend,
                     fn($v) => str_starts_with($v, 'workspace.')

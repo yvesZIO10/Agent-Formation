@@ -83,6 +83,28 @@ class QuotaService
         );
     }
 
+    /**
+     * What the workspace has used, for reading. Writes nothing: a screen must
+     * not start a counter, and a past window counts for nothing.
+     *
+     * @return array{members:int,storage_bytes:int,video_seconds:int}
+     */
+    public function usage(WorkspaceEntity $workspace): array
+    {
+        $row = $this->connection()->fetchAssociative(
+            'SELECT storage_bytes, video_seconds, window_end FROM workspace_usage WHERE workspace_id = ?',
+            [$workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+        $window = $workspace->getEntitledSubscription()?->usageWindowEnd()->format('Y-m-d H:i:s');
+
+        return [
+            'members' => iterator_count($workspace->getUsers()),
+            'storage_bytes' => (int) ($row['storage_bytes'] ?? 0),
+            'video_seconds' => $row !== false && $row['window_end'] === $window ? (int) $row['video_seconds'] : 0,
+        ];
+    }
+
     /** The first use starts from the members really there. */
     private function ensureCounters(Connection $connection, string $id): void
     {

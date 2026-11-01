@@ -11,7 +11,8 @@ class CountUsersCommandHandler
 {
     public function __construct(
         private UserRepositoryInterface $repo
-    ) {}
+    ) {
+    }
 
     public function handle(CountUsersCommand $cmd): int
     {

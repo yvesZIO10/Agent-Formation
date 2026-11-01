@@ -56,7 +56,8 @@ class WorkspaceResource implements JsonSerializable
         }
 
         if (in_array('user', $this->extend, true)) {
-            $data['owner'] = new UserResource($ws->getOwner());
+            $data['owner'] = (new UserResource($ws->getOwner()))->jsonSerialize()
+                + (in_array('invitations', $this->extend, true) ? ['email' => $ws->getOwner()->getEmail()] : []);
             $data['users'] = $this->getUsers();
             $data['invitations'] ??= [];
         }
@@ -74,7 +75,9 @@ class WorkspaceResource implements JsonSerializable
 
         foreach ($this->ws->getUsers() as $wu) {
             $users[] = (new UserResource($wu))->jsonSerialize()
-                + ['role' => $this->ws->roleOf($wu)?->value];
+                + ['role' => $this->ws->roleOf($wu)?->value]
+                // Those who see the invitations manage the members.
+                + (in_array('invitations', $this->extend, true) ? ['email' => $wu->getEmail()] : []);
         }
 
         return $users;

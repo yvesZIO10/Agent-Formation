@@ -12,16 +12,16 @@ use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\Password;
 use User\Domain\ValueObjects\RecoveryToken;
 
-/** 
+/**
  * Class ResetPasswordCommand
  *
- * This is a command to reset a user's password. It is handled by 
+ * This is a command to reset a user's password. It is handled by
  * ResetPasswordCommandHandler.
  */
 #[Handler(ResetPasswordCommandHandler::class)]
 class ResetPasswordCommand
 {
-    // This property holds the Id or Email object or User entity of the user 
+    // This property holds the Id or Email object or User entity of the user
     // requesting password reset.
     public Id|Email|UserEntity $id;
 
@@ -34,12 +34,12 @@ class ResetPasswordCommand
     /**
      * Constructs a new instance of ResetPasswordCommand.
      *
-     * The constructor accepts Id, Email or UserEntity object or a string as 
-     * user id, a recovery token and a new password. If a string is provided as 
-     * user id, it's assumed to be a valid id and will be used to create a new 
+     * The constructor accepts Id, Email or UserEntity object or a string as
+     * user id, a recovery token and a new password. If a string is provided as
+     * user id, it's assumed to be a valid id and will be used to create a new
      * Id object.
      *
-     * @param string|Id|Email|UserEntity $id The Id, Email or UserEntity object 
+     * @param string|Id|Email|UserEntity $id The Id, Email or UserEntity object
      * of the user or a valid id as a string.
      * @param string $recoveryToken The recovery token as a string.
      * @param string $newPassword The new password as a string.
@@ -49,7 +49,7 @@ class ResetPasswordCommand
         string $recoveryToken,
         string $newPassword
     ) {
-        // If id is string, a new Id object is created otherwise input Id, 
+        // If id is string, a new Id object is created otherwise input Id,
         // Email or UserEntity object is used.
         $this->id = is_string($id) ? new Id($id) : $id;
 
