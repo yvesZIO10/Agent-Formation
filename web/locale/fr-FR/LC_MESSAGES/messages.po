@@ -48213,3 +48213,71 @@ msgstr "Rédige le mail de suivi"
 
 msgid "What stayed open?"
 msgstr "Qu’est-ce qui reste en suspens ?"
+
+#: resources/emails
+msgid "You are invited to join %s"
+msgstr "Vous êtes invité à rejoindre %s"
+
+#: resources/emails
+msgid "Hello,"
+msgstr "Bonjour,"
+
+#: resources/emails
+msgid "You are invited to join %s on %s."
+msgstr "Vous êtes invité à rejoindre %s sur %s."
+
+#: resources/emails
+msgid "Click the button below to accept the invitation. It is valid for 7 days."
+msgstr "Cliquez sur le bouton ci-dessous pour accepter l'invitation. Elle est valable 7 jours."
+
+#: resources/emails
+msgid "Accept the invitation"
+msgstr "Accepter l'invitation"
+
+#: resources/emails
+msgid "If you were not expecting this message, you can ignore it."
+msgstr "Si vous n'attendiez pas ce message, vous pouvez l'ignorer."
+
+#: resources/emails
+msgid "Warm regards,"
+msgstr "Cordialement,"
+
+#: resources/emails
+msgid "The %s team"
+msgstr "L'équipe %s"
+
+#: resources/emails
+msgid "Welcome to %s"
+msgstr "Bienvenue sur %s"
+
+#: resources/emails
+msgid "Hello %s,"
+msgstr "Bonjour %s,"
+
+#: resources/emails
+msgid "Your account on %s is ready."
+msgstr "Votre compte sur %s est prêt."
+
+#: resources/emails
+msgid "Confirm your e-mail address"
+msgstr "Confirmez votre adresse e-mail"
+
+#: resources/emails
+msgid "To protect your account, please confirm your e-mail address."
+msgstr "Pour protéger votre compte, merci de confirmer votre adresse e-mail."
+
+#: resources/emails
+msgid "Confirm my address"
+msgstr "Confirmer mon adresse"
+
+#: resources/emails
+msgid "Choose a new password"
+msgstr "Choisissez un nouveau mot de passe"
+
+#: resources/emails
+msgid "We received a request to reset the password of your %s account."
+msgstr "Nous avons reçu une demande de réinitialisation du mot de passe de votre compte %s."
+
+#: resources/emails
+msgid "If you did not ask for this, ignore this message: your password stays the same."
+msgstr "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe ne change pas."
