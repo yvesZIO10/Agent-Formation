@@ -80,6 +80,8 @@ abstract class HttpTestCase extends MySqlTestCase
         $request = (new ServerRequest())
             ->withMethod($method)
             ->withUri(new Uri('https://app.example.test' . $path));
+        parse_str($request->getUri()->getQuery(), $query);
+        $request = $request->withQueryParams($query);
 
         if ($user !== null) {
             // Signed for the row as stored: an earlier request may have changed it.
