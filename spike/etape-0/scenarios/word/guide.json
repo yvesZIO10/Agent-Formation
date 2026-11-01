@@ -1,0 +1,52 @@
+{
+ "etapes": [
+  {
+   "action": "left_click",
+   "source": 1,
+   "cible": "Onglet « Mise en page » dans le ruban, entre Insertion/Conception et Références",
+   "valeur": "",
+   "avant": "Word est ouvert sur un document avec le ruban visible et le texte « Rapport mensuel » en haut de la page",
+   "attendu": "Le ruban Mise en page s'affiche avec les boutons Marges, Orientation, Taille, Colonnes"
+  },
+  {
+   "action": "left_click",
+   "source": 2,
+   "cible": "Bouton « Orientation » dans le groupe Mise en page, à droite de Marges",
+   "valeur": "",
+   "avant": "L'onglet Mise en page est actif et le ruban affiche Marges, Orientation, Taille",
+   "attendu": "Un menu déroulant propose Portrait et Paysage"
+  },
+  {
+   "action": "left_click",
+   "source": 3,
+   "cible": "Option « Paysage » dans le menu déroulant Orientation, sous Portrait",
+   "valeur": "",
+   "avant": "Le menu Orientation est ouvert avec les options Portrait et Paysage",
+   "attendu": "Le menu est fermé et la feuille blanche occupe environ les trois quarts de la largeur de la fenêtre (au moins 70 %)"
+  },
+  {
+   "action": "left_click",
+   "source": 4,
+   "cible": "Bouton « Marges » à l'extrémité gauche du ruban Mise en page, à gauche d'Orientation",
+   "valeur": "",
+   "avant": "Le ruban Mise en page est affiché, aucun menu n'est ouvert et la feuille blanche occupe environ les trois quarts de la largeur de la fenêtre (au moins 70 %)",
+   "attendu": "Le menu des marges s'ouvre avec Normales, Étroites, Moyennes, Larges, En miroir"
+  },
+  {
+   "action": "left_click",
+   "source": 5,
+   "cible": "Option « Étroites » (Haut 1,27 cm, Bas 1,27 cm, Gauche 1,27 cm, Droite 1,27 cm), deuxième entrée du menu Marges",
+   "valeur": "",
+   "avant": "Le menu Marges est ouvert avec la liste des préréglages",
+   "attendu": "Le menu est fermé, aucune barre flottante n'est affichée et le texte « Rapport mensuel » commence à moins de 90 px du bord gauche de la feuille blanche (130 px avec des marges normales)"
+  },
+  {
+   "action": "key",
+   "source": 6,
+   "cible": "",
+   "valeur": "ctrl+s",
+   "avant": "Le texte commence à moins de 90 px du bord gauche de la feuille blanche",
+   "attendu": "Aucune boîte de dialogue n'est ouverte et le contenu reste affiché, inchangé. L'enregistrement lui-même ne se voit pas à l'écran."
+  }
+ ]
+}

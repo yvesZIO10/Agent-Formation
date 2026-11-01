@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+resultats/
+controle.png
+scenarios/**
+!scenarios/*/
+!scenarios/*/guide.json

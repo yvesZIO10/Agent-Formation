@@ -1,0 +1,36 @@
+{
+ "etapes": [
+  {
+   "action": "left_click",
+   "source": 1,
+   "cible": "Barre d'adresse de Chrome en haut de l'écran, contenant l'adresse erpnext-hah-hss.z.frappe.cloud/desk",
+   "valeur": "",
+   "avant": "La page Desktop d'ERPNext est affichée avec les icônes ERPNext, Frappe HR, CRM et Framework",
+   "attendu": "L'adresse est sélectionnée (surlignée) dans la barre d'adresse"
+  },
+  {
+   "action": "type",
+   "source": 2,
+   "cible": "",
+   "valeur": "erpnext-hah-hss.z.frappe.cloud/app/customer\n",
+   "avant": "L'adresse de la barre d'adresse est sélectionnée et prête à être remplacée",
+   "attendu": "La liste Client s'affiche avec le titre « Client » et le bouton « Ajouter Client » en haut à droite"
+  },
+  {
+   "action": "left_click",
+   "source": 3,
+   "cible": "Bouton noir « Ajouter Client » en haut à droite de la liste Client",
+   "valeur": "",
+   "avant": "La liste Client est affichée (titre « Client », message « No Client created »)",
+   "attendu": "La fenêtre « Nouveau(elle) Client » s'ouvre avec le champ « Nom du client » vide"
+  },
+  {
+   "action": "type",
+   "source": 5,
+   "cible": "",
+   "valeur": "Client Formation",
+   "avant": "La fenêtre « Nouveau(elle) Client » est ouverte et le curseur est dans le champ « Nom du client », vide",
+   "attendu": "Le champ « Nom du client » affiche « Client Formation » et la fenêtre reste ouverte, sans avoir été enregistrée"
+  }
+ ]
+}

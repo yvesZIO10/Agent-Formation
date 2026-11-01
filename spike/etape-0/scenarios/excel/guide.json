@@ -1,0 +1,52 @@
+{
+ "etapes": [
+  {
+   "action": "left_click",
+   "source": 14,
+   "cible": "En-tête de la ligne 1 (le chiffre 1 à gauche de la ligne, sous la zone de nom)",
+   "valeur": "",
+   "avant": "Une feuille Excel est affichée avec les en-têtes Poste et Montant en ligne 1, sans gras",
+   "attendu": "La ligne 1 est entièrement sélectionnée et la zone de nom indique A1"
+  },
+  {
+   "action": "left_click",
+   "source": 15,
+   "cible": "Bouton Gras (G) dans le groupe Police de l'onglet Accueil",
+   "valeur": "",
+   "avant": "La ligne 1 est sélectionnée",
+   "attendu": "Poste et Montant s'affichent en gras et le bouton G est actif"
+  },
+  {
+   "action": "left_click",
+   "source": 16,
+   "cible": "Cellule B6, colonne B sous la ligne 5 (Transport 560), ligne 6",
+   "valeur": "",
+   "avant": "Les cellules de la ligne 1 sont en gras et la cellule B6 est vide",
+   "attendu": "La zone de nom indique B6 et la barre de formule est vide"
+  },
+  {
+   "action": "type",
+   "source": 12,
+   "cible": "",
+   "valeur": "=SOMME(B2:B5)\n",
+   "avant": "B6 est la cellule sélectionnée, zone de nom B6",
+   "attendu": "B6 affiche 10470 et la sélection passe à B7"
+  },
+  {
+   "action": "left_click",
+   "source": 16,
+   "cible": "Cellule B6 contenant 10470",
+   "valeur": "",
+   "avant": "B6 affiche 10470 et B7 est sélectionnée",
+   "attendu": "La barre de formule affiche =SOMME(B2:B5) avec B6 sélectionnée"
+  },
+  {
+   "action": "key",
+   "source": 17,
+   "cible": "",
+   "valeur": "ctrl+s",
+   "avant": "B6 contient la formule et la ligne 1 est en gras",
+   "attendu": "Aucune boîte de dialogue n'est ouverte et le contenu reste affiché, inchangé. L'enregistrement lui-même ne se voit pas à l'écran."
+  }
+ ]
+}

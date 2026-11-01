@@ -1,0 +1,60 @@
+{
+ "etapes": [
+  {
+   "action": "double_click",
+   "source": 1,
+   "cible": "Table « Clients » dans le volet de navigation à gauche, sous Tables",
+   "valeur": "",
+   "avant": "Access est ouvert sur la base formation, le volet de gauche affiche Tables avec « Clients » et la zone centrale est vide",
+   "attendu": "La table Clients s'ouvre en mode Feuille de données avec les lignes Kouassi/Abidjan, Traore/Bouake, Yao/San Pedro et une ligne vide (Nouv.)"
+  },
+  {
+   "action": "left_click",
+   "source": 2,
+   "cible": "Cellule Nom de la ligne vide (Nouv.) en bas du tableau",
+   "valeur": "",
+   "avant": "La table Clients est ouverte avec 3 clients et la ligne (Nouv.) est visible sous Yao",
+   "attendu": "Le curseur est dans la cellule Nom de la nouvelle ligne"
+  },
+  {
+   "action": "type",
+   "source": 28,
+   "cible": "",
+   "valeur": "Dupont",
+   "avant": "Le curseur est dans la cellule Nom vide de la nouvelle ligne",
+   "attendu": "« Dupont » apparaît dans la cellule Nom de la ligne 4"
+  },
+  {
+   "action": "left_click",
+   "source": 29,
+   "cible": "Cellule Ville de la ligne 4, à droite de Dupont",
+   "valeur": "",
+   "avant": "Dupont est saisi dans le Nom de la ligne 4",
+   "attendu": "Le curseur est dans la cellule Ville vide de la ligne 4"
+  },
+  {
+   "action": "type",
+   "source": 30,
+   "cible": "",
+   "valeur": "Abidjan",
+   "avant": "Le curseur est dans la cellule Ville vide de la ligne 4, à côté de Dupont",
+   "attendu": "« Abidjan » apparaît dans la cellule Ville de la ligne 4"
+  },
+  {
+   "action": "left_click",
+   "source": 31,
+   "cible": "Cellule Nom de la ligne 1 (Kouassi), pour valider l'enregistrement",
+   "valeur": "",
+   "avant": "La ligne 4 contient Dupont et Abidjan en cours de saisie",
+   "attendu": "La ligne 4 Dupont / Abidjan est enregistrée et une nouvelle ligne (Nouv.) apparaît en dessous"
+  },
+  {
+   "action": "left_click",
+   "source": 32,
+   "cible": "Croix de fermeture de l'onglet « Clients » à droite du titre de l'onglet",
+   "valeur": "",
+   "avant": "La table Clients est ouverte et affiche la ligne 4 Dupont / Abidjan",
+   "attendu": "La table est fermée, la zone centrale est vide et « Clients » reste listé dans le volet de gauche"
+  }
+ ]
+}
