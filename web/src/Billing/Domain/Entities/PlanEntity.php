@@ -123,6 +123,22 @@ class PlanEntity extends AbstractPlanSuperclass
         }
     }
 
+    public function setStorageCapBytes(?int $bytes): void
+    {
+        if ($bytes !== $this->storageCapBytes) {
+            $this->storageCapBytes = $bytes;
+            $this->pendingSnapshot = new PlanSnapshotEntity($this);
+        }
+    }
+
+    public function setVideoMinutesCap(?int $minutes): void
+    {
+        if ($minutes !== $this->videoMinutesCap) {
+            $this->videoMinutesCap = $minutes;
+            $this->pendingSnapshot = new PlanSnapshotEntity($this);
+        }
+    }
+
     public function getStatus(): Status
     {
         return $this->status;

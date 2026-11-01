@@ -73,6 +73,14 @@ class UpdatePlanRequestHandler extends PlanApi implements
                 );
             }
 
+            foreach (['storage_cap_bytes', 'video_minutes_cap'] as $cap) {
+                if (property_exists($payload, $cap)) {
+                    $cmd->caps[$cap] = $payload->$cap === null || $payload->$cap === ''
+                        ? null
+                        : (int) $payload->$cap;
+                }
+            }
+
             if (property_exists($payload, 'superiority')) {
                 $cmd->setSuperiority((int) $payload->superiority);
             }
@@ -124,6 +132,8 @@ class UpdatePlanRequestHandler extends PlanApi implements
             )),
             'description' => 'string',
             'member_cap' => 'integer|min:0|nullable',
+            'storage_cap_bytes' => 'integer|min:0|nullable',
+            'video_minutes_cap' => 'integer|min:0|nullable',
             'superiority' => 'integer|min:0',
             'status' => 'integer|in:' . implode(",", array_map(
                 fn(Status $type) => $type->value,

@@ -56,12 +56,14 @@ export function planView() {
         },
 
         watch() {
-            this.$watch(
-                `model.member_cap`,
-                (value) => {
-                    this.model.member_cap = value < 0 || value === null || value.toString().trim() === "" ? null : value;
-                }
-            );
+            ['member_cap', 'storage_cap_bytes', 'video_minutes_cap'].forEach((cap) => {
+                this.$watch(
+                    `model.${cap}`,
+                    (value) => {
+                        this.model[cap] = value < 0 || value === null || value === undefined || value.toString().trim() === "" ? null : value;
+                    }
+                );
+            });
 
         },
 

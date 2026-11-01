@@ -46,6 +46,14 @@ abstract class AbstractPlanSuperclass
     #[ORM\Embedded(class: MemberCap::class, columnPrefix: false)]
     protected MemberCap $memberCap;
 
+    /** Bytes stored by a workspace. Null: unlimited. */
+    #[ORM\Column(name: 'storage_cap_bytes', type: Types::BIGINT, nullable: true)]
+    protected ?int $storageCapBytes = null;
+
+    /** Minutes of video per 30-day window. Null: unlimited. */
+    #[ORM\Column(name: 'video_minutes_cap', type: Types::INTEGER, nullable: true)]
+    protected ?int $videoMinutesCap = null;
+
     /** Creation date and time of the entity */
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
     protected DateTimeInterface $createdAt;
@@ -92,6 +100,16 @@ abstract class AbstractPlanSuperclass
     public function getMemberCap(): MemberCap
     {
         return $this->memberCap;
+    }
+
+    public function getStorageCapBytes(): ?int
+    {
+        return $this->storageCapBytes;
+    }
+
+    public function getVideoMinutesCap(): ?int
+    {
+        return $this->videoMinutesCap;
     }
 
     public function getCreatedAt(): DateTimeInterface

@@ -32,6 +32,8 @@ class PlanResource implements JsonSerializable
             'price' => $p->getPrice(),
             'billing_cycle' => $p->getBillingCycle(),
             'member_cap' => $p->getMemberCap(),
+            'storage_cap_bytes' => $p->getStorageCapBytes(),
+            'video_minutes_cap' => $p->getVideoMinutesCap(),
             'superiority' => $p->getSuperiority(),
             'status' => $p->getStatus(),
             'is_featured' => $p->getIsFeatured()->value,

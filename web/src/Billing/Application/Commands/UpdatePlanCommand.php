@@ -35,6 +35,9 @@ class UpdatePlanCommand
     public ?bool $updateSnapshots = null;
     public ?MemberCap $memberCap = null;
 
+    /** @var array<string,?int> Only the quotas being set, by field name. */
+    public array $caps = [];
+
     public function __construct(string $id)
     {
         $this->id = new Id($id);

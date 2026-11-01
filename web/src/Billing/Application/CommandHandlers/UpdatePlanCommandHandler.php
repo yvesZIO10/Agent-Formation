@@ -65,6 +65,14 @@ class UpdatePlanCommandHandler
             $plan->setMemberCap($cmd->memberCap);
         }
 
+        if (array_key_exists('storage_cap_bytes', $cmd->caps)) {
+            $plan->setStorageCapBytes($cmd->caps['storage_cap_bytes']);
+        }
+
+        if (array_key_exists('video_minutes_cap', $cmd->caps)) {
+            $plan->setVideoMinutesCap($cmd->caps['video_minutes_cap']);
+        }
+
         if ($cmd->updateSnapshots) {
             $plan->resyncSnapshots();
         }
