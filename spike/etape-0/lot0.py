@@ -45,6 +45,10 @@ SEUIL_ECART = 0.06  # part de pixels changés dans la tuile la plus touchée
 PAUSE_LECTURE = 0.5  # le spectateur doit voir chaque action
 DELAI_DEPART = 15
 ATTENTE_EFFET = 10  # une page web peut charger plusieurs secondes après un clic
+AVANT_GESTE = 0.3
+TEMPS_LECTURE = 0.9  # ce qu'il reste à l'écran après un geste, pour que le spectateur voie son effet
+DUREE_ATTENTE = 0.4  # durée d'une attente une fois accélérée
+VITESSE_MAX = 16  # limite d'OpenScreen
 MODELE_GUIDE = "claude-haiku-5-5"
 CLICS = ("left_click", "double_click", "triple_click", "right_click")
 SYSTEME_COMPILER = """Tu reçois le parcours brut d'un agent qui a exécuté une consigne dans un logiciel, avec l'écran \
@@ -415,12 +419,50 @@ def deroule(etapes, voir, agir):
     return None
 
 
-def guider(nom, client, surveillance, dossier, perturbe=False, filmer=False):
+def coupes(plages, decalage, duree) -> list[tuple[float, float]]:
+    """Ce qu'il faut retirer de la vidéo pour ne garder que les gestes et le temps de lire leur effet."""
+    gardees = [(max(0.0, debut + decalage - AVANT_GESTE), fin + decalage + TEMPS_LECTURE) for debut, fin in plages]
+    gardees[-1] = (gardees[-1][0], gardees[-1][1] + TEMPS_LECTURE)
+    retirees, curseur = [], 0.0
+    for debut, fin in gardees:
+        if debut > curseur:
+            retirees.append((curseur, debut))
+        curseur = max(curseur, fin)
+    if curseur < duree:
+        retirees.append((curseur, duree))
+    return retirees
+
+
+def regions(attentes, duree) -> tuple[list[dict], list[dict]]:
+    """Coupe le début et la fin, accélère le milieu. Une coupe au milieu donnerait des morceaux collés."""
+    trims, vitesses = [], []
+    for i, (a, b) in enumerate(attentes):
+        plage = {"id": f"attente-{i}", "startMs": round(a * 1000), "endMs": round(b * 1000)}
+        if a <= 0 or b >= duree:
+            trims.append(plage)
+        else:
+            vitesses.append(plage | {"speed": round(min(VITESSE_MAX, max(1.0, (b - a) / DUREE_ATTENTE)), 2)})
+    return trims, vitesses
+
+
+def monter(projet: Path, plages, premier_clic, duree):
+    """Raccourcit les attentes du regard. Le premier clic sert à caler l'horloge sur celle de la vidéo."""
+    p = json.loads(projet.read_text(encoding="utf-8"))
+    curseur = json.loads(Path(p["media"]["screenVideoPath"] + ".cursor.json").read_text(encoding="utf-8"))
+    clic = next(s["timeMs"] for s in curseur["samples"] if s["interactionType"] == "click") / 1000
+    attentes = coupes(plages, clic - premier_clic, duree)
+    p["editor"]["trimRegions"], p["editor"]["speedRegions"] = regions(attentes, duree)
+    projet.write_text(json.dumps(p, ensure_ascii=False, indent=2), encoding="utf-8")
+    return round(sum(b - a for a, b in attentes), 1)
+
+
+def guider(nom, client, surveillance, dossier, perturbe=False, filmer=False, humain=False):
     tache = TACHES[nom]
     etapes = json.loads((SCENARIOS / nom / "guide.json").read_text(encoding="utf-8"))["etapes"]
     hwnd, titre, doc = demarrer(tache, dossier, perturbe)
-    ecran = Ecran(surveillance)
+    ecran = Ecran(surveillance, humain)
     video = None
+    plages = []
     if filmer:
         ecran_stable(ecran)  # Le titre d'une page web change jusqu'à la fin du chargement.
         actuel = next((t for h, t, _ in fenetres() if h == hwnd), titre)
@@ -449,15 +491,16 @@ def guider(nom, client, surveillance, dossier, perturbe=False, filmer=False):
 
     def agir(etape, vue):
         entree = {"coordinate": [vue["x"], vue["y"]]} if etape["action"] in CLICS else {"text": etape["valeur"]}
+        debut_geste = time.time()
         ecran.executer(etape["action"], entree)
+        plages.append((debut_geste, time.time()))
         time.sleep(PAUSE_LECTURE)
 
     debut = time.time()
     arret = deroule(etapes, voir, agir)
     duree = round(time.time() - debut, 1)
     image_ecran(ecran).save(dossier / "fin.png")
-    if video:
-        video.arreter()
+    fin_video = video.arreter() if video else {}
     fermer(hwnd, tache)
     verifie = None
     if not arret and "controle" in tache:
@@ -466,7 +509,11 @@ def guider(nom, client, surveillance, dossier, perturbe=False, filmer=False):
              "secondes_regard": round(regard[0], 1), "etapes": len(etapes), "arret": arret,
              "controle_fichier": verifie, "cout_usd": round(cout(usage, MODELE_GUIDE), 4)}
     if video and not arret:
-        bilan["export"] = exporter(dossier / f"{nom}.openscreen", dossier / f"{nom}.mp4")
+        projet = dossier / f"{nom}.openscreen"
+        bilan["export"] = exporter(projet, dossier / f"{nom}.mp4")
+        if humain:
+            bilan["coupe_s"] = monter(projet, plages, ecran.premier_clic, fin_video["durationMs"] / 1000)
+            bilan["export_zooms"] = exporter(projet, dossier / f"{nom}-zooms.mp4", zooms=True)
     return bilan
 
 
@@ -497,6 +544,7 @@ def main():
     ap.add_argument("--modele", default="claude-sonnet-5-5", choices=run.PRIX)
     ap.add_argument("--effort", default="medium")
     ap.add_argument("--perturbe", action="store_true")
+    ap.add_argument("--humain", action="store_true", help="gestes humains et attentes coupées au montage")
     args = ap.parse_args()
     noms = args.taches.split(",")
     client = None
@@ -524,7 +572,7 @@ def main():
                     sous.mkdir()
                     try:
                         if args.mode == "guider":
-                            b = guider(nom, client, surveillance, sous, args.perturbe, filmer=essai == 0)
+                            b = guider(nom, client, surveillance, sous, args.perturbe, filmer=essai == 0, humain=args.humain)
                         else:
                             b = rejouer(nom, surveillance, sous, filmer=essai == 0)
                         b |= {"essai": essai + 1}

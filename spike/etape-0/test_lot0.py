@@ -5,6 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 import lot0
+import run
 
 
 def essai_deroule(reponses, etapes):
@@ -36,8 +37,26 @@ def controles_guide():
     assert arret["etape"] == 1 and faites == ["type"], "du texte ne se retape jamais"
 
 
+def controles_montage():
+    points = run.trajet((0, 0), (1000, 500))
+    assert points[-1] == (1000, 500), "la souris doit finir sur la cible"
+    assert len(points) > 40, "un trajet doit se voir"
+    assert run.trajet((5, 5), (5, 5))[-1] == (5, 5)
+
+    # Deux gestes à 10 s et 20 s, avec une horloge vidéo en retard de 8 s.
+    retirees = lot0.coupes([(10.0, 11.0), (20.0, 21.0)], -8.0, 30.0)
+    assert retirees == [(0.0, 1.7), (3.9, 11.7), (14.8, 30.0)], retirees
+    assert lot0.coupes([(1.0, 1.1), (1.2, 1.3)], 0.0, 1.5) == [(0.0, 0.7)], "deux gestes proches ne se coupent pas"
+
+    trims, vitesses = lot0.regions(retirees, 30.0)
+    assert [t["startMs"] for t in trims] == [0, 14800], "seuls le début et la fin sont coupés"
+    assert len(vitesses) == 1 and vitesses[0]["speed"] == 16, "une attente du milieu reste dans la prise"
+    assert lot0.regions([(5.0, 5.6)], 30.0)[1][0]["speed"] == 1.5
+
+
 def main():
     controles_guide()
+    controles_montage()
     base = Image.new("RGB", (1600, 900), "white")
     ImageDraw.Draw(base).text((100, 100), "Enregistrer", fill="black")
 

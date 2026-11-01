@@ -77,8 +77,8 @@ Toute la production se déroule dans le **fil de conversation du créateur**, su
 6. **Demande.** Le créateur écrit ce qu'il veut (« Saisir une facture fournisseur dans Sage ») ou dépose une procédure existante (texte, PDF, Word).
 7. **Scénario.** L'agent explore le logiciel et propose un scénario dans la conversation : étapes, écrans attendus, données utilisées, texte de la voix off, avec les captures de chaque étape. Le créateur le corrige en langage naturel (« ajoute l'étape de validation », « utilise le fournisseur Dupont ») jusqu'à le valider.
 8. **Répétition.** L'agent exécute le scénario sans enregistrer pour vérifier que chaque étape fonctionne, puis remet le logiciel dans son état de départ.
-9. **Enregistrement.** L'agent rejoue le scénario pendant qu'OpenScreen enregistre.
-10. **Montage.** Découpe des temps morts, zooms sur les clics, floutage des zones sensibles, voix off, sous-titres, chapitres.
+9. **Enregistrement.** L'agent rejoue le scénario pendant qu'OpenScreen enregistre, avec des gestes naturels : la vidéo doit donner l'impression d'un collègue qui montre le logiciel.
+10. **Montage.** Une seule prise continue : le début et la fin sont coupés, les attentes de l'agent sont accélérées et jamais retirées au milieu. Zooms sur les clics, floutage des zones sensibles, voix off, sous-titres, chapitres.
 11. **Guide écrit.** Généré à partir du scénario et des captures de chaque étape.
 12. **Relecture.** Le créateur regarde, demande des corrections en langage naturel (« ralentis l'étape 3 », « refais la voix off plus courte ») et valide.
 13. **Envoi.** La vidéo finale, les sous-titres, les chapitres et le guide sont envoyés sur la plateforme. La plateforme les prépare pour le streaming.
