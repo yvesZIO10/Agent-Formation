@@ -8,6 +8,7 @@ use Cron\Infrastructure\CronRunner;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 
 // A manual CLI run and the OS scheduler must not overlap on this host.
 $cronLockDirectory = __DIR__ . '/var/lock';
@@ -49,6 +50,13 @@ if ($guard !== null && !$guard->acquire(time())) {
 
 $failed = [];
 try {
+    // Renewals and purges work across the workspaces.
+    try {
+        $container->get(WorkspaceScope::class)->disable();
+    } catch (NotFoundExceptionInterface) {
+        // No database yet: nothing to filter.
+    }
+
     // Each task runs in its own try/catch (C2-36): a failing task is logged
     // as an alert and does not stop the tasks after it.
     /** @var CronRunner $runner */

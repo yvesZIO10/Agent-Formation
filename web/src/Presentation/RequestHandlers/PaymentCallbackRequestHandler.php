@@ -17,6 +17,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Throwable;
 
 #[Route(path: '/payment-callback/[uuid:oid]/[:gateway]', method: RequestMethod::GET)]
@@ -27,6 +28,7 @@ class PaymentCallbackRequestHandler extends AbstractRequestHandler implements
     public function __construct(
         private OrderPaymentService $payments,
         private LoggerInterface $logger,
+        private WorkspaceScope $scope,
     ) {
     }
 
@@ -48,11 +50,12 @@ class PaymentCallbackRequestHandler extends AbstractRequestHandler implements
         }
 
         try {
-            $this->payments->completeOnlinePayment(
+            // The return from the provider may arrive without a session.
+            $this->scope->global(fn() => $this->payments->completeOnlinePayment(
                 $orderId,
                 $gateway,
                 $params
-            );
+            ));
         } catch (OrderNotFoundException) {
             return new RedirectResponse('/app');
         } catch (

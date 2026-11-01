@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Shared\Infrastructure\Tenancy;
+
+use Doctrine\ORM\EntityManagerInterface;
+use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * The current workspace of this request, and the only door to
+ * {@see WorkspaceFilter}. The filter is on from the start of the process
+ * (DoctrineBootstrapper) and stays on unless disable() or global() says
+ * otherwise. Their callers are the whole list of global accesses:
+ *
+ * - disable(): cron.php, bin/console, /admin (AuthorizationMiddleware);
+ * - global(): payment webhooks and callbacks, reading an invitation by its
+ *   token, deleting one's own account.
+ */
+class WorkspaceScope
+{
+    private ?Id $workspace = null;
+    private ?Id $user = null;
+    private bool $isGlobal = false;
+
+    public function __construct(private EntityManagerInterface $em)
+    {
+    }
+
+    /** Who is asking: their own memberships read, nothing else yet. */
+    public function identify(UserEntity $user): void
+    {
+        $this->user = $user->getId();
+        $this->apply();
+    }
+
+    /** The caller has checked that the user belongs to the workspace. */
+    public function enter(WorkspaceEntity $workspace, UserEntity $user): void
+    {
+        $this->workspace = $workspace->getId();
+        $this->identify($user);
+    }
+
+    public function isCurrent(WorkspaceEntity $workspace): bool
+    {
+        return $this->isGlobal || $this->workspace?->equals($workspace->getId()) === true;
+    }
+
+    /** For the rest of the process. */
+    public function disable(): void
+    {
+        $this->isGlobal = true;
+        $this->apply();
+    }
+
+    /**
+     * @template T
+     * @param callable():T $access
+     * @return T
+     */
+    public function global(callable $access): mixed
+    {
+        $wasGlobal = $this->isGlobal;
+        $this->isGlobal = true;
+        $this->apply();
+
+        try {
+            return $access();
+        } finally {
+            $this->isGlobal = $wasGlobal;
+            $this->apply();
+        }
+    }
+
+    /** Back to the state of a new process; a test plays several requests in one. */
+    public function reset(): void
+    {
+        $this->workspace = null;
+        $this->user = null;
+        $this->isGlobal = false;
+        $this->apply();
+    }
+
+    /** A filter keeps its parameters until it is replaced. */
+    private function apply(): void
+    {
+        $filters = $this->em->getFilters();
+        if ($filters->isEnabled(WorkspaceFilter::NAME)) {
+            $filters->disable(WorkspaceFilter::NAME);
+        }
+
+        if ($this->isGlobal) {
+            return;
+        }
+
+        $filter = $filters->enable(WorkspaceFilter::NAME);
+        if ($this->workspace !== null) {
+            $filter->setParameter('workspace', $this->workspace->getValue()->getHex()->toString());
+        }
+        if ($this->user !== null) {
+            $filter->setParameter('user', $this->user->getValue()->getHex()->toString());
+        }
+    }
+}

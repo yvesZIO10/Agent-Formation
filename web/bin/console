@@ -6,10 +6,18 @@ declare(strict_types=1);
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Symfony\Component\Console\Application;
 
 /** @var ContainerInterface $container */
 $container = include __DIR__ . '/../bootstrap/app.php';
+
+try {
+    // An operator's command works across the workspaces.
+    $container->get(WorkspaceScope::class)->disable();
+} catch (NotFoundExceptionInterface) {
+    // No database, as when building a release: nothing to filter.
+}
 
 $console = $container->get(Application::class);
 
