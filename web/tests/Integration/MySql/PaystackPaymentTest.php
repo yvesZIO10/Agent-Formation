@@ -191,6 +191,11 @@ final class PaystackPaymentTest extends PaystackTestCase
         yield 'sha256 of the right key' => [hash_hmac('sha256', '{"event":"charge.success"}', self::SECRET)];
     }
 
+    public function testAWebhookForAnUnknownGatewayIsNotFound(): void
+    {
+        self::assertSame(404, $this->webhook('{}', gateway: 'inconnu')->getStatusCode());
+    }
+
     public function testASignatureOfAnotherBodyIsRejected(): void
     {
         $order = $this->pendingOrder($this->c);

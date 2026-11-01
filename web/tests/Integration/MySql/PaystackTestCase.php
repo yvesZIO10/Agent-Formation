@@ -148,14 +148,14 @@ abstract class PaystackTestCase extends HttpTestCase
         return $order;
     }
 
-    protected function webhook(string $body, ?string $signature = null): ResponseInterface
+    protected function webhook(string $body, ?string $signature = null, string $gateway = 'paystack'): ResponseInterface
     {
         $this->em()->clear();
         $this->scope()->reset();
 
         $request = (new ServerRequest())
             ->withMethod('POST')
-            ->withUri(new Uri('https://app.example.test/webhooks/paystack'))
+            ->withUri(new Uri('https://app.example.test/webhooks/' . $gateway))
             ->withHeader('Content-Type', 'application/json')
             ->withHeader('X-Paystack-Signature', $signature ?? hash_hmac('sha512', $body, self::SECRET))
             ->withBody((new StreamFactory())->createStream($body));
