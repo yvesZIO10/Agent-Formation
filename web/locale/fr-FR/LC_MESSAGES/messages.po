@@ -48281,3 +48281,11 @@ msgstr "Nous avons reçu une demande de réinitialisation du mot de passe de vot
 #: resources/emails
 msgid "If you did not ask for this, ignore this message: your password stays the same."
 msgstr "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe ne change pas."
+
+msgctxt "label"
+msgid "Storage cap (GB)"
+msgstr "Limite de stockage (Go)"
+
+msgctxt "label"
+msgid "Video minutes per 30 days"
+msgstr "Minutes de vidéo par 30 jours"
