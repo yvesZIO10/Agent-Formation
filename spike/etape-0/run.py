@@ -8,7 +8,9 @@ import base64
 import ctypes
 import io
 import json
+import math
 import os
+import random
 import subprocess
 import threading
 import time
@@ -117,11 +119,31 @@ class Surveillance(threading.Thread):
             time.sleep(0.02)
 
 
+def trajet(depart, cible) -> list[tuple[int, int]]:
+    """Trajet de souris : une courbe légère, qui accélère puis ralentit, en 0,35 à 0,9 s."""
+    (x0, y0), (x1, y1) = depart, cible
+    distance = math.hypot(x1 - x0, y1 - y0)
+    duree = min(0.9, 0.35 + distance / 2000)
+    pas = max(2, int(duree / 0.008))
+    ecart = random.uniform(-0.12, 0.12) * distance
+    cx = (x0 + x1) / 2 - ecart * (y1 - y0) / max(distance, 1)
+    cy = (y0 + y1) / 2 + ecart * (x1 - x0) / max(distance, 1)
+    points = []
+    for i in range(1, pas + 1):
+        t = i / pas
+        t = t * t * (3 - 2 * t)
+        points.append((round((1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x1),
+                       round((1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y1)))
+    return points
+
+
 class Ecran:
     """L'écran principal entier, en pixels réels."""
 
-    def __init__(self, surveillance):
+    def __init__(self, surveillance, humain=False):
         self.surveillance = surveillance
+        self.humain = humain
+        self.premier_clic = None
         self.x, self.y = 0, 0
         self.w, self.h = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
 
@@ -142,16 +164,32 @@ class Ecran:
             raise ValueError(f"coordonnées hors de l'écran : {coord}")
         return self.x + int(x), self.y + int(y)
 
+    def _aller(self, cible):
+        if not self.humain:
+            user32.SetCursorPos(*cible)
+            return
+        p = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(p))
+        for x, y in trajet((p.x, p.y), cible):
+            self.garde()
+            user32.SetCursorPos(x, y)
+            time.sleep(0.008)
+
     def _bouton(self, bas, haut, coord, nombre=1, modificateurs=""):
         self.garde()
         if coord:
-            user32.SetCursorPos(*self._vers_ecran(coord))
-            time.sleep(0.2)  # Office ignore un clic sur un élément qu'il n'a pas encore vu survolé.
+            self._aller(self._vers_ecran(coord))
+            # Office ignore un clic sur un élément qu'il n'a pas encore vu survolé. Un geste lent déclenche
+            # en plus l'aperçu en direct de Word : on attend qu'il soit passé.
+            time.sleep(random.uniform(0.8, 1.0) if self.humain else 0.2)
         touches = [VK[m] for m in modificateurs.lower().split("+") if m]
         for vk in touches:
             user32.keybd_event(vk, 0, 0, 0)
+        self.premier_clic = self.premier_clic or time.time()
         for _ in range(nombre):
             user32.mouse_event(bas, 0, 0, 0, 0)
+            if self.humain:  # Un doigt reste enfoncé un instant.
+                time.sleep(random.uniform(0.06, 0.1))
             user32.mouse_event(haut, 0, 0, 0, 0)
             time.sleep(0.03)
         for vk in reversed(touches):
@@ -166,7 +204,10 @@ class Ecran:
             for drapeau in (0x0004, 0x0004 | 0x0002):
                 saisie = INPUT(1, _UNION(ki=KEYBDINPUT(0, ord(car), drapeau, 0, 0)))
                 user32.SendInput(1, ctypes.byref(saisie), ctypes.sizeof(INPUT))
-            time.sleep(0.008)
+            if self.humain:
+                time.sleep(random.uniform(0.05, 0.12) + (0.1 if car in " .,:(" else 0))
+            else:
+                time.sleep(0.008)
 
     def combo(self, texte: str):
         nom = texte.lower().strip()
@@ -273,9 +314,10 @@ class Enregistrement:
         return next((e for e in reversed(self.evenements) if e.get("event") == "done"), {})
 
 
-def exporter(projet: Path, sortie: Path) -> dict:
+def exporter(projet: Path, sortie: Path, zooms=False) -> dict:
     debut = time.time()
-    r = subprocess.run([OPENSCREEN, "export", projet, "-o", sortie, "--quality", "good", "--json"],
+    r = subprocess.run([OPENSCREEN, "export", projet, "-o", sortie, "--quality", "good", "--json",
+                        *(["--auto-zoom"] if zooms else [])],
                        capture_output=True, text=True, encoding="utf-8", env=ENV, timeout=600)
     fait = [json.loads(l) for l in r.stdout.splitlines() if l.startswith('{"event":"done"')]
     return {"secondes": round(time.time() - debut, 1), "reussi": r.returncode == 0 and bool(fait),

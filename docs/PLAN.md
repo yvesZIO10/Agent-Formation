@@ -76,6 +76,8 @@ Les fonctions C1 à C13 viennent ensuite, dans l'ordre que tu fixeras.
 
 **Test client :** tu regardes les vidéos rejouées et tu dis si elles sont montrables à un salarié.
 
+**Critère ajouté le 01/11/2026 :** la vidéo doit donner l'impression d'un collègue qui montre le logiciel, et non d'une machine. Le fondateur en est seul juge. Il s'applique à toutes les vidéos livrées par le produit, avec des gestes naturels, les attentes de l'agent coupées et des zooms sur les clics.
+
 ### Lot 1 : socle SaaS
 
 - Extraction d'Avatawork par `git archive`, sans historique ni fichier ignoré.

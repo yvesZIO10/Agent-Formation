@@ -54,6 +54,33 @@ La série finale a tourné avec le même code et les mêmes scénarios pour tous
 - **Changement mineur sur Word :** sur 4 essais, 1 a fini correctement, 3 se sont arrêtés, et aucun n'a produit de résultat faux. Deux arrêts ont une autre cause que la note ajoutée.
 - **Imprévu réel :** une fenêtre de mise à jour d'ERPNext a arrêté le rejeu à raison. Je l'ai fermée une fois à la main, sans rien installer. Le produit devra permettre des étapes facultatives pour ce genre de fenêtre.
 
+## Gestes humains (01/11/2026, après le retour du fondateur)
+
+Le test client a montré que les vidéos faisaient « computer use ». Le rejeu reçoit donc une option de gestes humains : souris en courbe, arrêt sur la cible, clic d'une durée réelle et frappe irrégulière. Le montage coupe les attentes du regard et ajoute les zooms d'OpenScreen. Les vidéos passent d'environ 40 s à 14 à 20 s.
+
+| Logiciel | Gestes humains, série complète | Après correction |
+| --- | --- | --- |
+| Excel | 10 sur 10 | Non rejoué |
+| Word | 5 sur 10 | 8 sur 10 |
+| Access | 10 sur 10 | Non rejoué |
+| WinSCP | 9 sur 10 | Non rejoué |
+| ChatGPT | 9 sur 10 | Non rejoué |
+| ERPNext | 10 sur 10 | Non rejoué |
+| **Total** | **53 sur 60** | |
+
+La correction porte l'arrêt de la souris sur la cible à environ 1 s. Les deux colonnes ne s'additionnent pas : seul Word a été rejoué avec ce réglage.
+
+- **Sécurité :** tous les fichiers des rejeux arrivés au bout sont corrects, soit 33 sur 33 sur la série complète et le rejeu Word. Les 7 échecs de la série et les 2 du rejeu Word sont des arrêts, dont une saisie incomplète sur WinSCP, repérée juste après la frappe (« deexample.com »).
+- **Changement de données :** Excel s'arrête avant d'agir. Word a fini correctement avec la note ajoutée.
+- **Ce qui reste fragile :** le menu Marges de Word. Un clic ferme encore parfois le menu sans rien appliquer. L'aperçu en direct explique sans doute une partie des échecs, mais la cause n'est pas entièrement trouvée.
+- **Prix de la fiabilité :** avec des gestes lents, le rejeu passe de 26 s à environ 31 s de moyenne, avant coupes.
+
+**Prise continue :** le fondateur a vu des morceaux collés. Aucun mouvement de souris n'avait été retiré : c'est le saut dans le temps pendant que l'écran change qui donnait cette impression. Seuls le début et la fin sont maintenant coupés, et les attentes sont accélérées jusqu'à 16 fois. Sur 5 vidéos remontées, les changements d'image nets passent de 25 à 5. Les 4 d'ERPNext sont de vrais changements d'écran (liste de la barre d'adresse, fenêtre client). Celui de WinSCP n'est pas contrôlé. Les vidéos durent 12 à 22 s. Cette mesure compte les sauts d'image : la sensation reste à juger par le fondateur.
+
+**Recommandation :** ne pas chercher 100 % au geste près. Comme un échec s'arrête sans rien produire, le produit peut relancer la prise depuis le départ, et seule une prise réussie donne une vidéo. Cette reprise automatique n'est ni codée ni mesurée : elle est à prévoir au lot 2.
+
+**Critère ajouté au plan :** la vidéo doit donner l'impression d'un collègue qui montre le logiciel. Le fondateur en est seul juge.
+
 ## Limites
 
 - **Le résultat est sans doute optimiste.** J'ai corrigé les critères sur ces mêmes tâches. Il faudra le vérifier sur des tâches nouvelles au lot 2.
