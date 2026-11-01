@@ -1,0 +1,109 @@
+import { useState } from 'react';
+import { CircleAlert, ShieldOff } from 'lucide-react';
+import { __ } from '../base/translate';
+import { humanError, useSubmit } from './lib';
+import { Button } from './ui/button';
+import { Dialog, DialogClose, DialogContent } from './ui/dialog';
+import { Input, Label } from './ui/input';
+import { Alert, Card, Skeleton } from './ui/misc';
+
+export function PageHeader({ title, description, children }) {
+    return (
+        <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+                {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
+            </div>
+            {children && <div className="flex shrink-0 gap-2">{children}</div>}
+        </header>
+    );
+}
+
+export function Field({ label, name, hint, error, ...props }) {
+    const invalid = error && error.param === name;
+    return (
+        <div className="grid gap-1.5">
+            <Label htmlFor={name}>{label}</Label>
+            <Input id={name} name={name} aria-invalid={invalid || undefined} {...props} />
+            {invalid
+                ? <p className="text-xs text-destructive">{humanError(error)}</p>
+                : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        </div>
+    );
+}
+
+/** A form-wide error, unless the field already shows it. */
+export function FormError({ submission, fields = [] }) {
+    if (!submission.error || fields.includes(submission.error.param)) {
+        return null;
+    }
+    return <ErrorAlert>{submission.message}</ErrorAlert>;
+}
+
+export const ErrorAlert = ({ children }) => (
+    <Alert variant="destructive"><CircleAlert /><span>{children}</span></Alert>
+);
+
+export const Loading = ({ rows = 4 }) => (
+    <div className="grid gap-3" role="status" aria-label={__('Loading')}>
+        {Array.from({ length: rows }, (_, index) => <Skeleton key={index} className="h-12" />)}
+    </div>
+);
+
+export const LoadError = ({ error, retry }) => (
+    <Card className="flex flex-col items-start gap-3 p-6">
+        <ErrorAlert>{humanError(error)}</ErrorAlert>
+        <Button variant="outline" onClick={retry}>{__('Try again')}</Button>
+    </Card>
+);
+
+export const EmptyState = ({ icon: Icon, title, children, action }) => (
+    <Card className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+        {Icon && <Icon className="mb-1 size-7 text-muted-foreground" aria-hidden />}
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {children && <p className="max-w-md text-sm text-muted-foreground">{children}</p>}
+        {action && <div className="mt-3">{action}</div>}
+    </Card>
+);
+
+export const Forbidden = () => (
+    <EmptyState icon={ShieldOff} title={__('This screen is not available with your role')}>
+        {__('Ask an administrator of your company if you need access.')}
+    </EmptyState>
+);
+
+/** A confirmation before an action that cannot be taken back. */
+export function ConfirmDialog({ trigger, title, description, confirm, onConfirm, requireText, destructive = true }) {
+    const [open, setOpen] = useState(false);
+    const [text, setText] = useState('');
+    const submission = useSubmit(async () => {
+        await onConfirm();
+        setOpen(false);
+    });
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <span onClick={() => setOpen(true)} className="contents">{trigger}</span>
+            <DialogContent title={title} description={description}>
+                {requireText && (
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="confirm-text">{__('Type “:text” to confirm', { text: requireText })}</Label>
+                        <Input id="confirm-text" value={text} onChange={(event) => setText(event.target.value)} autoComplete="off" />
+                    </div>
+                )}
+                <FormError submission={submission} />
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <DialogClose asChild><Button variant="outline">{__('Cancel')}</Button></DialogClose>
+                    <Button
+                        variant={destructive ? 'destructive' : 'default'}
+                        busy={submission.busy}
+                        disabled={requireText && text !== requireText}
+                        onClick={() => submission.submit()}
+                    >
+                        {confirm}
+                    </Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}

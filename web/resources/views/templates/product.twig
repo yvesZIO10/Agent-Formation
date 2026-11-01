@@ -1,0 +1,38 @@
+<!doctype html>
+{% set site_name = option.site.name is defined and option.site.name ? option.site.name : 'Agent-Formation' %}
+<html lang="{{ locale.code|default('fr-FR') }}" dir="{{ locale.dir|default('ltr') }}">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="csrf-cookie" content="{{ config.security.csrf_cookie_name|default('csrf')|e('html_attr') }}">
+  <title>{{ site_name }}</title>
+  <base href="/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  {# External, not inline: the password reset page forbids inline scripts. #}
+  <script src="/theme.js"></script>
+  {% if env.HMR is defined and env.HMR %}
+  <script type="module" src="{{ '/@vite/client'|asset }}"></script>
+  {% endif %}
+  <link rel="stylesheet" href="{{ '/resources/assets/css/product.css'|asset }}">
+  <script id="boot" type="application/json">{{ {
+    site_name: site_name,
+    locale: locale.code|default('fr-FR'),
+    locales: locales|default([])|map(l => {code: l.code, label: l.label}),
+    signup: option.site.user_signup_enabled ?? true,
+    recaptcha: option.recaptcha.is_enabled|default(false) ? option.recaptcha.site_key|default(null) : null,
+    providers: (identity_providers|default([]))|map((p, key) => {key: key, name: p.getName(), icon: p.getIconSrc()}),
+    policies: {
+      tos: option.policies.tos|default(false) ? true : false,
+      privacy: option.policies.privacy|default(false) ? true : false,
+    },
+  }|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }}</script>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="{{ '/resources/assets/js/product/main.jsx'|asset }}"></script>
+</body>
+
+</html>

@@ -1,0 +1,184 @@
+import { clsx } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getCsrfToken } from '../helpers';
+import { __ } from '../base/translate';
+
+export const cn = (...inputs) => twMerge(clsx(inputs));
+
+export const boot = JSON.parse(document.getElementById('boot').textContent);
+boot.providers = Object.values(boot.providers);
+boot.locales = Object.values(boot.locales);
+
+export class ApiError extends Error {
+    constructor(status, data = {}, retryAfter = null) {
+        super(data.message || `HTTP ${status}`);
+        Object.assign(this, { status, code: data.code, param: data.param, retryAfter });
+    }
+}
+
+export async function api(method, path, body) {
+    const headers = { Accept: 'application/json' };
+    if (body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+    }
+    const csrf = getCsrfToken();
+    if (csrf && method !== 'GET') {
+        headers['X-CSRF-Token'] = decodeURIComponent(csrf);
+    }
+
+    let response;
+    try {
+        response = await fetch(path, {
+            method,
+            headers,
+            credentials: 'same-origin',
+            body: body === undefined ? undefined : JSON.stringify(body),
+        });
+    } catch {
+        throw new ApiError(0, { code: 'network' });
+    }
+
+    const text = await response.text();
+    let data = null;
+    try {
+        data = text ? JSON.parse(text) : null;
+    } catch {
+        // An HTML error page: its status says enough.
+    }
+
+    if (!response.ok) {
+        throw new ApiError(response.status, data || {}, response.headers.get('Retry-After'));
+    }
+    return data;
+}
+
+/** The message a person can act on, for every error the API can give. */
+export function humanError(error) {
+    const codes = {
+        network: __('The connection failed. Check your network and try again.'),
+        member_cap_reached: __('Your plan has no room left for another member. Remove a pending invitation or change plan.'),
+        member_already_joined: __('This person is already a member of the company.'),
+        invitation_email_failed: __('The e-mail could not be sent. Nothing was saved: try again in a moment.'),
+        invitation_email_mismatch: __('This invitation was sent to another address. Sign in with that address.'),
+        invitation_email_unverified: __('Confirm your e-mail address first, using the link we sent you, then open this invitation again.'),
+        team_name_taken: __('A team already has this name.'),
+        owned_workspace_cap: __('You have reached the number of companies your account can own.'),
+        payment_gateway_error: __('The payment could not be started. No money was taken: try again in a moment.'),
+        unexpected_error: __('Something went wrong on our side. Try again in a moment.'),
+    };
+
+    if (codes[error.code]) {
+        return codes[error.code];
+    }
+
+    if (error.status === 401) {
+        return __('Your session has ended. Sign in again.');
+    }
+    if (error.status === 403) {
+        return error.message === 'The request could not be verified.'
+            ? __('Your session has changed. Reload the page and try again.')
+            : __('You do not have the right to do this.');
+    }
+    if (error.status === 404) {
+        return __('This item no longer exists.');
+    }
+    if (error.status === 429) {
+        const minutes = Math.ceil(Number(error.retryAfter || 60) / 60);
+        return __('Too many attempts. Try again in :minutes min.', { minutes });
+    }
+    if (error.status >= 500) {
+        return codes.unexpected_error;
+    }
+
+    // The validator speaks English: what it says is told again per field.
+    if (error.param === 'email') {
+        return __('This is not a valid e-mail address.');
+    }
+    if (error.param === 'password') {
+        return error.message.startsWith('This password is too common')
+            ? __('This password is too common: choose another one.')
+            : __('Use at least 8 characters, different from your e-mail address.');
+    }
+    return error.param ? __('Check this field: it is empty or too long.') : codes.unexpected_error;
+}
+
+/** Loads on mount and when the key changes. */
+export function useResource(load, key = '') {
+    const [state, setState] = useState({ loading: true, data: null, error: null });
+    const latest = useRef(load);
+    latest.current = load;
+
+    const reload = useCallback(async () => {
+        try {
+            const data = await latest.current();
+            setState({ loading: false, data, error: null });
+            return data;
+        } catch (error) {
+            if (error.status === 401) {
+                window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+                return null;
+            }
+            setState((previous) => ({ ...previous, loading: false, error }));
+            return null;
+        }
+    }, []);
+
+    useEffect(() => {
+        setState((previous) => ({ ...previous, loading: true, error: null }));
+        reload();
+    }, [key, reload]);
+
+    return { ...state, reload };
+}
+
+/** A form submitted once, its error kept for display. */
+export function useSubmit(action) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(null);
+
+    const submit = async (event) => {
+        event?.preventDefault?.();
+        if (busy) {
+            return;
+        }
+        const values = event?.currentTarget instanceof HTMLFormElement
+            ? Object.fromEntries(new FormData(event.currentTarget))
+            : event;
+        setBusy(true);
+        setError(null);
+        try {
+            await action(values);
+        } catch (failure) {
+            setError(failure);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return { busy, error, submit, message: error ? humanError(error) : null };
+}
+
+export const dateOf = (timestamp) => timestamp
+    ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'long' }).format(timestamp * 1000)
+    : '—';
+
+export const money = (amount, code = 'XOF') => new Intl.NumberFormat(document.documentElement.lang, {
+    style: 'currency',
+    currency: code,
+    maximumFractionDigits: 0,
+}).format(amount);
+
+export const gigabytes = (bytes) => new Intl.NumberFormat(document.documentElement.lang, {
+    maximumFractionDigits: bytes && bytes < 10737418240 ? 1 : 0,
+}).format((bytes || 0) / 1073741824);
+
+export const roleLabels = () => ({
+    owner: __('Owner'),
+    admin: __('Administrator'),
+    creator: __('Creator'),
+    learner: __('Learner'),
+});
+
+export const canManage = (role) => role === 'owner' || role === 'admin';
+export const canSeeTeams = (role) => canManage(role) || role === 'creator';
