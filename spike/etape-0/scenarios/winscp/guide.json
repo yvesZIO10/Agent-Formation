@@ -1,0 +1,36 @@
+{
+ "etapes": [
+  {
+   "action": "left_click",
+   "source": 1,
+   "cible": "Champ vide « Nom d'hôte » sous le menu Protocole de fichier (SFTP), à gauche du numéro de port 22",
+   "valeur": "",
+   "avant": "La fenêtre Login est ouverte, le protocole de fichier affiche SFTP et le champ Nom d'hôte est vide",
+   "attendu": "Le champ Nom d'hôte est actif, prêt à recevoir du texte"
+  },
+  {
+   "action": "type",
+   "source": 2,
+   "cible": "",
+   "valeur": "demo.example.com",
+   "avant": "Le champ Nom d'hôte est actif et vide",
+   "attendu": "Le champ Nom d'hôte affiche demo.example.com et le bouton Connexion est devenu actif"
+  },
+  {
+   "action": "left_click",
+   "source": 3,
+   "cible": "Champ vide « Nom d'utilisateur » sous Nom d'hôte, à gauche du champ Mot de passe",
+   "valeur": "",
+   "avant": "Le champ Nom d'hôte contient demo.example.com et le champ Nom d'utilisateur est vide",
+   "attendu": "Le champ Nom d'utilisateur est actif"
+  },
+  {
+   "action": "type",
+   "source": 4,
+   "cible": "",
+   "valeur": "formation",
+   "avant": "Le champ Nom d'utilisateur est actif et vide, SFTP est toujours sélectionné",
+   "attendu": "Le champ Nom d'utilisateur affiche formation, le nom d'hôte reste demo.example.com et la fenêtre Login reste ouverte sans connexion ni enregistrement"
+  }
+ ]
+}

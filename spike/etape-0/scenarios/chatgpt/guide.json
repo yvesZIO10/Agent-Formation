@@ -1,0 +1,36 @@
+{
+ "etapes": [
+  {
+   "action": "left_click",
+   "source": 3,
+   "cible": "Avatar rond avec les initiales YS, en bas à gauche de la barre latérale",
+   "valeur": "",
+   "avant": "L'écran d'accueil de l'application est affiché, avec la barre latérale à gauche et l'avatar rond en bas à gauche",
+   "attendu": "Un menu de compte s'ouvre au-dessus de l'avatar, avec notamment les entrées Paramètres, Aide et Se déconnecter"
+  },
+  {
+   "action": "left_click",
+   "source": 4,
+   "cible": "Entrée « Paramètres » (icône d'engrenage, raccourci Ctrl+,) dans le menu de compte, entre « Passer à un forfait supérieur » et « Aide »",
+   "valeur": "",
+   "avant": "Le menu de compte est ouvert et l'entrée Paramètres est visible",
+   "attendu": "La page Paramètres s'ouvre, avec la liste de rubriques à gauche (Général, Profil, Thème, Compte)"
+  },
+  {
+   "action": "left_click",
+   "source": 5,
+   "cible": "Entrée « Thème » dans la liste de gauche de la section Personnel, entre « Profil » et « Compte »",
+   "valeur": "",
+   "avant": "La page Paramètres est ouverte, avec la liste de rubriques à gauche",
+   "attendu": "La page Thème s'affiche à droite avec le titre « Thème » et la rubrique « Style visuel » (Mode, Thème, Accentuation, Arrière-plan, Avant-plan, Police)"
+  },
+  {
+   "action": "left_click",
+   "source": 6,
+   "cible": "Icône d'accueil (maison) tout en haut de la barre d'icônes verticale à gauche",
+   "valeur": "",
+   "avant": "La page Thème des paramètres est affichée, avec le titre « Paramètres » en haut de la colonne de gauche",
+   "attendu": "Les paramètres sont refermés et l'écran d'accueil est de nouveau affiché, avec « Nouveau chat » et la liste des projets dans la barre latérale ; aucun message n'a été envoyé"
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+anthropic
+pillow
+python-docx
+numpy
+openpyxl
