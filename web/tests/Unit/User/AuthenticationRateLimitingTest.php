@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\User;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -26,7 +25,7 @@ final class AuthenticationRateLimitingTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->connection = \Tests\Support\ScratchDatabase::connection();
         $this->connection->executeStatement(
             'CREATE TABLE security_rate_limit ('
             . 'key_hash VARCHAR(64) PRIMARY KEY, '

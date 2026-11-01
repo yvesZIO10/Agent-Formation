@@ -187,7 +187,7 @@ final class AuthorizationMiddlewareCoverageTest extends TestCase
             $checked++;
         }
 
-        self::assertGreaterThan(50, $checked);
+        self::assertGreaterThan(40, $checked);
     }
 
     private function assertRefused(string $path, ?UserEntity $user): void

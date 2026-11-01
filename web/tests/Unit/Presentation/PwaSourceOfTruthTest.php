@@ -20,7 +20,7 @@ final class PwaSourceOfTruthTest extends TestCase
         $this->root = dirname(__DIR__, 3);
     }
 
-    public function testManifestHasStableAvataworkIdentityAndValidIcons(): void
+    public function testManifestHasStableIdentityAndValidIcons(): void
     {
         $manifest = json_decode(
             (string) file_get_contents($this->root . '/public/app.webmanifest'),
@@ -28,8 +28,8 @@ final class PwaSourceOfTruthTest extends TestCase
             flags: JSON_THROW_ON_ERROR
         );
 
-        self::assertSame('Avatawork', $manifest['name']);
-        self::assertSame('Avatawork', $manifest['short_name']);
+        self::assertSame('Agent-Formation', $manifest['name']);
+        self::assertSame('Agent-Formation', $manifest['short_name']);
         self::assertSame('/app', $manifest['id']);
         self::assertSame('/', $manifest['scope']);
         self::assertSame('/app', $manifest['start_url']);

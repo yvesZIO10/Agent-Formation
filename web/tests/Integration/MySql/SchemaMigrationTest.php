@@ -23,7 +23,7 @@ final class SchemaMigrationTest extends MySqlTestCase
 
     public function testEveryMigrationFileIsRecordedAsExecuted(): void
     {
-        $files = glob(self::ROOT . '/migrations/mysql/Version*.php') ?: [];
+        $files = glob(self::ROOT . '/migrations/Version*.php') ?: [];
         $executed = (int) $this->connection()->fetchOne('SELECT COUNT(*) FROM migration');
 
         self::assertGreaterThan(0, count($files));

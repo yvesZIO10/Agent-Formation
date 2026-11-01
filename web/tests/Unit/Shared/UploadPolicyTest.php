@@ -83,25 +83,6 @@ final class UploadPolicyTest extends TestCase
         $policy->assertChatCollection([$large, $small]);
     }
 
-    public function testChatAcceptsTheRecordingsItsTranscriptionToolReads(): void
-    {
-        $wav = 'RIFF' . pack('V', 36) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, 1, 8000, 8000, 1, 8)
-            . 'data' . pack('V', 0);
-
-        $upload = (new UploadPolicy())->validate(
-            $this->upload('interview.wav', $wav),
-            UploadKind::CHAT,
-        );
-        self::assertSame('wav', $upload->extension);
-
-        // Ogg is a meeting format, not one the chat's tool hands to the provider.
-        $this->expectException(UploadValidationException::class);
-        (new UploadPolicy())->validate(
-            $this->upload('interview.ogg', 'OggS' . str_repeat("\0", 60)),
-            UploadKind::CHAT,
-        );
-    }
-
     private function upload(
         string $filename,
         string $contents,

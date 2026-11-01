@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\User;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Presentation\Commands\PrivacyErasureCommand;
@@ -41,13 +40,13 @@ final class PrivacyErasureSafeguardsTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->connection = \Tests\Support\ScratchDatabase::connection();
         foreach (['privacy_erasure_request', 'privacy_erasure_outbox', 'privacy_erasure_asset'] as $table) {
-            $this->connection->executeStatement('CREATE TABLE ' . $table . ' (id INTEGER PRIMARY KEY)');
+            $this->connection->executeStatement('CREATE TABLE ' . $table . ' (id INT PRIMARY KEY)');
         }
         $this->connection->executeStatement(
             'CREATE TABLE privacy_legal_hold ('
-            . 'id INTEGER PRIMARY KEY, subject_digest VARCHAR(64) NOT NULL, '
+            . 'id INT PRIMARY KEY AUTO_INCREMENT, subject_digest VARCHAR(64) NOT NULL, '
             . 'is_active INTEGER NOT NULL, expires_at DATETIME DEFAULT NULL)'
         );
     }

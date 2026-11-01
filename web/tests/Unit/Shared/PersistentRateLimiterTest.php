@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Shared;
 
 use DateTimeImmutable;
-use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Shared\Infrastructure\Security\PersistentRateLimiter;
@@ -14,10 +13,7 @@ final class PersistentRateLimiterTest extends TestCase
 {
     public function testLimitUsesAtomicCountersAndStoresNoRawIdentifier(): void
     {
-        $connection = DriverManager::getConnection([
-            'driver' => 'pdo_sqlite',
-            'memory' => true,
-        ]);
+        $connection = \Tests\Support\ScratchDatabase::connection();
         $connection->executeStatement(
             'CREATE TABLE security_rate_limit ('
             . 'key_hash VARCHAR(64) PRIMARY KEY, '
@@ -61,10 +57,7 @@ final class PersistentRateLimiterTest extends TestCase
 
     public function testExpiredCountersCanBePruned(): void
     {
-        $connection = DriverManager::getConnection([
-            'driver' => 'pdo_sqlite',
-            'memory' => true,
-        ]);
+        $connection = \Tests\Support\ScratchDatabase::connection();
         $connection->executeStatement(
             'CREATE TABLE security_rate_limit ('
             . 'key_hash VARCHAR(64) PRIMARY KEY, '

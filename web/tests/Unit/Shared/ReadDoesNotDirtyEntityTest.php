@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Shared;
 
-use Billing\Domain\Entities\PlanEntity;
-use Billing\Domain\Entities\PlanSnapshotEntity;
 use Doctrine\ORM\Mapping\Column;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -40,8 +38,6 @@ class ReadDoesNotDirtyEntityTest extends TestCase
     {
         return [
             'user preferences' => [UserEntity::class, 'preferences', 'getPreferences'],
-            'plan config' => [PlanEntity::class, 'config', 'getConfig'],
-            'plan snapshot config' => [PlanSnapshotEntity::class, 'config', 'getConfig'],
         ];
     }
 

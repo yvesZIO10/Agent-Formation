@@ -2,7 +2,6 @@
 declare(strict_types=1);
 namespace Tests\Unit\Cron;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Process\Process;
 final class CronEntryPointLockTest extends TestCase
 {
     public function testConcurrentInvocationExitsBeforeBootstrappingApplication(): void
@@ -14,12 +13,10 @@ final class CronEntryPointLockTest extends TestCase
         self::assertIsResource($handle);
         self::assertTrue(flock($handle, LOCK_EX | LOCK_NB));
         try {
-            $process = new Process([PHP_BINARY, $dir . '/cron.php']);
-            $process->setTimeout(5);
-            $process->run();
-            self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-            self::assertSame('', $process->getOutput());
-            self::assertSame('', $process->getErrorOutput());
+            exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($dir . '/cron.php') . ' 2>&1', $output, $status);
+            self::assertSame(0, $status, implode("
+", $output));
+            self::assertSame([], $output);
             self::assertFileDoesNotExist($dir . '/var/lock/central-cron-completed.json');
         } finally {
             flock($handle, LOCK_UN);

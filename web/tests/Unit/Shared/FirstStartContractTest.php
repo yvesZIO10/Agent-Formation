@@ -6,19 +6,17 @@ namespace Tests\Unit\Shared;
 
 use PHPUnit\Framework\TestCase;
 
-/**
- * US-005: .env.example keeps ENVIRONMENT=install for the web installer, so the
- * first start of the Docker stack must never copy it as is (/install open to
- * the first visitor).
- */
+/** US-005: the first start generates its secrets once and needs no web installer. */
 final class FirstStartContractTest extends TestCase
 {
-    public function testTheFirstStartNeverLeavesTheInstallerOpen(): void
+    public function testTheFirstStartGeneratesEverySecretOnce(): void
     {
-        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/scripts/first-start.sh');
+        $root = dirname(__DIR__, 3);
+        $script = (string) file_get_contents($root . '/scripts/first-start.sh');
+        $example = (string) file_get_contents($root . '/.env.example');
 
-        self::assertStringNotContainsString('cp .env.example .env', $script);
-        self::assertStringContainsString("s/^ENVIRONMENT=.*/ENVIRONMENT=prod/", $script);
-        self::assertMatchesRegularExpression("/''\\|install\\)\\s+log \"ERROR: ENVIRONMENT[^\\n]*\\n\\s+exit 2/", $script);
+        self::assertStringContainsString('ENVIRONMENT=prod', $example);
+        self::assertStringContainsString('generate_secrets >> .env', $script);
+        self::assertStringContainsString('nothing is overwritten', $script);
     }
 }

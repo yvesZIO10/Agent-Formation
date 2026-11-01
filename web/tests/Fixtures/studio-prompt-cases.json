@@ -1,9 +1,0 @@
-[
-    {"prompt": "Une tasse de café fumante sur un comptoir", "style": "", "cinema": {}},
-    {"prompt": "Une tasse de café fumante sur un comptoir.", "style": "warm golden light over the lagoon, soft film grain", "cinema": {}},
-    {"prompt": "Un serveur pose une tasse", "style": "", "cinema": {"camera": "dolly", "focal": "35", "aperture": "1.4", "shot": "closeup", "stock": "portra", "look": "nollywood", "light": "golden", "palette": "ochre"}},
-    {"prompt": "Rue pavée au matin  ", "style": "vibrant wax print patterns", "cinema": {"camera": "standard", "lens": "anamorphic", "shot": "extreme", "light": "moon"}},
-    {"prompt": "Portrait d'une barista", "style": "", "cinema": {"palette": "custom:p-1", "paletteColors": ["#1B1464", "#E63946", "#F4A261"], "focal": "85"}},
-    {"prompt": "", "style": "", "cinema": {"look": "noir"}},
-    {"prompt": "Plan d'ensemble du café", "style": "", "cinema": {"camera": "inconnu", "focal": "999"}}
-]

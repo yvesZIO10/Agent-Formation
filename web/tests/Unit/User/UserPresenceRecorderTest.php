@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\User;
 
 use DateTimeImmutable;
-use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -17,13 +16,10 @@ final class UserPresenceRecorderTest extends TestCase
 {
     public function testPresenceUpdateDoesNotCompeteForOptimisticLock(): void
     {
-        $connection = DriverManager::getConnection([
-            'driver' => 'pdo_sqlite',
-            'memory' => true,
-        ]);
+        $connection = \Tests\Support\ScratchDatabase::connection();
         $connection->executeStatement(
-            'CREATE TABLE "user" ('
-            . 'id BLOB PRIMARY KEY, '
+            'CREATE TABLE `user` ('
+            . 'id BINARY(16) PRIMARY KEY, '
             . 'last_seen_at DATETIME DEFAULT NULL, '
             . 'lock_version INTEGER NOT NULL)'
         );
@@ -51,7 +47,7 @@ final class UserPresenceRecorderTest extends TestCase
         $recorder->record($user, new DateTimeImmutable('2026-07-15 12:00:30'));
 
         $row = $connection->fetchAssociative(
-            'SELECT last_seen_at, lock_version FROM "user" WHERE id = ?',
+            'SELECT last_seen_at, lock_version FROM `user` WHERE id = ?',
             [$id->getValue()->getBytes()],
             [ParameterType::BINARY],
         );
@@ -64,7 +60,7 @@ final class UserPresenceRecorderTest extends TestCase
         self::assertSame(
             '2026-07-15 12:01:01',
             $connection->fetchOne(
-                'SELECT last_seen_at FROM "user" WHERE id = ?',
+                'SELECT last_seen_at FROM `user` WHERE id = ?',
                 [$id->getValue()->getBytes()],
                 [ParameterType::BINARY],
             ),

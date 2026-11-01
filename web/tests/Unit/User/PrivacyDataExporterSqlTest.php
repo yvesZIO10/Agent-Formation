@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\User;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -27,7 +26,7 @@ final class PrivacyDataExporterSqlTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->connection = \Tests\Support\ScratchDatabase::connection();
         $manager = $this->createStub(EntityManagerInterface::class);
         $manager->method('getConnection')->willReturn($this->connection);
         $this->exporter = new PrivacyDataExporter($manager);
@@ -52,7 +51,6 @@ final class PrivacyDataExporterSqlTest extends TestCase
     public function testStatementQuotesEveryIdentifierThroughThePlatform(): void
     {
         $method = new ReflectionMethod(PrivacyDataExporter::class, 'selectSql');
-        $method->setAccessible(true);
 
         $sql = $method->invoke(
             $this->exporter,
@@ -63,7 +61,7 @@ final class PrivacyDataExporterSqlTest extends TestCase
         );
 
         self::assertSame(
-            'SELECT "id", "email", "weird""name" FROM "user" WHERE id = ? ORDER BY "id"',
+            'SELECT `id`, `email`, `weird"name` FROM `user` WHERE id = ? ORDER BY `id`',
             $sql,
             'a hostile identifier is neutralised by quoting, never interpolated raw',
         );
@@ -72,7 +70,7 @@ final class PrivacyDataExporterSqlTest extends TestCase
     public function testSpecialValuesAreDataNeverSql(): void
     {
         $this->connection->executeStatement(
-            'CREATE TABLE "user" (id BLOB PRIMARY KEY, email TEXT, first_name TEXT, last_name TEXT)',
+            'CREATE TABLE `user` (id BINARY(16) PRIMARY KEY, email TEXT, first_name TEXT, last_name TEXT)',
         );
         $userId = random_bytes(16);
         $hostile = "x'; DROP TABLE \"user\"; --";
@@ -90,7 +88,6 @@ final class PrivacyDataExporterSqlTest extends TestCase
         ], ['id' => ParameterType::BINARY]);
 
         $method = new ReflectionMethod(PrivacyDataExporter::class, 'rows');
-        $method->setAccessible(true);
         $rows = iterator_to_array($method->invoke(
             $this->exporter,
             ['table' => 'user', 'columns' => ['id', 'email', 'first_name', 'last_name'], 'scope' => 'subject'],
@@ -101,14 +98,13 @@ final class PrivacyDataExporterSqlTest extends TestCase
         self::assertSame('subject@example.test', $rows[0]['email']);
         self::assertSame($hostile, $rows[0]['first_name']);
         self::assertSame('O\'Neil "quoted" \\ 🙂', $rows[0]['last_name']);
-        self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM "user"'), 'table intact');
+        self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM `user`'), 'table intact');
     }
 
     public function testUnknownScopeIsRefusedInsteadOfImprovisingAWhereClause(): void
     {
-        $this->connection->executeStatement('CREATE TABLE "user" (id BLOB PRIMARY KEY, email TEXT)');
+        $this->connection->executeStatement('CREATE TABLE `user` (id BINARY(16) PRIMARY KEY, email TEXT)');
         $method = new ReflectionMethod(PrivacyDataExporter::class, 'rows');
-        $method->setAccessible(true);
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Invalid export scope.');

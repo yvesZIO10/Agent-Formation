@@ -2,7 +2,13 @@
 
 declare(strict_types=1);
 
-require dirname(__DIR__) . '/bootstrap/autoload.php';
+use Tests\Integration\MySql\MySqlTestCase;
+
+$root = dirname(__DIR__);
+
+// The real application container, connected to the database described by the
+// DB_* variables: the integration tests run on it.
+$container = require $root . '/bootstrap/app.php';
 
 if (!function_exists('__')) {
     function __(string $original, ...$args): string
@@ -19,26 +25,17 @@ if (!function_exists('p__')) {
     }
 }
 
-if (class_exists(\Application::class) && class_exists(\Easy\Container\Container::class)) {
-    $container = new \Easy\Container\Container();
-    $container->set(
-        \Billing\Infrastructure\Currency\ExchangeInterface::class,
-        new class implements \Billing\Infrastructure\Currency\ExchangeInterface {
-            public function convert(
-                \Billing\Domain\ValueObjects\Price|\Affiliate\Domain\ValueObjects\Amount $amount,
-                \Shared\Domain\ValueObjects\CurrencyCode|string $from,
-                \Shared\Domain\ValueObjects\CurrencyCode|string $to
-            ): \Billing\Domain\ValueObjects\Price|\Affiliate\Domain\ValueObjects\Amount {
-                return $amount;
-            }
-        }
-    );
-    new \Application($container, true);
-}
-
-$supportDir = __DIR__ . '/Support';
-if (is_dir($supportDir)) {
-    foreach (glob($supportDir . '/*.php') ?: [] as $file) {
-        require_once $file;
+if (!function_exists('n__')) {
+    function n__(string $original, string $plural, int $value, ...$args): string
+    {
+        return __($value === 1 ? $original : $plural, ...$args);
     }
 }
+
+foreach (glob($root . '/tests/Support/*.php') ?: [] as $file) {
+    require_once $file;
+}
+
+require_once __DIR__ . '/Integration/MySql/MySqlTestCase.php';
+
+MySqlTestCase::useContainer($container);

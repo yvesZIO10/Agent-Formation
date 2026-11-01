@@ -5,11 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Shared;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
-use Migrations\Sqlite\Version44200;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
-use Psr\Log\NullLogger;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Shared\Infrastructure\FileSystem\FileRemovalOutcome;
 use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
@@ -30,7 +27,6 @@ final class SafeFileRemoverTest extends TestCase
 
     protected function setUp(): void
     {
-        require_once dirname(__DIR__, 3) . '/migrations/sqlite/Version44200.php';
         $this->sandbox = sys_get_temp_dir() . '/portia-remover-' . bin2hex(random_bytes(4));
         $this->root = $this->sandbox . '/allowed';
         $this->outside = $this->sandbox . '/outside';
@@ -322,14 +318,7 @@ final class SafeFileRemoverTest extends TestCase
 
     private function auditConnection(): Connection
     {
-        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $migration = new Version44200($connection, new NullLogger());
-        $migration->up($connection->createSchemaManager()->introspectSchema());
-        foreach ($migration->getSql() as $query) {
-            $connection->executeStatement($query->getStatement(), $query->getParameters(), $query->getTypes());
-        }
-
-        return $connection;
+        return \Tests\Support\ScratchDatabase::withAuditTables();
     }
 
     /** @param array<int, string> $keyring */

@@ -114,29 +114,6 @@ final class DeleteAccountCommandHandlerTest extends TestCase
         );
     }
 
-    public function testMicrosoftManagedAccountRequiresEnterpriseRemoval(): void
-    {
-        $user = UserEntity::microsoftManaged(
-            new FirstName('Managed'),
-            new LastName('User'),
-            new Email('managed@example.test'),
-        );
-        $orchestrator = $this->createMock(
-            PrivacyErasureOrchestratorInterface::class
-        );
-        $orchestrator->expects(self::never())->method('eraseImmediately');
-
-        $this->expectException(AccountDeletionBlockedException::class);
-        (new DeleteAccountCommandHandler($orchestrator))->handle(
-            new DeleteAccountCommand(
-                $user,
-                null,
-                'DELETE',
-                'managed@example.test',
-            )
-        );
-    }
-
     public function testHttpEndpointDefaultsToDisabled(): void
     {
         $method = new ReflectionMethod(

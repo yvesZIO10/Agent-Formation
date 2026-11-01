@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\User;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
@@ -25,18 +24,16 @@ final class PrivacyErasureClassificationTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->connection = \Tests\Support\ScratchDatabase::connection();
         foreach (
             [
-                'CREATE TABLE user (id BLOB PRIMARY KEY, email VARCHAR(255) NOT NULL)',
-                'CREATE TABLE workspace (id BLOB PRIMARY KEY, owner_id BLOB NOT NULL)',
+                'CREATE TABLE user (id BINARY(16) PRIMARY KEY, email VARCHAR(255) NOT NULL)',
+                'CREATE TABLE workspace (id BINARY(16) PRIMARY KEY, owner_id BLOB NOT NULL)',
                 'CREATE TABLE workspace_user (workspace_id BLOB NOT NULL, user_id BLOB NOT NULL)',
-                'CREATE TABLE subscription (id BLOB PRIMARY KEY, workspace_id BLOB NOT NULL)',
-                'CREATE TABLE library_item (id BLOB PRIMARY KEY, workspace_id BLOB NOT NULL'
-                . ', user_id BLOB, visibility INTEGER)',
-                'CREATE TABLE privacy_erasure_request (id BLOB PRIMARY KEY, workspace_id BLOB)',
-                'CREATE TABLE privacy_erasure_asset (id BLOB PRIMARY KEY'
-                . ', request_id BLOB NOT NULL, kind VARCHAR(24) NOT NULL'
+                'CREATE TABLE subscription (id BINARY(16) PRIMARY KEY, workspace_id BLOB NOT NULL)',
+                'CREATE TABLE privacy_erasure_request (id BINARY(16) PRIMARY KEY, workspace_id BLOB)',
+                'CREATE TABLE privacy_erasure_asset (id BINARY(16) PRIMARY KEY'
+                . ', request_id BINARY(16) NOT NULL, kind VARCHAR(24) NOT NULL'
                 . ', target_id VARCHAR(36) NOT NULL, storage VARCHAR(255)'
                 . ', object_key VARCHAR(255), status VARCHAR(24) NOT NULL'
                 . ', completed_at DATETIME, UNIQUE(request_id, kind, target_id))',
@@ -54,7 +51,7 @@ final class PrivacyErasureClassificationTest extends TestCase
     public function testATableWithAWorkspaceThatIsNotClassifiedIsReported(): void
     {
         $this->connection->executeStatement(
-            'CREATE TABLE brand_new_feature (id BLOB PRIMARY KEY, workspace_id BLOB NOT NULL, secret TEXT)'
+            'CREATE TABLE brand_new_feature (id BINARY(16) PRIMARY KEY, workspace_id BLOB NOT NULL, secret TEXT)'
         );
 
         self::assertSame(['brand_new_feature'], $this->eraser()->unclassifiedWorkspaceTables());
@@ -63,7 +60,7 @@ final class PrivacyErasureClassificationTest extends TestCase
     public function testTheErasureRefusesToRunWhileATableIsNotClassified(): void
     {
         $this->connection->executeStatement(
-            'CREATE TABLE brand_new_feature (id BLOB PRIMARY KEY, workspace_id BLOB NOT NULL, secret TEXT)'
+            'CREATE TABLE brand_new_feature (id BINARY(16) PRIMARY KEY, workspace_id BLOB NOT NULL, secret TEXT)'
         );
         $this->connection->executeStatement(
             "INSERT INTO brand_new_feature (id, workspace_id, secret) VALUES (X'01', X'02', 'kept')"

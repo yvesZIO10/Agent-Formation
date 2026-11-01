@@ -5,11 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Shared;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DbalException;
-use Migrations\Sqlite\Version44200;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
 use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 
@@ -19,7 +16,6 @@ final class SecurityAuditTrailTest extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        require_once dirname(__DIR__, 3) . '/migrations/sqlite/Version44200.php';
     }
 
     public function testRecordsPseudonymisedHmacChainedEvents(): void
@@ -165,7 +161,7 @@ final class SecurityAuditTrailTest extends TestCase
             'src/Presentation/RequestHandlers/Admin/Api/Users/UpdateUserRequestHandler.php'
                 => 'admin.account_change',
             'src/Presentation/RequestHandlers/Api/Workspaces/UpdateWorkspaceRequestHandler.php'
-                => 'workspace.byok_change',
+                => 'workspace.owner_change',
             'src/Presentation/RequestHandlers/Api/Workspaces/RemoveWorkspaceUserRequestHandler.php'
                 => 'workspace.membership_remove',
             'src/Presentation/RequestHandlers/Api/Workspaces/DeleteWorkspaceRequestHandler.php'
@@ -193,20 +189,6 @@ final class SecurityAuditTrailTest extends TestCase
 
     private function connection(): Connection
     {
-        $connection = DriverManager::getConnection([
-            'driver' => 'pdo_sqlite',
-            'memory' => true,
-        ]);
-        $migration = new Version44200($connection, new NullLogger());
-        $migration->up($connection->createSchemaManager()->introspectSchema());
-        foreach ($migration->getSql() as $query) {
-            $connection->executeStatement(
-                $query->getStatement(),
-                $query->getParameters(),
-                $query->getTypes(),
-            );
-        }
-
-        return $connection;
+        return \Tests\Support\ScratchDatabase::withAuditTables();
     }
 }
