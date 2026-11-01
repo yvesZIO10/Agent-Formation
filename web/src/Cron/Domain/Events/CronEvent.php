@@ -9,12 +9,14 @@ use Cron\Infrastructure\Listeners\EndCancelledSubscriptions;
 use Cron\Infrastructure\Listeners\PruneCache;
 use Cron\Infrastructure\Listeners\PruneSecurityRateLimits;
 use Cron\Infrastructure\Listeners\ProcessPrivacyErasureRequests;
+use Cron\Infrastructure\Listeners\RemindExpiringSubscriptions;
 use Cron\Infrastructure\Listeners\RenewSubscriptions;
 use Cron\Infrastructure\Listeners\SaveLastRun;
 use Easy\EventDispatcher\Attributes\Listener;
 use Easy\EventDispatcher\Priority;
 
 #[Listener(RenewSubscriptions::class)]
+#[Listener(RemindExpiringSubscriptions::class)]
 #[Listener(EndCancelledSubscriptions::class)]
 #[Listener(CalculateMRR::class)]
 #[Listener(PruneCache::class)]
