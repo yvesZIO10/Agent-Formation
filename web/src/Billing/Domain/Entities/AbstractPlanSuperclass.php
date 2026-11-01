@@ -17,8 +17,11 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
 
-#[ORM\MappedSuperclass]
-#[ORM\HasLifecycleCallbacks]
+/**
+ * Not a MappedSuperclass on purpose: the metadata cache of Doctrine forgets
+ * columnPrefix: false on those, and a concrete class mapped later from the
+ * cached parent looks for id_id. The protected fields map on each entity.
+ */
 abstract class AbstractPlanSuperclass
 {
     /**  A unique numeric identifier of the entity. */
