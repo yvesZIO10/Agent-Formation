@@ -23,7 +23,7 @@ final class CanonicalPublicUrl
     ) {
         // The back office first, then the environment: a fresh stack has to
         // send links that open, before anyone has reached the settings.
-        $domain = $domain ?: (string) env('SITE_DOMAIN', 'localhost');
+        $domain = $domain ?: (env('SITE_DOMAIN') ?: 'localhost');
         $isLocal = in_array(
             strtolower((string) parse_url('http://' . $domain, PHP_URL_HOST)),
             ['127.0.0.1', 'localhost'],

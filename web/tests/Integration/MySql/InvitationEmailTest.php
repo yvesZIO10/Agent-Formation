@@ -38,7 +38,7 @@ final class InvitationEmailTest extends HttpTestCase
         self::assertCount($sent + 1, $this->transport->sent);
         self::assertStringContainsString(
             '/app/workspace/invitations/',
-            $this->transport->sent[$sent]->toString(),
+            $this->transport->sent[$sent]->getOriginalMessage()->getHtmlBody(),
         );
     }
 
@@ -87,7 +87,7 @@ final class InvitationEmailTest extends HttpTestCase
         $this->service(\User\Infrastructure\Services\VerificationEmailService::class)->send($person);
 
         self::assertCount($sent + 1, $this->transport->sent);
-        self::assertStringContainsString('/verification/email/', $this->transport->sent[$sent]->toString());
+        self::assertStringContainsString('/verification/email/', $this->transport->sent[$sent]->getOriginalMessage()->getHtmlBody());
     }
 
     private function invite():\Psr\Http\Message\ResponseInterface
