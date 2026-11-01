@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Presentation;
 
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
 use Easy\Http\Server\DispatcherInterface;
 use Easy\Http\Server\Exceptions\DispatcherExceptionInterface;
 use Easy\Http\Server\Exceptions\MethodNotAllowedExceptionInterface;
 use Easy\Http\Server\Exceptions\RouteNotFoundExceptionInterface;
 use Easy\Http\Server\RouteInterface;
 use Easy\HttpServerHandler\HttpServerHandler;
+use Presentation\RequestHandlers\NotFoundRequestHandler;
+use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -27,19 +31,24 @@ class ServerRequestHandler implements RequestHandlerInterface
      * @param ServerRequestInterface $request
      * @return ResponseInterface
      * @throws DispatcherExceptionInterface
-     * @throws MethodNotAllowedExceptionInterface
-     * @throws RouteNotFoundExceptionInterface
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $route = $this->performance->measure(
-            'http.route',
-            fn() => $this->route($request),
-            [
-                'method' => $request->getMethod(),
-                'route' => PerformanceRecorder::normalizeRoute($request->getUri()->getPath()),
-            ],
-        );
+        // No route means no middleware either, so nothing else can answer.
+        try {
+            $route = $this->performance->measure(
+                'http.route',
+                fn() => $this->route($request),
+                [
+                    'method' => $request->getMethod(),
+                    'route' => PerformanceRecorder::normalizeRoute($request->getUri()->getPath()),
+                ],
+            );
+        } catch (RouteNotFoundExceptionInterface | MethodNotAllowedExceptionInterface) {
+            return $this->hasRoute($request)
+                ? new JsonResponse(['message' => 'Method not allowed'], StatusCode::METHOD_NOT_ALLOWED)
+                : new JsonResponse(['message' => 'Not found'], StatusCode::NOT_FOUND);
+        }
 
         foreach ($route->getParams() as $param) {
             $request = $request->withAttribute(
@@ -69,6 +78,27 @@ class ServerRequestHandler implements RequestHandlerInterface
                 'handler' => $route->getRequestHandler()::class,
             ],
         );
+    }
+
+    /**
+     * NotFoundRequestHandler answers GET on every path, so the router calls
+     * any other method on an unknown path "not allowed" too.
+     */
+    private function hasRoute(ServerRequestInterface $request): bool
+    {
+        foreach (RequestMethod::cases() as $method) {
+            try {
+                $route = $this->dispatcher->dispatch($request->withMethod($method->value));
+            } catch (RouteNotFoundExceptionInterface | MethodNotAllowedExceptionInterface) {
+                continue;
+            }
+
+            if (!$route->getRequestHandler() instanceof NotFoundRequestHandler) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** HEAD is GET without a body (RFC 9110); mail link scanners send it. */
