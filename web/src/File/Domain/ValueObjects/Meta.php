@@ -14,9 +14,7 @@ use Override;
  *
  * Deliberately schemaless: the original client filename and the sniffed mime
  * type live here rather than in columns of their own, so the next thing a file
- * needs to remember costs no migration. Mirrors
- * Ai\Domain\ValueObjects\Meta -- kept as its own class rather than imported so
- * the two domains stay independent.
+ * needs to remember costs no migration.
  */
 #[ORM\Embeddable]
 class Meta implements JsonSerializable
