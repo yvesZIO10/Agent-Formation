@@ -1,4 +1,4 @@
-{# `locked_urls` (Avatawork): entries the plan leaves out. They stay listed,
+{# `locked_urls` (Agent-Formation): entries the plan leaves out. They stay listed,
    greyed with V5's lock, the way V5 shows an entry that email verification
    holds back. #}
 {% macro section(section, cls, active, active_menu, lock, locked_urls) %}
@@ -77,23 +77,7 @@
 	{% set sections = nav.app|filter((section,key) => key not in [ 'secondary', 'account', 'workspace']) %}
 	{% set hidden_urls = [] %}
 
-	{# Avatawork: modules switched off globally or by the plan. #}
-	{% set coach_global_enabled = option.features.coach.is_enabled is defined ? option.features.coach.is_enabled : true %}
-	{% set coach_plan_enabled = workspace.subscription.plan.config.coach.is_enabled is defined ? workspace.subscription.plan.config.coach.is_enabled : true %}
-	{% set coach_enabled = coach_global_enabled and coach_plan_enabled %}
-	{% set watch_plan_enabled = workspace.subscription.plan.config.watch.is_enabled is defined ? workspace.subscription.plan.config.watch.is_enabled : true %}
-	{# Routines hold the Agent routines too: open when the watch or the Agents are (r06). #}
-	{% set routines_enabled = watch_plan_enabled or agents_enabled(workspace.id ?? null) %}
-	{% set visual_studio_global_enabled = option.features.visual_studio.is_enabled is defined ? option.features.visual_studio.is_enabled : true %}
-	{% set visual_studio_plan_enabled = workspace.subscription.plan.config.visual_studio.is_enabled is defined ? workspace.subscription.plan.config.visual_studio.is_enabled : true %}
-	{% set locked_urls = {
-		'/app/imagine': workspace.subscription.plan.config.imagine.is_enabled is defined ? workspace.subscription.plan.config.imagine.is_enabled : true,
-		'/app/video': workspace.subscription.plan.config.video.is_enabled is defined ? workspace.subscription.plan.config.video.is_enabled : true,
-		'/app/visual-studio': visual_studio_plan_enabled,
-		'/app/transcriber': workspace.subscription.plan.config.transcriber.is_enabled is defined ? workspace.subscription.plan.config.transcriber.is_enabled : true,
-		'/app/composer': workspace.subscription.plan.config.composer.is_enabled is defined ? workspace.subscription.plan.config.composer.is_enabled : true,
-		'/app/voice-isolator': workspace.subscription.plan.config.voice_isolator.is_enabled is defined ? workspace.subscription.plan.config.voice_isolator.is_enabled : true
-	}|filter(enabled => not enabled)|keys %}
+	{% set locked_urls = [] %}
 {% endif %}
 
 <nav class="flex overflow-y-auto overflow-x-hidden flex-col gap-4 px-2 min-h-0 lg:flex-1 group-data-collapsed/html:overflow-visible scrollbar scrollbar-hairline">

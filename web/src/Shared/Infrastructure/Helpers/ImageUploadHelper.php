@@ -80,7 +80,6 @@ final class ImageUploadHelper
         }
 
         $mimeType = finfo_buffer($finfo, $fileData);
-        finfo_close($finfo);
 
         if (!is_string($mimeType) || !array_key_exists($mimeType, self::MIME_TO_EXTENSION)) {
             throw new InvalidArgumentException('Unsupported image type');
@@ -131,7 +130,6 @@ final class ImageUploadHelper
             if ($image === false) {
                 throw new InvalidArgumentException('Unsupported image type');
             }
-            imagedestroy($image);
         }
     }
 

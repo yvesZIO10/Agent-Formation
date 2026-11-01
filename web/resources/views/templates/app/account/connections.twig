@@ -50,7 +50,7 @@
 		<section class="flex flex-col gap-3" x-data="account({{ user|json_encode }})" aria-labelledby="login-methods">
 			<div>
 				<h2 id="login-methods" class="text-sm font-semibold">{{ p__('heading', 'Login methods') }}</h2>
-				<p class="mt-1 text-xs text-content-dimmed">{{ __('Use any linked method to access this same Avatawork account.') }}</p>
+				<p class="mt-1 text-xs text-content-dimmed">{{ __('Use any linked method to access this same Agent-Formation account.') }}</p>
 			</div>
 
 			<div x-cloak x-show="loginMethodError" class="flex gap-3 items-start px-4 py-3 text-sm rounded-2xl bg-failure/10" role="alert">
@@ -80,7 +80,7 @@
 								{% if method.linked %}<span class="flex gap-1.5 items-center text-xs font-normal text-content-dimmed"><span class="rounded-full size-1.5 bg-success"></span>{{ __('Linked to this account') }}</span>{% endif %}
 							</p>
 							{% if method.key == 'microsoft' %}
-								<p class="text-xs text-content-dimmed">{{ __('Linking Microsoft lets you sign in to Avatawork. To use SharePoint documents, open your workspace’s Sources page, then “Link my Microsoft account”.') }}</p>
+								<p class="text-xs text-content-dimmed">{{ __('Linking Microsoft lets you sign in to Agent-Formation. To use SharePoint documents, open your workspace’s Sources page, then “Link my Microsoft account”.') }}</p>
 							{% elseif not method.linked %}
 								<p class="text-xs text-content-dimmed">{{ __('Not linked') }}</p>
 							{% endif %}

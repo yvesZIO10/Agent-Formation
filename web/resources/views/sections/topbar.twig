@@ -33,17 +33,6 @@
 		{{ __('Your email address is not verified. Click here to verify your email address.') }}
 	</a>
 	{% endset %}
-{% elseif view_namespace == 'app' and workspace.total_credit_count is not null and workspace.total_credit_count <= 0 %}
-	{% set content %}
-	<a href="app/billing" class="font-medium group">
-		<i class="ti ti-click text-lg me-2 transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] group-hover:scale-125 duration-100 inline-block"></i>
-		{% if option.billing.usage_mode|default('unpaced') == 'session' %}
-			{{ __("You've used all included usage. Upgrade your plan or purchase additional usage.") }}
-		{% else %}
-			{{ __('You have run out of credits. Purchase more credits to continue using the app.') }}
-		{% endif %}
-	</a>
-	{% endset %}
 {% endif %}
 
 {% if content is not null %}

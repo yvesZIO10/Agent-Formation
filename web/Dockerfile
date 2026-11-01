@@ -74,7 +74,7 @@ RUN composer install --optimize-autoloader --no-interaction \
     && mkdir -p var/cache var/log var/private/uploads var/lock public/uploads
 
 ENV ENVIRONMENT=test
-ENTRYPOINT ["/var/www/html/docker/test-entrypoint.sh"]
+ENTRYPOINT ["sh", "/var/www/html/docker/test-entrypoint.sh"]
 CMD ["vendor/bin/phpunit"]
 
 # ==============================================================================

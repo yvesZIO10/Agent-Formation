@@ -7,7 +7,6 @@ namespace Billing\Application\CommandHandlers;
 use Billing\Application\Commands\CancelSubscriptionCommand;
 use Billing\Application\Commands\CreateSubscriptionCommand;
 use Billing\Domain\Entities\SubscriptionEntity;
-use Billing\Domain\Exceptions\NotSubscriptionPlanException;
 use Billing\Domain\Exceptions\PlanNotFoundException;
 use Billing\Domain\Repositories\PlanRepositoryInterface;
 use Shared\Domain\ValueObjects\Id;
@@ -27,7 +26,6 @@ class CreateSubscriptionCommandHandler
     /**
      * @throws WorkspaceNotFoundException
      * @throws PlanNotFoundException
-     * @throws NotSubscriptionPlanException
      */
     public function handle(CreateSubscriptionCommand $cmd): SubscriptionEntity
     {

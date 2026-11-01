@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Billing\Application\Listeners;
 
 use Billing\Application\Commands\CreateSubscriptionCommand;
-use Billing\Domain\Exceptions\NotSubscriptionPlanException;
 use Billing\Domain\Exceptions\PlanNotFoundException;
 use Easy\Container\Attributes\Inject;
 use Shared\Infrastructure\CommandBus\Dispatcher;
@@ -39,7 +38,7 @@ class CreateSignupPlanSubscription
 
         try {
             $this->dispatcher->dispatch($cmd);
-        } catch (PlanNotFoundException | NotSubscriptionPlanException $th) {
+        } catch (PlanNotFoundException $th) {
             // Do nothing if the plan is not found
         }
     }

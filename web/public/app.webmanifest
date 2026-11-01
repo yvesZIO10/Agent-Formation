@@ -1,7 +1,7 @@
 {
-  "name": "Avatawork",
-  "short_name": "Avatawork",
-  "description": "L'espace de travail IA pour structurer, produire et collaborer.",
+  "name": "Agent-Formation",
+  "short_name": "Agent-Formation",
+  "description": "Formation aux logiciels internes.",
   "id": "/app",
   "scope": "/",
   "start_url": "/app",

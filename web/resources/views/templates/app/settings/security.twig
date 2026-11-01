@@ -70,7 +70,7 @@ account({{ user|json_encode|raw }})
 			</div>
 		</section>
 
-		{# Avatawork: data export and the erasure request, both moved here from
+		{# Agent-Formation: data export and the erasure request, both moved here from
 		   the removed account overview. DELETE /api/account records an erasure
 		   request that runs asynchronously; it does not sign the user out. #}
 		<section class="flex flex-col gap-6 box" data-density="comfortable">

@@ -6,7 +6,6 @@ namespace Billing\Application\CommandHandlers;
 
 use Billing\Application\Commands\EndSubscriptionCommand;
 use Billing\Domain\Entities\SubscriptionEntity;
-use Billing\Domain\Exceptions\NotSubscriptionPlanException;
 use Billing\Domain\Exceptions\SubscriptionNotFoundException;
 use Billing\Domain\Exceptions\PlanNotFoundException;
 use Billing\Domain\Repositories\PlanRepositoryInterface;
@@ -58,7 +57,7 @@ class EndSubscriptionCommandHandler
                 );
 
                 $ws->subscribe($sub);
-            } catch (PlanNotFoundException | NotSubscriptionPlanException $th) {
+            } catch (PlanNotFoundException $th) {
                 // Fallback plan not found, do nothing
             }
         }

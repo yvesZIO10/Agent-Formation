@@ -58,13 +58,13 @@ auth(`{{ option.site.default_app_page ?? '/app' }}`)
 					{% if sso_error is defined and sso_error %}
 						<div class="p-3 text-sm rounded-lg bg-failure/10 text-failure">
 							{% if sso_reason == 'account_link_required' %}
-								{{ __('An Avatawork account already exists with this address. Sign in with your usual method, then add Microsoft in your account settings.') }}
+								{{ __('An Agent-Formation account already exists with this address. Sign in with your usual method, then add Microsoft in your account settings.') }}
 							{% elseif sso_provider is defined and sso_provider == 'microsoft' and sso_reason == 'consent_cancelled' %}
 								{{ __('You canceled the Microsoft sign-in. You can try again or use your usual method.') }}
 							{% elseif sso_provider is defined and sso_provider == 'microsoft' and sso_reason == 'temporarily_unavailable' %}
 								{{ __('Microsoft sign-in is temporarily unavailable. Try again in a few moments.') }}
 							{% elseif sso_provider is defined and sso_provider == 'microsoft' and sso_reason == 'microsoft_rejected' %}
-								{{ __('Microsoft couldn’t validate this sign-in. Check the Microsoft configuration in Avatawork, then try again.') }}
+								{{ __('Microsoft couldn’t validate this sign-in. Check the Microsoft configuration in Agent-Formation, then try again.') }}
 							{% elseif sso_provider is defined and sso_provider == 'microsoft' %}
 								{{ __('The Microsoft sign-in didn’t go through. Use a work or school account, then try again.') }}
 							{% else %}

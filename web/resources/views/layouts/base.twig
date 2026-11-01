@@ -18,7 +18,7 @@
   data-color-scheme="{{ (option.color_scheme ?? {})|json_encode|raw|e("html_attr") }}"{{ embedded|default(false) ? ' data-embedded' : '' }}>
 
 <head>
-  {% set site_name = option.site.name is defined and option.site.name ? option.site.name : 'Avatawork' %}
+  {% set site_name = option.site.name is defined and option.site.name ? option.site.name : 'Agent-Formation' %}
   {% set site_description = option.site.description is defined and option.site.description ? option.site.description : site_name %}
 
   {% include "snippets/script-tags/head.twig" %}
@@ -122,7 +122,7 @@
   {% endif %}
 
   <script>
-    {# Avatawork : les JSON de npm run assets:locales sont fusionnés ensuite
+    {# Agent-Formation : les JSON de npm run assets:locales sont fusionnés ensuite
        par loadLocaleCatalog() (base/translate.js). #}
     window.locale = Object.assign(window.locale || {}, {
       code: {{ locale.code|default('en-US')|json_encode|raw }},

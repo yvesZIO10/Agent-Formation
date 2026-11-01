@@ -6,7 +6,6 @@ namespace Presentation\RequestHandlers\Admin\Api\Subscriptions;
 
 use Billing\Application\Commands\CreateSubscriptionCommand;
 use Billing\Domain\Entities\SubscriptionEntity;
-use Billing\Domain\Exceptions\NotSubscriptionPlanException;
 use Billing\Domain\Exceptions\PlanNotFoundException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -54,13 +53,6 @@ class CreateSubscriptionRequestHandler extends SubscriptionApi implements
         } catch (PlanNotFoundException $th) {
             throw new HttpException(
                 'Plan not found',
-                StatusCode::UNPROCESSABLE_ENTITY,
-                'plan_id',
-                $th,
-            );
-        } catch (NotSubscriptionPlanException $th) {
-            throw new HttpException(
-                'Invalid plan for subscription',
                 StatusCode::UNPROCESSABLE_ENTITY,
                 'plan_id',
                 $th,

@@ -12,13 +12,6 @@ export function planSnapshowView() {
         orders: [],
 
         init() {
-            if (!this.snapshot.config.coach) {
-                this.snapshot.config.coach = {
-                    is_enabled: true,
-                    monthly_cost_cap: null
-                };
-            }
-
             this.getOrders();
         },
         getOrders() {

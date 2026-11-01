@@ -12,6 +12,8 @@ use Presentation\Response\ViewResponse;
 use Presentation\Response\RedirectResponse;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Presentation\Exceptions\NotFoundException;
+use Psr\Container\NotFoundExceptionInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
@@ -32,7 +34,11 @@ class PolicyViewRequestHandler extends AbstractRequestHandler implements
             $policy = 'tos';
         }
 
-        $content = $this->container->get('option.policies.' . $policy);
+        try {
+            $content = $this->container->get('option.policies.' . $policy);
+        } catch (NotFoundExceptionInterface $th) {
+            throw new NotFoundException(previous: $th);
+        }
 
         // Check if content is a valid URL and redirect if it is
         if ($this->isValidUrl($content)) {

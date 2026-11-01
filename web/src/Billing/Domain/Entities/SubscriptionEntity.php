@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Billing\Domain\Entities;
 
 use Billing\Domain\Exceptions\NotDueException;
-use Billing\Domain\Exceptions\NotSubscriptionPlanException;
 use Billing\Domain\Exceptions\UnpaidSubscriptionException;
 use Billing\Domain\ValueObjects\BillingCycle;
 use Billing\Domain\ValueObjects\ExternalId;
@@ -129,18 +128,11 @@ class SubscriptionEntity
         $order->setSubscription($this);
     }
 
-    /**
-     * @throws NotSubscriptionPlanException
-     */
     public function __construct(
         WorkspaceEntity $workspace,
         PlanSnapshotEntity $plan,
         ?TrialPeriodDays $trialPeriodDays = null,
     ) {
-        if (!$plan->getBillingCycle()->isRenewable()) {
-            throw new NotSubscriptionPlanException($plan);
-        }
-
         $this->id = new Id();
         $this->trialPeriodDays = $trialPeriodDays ?: new TrialPeriodDays(0);
         $this->paymentGateway = new PaymentGateway();
@@ -269,10 +261,6 @@ class SubscriptionEntity
 
         $plan = $this->plan;
         $cycle = $plan->getBillingCycle();
-
-        if (!$cycle->isRecurring()) {
-            return null;
-        }
 
         if ((float) $plan->getPrice()->value <= 0) {
             return null;

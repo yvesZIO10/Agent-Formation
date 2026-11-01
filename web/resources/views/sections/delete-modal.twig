@@ -13,7 +13,7 @@
 				{% set title_html %}<strong x-text="{{ title|default('')|e('html_attr') }}"></strong>{% endset %}
 
 				{% if details is defined and details %}
-					{# Avatawork : details était échappé avant V5 ; on l'échappe avant d'y placer le titre. #}
+					{# Agent-Formation : details était échappé avant V5 ; on l'échappe avant d'y placer le titre. #}
 					<p class="text-content-dimmed">{{ details|e|replace({':title': title_html, ':full_name': title_html, ':name': title_html})|raw }}</p>
 				{% endif %}
 

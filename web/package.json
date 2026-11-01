@@ -19,17 +19,14 @@
   "author": "",
   "license": "SEE LICENSE IN <LICENSE>",
   "devDependencies": {
-    "@playwright/test": "^1.61.0",
     "@tabler/icons": "^3.26.0",
     "@tailwindcss/forms": "^0.5.10",
     "@tailwindcss/typography": "^0.5.16",
     "@tailwindcss/vite": "^4.1.6",
     "@vitejs/plugin-react": "^5.2.0",
-    "jsdom": "^29.1.1",
     "tailwindcss": "^4.1.6",
     "vite": "^6.4.5",
-    "vite-plugin-full-reload": "^1.2.0",
-    "vitest": "^4.1.11"
+    "vite-plugin-full-reload": "^1.2.0"
   },
   "overrides": {
     "remarkable": {
@@ -45,23 +42,13 @@
     "@lexical/history": "0.50.0",
     "@lexical/plain-text": "0.50.0",
     "@ryangjchandler/alpine-tooltip": "^2.0.1",
-    "@tiptap/core": "^3.31.4",
-    "@tiptap/extension-highlight": "^3.31.4",
-    "@tiptap/extension-list": "^3.31.4",
-    "@tiptap/extension-table": "^3.31.4",
-    "@tiptap/extensions": "^3.31.4",
-    "@tiptap/pm": "^3.31.4",
-    "@tiptap/starter-kit": "^3.31.4",
-    "@xyflow/react": "^12.8.6",
     "@tabler/icons-webfont": "^3.48.0",
     "alpinejs": "^3.14.8",
     "apexcharts": "^4.5.0",
     "card-validator": "^10.0.2",
-    "eventsource-parser": "^3.0.0",
     "fast-blurhash": "^1.1.4",
     "filesize": "^10.1.6",
     "highlight.js": "^11.11.1",
-    "jwt-decode": "^4.0.0",
     "katex": "^0.18.11",
     "lexical": "0.50.0",
     "libphonenumber-js": "^1.12.6",
@@ -72,7 +59,6 @@
     "restricted-input": "^4.1.4",
     "thinking-orbs": "^0.3.1",
     "unique-names-generator": "^4.7.1",
-    "wavesurfer.js": "^7.9.1",
-    "web-vitals": "^5.1.0"
+    "wavesurfer.js": "^7.9.1"
   }
 }

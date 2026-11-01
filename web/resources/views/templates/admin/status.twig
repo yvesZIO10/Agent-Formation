@@ -155,8 +155,8 @@
 
 		{% set watch_ok = watch.watches.error == 0 and watch.runs_24h.failed == 0 and watch.scheduler.health == 'healthy' and watch.worker_health != 'unavailable' %}
 		{% set orchestrator_labels = {
-			'local': __('Local — run by the Avatawork cron'),
-			'queued': __('Queue — processed by the Avatawork cron'),
+			'local': __('Local — run by the Agent-Formation cron'),
+			'queued': __('Queue — processed by the Agent-Formation cron'),
 			'temporal': __('Temporal — run by dedicated workers')
 		} %}
 		{% set scheduler_messages = {

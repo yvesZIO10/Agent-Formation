@@ -89,7 +89,7 @@ class OrderEntity
         ?TrialPeriodDays $trialPeriodDays = null,
         ?CouponEntity $coupon = null
     ) {
-        if ($plan->getPrice()->value == 0 && $plan->getBillingCycle()->isRecurring()) {
+        if ($plan->getPrice()->value == 0) {
             $sub = $workspace->getSubscription();
 
             if ($sub && $sub->getPlan()->getPrice()->value == 0) {
@@ -111,8 +111,7 @@ class OrderEntity
 
         $this->trialPeriodDays = $trialPeriodDays
             && $workspace->isEligibleForTrial()
-            && $plan->getPrice()->value > 0
-            && $plan->getBillingCycle()->isRecurring() ? $trialPeriodDays
+            && $plan->getPrice()->value > 0 ? $trialPeriodDays
             : new TrialPeriodDays();
 
         $this->paymentGateway = new PaymentGateway();
@@ -273,9 +272,8 @@ class OrderEntity
             return new Price($this->plan->getPrice()->value + $tax);
         }
 
-        $isRecurring = $this->plan->getBillingCycle()->isRecurring();
-        if ($isRecurring && !$ignoreCouponCycleCount && $coupon->getCycleCount()->value !== null) {
-            // Recurring plan + limited-cycle coupon + cycle count not ignored:
+        if (!$ignoreCouponCycleCount && $coupon->getCycleCount()->value !== null) {
+            // Limited-cycle coupon and cycle count not ignored:
             // the coupon only covers a finite number of renewals, so the
             // gateway plan must be priced at the full rate. Passing
             // $ignoreCouponCycleCount = true (e.g. for gateways like Paystack

@@ -12,6 +12,7 @@ var/*
 !var/.htaccess
 dist
 public/uploads/*
+!public/uploads/.htaccess
 .DS_Store
 *.log
 coverage

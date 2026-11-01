@@ -94,7 +94,7 @@ final class SafeFileRemover
         ?LoggerInterface $logger = null,
         ?SecurityAuditTrail $audit = null,
     ): self {
-        $remover = new self(null, null, null, null, $logger, $audit);
+        $remover = new self(null, $logger, $audit);
         $remover->resolver = new FileRemovalPathResolver();
         foreach ($roots as $label => $definition) {
             $path = is_array($definition) ? $definition[0] : $definition;
