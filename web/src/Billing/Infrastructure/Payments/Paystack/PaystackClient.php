@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Billing\Infrastructure\Payments\Paystack;
+
+use Billing\Infrastructure\Payments\Exceptions\PaymentException;
+use Easy\Container\Attributes\Inject;
+use JsonException;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+
+/** The calls to the Paystack API. The test or live mode follows from the key. */
+class PaystackClient
+{
+    public function __construct(
+        private ClientInterface $http,
+        private RequestFactoryInterface $requests,
+        private StreamFactoryInterface $streams,
+
+        #[Inject('option.paystack.secret_key')]
+        private ?string $secretKey = null,
+
+        private string $baseUrl = 'https://api.paystack.co',
+    ) {
+    }
+
+    /** The key of the back office, or else the one of the environment. */
+    public function secretKey(): string
+    {
+        return trim((string) ($this->secretKey ?: env('PAYSTACK_SECRET_KEY', '')));
+    }
+
+    /**
+     * @param array<string,mixed>|null $body
+     * @return array{0:int,1:object} The HTTP status and the decoded answer.
+     * @throws PaymentException When the outcome is unknown: nothing came back that can be read.
+     */
+    public function send(string $method, string $path, ?array $body = null): array
+    {
+        $key = $this->secretKey();
+        if ($key === '') {
+            throw new PaymentException('Paystack is not configured');
+        }
+
+        $request = $this->requests->createRequest($method, $this->baseUrl . $path)
+            ->withHeader('Authorization', 'Bearer ' . $key)
+            ->withHeader('Content-Type', 'application/json');
+
+        try {
+            if ($body !== null) {
+                $request = $request->withBody($this->streams->createStream(json_encode($body, JSON_THROW_ON_ERROR)));
+            }
+
+            $response = $this->http->sendRequest($request);
+            $decoded = json_decode((string) $response->getBody(), false, 32, JSON_THROW_ON_ERROR);
+        } catch (ClientExceptionInterface | JsonException $error) {
+            throw new PaymentException('Paystack could not be reached', previous: $error);
+        }
+
+        if (!is_object($decoded)) {
+            throw new PaymentException('Invalid answer from Paystack');
+        }
+
+        return [$response->getStatusCode(), $decoded];
+    }
+}

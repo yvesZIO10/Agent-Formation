@@ -17,13 +17,24 @@ final class CanonicalPublicUrl
 
     public function __construct(
         #[Inject('option.site.domain')]
-        string $domain = 'localhost',
+        ?string $domain = null,
         #[Inject('option.site.is_secure')]
-        bool $isSecure = true,
+        ?bool $isSecure = null,
     ) {
+        // The back office first, then the environment: a fresh stack has to
+        // send links that open, before anyone has reached the settings.
+        $domain = $domain ?: (string) env('SITE_DOMAIN', 'localhost');
+        $isLocal = in_array(
+            strtolower((string) parse_url('http://' . $domain, PHP_URL_HOST)),
+            ['127.0.0.1', 'localhost'],
+            true,
+        );
+        $isSecure ??= !$isLocal;
+
         if (
             strtolower((string) env('ENVIRONMENT', 'prod')) === 'prod'
             && !$isSecure
+            && !$isLocal
         ) {
             throw new InvalidArgumentException(
                 'The canonical production origin must use HTTPS.'

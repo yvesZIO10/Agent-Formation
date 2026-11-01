@@ -55,6 +55,7 @@ class WebhookRequestHandler implements RequestHandlerInterface
             );
         }
 
-        return new EmptyResponse();
+        // Paystack retries anything but a 200, a 204 included.
+        return new EmptyResponse(StatusCode::OK);
     }
 }
