@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Presentation\Resources\Api;
 
+use Application;
 use Exception;
 use JsonSerializable;
 use Presentation\Resources\DateTimeResource;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 class WorkspaceResource implements JsonSerializable
@@ -33,7 +35,10 @@ class WorkspaceResource implements JsonSerializable
         ];
 
         if (in_array('private', $this->extend, true)) {
-            $sub = $ws->getSubscription();
+            // The subscription of a workspace reads only from inside it.
+            $sub = Application::make(WorkspaceScope::class)?->isCurrent($ws)
+                ? $ws->getSubscription()
+                : null;
 
             $data += [
                 'kind_review_required' => $ws->requiresKindReview(),
@@ -53,13 +58,14 @@ class WorkspaceResource implements JsonSerializable
         if (in_array('user', $this->extend, true)) {
             $data['owner'] = new UserResource($ws->getOwner());
             $data['users'] = $this->getUsers();
+            $data['invitations'] ??= [];
         }
 
         return $data;
     }
 
     /**
-     * @return array<UserResource>
+     * @return array<array<string,mixed>>
      * @throws Exception
      */
     private function getUsers(): array
@@ -67,8 +73,8 @@ class WorkspaceResource implements JsonSerializable
         $users = [];
 
         foreach ($this->ws->getUsers() as $wu) {
-            $user = new UserResource($wu);
-            $users[] = $user;
+            $users[] = (new UserResource($wu))->jsonSerialize()
+                + ['role' => $this->ws->roleOf($wu)?->value];
         }
 
         return $users;

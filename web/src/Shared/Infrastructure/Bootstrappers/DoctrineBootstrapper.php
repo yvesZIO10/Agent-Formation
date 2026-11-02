@@ -21,6 +21,8 @@ use RuntimeException;
 use Shared\Infrastructure\BootstrapperInterface;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
 use Shared\Infrastructure\Performance\SqlQueryCountingLogger;
+use Shared\Infrastructure\Tenancy\WorkspaceFilter;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 
 class DoctrineBootstrapper implements BootstrapperInterface
 {
@@ -68,7 +70,8 @@ class DoctrineBootstrapper implements BootstrapperInterface
 
             $this->app
                 ->set(EntityManagerInterface::class, $em)
-                ->set(Connection::class, $em->getConnection());
+                ->set(Connection::class, $em->getConnection())
+                ->set(WorkspaceScope::class, new WorkspaceScope($em));
         }
     }
 
@@ -101,10 +104,15 @@ class DoctrineBootstrapper implements BootstrapperInterface
 
         // Native lazy objects (PHP 8.4+): no proxy class on disk to generate.
         $config->enableNativeLazyObjects(true);
+        $config->addFilter(WorkspaceFilter::NAME, WorkspaceFilter::class);
 
         $connection = DriverManager::getConnection($params, $config);
+        $em = new EntityManager($connection, $config);
 
-        return new EntityManager($connection, $config);
+        // On for the whole process: leaving it is an explicit act (WorkspaceScope).
+        $em->getFilters()->enable(WorkspaceFilter::NAME);
+
+        return $em;
     }
 
     /**

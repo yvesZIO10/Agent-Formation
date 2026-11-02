@@ -37,5 +37,6 @@ foreach (glob($root . '/tests/Support/*.php') ?: [] as $file) {
 }
 
 require_once __DIR__ . '/Integration/MySql/MySqlTestCase.php';
+require_once __DIR__ . '/Integration/MySql/HttpTestCase.php';
 
 MySqlTestCase::useContainer($container);

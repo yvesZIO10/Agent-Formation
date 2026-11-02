@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Workspace\Domain\Repositories;
 
-use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 use Workspace\Domain\Entities\WorkspaceEntity;
-use Workspace\Domain\Entities\WorkspaceMembershipEntity;
 
 interface WorkspaceMembershipRepositoryInterface
 {
-    public function add(WorkspaceMembershipEntity $membership): void;
-    public function findForWorkspaceAndUser(Id $workspaceId, Id $userId): ?WorkspaceMembershipEntity;
+    /** Null when the user is not, or no longer, in the workspace. */
+    public function roleOf(WorkspaceEntity $workspace, UserEntity $user): ?WorkspaceMembershipRole;
 }

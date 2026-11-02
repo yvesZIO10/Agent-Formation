@@ -11,17 +11,20 @@ use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use User\Domain\Entities\UserEntity;
 use Workspace\Application\Commands\ReadWorkspaceCommand;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 class WorkspaceAccessControl
 {
     public function __construct(
         private Dispatcher $dispatcher,
-        private ?WorkspaceMembershipRepositoryInterface $memberships = null,
+        private WorkspaceMembershipRepositoryInterface $memberships,
+        private WorkspaceScope $scope,
     ) {
     }
 
@@ -35,69 +38,62 @@ class WorkspaceAccessControl
     public function denyUnlessGranted(
         Permission $permission,
         UserEntity $user,
-        string|WorkspaceEntity $workspace
+        string|WorkspaceEntity|null $workspace
     ): void {
         $this->getGrantedWorkspace($permission, $user, $workspace);
     }
 
+    /**
+     * A stranger to the workspace gets 404, a member without the right 403.
+     * Once granted, the workspace is the current one: the handler reads and
+     * writes its data, and no other's.
+     *
+     * @param string|WorkspaceEntity|null $workspace Null when the request has
+     *     no workspace of the user, for one naming a workspace of someone else.
+     */
     public function getGrantedWorkspace(
         Permission $permission,
         UserEntity $user,
-        string|WorkspaceEntity $workspace
+        string|WorkspaceEntity|null $workspace
     ): WorkspaceEntity {
+        if ($workspace === null) {
+            throw new NotFoundException();
+        }
+
         if (is_string($workspace)) {
             $workspace = $this->getWorkspace($workspace);
         }
 
-        $membership = $this->memberships?->findForWorkspaceAndUser(
-            $workspace->getId(),
-            $user->getId(),
-        );
-        $isOwner = $workspace->getOwner()->getId()->equals($user->getId());
-        $isMember = $isOwner || ($membership === null
-            ? $workspace->hasUser($user)
-            : $membership->isActive());
+        $role = $this->memberships->roleOf($workspace, $user);
 
-        if (!$isMember) {
+        if ($role === null) {
             throw new NotFoundException();
         }
 
         $isGranted = match ($permission) {
             Permission::WORKSPACE_READ => true,
-            Permission::WORKSPACE_MANAGE => $this->canManage($user, $workspace),
-            Permission::WORKSPACE_OWNER => $isOwner,
-            default => false
+            Permission::TEAM_READ => $role !== WorkspaceMembershipRole::LEARNER,
+            Permission::WORKSPACE_MANAGE => $role->canManage(),
+            Permission::WORKSPACE_OWNER => $role === WorkspaceMembershipRole::OWNER,
         };
 
         if (!$isGranted) {
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
 
+        $this->scope->enter($workspace, $user);
+
         return $workspace;
     }
 
-    private function canManage(UserEntity $user, WorkspaceEntity $workspace): bool
+    public function roleOf(UserEntity $user, WorkspaceEntity $workspace): ?WorkspaceMembershipRole
     {
-        if (
-            $workspace->getOwner()->getId()->getValue()->toString()
-            === $user->getId()->getValue()->toString()
-        ) {
-            return true;
-        }
-
-        $membership = $this->memberships?->findForWorkspaceAndUser(
-            $workspace->getId(),
-            $user->getId(),
-        );
-
-        return $membership !== null
-            && $membership->isActive()
-            && $membership->getRole()->canManage();
+        return $this->memberships->roleOf($workspace, $user);
     }
 
     public function canManageWorkspace(UserEntity $user, WorkspaceEntity $workspace): bool
     {
-        return $this->canManage($user, $workspace);
+        return $this->roleOf($user, $workspace)?->canManage() === true;
     }
 
     /**

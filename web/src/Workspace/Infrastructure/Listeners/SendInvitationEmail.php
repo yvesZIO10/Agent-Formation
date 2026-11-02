@@ -29,10 +29,7 @@ class SendInvitationEmail
         $ws = $inv->getWorkspace();
 
         // Create accept invitation URL from the configured canonical origin.
-        $path = '/app/workspace'
-            . '/' . (string) $ws->getId()->getValue()
-            . '/invitations'
-            . '/' . $inv->getId()->getValue();
+        $path = '/app/workspace/invitations/' . $inv->getToken();
 
         $data = [
             'email' => $inv->getEmail()->value,

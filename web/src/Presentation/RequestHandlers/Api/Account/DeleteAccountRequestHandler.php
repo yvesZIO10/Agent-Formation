@@ -17,6 +17,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Presentation\Response\JsonResponse;
 use User\Application\Commands\DeleteAccountCommand;
 use User\Domain\Entities\UserEntity;
@@ -31,6 +32,7 @@ class DeleteAccountRequestHandler extends AccountApi implements
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher,
+        private WorkspaceScope $scope,
         #[Inject('option.site.allow_account_deletion')]
         private bool $allowAccountDeletion = false,
     ) {
@@ -71,7 +73,8 @@ class DeleteAccountRequestHandler extends AccountApi implements
         );
 
         try {
-            $receipt = $this->dispatcher->dispatch($cmd);
+            // Spans every workspace the person owns.
+            $receipt = $this->scope->global(fn() => $this->dispatcher->dispatch($cmd));
         } catch (InvalidPasswordException $th) {
             throw new HttpException(
                 'The password you entered is incorrect.',

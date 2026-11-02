@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Account;
 
 use Easy\Http\Message\RequestMethod;
-use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
-use Presentation\Exceptions\HttpException;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Resources\Api\UserResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
@@ -17,7 +17,6 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 use Workspace\Application\Commands\SetCurrentWorkspaceCommand;
-use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 
 #[Route(path: '/workspace', method: RequestMethod::PUT)]
 #[Route(path: '/workspace', method: RequestMethod::POST)]
@@ -26,7 +25,8 @@ class SetWorkspaceRequestHandler extends AccountApi implements
 {
     public function __construct(
         private Validator $validator,
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private WorkspaceAccessControl $ac,
     ) {
     }
 
@@ -40,22 +40,12 @@ class SetWorkspaceRequestHandler extends AccountApi implements
         /** @var object{id:string} */
         $payload = $request->getParsedBody();
 
-        $cmd = new SetCurrentWorkspaceCommand(
+        $this->ac->denyUnlessGranted(Permission::WORKSPACE_READ, $user, $payload->id);
+
+        $this->dispatcher->dispatch(new SetCurrentWorkspaceCommand(
             $user,
             $payload->id
-        );
-
-        try {
-            $this->dispatcher->dispatch($cmd);
-        } catch (WorkspaceNotFoundException $th) {
-            throw new HttpException(
-                message: 'The requested workspace is not available.',
-                param: 'id',
-                previous: $th,
-                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
-                errorCode: 'workspace_unavailable',
-            );
-        }
+        ));
 
         return new JsonResponse(new UserResource(
             $user,

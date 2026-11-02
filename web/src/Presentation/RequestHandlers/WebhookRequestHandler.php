@@ -18,6 +18,7 @@ use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 
 #[Middleware(ExceptionMiddleware::class)]
 #[Route(path: '/webhooks/[:gateway]', method: RequestMethod::POST, priority: Priority::LOW)]
@@ -25,7 +26,8 @@ class WebhookRequestHandler implements RequestHandlerInterface
 {
     public function __construct(
         private PaymentGatewayFactoryInterface $factory,
-        private ContainerInterface $container
+        private ContainerInterface $container,
+        private WorkspaceScope $scope,
     ) {
     }
 
@@ -41,7 +43,8 @@ class WebhookRequestHandler implements RequestHandlerInterface
         }
 
         try {
-            $handler->handle($request);
+            // The provider names its subscription: no user, no current workspace.
+            $this->scope->global(fn() => $handler->handle($request));
         } catch (WebhookException) {
             return new JsonResponse(
                 [

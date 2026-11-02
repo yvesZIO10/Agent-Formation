@@ -10,12 +10,17 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\Status;
 
 class AuthorizationMiddleware implements MiddlewareInterface
 {
+    public function __construct(private ?WorkspaceScope $scope = null)
+    {
+    }
+
     /**
      * @param ServerRequestInterface $request 
      * @param RequestHandlerInterface $handler 
@@ -50,6 +55,11 @@ class AuthorizationMiddleware implements MiddlewareInterface
                 return new \Laminas\Diactoros\Response\RedirectResponse('/app');
             }
             throw new UnauthorizedException();
+        }
+
+        // The super-admin works across the workspaces, in /admin and nowhere else.
+        if (self::under($path, '/admin')) {
+            $this->scope?->disable();
         }
 
         return $handler->handle($request);

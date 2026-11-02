@@ -7,6 +7,7 @@ namespace Presentation\Middlewares;
 use Easy\Container\Attributes\Inject;
 use Option\Application\OptionViewDataSanitizer;
 use Option\Infrastructure\OptionResolver;
+use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\RequestHandlers\Admin\AbstractAdminRequestHandler;
 use Presentation\RequestHandlers\App\AppView;
 use Presentation\Resources\Api\UserResource;
@@ -44,6 +45,7 @@ class ViewMiddleware implements MiddlewareInterface
         private Config $config,
         private PerformanceRecorder $performance,
         private LocaleSettings $localeSettings,
+        private WorkspaceAccessControl $ac,
 
         #[Inject('version')]
         private string $version,
@@ -114,7 +116,9 @@ class ViewMiddleware implements MiddlewareInterface
                 || str_starts_with($path, '/app/billing')
             ) {
                 $workspaceExtend[] = 'user';
-                $workspaceExtend[] = 'invitations';
+                if ($this->ac->canManageWorkspace($user, $user->getCurrentWorkspace())) {
+                    $workspaceExtend[] = 'invitations';
+                }
             }
 
             $data['user'] = new UserResource($user, $userExtend);

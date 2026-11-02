@@ -8,6 +8,7 @@ use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Attributes\Handler;
 use Workspace\Application\CommandHandlers\InviteMemberCommandHandler;
 use Workspace\Domain\ValueObjects\Email;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 #[Handler(InviteMemberCommandHandler::class)]
 class InviteMemberCommand
@@ -17,7 +18,8 @@ class InviteMemberCommand
 
     public function __construct(
         string $workspaceId,
-        string $email
+        string $email,
+        public WorkspaceMembershipRole $role = WorkspaceMembershipRole::LEARNER,
     ) {
         $this->workspaceId = new Id($workspaceId);
         $this->email = new Email($email);

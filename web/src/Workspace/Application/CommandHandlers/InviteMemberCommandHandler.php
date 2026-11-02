@@ -27,7 +27,7 @@ class InviteMemberCommandHandler
     public function handle(InviteMemberCommand $cmd): WorkspaceInvitationEntity
     {
         $ws = $this->repo->ofId($cmd->workspaceId);
-        $inv = $ws->invite($cmd->email);
+        $inv = $ws->invite($cmd->email, $cmd->role);
 
         // Dispatch event
         $event = new InvitationCreatedEvent($inv);

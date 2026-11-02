@@ -15,7 +15,7 @@
     <env name="DEBUG" value="true" force="true" verbatim="true"/>
     <env name="CACHE" value="false" force="true" verbatim="true"/>
     <env name="DB_DRIVER" value="mysql" force="true"/>
-    <env name="JWT_TOKEN" value="test-only-jwt-token" force="true"/>
+    <env name="JWT_TOKEN" value="test-only-jwt-token-with-enough-bytes-for-hs256" force="true"/>
     <env name="BYOK_KEK_KEYRING" value="{&quot;1&quot;:&quot;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=&quot;}" force="true"/>
     <env name="BYOK_KEK_CURRENT_VERSION" value="1" force="true"/>
   </php>

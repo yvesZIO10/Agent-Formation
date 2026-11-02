@@ -9,6 +9,8 @@ use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\Exceptions\OrderNotFoundException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
 use Iterator;
 use Presentation\Resources\Api\OrderResource;
 use Presentation\Resources\ListResource;
@@ -18,6 +20,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route(path: '/orders', method: RequestMethod::GET)]
@@ -25,14 +28,21 @@ class ListOrdersRequestHandler extends BillingApi implements
     RequestHandlerInterface
 {
     public function __construct(
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private WorkspaceAccessControl $ac,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        /** @var WorkspaceEntity */
-        $ws = $request->getAttribute(WorkspaceEntity::class);
+        /** @var UserEntity */
+        $user = $request->getAttribute(UserEntity::class);
+
+        $ws = $this->ac->getGrantedWorkspace(
+            Permission::WORKSPACE_OWNER,
+            $user,
+            $request->getAttribute(WorkspaceEntity::class)
+        );
 
         $params = (object) $request->getQueryParams();
 

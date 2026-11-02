@@ -22,6 +22,9 @@ class WorkspaceInvitationResource implements JsonSerializable
         return [
             'id' => $this->invitation->getId(),
             'email' => $this->invitation->getEmail(),
+            'role' => $this->invitation->getRole()->value,
+            'is_expired' => $this->invitation->isExpired(),
+            'expires_at' => new DateTimeResource($this->invitation->getExpiresAt()),
             'created_at' => new DateTimeResource($this->invitation->getCreatedAt()),
             'updated_at' => new DateTimeResource($this->invitation->getUpdatedAt()),
         ];

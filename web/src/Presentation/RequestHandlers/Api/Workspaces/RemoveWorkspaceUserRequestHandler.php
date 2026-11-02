@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Resources\Api\WorkspaceResource;
 use Presentation\Response\EmptyResponse;
@@ -15,6 +17,7 @@ use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 use Workspace\Application\Commands\DeleteWorkspaceUserCommand;
@@ -85,13 +88,23 @@ class RemoveWorkspaceUserRequestHandler extends WorkspaceApi implements
 
         if ($user->getId()->getValue()->toString() === $req->getAttribute("uid")) {
             // User leaving workspace
+            $this->ac->denyUnlessGranted(
+                Permission::WORKSPACE_READ,
+                $user,
+                $req->getAttribute("id")
+            );
             return;
         }
 
-        $this->ac->denyUnlessGranted(
+        $ws = $this->ac->getGrantedWorkspace(
             Permission::WORKSPACE_MANAGE,
             $user,
             $req->getAttribute("id")
         );
+
+        $target = $ws->roleOf(new Id($req->getAttribute("uid")));
+        if ($target !== null && !$ws->roleOf($user)->outranks($target)) {
+            throw new HttpException(statusCode: StatusCode::FORBIDDEN);
+        }
     }
 }

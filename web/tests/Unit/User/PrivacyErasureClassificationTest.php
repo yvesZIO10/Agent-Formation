@@ -29,7 +29,6 @@ final class PrivacyErasureClassificationTest extends TestCase
             [
                 'CREATE TABLE user (id BINARY(16) PRIMARY KEY, email VARCHAR(255) NOT NULL)',
                 'CREATE TABLE workspace (id BINARY(16) PRIMARY KEY, owner_id BLOB NOT NULL)',
-                'CREATE TABLE workspace_user (workspace_id BLOB NOT NULL, user_id BLOB NOT NULL)',
                 'CREATE TABLE subscription (id BINARY(16) PRIMARY KEY, workspace_id BLOB NOT NULL)',
                 'CREATE TABLE privacy_erasure_request (id BINARY(16) PRIMARY KEY, workspace_id BLOB)',
                 'CREATE TABLE privacy_erasure_asset (id BINARY(16) PRIMARY KEY'

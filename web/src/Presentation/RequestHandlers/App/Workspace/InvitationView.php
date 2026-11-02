@@ -6,60 +6,25 @@ namespace Presentation\RequestHandlers\App\Workspace;
 
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
-use Presentation\Response\RedirectResponse;
 use Presentation\Response\ViewResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Shared\Infrastructure\CommandBus\Dispatcher;
-use User\Domain\Entities\UserEntity;
-use Workspace\Application\Commands\AcceptInvitationCommand;
-use Workspace\Domain\Exceptions\InvitationEmailMismatchException;
-use Workspace\Domain\Exceptions\InvitationNotFoundException;
-use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 
-#[Route(path: '/[uuid:id]/invitations/[uuid:iid]', method: RequestMethod::GET)]
+/**
+ * The page behind the link of an invitation email. It only asks: mail
+ * scanners open links, so joining takes a POST from the person
+ * ({@see \Presentation\RequestHandlers\Api\Workspaces\AcceptInvitationRequestHandler}).
+ */
+#[Route(path: '/invitations/[a:token]', method: RequestMethod::GET)]
 class InvitationView extends WorkspaceView implements
     RequestHandlerInterface
 {
-    public function __construct(
-        private Dispatcher $dispatcher,
-    ) {
-    }
-
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        // Mail link scanners probe with HEAD before the person clicks.
-        if ($request->getMethod() === 'HEAD') {
-            return new RedirectResponse("/app/workspace");
-        }
-
-        /** @var UserEntity */
-        $user = $request->getAttribute(UserEntity::class);
-
-        $cmd = new AcceptInvitationCommand(
-            $user,
-            $request->getAttribute("id"),
-            $request->getAttribute("iid")
-        );
-
-        try {
-            $this->dispatcher->dispatch($cmd);
-        } catch (WorkspaceNotFoundException | InvitationNotFoundException $th) {
-            return new RedirectResponse("/app/workspace");
-        } catch (InvitationEmailMismatchException $th) {
-            return new ViewResponse(
-                '/templates/app/workspace/overview.twig',
-                ['invitation_refused' => [
-                    'email' => $th->invitedEmail,
-                    'unverified' => $th->unverified,
-                ]]
-            );
-        }
-
         return new ViewResponse(
             '/templates/app/workspace/overview.twig',
-            ['show_invitation_accepted_toast' => true]
+            ['invitation_token' => $request->getAttribute('token')]
         );
     }
 }

@@ -30,7 +30,8 @@ final class PrivacyDatabaseEraser
     private const PURGED_WORKSPACE_TABLES = [
         'workspace_invitation',
         'workspace_membership',
-        'workspace_user',
+        'team',
+        'team_membership',
     ];
 
     private Connection $connection;
@@ -121,10 +122,10 @@ final class PrivacyDatabaseEraser
                         );
                 }
 
-                if ($this->tableHasColumns('workspace_user', ['user_id'])) {
-                    $counts['memberships_deleted'] =
+                if ($this->tableHasColumns('team_membership', ['user_id'])) {
+                    $counts['team_memberships_deleted'] =
                         $connection->executeStatement(
-                            'DELETE FROM workspace_user WHERE user_id = ?',
+                            'DELETE FROM team_membership WHERE user_id = ?',
                             [$userId],
                             [ParameterType::BINARY]
                         );

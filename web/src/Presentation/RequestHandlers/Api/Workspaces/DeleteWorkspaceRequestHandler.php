@@ -46,7 +46,7 @@ class DeleteWorkspaceRequestHandler extends WorkspaceApi implements
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
         $this->ac->denyUnlessGranted(
-            Permission::WORKSPACE_MANAGE,
+            Permission::WORKSPACE_OWNER,
             $user,
             $request->getAttribute("id")
         );

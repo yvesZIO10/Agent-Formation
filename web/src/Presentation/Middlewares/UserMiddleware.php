@@ -19,17 +19,18 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use UnexpectedValueException;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Throwable;
 use User\Application\Commands\ReadUserCommand;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
 use User\Domain\Exceptions\UserNotFoundException;
 use User\Domain\ValueObjects\ApiKey;
 use User\Infrastructure\Presence\UserPresenceRecorder;
 use Workspace\Application\Commands\ReadWorkspaceCommand;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 class UserMiddleware implements MiddlewareInterface
 {
@@ -39,6 +40,8 @@ class UserMiddleware implements MiddlewareInterface
      */
     public function __construct(
         private Dispatcher $dispatcher,
+        private WorkspaceMembershipRepositoryInterface $memberships,
+        private WorkspaceScope $scope,
         #[Inject('option.features.api.is_enabled')]
         private ?bool $isApiEnabled = null,
         #[Inject('option.features.admin_api.is_enabled')]
@@ -81,20 +84,24 @@ class UserMiddleware implements MiddlewareInterface
         }
 
         if ($user) {
+            $this->scope->identify($user);
             $request = $request->withAttribute(UserEntity::class, $user);
             $request = $request->withAttribute(
                 AuthenticationContext::class,
                 new AuthenticationContext($sessionMethod, $session)
             );
 
-            if (!$workspace) {
+            // A header that names no usable workspace leaves the request
+            // without one, it never falls back on the current workspace.
+            if (!$request->hasHeader('X-Workspace-Id')) {
                 $workspace = $user->getCurrentWorkspace();
             }
 
             if (
                 $workspace instanceof WorkspaceEntity
-                && ($workspace->hasUser($user) || $user->getRole() === Role::ADMIN)
+                && $this->memberships->roleOf($workspace, $user) !== null
             ) {
+                $this->scope->enter($workspace, $user);
                 $request = $request->withAttribute(
                     WorkspaceEntity::class,
                     $workspace
