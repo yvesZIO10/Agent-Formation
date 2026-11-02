@@ -29,14 +29,35 @@ pub struct Reel {
     arret: Arret,
     w: i32,
     h: i32,
+    /// Le logiciel piloté. Une fois connu, aucune entrée ne part s'il n'est plus devant.
+    cible: Option<u32>,
 }
 
 impl Reel {
     pub fn nouveau(arret: Arret) -> Self {
         dpi_reel();
         let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-        Self { arret, w, h }
+        Self { arret, w, h, cible: None }
     }
+
+    /// Quelqu'un a repris la main ou une autre fenêtre s'est mise devant : on arrête tout plutôt que d'agir ailleurs.
+    fn peut_agir(&self) -> bool {
+        let ok = autorise(self.cible, pid_devant());
+        if !ok {
+            self.arret.declencher();
+        }
+        ok
+    }
+}
+
+fn autorise(cible: Option<u32>, devant: u32) -> bool {
+    cible.is_none_or(|pid| pid == devant)
+}
+
+fn pid_devant() -> u32 {
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
+    pid
 }
 
 fn dpi_reel() {
@@ -105,6 +126,9 @@ impl Poste for Reel {
     }
 
     fn bouton(&mut self, bouton: Bouton, bas: bool) {
+        if bas && !self.peut_agir() {
+            return;
+        }
         let drapeau = match (bouton, bas) {
             (Bouton::Gauche, true) => MOUSEEVENTF_LEFTDOWN,
             (Bouton::Gauche, false) => MOUSEEVENTF_LEFTUP,
@@ -115,10 +139,16 @@ impl Poste for Reel {
     }
 
     fn touche(&mut self, vk: u16, bas: bool) {
+        if bas && !self.peut_agir() {
+            return;
+        }
         unsafe { keybd_event(vk as u8, 0, if bas { 0 } else { KEYEVENTF_KEYUP }, 0) };
     }
 
     fn unicode(&mut self, unite: u16, haut: bool) {
+        if !haut && !self.peut_agir() {
+            return;
+        }
         let drapeaux = KEYEVENTF_UNICODE | if haut { KEYEVENTF_KEYUP } else { 0 };
         let saisie = INPUT {
             r#type: INPUT_KEYBOARD,
@@ -138,6 +168,7 @@ impl Poste for Reel {
 
     /// Ouvre le logiciel, fenêtre maximisée et au premier plan.
     fn ouvrir(&mut self, tache: &Tache, document: Option<&Path>) -> R<Fenetre> {
+        self.cible = None;
         let avant: HashSet<isize> = fenetres().into_iter().map(|f| f.0).collect();
         let mut commande = Command::new(&tache.ouvrir[0]);
         commande.args(&tache.ouvrir[1..]).env_remove("ANTHROPIC_API_KEY");
@@ -157,6 +188,7 @@ impl Poste for Reel {
                 self.touche(VK_F24_CODE, true);
                 self.touche(VK_F24_CODE, false);
                 unsafe { SetForegroundWindow(hwnd as HWND) };
+                self.cible = Some(pid);
                 self.arret.pause(0.3)?;
                 self.arret.pause(tache.attente)?; // Un écran d'accueil ne doit pas servir de référence.
                 return Ok(Fenetre { hwnd, pid });
@@ -171,12 +203,14 @@ impl Poste for Reel {
     }
 
     fn fermer(&mut self, fenetre: &Fenetre, tache: &Tache) -> R<()> {
+        self.cible = None;
         let hwnd = fenetre.hwnd as HWND;
         let document = tache.document.is_some();
         let ouverte = || unsafe { IsWindow(hwnd) } != 0;
         unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) };
         self.arret.pause(2.5)?;
-        if document && ouverte() {
+        // La touche ne part que vers ce logiciel, jamais vers la fenêtre de quelqu'un d'autre.
+        if document && ouverte() && pid_devant() == fenetre.pid {
             // Rejeu arrêté : « Ne pas enregistrer ».
             self.touche(VK_N, true);
             self.touche(VK_N, false);
@@ -315,5 +349,18 @@ mod tests {
     #[test]
     fn enumeration_des_fenetres() {
         assert!(!fenetres().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod garde_premier_plan {
+    use super::autorise;
+
+    #[test]
+    fn aucune_entree_si_le_logiciel_n_est_plus_devant() {
+        assert!(autorise(None, 7), "avant l'ouverture, rien à garder");
+        assert!(autorise(Some(7), 7));
+        assert!(!autorise(Some(7), 8), "quelqu'un d'autre est devant");
+        assert!(!autorise(Some(7), 0), "aucune fenêtre devant");
     }
 }
