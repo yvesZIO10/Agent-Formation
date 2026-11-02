@@ -166,7 +166,8 @@ mod tests {
 
     #[test]
     fn options_incompletes_refusees() {
-        assert!(lire_options(&args("rejouer g.json --ouvrir w.exe --titre t")).is_err());
+        assert!(lire_options(&args("rejouer g.json --ouvrir w.exe --titre t")).unwrap().openscreen.is_empty(), "sans film");
+        assert!(lire_options(&args("rejouer g.json --ouvrir w.exe")).is_err());
         assert!(lire_options(&args("rejouer g.json --ouvrir")).is_err());
         assert!(lire_options(&args("rejouer g.json --bizarre x")).is_err());
         assert!(lire_options(&args("jouer g.json")).is_err());
