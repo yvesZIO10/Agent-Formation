@@ -43,3 +43,13 @@ Réponses du 30/10/2026 aux questions de l'étape 3. Elles priment sur les recom
 
 - Le rejeu à l'aveugle est abandonné (17 sur 90). Le rejeu guidé atteint 58 sur 60, validé par le fondateur.
 - Validé : le brief passe au rejeu guidé, car Haiku 5.5 regarde chaque étape du rejeu (environ 0,003 $ par rejeu) et des captures partent chez Anthropic à chaque rejeu.
+
+## Lot 2, 02/11/2026
+
+| Sujet | Décision |
+| --- | --- |
+| Lot 1 | Fusionné sans paiement réel réussi. Le paiement Paystack reste un point ouvert du lot 1 |
+| Clé Claude | Gardée par la plateforme. L'agent passe par elle, les captures y transitent sans y être stockées. Touche le critère 11 et le différenciateur n° 3 |
+| Demande avant le lot 3 | Page simple de la plateforme, remplacée par la conversation au lot 3 |
+| Machine dédiée | Machine virtuelle Hyper-V sur le PC du fondateur |
+| Signature | Essai du Microsoft Store d'abord, certificat local pour les tests |
