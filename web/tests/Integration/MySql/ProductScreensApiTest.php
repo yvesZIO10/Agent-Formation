@@ -87,6 +87,17 @@ final class ProductScreensApiTest extends HttpTestCase
         self::assertSame(404, $this->signUp($this->c->invitationToken)->getStatusCode(), 'A link works once.');
     }
 
+    public function testTheLinkWorksForAnAddressTheDisposableFilterRefuses(): void
+    {
+        $this->connection()->executeStatement("UPDATE workspace_invitation SET email = 'binta@example.com'");
+        $this->em()->clear();
+
+        $response = $this->signUp($this->c->invitationToken);
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertNotNull($this->em()->getRepository(UserEntity::class)->findOneBy(['email.value' => 'binta@example.com']));
+    }
+
     public function testAnExistingAccountCannotBeCreatedAgain(): void
     {
         $this->user('guest@screens.test');

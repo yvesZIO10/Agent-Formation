@@ -31,7 +31,9 @@ class CreateUserCommandHandler
      */
     public function handle(CreateUserCommand $cmd): UserEntity
     {
-        if (!$this->service->isValid($cmd->email)) {
+        // A verified address is known to be read: the disposable filter has
+        // nothing to add, and would refuse an invited one (example.com) outright.
+        if (!$cmd->isEmailVerified?->value && !$this->service->isValid($cmd->email)) {
             throw new EmailTakenException($cmd->email);
         }
 

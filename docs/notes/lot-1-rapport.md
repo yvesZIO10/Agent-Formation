@@ -37,6 +37,14 @@ Le nombre d'assertions a baissé de 4 050 à 3 924 à la dernière étape : les 
 - Deux acceptations simultanées d'une même invitation : verrou écrit, pas éprouvé.
 - Temps de téléchargement des images sur une machine vraiment neuve.
 
+## Constats du test client du 02/11/2026
+
+- Paiement réel non abouti, à reprendre : Wave répond « URL scheme not permitted », cause probable l'adresse de retour en `http://127.0.0.1`, non prouvée. Orange répond « Payment refused, period over », cause inconnue. La page ne propose ni carte ni mention de test. La suite du test s'est faite en local avec le plan Equipe à 0 F : le parcours payant reste à éprouver.
+- Corrigé : un invité dont l'adresse est refusée par le filtre d'adresses jetables, comme `example.com`, ne pouvait pas créer son compte.
+- Reste faux : à l'inscription classique, une adresse jetable reçoit le message « un compte existe déjà ».
+- Anglais vu dans le Chrome du fondateur sur la page d'invitation, français dans le navigateur de l'application. Cause inconnue.
+- À la création du super-admin, l'e-mail de bienvenue échoue sur une erreur Twig, sans effet sur le démarrage.
+
 ## Décisions à valider
 
 1. Prix et quotas des trois plans : valeurs inventées, marquées `PROVISOIRE`.
