@@ -1,8 +1,9 @@
 //! Tout l'accès à Windows : entrées réelles, capture, fenêtres, raccourci global, groupe de processus.
 //! `Reel` injecte de vraies entrées : seul `main` en construit un, jamais les tests.
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::mem::{size_of, zeroed};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 use std::sync::mpsc;
@@ -11,6 +12,8 @@ use std::thread::{self, JoinHandle};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::JobObjects::*;
+use windows_sys::Win32::System::Power::*;
+use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::UI::HiDpi::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
@@ -18,11 +21,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::core::BOOL;
 
 use crate::ecran::Image;
-use crate::gestes::{Arret, Bouton, Echec, Fenetre, Poste, R, banc};
+use crate::gestes::{Arret, Bouton, Echec, Fenetre, Poste, R, banc, horloge, ramener};
 use crate::rejeu::Tache;
 
 const HAUT_BARRE_TACHES: i32 = 50;
 const VK_F24_CODE: u16 = 0x87;
+const VK_ECHAP: u16 = 0x1B;
 const VK_N: u16 = 0x4E;
 
 pub struct Reel {
@@ -31,24 +35,33 @@ pub struct Reel {
     h: i32,
     /// Le logiciel piloté. Une fois connu, aucune entrée ne part s'il n'est plus devant.
     cible: Option<u32>,
+    /// Une entrée a été retenue depuis le dernier `devant` : le geste en cours n'a pas abouti.
+    perdu: Cell<bool>,
+    document: Option<PathBuf>,
 }
 
 impl Reel {
     pub fn nouveau(arret: Arret) -> Self {
         dpi_reel();
         let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-        Self { arret, w, h, cible: None }
+        Self { arret, w, h, cible: None, perdu: Cell::new(false), document: None }
     }
 
-    /// Quelqu'un a repris la main ou une autre fenêtre s'est mise devant : on arrête tout plutôt que d'agir ailleurs.
+    /// Dernière barrière : aucune entrée ne part si une autre fenêtre est devant. Seul Ctrl+Alt+Q arrête tout.
     fn peut_agir(&self) -> bool {
         let ok = autorise(self.cible, pid_devant());
         if !ok {
-            let titre = fenetres().into_iter().find(|f| f.2 == pid_devant()).map(|f| f.1).unwrap_or_default();
-            eprintln!("arrêt : fenêtre devant, pid {} « {titre} »", pid_devant());
-            self.arret.declencher();
+            self.perdu.set(true);
         }
         ok
+    }
+
+    fn attendre_fermeture(&self, hwnd: HWND, secondes: f64) -> R<()> {
+        let fin = horloge() + secondes;
+        while unsafe { IsWindow(hwnd) } != 0 && horloge() < fin {
+            self.arret.pause(0.1)?;
+        }
+        Ok(())
     }
 }
 
@@ -166,8 +179,48 @@ impl Poste for Reel {
         unsafe { SendInput(1, &saisie, size_of::<INPUT>() as i32) };
     }
 
+    fn molette(&mut self, crans: i32, horizontale: bool) {
+        if !self.peut_agir() {
+            return;
+        }
+        let drapeau = if horizontale { MOUSEEVENTF_HWHEEL } else { MOUSEEVENTF_WHEEL };
+        unsafe { mouse_event(drapeau, 0, 0, crans * 120, 0) };
+    }
+
     fn vk_de(&self, car: char) -> u16 {
         (unsafe { VkKeyScanW(car as u16) } & 0xFF) as u16
+    }
+
+    fn devant(&mut self) -> R<()> {
+        let retenue = self.perdu.replace(false);
+        let pid = pid_devant();
+        if !retenue && autorise(self.cible, pid) {
+            return Ok(());
+        }
+        let titre = fenetres().into_iter().find(|f| f.2 == pid).map(|f| f.1).unwrap_or_default();
+        Err(Echec::Relance(format!("fenêtre devant : pid {pid} « {titre} »")))
+    }
+
+    /// Sans touche : F24 partirait vers la fenêtre de devant. S'attacher à elle autorise le changement.
+    fn activer(&mut self, fenetre: &Fenetre) {
+        unsafe {
+            let fil = GetWindowThreadProcessId(GetForegroundWindow(), null_mut());
+            let moi = GetCurrentThreadId();
+            AttachThreadInput(moi, fil, 1);
+            BringWindowToTop(fenetre.hwnd as HWND);
+            SetForegroundWindow(fenetre.hwnd as HWND);
+            AttachThreadInput(moi, fil, 0);
+        }
+    }
+
+    fn ouverte(&self, fenetre: &Fenetre) -> bool {
+        unsafe { IsWindow(fenetre.hwnd as HWND) != 0 }
+    }
+
+    /// Sans crochet global : rien du clavier n'est lu, donc aucun mot de passe.
+    fn dernier_clic(&mut self) -> Option<(i32, i32)> {
+        let clique = unsafe { GetAsyncKeyState(VK_LBUTTON as i32) } as u16 & 1 != 0;
+        clique.then(|| self.position())
     }
 
     fn capture(&mut self) -> R<Image> {
@@ -178,6 +231,8 @@ impl Poste for Reel {
     /// Ouvre le logiciel, fenêtre maximisée et au premier plan.
     fn ouvrir(&mut self, tache: &Tache, document: Option<&Path>) -> R<Fenetre> {
         self.cible = None;
+        oublier_recuperation(&tache.sortie); // Avant le lancement : Office ne rouvrira pas une prise coupée.
+        self.document = document.map(Path::to_path_buf);
         let avant: HashSet<isize> = fenetres().into_iter().map(|f| f.0).collect();
         let mut commande = Command::new(&tache.ouvrir[0]);
         commande.args(&tache.ouvrir[1..]).env_remove("ANTHROPIC_API_KEY");
@@ -186,10 +241,13 @@ impl Poste for Reel {
         }
         commande.spawn().map_err(banc)?;
         let motifs: Vec<String> = tache.titre.to_lowercase().split('|').map(str::to_string).collect();
-        for _ in 0..90 {
+        let souche = document.and_then(Path::file_stem).map(|s| s.to_string_lossy().to_lowercase());
+        for tour in 0..90 {
             let nouvelle = fenetres().into_iter().find(|(hwnd, titre, _)| {
                 let titre = titre.to_lowercase();
-                !avant.contains(hwnd) && motifs.iter().any(|m| titre.contains(m))
+                // Un document récupéré d'une autre prise peut s'ouvrir aussi : le nôtre passe d'abord.
+                let le_notre = tour >= 20 || souche.as_ref().is_none_or(|s| titre.contains(s));
+                !avant.contains(hwnd) && le_notre && motifs.iter().any(|m| titre.contains(m))
             });
             if let Some((hwnd, _, pid)) = nouvelle {
                 unsafe { ShowWindow(hwnd as HWND, SW_MAXIMIZE) };
@@ -211,40 +269,114 @@ impl Poste for Reel {
         fenetres().into_iter().find(|f| f.0 == fenetre.hwnd).map(|f| f.1).unwrap_or_default()
     }
 
+    /// Ferme proprement : une fermeture forcée laisse à Office de quoi rouvrir le document aux prises suivantes.
     fn fermer(&mut self, fenetre: &Fenetre, tache: &Tache) -> R<()> {
-        self.cible = None;
+        self.cible = Some(fenetre.pid);
         let hwnd = fenetre.hwnd as HWND;
         let document = tache.document.is_some();
-        let ouverte = || unsafe { IsWindow(hwnd) } != 0;
+        // Une prise arrêtée peut laisser un menu ou une boîte ouverts, et Word ignore alors la demande de fermeture.
+        if document && pid_devant() == fenetre.pid {
+            for _ in 0..2 {
+                self.touche(VK_ECHAP, true);
+                self.touche(VK_ECHAP, false);
+            }
+            self.arret.pause(0.2)?;
+        }
         unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) };
-        self.arret.pause(2.5)?;
-        // La touche ne part que vers ce logiciel, jamais vers la fenêtre de quelqu'un d'autre.
-        if document && ouverte() && pid_devant() == fenetre.pid {
+        self.attendre_fermeture(hwnd, 2.5)?;
+        for _ in 0..2 {
+            if !document || !self.ouverte(fenetre) {
+                break;
+            }
+            // La touche ne part que vers ce logiciel, jamais vers la fenêtre de quelqu'un d'autre.
+            match ramener(self, &self.arret.clone(), fenetre) {
+                Err(Echec::Arret) => return Err(Echec::Arret),
+                Err(_) => break,
+                Ok(_) => {}
+            }
             // Rejeu arrêté : « Ne pas enregistrer ».
             self.touche(VK_N, true);
             self.touche(VK_N, false);
-            self.arret.pause(1.5)?;
+            self.attendre_fermeture(hwnd, 1.5)?;
         }
-        if document && ouverte() {
-            // ponytail: le document résiste, on coupe son processus s'il n'a pas d'autre fenêtre. Sinon il reste ouvert.
+        if document && self.ouverte(fenetre) {
+            // ponytail: dernier recours, le document résiste. On coupe son processus s'il n'a pas d'autre fenêtre,
+            // sinon il reste ouvert.
             let meme_sorte = classe(hwnd);
             let documents = fenetres().iter().filter(|f| f.2 == fenetre.pid && classe(f.0 as HWND) == meme_sorte).count();
             if documents == 1 {
                 let _ = taskkill(&["/F", "/PID", &fenetre.pid.to_string()]);
+                if let Some(copie) = &self.document {
+                    oublier_recuperation(copie);
+                }
             }
         }
-        if let Some(processus) = &tache.processus {
+        if let Some(processus) = tache.processus.as_ref().filter(|_| !document || self.ouverte(fenetre)) {
             let _ = taskkill(&["/F", "/IM", processus]); // Une fenêtre modale empêche la fermeture normale.
         }
+        self.cible = None;
+        self.perdu.set(false);
         Ok(())
     }
 }
 
+fn large(texte: &str) -> Vec<u16> {
+    texte.encode_utf16().chain([0]).collect()
+}
+
+/// Office écrit ses chemins en UTF-16 dans une valeur binaire.
+fn cite(valeur: &[u8], racine: &str) -> bool {
+    let unites: Vec<u16> = valeur.as_chunks::<2>().0.iter().map(|p| u16::from_le_bytes(*p)).collect();
+    String::from_utf16_lossy(&unites).to_lowercase().contains(&racine.to_lowercase())
+}
+
+/// Chaque sous-clé de `cle` est un document à rouvrir, décrit par sa valeur de même nom. Retire ceux sous `racine`.
+fn oublier_sous(cle: &str, racine: &str) {
+    unsafe {
+        let mut h: HKEY = null_mut();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, large(cle).as_ptr(), 0, KEY_READ, &mut h) != ERROR_SUCCESS {
+            return;
+        }
+        let mut noms = Vec::new();
+        loop {
+            let (mut nom, mut n) = ([0u16; 64], 64u32);
+            let lu = RegEnumKeyExW(h, noms.len() as u32, nom.as_mut_ptr(), &mut n, null(), null_mut(), null_mut(), null_mut());
+            if lu != ERROR_SUCCESS {
+                break;
+            }
+            noms.push(String::from_utf16_lossy(&nom[..n as usize]));
+        }
+        for nom in noms {
+            let nom = large(&nom);
+            let mut taille = 0u32;
+            RegGetValueW(h, nom.as_ptr(), nom.as_ptr(), RRF_RT_REG_BINARY, null_mut(), null_mut(), &mut taille);
+            let mut valeur = vec![0u8; taille as usize];
+            let (tampon, pointe) = (valeur.as_mut_ptr().cast(), &mut taille);
+            let lu = RegGetValueW(h, nom.as_ptr(), nom.as_ptr(), RRF_RT_REG_BINARY, null_mut(), tampon, pointe);
+            if lu == ERROR_SUCCESS && cite(&valeur, racine) {
+                RegDeleteKeyW(h, nom.as_ptr());
+            }
+        }
+        RegCloseKey(h);
+    }
+}
+
+/// Un processus coupé laisse dans le registre la liste de ses documents, et Word les rouvre au lancement suivant.
+/// Seuls nos dossiers de résultats sont touchés : les vrais documents de l'utilisateur restent récupérables.
+// ponytail: Office 16.0 seulement, le seul installé. Lire la version si un poste en a une autre.
+fn oublier_recuperation(racine: &Path) {
+    let racine = std::path::absolute(racine).unwrap_or_else(|_| racine.to_path_buf());
+    for logiciel in ["Word", "Excel"] {
+        let cle = format!(r"Software\Microsoft\Office\16.0\{logiciel}\Resiliency\DocumentRecovery");
+        oublier_sous(&cle, &racine.to_string_lossy());
+    }
+}
 fn taskkill(args: &[&str]) -> std::io::Result<std::process::ExitStatus> {
     Command::new("taskkill").args(args).stdout(Stdio::null()).stderr(Stdio::null()).status()
 }
 
 /// Ctrl+Alt+Q arrête tout. Le fil dort dans la file de messages : la réaction ne dépend pas de la boucle de rejeu.
+/// Tant qu'il vit, Windows ne met ni le poste ni l'écran en veille d'inactivité. Fermer le capot l'y met quand même.
 pub struct Surveillance {
     fil: u32,
     attente: Option<JoinHandle<()>>,
@@ -256,6 +388,7 @@ impl Surveillance {
         let attente = thread::spawn(move || unsafe {
             let mut msg: MSG = zeroed();
             PeekMessageW(&mut msg, null_mut(), 0, 0, PM_NOREMOVE); // crée la file du fil
+            SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
             if RegisterHotKey(null_mut(), 1, MOD_ALT | MOD_CONTROL, 'Q' as u32) == 0 {
                 let _ = envoi.send(None);
                 return;
@@ -354,6 +487,39 @@ mod tests {
         let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
         let image = capture_ecran(w, h - HAUT_BARRE_TACHES).unwrap();
         assert_eq!(image.rgb.len(), image.w * image.h * 3);
+    }
+
+    #[test]
+    fn seules_nos_recuperations_sont_oubliees() {
+        let racine = r"Software\AgentFormationEssai\DocumentRecovery";
+        let ecrire = |nom: &str, chemin: &str| unsafe {
+            let (cle, valeur) = (large(&format!(r"{racine}\{nom}")), large(nom));
+            let octets: Vec<u8> = "xx".encode_utf16().chain(chemin.encode_utf16()).flat_map(u16::to_le_bytes).collect();
+            let ok = RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                cle.as_ptr(),
+                valeur.as_ptr(),
+                REG_BINARY,
+                octets.as_ptr().cast(),
+                octets.len() as u32,
+            );
+            assert_eq!(ok, ERROR_SUCCESS);
+        };
+        ecrire("A", r"C:\Agent\Resultats\rejeu-1\word-01\tache-word-01.docx");
+        ecrire("B", r"C:\Users\moi\Documents\rapport.docx");
+        oublier_sous(racine, r"c:\agent\resultats");
+        let existe = |nom: &str| unsafe {
+            let mut h: HKEY = null_mut();
+            let ok = RegOpenKeyExW(HKEY_CURRENT_USER, large(&format!(r"{racine}\{nom}")).as_ptr(), 0, KEY_READ, &mut h);
+            if ok == ERROR_SUCCESS {
+                RegCloseKey(h);
+            }
+            ok == ERROR_SUCCESS
+        };
+        let (a, b) = (existe("A"), existe("B"));
+        unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, large(r"Software\AgentFormationEssai").as_ptr()) };
+        assert!(!a, "notre prise est oubliée");
+        assert!(b, "le document de l'utilisateur reste récupérable");
     }
 
     #[test]
