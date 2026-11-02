@@ -16,7 +16,7 @@ use poste::{Reel, Surveillance};
 use rejeu::{Bilan, Essai, Tache, guider, lire_guide};
 
 const USAGE: &str = "agent-formation rejouer <guide.json> --ouvrir <exe> [--arg <a>]... --titre <motif|motif>
-    --openscreen <exe> [--openscreen-arg <a>]...
+    [--openscreen <exe> [--openscreen-arg <a>]...]  sans lui, rien n'est filmé
     [--document <modèle>] [--attente <s>] [--processus <nom.exe>] [--fois <n>] [--sortie <dossier>]
 
 Ce programme bouge la souris et tape au clavier. Ctrl+Alt+Q arrête tout.
@@ -68,8 +68,8 @@ fn lire_options(args: &[String]) -> Result<Options, String> {
             _ => return Err(format!("option inconnue : {nom}")),
         }
     }
-    if o.ouvrir.is_empty() || o.titre.is_empty() || o.openscreen.is_empty() {
-        return Err("--ouvrir, --titre et --openscreen sont obligatoires".into());
+    if o.ouvrir.is_empty() || o.titre.is_empty() {
+        return Err("--ouvrir et --titre sont obligatoires".into());
     }
     o.ouvrir.extend(arguments);
     o.openscreen.extend(arguments_openscreen);
@@ -103,7 +103,7 @@ fn rejouer(o: Options) -> Result<bool, String> {
     for essai in 1..=o.fois {
         let dossier = serie.join(format!("{nom}-{essai:02}"));
         fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
-        let openscreen = (essai == 1).then_some(o.openscreen.as_slice());
+        let openscreen = (essai == 1 && !o.openscreen.is_empty()).then_some(o.openscreen.as_slice());
         let e = Essai {
             claude: &claude,
             arret: &arret,
