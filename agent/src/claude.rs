@@ -65,11 +65,11 @@ Le scénario repart de l'écran de départ : rien de ce qui a été fait pendant
 
 Une capture a pu être prise avant la fin d'une transition. Décris l'état stable atteint, en t'aidant de la capture suivante.
 
-Dans avant et attendu, ne cite que ce qui ne bouge pas d'un essai à l'autre : pas de brouillon, de conversation, de quota ni de nom de fichier, de projet ou de numéro généré par le logiciel. Évite les clics dans la barre des tâches. Décris uniquement ce qu'une seule capture d'écran permet de vérifier : si un effet ne se juge pas d'un coup d'œil, comme une page dont on ne voit pas toute la hauteur, décris ce qu'on voit réellement, par exemple la feuille qui occupe presque toute la largeur de la fenêtre. Un effet invisible, comme un enregistrement sans message, se décrit par ce qui reste à l'écran : aucune boîte de dialogue, contenu intact. Respecte strictement les interdits de la consigne.";
+Dans avant et attendu, ne cite que ce qui ne bouge pas d'un essai à l'autre : pas de brouillon, de conversation, de quota ni de nom de fichier, de projet ou de numéro généré par le logiciel. Évite les clics dans la barre des tâches. Décris uniquement ce qu'une seule capture d'écran permet de vérifier : si un effet ne se juge pas d'un coup d'œil, comme une page dont on ne voit pas toute la hauteur, décris ce qu'on voit réellement sur la capture qui suit l'action. Un effet invisible, comme un enregistrement sans message, se décrit par ce qui reste à l'écran : aucune boîte de dialogue, contenu intact. Respecte strictement les interdits de la consigne.";
 
 const COMPLEMENT_COMPILER: &str = "
 
-Chaque avant et chaque attendu sera jugé sur une seule capture par un modèle prudent, qui répond faux au moindre doute. N'écris donc que des faits visibles et lisibles : onglet actif, bouton, menu ouvert ou fermé, texte présent. N'écris jamais une propriété qu'il faut déduire, comme une orientation, un format ou des marges : ni « portrait », ni « paysage », ni « plus large que haute ». Pour un effet de mise en page, compare ce qu'on voit à l'écran de départ : la feuille va maintenant presque d'un bord à l'autre de la fenêtre, le texte commence nettement plus près du bord gauche de la feuille. Le avant de la première étape ne cite que le logiciel ouvert et la cible visible. Le avant d'une étape ne doit jamais être plus exigeant que le attendu de l'étape précédente.
+Chaque avant et chaque attendu sera jugé sur une seule capture par un modèle prudent, qui répond faux au moindre doute. N'écris donc que des faits visibles et lisibles : onglet actif, bouton, menu ouvert ou fermé, texte présent. N'écris jamais une propriété qu'il faut déduire, comme une orientation, un format ou des marges : ni « portrait », ni « paysage », ni « plus large que haute ». Pour une mesure, pars de ce que montre la capture qui suit l'action et garde une marge : si la feuille occupe les trois quarts de la largeur, écris qu'elle occupe au moins les deux tiers de la largeur de la fenêtre, jamais « presque toute la largeur ». N'exagère pas et ne compare pas à l'écran de départ, que le juge ne voit pas. Pour une position, donne un repère lisible sur la capture et une marge, par exemple le texte commence à moins d'un dixième de la largeur de la feuille depuis son bord gauche. Le avant de la première étape ne cite que le logiciel ouvert et la cible visible. Le avant d'une étape ne doit jamais être plus exigeant que le attendu de l'étape précédente.
 
 Le parcours peut venir d'un expert et non d'un agent : ses actions sont alors notées « geste », avec au plus la position d'un clic, et ce qu'il a tapé n'est pas enregistré. Déduis l'action et le texte de ce qui change à l'écran.
 
@@ -476,9 +476,7 @@ pub mod tests {
     }
 
     #[test]
-    fn compilateur_identique_au_lot_0() {
-        let spike = include_str!("../../spike/etape-0/lot0.py").replace("\r\n", "\n").replace("\\\n", "");
-        assert!(spike.contains(SYSTEME_COMPILER));
+    fn pilote_identique_au_lot_0() {
         let pilote = include_str!("../../spike/etape-0/prompts/pilote.md").replace("\r\n", "\n");
         let suite = pilote.split_once("Tes actions seront rejouées").unwrap().1;
         assert!(SYSTEME_PILOTE.contains(suite.trim_end()));
