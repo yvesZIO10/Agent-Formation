@@ -17,3 +17,8 @@ parameters:
     excludePaths:
         analyse:
             - src/Presentation
+    ignoreErrors:
+        # Mapped columns that only SQL reads or writes: filters, hashes, counters.
+        -
+            message: '#^Property Agent\\Domain\\Entities\\\w+\:\:\$\w+ is never read, only written\.$#'
+            path: src/Agent/Domain/Entities/*

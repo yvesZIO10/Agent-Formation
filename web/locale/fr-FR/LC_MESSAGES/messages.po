@@ -48289,3 +48289,93 @@ msgstr "Limite de stockage (Go)"
 msgctxt "label"
 msgid "Video minutes per 30 days"
 msgstr "Minutes de vidéo par 30 jours"
+
+msgid "Key used by the desktop agents"
+msgstr "Clé utilisée par les agents de bureau"
+
+msgid "Anthropic API key"
+msgstr "Clé API Anthropic"
+
+msgid "The desktop agents reach Claude through the platform: this key stays here and never reaches them."
+msgstr "Les agents de bureau passent par la plateforme pour joindre Claude : cette clé reste ici et ne leur parvient jamais."
+
+msgid "Workstations"
+msgstr "Postes"
+
+msgid "Training requests"
+msgstr "Demandes de tuto"
+
+msgid "Pair a workstation"
+msgstr "Appairer un poste"
+
+msgid "The code works once, for 10 minutes. Type it in the agent installed on the workstation."
+msgstr "Le code fonctionne une seule fois, pendant 10 minutes. Saisissez-le dans l'agent installé sur le poste."
+
+msgid "This code is shown only once."
+msgstr "Ce code ne s'affiche qu'une fois."
+
+msgid "Workstation name"
+msgstr "Nom du poste"
+
+msgid "Get a code"
+msgstr "Obtenir un code"
+
+msgid "The machines where the agent records your software."
+msgstr "Les machines sur lesquelles l'agent enregistre vos logiciels."
+
+msgid "No workstation yet"
+msgstr "Aucun poste pour le moment"
+
+msgid "Install the agent on a machine, then pair it with a code."
+msgstr "Installez l'agent sur une machine, puis appairez-la avec un code."
+
+msgid "Last activity: :date"
+msgstr "Dernière activité : :date"
+
+msgid "Revoke :name?"
+msgstr "Révoquer :name ?"
+
+msgid "The agent on this machine stops at once. Pairing it again takes a new code."
+msgstr "L'agent de cette machine s'arrête aussitôt. Pour l'appairer de nouveau, il faudra un nouveau code."
+
+msgid "Waiting for the agent"
+msgstr "En attente de l'agent"
+
+msgid "The agent is exploring"
+msgstr "L'agent explore"
+
+msgid "Scenario to validate"
+msgstr "Scénario à valider"
+
+msgid "Validated, waiting for the agent"
+msgstr "Validé, en attente de l'agent"
+
+msgid "The agent is recording"
+msgstr "L'agent enregistre"
+
+msgid "What should the tutorial show?"
+msgstr "Que doit montrer le tuto ?"
+
+msgid "Enter a supplier invoice in the accounting software"
+msgstr "Saisir une facture fournisseur dans le logiciel de comptabilité"
+
+msgid "Send the request"
+msgstr "Envoyer la demande"
+
+msgid "Validate the scenario"
+msgstr "Valider le scénario"
+
+msgid "Reject"
+msgstr "Refuser"
+
+msgid "Ask for a tutorial, then validate the scenario before anything is recorded."
+msgstr "Demandez un tuto, puis validez le scénario avant tout enregistrement."
+
+msgid "No request yet"
+msgstr "Aucune demande pour le moment"
+
+msgid "Your requests and their scenarios will appear here."
+msgstr "Vos demandes et leurs scénarios apparaîtront ici."
+
+msgid "This request has already been decided, or has no scenario yet."
+msgstr "Cette demande a déjà été tranchée, ou n'a pas encore de scénario."

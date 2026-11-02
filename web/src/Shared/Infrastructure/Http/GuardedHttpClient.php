@@ -64,6 +64,7 @@ final class GuardedHttpClient implements GuardedClientInterface
         'Authorization',
         'Proxy-Authorization',
         'Cookie',
+        'X-Api-Key',
     ];
 
     private readonly HttpClientInterface $http;

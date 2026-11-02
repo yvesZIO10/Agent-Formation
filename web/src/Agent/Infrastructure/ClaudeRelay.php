@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Agent\Infrastructure;
+
+use Easy\Container\Attributes\Inject;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use Shared\Infrastructure\Http\GuardedClientInterface;
+
+/**
+ * Sends a Messages request with the key of the platform. The screenshots pass
+ * through memory: nothing here logs, stores or keeps them.
+ *
+ * ponytail: one PHP worker waits for each call, no streaming. A dedicated pool
+ * or a queue when many workstations run at once.
+ */
+class ClaudeRelay
+{
+    private const API_VERSION = '2026-10-21';
+    private const MAX_ANSWER_BYTES = 10 * 1024 * 1024;
+    /** Under the 300 s nginx gives PHP. Nothing comes back before the end. */
+    private const MAX_SECONDS = 280.0;
+
+    public function __construct(
+        private GuardedClientInterface $http,
+        private RequestFactoryInterface $requests,
+        private StreamFactoryInterface $streams,
+        #[Inject('option.anthropic.api_key')]
+        private ?string $apiKey = null,
+        private string $baseUrl = 'https://api.anthropic.com',
+    ) {
+    }
+
+    public function isConfigured(): bool
+    {
+        return trim((string) $this->apiKey) !== '';
+    }
+
+    /** @throws ClientExceptionInterface */
+    public function send(string $body): ResponseInterface
+    {
+        // Plain http is the fake server of the tests, and only them can set this address.
+        $http = str_starts_with($this->baseUrl, 'https://') ? $this->http->withHttpsOnly() : $this->http;
+
+        return $http
+            ->withMaxBytes(self::MAX_ANSWER_BYTES)
+            ->withMaxDuration(self::MAX_SECONDS)
+            ->withIdleTimeout(self::MAX_SECONDS)
+            ->sendRequest(
+                $this->requests->createRequest('POST', $this->baseUrl . '/v1/messages')
+                    ->withHeader('x-api-key', trim((string) $this->apiKey))
+                    ->withHeader('anthropic-version', self::API_VERSION)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream($body)),
+            );
+    }
+}

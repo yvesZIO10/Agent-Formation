@@ -25,7 +25,7 @@ use Symfony\Component\Intl\Exception\MissingResourceException;
 
 #[Route(path: '/settings', method: RequestMethod::GET)]
 #[Route(
-    path: '/settings/[general|logo|billing|payments|rate-providers|tax-engines|mail|smtp|policies|accounts|public-details|recaptcha|appearance|pwa|storage|cdn|languages:name]?',
+    path: '/settings/[general|logo|billing|payments|rate-providers|tax-engines|mail|smtp|policies|accounts|public-details|recaptcha|appearance|pwa|storage|cdn|claude|languages:name]?',
     method: RequestMethod::GET
 )]
 #[Route(path: '/settings/[payments:group]/[paystack:name]', method: RequestMethod::GET)]

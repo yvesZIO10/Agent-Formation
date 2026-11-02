@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Workspaces;
+
+use Agent\Domain\Entities\TrainingRequestEntity;
+use Doctrine\ORM\EntityManagerInterface;
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Resources\Api\TrainingRequestResource;
+use Presentation\Resources\ListResource;
+use Presentation\Response\JsonResponse;
+use Presentation\Validation\Validator;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use User\Domain\Entities\UserEntity;
+
+/** Lists and creates training requests. The simple page of lot 2, until the conversation of lot 3. */
+#[Route(path: '/[uuid:id]/training-requests', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/training-requests', method: RequestMethod::POST)]
+class TrainingRequestsRequestHandler extends WorkspaceApi implements
+    RequestHandlerInterface
+{
+    public function __construct(
+        private WorkspaceAccessControl $ac,
+        private Validator $validator,
+        private EntityManagerInterface $em,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var UserEntity */
+        $user = $request->getAttribute(UserEntity::class);
+
+        $workspace = $this->ac->getGrantedWorkspace(
+            Permission::TRAINING_REQUEST,
+            $user,
+            $request->getAttribute('id')
+        );
+
+        if ($request->getMethod() === RequestMethod::GET->value) {
+            $list = new ListResource();
+            $requests = $this->em->getRepository(TrainingRequestEntity::class)->findBy([], ['createdAt' => 'DESC'], 50);
+            foreach ($requests as $training) {
+                $list->pushData(new TrainingRequestResource($training));
+            }
+
+            return new JsonResponse($list);
+        }
+
+        $this->validator->validateRequest($request, [
+            'prompt' => 'required|string|max:4000',
+        ]);
+
+        /** @var object{prompt:string} */
+        $payload = $request->getParsedBody();
+
+        $training = new TrainingRequestEntity($workspace, $user, $payload->prompt);
+        $this->em->persist($training);
+
+        return new JsonResponse(new TrainingRequestResource($training), StatusCode::CREATED);
+    }
+}

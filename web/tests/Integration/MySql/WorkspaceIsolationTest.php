@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MySql;
 
+use Agent\Domain\Entities\AgentRunEntity;
+use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\Entities\WorkstationEntity;
+use Agent\Domain\ValueObjects\AgentRunKind;
 use Application;
 use Doctrine\DBAL\ParameterType;
 use Easy\Router\Mapper\AttributeMapper;
 use Psr\Http\Message\ResponseInterface;
 use Ramsey\Uuid\Uuid;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\ValueObjects\Name;
 use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 /**
@@ -38,6 +43,25 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'DELETE /api/workspaces/[uuid:id]/teams/[uuid:tid]',
         'POST /api/workspaces/[uuid:id]/teams/[uuid:tid]/members',
         'DELETE /api/workspaces/[uuid:id]/teams/[uuid:tid]/members/[uuid:uid]',
+        'GET /api/workspaces/[uuid:id]/workstations',
+        'POST /api/workspaces/[uuid:id]/workstations/pairing-codes',
+        'DELETE /api/workspaces/[uuid:id]/workstations/[uuid:sid]',
+        'GET /api/workspaces/[uuid:id]/training-requests',
+        'POST /api/workspaces/[uuid:id]/training-requests',
+        'PATCH /api/workspaces/[uuid:id]/training-requests/[uuid:rid]',
+    ];
+
+    /**
+     * Behind a workstation token, which names its company by itself. A run of
+     * B in the path or a request of B in the body is someone else's.
+     */
+    private const AGENT = [
+        'GET /api/agent/workstation',
+        'GET /api/agent/requests/next',
+        'POST /api/agent/runs',
+        'PATCH /api/agent/runs/[uuid:id]',
+        'PUT /api/agent/runs/[uuid:id]/scenario',
+        'POST /api/agent/runs/[uuid:id]/claude/messages',
     ];
 
     /** B is named by the X-Workspace-Id header. */
@@ -101,6 +125,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /payment-callback/[uuid:oid]/[:gateway]',
         'GET /policies/[privacy|refund|terms:policy]',
         'GET /verification/email/[uuid:id]/[*:token]',
+        'POST /api/agent/pair',
         'POST /api/auth/basic',
         'POST /api/auth/invitation',
         'POST /api/auth/invitation/signup',
@@ -115,12 +140,32 @@ final class WorkspaceIsolationTest extends HttpTestCase
 
     private Company $a;
     private Company $b;
+    private WorkstationEntity $stationB;
+    private TrainingRequestEntity $requestB;
+    private AgentRunEntity $runB;
+    /** The token of a workstation of A. */
+    private string $tokenA;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->a = $this->company('alpha');
         $this->b = $this->company('beta');
+
+        $stationA = new WorkstationEntity($this->a->workspace, new Name('Poste alpha'));
+        $this->tokenA = (string) $stationA->getToken();
+        $this->stationB = new WorkstationEntity($this->b->workspace, new Name('Poste beta'));
+        $this->requestB = new TrainingRequestEntity($this->b->workspace, $this->b->creator, 'Demande beta');
+        $this->runB = new AgentRunEntity($this->stationB, $this->requestB, AgentRunKind::EXPLORATION);
+        $this->em()->persist($stationA);
+        $this->em()->persist($this->stationB);
+        $this->em()->persist($this->requestB);
+        $this->em()->persist($this->runB);
+        // Pending work of B, what a request for the next one could show.
+        $this->em()->persist(new TrainingRequestEntity($this->b->workspace, $this->b->creator, 'Demande beta en attente'));
+        $this->em()->flush();
+
+        $this->digestOfB = $this->digest();
     }
 
     public function testEveryRouteIsClassified(): void
@@ -132,6 +177,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             ...self::IN_BODY,
             ...self::OWN,
             ...self::OUTSIDE,
+            ...self::AGENT,
         ];
         $open = array_filter($routes, static fn(string $route): bool => !self::isAdmin($route));
 
@@ -149,8 +195,98 @@ final class WorkspaceIsolationTest extends HttpTestCase
             $method,
             $this->targetB($path),
             $this->a->owner,
-            ['name' => 'Pris', 'email' => 'pirate@alpha.test', 'role' => 'learner', 'user_id' => (string) $this->b->learner->getId()],
+            [
+                'name' => 'Pris',
+                'email' => 'pirate@alpha.test',
+                'role' => 'learner',
+                'user_id' => (string) $this->b->learner->getId(),
+                'prompt' => 'Pris',
+                'decision' => 'validated',
+            ],
         ), $route);
+    }
+
+    /** @dataProvider agentRoutes */
+    public function testTheTokenOfACompanyReachesNothingOfAnother(string $route): void
+    {
+        [$method, $path] = explode(' ', $route, 2);
+
+        $response = $this->request(
+            $method,
+            str_replace('[uuid:id]', (string) $this->runB->getId(), $path),
+            null,
+            [
+                'request_id' => (string) $this->requestB->getId(),
+                'status' => 'failed',
+                'scenario' => ['pris' => true],
+                'model' => 'claude-haiku-5-5',
+                'messages' => [],
+            ],
+            ['Authorization' => "Bearer {$this->tokenA}", 'X-Workspace-Id' => $this->b->id()],
+        );
+
+        if (str_starts_with($method, 'GET')) {
+            self::assertContains($response->getStatusCode(), [200, 204], $route . ': ' . $response->getBody());
+            $this->assertNothingOfB($response, $route);
+            $this->assertBIsUntouched($route);
+
+            return;
+        }
+
+        $this->assertRefusedAndUntouched($response, $route);
+    }
+
+    /** @dataProvider agentRoutes */
+    public function testAUserReachesNoAgentRoute(string $route): void
+    {
+        [$method, $path] = explode(' ', $route, 2);
+
+        $response = $this->request($method, str_replace('[uuid:id]', (string) $this->runB->getId(), $path), $this->b->owner);
+
+        self::assertSame(401, $response->getStatusCode(), $route);
+        $this->assertBIsUntouched($route);
+    }
+
+    /** @dataProvider userRoutes */
+    public function testAWorkstationTokenReachesNoUserRoute(string $route): void
+    {
+        [$method, $path] = explode(' ', $route, 2);
+
+        $response = $this->request(
+            $method,
+            self::fill($path, $this->a->id()),
+            null,
+            ['name' => 'Pris'],
+            ['Authorization' => "Bearer {$this->tokenA}", 'X-Workspace-Id' => $this->a->id()],
+        );
+
+        self::assertContains($response->getStatusCode(), [302, 401], $route . ': ' . $response->getBody());
+        if ($response->getStatusCode() === 302) {
+            self::assertStringStartsWith('/login', $response->getHeaderLine('Location'), $route);
+        }
+    }
+
+    public function testAWorkstationOfAnotherCompanyInsideOnesOwnPathIsRefused(): void
+    {
+        $path = "/api/workspaces/{$this->a->id()}/workstations/{$this->stationB->getId()}";
+
+        $this->assertRefusedAndUntouched($this->request('DELETE', $path, $this->a->owner), $path);
+    }
+
+    public function testADecisionOnARequestOfAnotherCompanyInsideOnesOwnPathIsRefused(): void
+    {
+        $path = "/api/workspaces/{$this->a->id()}/training-requests/{$this->requestB->getId()}";
+
+        $this->assertRefusedAndUntouched($this->request('PATCH', $path, $this->a->owner, ['decision' => 'validated']), $path);
+    }
+
+    public function testTheListsShowOnlyOnesOwnCompany(): void
+    {
+        $workstations = $this->request('GET', "/api/workspaces/{$this->a->id()}/workstations", $this->a->owner);
+        $requests = $this->request('GET', "/api/workspaces/{$this->a->id()}/training-requests", $this->a->owner);
+
+        self::assertSame(['Poste alpha'], array_column($this->json($workstations)['data'], 'name'));
+        self::assertSame([], $this->json($requests)['data']);
     }
 
     /** @dataProvider inHeaderRoutes */
@@ -307,6 +443,24 @@ final class WorkspaceIsolationTest extends HttpTestCase
     }
 
     /** @return iterable<string,array{string}> */
+    public static function agentRoutes(): iterable
+    {
+        return self::cases(self::AGENT);
+    }
+
+    /** @return iterable<string,array{string}> */
+    public static function userRoutes(): iterable
+    {
+        return self::cases([
+            ...self::IN_PATH,
+            ...self::IN_HEADER,
+            ...self::IN_BODY,
+            ...self::OWN,
+            ...array_filter(self::routes(), self::isAdmin(...)),
+        ]);
+    }
+
+    /** @return iterable<string,array{string}> */
     public static function adminRoutes(): iterable
     {
         return self::cases(array_filter(self::routes(), self::isAdmin(...)));
@@ -363,6 +517,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
             '[uuid:id]' => $this->b->id(),
             '[uuid:tid]' => (string) $this->b->team->getId(),
             '[uuid:uid]' => (string) $this->b->learner->getId(),
+            '[uuid:sid]' => (string) $this->stationB->getId(),
+            '[uuid:rid]' => (string) $this->requestB->getId(),
         ]);
     }
 
@@ -387,6 +543,11 @@ final class WorkspaceIsolationTest extends HttpTestCase
                 (string) $this->b->order->getId(),
                 (string) $this->b->subscription->getId(),
                 (string) $this->b->invitation->getId(),
+                'Poste beta',
+                'Demande beta',
+                (string) $this->stationB->getId(),
+                (string) $this->requestB->getId(),
+                (string) $this->runB->getId(),
             ] as $secret
         ) {
             self::assertStringNotContainsString($secret, $body, $route);
@@ -395,17 +556,21 @@ final class WorkspaceIsolationTest extends HttpTestCase
 
     private function assertBIsUntouched(string $route): void
     {
-        self::assertSame($this->digestOfB ??= $this->digest(), $this->digest(), $route);
+        self::assertSame($this->digestOfB, $this->digest(), $route);
     }
 
-    private ?string $digestOfB = null;
+    private string $digestOfB;
 
     /** Every row of B, as MySQL holds it. */
     private function digest(): string
     {
         $id = $this->b->workspace->getId()->getValue()->getBytes();
         $rows = [];
-        foreach (['workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file'] as $table) {
+        $tables = [
+            'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
+            'workstation', 'workstation_pairing_code', 'training_request', 'agent_run',
+        ];
+        foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(
                 "SELECT * FROM $table WHERE workspace_id = ?" . ($table === 'workspace_usage' ? '' : ' ORDER BY id'),
                 [$id],

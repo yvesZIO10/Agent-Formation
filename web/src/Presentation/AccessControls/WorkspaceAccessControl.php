@@ -72,7 +72,7 @@ class WorkspaceAccessControl
 
         $isGranted = match ($permission) {
             Permission::WORKSPACE_READ => true,
-            Permission::TEAM_READ => $role !== WorkspaceMembershipRole::LEARNER,
+            Permission::TEAM_READ, Permission::TRAINING_REQUEST => $role !== WorkspaceMembershipRole::LEARNER,
             Permission::WORKSPACE_MANAGE => $role->canManage(),
             Permission::WORKSPACE_OWNER => $role === WorkspaceMembershipRole::OWNER,
         };

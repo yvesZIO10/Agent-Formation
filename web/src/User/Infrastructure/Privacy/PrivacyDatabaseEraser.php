@@ -34,6 +34,10 @@ final class PrivacyDatabaseEraser
         'team_membership',
         'workspace_usage',
         'file',
+        'workstation',
+        'workstation_pairing_code',
+        'training_request',
+        'agent_run',
     ];
 
     private Connection $connection;

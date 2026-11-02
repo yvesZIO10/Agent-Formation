@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-    Building2, ChevronsUpDown, CreditCard, House, LogOut, Mail, Menu, Moon, Sun, UserRound, Users, UsersRound,
+    Building2, ChevronsUpDown, CreditCard, FileVideo, House, LogOut, Mail, Menu, MonitorSmartphone, Moon, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -59,6 +59,8 @@ function navigation(role) {
         canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },
         canManage(role) && { to: '/app/invitations', label: __('Invitations'), icon: Mail },
         canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
+        canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
+        canManage(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
         canManage(role) && { to: '/app/company', label: __('Company'), icon: Building2 },
         role === 'owner' && { to: '/app/billing', label: __('Subscription'), icon: CreditCard },
         { to: '/app/account', label: __('My account'), icon: UserRound },
