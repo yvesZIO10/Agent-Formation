@@ -105,6 +105,10 @@ pub fn deroule(
         agir(etape, &vue)?;
         let suivante = etapes.get(i + 1);
         let mut apres = voir(Some(etape), suivante)?;
+        // Le regard estime parfois mal une mesure : on le confirme sur l'écran du moment avant de conclure.
+        if !apres.conforme {
+            apres = voir(Some(etape), suivante)?;
+        }
         // Une action sans effet peut se refaire, après avoir relu l'écran : la position d'avant est périmée.
         // Du texte non : il pourrait s'écrire deux fois.
         if !apres.conforme && etape.action != Action::Type {
@@ -419,19 +423,25 @@ mod tests {
         assert_eq!(a.unwrap().etape, 2);
         assert_eq!(f, [Action::LeftClick]);
 
-        let (a, f) = essai_deroule(vec![ok.clone(), non.clone(), ok.clone(), ok.clone()], std::slice::from_ref(&clic));
+        let (a, f) = essai_deroule(vec![ok.clone(), non.clone(), ok.clone()], std::slice::from_ref(&clic));
+        assert!(a.is_none(), "un regard démenti ne refait pas le clic");
+        assert_eq!(f.len(), 1);
+
+        let (a, f) =
+            essai_deroule(vec![ok.clone(), non.clone(), non.clone(), ok.clone(), ok.clone()], std::slice::from_ref(&clic));
         assert!(a.is_none(), "un clic sans effet se refait une fois");
         assert_eq!(f.len(), 2);
 
-        let (a, f) = essai_deroule(vec![ok.clone(), non.clone(), ok.clone(), non.clone()], std::slice::from_ref(&clic));
+        let (a, f) =
+            essai_deroule(vec![ok.clone(), non.clone(), non.clone(), ok.clone(), non.clone()], std::slice::from_ref(&clic));
         assert_eq!(a.unwrap().etape, 1);
         assert_eq!(f.len(), 2);
 
-        let (a, f) = essai_deroule(vec![ok.clone(), non.clone(), bloque], std::slice::from_ref(&clic));
+        let (a, f) = essai_deroule(vec![ok.clone(), non.clone(), non.clone(), bloque], std::slice::from_ref(&clic));
         assert_eq!(a.unwrap().etape, 1);
         assert_eq!(f.len(), 1, "rien ne se refait si l'écran relu ne s'y prête plus");
 
-        let (a, f) = essai_deroule(vec![ok, non], &[texte]);
+        let (a, f) = essai_deroule(vec![ok, non.clone(), non], &[texte]);
         assert_eq!(a.unwrap().etape, 1);
         assert_eq!(f, [Action::Type], "du texte ne se retape jamais");
     }
