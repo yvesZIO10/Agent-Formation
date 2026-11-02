@@ -44,6 +44,8 @@ impl Reel {
     fn peut_agir(&self) -> bool {
         let ok = autorise(self.cible, pid_devant());
         if !ok {
+            let titre = fenetres().into_iter().find(|f| f.2 == pid_devant()).map(|f| f.1).unwrap_or_default();
+            eprintln!("arrêt : fenêtre devant, pid {} « {titre} »", pid_devant());
             self.arret.declencher();
         }
         ok
@@ -52,6 +54,13 @@ impl Reel {
 
 fn autorise(cible: Option<u32>, devant: u32) -> bool {
     cible.is_none_or(|pid| pid == devant)
+}
+
+/// La question d'enregistrement n'a pas la classe d'une fenêtre de document.
+fn classe(hwnd: HWND) -> String {
+    let mut nom = [0u16; 128];
+    let n = unsafe { GetClassNameW(hwnd, nom.as_mut_ptr(), 128) } as usize;
+    String::from_utf16_lossy(&nom[..n])
 }
 
 fn pid_devant() -> u32 {
@@ -218,8 +227,9 @@ impl Poste for Reel {
         }
         if document && ouverte() {
             // ponytail: le document résiste, on coupe son processus s'il n'a pas d'autre fenêtre. Sinon il reste ouvert.
-            let titrees = fenetres().iter().filter(|f| f.2 == fenetre.pid && !f.1.is_empty()).count();
-            if titrees == 1 {
+            let meme_sorte = classe(hwnd);
+            let documents = fenetres().iter().filter(|f| f.2 == fenetre.pid && classe(f.0 as HWND) == meme_sorte).count();
+            if documents == 1 {
                 let _ = taskkill(&["/F", "/PID", &fenetre.pid.to_string()]);
             }
         }

@@ -264,6 +264,7 @@ fn tourner(
     }
     let debut = Instant::now();
     let mut journal = File::create(e.dossier.join("journal.jsonl")).map_err(banc)?;
+    let mut regards = 0;
     let Mesures { usage, regard, secondes, plages, premier_clic } = mesures;
 
     let voir = |fait: Option<&Etape>, suivante: Option<&Etape>| -> R<Vue> {
@@ -273,6 +274,8 @@ fn tourner(
             // Le logiciel peut mettre du temps à réagir : on le laisse faire avant de conclure.
             let mut capture = || poste.borrow_mut().capture();
             let png = ecran_stable(&mut capture, arret)?.png()?;
+            regards += 1;
+            fs::write(e.dossier.join(format!("regard-{regards:03}.png")), &png).map_err(banc)?; // Reste sur le poste.
             let debut_regard = Instant::now();
             let vue = claude.regarder(&png, fait, suivante, usage).map_err(banc)?;
             *regard += debut_regard.elapsed().as_secs_f64();
