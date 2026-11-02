@@ -21,7 +21,8 @@ class CountOrdersRequestHandler extends OrdersApi implements
 {
     public function __construct(
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
      * @throws NoHandlerFoundException

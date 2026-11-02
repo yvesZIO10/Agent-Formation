@@ -16,16 +16,10 @@
 
       {{ p__('heading', 'Welcome to Agent-Formation, %s', fullname)|raw }}
     </h1>
-
-    <p class="mt-2 text-sm text-content-dimmed">
-      {{ __('Coordinate work, AI, and client approvals from one place.') }}
-    </p>
   </div>
 
   <div class="flex flex-col gap-2">
     {% include "sections/admin/dashboard/get-started.twig" %}
-    {% include "sections/admin/dashboard/stats.twig" %}
-    {% include "sections/admin/dashboard/countries.twig" %}
     {% include "sections/admin/dashboard/users.twig" %}
     {% include "sections/admin/dashboard/subscriptions.twig" %}
     {% include "sections/admin/dashboard/orders.twig" %}

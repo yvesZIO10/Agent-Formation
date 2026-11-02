@@ -12,6 +12,8 @@ use User\Domain\Events\UserCreatedEvent;
 use User\Domain\Exceptions\EmailTakenException;
 use User\Domain\Repositories\UserRepositoryInterface;
 use User\Domain\ValueObjects\Language;
+use Workspace\Domain\ValueObjects\Name;
+use Workspace\Domain\ValueObjects\WorkspaceKind;
 use User\Infrastructure\Services\EmailChecker;
 
 class CreateUserCommandHandler
@@ -21,14 +23,17 @@ class CreateUserCommandHandler
         private EventDispatcherInterface $dispatcher,
         private EmailChecker $service,
         private ?LocaleSettings $locales = null,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws EmailTakenException
      */
     public function handle(CreateUserCommand $cmd): UserEntity
     {
-        if (!$this->service->isValid($cmd->email)) {
+        // A verified address is known to be read: the disposable filter has
+        // nothing to add, and would refuse an invited one (example.com) outright.
+        if (!$cmd->isEmailVerified?->value && !$this->service->isValid($cmd->email)) {
             throw new EmailTakenException($cmd->email);
         }
 
@@ -84,6 +89,12 @@ class CreateUserCommandHandler
         ) {
             $token = $user->getEmailVerificationToken();
             $user->verifyEmail($token);
+        }
+
+        if ($cmd->workspaceName !== null) {
+            $user->getCurrentWorkspace()
+                ->setName(new Name($cmd->workspaceName))
+                ->classifyAs(WorkspaceKind::SHARED);
         }
 
         $this->repo->add($user);

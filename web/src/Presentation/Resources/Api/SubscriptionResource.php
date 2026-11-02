@@ -15,7 +15,8 @@ class SubscriptionResource implements JsonSerializable
 
     public function __construct(
         private SubscriptionEntity $subscription
-    ) {}
+    ) {
+    }
 
     public function jsonSerialize(): array
     {
@@ -37,9 +38,9 @@ class SubscriptionResource implements JsonSerializable
             'currency' => $sub->getOrder() ?  new CurrencyResource($sub->getOrder()->getCurrencyCode()) : null,
             'payment_gateway' => $sub->getPaymentGateway(),
             'external_id' => $sub->getExternalId(),
+            'status' => $sub->getStatus()->value,
         ];
 
         return $output;
     }
-
 }

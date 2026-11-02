@@ -21,7 +21,8 @@ class ReadCouponApi extends CouponApi implements RequestHandlerInterface
 {
     public function __construct(
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
      * @throws NotFoundException

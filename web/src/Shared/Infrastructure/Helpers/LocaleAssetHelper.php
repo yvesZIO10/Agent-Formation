@@ -19,7 +19,8 @@ class LocaleAssetHelper
     public function __construct(
         #[Inject('config.dirs.webroot')]
         private string $webroot,
-    ) {}
+    ) {
+    }
 
     /**
      * The URL of a locale's dictionary, or null when it has not been built.

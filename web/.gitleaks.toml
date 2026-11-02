@@ -1,4 +1,4 @@
-title = "Avatawork secret scanning"
+title = "Agent-Formation secret scanning"
 
 [extend]
 useDefault = true

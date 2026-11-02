@@ -11,7 +11,9 @@ use Presentation\Resources\DateTimeResource;
 
 class FileResource implements JsonSerializable
 {
-    public function __construct(private FileEntity $file) {}
+    public function __construct(private FileEntity $file)
+    {
+    }
 
     #[Override]
     public function jsonSerialize(): array

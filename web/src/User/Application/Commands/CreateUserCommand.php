@@ -38,6 +38,9 @@ class CreateUserCommand
     public ?WorkspaceCap $workspaceCap = null;
     public ?IsEmailVerified $isEmailVerified = null;
 
+    /** The company signing up: its first workspace, shared from the start. */
+    public ?string $workspaceName = null;
+
     public function __construct(
         string $email,
         string $firstName,

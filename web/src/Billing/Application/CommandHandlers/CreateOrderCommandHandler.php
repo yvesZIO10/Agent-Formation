@@ -33,19 +33,16 @@ class CreateOrderCommandHandler
         private CouponRepositoryInterface $crepo,
         private EventDispatcherInterface $dispatcher,
         private ServiceCollectionInterface $services,
-
         #[Inject('option.billing.trial_period_days')]
         private ?int $trialPeriodDays = null,
-
         #[Inject('option.billing.trial_without_payment')]
         private ?bool $trialWithoutPayment = null,
-
         #[Inject('option.billing.currency')]
         private ?string $currency = null,
-
         #[Inject('option.billing.tax_engine')]
         private string $taxEngine = NullTaxEngine::LOOKUP_KEY,
-    ) {}
+    ) {
+    }
 
     /**
      * @param CreateOrderCommand $cmd

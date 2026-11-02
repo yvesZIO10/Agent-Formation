@@ -13,14 +13,14 @@ enum BillingCycle: string implements JsonSerializable
 {
     /**
      * Represents a monthly recurring payment.
-     * 
+     *
      * Payments are made every 30 days and usage is reset every 30 days.
      */
     case MONTHLY = 'monthly';
 
     /**
      * Represents a yearly recurring payment.
-     * 
+     *
      * Payments are made every 365 days and usage is reset every 30 days.
      */
     case YEARLY = 'yearly';

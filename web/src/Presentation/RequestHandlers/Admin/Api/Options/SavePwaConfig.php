@@ -21,7 +21,7 @@ use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 /**
  * Toggles PWA discovery without mutating release artifacts at runtime.
  *
- * The mono-brand Avatawork manifest and icons are built, reviewed and cached
+ * The mono-brand manifest and icons are built, reviewed and cached
  * with the release. Administrative uploads cannot replace them.
  */
 #[Route(path: '/pwa', method: RequestMethod::POST)]
@@ -90,7 +90,7 @@ final class SavePwaConfig extends OptionsApi implements RequestHandlerInterface
     private function rejectReleaseArtifactMutation(): never
     {
         throw new UnprocessableEntityException(
-            'The Avatawork manifest and icons are managed by the release process.'
+            'The manifest and icons are managed by the release process.'
         );
     }
 }

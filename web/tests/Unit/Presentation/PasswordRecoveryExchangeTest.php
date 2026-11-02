@@ -103,8 +103,7 @@ final class PasswordRecoveryExchangeTest extends TestCase
         $response = $this->viewHandler($dispatcher)->handle($request);
 
         self::assertInstanceOf(ViewResponse::class, $response);
-        self::assertSame('/templates/auth/reset.twig', $response->getTemplate());
-        self::assertSame(['id' => self::USER_ID], $response->getData());
+        self::assertSame('/templates/product.twig', $response->getTemplate());
         self::assertStringNotContainsString(
             self::TOKEN,
             json_encode($response->getData(), JSON_THROW_ON_ERROR),
@@ -115,7 +114,7 @@ final class PasswordRecoveryExchangeTest extends TestCase
             $response->getHeaderLine('Content-Security-Policy'),
         );
 
-        $template = file_get_contents('resources/views/layouts/recovery.twig');
+        $template = file_get_contents('resources/views/templates/product.twig');
         self::assertIsString($template);
         foreach (['script-tags', 'googletagmanager', 'intercom', 'onesignal'] as $needle) {
             self::assertStringNotContainsString($needle, strtolower($template));

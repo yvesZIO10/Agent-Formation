@@ -15,8 +15,8 @@ final class FirstStartContractTest extends TestCase
         $script = (string) file_get_contents($root . '/scripts/first-start.sh');
         $example = (string) file_get_contents($root . '/.env.example');
 
-        self::assertStringContainsString('ENVIRONMENT=prod', $example);
+        self::assertStringContainsString('ENVIRONMENT=local', $example);
         self::assertStringContainsString('generate_secrets >> .env', $script);
-        self::assertStringContainsString('nothing is overwritten', $script);
+        self::assertStringContainsString("rien n'est écrasé", $script);
     }
 }

@@ -105,7 +105,7 @@ final class WorkspaceRolesTest extends HttpTestCase
     {
         $path = '/api/workspaces/' . $this->c->id();
 
-        self::assertSame([], $this->json($this->request('GET', $path, $this->c->learner))['invitations']);
+        self::assertArrayNotHasKey('invitations', $this->json($this->request('GET', $path, $this->c->learner)));
         self::assertCount(1, $this->json($this->request('GET', $path, $this->c->admin))['invitations']);
     }
 

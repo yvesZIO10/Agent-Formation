@@ -20,13 +20,10 @@ class Cdn extends FileSystem implements CdnInterface
 
     public function __construct(
         private CdnAdapterCollectionInterface $collection,
-
         #[Inject('option.cdn.adapter')]
         private ?string $adapterLookupKey = LocalCdnAdapter::LOOKUP_KEY,
-
         #[Inject('option.cdn.sign_urls')]
         private bool $signUrls = false,
-
         #[Inject('option.cdn.group_by')]
         private ?string $groupBy = null,
     ) {

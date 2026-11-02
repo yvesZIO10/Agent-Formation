@@ -42,20 +42,20 @@ interface PlanRepositoryInterface extends RepositoryInterface
     public function ofId(Id $id): PlanEntity;
 
     /**
-     * @param BillingCycle $billingCycle 
-     * @return PlanRepositoryInterface 
+     * @param BillingCycle $billingCycle
+     * @return PlanRepositoryInterface
      */
     public function filterByBillingCycle(BillingCycle $billingCycle): self;
 
     /**
-     * @param Status $status 
-     * @return PlanRepositoryInterface 
+     * @param Status $status
+     * @return PlanRepositoryInterface
      */
     public function filterByStatus(Status $status): self;
 
     /**
-     * @param string $terms 
-     * @return PlanRepositoryInterface 
+     * @param string $terms
+     * @return PlanRepositoryInterface
      */
     public function search(string $terms): self;
 

@@ -27,7 +27,6 @@ class ViewEngineProvider implements ServiceProviderInterface
      */
     public function __construct(
         private CustomExtension $customExtension,
-
         #[Inject('config.dirs.root')]
         private string $rootDir,
         #[Inject('config.dirs.views')]
@@ -40,7 +39,8 @@ class ViewEngineProvider implements ServiceProviderInterface
         private bool $enableDebugging = false,
         #[Inject('config.enable_caching')]
         private bool $enableCaching = false,
-    ) {}
+    ) {
+    }
 
     /** @inheritDoc */
     public function register(Application $app): void

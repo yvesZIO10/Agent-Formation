@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Workspace\Domain\Entities;
 
-
 use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\Entities\SubscriptionEntity;
 use DateTime;
@@ -104,8 +103,7 @@ class WorkspaceEntity
         UserEntity $user,
         Name $name,
         WorkspaceKind $kind = WorkspaceKind::SHARED,
-    )
-    {
+    ) {
         $this->id = new Id();
         $this->name = $name;
         $this->kind = $kind;

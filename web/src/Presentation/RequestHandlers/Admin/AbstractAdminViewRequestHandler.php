@@ -8,4 +8,6 @@ use Easy\Router\Attributes\Middleware;
 use Presentation\Middlewares\ViewMiddleware;
 
 #[Middleware(ViewMiddleware::class)]
-class AbstractAdminViewRequestHandler extends AbstractAdminRequestHandler {}
+class AbstractAdminViewRequestHandler extends AbstractAdminRequestHandler
+{
+}

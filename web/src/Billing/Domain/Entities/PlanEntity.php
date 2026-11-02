@@ -50,10 +50,10 @@ class PlanEntity extends AbstractPlanSuperclass
     private ?CouponEntity $coupon = null;
 
     /**
-     * @param Title $title 
-     * @param Price $price 
-     * @param BillingCycle $billingCycle 
-     * @return void 
+     * @param Title $title
+     * @param Price $price
+     * @param BillingCycle $billingCycle
+     * @return void
      */
     public function __construct(
         Title $title,

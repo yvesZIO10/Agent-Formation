@@ -27,22 +27,18 @@ class CalculateMRR
         private Dispatcher $dispatcher,
         private ExchangeInterface $exchange,
         private RateProviderInterface $rateProvider,
-
         #[Inject('option.mrr.calculated_at')]
         private ?string $calculatedAt = null,
-
         #[Inject('option.mrr.cursor_id')]
         private ?string $cursorId = null,
-
         #[Inject('option.mrr.cursor_value')]
         private ?int $cursorMrr = 0,
-
         #[Inject('option.mrr.value')]
         private ?int $value = null,
-
         #[Inject('option.mrr.error')]
         private ?string $error = null,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws NoHandlerFoundException
@@ -94,7 +90,7 @@ class CalculateMRR
 
             $order = $sub->getOrder();
             if (!$order) {
-                // Subscription is not associated with an order, 
+                // Subscription is not associated with an order,
                 // possibly created manually
                 continue;
             }
@@ -102,14 +98,16 @@ class CalculateMRR
             $plan = $sub->getPlan();
             $status = $sub->getStatus();
 
-            // Skip subscriptions that are not active or canceled. 
-            // Canceled subscriptions are not yet ended. 
-            // Other statuses are not expected, except for trial, 
+            // Skip subscriptions that are not active or canceled.
+            // Canceled subscriptions are not yet ended.
+            // Other statuses are not expected, except for trial,
             // trialing does not count towards MRR
-            if (!in_array($status, [
+            if (
+                !in_array($status, [
                 SubscriptionStatus::ACTIVE,
                 SubscriptionStatus::CANCELED,
-            ])) {
+                ])
+            ) {
                 // This case is not expected, but it's good to check
                 continue;
             }
@@ -199,7 +197,7 @@ class CalculateMRR
 
     /**
      * Determines if a subscription is still within the coupon's applicable cycles
-     * 
+     *
      * @param SubscriptionEntity $subscription
      * @param int $cycleCount
      * @return bool

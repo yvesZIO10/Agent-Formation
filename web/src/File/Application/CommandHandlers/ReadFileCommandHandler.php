@@ -13,7 +13,8 @@ class ReadFileCommandHandler
 {
     public function __construct(
         private FileRepositoryInterface $repo
-    ) {}
+    ) {
+    }
 
     /**
      * @throws FileNotFoundException

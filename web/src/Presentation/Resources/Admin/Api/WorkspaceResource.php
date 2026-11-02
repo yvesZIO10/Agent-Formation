@@ -17,7 +17,8 @@ class WorkspaceResource implements JsonSerializable
     public function __construct(
         private WorkspaceEntity $ws,
         private array $extend = []
-    ) {}
+    ) {
+    }
 
     public function jsonSerialize(): array
     {
@@ -49,7 +50,6 @@ class WorkspaceResource implements JsonSerializable
 
         $extend = array_map(
             fn($v) => str_replace('subscription.', '', $v),
-
             array_filter(
                 $this->extend,
                 fn($v) => str_starts_with($v, 'subscription.')
@@ -62,8 +62,8 @@ class WorkspaceResource implements JsonSerializable
     }
 
     /**
-     * @return array<UserResource> 
-     * @throws Exception 
+     * @return array<UserResource>
+     * @throws Exception
      */
     private function getUsers(): array
     {

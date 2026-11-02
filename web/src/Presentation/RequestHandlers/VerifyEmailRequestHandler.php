@@ -61,6 +61,6 @@ class VerifyEmailRequestHandler extends AbstractRequestHandler implements
             return new RedirectResponse('/login');
         }
 
-        return new RedirectResponse('/app/account');
+        return new RedirectResponse('/app/account?verified=1');
     }
 }

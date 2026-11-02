@@ -72,26 +72,6 @@ subscription({{ subscription|json_encode|raw }})
 						</div>
 
 						<div class="min-w-min">
-							<div class="label">
-								{{ p__('label', 'Monthly credits') }}
-							</div>
-
-							<div>
-								<x-credit :data-value="subscription.plan.credit_count"></x-credit>
-							</div>
-						</div>
-
-						<div class="min-w-min">
-							<div class="label">
-								{{ p__('label', 'Credits left') }}
-							</div>
-
-							<div>
-								<x-credit :data-value="subscription.credit_count"></x-credit>
-							</div>
-						</div>
-
-						<div class="min-w-min">
 							<template x-if="subscription.plan.billing_cycle == 'monthly'">
 								<div class="label">{{ __('Monthly') }}</div>
 							</template>
@@ -213,14 +193,6 @@ subscription({{ subscription|json_encode|raw }})
 							</div>
 
 							<div class="min-w-min">
-								<div class="label" x-text="subscription.order.plan.billing_cycle == 'one-time' ? `Add-on credits` : `{{ p__('label', 'Monthly credits') }}`"></div>
-
-								<div>
-									<x-credit :data-value="subscription.order.plan.credit_count"></x-credit>
-								</div>
-							</div>
-
-							<div class="min-w-min">
 								<template x-if="subscription.order.plan.billing_cycle == 'monthly'">
 									<div class="label">{{ __('Monthly') }}</div>
 								</template>
@@ -233,9 +205,6 @@ subscription({{ subscription|json_encode|raw }})
 									<div class="label">{{ __('Lifetime') }}</div>
 								</template>
 
-								<template x-if="subscription.order.plan.billing_cycle == 'one-time'">
-									<div class="label">{{ __('Add-on credits') }}</div>
-								</template>
 
 								<div class="flex gap-2 items-center">
 									<x-money :data-value="subscription.order.total" :currency="subscription.order.currency.code" :minor-units="subscription.order.currency.fraction_digits"></x-money>

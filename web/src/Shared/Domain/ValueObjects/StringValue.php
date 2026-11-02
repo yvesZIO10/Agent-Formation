@@ -11,8 +11,8 @@ class StringValue implements JsonSerializable
     public readonly string $value;
 
     /**
-     * @param string $value 
-     * @return void 
+     * @param string $value
+     * @return void
      */
     public function __construct(string $value)
     {

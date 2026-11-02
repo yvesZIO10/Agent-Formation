@@ -15,7 +15,6 @@ use Shared\Domain\ValueObjects\Id;
  */
 interface FileRepositoryInterface extends RepositoryInterface
 {
-
     /**
      * Retrieves a file by its ID.
      *

@@ -29,9 +29,9 @@ class Count implements JsonSerializable
     }
 
     /**
-     * @throws InvalidValueException 
+     * @throws InvalidValueException
      */
-    private function ensureValueIsValid(?int  $value): void
+    private function ensureValueIsValid(?int $value): void
     {
         if (!is_null($value) && $value < 0) {
             throw new InvalidValueException(sprintf(

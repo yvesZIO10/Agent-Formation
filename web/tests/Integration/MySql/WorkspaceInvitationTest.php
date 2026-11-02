@@ -38,7 +38,7 @@ final class WorkspaceInvitationTest extends HttpTestCase
     {
         $guest = $this->guest();
 
-        $this->request('GET', '/app/workspace/invitations/' . $this->c->invitationToken, $guest);
+        $this->request('GET', '/invitations/' . $this->c->invitationToken, $guest);
 
         self::assertFalse($this->workspace()->hasUser($guest));
     }

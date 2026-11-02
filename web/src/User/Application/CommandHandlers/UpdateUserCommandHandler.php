@@ -16,7 +16,8 @@ class UpdateUserCommandHandler
     public function __construct(
         private UserRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
      * @throws UserNotFoundException

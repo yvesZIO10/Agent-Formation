@@ -16,9 +16,9 @@ class Title implements JsonSerializable
     public readonly string $value;
 
     /**
-     * @param string $value 
-     * @return void 
-     * @throws InvalidValueException 
+     * @param string $value
+     * @return void
+     * @throws InvalidValueException
      */
     public function __construct(string $value)
     {
@@ -33,9 +33,9 @@ class Title implements JsonSerializable
     }
 
     /**
-     * @param string $value 
-     * @return void 
-     * @throws InvalidValueException 
+     * @param string $value
+     * @return void
+     * @throws InvalidValueException
      */
     private function ensureValueIsValid(string $value): void
     {

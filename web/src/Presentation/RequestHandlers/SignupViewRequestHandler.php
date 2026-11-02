@@ -49,18 +49,9 @@ class SignupViewRequestHandler extends AbstractRequestHandler implements
             return new RedirectResponse('/login');
         }
 
-        $providers = $this->factory->listAll();
-        // Seulement sur un serveur de démo (audit C2-18).
-        $demo = env('ENVIRONMENT') === 'demo';
-        $data = [
-            'demo_account_email' => $demo ? env('DEMO_ACCOUNT_EMAIL') : null,
-            'demo_account_password' => $demo ? env('DEMO_ACCOUNT_PASSWORD') : null,
-            'identity_providers' => $providers,
-        ];
-
         return new ViewResponse(
-            '/templates/auth/signup.twig',
-            $data
+            '/templates/product.twig',
+            ['identity_providers' => $this->factory->listAll()]
         );
     }
 }

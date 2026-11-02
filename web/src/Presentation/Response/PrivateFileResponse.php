@@ -26,13 +26,23 @@ final class PrivateFileResponse extends Response
     ) {
         if (is_resource($contents)) {
             $stream = new Stream($contents);
-            if ($stream->isSeekable()) { $sample = $stream->read(8192); $stream->rewind(); }
-            else { $sample = ''; $allowInline = false; }
+            if ($stream->isSeekable()) {
+                $sample = $stream->read(8192);
+                $stream->rewind();
+            } else {
+                $sample = '';
+                $allowInline = false;
+            }
             $size = $stream->getSize();
         } elseif (is_string($contents)) {
-            $stream = new Stream('php://temp', 'wb+'); $stream->write($contents); $stream->rewind();
-            $sample = $contents; $size = strlen($contents);
-        } else { throw new \InvalidArgumentException('File contents must be a string or stream.'); }
+            $stream = new Stream('php://temp', 'wb+');
+            $stream->write($contents);
+            $stream->rewind();
+            $sample = $contents;
+            $size = strlen($contents);
+        } else {
+            throw new \InvalidArgumentException('File contents must be a string or stream.');
+        }
         $detectedType = strtolower((string) (new \finfo(FILEINFO_MIME_TYPE))->buffer($sample));
         $inline = $allowInline
             && in_array($detectedType, self::INLINE_MIME_TYPES, true);

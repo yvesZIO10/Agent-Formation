@@ -39,8 +39,8 @@ function tablerFilled() {
 
 const input = {
     base: './resources/assets/js/base/index.js',
-    app: './resources/assets/js/app/index.js',
-    auth: './resources/assets/js/auth/index.js',
+    product: './resources/assets/js/product/main.jsx',
+    productStyle: './resources/assets/css/product.css',
     admin: './resources/assets/js/admin/index.js',
     style: './resources/assets/css/index.css',
     icons: './resources/assets/css/icons.css',

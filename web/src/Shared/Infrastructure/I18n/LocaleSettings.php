@@ -45,13 +45,12 @@ class LocaleSettings
     public function __construct(
         #[Inject('config.locale.locales')]
         private array $catalogue = [],
-
         #[Inject('config.locale.default')]
         private string $fallbackDefault = 'en-US',
-
         #[Inject('option.locale')]
         private array $option = [],
-    ) {}
+    ) {
+    }
 
     /**
      * Every language the installation ships, each carrying whether it is on.

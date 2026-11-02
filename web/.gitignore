@@ -79,3 +79,7 @@ config/registry/registry.json
 # Documents dropped at the root or in docs/, not project sources
 /docs/developer.zip
 /rapport-fix-footer-chat-editeur.pdf
+
+# Browser journey
+/tests/e2e/shots/
+/tests/e2e/test-results/

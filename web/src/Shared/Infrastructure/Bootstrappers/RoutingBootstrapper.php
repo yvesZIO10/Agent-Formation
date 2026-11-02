@@ -24,7 +24,8 @@ class RoutingBootstrapper implements BootstrapperInterface
         #[Inject('config.enable_caching')]
         private bool $enableCaching = false,
         private ?CacheItemPoolInterface $cache = null,
-    ) {}
+    ) {
+    }
 
     #[Override]
     public function bootstrap(): void

@@ -13,7 +13,8 @@ class SaveLastRun
 {
     public function __construct(
         private Dispatcher $dispatcher,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws NoHandlerFoundException

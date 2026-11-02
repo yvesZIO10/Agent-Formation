@@ -59,7 +59,7 @@ class ReadDoesNotDirtyEntityTest extends TestCase
 
         $field = $this->mappedProperty($reflection, $property);
 
-        $stored = ['memories' => false];
+        $stored = ['marketing' => true];
         $field->setValue($entity, $stored);
 
         $entity->{$getter}();
@@ -88,7 +88,7 @@ class ReadDoesNotDirtyEntityTest extends TestCase
         $entity = $reflection->newInstanceWithoutConstructor();
 
         $this->mappedProperty($reflection, $property)
-            ->setValue($entity, ['memories' => false]);
+            ->setValue($entity, ['marketing' => true]);
 
         $this->assertSame(
             $entity->{$getter}(),

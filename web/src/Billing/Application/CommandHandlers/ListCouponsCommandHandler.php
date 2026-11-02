@@ -15,7 +15,8 @@ class ListCouponsCommandHandler
 {
     public function __construct(
         private CouponRepositoryInterface $repo
-    ) {}
+    ) {
+    }
 
     /**
      * @return Traversable<CouponEntity>

@@ -22,7 +22,7 @@ interface OrderRepositoryInterface extends RepositoryInterface
 {
     /**
      * Add new entityt to the repository
-     * 
+     *
      * @param OrderEntity $order
      * @return OrderRepositoryInterface
      */

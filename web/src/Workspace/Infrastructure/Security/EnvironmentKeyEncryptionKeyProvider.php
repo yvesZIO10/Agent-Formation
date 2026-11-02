@@ -12,7 +12,7 @@ use SensitiveParameter;
 /**
  * Local/staging keyring backed by environment configuration.
  *
- * BYOK_KEK_KEYRING is a JSON object whose positive integer keys are versions
+ * OPTION_KEK_KEYRING is a JSON object whose positive integer keys are versions
  * and whose values are strict base64 encodings of 32 random bytes.
  */
 final class EnvironmentKeyEncryptionKeyProvider implements

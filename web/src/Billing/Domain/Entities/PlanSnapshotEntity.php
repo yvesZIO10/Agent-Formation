@@ -10,6 +10,7 @@ use Shared\Domain\ValueObjects\Id;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'plan_snapshot')]
+#[ORM\HasLifecycleCallbacks]
 class PlanSnapshotEntity extends AbstractPlanSuperclass
 {
     #[ORM\ManyToOne(targetEntity: PlanEntity::class, inversedBy: 'snapshots')]

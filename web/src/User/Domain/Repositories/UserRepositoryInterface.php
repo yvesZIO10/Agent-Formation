@@ -122,9 +122,9 @@ interface UserRepositoryInterface extends RepositoryInterface
     public function search(string $terms): static;
 
     /**
-     * @param SortDirection $dir 
+     * @param SortDirection $dir
      * @param null|SortParameter $sortParameter
-     * @return static 
+     * @return static
      */
     public function sort(
         SortDirection $dir,
@@ -132,14 +132,14 @@ interface UserRepositoryInterface extends RepositoryInterface
     ): static;
 
     /**
-     * @param UserEntity $cursor 
-     * @return Iterator<UserEntity> 
+     * @param UserEntity $cursor
+     * @return Iterator<UserEntity>
      */
     public function startingAfter(UserEntity $cursor): Iterator;
 
     /**
-     * @param UserEntity $cursor 
-     * @return Iterator<UserEntity> 
+     * @param UserEntity $cursor
+     * @return Iterator<UserEntity>
      */
     public function endingBefore(UserEntity $cursor): Iterator;
 }

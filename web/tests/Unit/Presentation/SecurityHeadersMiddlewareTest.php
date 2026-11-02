@@ -65,7 +65,7 @@ final class SecurityHeadersMiddlewareTest extends TestCase
         self::assertStringContainsString("frame-ancestors 'self'", $enforced);
         self::assertStringContainsString("form-action 'self'", $enforced);
         self::assertSame(
-            'avatawork-csp="/security/csp-report"',
+            'csp-endpoint="/security/csp-report"',
             $response->getHeaderLine('Reporting-Endpoints')
         );
         self::assertTrue($response->hasHeader('Content-Security-Policy'));

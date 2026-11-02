@@ -21,8 +21,8 @@ use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 class ReadPlanRequestHandler extends PlanApi implements RequestHandlerInterface
 {
     /**
-     * @param Dispatcher $dispatcher 
-     * @return void 
+     * @param Dispatcher $dispatcher
+     * @return void
      */
     public function __construct(
         private Dispatcher $dispatcher
@@ -30,10 +30,10 @@ class ReadPlanRequestHandler extends PlanApi implements RequestHandlerInterface
     }
 
     /**
-     * @param ServerRequestInterface $request 
-     * @return ResponseInterface 
-     * @throws NotFoundException 
-     * @throws NoHandlerFoundException 
+     * @param ServerRequestInterface $request
+     * @return ResponseInterface
+     * @throws NotFoundException
+     * @throws NoHandlerFoundException
      */
     public function handle(
         ServerRequestInterface $request

@@ -11,11 +11,11 @@ use User\Domain\Exceptions\UserNotFoundException;
 use User\Domain\Repositories\UserRepositoryInterface;
 use User\Domain\ValueObjects\Status;
 
-/** 
+/**
  * Class CreatePasswordRecoveryCommandHandler
  *
- * This class handles the CreatePasswordRecoveryCommand. 
- * It uses UserRepositoryInterface to interact with user data and 
+ * This class handles the CreatePasswordRecoveryCommand.
+ * It uses UserRepositoryInterface to interact with user data and
  * EventDispatcherInterface to dispatch events.
  */
 class CreatePasswordRecoveryCommandHandler
@@ -35,9 +35,9 @@ class CreatePasswordRecoveryCommandHandler
     /**
      * Handles the provided CreatePasswordRecoveryCommand.
      *
-     * It retrieves the user with the email provided in the command. If the user 
-     * status is not active, throws UserNotFoundException. Generates a new 
-     * recovery token for the user and then flushes changes to the repository. 
+     * It retrieves the user with the email provided in the command. If the user
+     * status is not active, throws UserNotFoundException. Generates a new
+     * recovery token for the user and then flushes changes to the repository.
      * Dispatches a PasswordRecoveryCreatedEvent afterwards.
      *
      * @param CreatePasswordRecoveryCommand $cmd The command to handle.
@@ -60,7 +60,7 @@ class CreatePasswordRecoveryCommandHandler
         // Persist the digest and expiry before sending a usable link.
         $this->repo->flush();
 
-        // Create and dispatch a new PasswordRecoveryCreatedEvent with the 
+        // Create and dispatch a new PasswordRecoveryCreatedEvent with the
         // updated user
         $event = new PasswordRecoveryCreatedEvent($user, $token);
         $this->dispatcher->dispatch($event);

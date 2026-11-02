@@ -10,10 +10,10 @@ use Throwable;
 class UnprocessableEntityException extends HttpException
 {
     /**
-     * @param string $message 
-     * @param null|string $param 
-     * @param null|Throwable $previous 
-     * @return void 
+     * @param string $message
+     * @param null|string $param
+     * @param null|Throwable $previous
+     * @return void
      */
     public function __construct(
         ?string $message = null,

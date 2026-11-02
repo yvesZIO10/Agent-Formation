@@ -51,8 +51,8 @@ interface RepositoryInterface extends IteratorAggregate, Countable
     public function flush(): void;
 
     /**
-     * @param MaxResults $maxResults 
-     * @return static 
+     * @param MaxResults $maxResults
+     * @return static
      */
     public function setMaxResults(MaxResults $maxResults): static;
 }

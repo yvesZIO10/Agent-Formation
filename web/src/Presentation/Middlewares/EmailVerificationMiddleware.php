@@ -19,7 +19,8 @@ class EmailVerificationMiddleware implements MiddlewareInterface
     public function __construct(
         #[Inject('option.site.email_verification_policy')]
         private ?string $policy = null
-    ) {}
+    ) {
+    }
 
     public function process(
         ServerRequestInterface $request,

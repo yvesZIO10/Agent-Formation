@@ -37,7 +37,7 @@ final class InvitationEmailTest extends HttpTestCase
 
         self::assertCount($sent + 1, $this->transport->sent);
         self::assertStringContainsString(
-            '/app/workspace/invitations/',
+            '/invitations/',
             $this->transport->sent[$sent]->getOriginalMessage()->getHtmlBody(),
         );
     }

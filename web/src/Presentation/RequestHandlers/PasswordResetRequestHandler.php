@@ -65,8 +65,8 @@ class PasswordResetRequestHandler extends AbstractRequestHandler implements
         $rawToken = $request->getAttribute('token');
         if ($rawToken === null || $rawToken === '') {
             return new ViewResponse(
-                '/templates/auth/reset.twig',
-                ['id' => $userId],
+                '/templates/product.twig',
+                [],
                 headers: self::sensitiveHeaders(),
             );
         }
@@ -106,8 +106,7 @@ class PasswordResetRequestHandler extends AbstractRequestHandler implements
             'X-Robots-Tag' => 'noindex, nofollow, noarchive',
             'Content-Security-Policy' => "default-src 'none'; "
                 . "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; "
-                . "script-src 'self' 'unsafe-eval' "
-                . "'sha256-doRFnW3nryi+jQrYPSy+Rw8PWAa9KWOFPEtgMbXodbU='; "
+                . "script-src 'self'; "
                 . "style-src 'self'; "
                 . "img-src 'self' data:; font-src 'self' data:; "
                 . "connect-src 'self'",

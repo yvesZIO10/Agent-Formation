@@ -15,7 +15,8 @@ class CancelOrderCommandHandler
 {
     public function __construct(
         private OrderRepositoryInterface $repo,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws OrderNotFoundException

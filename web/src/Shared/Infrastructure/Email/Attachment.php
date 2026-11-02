@@ -10,5 +10,6 @@ class Attachment
         public readonly string $content,
         public readonly string $name,
         public readonly ?string $contentType = null,
-    ) {}
+    ) {
+    }
 }

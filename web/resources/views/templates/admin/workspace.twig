@@ -162,22 +162,6 @@ workspace({{ current_workspace|json_encode|raw }})
 						</div>
 
 						<div class="w-40 min-w-min">
-							<div class="label">
-								{{ p__('label', 'Monthly credits') }}
-							</div>
-
-							<x-credit :data-value="workspace.subscription.plan.credit_count"></x-credit>
-						</div>
-
-						<div class="w-40 min-w-min">
-							<div class="label">
-								{{ p__('label', 'Credits left') }}
-							</div>
-
-							<x-credit :data-value="workspace.subscription.credit_count"></x-credit>
-						</div>
-
-						<div class="w-40 min-w-min">
 							<template x-if="workspace.subscription.plan.billing_cycle == 'monthly'">
 								<div class="label">{{ __('Monthly') }}</div>
 							</template>
@@ -333,7 +317,7 @@ workspace({{ current_workspace|json_encode|raw }})
 					<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
 						<div class="col-span-3">{{ p__('label', 'Order') }}</div>
 						<div class="col-span-2">{{ p__('label', 'Status') }}</div>
-						<div class="col-span-2">{{ p__('label', 'Credits') }}</div>
+						<div class="col-span-2">{{ p__('label', 'Members') }}</div>
 						<div class="col-span-2">{{ p__('label', 'Total') }}</div>
 						<div class="col-span-2">{{ p__('label', 'Created') }}</div>
 						<div class="col-span-1"></div>

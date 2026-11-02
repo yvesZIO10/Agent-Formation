@@ -28,8 +28,8 @@ final class ConfigurationProbe
     }
 
     /**
-     * The provider in use answers: the keyring may come from BYOK_KEK_KEYRING,
-     * from the protected file BYOK_KEK_KEYRING_FILE (the recette) or from a
+     * The provider in use answers: the keyring may come from OPTION_KEK_KEYRING,
+     * from the protected file OPTION_KEK_KEYRING_FILE (the recette) or from a
      * KMS adapter; reading the environment variable alone took a working
      * server out of service.
      */

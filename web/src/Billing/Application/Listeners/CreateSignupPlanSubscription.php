@@ -14,13 +14,12 @@ class CreateSignupPlanSubscription
 {
     public function __construct(
         private Dispatcher $dispatcher,
-
         #[Inject('option.billing.signup_plan')]
         private ?string $planId = null,
-
         #[Inject('option.billing.trial_period_days')]
         private ?int $trialPeriodDays = 0
-    ) {}
+    ) {
+    }
 
     public function __invoke(UserCreatedEvent $event): void
     {

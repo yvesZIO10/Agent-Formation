@@ -10,10 +10,10 @@ use Throwable;
 class GatewayNotFoundException extends Exception
 {
     /**
-     * @param string $gateway 
-     * @param int $code 
-     * @param null|Throwable $previous 
-     * @return void 
+     * @param string $gateway
+     * @param int $code
+     * @param null|Throwable $previous
+     * @return void
      */
     public function __construct(
         public readonly string $gateway,

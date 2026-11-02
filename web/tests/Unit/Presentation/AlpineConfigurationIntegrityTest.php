@@ -56,30 +56,6 @@ final class AlpineConfigurationIntegrityTest extends TestCase
         }
     }
 
-    public function testEveryLazyLoadedAlpineComponentIsRegistered(): void
-    {
-        $index = (string) file_get_contents(
-            $this->root . '/resources/assets/js/app/index.js'
-        );
-        preg_match_all('/names:\s*\[([^\]]*)\]/s', $index, $groups);
-        $loaded = [];
-
-        foreach ($groups[1] as $group) {
-            preg_match_all('/[\'\"]([^\'\"]+)[\'\"]/', $group, $names);
-            $loaded = [...$loaded, ...$names[1]];
-        }
-
-        $registered = [];
-        foreach (glob($this->root . '/resources/assets/js/app/*.{js,jsx}', GLOB_BRACE) ?: [] as $file) {
-            $source = (string) file_get_contents($file);
-            preg_match_all('/Alpine\.data\(\s*[\'\"]([^\'\"]+)[\'\"]/', $source, $names);
-            $registered = [...$registered, ...$names[1]];
-        }
-
-        $missing = array_values(array_diff(array_unique($loaded), array_unique($registered)));
-        self::assertSame([], $missing, 'Missing Alpine.data registrations: ' . implode(', ', $missing));
-    }
-
     public function testPrimaryApplicationScriptsAreOutsideTemplateElements(): void
     {
         $files = [

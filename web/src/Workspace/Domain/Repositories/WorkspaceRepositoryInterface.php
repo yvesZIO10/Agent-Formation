@@ -12,7 +12,6 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 use Workspace\Domain\ValueObjects\SortParameter;
 
-
 /**
  * This interface represents a workspace repository.
  */
@@ -72,10 +71,10 @@ interface WorkspaceRepositoryInterface extends RepositoryInterface
     public function endingBefore(WorkspaceEntity $cursor): Iterator;
 
     /**
-     * Filter the workspace entities 
+     * Filter the workspace entities
      * based on whether they have a subscription or not.
      *
-     * @param bool $has Whether the workspace entities should have a 
+     * @param bool $has Whether the workspace entities should have a
      * subscription or not.
      * @return WorkspaceRepositoryInterface The filtered workspace repository.
      */

@@ -19,8 +19,8 @@ class CountPlansCommand
     public ?string $query = null;
 
     /**
-     * @param int $status 
-     * @return CountPlansCommand 
+     * @param int $status
+     * @return CountPlansCommand
      */
     public function setStatus(int $status): self
     {
@@ -29,8 +29,8 @@ class CountPlansCommand
     }
 
     /**
-     * @param string $billingCycle 
-     * @return CountPlansCommand 
+     * @param string $billingCycle
+     * @return CountPlansCommand
      */
     public function setBillingCycle(string $billingCycle): self
     {

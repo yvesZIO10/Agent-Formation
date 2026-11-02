@@ -23,16 +23,14 @@ class CurrencyApi implements RateProviderInterface
     public function __construct(
         private Dispatcher $dispatcher,
         private Client $client,
-
         #[Inject('option.currencyapi.api_key')]
         private ?string $apiKey = null,
-
         #[Inject('option.currencyapi.updated_at')]
         private ?string $updatedAt = null,
-
         #[Inject('option.currencyapi.rates')]
         private ?array $rates = null,
-    ) {}
+    ) {
+    }
 
     public function getName(): string
     {

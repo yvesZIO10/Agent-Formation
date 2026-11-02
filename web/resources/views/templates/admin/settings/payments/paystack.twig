@@ -31,7 +31,7 @@
 					<ul class="info mt-2">
 						<li>{{ __('A key starting with sk_test_ uses the test mode, sk_live_ the live mode.') }}</li>
 						<li>{{ __('Empty here: the key of the PAYSTACK_SECRET_KEY environment variable applies.') }}</li>
-						<li>{{ __('Webhook URL to give to Paystack:') }} <code>{{ option.site.is_secure|default(false) ? 'https' : 'http' }}://{{ option.site.domain ?? '' }}/webhooks/paystack</code></li>
+						<li>{{ __('Webhook URL to give to Paystack:') }} <code x-text="`${location.origin}/webhooks/paystack`"></code></li>
 					</ul>
 				</div>
 			</section>

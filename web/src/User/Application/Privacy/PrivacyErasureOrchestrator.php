@@ -90,21 +90,25 @@ final class PrivacyErasureOrchestrator implements
         $maximumPasses = (count(PrivacyErasureStep::ordered()) * 3) + 3;
 
         for ($pass = 0; $pass < $maximumPasses; $pass++) {
-            if (in_array($receipt->status, [
+            if (
+                in_array($receipt->status, [
                 PrivacyErasureStatus::COMPLETED,
                 PrivacyErasureStatus::HELD,
                 PrivacyErasureStatus::FAILED,
-            ], true)) {
+                ], true)
+            ) {
                 break;
             }
 
             $receipt = $this->process($receipt->receiptId);
         }
 
-        if (!in_array($receipt->status, [
+        if (
+            !in_array($receipt->status, [
             PrivacyErasureStatus::COMPLETED,
             PrivacyErasureStatus::HELD,
-        ], true)) {
+            ], true)
+        ) {
             throw new \RuntimeException(
                 'Immediate account erasure did not complete: '
                 . $receipt->status->value

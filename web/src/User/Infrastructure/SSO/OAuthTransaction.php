@@ -28,22 +28,25 @@ final class OAuthTransaction
             throw new InvalidArgumentException('Invalid OAuth provider identifier.');
         }
 
-        if (!in_array($intent, [
+        if (
+            !in_array($intent, [
             self::INTENT_LOGIN,
             self::INTENT_LINK,
-        ], true)) {
+            ], true)
+        ) {
             throw new InvalidArgumentException('Invalid OAuth transaction intent.');
         }
 
         if ($intent === self::INTENT_LINK && $linkUserId === null) {
             throw new InvalidArgumentException('OAuth link transactions require a user.');
         }
-        if ($linkUserId !== null && !in_array($intent, [
+        if (
+            $linkUserId !== null && !in_array($intent, [
             self::INTENT_LINK,
-        ], true)) {
+            ], true)
+        ) {
             throw new InvalidArgumentException('This OAuth intent cannot bind a user.');
         }
-
     }
 
     public function isAccountLink(): bool

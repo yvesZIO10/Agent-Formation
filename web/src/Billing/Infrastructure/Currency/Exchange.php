@@ -14,7 +14,8 @@ class Exchange implements ExchangeInterface
 {
     public function __construct(
         private RateProviderInterface $provider
-    ) {}
+    ) {
+    }
 
     #[Override]
     public function convert(

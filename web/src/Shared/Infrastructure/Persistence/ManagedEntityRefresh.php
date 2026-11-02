@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace Shared\Infrastructure\Persistence;
 
 use Doctrine\DBAL\LockMode;
@@ -12,15 +14,28 @@ final class ManagedEntityRefresh
     {
         $metadata = $em->getClassMetadata($entity::class);
         foreach ($metadata->embeddedClasses as $property => $mapping) {
-            if (str_contains($property, '.') || empty($mapping['class'])) { continue; }
+            if (str_contains($property, '.') || empty($mapping['class'])) {
+                continue;
+            }
             $declaring = $metadata->getReflectionClass();
-            while (!$declaring->hasProperty($property) && $declaring->getParentClass()) { $declaring = $declaring->getParentClass(); }
+            while (!$declaring->hasProperty($property) && $declaring->getParentClass()) {
+                $declaring = $declaring->getParentClass();
+            }
             $field = $declaring->getProperty($property);
-            if ($field->isReadOnly()) { continue; }
+            if ($field->isReadOnly()) {
+                continue;
+            }
             $type = new \ReflectionClass($mapping['class']);
             $hasReadonly = false;
-            foreach ($type->getProperties() as $member) { if ($member->isReadOnly()) { $hasReadonly = true; break; } }
-            if ($hasReadonly) { $field->setValue($entity, $type->newInstanceWithoutConstructor()); }
+            foreach ($type->getProperties() as $member) {
+                if ($member->isReadOnly()) {
+                    $hasReadonly = true;
+                    break;
+                }
+            }
+            if ($hasReadonly) {
+                $field->setValue($entity, $type->newInstanceWithoutConstructor());
+            }
         }
         $em->refresh($entity, $lock);
     }

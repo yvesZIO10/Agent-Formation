@@ -31,13 +31,14 @@ class ListUsersRequestHandler extends UserApi implements
      */
     public function __construct(
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     /**
-     * @param ServerRequestInterface $request 
-     * @return ResponseInterface 
-     * @throws HttpException 
-     * @throws NoHandlerFoundException 
+     * @param ServerRequestInterface $request
+     * @return ResponseInterface
+     * @throws HttpException
+     * @throws NoHandlerFoundException
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

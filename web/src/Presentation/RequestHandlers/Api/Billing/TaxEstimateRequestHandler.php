@@ -35,7 +35,7 @@ class TaxEstimateRequestHandler extends BillingApi implements RequestHandlerInte
         private Dispatcher $dispatcher,
         private ServiceCollectionInterface $services,
         #[Inject('option.billing.currency')]
-        private ?string $currency = 'USD',
+        private ?string $currency = 'XOF',
         #[Inject('option.billing.tax_engine')]
         private string $taxEngine = NullTaxEngine::LOOKUP_KEY,
     ) {

@@ -15,7 +15,8 @@ class ListUsersCommandHandler
 {
     public function __construct(
         private UserRepositoryInterface $repo
-    ) {}
+    ) {
+    }
 
     /**
      * @return Traversable<UserEntity>

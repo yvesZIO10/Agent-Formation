@@ -18,10 +18,10 @@ class PreferencesBootstrapper implements BootstrapperInterface
     public function __construct(
         private Application $app,
         private RateProviderCollectionInterface $rateProviderCollection,
-
         #[Inject('option.currency.provider')]
         private ?string $currencyProviderKey = null,
-    ) {}
+    ) {
+    }
 
     #[Override]
     public function bootstrap(): void

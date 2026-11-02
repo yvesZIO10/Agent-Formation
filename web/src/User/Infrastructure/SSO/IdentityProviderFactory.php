@@ -20,7 +20,8 @@ class IdentityProviderFactory implements IdentityProviderFactoryInterface
      */
     public function __construct(
         private ContainerInterface $container,
-    ) {}
+    ) {
+    }
 
     /**
      * @inheritDoc

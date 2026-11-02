@@ -11,7 +11,9 @@ use Throwable;
 
 class ConfigResolver implements ResolverInterface
 {
-    public function __construct(private Config $config) {}
+    public function __construct(private Config $config)
+    {
+    }
 
     #[Override]
     public function resolve(string $id): mixed

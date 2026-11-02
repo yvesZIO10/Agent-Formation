@@ -13,7 +13,9 @@ class OrderResource implements JsonSerializable
 {
     use Traits\TwigResource;
 
-    public function __construct(private OrderEntity $order) {}
+    public function __construct(private OrderEntity $order)
+    {
+    }
 
     public function jsonSerialize(): array
     {

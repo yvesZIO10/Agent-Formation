@@ -21,7 +21,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 {
     /**
      * Add new entity to the repository
-     * 
+     *
      * @param CouponEntity $coupon
      * @return CouponRepositoryInterface
      */
@@ -29,7 +29,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Remove the entity from the repository
-     * 
+     *
      * @param CouponEntity $coupon
      * @return CouponRepositoryInterface
      */
@@ -37,7 +37,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Find entity by id
-     * 
+     *
      * @param Id $id
      * @return CouponEntity
      * @throws CouponNotFoundException
@@ -46,7 +46,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Find entity by code
-     * 
+     *
      * @param Code $code
      * @return CouponEntity
      * @throws CouponNotFoundException
@@ -55,7 +55,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Find entity by unique key
-     * 
+     *
      * @param Code|Id $key
      * @return CouponEntity
      * @throws CouponNotFoundException
@@ -71,7 +71,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Filter by billing cycle
-     * 
+     *
      * @param BillingCycle $billingCycle
      * @return CouponRepositoryInterface
      */
@@ -79,7 +79,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Filter by discount type
-     * 
+     *
      * @param DiscountType $discountType
      * @return CouponRepositoryInterface
      */
@@ -87,7 +87,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Filter by plan
-     * 
+     *
      * @param Id|PlanEntity $plan
      * @return CouponRepositoryInterface
      */
@@ -95,7 +95,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Search by terms
-     * 
+     *
      * @param string $terms
      * @return CouponRepositoryInterface
      */
@@ -103,7 +103,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Sort by direction and parameter
-     * 
+     *
      * @param SortDirection $dir
      * @param null|CouponSortParameter $sortParameter
      * @return static
@@ -115,7 +115,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Starting after cursor
-     * 
+     *
      * @param CouponEntity $cursor
      * @return Iterator<CouponEntity>
      */
@@ -123,7 +123,7 @@ interface CouponRepositoryInterface extends RepositoryInterface
 
     /**
      * Ending before cursor
-     * 
+     *
      * @param CouponEntity $cursor
      * @return Iterator<CouponEntity>
      */

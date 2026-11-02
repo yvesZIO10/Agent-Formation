@@ -12,4 +12,6 @@ use User\Infrastructure\Listeners\SendWelcomeEmail;
 #[Listener(CreateSignupPlanSubscription::class)]
 #[Listener(SendWelcomeEmail::class)]
 #[Listener(SendVerificationEmail::class)]
-class UserCreatedEvent extends AbstractUserEvent {}
+class UserCreatedEvent extends AbstractUserEvent
+{
+}

@@ -30,9 +30,9 @@ interface SubscriptionRepositoryInterface extends RepositoryInterface
     public function ofId(Id $id): SubscriptionEntity;
 
     /**
-     * @param PaymentGateway $gateway 
-     * @param ExternalId $id 
-     * @return SubscriptionEntity 
+     * @param PaymentGateway $gateway
+     * @param ExternalId $id
+     * @return SubscriptionEntity
      * @throws SubscriptionNotFoundException
      */
     public function ofExteranlId(

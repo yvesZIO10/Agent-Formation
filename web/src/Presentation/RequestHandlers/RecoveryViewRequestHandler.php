@@ -34,6 +34,6 @@ class RecoveryViewRequestHandler extends AbstractRequestHandler implements
             );
         }
 
-        return new ViewResponse('/templates/auth/recovery.twig');
+        return new ViewResponse('/templates/product.twig');
     }
 }

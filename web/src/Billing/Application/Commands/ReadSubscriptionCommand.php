@@ -31,15 +31,15 @@ class ReadSubscriptionCommand
     }
 
     /**
-     * @param string $gateway 
-     * @param string $externalId 
-     * @return ReadSubscriptionCommand 
+     * @param string $gateway
+     * @param string $externalId
+     * @return ReadSubscriptionCommand
      */
     public static function createByExternalId(
         string $gateway,
         string $externalId,
     ): ReadSubscriptionCommand {
-        $cmd = new self;
+        $cmd = new self();
         $cmd->externalId = new ExternalId($externalId);
         $cmd->gateway = new PaymentGateway($gateway);
 
@@ -47,12 +47,12 @@ class ReadSubscriptionCommand
     }
 
     /**
-     * @param string $id 
-     * @return ReadSubscriptionCommand 
+     * @param string $id
+     * @return ReadSubscriptionCommand
      */
     public static function createById(string $id): ReadSubscriptionCommand
     {
-        $cmd = new self;
+        $cmd = new self();
         $cmd->id = new Id($id);
 
         return $cmd;

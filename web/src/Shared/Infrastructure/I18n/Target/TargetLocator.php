@@ -36,7 +36,8 @@ class TargetLocator
         private string $localeDir,
         #[Inject('config.dirs.views')]
         private string $viewsDir,
-    ) {}
+    ) {
+    }
 
     /**
      * @return string[] The file extensions every scan looks at

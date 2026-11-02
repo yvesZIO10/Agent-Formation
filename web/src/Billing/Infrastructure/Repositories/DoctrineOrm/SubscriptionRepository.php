@@ -43,10 +43,10 @@ class SubscriptionRepository extends AbstractRepository implements
     private ?SubscriptionSortParameter $sortParameter = null;
 
     /**
-     * @param EntityManagerInterface $em 
-     * @return void 
-     * @throws InvalidArgumentException 
-     * @throws RuntimeException 
+     * @param EntityManagerInterface $em
+     * @return void
+     * @throws InvalidArgumentException
+     * @throws RuntimeException
      */
     public function __construct(EntityManagerInterface $em)
     {
@@ -69,9 +69,9 @@ class SubscriptionRepository extends AbstractRepository implements
 
     /**
      * @inheritDoc
-     * @throws DomainException 
-     * @throws InvalidArgumentException 
-     * @throws RuntimeException 
+     * @throws DomainException
+     * @throws InvalidArgumentException
+     * @throws RuntimeException
      */
     public function ofExteranlId(
         PaymentGateway $gateway,
@@ -228,9 +228,9 @@ class SubscriptionRepository extends AbstractRepository implements
 
     /**
      * @inheritDoc
-     * @throws LogicException 
-     * @throws CacheInvalidArgumentException 
-     * @throws ORMException 
+     * @throws LogicException
+     * @throws CacheInvalidArgumentException
+     * @throws ORMException
      */
     public function startingAfter(SubscriptionEntity $cursor): Iterator
     {
@@ -252,8 +252,8 @@ class SubscriptionRepository extends AbstractRepository implements
     }
 
     /**
-     * @param SubscriptionEntity $cursor 
-     * @return string 
+     * @param SubscriptionEntity $cursor
+     * @return string
      */
     private function getCompareValue(
         SubscriptionEntity $cursor

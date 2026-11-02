@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verifications:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Fichier .env de la CI, secrets jetables
+        run: |
+          cp .env.example .env
+          php scripts/generate-env-secrets.php >> .env
+
+      - name: Construction des images
+        run: docker compose --profile test build app test
+
+      - name: phpunit sur MySQL réel
+        run: docker compose --profile test run --rm test
+
+      - name: phpcs
+        run: docker compose --profile test run --rm --no-deps --entrypoint vendor/bin/phpcs test
+
+      - name: phpstan, sans erreur nouvelle par rapport à la référence
+        run: docker compose --profile test run --rm --no-deps --entrypoint vendor/bin/phpstan test analyse --no-progress --memory-limit=1G
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.18.0
+
+      - name: Compilation du front
+        run: |
+          npm ci
+          npm run build
+          node scripts/check-product-locale.mjs

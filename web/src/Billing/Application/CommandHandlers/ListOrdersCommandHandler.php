@@ -15,7 +15,8 @@ class ListOrdersCommandHandler
 {
     public function __construct(
         private OrderRepositoryInterface $repo,
-    ) {}
+    ) {
+    }
 
     /**
      * @return Traversable<OrderEntity>

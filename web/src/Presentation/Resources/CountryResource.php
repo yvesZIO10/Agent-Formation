@@ -12,7 +12,8 @@ class CountryResource implements JsonSerializable
 {
     public function __construct(
         private null|string|CountryCode $alphaCode
-    ) {}
+    ) {
+    }
 
     public function jsonSerialize(): ?array
     {

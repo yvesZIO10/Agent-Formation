@@ -15,8 +15,8 @@ class ExternalId implements JsonSerializable
     public readonly ?string $value;
 
     /**
-     * @param null|string $value 
-     * @return void 
+     * @param null|string $value
+     * @return void
      */
     public function __construct(?string $value = null)
     {

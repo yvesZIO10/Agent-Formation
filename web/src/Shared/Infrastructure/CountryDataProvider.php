@@ -14,7 +14,8 @@ class CountryDataProvider
 
     public function __construct(
         private CacheInterface $cache,
-    ) {}
+    ) {
+    }
 
     /**
      * Returns all countries with their subdivisions.

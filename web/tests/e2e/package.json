@@ -1,0 +1,8 @@
+{
+  "name": "agent-formation-e2e",
+  "private": true,
+  "description": "Le parcours client dans un vrai navigateur : bash scripts/e2e.sh",
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  }
+}

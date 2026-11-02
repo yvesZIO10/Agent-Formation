@@ -45,7 +45,7 @@ function prepareIslands(active) {
 }
 
 async function bootstrap() {
-    await (window.avataworkBaseReady || Promise.resolve());
+    await (window.baseReady || Promise.resolve());
     const active = collectAlpineUsage();
     const islands = prepareIslands(active);
     const blocking = componentNamesRequiredBeforeStart(active);

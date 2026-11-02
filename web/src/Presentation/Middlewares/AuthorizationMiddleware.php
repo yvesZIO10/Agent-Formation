@@ -22,10 +22,10 @@ class AuthorizationMiddleware implements MiddlewareInterface
     }
 
     /**
-     * @param ServerRequestInterface $request 
-     * @param RequestHandlerInterface $handler 
-     * @return ResponseInterface 
-     * @throws HttpException 
+     * @param ServerRequestInterface $request
+     * @param RequestHandlerInterface $handler
+     * @return ResponseInterface
+     * @throws HttpException
      */
     public function process(
         ServerRequestInterface $request,

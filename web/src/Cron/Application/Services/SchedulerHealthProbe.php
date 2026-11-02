@@ -16,8 +16,7 @@ final readonly class SchedulerHealthProbe
     public function __construct(
         private OptionRepositoryInterface $options,
         private ?EntityManagerInterface $em = null,
-    )
-    {
+    ) {
     }
 
     /** @return array{health:string,last_run_at:?string,age_seconds:?int,stale_after_seconds:int} */

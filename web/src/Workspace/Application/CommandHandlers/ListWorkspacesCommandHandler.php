@@ -13,7 +13,6 @@ use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 
 class ListWorkspacesCommandHandler
 {
-
     public function __construct(
         private WorkspaceRepositoryInterface $repo
     ) {

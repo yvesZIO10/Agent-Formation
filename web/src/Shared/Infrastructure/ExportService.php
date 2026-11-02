@@ -21,7 +21,8 @@ class ExportService
     public function __construct(
         private EmailService $service,
         private Dispatcher $dispatcher,
-    ) {}
+    ) {
+    }
 
     /**
      * @param EmailValueObject|string $to The email address to send the export to

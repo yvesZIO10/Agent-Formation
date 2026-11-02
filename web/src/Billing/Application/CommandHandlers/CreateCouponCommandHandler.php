@@ -18,7 +18,8 @@ class CreateCouponCommandHandler
         private CouponRepositoryInterface $repo,
         private PlanRepositoryInterface $planRepo,
         private EventDispatcherInterface $dispatcher,
-    ) {}
+    ) {
+    }
 
     public function handle(CreateCouponCommand $cmd): CouponEntity
     {

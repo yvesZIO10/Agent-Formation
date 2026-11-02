@@ -22,14 +22,14 @@ class IpService
         private ClientInterface $client,
         private RequestFactoryInterface $requestFactory,
         private CacheInterface $cache,
-
         #[Inject('config.enable_caching')]
         private bool $enableCaching = false,
-    ) {}
+    ) {
+    }
 
     /**
      * Get IP information for a specific IP or current user
-     * 
+     *
      * @param string $ip IP address to look up
      * @return array{
      *     ipVersion?: int,
@@ -65,7 +65,7 @@ class IpService
 
     /**
      * Fetch IP location data from API
-     * 
+     *
      * @param string $ip IP address to look up
      * @return array{
      *     ipVersion?: int,
@@ -133,7 +133,7 @@ class IpService
 
     /**
      * Get cached location data for an IP
-     * 
+     *
      * @param string $cacheKey Cache key
      * @return array<string,mixed>|null Cached location data or null if not found/expired
      * @throws InvalidArgumentException When cache operations fail
@@ -151,7 +151,7 @@ class IpService
 
     /**
      * Cache location data for an IP
-     * 
+     *
      * @param string $cacheKey Cache key
      * @param array<string,mixed> $data Location data to cache
      * @return void
@@ -164,7 +164,7 @@ class IpService
 
     /**
      * Generate cache key for an IP address
-     * 
+     *
      * @param string $ip IP address or 'current' for current user
      * @return string Cache key
      */

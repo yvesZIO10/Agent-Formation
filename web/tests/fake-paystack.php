@@ -8,6 +8,9 @@ declare(strict_types=1);
  * looks like is set in a JSON file, which also logs every request: a test sets
  * the world, then reads what was asked of it.
  *
+ * With FAKE_PAYSTACK_PUBLIC_URL set (compose profile "test" only) it also shows
+ * a checkout page, so that a browser can pay like a customer.
+ *
  * ponytail: documented samples only, never compared with the real Paystack.
  */
 
@@ -41,9 +44,44 @@ if (($state['down'] ?? false) === true) {
     $reply(503, ['status' => false, 'message' => 'Service unavailable']);
 }
 
+$public = getenv('FAKE_PAYSTACK_PUBLIC_URL');
+
+if ($public && preg_match('~\A/checkout/(.+)\z~', $path, $match) === 1) {
+    $reference = rawurldecode($match[1]);
+    $pending = $state['pending'][$reference] ?? null;
+    if ($pending === null) {
+        $reply(404, ['status' => false, 'message' => 'Unknown transaction']);
+    }
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $state['transactions'][$reference] = ['status' => 'success', 'amount' => $pending['amount']];
+        $persist = $state;
+        ftruncate($handle, 0);
+        rewind($handle);
+        fwrite($handle, json_encode($persist));
+        flock($handle, LOCK_UN);
+        header('Location: ' . $pending['callback_url'] . '?reference=' . rawurlencode($reference), true, 302);
+        exit;
+    }
+
+    ftruncate($handle, 0);
+    rewind($handle);
+    fwrite($handle, json_encode($state));
+    flock($handle, LOCK_UN);
+    header('Content-Type: text/html; charset=utf-8');
+    $amount = number_format($pending['amount'] / 100, 0, ',', ' ');
+    echo "<!doctype html><meta charset=utf-8><title>Faux Paystack</title>"
+        . "<h1>Faux Paystack, mode test</h1><p>Montant : $amount XOF</p>"
+        . "<form method=post><button>Payer</button></form>";
+    exit;
+}
+
 if ($path === '/transaction/initialize') {
+    $state['pending'][$body['reference']] = ['amount' => $body['amount'], 'callback_url' => $body['callback_url']];
     $reply(200, ['status' => true, 'message' => 'Authorization URL created', 'data' => [
-        'authorization_url' => 'https://checkout.paystack.com/fake',
+        'authorization_url' => $public
+            ? $public . '/checkout/' . rawurlencode($body['reference'])
+            : 'https://checkout.paystack.com/fake',
         'access_code' => 'fake',
         'reference' => $body['reference'],
     ]]);

@@ -35,8 +35,8 @@ keyring_missing() {
 }
 
 if keyring_missing "$AUDIT_LOG_HMAC_KEYS" "$AUDIT_LOG_HMAC_CURRENT_VERSION" \
-    || keyring_missing "$BYOK_KEK_KEYRING" "$BYOK_KEK_CURRENT_VERSION"; then
-    echo "ERROR: AUDIT_LOG_HMAC_KEYS and BYOK_KEK_KEYRING must be configured (with their *_CURRENT_VERSION >= 1)." >&2
+    || keyring_missing "$OPTION_KEK_KEYRING" "$OPTION_KEK_CURRENT_VERSION"; then
+    echo "ERROR: AUDIT_LOG_HMAC_KEYS and OPTION_KEK_KEYRING must be configured (with their *_CURRENT_VERSION >= 1)." >&2
     echo "Generate them once with: php scripts/generate-env-secrets.php >> .env" >&2
     echo "(or: docker run --rm -v \"\${PWD}:/app\" php:8.5.12-cli-bookworm php /app/scripts/generate-env-secrets.php >> .env)" >&2
     exit 1
@@ -45,7 +45,7 @@ fi
 # Configuration preflight: boot the application once, so that every production
 # guard (DEBUG, CACHE, JWT secret, keyrings, database driver) stops the
 # container before it serves anything, whatever RUN_MIGRATIONS says.
-if ! preflight="$(as_www_data php /var/www/html/bin/console list 2>&1)"; then
+if ! preflight="$(as_www_data php /var/www/html/scripts/preflight.php 2>&1)"; then
     echo "ERROR: the application refuses to start with this configuration:" >&2
     echo "$preflight" >&2
     exit 1

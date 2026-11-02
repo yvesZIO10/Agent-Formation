@@ -9,6 +9,7 @@ use Easy\Container\Attributes\Inject;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Shared\Infrastructure\BootstrapperInterface;
+use Shared\Infrastructure\Config\ProductionConfigurationGuard;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport\NullTransport;
@@ -18,33 +19,36 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
 class MailerBootstrapper implements BootstrapperInterface
 {
     /**
-     * @param Application $app 
-     * @param EventDispatcherInterface $dispatcher 
-     * @param LoggerInterface $logger 
-     * @param null|string $transport 
-     * @param array $smtp 
-     * @return void 
+     * @param Application $app
+     * @param EventDispatcherInterface $dispatcher
+     * @param LoggerInterface $logger
+     * @param null|string $transport
+     * @param array $smtp
+     * @return void
      */
     public function __construct(
         private Application $app,
         private EventDispatcherInterface $dispatcher,
         private LoggerInterface $logger,
-
         #[Inject('option.mail.transport')]
         private ?string $transport = null,
-
         #[Inject('option.smtp')]
         private array $smtp = [],
-    ) {}
+    ) {
+    }
 
     /** @return void  */
     public function bootstrap(): void
     {
         // The back office first, then the environment (Mailpit in docker-compose.yml).
-        switch ($this->transport ?: env('MAIL_TRANSPORT')) {
+        $name = $this->transport ?: env('MAIL_TRANSPORT');
+        $host = $this->smtp['host'] ?? env('SMTP_HOST', 'localhost');
+        ProductionConfigurationGuard::assertMailerIsReal((string) env('ENVIRONMENT', 'prod'), $name, $host);
+
+        switch ($name) {
             case 'smtp':
                 $transport = new EsmtpTransport(
-                    $this->smtp['host'] ?? env('SMTP_HOST', 'localhost'),
+                    $host,
                     (int)($this->smtp['port'] ?? env('SMTP_PORT', 0)),
                     dispatcher: $this->dispatcher
                 );

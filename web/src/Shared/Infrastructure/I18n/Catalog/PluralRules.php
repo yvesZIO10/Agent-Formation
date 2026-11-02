@@ -26,7 +26,8 @@ class PluralRules
         public readonly string $formula,
         public readonly array $categories = [],
         public readonly array $examples = [],
-    ) {}
+    ) {
+    }
 
     public static function forCatalog(
         Translations $translations,

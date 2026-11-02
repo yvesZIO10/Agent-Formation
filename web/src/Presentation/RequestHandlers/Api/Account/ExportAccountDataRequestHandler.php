@@ -52,7 +52,7 @@ final class ExportAccountDataRequestHandler extends AccountApi implements
         return new Response($stream, headers: [
             'Content-Type' => 'application/json; charset=utf-8',
             'Content-Disposition' =>
-                'attachment; filename="avatawork-data-export.json"',
+                'attachment; filename="agent-formation-data-export.json"',
             'Cache-Control' => 'no-store, private',
             'Pragma' => 'no-cache',
             'X-Content-Type-Options' => 'nosniff',

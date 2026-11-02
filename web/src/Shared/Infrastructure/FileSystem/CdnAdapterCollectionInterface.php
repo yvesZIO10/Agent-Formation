@@ -11,9 +11,9 @@ interface CdnAdapterCollectionInterface extends IteratorAggregate
 {
     /**
      * Add a CDN implementation to the collection.
-     * 
+     *
      * @param string $key The key to register the implementation under.
-     * @param class-string<CdnAdapterInterface>|CdnAdapterInterface $adapter 
+     * @param class-string<CdnAdapterInterface>|CdnAdapterInterface $adapter
      * The adapter to register.
      * @return static
      */
@@ -24,7 +24,7 @@ interface CdnAdapterCollectionInterface extends IteratorAggregate
 
     /**
      * Get a CDN implementation from the collection.
-     * 
+     *
      * @param string $key The key to retrieve the implementation for.
      * @return CdnAdapterInterface
      */

@@ -21,14 +21,14 @@ class NotFoundRequestHandler extends AbstractRequestHandler implements
     RequestHandlerInterface
 {
     /**
-     * @param ServerRequestInterface $request 
-     * @return ResponseInterface 
+     * @param ServerRequestInterface $request
+     * @return ResponseInterface
      */
     public function handle(
         ServerRequestInterface $request
     ): ResponseInterface {
         return new ViewResponse(
-            'templates/404.twig',
+            '/templates/product.twig',
             status: StatusCode::NOT_FOUND
         );
     }

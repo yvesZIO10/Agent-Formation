@@ -21,7 +21,6 @@ class EndCancelledSubscriptions
 {
     public function __construct(
         private Dispatcher $dispatcher,
-
         #[Inject('option.cron.end_cancelled_subscriptions.cursor_id')]
         private ?string $cursorId = null,
     ) {

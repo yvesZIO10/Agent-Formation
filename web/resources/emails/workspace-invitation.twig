@@ -1,56 +1,26 @@
 {% extends "@emails/layout.twig" %}
 
-{% block subject %}
-	{% if option.site.name is defined and option.site.name %}
-		You were invited to the workspace
-		{{ workspace.name }}
-		on
-		{{ option.site.name }}
-	{% else %}
-		You were invited to the workspace
-		{{ workspace.name }}
-	{% endif %}
-{% endblock %}
+{% block subject %}{{ __('You are invited to join %s', workspace.name) }}{% endblock %}
 
 {% block content %}
 	<div>
-		{% if option.site.name is defined and option.site.name  %}
-			Greetings form
-			<strong>{{ option.site.name }}</strong>,
-		{% else %}
-			Hello,
-		{% endif %}
+		{{ __('Hello,') }}
+
+		<p>{{ __('You are invited to join %s on %s.', workspace.name, option.site.name|default('Agent-Formation', true)) }}</p>
+
+		<p>{{ __('Click the button below to accept the invitation. It is valid for 7 days.') }}</p>
 
 		<p>
-			{% if option.site.name is defined and option.site.name  %}
-				You've been invited to be a member of the workspace
-				<strong>{{ workspace.name }}</strong>
-				on
-				<strong>{{ option.site.name }}</strong>.
-			{% else %}
-				You've been invited to be a member of the workspace
-				<strong>{{ workspace.name }}</strong>.
-			{% endif %}
+			<a href="{{ accept_invitation_url }}" class="button">{{ __('Accept the invitation') }}</a>
 		</p>
 
-		<p>
-			Click the button below to accept the invitation:
-		</p>
+		<p>{{ __('If you were not expecting this message, you can ignore it.') }}</p>
 
 		<p>
-			<a href="{{ accept_invitation_url }}" class="button">Accept Invitation</a>
-		</p>
-
-		<p>If you don't recognize this, you may safely ignore it.</p>
-
-		<p>
-			Warm regards,
+			{{ __('Warm regards,') }}
 			<br/>
 
-			<strong>
-				{{ option.site.name ?? '' }}
-				team
-			</strong>
+			<strong>{{ __('The %s team', option.site.name|default('Agent-Formation', true)) }}</strong>
 		</p>
 	</div>
 {% endblock %}

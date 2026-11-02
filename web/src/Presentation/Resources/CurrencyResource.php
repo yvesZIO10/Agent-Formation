@@ -16,9 +16,9 @@ class CurrencyResource
     public int $fraction_digits;
 
     /**
-     * @param CurrencyCode $code 
-     * @return void 
-     * @throws MissingResourceException 
+     * @param CurrencyCode $code
+     * @return void
+     * @throws MissingResourceException
      */
     public function __construct(string|CurrencyCode $code)
     {

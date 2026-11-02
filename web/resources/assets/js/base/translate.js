@@ -1,11 +1,11 @@
 `use strict`;
 
 /*
- * Avatawork : chargement paresseux du dictionnaire.
+ * Chargement paresseux du dictionnaire.
  *
  * Le dictionnaire V5 (`app:locale:build`, balise <script> dans base.twig) n'est
  * produit que si le catalogue .po porte des références .js, ce qui suppose
- * `app:locale:extract` — commande qui perd des traductions chez Avatawork. En
+ * `app:locale:extract` — commande qui perd des traductions. En
  * attendant, les chaînes JS viennent des JSON de `npm run assets:locales`
  * (resources/assets/locales/generated), chargés à la demande et fusionnés dans
  * `window.locale.messages`. Le moteur V5 ci-dessous lit les deux formes.
@@ -90,7 +90,7 @@ function lookup(domain, context, original, allowFlat = true) {
         return forms;
     }
 
-    // Avatawork's flat dictionary, core domain only. A string is a singular
+    // The flat dictionary, core domain only. A string is a singular
     // message without context; plural and context entries (keyed like the
     // domains above) carry their forms as an array.
     let flat = catalog().messages;
@@ -265,7 +265,7 @@ function replace(text, replacements) {
     let keys = Object.keys(replacements).sort((a, b) => b.length - a.length);
 
     for (let key of keys) {
-        text = text.split(key).join(String(replacements[key]));
+        text = text.split(key.startsWith(':') ? key : `:${key}`).join(String(replacements[key]));
     }
 
     return text;
@@ -309,26 +309,10 @@ function sprintf(text, args) {
     );
 }
 
-/**
- * The product's name set in Settings › General (r05), which the page writes in
- * its application-name meta: texts written with « Avatawork » show it instead,
- * as the server does. Lower-case technical names are left alone.
- */
-const SOURCE_NAME = 'Avatawork';
-let productName;
-
-function brand(text) {
-    if (productName === undefined) {
-        productName = globalThis.document?.querySelector('meta[name="application-name"]')?.content?.trim() || SOURCE_NAME;
-    }
-
-    return productName === SOURCE_NAME || typeof text !== 'string' ? text : text.split(SOURCE_NAME).join(productName);
-}
-
 function translate(domain, context, original, ...args) {
     let forms = lookup(domain, context, original);
 
-    return format(brand(forms ? forms[0] : original), args);
+    return format(forms ? forms[0] : original, args);
 }
 
 function translatePlural(domain, context, original, plural, count, ...args) {
@@ -341,7 +325,7 @@ function translatePlural(domain, context, original, plural, count, ...args) {
         text = count === 1 ? original : plural;
     }
 
-    return format(brand(text), args);
+    return format(text, args);
 }
 
 /** Translate a string. */

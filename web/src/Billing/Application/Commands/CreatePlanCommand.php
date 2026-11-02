@@ -36,10 +36,10 @@ class CreatePlanCommand
     public array $caps = [];
 
     /**
-     * @param string $title 
-     * @param int $price 
-     * @param string $billingCycle 
-     * @return void 
+     * @param string $title
+     * @param int $price
+     * @param string $billingCycle
+     * @return void
      */
     public function __construct(
         string $title,
@@ -52,8 +52,8 @@ class CreatePlanCommand
     }
 
     /**
-     * @param null|string $description 
-     * @return CreatePlanCommand 
+     * @param null|string $description
+     * @return CreatePlanCommand
      */
     public function setDescription(?string $description): self
     {
@@ -62,8 +62,8 @@ class CreatePlanCommand
     }
 
     /**
-     * @param int $superiority 
-     * @return CreatePlanCommand 
+     * @param int $superiority
+     * @return CreatePlanCommand
      */
     public function setSuperiority(int $superiority): self
     {
@@ -72,8 +72,8 @@ class CreatePlanCommand
     }
 
     /**
-     * @param int $status 
-     * @return CreatePlanCommand 
+     * @param int $status
+     * @return CreatePlanCommand
      */
     public function setStatus(int $status): self
     {
@@ -82,8 +82,8 @@ class CreatePlanCommand
     }
 
     /**
-     * @param bool $isFeatured 
-     * @return CreatePlanCommand 
+     * @param bool $isFeatured
+     * @return CreatePlanCommand
      */
     public function setIsFeatured(bool $isFeatured): self
     {

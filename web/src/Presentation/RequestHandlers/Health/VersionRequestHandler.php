@@ -30,7 +30,7 @@ final class VersionRequestHandler implements RequestHandlerInterface
     {
         return new JsonResponse(
             [
-                'product' => 'Avatawork',
+                'product' => 'Agent-Formation',
                 'version' => $this->version,
                 'sha' => $this->buildSha,
             ],

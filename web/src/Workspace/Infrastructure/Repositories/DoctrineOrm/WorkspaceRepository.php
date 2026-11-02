@@ -101,7 +101,8 @@ class WorkspaceRepository extends AbstractRepository implements
     public function hasSubscription($has = true): self
     {
         return $this->filter(static function (QueryBuilder $qb) use ($has) {
-            $qb->andWhere(self::ALIAS . '.subscription IS ' . ($has ? 'NOT' : '') . ' NULL');;
+            $qb->andWhere(self::ALIAS . '.subscription IS ' . ($has ? 'NOT' : '') . ' NULL');
+            ;
         });
     }
 
@@ -119,8 +120,8 @@ class WorkspaceRepository extends AbstractRepository implements
                         'search_owner.email.value LIKE :search',
                         "CONCAT(search_owner.firstName.value, ' ', search_owner.lastName.value) LIKE :search"
                     )
-                // « Agence » doit trouver « l'Agence X » : un nom d'espace
-                // commence souvent par un article ou un préfixe.
+                    // « Agence » doit trouver « l'Agence X » : un nom d'espace
+                    // commence souvent par un article ou un préfixe.
                 )->setParameter('search', '%' . $terms . '%');
             }
         );
@@ -144,7 +145,7 @@ class WorkspaceRepository extends AbstractRepository implements
     }
 
     /**
-     * Returns the compare value 
+     * Returns the compare value
      * based on the current sort parameter and the given WorkspaceEntity.
      *
      * @param WorkspaceEntity $cursor The workspace entity to compare.

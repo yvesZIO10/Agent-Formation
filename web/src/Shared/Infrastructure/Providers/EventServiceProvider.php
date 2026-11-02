@@ -24,10 +24,8 @@ class EventServiceProvider implements ServiceProviderInterface
      */
     public function __construct(
         private ContainerInterface $container,
-
         #[Inject('config.enable_debugging')]
         private bool $enableDebugging = false,
-
         #[Inject('config.enable_caching')]
         private bool $enableCaching = false,
     ) {

@@ -16,7 +16,8 @@ class UpdatePlanCommandHandler
     public function __construct(
         private PlanRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher,
-    ) {}
+    ) {
+    }
 
     /**
      * @throws PlanNotFoundException

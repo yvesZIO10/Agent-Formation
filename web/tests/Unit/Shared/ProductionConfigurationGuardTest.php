@@ -28,6 +28,37 @@ final class ProductionConfigurationGuardTest extends TestCase
         self::addToAssertionCount(1);
     }
 
+    /** @dataProvider mailers */
+    public function testProductionRefusesAMailerThatReachesNobody(?string $transport, ?string $host, bool $real): void
+    {
+        if (!$real) {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('no real SMTP server');
+        }
+
+        ProductionConfigurationGuard::assertMailerIsReal('prod', $transport, $host);
+
+        self::addToAssertionCount(1);
+    }
+
+    /** @return iterable<string,array{?string,?string,bool}> */
+    public static function mailers(): iterable
+    {
+        yield 'the catcher of the local stack' => ['smtp', 'mailpit', false];
+        yield 'the catcher, in capitals' => ['smtp', ' Mailpit ', false];
+        yield 'the machine itself' => ['smtp', 'localhost', false];
+        yield 'no host' => ['smtp', '', false];
+        yield 'no transport: mails vanish' => [null, 'smtp.agent-formation.test', false];
+        yield 'a real server' => ['smtp', 'smtp.agent-formation.test', true];
+    }
+
+    public function testOutsideProductionTheMailerIsFree(): void
+    {
+        ProductionConfigurationGuard::assertMailerIsReal('local', 'smtp', 'mailpit');
+
+        self::addToAssertionCount(1);
+    }
+
     /** @dataProvider unsafeProductionProvider */
     public function testUnsafeProductionConfigurationStopsStartup(
         bool $debug,
