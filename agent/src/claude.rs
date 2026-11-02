@@ -69,6 +69,8 @@ Dans avant et attendu, ne cite que ce qui ne bouge pas d'un essai à l'autre : p
 
 const COMPLEMENT_COMPILER: &str = "
 
+Chaque avant et chaque attendu sera jugé sur une seule capture par un modèle prudent, qui répond faux au moindre doute. N'écris donc que des faits visibles et lisibles : onglet actif, bouton, menu ouvert ou fermé, texte présent. N'écris jamais une propriété qu'il faut déduire, comme une orientation, un format ou des marges : ni « portrait », ni « paysage », ni « plus large que haute ». Pour un effet de mise en page, compare ce qu'on voit à l'écran de départ : la feuille va maintenant presque d'un bord à l'autre de la fenêtre, le texte commence nettement plus près du bord gauche de la feuille. Le avant de la première étape ne cite que le logiciel ouvert et la cible visible. Le avant d'une étape ne doit jamais être plus exigeant que le attendu de l'étape précédente.
+
 Le parcours peut venir d'un expert et non d'un agent : ses actions sont alors notées « geste », avec au plus la position d'un clic, et ce qu'il a tapé n'est pas enregistré. Déduis l'action et le texte de ce qui change à l'écran.
 
 facultative : vrai pour une étape qui répond à une fenêtre imprévue pouvant ne pas revenir (mise à jour, publicité, astuce). Elle n'est jouée que si son « avant » est vrai à l'écran, sinon elle est sautée. Le « attendu » de l'étape précédente doit rester vrai que cette fenêtre soit là ou non. Toutes les autres étapes sont à faux.
