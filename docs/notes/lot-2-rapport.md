@@ -36,6 +36,21 @@ Code dans la PR #8, 50 tests. Rejeu réel sur Word, gestes humains actifs, fichi
 
 **Cause des échecs :** `Avatawork Cron` (vers :31) et `Avatawork Temporal local` (vers :07) lancent chaque minute un PowerShell. D'après les traces, sa fenêtre « Terminal » passe devant le logiciel piloté. Word ferme alors son menu, et le clic suivant ne fait rien. Les 5 échecs tombent sur ces moments, et la série sans les tâches passe à 10 sur 10. Les clics perdus du lot 0 ont très probablement la même cause, sans que ce soit rejoué.
 
+Mêmes conditions, 10 rejeux par logiciel, sans film :
+
+| Logiciel | Rejeux réussis | Fichier contrôlé à part | Durée moyenne |
+| --- | --- | --- | --- |
+| Word | 10 sur 10 | 10 sur 10 | 34 s |
+| Excel | 10 sur 10 | 10 sur 10 | 31 s |
+| Access | 9 sur 10 | 10 sur 10 | 37 s |
+| WinSCP | 10 sur 10 | Sans objet | 21 s |
+| ChatGPT | 10 sur 10 | Sans objet | 26 s |
+| ERPNext | Non testé | | |
+
+**49 sur 50, seuil de 9 sur 10 atteint sur chacun des 5 logiciels testés, pour 0,15 $ environ.** L'échec d'Access est un arrêt prudent : le fichier était correct, mais Haiku a hésité sur la barre d'avertissement de sécurité. Aucun faux succès sur Word, Excel et Access.
+
+ERPNext n'a pas tourné : le site répond 402 et « This Site is Suspended », l'essai gratuit vu au lot 0 ayant expiré. Il faut une autre application web, le critère web n'est donc pas vérifié.
+
 Ajouté pendant les essais :
 - aucune entrée si le logiciel piloté n'est plus devant, l'agent s'arrête et note la fenêtre responsable ;
 - un regard non conforme est confirmé avant de conclure, sans preuve qu'il soit utile, à garder jusqu'au contrôle du fichier de l'étape 4 ;
