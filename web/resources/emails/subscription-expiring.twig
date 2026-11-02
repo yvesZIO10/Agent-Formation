@@ -1,0 +1,18 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}Votre abonnement {{ workspace_name }} prend fin le {{ paid_until }}{% endblock %}
+
+{% block content %}
+	<div>
+		Bonjour,
+
+		<p>
+			L'abonnement de <strong>{{ workspace_name }}</strong> est payé jusqu'au <strong>{{ paid_until }}</strong>
+			et ne se renouvellera pas tout seul. À cette date, ses droits seront coupés.
+		</p>
+
+		<p>
+			<a href="{{ renew_url }}" class="button">Payer la période suivante</a>
+		</p>
+	</div>
+{% endblock %}

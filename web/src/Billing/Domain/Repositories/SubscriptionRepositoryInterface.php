@@ -11,6 +11,7 @@ use Billing\Domain\ValueObjects\ExternalId;
 use Billing\Domain\ValueObjects\PaymentGateway;
 use Billing\Domain\ValueObjects\SubscriptionSortParameter;
 use Billing\Domain\ValueObjects\SubscriptionStatus;
+use DateTimeInterface;
 use Iterator;
 use Shared\Domain\Repositories\RepositoryInterface;
 use Shared\Domain\ValueObjects\Id;
@@ -44,6 +45,29 @@ interface SubscriptionRepositoryInterface extends RepositoryInterface
      * @return static
      */
     public function filterByStatus(SubscriptionStatus $status): static;
+
+    /**
+     * The cards to charge, and the charges whose outcome is still unknown.
+     *
+     * @param DateTimeInterface $periodEndsBefore
+     * @param DateTimeInterface $lastAttemptBefore
+     * @return list<SubscriptionEntity>
+     */
+    public function dueForRenewal(
+        DateTimeInterface $periodEndsBefore,
+        DateTimeInterface $lastAttemptBefore,
+        int $maxAttempts,
+    ): array;
+
+    public function ofRenewalReference(string $reference): ?SubscriptionEntity;
+
+    /**
+     * What nothing will renew by itself and ends before the date: prepaid
+     * periods, and cards whose last renewal failed.
+     *
+     * @return list<SubscriptionEntity>
+     */
+    public function endingWithoutRenewal(DateTimeInterface $before): array;
 
     /**
      * @param Id|WorkspaceEntity $workspace

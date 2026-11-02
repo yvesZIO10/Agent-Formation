@@ -83,6 +83,13 @@ class OrderEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::JSON, name: 'tax_lines', nullable: true)]
     private ?array $taxLines = null;
 
+    /** Held between the payment proof and the fulfillment, then moved to the subscription. */
+    #[ORM\Column(type: Types::TEXT, name: 'payment_authorization', nullable: true)]
+    private ?string $paymentAuthorization = null;
+
+    #[ORM\Column(type: Types::STRING, name: 'payment_authorization_email', nullable: true)]
+    private ?string $paymentAuthorizationEmail = null;
+
     public function __construct(
         WorkspaceEntity $workspace,
         PlanEntity|PlanSnapshotEntity $plan,
@@ -124,6 +131,34 @@ class OrderEntity implements WorkspaceScoped
         $this->plan = $plan instanceof PlanEntity ? $plan->getSnapshot() : $plan;
         $this->coupon = $coupon;
         $coupon?->countRedemption();
+    }
+
+    /** The record of a renewal charged on a card: same plan, price, coupon and tax as the first order. */
+    public static function forRenewal(self $first, PaymentGateway $gateway, ExternalId $reference): self
+    {
+        $order = new self($first->workspace, $first->plan, $first->currencyCode);
+        $order->coupon = $first->coupon;
+        $order->taxLines = $first->taxLines;
+        $order->pay($gateway, $reference);
+        $order->fulfill();
+
+        return $order;
+    }
+
+    public function holdPaymentAuthorization(string $encrypted, string $email): void
+    {
+        $this->paymentAuthorization = $encrypted;
+        $this->paymentAuthorizationEmail = $email;
+    }
+
+    /** @return array{0:?string,1:?string} */
+    public function takePaymentAuthorization(): array
+    {
+        $held = [$this->paymentAuthorization, $this->paymentAuthorizationEmail];
+        $this->paymentAuthorization = null;
+        $this->paymentAuthorizationEmail = null;
+
+        return $held;
     }
 
     public function getId(): Id

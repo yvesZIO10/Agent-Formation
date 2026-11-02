@@ -76,7 +76,7 @@ class CreateOrderCommandHandler
         $order = new OrderEntity(
             $ws,
             $plan,
-            CurrencyCode::tryFrom($this->currency) ?? CurrencyCode::USD,
+            CurrencyCode::tryFrom((string) $this->currency) ?? CurrencyCode::XOF,
             new TrialPeriodDays($this->trialPeriodDays),
             $coupon
         );

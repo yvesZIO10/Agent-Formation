@@ -13,6 +13,7 @@ use Billing\Domain\Exceptions\OrderNotFoundException;
 use Billing\Domain\Exceptions\InvalidOrderStateException;
 use Billing\Domain\Repositories\OrderRepositoryInterface;
 use Billing\Domain\ValueObjects\OrderStatus;
+use DateTimeImmutable;
 use Easy\Container\Attributes\Inject;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shared\Domain\ValueObjects\Id;
@@ -51,7 +52,17 @@ class FulfillOrderCommandHandler
         }
 
         $ws = $order->getWorkspace();
+        $previous = $ws->getSubscription();
         $subs = SubscriptionEntity::createFromOrder($order);
+        if (
+            $previous !== null
+            && $previous->getPaidUntil() > new DateTimeImmutable()
+            && $previous->getPlan()->getPlan() !== null
+            && $previous->getPlan()->getPlan() === $order->getPlan()->getPlan()
+        ) {
+            // Paying a prepaid period early, the mobile money renewal.
+            $subs->continueAfter($previous);
+        }
         $ws->subscribe($subs);
         $order->fulfill();
 

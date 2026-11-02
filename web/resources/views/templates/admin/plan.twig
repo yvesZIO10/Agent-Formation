@@ -273,6 +273,26 @@ plan(
 									{{ __('Leave blank for unlimited.') }}
 								</li>
 							</ul>
+
+							<label for="storage-cap" class="mt-6 flex gap-2 items-center">
+								{{ p__('label', 'Storage cap (bytes)') }}
+							</label>
+
+							<input type="number" id="storage-cap" class="mt-2 input" autocomplete="off" placeholder="{{ __('Unlimited') }}" min="0" x-model="model.storage_cap_bytes"/>
+
+							<ul class="info mt-2">
+								<li>{{ __('1 GB is 1073741824 bytes.') }} {{ __('Leave blank for unlimited.') }}</li>
+							</ul>
+
+							<label for="video-cap" class="mt-6 flex gap-2 items-center">
+								{{ p__('label', 'Video minutes per 30 days') }}
+							</label>
+
+							<input type="number" id="video-cap" class="mt-2 input" autocomplete="off" placeholder="{{ __('Unlimited') }}" min="0" x-model="model.video_minutes_cap"/>
+
+							<ul class="info mt-2">
+								<li>{{ __('Leave blank for unlimited.') }}</li>
+							</ul>
 					</div>
 				</section>
 

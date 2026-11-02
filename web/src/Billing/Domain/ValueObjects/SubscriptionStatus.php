@@ -10,6 +10,8 @@ enum SubscriptionStatus: string implements JsonSerializable
 {
     case ACTIVE = 'active';
     case TRIALING = 'trialing';
+    /** Not ended, but no right left: the paid period is over. */
+    case PAST_DUE = 'past_due';
     case CANCELED = 'canceled';
     case ENDED = 'ended';
     case UNKNOWN = 'unknown';

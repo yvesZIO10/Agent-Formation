@@ -80,6 +80,8 @@ abstract class HttpTestCase extends MySqlTestCase
         $request = (new ServerRequest())
             ->withMethod($method)
             ->withUri(new Uri('https://app.example.test' . $path));
+        parse_str($request->getUri()->getQuery(), $query);
+        $request = $request->withQueryParams($query);
 
         if ($user !== null) {
             // Signed for the row as stored: an earlier request may have changed it.
@@ -146,8 +148,6 @@ abstract class HttpTestCase extends MySqlTestCase
         $team = $workspace->addTeam(new Name("Equipe $slug"));
         $team->addUser($members[2]);
 
-        $invitation = $workspace->invite(new InvitationEmail("guest@$slug.test"));
-
         $plan = new PlanEntity(new Title("Plan $slug"), new Price(5000), BillingCycle::MONTHLY);
         $plan->setMemberCap(new MemberCap($memberCap));
         $snapshot = $plan->getSnapshot();
@@ -155,7 +155,9 @@ abstract class HttpTestCase extends MySqlTestCase
         $this->em()->persist($snapshot);
 
         $subscription = new SubscriptionEntity($workspace, $snapshot);
+        $subscription->grantPeriod();
         $workspace->subscribe($subscription);
+        $invitation = $workspace->invite(new InvitationEmail("guest@$slug.test"));
         $order = new OrderEntity($workspace, $plan, CurrencyCode::from('XOF'));
         $this->em()->persist($subscription);
         $this->em()->persist($order);

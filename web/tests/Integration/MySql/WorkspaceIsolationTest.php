@@ -433,9 +433,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
     {
         $id = $this->b->workspace->getId()->getValue()->getBytes();
         $rows = [];
-        foreach (['workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`'] as $table) {
+        foreach (['workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file'] as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(
-                "SELECT * FROM $table WHERE workspace_id = ? ORDER BY id",
+                "SELECT * FROM $table WHERE workspace_id = ?" . ($table === 'workspace_usage' ? '' : ' ORDER BY id'),
                 [$id],
                 [ParameterType::BINARY],
             );

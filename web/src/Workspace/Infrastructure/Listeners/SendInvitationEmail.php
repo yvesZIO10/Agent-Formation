@@ -42,7 +42,8 @@ class SendInvitationEmail
             $data['locale'] = $user->getLanguage()->value;
         }
 
-        $this->service->sendTemplate(
+        // A link nobody received is a failed invitation, not a silent one.
+        $this->service->sendTemplateOrFail(
             $inv->getEmail()->value,
             '@emails/workspace-invitation.twig',
             $data

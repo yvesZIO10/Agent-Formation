@@ -40,11 +40,12 @@ class MailerBootstrapper implements BootstrapperInterface
     /** @return void  */
     public function bootstrap(): void
     {
-        switch ($this->transport) {
+        // The back office first, then the environment (Mailpit in docker-compose.yml).
+        switch ($this->transport ?: env('MAIL_TRANSPORT')) {
             case 'smtp':
                 $transport = new EsmtpTransport(
-                    $this->smtp['host'] ?? 'localhost',
-                    (int)($this->smtp['port'] ?? 0),
+                    $this->smtp['host'] ?? env('SMTP_HOST', 'localhost'),
+                    (int)($this->smtp['port'] ?? env('SMTP_PORT', 0)),
                     dispatcher: $this->dispatcher
                 );
 

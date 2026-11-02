@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Billing\Domain\Entities;
 
-use Billing\Domain\Exceptions\NotDueException;
-use Billing\Domain\Exceptions\UnpaidSubscriptionException;
 use Billing\Domain\ValueObjects\BillingCycle;
 use Billing\Domain\ValueObjects\ExternalId;
 use Billing\Domain\ValueObjects\PaymentGateway;
@@ -23,6 +21,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Entity]
 #[ORM\Table(name: 'subscription')]
 #[ORM\UniqueConstraint(columns: ['payment_gateway', 'external_id'])]
+#[ORM\UniqueConstraint(name: 'UNIQ_SUBSCRIPTION_RENEWAL_REFERENCE', columns: ['renewal_reference'])]
 #[ORM\HasLifecycleCallbacks]
 class SubscriptionEntity implements WorkspaceScoped
 {
@@ -59,31 +58,46 @@ class SubscriptionEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'ended_at', nullable: true)]
     private ?DateTimeInterface $endedAt = null;
 
-    /**
-     * The date and time of the next renewal: this value is set to the next current
-     * reset_at plus 30 days.
-     *
-     * First reset date is set at the time of the activation to the
-     * trials_period_days later (if trial_days > 0), otherwise it is set to the
-     * current date plus 30 days .
-     */
+    /** When the next period is due. Null once cancelled. */
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'renew_at', nullable: true)]
     private ?DateTimeInterface $renewAt = null;
 
     /**
-     * When the payment provider last reported a failed charge, until it
-     * reports a successful one (C2-30). While set, renew() refuses.
+     * When a renewal last failed, until a payment succeeds (C2-30). Paid days
+     * stay paid: what cuts the rights is {@see $paidUntil} passing.
      */
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'payment_failed_at', nullable: true)]
     private ?DateTimeInterface $paymentFailedAt = null;
 
     /**
-     * When the provider issued the payment report applied last. Providers do
-     * not deliver in order: a report older than this one is ignored, so a
-     * late "failed" never undoes a newer "paid" (review of 15/10).
+     * End of the period actually paid, moved only by a verified payment. The
+     * rights are read from it at each use: no scheduled task has to run for
+     * an unpaid period to end (criterion 12).
      */
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'payment_status_at', nullable: true)]
-    private ?DateTimeInterface $paymentStatusAt = null;
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'paid_until', nullable: true)]
+    private ?DateTimeInterface $paidUntil = null;
+
+    /** The value of paid_until the expiry reminder was last sent for. */
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'reminder_sent_for', nullable: true)]
+    private ?DateTimeInterface $reminderSentFor = null;
+
+    /** Encrypted reusable card authorization. Null: prepaid, no automatic renewal. */
+    #[ORM\Column(type: Types::TEXT, name: 'payment_authorization', nullable: true)]
+    private ?string $paymentAuthorization = null;
+
+    /** The provider only charges an authorization with the e-mail that created it. */
+    #[ORM\Column(type: Types::STRING, name: 'payment_authorization_email', nullable: true)]
+    private ?string $paymentAuthorizationEmail = null;
+
+    /** The renewal charge in flight: set before the provider is called, cleared by its outcome. */
+    #[ORM\Column(type: Types::STRING, length: 100, name: 'renewal_reference', nullable: true)]
+    private ?string $renewalReference = null;
+
+    #[ORM\Column(type: Types::INTEGER, name: 'renewal_attempts', options: ['default' => 0])]
+    private int $renewalAttempts = 0;
+
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'renewal_attempted_at', nullable: true)]
+    private ?DateTimeInterface $renewalAttemptedAt = null;
 
     #[ORM\OneToOne(targetEntity: OrderEntity::class, inversedBy: 'subscription')]
     private ?OrderEntity $order = null;
@@ -117,13 +131,14 @@ class SubscriptionEntity implements WorkspaceScoped
             $this->cancelAt = null;
             $this->canceledAt = null;
 
-            $renewIn = $this->trialPeriodDays->value > 0
-                ? $this->trialPeriodDays->value
-                : 30;
-            $this->renewAt = new DateTime(
-                $this->createdAt->format('Y-m-d H:i:s')
-                    . " +{$renewIn} days",
-            );
+            // A paid period follows any trial. A trial nobody paid for gives the trial alone.
+            $days = $this->trialPeriodDays->value;
+            if ($order->getExternalId()->value !== null || $order->getTotalPrice(true)->value === 0) {
+                $days += $this->cycleDays();
+            }
+            $this->paidUntil = $this->daysAfter($this->createdAt, $days);
+            $this->renewAt = $this->paidUntil;
+            [$this->paymentAuthorization, $this->paymentAuthorizationEmail] = $order->takePaymentAuthorization();
         }
 
         $order->setSubscription($this);
@@ -141,10 +156,12 @@ class SubscriptionEntity implements WorkspaceScoped
         $this->createdAt = new DateTimeImmutable();
         $this->plan = $plan;
 
-        $renewIn = $this->trialPeriodDays->value > 0 ? $this->trialPeriodDays->value : 30;
-        $this->renewAt = new DateTime(
-            $this->createdAt->format('Y-m-d H:i:s') . " +{$renewIn} days"
-        );
+        // Only a trial grants days here. A paid plan needs a payment or a
+        // deliberate grant from the back office: see grantPeriod().
+        $this->renewAt = $this->daysAfter($this->createdAt, $this->trialPeriodDays->value ?: 30);
+        if ($this->trialPeriodDays->value > 0) {
+            $this->paidUntil = $this->renewAt;
+        }
 
         if ($this->trialPeriodDays->value > 0) {
             $this->cancel();
@@ -211,37 +228,9 @@ class SubscriptionEntity implements WorkspaceScoped
         return $this->paymentFailedAt;
     }
 
-    /** The provider reported a failed charge: renewals stop until it reports a payment (C2-30). */
-    public function recordPaymentFailure(?DateTimeInterface $reportedAt = null): void
+    public function recordPaymentFailure(): void
     {
-        if (!$this->acceptsReportFrom($reportedAt)) {
-            return;
-        }
-
-        if ($this->paymentFailedAt === null) {
-            $this->paymentFailedAt = new DateTime();
-        }
-    }
-
-    /** The provider reported a successful charge: renewals resume (C2-30). */
-    public function recordPayment(?DateTimeInterface $reportedAt = null): void
-    {
-        if (!$this->acceptsReportFrom($reportedAt)) {
-            return;
-        }
-
-        $this->paymentFailedAt = null;
-    }
-
-    private function acceptsReportFrom(?DateTimeInterface $reportedAt): bool
-    {
-        if ($reportedAt !== null && $this->paymentStatusAt !== null && $reportedAt < $this->paymentStatusAt) {
-            return false;
-        }
-
-        $this->paymentStatusAt = $reportedAt ?? new DateTime();
-
-        return true;
+        $this->paymentFailedAt ??= new DateTime();
     }
 
     public function isUnpaid(): bool
@@ -249,63 +238,137 @@ class SubscriptionEntity implements WorkspaceScoped
         return $this->paymentFailedAt !== null;
     }
 
-    /**
-     * Next payment date derived from subscription start and plan billing cycle.
-     * Usage resets ({@see getRenewAt()}) may occur more frequently (e.g. yearly
-     * plans bill annually but usage resets every 30 days).
-     */
+    /** The next charge: none on a free plan or once cancelled. */
     public function getNextBillingAt(): ?DateTimeInterface
     {
-        if ($this->endedAt) {
+        if ($this->endedAt || $this->canceledAt || $this->plan->getPrice()->value === 0) {
             return null;
         }
 
-        $plan = $this->plan;
-        $cycle = $plan->getBillingCycle();
+        return $this->paidUntil;
+    }
 
-        if ((float) $plan->getPrice()->value <= 0) {
-            return null;
+    public function getPaidUntil(): ?DateTimeInterface
+    {
+        return $this->paidUntil;
+    }
+
+    /**
+     * Whether the workspace may use what its plan gives, right now. The only
+     * reading of the rights: nothing else decides it.
+     */
+    public function isEntitled(?DateTimeInterface $at = null): bool
+    {
+        $at ??= new DateTime();
+
+        if ($this->endedAt !== null || ($this->cancelAt !== null && $this->cancelAt <= $at)) {
+            return false;
         }
 
-        if ($this->canceledAt && !$this->renewAt) {
-            return null;
+        return $this->plan->getPrice()->value === 0
+            || ($this->paidUntil !== null && $this->paidUntil > $at);
+    }
+
+    /**
+     * End of the current 30-day usage window, counted from the creation of
+     * the subscription. Computed, so that minutes reset without a scheduled
+     * task, on monthly and yearly plans alike.
+     */
+    public function usageWindowEnd(?DateTimeInterface $at = null): DateTimeImmutable
+    {
+        $length = 30 * 86400;
+        $start = $this->createdAt->getTimestamp();
+        $elapsed = max(0, ($at ?? new DateTime())->getTimestamp() - $start);
+
+        return new DateTimeImmutable('@' . ($start + (intdiv($elapsed, $length) + 1) * $length));
+    }
+
+    /** One period given by the back office, with no payment behind it. */
+    public function grantPeriod(): void
+    {
+        $this->extendPaidPeriod();
+    }
+
+    /** A verified payment: one more period, after what is already paid. */
+    public function extendPaidPeriod(): void
+    {
+        $now = new DateTime();
+        $from = $this->paidUntil !== null && $this->paidUntil > $now ? $this->paidUntil : $now;
+
+        $this->paidUntil = $this->daysAfter($from, $this->cycleDays());
+        if ($this->canceledAt === null) {
+            $this->renewAt = $this->paidUntil;
+        } else {
+            $this->cancelAt = $this->paidUntil;
         }
 
-        $intervalDays = match ($cycle) {
+        $this->paymentFailedAt = null;
+        $this->renewalReference = null;
+        $this->renewalAttempts = 0;
+        $this->reminderSentFor = null;
+    }
+
+    /** Pays for the same plan before the end: the days left are not lost. */
+    public function continueAfter(self $previous): void
+    {
+        $this->paidUntil = $previous->paidUntil;
+        $this->extendPaidPeriod();
+    }
+
+    public function getPaymentAuthorization(): ?string
+    {
+        return $this->paymentAuthorization;
+    }
+
+    public function getPaymentAuthorizationEmail(): ?string
+    {
+        return $this->paymentAuthorizationEmail;
+    }
+
+    public function getRenewalReference(): ?string
+    {
+        return $this->renewalReference;
+    }
+
+    public function getRenewalAttempts(): int
+    {
+        return $this->renewalAttempts;
+    }
+
+    public function getRenewalAttemptedAt(): ?DateTimeInterface
+    {
+        return $this->renewalAttemptedAt;
+    }
+
+    /** The charge in flight ended without a payment: the next attempt uses a new reference. */
+    public function failRenewal(): void
+    {
+        $this->renewalReference = null;
+        $this->recordPaymentFailure();
+    }
+
+    public function isExpiryReminderSent(): bool
+    {
+        return $this->reminderSentFor !== null
+            && $this->reminderSentFor->getTimestamp() === $this->paidUntil?->getTimestamp();
+    }
+
+    public function markExpiryReminderSent(): void
+    {
+        $this->reminderSentFor = $this->paidUntil;
+    }
+
+    private function cycleDays(): int
+    {
+        return match ($this->plan->getBillingCycle()) {
             BillingCycle::MONTHLY => 30,
             BillingCycle::YEARLY => 365,
-            default => null,
         };
+    }
 
-        if ($intervalDays === null) {
-            return null;
-        }
-
-        $anchor = DateTimeImmutable::createFromInterface($this->createdAt);
-
-        if (
-            $this->trialPeriodDays->value > 0
-            && $this->getStatus() === SubscriptionStatus::TRIALING
-        ) {
-            $trialEnds = $anchor->modify(
-                '+' . $this->trialPeriodDays->value . ' days'
-            );
-
-            if ($trialEnds > new DateTimeImmutable()) {
-                return $trialEnds;
-            }
-
-            $anchor = $trialEnds;
-        }
-
-        $now = new DateTimeImmutable();
-        $next = $anchor;
-
-        while ($next <= $now) {
-            $next = $next->modify('+' . $intervalDays . ' days');
-        }
-
-        return $next;
+    private function daysAfter(DateTimeInterface $from, int $days): DateTime
+    {
+        return (new DateTime($from->format('Y-m-d H:i:s')))->modify("+{$days} days");
     }
 
     public function getOrder(): ?OrderEntity
@@ -326,6 +389,10 @@ class SubscriptionEntity implements WorkspaceScoped
 
         if ($this->canceledAt) {
             return SubscriptionStatus::CANCELED;
+        }
+
+        if (!$this->isEntitled()) {
+            return SubscriptionStatus::PAST_DUE;
         }
 
         if ($this->renewAt) {
@@ -349,6 +416,10 @@ class SubscriptionEntity implements WorkspaceScoped
         }
 
         $this->canceledAt = new DateTime();
+
+        // Resiliation: nothing can charge the card any more.
+        $this->paymentAuthorization = null;
+        $this->paymentAuthorizationEmail = null;
 
         if ($this->renewAt) {
             $this->cancelAt = $this->renewAt;
@@ -384,35 +455,5 @@ class SubscriptionEntity implements WorkspaceScoped
     public function preUpdate(): void
     {
         $this->updatedAt = new DateTime();
-    }
-
-    /**
-     * @return SubscriptionEntity
-     * @throws NotDueException
-     * @throws UnpaidSubscriptionException
-     */
-    public function renew(): self
-    {
-        if (
-            !$this->renewAt
-            || $this->renewAt > new DateTime()
-        ) {
-            throw new NotDueException($this);
-        }
-
-        if ($this->paymentFailedAt !== null) {
-            throw new UnpaidSubscriptionException($this);
-        }
-
-        // Set next reset date. A renewal held back (unpaid period, cron
-        // outage) catches up in one step.
-        $now = new DateTime();
-        $next = new DateTime($this->renewAt->format('Y-m-d H:i:s'));
-        do {
-            $next->modify('+30 days');
-        } while ($next <= $now);
-        $this->renewAt = $next;
-
-        return $this;
     }
 }

@@ -160,6 +160,26 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 								<span x-text="snapshot.member_cap === null ? `{{ __('Unlimited') }}` : snapshot.member_cap"></span>
 							</div>
 						</div>
+
+						<div class="min-w-min">
+							<div class="label">
+								{{ p__('label', 'Storage cap (bytes)') }}
+							</div>
+
+							<div>
+								<span x-text="snapshot.storage_cap_bytes === null ? `{{ __('Unlimited') }}` : snapshot.storage_cap_bytes"></span>
+							</div>
+						</div>
+
+						<div class="min-w-min">
+							<div class="label">
+								{{ p__('label', 'Video minutes per 30 days') }}
+							</div>
+
+							<div>
+								<span x-text="snapshot.video_minutes_cap === null ? `{{ __('Unlimited') }}` : snapshot.video_minutes_cap"></span>
+							</div>
+						</div>
 					</div>
 
 					<template x-if="snapshot.description">

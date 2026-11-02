@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers;
 
+use Billing\Infrastructure\Payments\Exceptions\GatewayNotFoundException;
 use Billing\Infrastructure\Payments\Exceptions\WebhookException;
 use Billing\Infrastructure\Payments\PaymentGatewayFactoryInterface;
 use Easy\Http\Message\RequestMethod;
@@ -11,6 +12,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Easy\Router\Priority;
+use Presentation\Exceptions\NotFoundException;
 use Presentation\Middlewares\ExceptionMiddleware;
 use Presentation\Response\EmptyResponse;
 use Presentation\Response\JsonResponse;
@@ -33,7 +35,11 @@ class WebhookRequestHandler implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $gateway = $this->factory->create($request->getAttribute('gateway'));
+        try {
+            $gateway = $this->factory->create($request->getAttribute('gateway'));
+        } catch (GatewayNotFoundException $th) {
+            throw new NotFoundException(previous: $th);
+        }
 
         // Handle the webhook request...
         $handler = $gateway->getWebhookHandler();
@@ -55,6 +61,7 @@ class WebhookRequestHandler implements RequestHandlerInterface
             );
         }
 
-        return new EmptyResponse();
+        // Paystack retries anything but a 200, a 204 included.
+        return new EmptyResponse(StatusCode::OK);
     }
 }

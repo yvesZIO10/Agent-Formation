@@ -7,7 +7,7 @@ namespace Billing\Infrastructure\Payments;
 use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\ValueObjects\Price;
 use Billing\Infrastructure\Currency\ExchangeInterface;
-use Easy\Container\Attributes\Inject;
+use Presentation\Security\CanonicalPublicUrl;
 use Shared\Domain\ValueObjects\CurrencyCode;
 use Throwable;
 
@@ -16,50 +16,26 @@ class Helper
     public function __construct(
         private ExchangeInterface $exchange,
 
-        #[Inject('option.site.domain')]
-        private ?string $domain = null,
-
-        #[Inject('option.site.is_secure')]
-        private ?string $isSecure = null,
+        private CanonicalPublicUrl $publicUrls,
     ) {}
 
     public function generateReturnUrl(OrderEntity $order, string $gateway): string
     {
-        $protocol = $this->isSecure ? 'https' : 'http';
-        $domain = $this->domain;
-
-        return sprintf(
-            '%s://%s/payment-callback/%s/%s',
-            $protocol,
-            $domain,
+        return $this->publicUrls->forPath(sprintf(
+            '/payment-callback/%s/%s',
             $order->getId()->getValue(),
             $gateway,
-        );
+        ));
     }
 
     public function generateCancelUrl(OrderEntity $order, string $gateway): string
     {
-        $protocol = $this->isSecure ? 'https' : 'http';
-        $domain = $this->domain;
-
-        return sprintf(
-            '%s://%s/app/billing/',
-            $protocol,
-            $domain
-        );
+        return $this->publicUrls->forPath('/app/billing/');
     }
 
     public function generateWebhookUrl(OrderEntity $order, string $gateway): string
     {
-        $protocol = $this->isSecure ? 'https' : 'http';
-        $domain = $this->domain;
-
-        return sprintf(
-            '%s://%s/webhooks/%s',
-            $protocol,
-            $domain,
-            $gateway,
-        );
+        return $this->publicUrls->forPath('/webhooks/' . $gateway);
     }
 
     /**

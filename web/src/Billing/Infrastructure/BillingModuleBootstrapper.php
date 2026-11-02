@@ -19,6 +19,7 @@ use Billing\Infrastructure\Currency\RateProviderCollectionInterface;
 use Billing\Infrastructure\Currency\RateProviders\CurrencyApi\CurrencyApi;
 use Billing\Infrastructure\Currency\RateProviders\NullRateProvider;
 use Billing\Infrastructure\Payments\PaymentGatewayFactory;
+use Billing\Infrastructure\Payments\Paystack\Paystack;
 use Billing\Infrastructure\Repositories\DoctrineOrm\CouponRepository;
 use Billing\Infrastructure\Repositories\DoctrineOrm\OrderRepository;
 use Billing\Infrastructure\Repositories\DoctrineOrm\PaymentWebhookEventRepository;
@@ -72,7 +73,8 @@ class BillingModuleBootstrapper implements BootstrapperInterface
                 PaymentWebhookEventRepository::class
             );
 
-        // Register payment gateway implementations
+        // The one payment gateway
+        $this->factory->register(Paystack::LOOKUP_KEY, Paystack::class);
         $this->app->set(
             PaymentGatewayFactoryInterface::class,
             $this->factory

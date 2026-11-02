@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Workspace\Application\CommandHandlers;
 
+use Billing\Application\Services\QuotaService;
+use Billing\Domain\ValueObjects\Quota;
 use Exception;
 use Workspace\Application\Commands\DeleteWorkspaceUserCommand;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -15,6 +17,7 @@ class DeleteWorkspaceUserCommandHandler
 {
     public function __construct(
         private WorkspaceRepositoryInterface $repo,
+        private QuotaService $quotas,
     ) {
     }
 
@@ -27,6 +30,7 @@ class DeleteWorkspaceUserCommandHandler
     {
         $ws = $this->repo->ofId($cmd->workspaceId);
         $ws->removeUser($cmd->userId);
+        $this->quotas->release($ws, Quota::MEMBERS, 1);
 
         return $ws;
     }

@@ -32,6 +32,9 @@ class CreatePlanCommand
     public ?FeatureList $featureList = null;
     public ?MemberCap $memberCap = null;
 
+    /** @var array<string,?int> Only the quotas being set, by field name. */
+    public array $caps = [];
+
     /**
      * @param string $title 
      * @param int $price 
