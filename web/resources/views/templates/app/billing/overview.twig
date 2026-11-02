@@ -1,0 +1,328 @@
+{% extends "/layouts/main.twig" %}
+
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/billing' %}
+
+{% set xdata = 'billing' %}
+{% block title p__('title', 'Billing')|title %}
+
+{% block template %}
+	<div class="flex flex-col gap-8">
+		<div class="flex flex-col items-start gap-2">
+			<a href="app/workspace" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+				<span>{{ p__('button', 'Workspace') }}</span>
+				<i class="ti ti-chevron-right"></i>
+			</a>
+
+			<h1>{{ p__('heading', 'Billing') }}</h1>
+		</div>
+
+		<div class="grid gap-1 md:grid-cols-2">
+			<div class="flex flex-col gap-8 p-8 box {{ workspace.subscription ? '' : 'border-line' }}">
+				<div class="mb-auto">
+					{% if workspace.subscription %}
+						<div class="flex items-center gap-4 justify-between">
+							<div>
+								<div class="flex gap-2 items-center">
+									<h2>{{ workspace.subscription.plan.title }}</h2>
+									<span class="badge">{{ __('Recurring') }}</span>
+								</div>
+
+								<p class="text-sm">
+									{{ workspace.subscription.plan.description }}
+								</p>
+							</div>
+
+							{% if option.billing.usage_mode|default('unpaced') == 'unpaced' and workspace.subscription.currency %}
+								<div class="shrink-0 text-end">
+									<div class="text-lg font-bold">
+										<x-money :data-value="$store.workspace.subscription.plan.price" :currency="$store.workspace.subscription.currency.code" :minor-units="$store.workspace.subscription.currency.fraction_digits"></x-money>
+									</div>
+
+									<p class="text-sm text-content-dimmed">
+										{{ workspace.subscription.plan.billing_cycle == 'yearly' ? __('Yearly') : __('Monthly') }}
+									</p>
+								</div>
+							{% endif %}
+						</div>
+					{% else %}
+						<div>
+							<h2>{{ p__('heading', 'No current plan') }}</h2>
+
+							<p class="text-sm">
+								{{ __('Workspace is currently not subscribed to any plans.') }}
+							</p>
+						</div>
+					{% endif %}
+				</div>
+
+				{% if workspace.subscription %}
+					{% if option.billing.usage_mode|default('unpaced') == 'unpaced' %}
+						<div>
+							<div class="text-lg font-bold">
+								<x-credit data-value="{{ workspace.subscription.plan.credit_count }}"></x-credit>
+							</div>
+
+							<p class="text-sm text-content-dimmed">
+								{{ __('Credits per month') }}
+							</p>
+						</div>
+					{% endif %}
+
+					{% if option.billing.usage_mode|default('unpaced') == 'session' and workspace.subscription.currency %}
+						<div>
+							<div class="text-lg font-bold">
+								<x-money :data-value="$store.workspace.subscription.plan.price" :currency="$store.workspace.subscription.currency.code" :minor-units="$store.workspace.subscription.currency.fraction_digits"></x-money>
+							</div>
+
+							<p class="text-sm text-content-dimmed">
+								{{ workspace.subscription.plan.billing_cycle == 'yearly' ? __('Yearly') : __('Monthly') }}
+							</p>
+						</div>
+					{% endif %}
+				{% endif %}
+
+				<div class="flex flex-col gap-4">
+					{% if workspace.subscription %}
+						{% if workspace.owner.id == user.id %}
+							<div>
+								{% if workspace.subscription.plan.price > 0 %}
+									<a href="app/billing/plans" class="button button-sm">
+										<i class="ti ti-arrows-exchange"></i>
+										{{ p__('button', 'Change plan') }}
+									</a>
+								{% else %}
+									<a href="app/billing/plans" class="button button-accent button-sm">
+										<i class="ti ti-click"></i>
+										{{ p__('button', 'Upgrade plan') }}
+									</a>
+								{% endif %}
+							</div>
+						{% endif %}
+
+						{% if workspace.subscription.cancel_at %}
+							<p class="text-xs text-content-dimmed">
+								{{ __("Subscription will be cancelled at %s", '<x-time datetime="' ~ workspace.subscription.cancel_at ~ '"></x-time>')|raw }}
+							</p>
+						{% else %}
+							<div>
+								{% if workspace.subscription.next_billing_at %}
+									<p class="text-xs text-content-dimmed">
+										{{ __("Next billing on %s", '<x-time datetime="' ~ workspace.subscription.next_billing_at ~ '"></x-time>')|raw }}
+									</p>
+								{% endif %}
+
+								{% if workspace.owner.id == user.id and workspace.subscription.currency and workspace.subscription.plan.price > 0 %}
+									<div class="text-xs">
+										{% if option.stripe.is_enabled|default(false) and option.stripe.customer_portal|default(false) and workspace.subscription.payment_gateway == 'stripe' %}
+											<form method="POST" action="/app/billing/customer-portal">
+												<button type="submit" class="text-xs font-bold hover:underline text-content">
+													{{ p__('button', 'Manage billing')}}
+													<i class="ti ti-external-link"></i>
+												</button>
+											</form>
+										{% else %}
+											<button class="text-xs font-bold hover:underline text-content" @click="modal.open('cancel-subscription')">
+												{{ p__('button', 'Cancel subscription')}}
+											</button>
+										{% endif %}
+									</div>
+								{% endif %}
+							</div>
+						{% endif %}
+					{% else %}
+						{% if workspace.owner.id == user.id %}
+							<div>
+								<a href="app/billing/plans" class="button button-accent button-sm">
+									<i class="ti ti-click"></i>
+									{{ p__('button', 'Choose a plan') }}
+								</a>
+							</div>
+
+							<p class="text-xs text-content-dimmed">
+								{{ __("Explore our options to find one that suits your needs.") }}
+							</p>
+						{% else %}
+							<p class="text-xs text-content-dimmed">
+								{{ __("Workspace owner can change the plan") }}
+							</p>
+						{% endif %}
+					{% endif %}
+				</div>
+
+			</div>
+
+			<div class="flex flex-col gap-8 p-8 box {{ workspace.subscription ? '' : 'opacity-50 grayscale' }}">
+				<div class="mb-auto">
+					<div class="flex gap-2 items-center">
+						<h2>{{ p__('heading', 'Usage credits') }}</h2>
+						<span class="badge">{{ __('Non-expiring') }}</span>
+					</div>
+
+					<p class="text-sm">
+						{{ __('Permanent, non-renewing extras for your subscription, used only after your usage limit run out.') }}
+					</p>
+				</div>
+
+				<div>
+					<div class="text-lg font-bold">
+						{% if (option.billing.usage_mode|default('unpaced') == 'session') %}
+							{% if workspace.credit_count is same as(null) or workspace.credit_count == 0 %}
+								<span class="text-content-dimmed">—</span>
+							{% else %}
+								<x-money data-value="{{ workspace.credit_balance }}" currency="{{ currency.code }}" minor-units="{{ currency.fraction_digits }}" fraction="auto"></x-money>
+							{% endif %}
+						{% else %}
+							<x-credit data-value="{{ workspace.credit_count }}"></x-credit>
+
+							{% if workspace.credit_count < 0 %}
+								<i class="ti ti-info-square-rounded-filled text-content-dimmed hover:text-content text-sm" x-tooltip.raw="{{ __('Overuse deducted from next payment.') }}"></i>
+							{% endif %}
+						{% endif %}
+					</div>
+
+					<p class="text-sm text-content-dimmed">
+						{{ p__('label', 'Credit balance') }}
+					</p>
+				</div>
+
+				<div class="flex flex-col gap-4">
+					{% if workspace.owner.id == user.id %}
+						<div>
+							{% if workspace.subscription %}
+								<button type="button" @click="modal.open('usage-credits')" class="button button-outline button-sm">
+									<i class="ti {{ workspace.subscription.plan.price > 0 ? 'ti-click' : 'ti-cube-plus' }}"></i>
+									{{ p__('button', 'Buy usage credits') }}
+								</button>
+							{% else %}
+								<button class="button button-outline button-sm" disabled>
+									<i class="ti ti-cube-plus"></i>
+									{{ p__('button', 'Buy usage credits') }}
+								</button>
+							{% endif %}
+						</div>
+					{% endif %}
+
+					{% if workspace.subscription %}
+						<p class="text-xs text-content-dimmed">
+							{% if workspace.owner.id ==  user.id %}
+								{{ __('You can purchase additional usage credits to supplement your existing subscription.') }}
+							{% else %}
+								{{ __('Additional usage credits to supplement the existing subscription can be purchased by the workspace owner.') }}
+							{% endif %}
+						</p>
+					{% else %}
+						<p class="text-xs">
+							{{ __('Additional usage credits reactivate with any plan subscription.') }}
+						</p>
+					{% endif %}
+				</div>
+			</div>
+
+			{% if workspace.subscription %}
+				<div class="flex flex-col gap-8 box md:col-span-2" data-density="comfortable">
+					<div>
+							<h2>{{ p__('heading', 'Usage') }}</h2>
+
+							<p class="text-sm text-content-dimmed">
+								{{ __('Credits included with your plan until your next usage renewal.') }}
+							</p>
+						</div>
+
+					<div class="flex flex-col gap-2">
+						<div class="flex justify-between items-center text-sm">
+							<span>{{ __("%s used", option.billing.usage_mode|default('unpaced') == "unpaced" ? workspace.subscription.usage_percentage : workspace.usage_session.used_percent ~ '%') }}</span>
+
+							{% if option.billing.usage_mode|default('unpaced') == "unpaced" %}
+								<x-credit data-value="{{ workspace.subscription.credit_count }}" format="{{ __(":count credits left") }}"></x-credit>
+							{% elseif option.billing.usage_mode|default('unpaced') == "session" %}
+								{{ p__('label', 'Current session') }}
+							{% endif %}
+						</div>
+
+						<div class="overflow-hidden rounded-full border border-line bg-intermediate">
+							{% set style %}
+							style="width:
+							{{ option.billing.usage_mode|default('unpaced') == "unpaced" ? workspace.subscription.usage_percentage : workspace.usage_session.used_percent ~ '%' }};"
+							{% endset %}
+							<div class="h-2 bg-content" {{style}}></div>
+						</div>
+
+						{% if option.billing.usage_mode|default('unpaced') == "unpaced" %}
+								{% if workspace.subscription.cancel_at %}
+									<p class="text-xs text-content-dimmed">
+										{{ __("Remaining credits can be used until %s", '<x-time datetime="' ~ workspace.subscription.cancel_at ~ '"></x-time>')|raw }}
+									</p>
+								{% elseif workspace.subscription.renew_at %}
+									<div>
+										<p class="text-xs text-content-dimmed">
+											{{ __("Usage resets on %s", '<x-time datetime="' ~ workspace.subscription.renew_at ~ '"></x-time>')|raw }}
+										</p>
+									</div>
+								{% endif %}
+						{% elseif option.billing.usage_mode|default('unpaced') == "session" %}
+							<p class="text-xs text-content-dimmed">
+								{% if workspace.usage_session.resets_at %}
+									{{ __("Resets %s", '<x-time type="auto" datetime="' ~ workspace.usage_session.resets_at ~ '"></x-time>')|raw }}
+								{% else %}
+									{{ __('No active session. Usage tracking starts on your next billable action.') }}
+								{% endif %}
+							</p>
+						{% endif %}
+					</div>
+				</div>
+			{% endif %}
+
+			<template x-if="orders.length > 0">
+				<section class="flex flex-col gap-6 md:col-span-2 box" data-density="comfortable">
+					<div class="flex gap-2 items-center">
+						<h2>{{ p__('heading', 'Latest orders') }}</h2>
+
+						<a class="badge" :href="`app/billing/orders?sort=created_at:desc`">
+							{{ p__('button', 'View all') }}
+						</a>
+					</div>
+
+					<div>
+						<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
+							<div class="col-span-3">{{ p__('label', 'Order') }}</div>
+							<div class="col-span-2">{{ p__('label', 'Status') }}</div>
+
+							{% if option.billing.usage_mode|default('unpaced') == 'unpaced' %}
+								<div class="col-span-2">{{ p__('label', 'Credits') }}</div>
+								<div class="col-span-2">{{ p__('label', 'Total') }}</div>
+							{% else %}
+								<div class="col-span-4">{{ p__('label', 'Total') }}</div>
+							{% endif %}
+
+							<div class="col-span-2">{{ p__('label', 'Created') }}</div>
+							<div class="col-span-1"></div>
+						</div>
+
+						<div class="text-sm flex flex-col gap-1 group-data-[state=empty]:hidden">
+							<template x-for="order in orders" :key="order.id">
+								{% include "snippets/cards/order.twig" with {ref: 'order', type: 'app'} %}
+							</template>
+						</div>
+					</div>
+				</section>
+			</template>
+		</div>
+	</div>
+
+	{% if workspace.subscription %}
+		{% set plan %}<strong>{{ workspace.subscription.plan.title }}</strong>{% endset %}
+		{% set ws %}<strong>{{ workspace.name }}</strong>{% endset %}
+		{% include "sections/delete-modal.twig" with {
+			heading: p__('heading', 'Cancel subscription'),
+			name: 'cancel-subscription',
+			resource: false,
+			action: 'cancelSubscription($store.workspace.id)',
+			processing: 'false',
+			message: __('Do you really want to cancel subscription to :plan for :workspace workspace?')|replace({':plan': plan, ':workspace': ws}),
+			details: __('Your subscription will not renew and access ends when the current billing period is over.'),
+			cancel_label: p__('button', 'Keep subscription'),
+			confirm_label: p__('button', 'Cancel subscription')
+		} %}
+	{% endif %}
+{% endblock %}

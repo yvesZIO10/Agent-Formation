@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Billing\Application\CommandHandlers;
+
+use Billing\Application\Commands\CreateOrderCommand;
+use Billing\Domain\Entities\CouponEntity;
+use Billing\Domain\Entities\OrderEntity;
+use Billing\Domain\Entities\PlanEntity;
+use Billing\Domain\Events\OrderCreatedEvent;
+use Billing\Domain\Exceptions\PlanNotFoundException;
+use Billing\Domain\Repositories\CouponRepositoryInterface;
+use Billing\Domain\Repositories\OrderRepositoryInterface;
+use Billing\Domain\Repositories\PlanRepositoryInterface;
+use Billing\Domain\ValueObjects\TrialPeriodDays;
+use Billing\Infrastructure\Tax\NullTaxEngine;
+use Billing\Infrastructure\Tax\TaxEngineInterface;
+use Easy\Container\Attributes\Inject;
+use Psr\EventDispatcher\EventDispatcherInterface;
+use Shared\Domain\ValueObjects\CurrencyCode;
+use Shared\Domain\ValueObjects\Id;
+use Shared\Infrastructure\Collections\ServiceCollectionInterface;
+use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
+use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
+
+class CreateOrderCommandHandler
+{
+    public function __construct(
+        private OrderRepositoryInterface $orepo,
+        private WorkspaceRepositoryInterface $wrepo,
+        private PlanRepositoryInterface $prepo,
+        private CouponRepositoryInterface $crepo,
+        private EventDispatcherInterface $dispatcher,
+        private ServiceCollectionInterface $services,
+
+        #[Inject('option.billing.trial_period_days')]
+        private ?int $trialPeriodDays = null,
+
+        #[Inject('option.billing.trial_without_payment')]
+        private ?bool $trialWithoutPayment = null,
+
+        #[Inject('option.billing.currency')]
+        private ?string $currency = null,
+
+        #[Inject('option.billing.tax_engine')]
+        private string $taxEngine = NullTaxEngine::LOOKUP_KEY,
+    ) {}
+
+    /**
+     * @param CreateOrderCommand $cmd
+     * @return OrderEntity
+     * @throws WorkspaceNotFoundException
+     * @throws PlanNotFoundException
+     */
+    public function handle(CreateOrderCommand $cmd): OrderEntity
+    {
+        $ws = $cmd->workspace instanceof Id
+            ? $this->wrepo->ofId($cmd->workspace) : $cmd->workspace;
+
+        $plan = $cmd->plan instanceof Id
+            ? $this->prepo->ofId($cmd->plan) : $cmd->plan;
+
+        if ($plan instanceof PlanEntity && !$plan->isAvailable()) {
+            throw new PlanNotFoundException($cmd->plan);
+        }
+
+        $coupon = null;
+
+        if ($cmd->coupon) {
+            $coupon = $cmd->coupon instanceof CouponEntity
+                ? $cmd->coupon
+                : $this->crepo->ofUniqueKey($cmd->coupon);
+        }
+
+        $order = new OrderEntity(
+            $ws,
+            $plan,
+            CurrencyCode::tryFrom($this->currency) ?? CurrencyCode::USD,
+            new TrialPeriodDays($this->trialPeriodDays),
+            $coupon
+        );
+
+        try {
+            /** @var TaxEngineInterface */
+            $calculator = $this->services->get($this->taxEngine, TaxEngineInterface::class);
+        } catch (\Throwable) {
+            /** @var NullTaxEngine */
+            $calculator = $this->services->get(NullTaxEngine::LOOKUP_KEY, TaxEngineInterface::class);
+        }
+
+        $result = $calculator->calculate($order);
+        foreach ($result->lines as $line) {
+            $order->addTax($line);
+        }
+
+        if (
+            $this->trialWithoutPayment
+            && $order->getTrialPeriodDays()->value > 0
+        ) {
+            // Mark the order as paid
+            $order->pay();
+        }
+
+        if ($order->getTotalPrice()->value === 0) {
+            $order->pay();
+        }
+
+        $this->orepo->add($order);
+
+        // Dispatch the order created event
+        $event = new OrderCreatedEvent($order);
+        $this->dispatcher->dispatch($event);
+
+        return $order;
+    }
+}

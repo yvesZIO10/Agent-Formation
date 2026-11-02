@@ -1,0 +1,17 @@
+{
+    "default": "fr-FR",
+    "locales": [
+        {
+            "code": "en-US",
+            "label": "English (US)",
+            "enabled": true,
+            "dir": "ltr"
+        },
+        {
+            "code": "fr-FR",
+            "label": "Français",
+            "enabled": true,
+            "dir": "ltr"
+        }
+    ]
+}

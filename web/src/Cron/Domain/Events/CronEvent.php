@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cron\Domain\Events;
+
+use Cron\Infrastructure\Listeners\CalculateMRR;
+use Cron\Infrastructure\Listeners\EndCancelledSubscriptions;
+use Cron\Infrastructure\Listeners\PruneCache;
+use Cron\Infrastructure\Listeners\PruneSecurityRateLimits;
+use Cron\Infrastructure\Listeners\ProcessPrivacyErasureRequests;
+use Cron\Infrastructure\Listeners\RenewSubscriptions;
+use Cron\Infrastructure\Listeners\SaveLastRun;
+use Easy\EventDispatcher\Attributes\Listener;
+use Easy\EventDispatcher\Priority;
+
+#[Listener(RenewSubscriptions::class)]
+#[Listener(EndCancelledSubscriptions::class)]
+#[Listener(CalculateMRR::class)]
+#[Listener(PruneCache::class)]
+#[Listener(PruneSecurityRateLimits::class)]
+#[Listener(ProcessPrivacyErasureRequests::class)]
+// Record the heartbeat before any worker evaluates scheduler health. A worker
+// running after a longer pause must not mark its own recovery as interrupted.
+#[Listener(SaveLastRun::class, Priority::HIGH)]
+class CronEvent
+{
+}

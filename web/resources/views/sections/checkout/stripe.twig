@@ -1,0 +1,61 @@
+{% set type = option.stripe.type ?? 'card' %}
+{% set publishable_key = option.stripe.test.publishable_key ?? '' %}
+{% if (option.stripe.mode ?? 'test') == 'live' %}
+	{% set publishable_key = option.stripe.live.publishable_key ?? '' %}
+{% endif %}
+
+{% set options %}
+{
+    type: '{{ type }}',
+    mode: '{{ plan.billing_cycle in ['monthly', 'yearly'] ? 'subscription' : 'payment' }}',
+    amount:
+{{ plan.price }},
+    currency: '{{ currency.code|lower }}',
+    isCustom:
+{{ is_custom ? 'true' : 'false' }}
+}
+{% endset %}
+
+{% if type != 'checkout' %}
+	<script src="https://js.stripe.com/v3/"></script>
+{% endif %}
+
+<form @submit.prevent="submit" x-data="stripe('{{ publishable_key|e('js') }}', {{ options }})" class="flex flex-col gap-2">
+	{% if type == 'card' %}
+		<div class="flex items-center input">
+			<div x-ref="element" class="w-full"></div>
+		</div>
+	{% elseif type == 'payment' %}
+		<div class="">
+			<div x-ref="element" class="w-full"></div>
+		</div>
+	{% endif %}
+
+	<button type="submit" class="w-full button" :disabled="disabled || processing || estimating" :processing="processing=='stripe'">
+		{% include "/snippets/spinner.twig" %}
+
+		{% if type == 'checkout' %}
+			{{ p__('button', 'Continue to checkout') }}
+		{% else %}
+			{{ plan.billing_cycle in ['monthly', 'yearly'] ?  p__('button', 'Subscribe') : p__('button', 'Purchase') }}
+		{% endif %}
+	</button>
+
+	<template x-if="error">
+		<p class="flex gap-1 items-center text-xs list-disc list-inside text-failure">
+			<i class="text-base ti ti-square-rounded-x-filled"></i>
+			<span x-text="error"></span>
+		</p>
+	</template>
+
+	<template x-if="!error">
+		<p class="flex gap-1 justify-center items-center text-xs list-disc list-inside text-content-dimmed">
+			<i class="text-base ti ti-lock"></i>
+			{% if type == 'checkout' %}
+				{{ __('Secure checkout provided by :gateway.')|replace({':gateway' : card_gateway.name}) }}
+			{% else %}
+				{{ __('All card payments secured with :gateway.')|replace({':gateway' : card_gateway.name}) }}
+			{% endif %}
+		</p>
+	</template>
+</form>

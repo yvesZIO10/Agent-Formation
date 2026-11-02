@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Billing\Application\CommandHandlers;
+
+use Billing\Application\Commands\FulfillOrderCommand;
+use Billing\Domain\Entities\SubscriptionEntity;
+use Billing\Domain\Events\OrderFulfilledEvent;
+use Billing\Domain\Events\SubscriptionCreatedEvent;
+use Billing\Domain\Exceptions\AlreadyFulfilledException;
+use Billing\Domain\Exceptions\OrderNotFoundException;
+use Billing\Domain\Exceptions\InvalidOrderStateException;
+use Billing\Domain\Repositories\OrderRepositoryInterface;
+use Billing\Domain\ValueObjects\OrderStatus;
+use Easy\Container\Attributes\Inject;
+use Psr\EventDispatcher\EventDispatcherInterface;
+use Shared\Domain\ValueObjects\Id;
+
+class FulfillOrderCommandHandler
+{
+    public function __construct(
+        private OrderRepositoryInterface $repo,
+        private EventDispatcherInterface $dispatcher,
+        #[Inject('option.billing.trial_without_payment')]
+        private ?bool $trialWithoutPayment = null,
+    ) {
+    }
+
+    /**
+     * @throws OrderNotFoundException
+     * @throws InvalidOrderStateException
+     */
+    public function handle(FulfillOrderCommand $cmd): SubscriptionEntity
+    {
+        $order = $cmd->order instanceof Id
+            ? $this->repo->ofId($cmd->order) : $cmd->order;
+
+        // Fulfillment is a paid-only, exactly-once transition. Checking before
+        // the subscription is changed prevents a replay from granting the
+        // product and only then discovering that the order was completed.
+        if ($order->isFulfilled()) {
+            throw new AlreadyFulfilledException($order);
+        }
+
+        if (!$order->isPaid()) {
+            throw new InvalidOrderStateException(
+                $order,
+                OrderStatus::COMPLETED
+            );
+        }
+
+        $ws = $order->getWorkspace();
+        $subs = SubscriptionEntity::createFromOrder($order);
+        $ws->subscribe($subs);
+        $order->fulfill();
+
+        // Dispatch event
+        $event = new OrderFulfilledEvent($order);
+        $this->dispatcher->dispatch($event);
+
+        if (
+            $this->trialWithoutPayment
+            && $order->getTrialPeriodDays()->value > 0
+        ) {
+            $subs->cancel();
+        }
+
+        // Dispatch event
+        $event = new SubscriptionCreatedEvent($subs);
+        $this->dispatcher->dispatch($event);
+
+        return $subs;
+    }
+}

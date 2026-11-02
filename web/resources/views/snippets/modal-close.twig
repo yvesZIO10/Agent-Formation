@@ -1,0 +1,4 @@
+<button class="flex justify-center items-center rounded-full border border-transparent shrink-0 size-8 bg-line-dimmed hover:border-line"
+	@click="{{ click|default('modal.close()') }}" type="button" aria-label="{{ p__('button', 'Close') }}"{% if disabled is defined %} :disabled="{{ disabled }}"{% endif %}>
+	<i class="text-xl ti ti-x"></i>
+</button>

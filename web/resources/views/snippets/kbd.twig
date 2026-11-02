@@ -1,0 +1,20 @@
+{#
+  A keyboard hint chip.
+
+  Ships empty and is filled in by the shortcut controller
+  (resources/assets/js/base/shortcuts.js) on load: the combination depends on
+  the platform — ⇧⌘O on a Mac, Ctrl+Shift+O elsewhere — which is not knowable
+  while rendering. An unpainted chip is therefore blank rather than wrong, and
+  the controller hides it outright when the user has switched that shortcut
+  off.
+
+  Chips inside an Alpine template bind x-text="shortcuts.hint(id)" instead,
+  since they are created after that pass; see /snippets/recents.twig.
+
+  dir="ltr" because a combination reads left to right even in an RTL locale —
+  the same reason the quick-access hint carries it.
+
+  id     the shortcut id, as keyed in shortcuts-catalog.js
+  class  extra classes, e.g. 'kbd-end' to push the chip to the far end of a row
+#}
+<kbd class="{{ class|default('') }}" data-shortcut="{{ id }}" dir="ltr" hidden></kbd>

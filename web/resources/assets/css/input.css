@@ -1,0 +1,565 @@
+[dir='rtl'] select,
+select[dir='rtl'] {
+  background-position: left 0.5rem center;
+}
+
+.input {
+  @apply bg-transparent w-full rounded-xl border border-line h-12 px-3 py-0 appearance-none font-normal text-base flex items-center placeholder:text-content-super-dimmed;
+
+  &:disabled {
+    @apply bg-line-dimmed cursor-not-allowed opacity-50;
+  }
+}
+
+select.input {
+  @apply pe-8 cursor-pointer;
+}
+
+/* Textarea */
+textarea.input {
+  @apply min-h-[48px] resize-y h-auto py-3;
+}
+
+.autogrow-textarea {
+  @apply grid after:whitespace-pre-wrap after:invisible after:row-start-1 after:col-start-1 after:row-end-2 after:col-end-2;
+
+  &:after {
+    content: attr(data-replicated-value) ' ';
+  }
+
+  & > textarea {
+    @apply resize-none overflow-hidden row-start-1 col-start-1 row-end-2 col-end-2;
+    font: inherit;
+  }
+}
+
+/*
+  Width-hugging text input: the field is only as wide as what is typed in it.
+
+  Same replicated-value trick as .autogrow-textarea above, turned onto the
+  inline axis — the pseudo-element is `pre` rather than `pre-wrap` so it never
+  wraps, and the width it takes becomes the grid column's width, which the
+  input then fills. Padding and border are mirrored onto the pseudo-element so
+  the two measure identically.
+
+  Deliberately a real <input> rather than a contenteditable: an input's value
+  is always a plain string, so pasted markup arrives as text and there is
+  nothing to sanitise.
+*/
+.autogrow-input {
+  @apply inline-grid max-w-full after:whitespace-pre after:invisible after:row-start-1 after:col-start-1 after:row-end-2 after:col-end-2;
+
+  /* `max-content` tracks the replicated value; `minmax(0, …)` lets the column
+     shrink below it so a long title is capped by the space available instead
+     of overflowing. The input needs size="1" for its default ~20-character
+     width not to floor the column. */
+  grid-template-columns: minmax(0, max-content);
+
+  &:after {
+    content: attr(data-replicated-value) ' ';
+    font: inherit;
+    /* Mirrors the input's padding and border so the two boxes measure the
+       same; the trailing space in the content above is what keeps the caret
+       from sitting hard against the edge. */
+    @apply ps-2 pe-1 border border-transparent;
+  }
+
+  /* No min-width here: the floor belongs on the input in markup, so that it
+     sizes the grid column rather than leaving the field narrower than the
+     box reserved for it. */
+  & > input {
+    @apply w-full row-start-1 col-start-1 row-end-2 col-end-2;
+    font: inherit;
+  }
+}
+
+/* Radio inputs */
+input[type='radio'].radio-button {
+  @apply hidden;
+
+  & + span {
+    @apply inline-flex px-3 py-1 border rounded-lg cursor-pointer border-line hover:border-content;
+  }
+
+  &:checked + span {
+    @apply bg-button border-button text-button-content cursor-default;
+  }
+
+  &:disabled + span {
+    @apply border-line-dimmed cursor-not-allowed opacity-75;
+  }
+}
+
+/* Styles */
+.input-dimmed {
+  @apply bg-button-dimmed text-button-dimmed-content;
+}
+
+/* Sizes */
+.input-sm,
+.input-xs {
+  @apply h-9 px-3 text-sm rounded-lg;
+}
+
+.input-xs {
+  @apply h-6 px-1.5;
+}
+
+/*
+  The composer's text input — <x-composer-input>, a Lexical editor.
+
+  Replaces the .autogrow-textarea + <textarea> pair the three composers used
+  to share. A textarea cannot style its own contents, and the reference tags
+  (@image1) need to look like tags; contenteditable can, and is also the
+  ground the chat composer's mentions and slash commands will stand on.
+
+  Sized and coloured to match the textarea it replaces, so the composer looks
+  unchanged: same 1rem type, transparent ground, no ring on focus.
+*/
+x-composer-input {
+  @apply block relative;
+
+  &[data-disabled] {
+    @apply opacity-50 animate-pulse;
+
+    & .composer-input-editable {
+      @apply cursor-not-allowed;
+    }
+  }
+}
+
+.composer-input-editable {
+  @apply block relative w-full text-base bg-transparent border-none outline-none
+    whitespace-pre-wrap break-words;
+
+  /* The caret is the only thing that should betray this is not a textarea. */
+  &:focus,
+  &:focus-visible {
+    @apply outline-none ring-0;
+  }
+}
+
+/*
+  Placeholder. Lexical always keeps one paragraph node, so the editable is
+  never truly `:empty` — the element sets this class instead.
+*/
+.composer-input-editable.composer-input-empty::before {
+  content: attr(data-placeholder);
+  @apply text-content-dimmed pointer-events-none absolute;
+}
+
+/*
+  …unless the host supplies its own placeholder row, which carries the same
+  text plus something after it. Drawing both would double the text.
+*/
+x-composer-input[data-has-overlay] .composer-input-editable.composer-input-empty::before {
+  content: none;
+}
+
+/*
+  A host-supplied placeholder row: the placeholder text, and inline after it
+  whatever the composer wants to offer while the field is empty. Laid out as a
+  wrapping flex line so a long placeholder pushes that button onto the next
+  line rather than colliding with it.
+
+  Shown only while the field is empty, driven by the element's own emptiness
+  rather than host state, so it can never lag a keystroke behind.
+*/
+.composer-input-overlay {
+  @apply absolute inset-x-0 top-0 flex flex-wrap items-center gap-2
+    text-content-dimmed pointer-events-none;
+
+  /* Above the editable, which is positioned and comes later in the DOM, so
+     would otherwise paint over this row and swallow clicks meant for the
+     button in it. The row stays pointer-events-none, so only that button
+     takes the click and everything else still falls through to focus the
+     field. */
+  @apply z-10;
+}
+
+x-composer-input:not([data-empty]) .composer-input-overlay {
+  @apply hidden;
+}
+
+/* The text is decoration; only what the host puts after it is clickable. */
+.composer-input-overlay [data-placeholder-action] {
+  @apply pointer-events-auto;
+}
+
+/*
+  The trailing action — the Enhance button — parked at the end of whatever is
+  typed. Same slot the placeholder row's button occupies while the field is
+  empty; the two are never wanted at once, so they read as one affordance that
+  swaps.
+
+  Only once there is a prompt worth acting on *and* typing has stopped for a
+  beat: anchored to the end of the text it would otherwise sit under the caret
+  and chase every keystroke. The element positions it and sets both flags --
+  [data-has-prompt] is a stricter test than [data-empty], so a lone space or a
+  single stray character does not offer to be enhanced.
+*/
+.composer-input-trailing {
+  @apply absolute z-10 hidden;
+}
+
+x-composer-input[data-idle][data-has-prompt] .composer-input-trailing {
+  @apply flex items-center;
+}
+
+.composer-input-paragraph {
+  @apply m-0;
+}
+
+/*
+  A reference tag. Atomic in the model (a token-mode node deletes whole), so
+  it should read as one object here too.
+*/
+.composer-tag {
+  @apply rounded px-1 py-px font-semibold bg-line-dimmed text-content;
+}
+
+/* A deliverable or folder named in an answer is a clickable badge: the V5
+   .badge look (badge.css) at the text's size, with its type's icon, and it
+   opens where it lives (chat.js, openMention). */
+x-markdown a[href^="#open:"] {
+  @apply inline-flex gap-1 items-center align-middle px-1.5 py-0.5 mx-0.5 text-sm leading-5 font-medium rounded-md border border-line bg-intermediate text-intermediate-content transition-shadow hover:shadow-xs hover:border-content-dimmed;
+  /* The answer's own link style (markdown) underlines every link. */
+  text-decoration: none !important;
+
+  &::before {
+    font-family: "tabler-icons";
+    content: "\eaa2";
+    @apply text-base leading-none font-normal text-content-dimmed;
+  }
+
+  &[href^="#open:folder"]::before {
+    content: "\eaad";
+  }
+}
+
+/* ---- Avatawork : contrôles propres à ses écrans. Les primitives (.input,
+   tailles, radio-button) sont celles de V5 ci-dessus. ---- */
+
+.range-control {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 6rem;
+  height: 2.25rem;
+  --range-progress: 0%;
+  --range-track-height: 0.75rem;
+  --range-thumb-size: 1.45rem;
+}
+
+.range-control-track,
+.range-control-fill,
+.range-control-thumb {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.range-control-track {
+  inset-inline: 0;
+  height: var(--range-track-height);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-main);
+  box-shadow: inset 0 1px 2px color-mix(in oklab, var(--color-content) 10%, transparent);
+}
+
+.range-control-fill {
+  inset-inline-start: 0;
+  width: var(--range-progress);
+  height: var(--range-track-height);
+  border-radius: 999px;
+  background: var(--color-button);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-button-content) 18%, transparent);
+}
+
+.range-control-thumb {
+  inset-inline-start: var(--range-progress);
+  width: var(--range-thumb-size);
+  height: var(--range-thumb-size);
+  border: 2px solid var(--color-button);
+  border-radius: 999px;
+  background: var(--color-main);
+  box-shadow:
+    0 0 0 1px var(--color-line),
+    0 6px 14px color-mix(in oklab, var(--color-content) 20%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+.range-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.range-input:focus,
+.range-input:focus-visible {
+  outline: none;
+}
+
+.range-input::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+
+.range-input::-webkit-slider-thumb {
+  width: var(--range-thumb-size);
+  height: 2.25rem;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.range-input::-moz-range-track {
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+
+.range-input::-moz-range-thumb {
+  width: var(--range-thumb-size);
+  height: 2.25rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.range-control:focus-within .range-control-thumb {
+  box-shadow: 0 0 0 2px var(--color-main), 0 0 0 4px var(--color-button);
+}
+
+.range-control:has(.range-input:disabled) {
+  opacity: 0.5;
+}
+
+.range-control:has(.range-input:disabled) .range-input {
+  cursor: not-allowed;
+}
+
+.color-control {
+  position: relative;
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-main);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--color-content) 7%, transparent),
+    0 6px 16px color-mix(in oklab, var(--color-content) 8%, transparent);
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.color-control:hover {
+  border-color: color-mix(in oklab, var(--color-content) 28%, var(--color-line));
+  transform: translateY(-1px);
+}
+
+.color-control:focus-within {
+  border-color: var(--color-button);
+  box-shadow:
+    0 0 0 2px var(--color-main),
+    0 0 0 4px color-mix(in oklab, var(--color-button) 65%, transparent);
+}
+
+.color-control-swatch {
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--color-value, #ffffff), var(--color-value, #ffffff)),
+    conic-gradient(#d6d6d6 25%, #fff 0 50%, #d6d6d6 0 75%, #fff 0);
+  background-size: auto, 0.65rem 0.65rem;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, #000 14%, transparent),
+    inset 0 0 0 999px color-mix(in oklab, var(--color-value, #ffffff) 94%, transparent);
+}
+
+.color-control.is-empty .color-control-swatch {
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1px), var(--color-line) 50%, transparent calc(50% + 1px)),
+    conic-gradient(var(--color-line-super-dimmed) 25%, var(--color-main) 0 50%, var(--color-line-super-dimmed) 0 75%, var(--color-main) 0);
+  background-size: auto, 0.55rem 0.55rem;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+.color-control-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.color-control-add {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-style: dashed;
+  border-radius: 999px;
+}
+
+.color-control-remove,
+.button.color-control-remove,
+.modal .button.color-control-remove {
+  position: absolute;
+  top: -0.35rem;
+  inset-inline-end: -0.35rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  min-width: 1.35rem;
+  min-height: 1.35rem;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-main);
+  color: var(--color-content);
+  box-shadow: 0 3px 10px color-mix(in oklab, var(--color-content) 18%, transparent);
+  line-height: 1;
+  cursor: pointer;
+  gap: 0;
+  white-space: normal;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.color-control-remove:hover,
+.color-control-remove:focus-visible,
+.button.color-control-remove:hover,
+.button.color-control-remove:focus-visible,
+.modal .button.color-control-remove:hover,
+.modal .button.color-control-remove:focus-visible {
+  border-color: color-mix(in oklab, var(--color-content) 32%, var(--color-line));
+  background: var(--color-button);
+  color: var(--color-button-content);
+  outline: 0;
+  transform: scale(1.04);
+}
+
+.color-control-remove i,
+.button.color-control-remove i,
+.modal .button.color-control-remove i {
+  font-size: 0.75rem;
+}
+
+/* Checkbox inputs
+
+   Avatawork n'avait qu'un interrupteur, qui dit « activé / désactivé ». Une
+   liste de choix multiples — des actions, des membres — demande autre chose :
+   une case qui se lit cochée ou non sans raconter un état de service. Le
+   controle natif est masque par appearance-none ; ce qui reste est a nous. */
+input[type='checkbox'].checkbox {
+  @apply appearance-none relative shrink-0 m-0 w-5 h-5 rounded-md border border-line bg-transparent cursor-pointer;
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: 0.15s;
+
+  &:after {
+    content: '';
+    @apply absolute block opacity-0;
+    inset-inline-start: 0.4375rem;
+    top: 0.1875rem;
+    width: 0.3125rem;
+    height: 0.625rem;
+    border: solid var(--color-button-content);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    transition: opacity 0.15s;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-content);
+  }
+
+  &:checked {
+    background-color: var(--color-button);
+    border-color: var(--color-button);
+  }
+
+  &:checked:after {
+    @apply opacity-100;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-content) 20%, transparent);
+  }
+
+  &:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+}
+
+/* Réglages de l'Agent (admin) */
+.admin-agent-setup details {
+  @apply border-0 p-0 bg-transparent min-w-0;
+  & > summary {
+    @apply flex items-center gap-2 p-2 rounded-lg cursor-pointer list-none transition-colors text-sm text-content-dimmed;
+    &::-webkit-details-marker { display: none; }
+    &::marker { content: ''; }
+    &::after {
+      content: '';
+      width: 0.4rem;
+      height: 0.4rem;
+      border-right: 1.5px solid currentColor;
+      border-bottom: 1.5px solid currentColor;
+      transform: rotate(-45deg);
+      transition: transform 150ms ease;
+      margin-inline-start: auto;
+      flex-shrink: 0;
+    }
+    &:hover { @apply bg-line-dimmed; }
+    &:focus-visible { outline: 2px solid var(--color-content); outline-offset: -3px; }
+  }
+  & > div, & > p { @apply mt-3 ms-2 border-s border-line ps-4; }
+  & .admin-disclosure-icon { @apply inline-flex items-center justify-center shrink-0 text-content-dimmed text-base; }
+  & .admin-disclosure-chevron { display: none; }
+  &[open] > summary::after { transform: rotate(45deg); }
+}
+
+.admin-agent-setup {
+  --color-content-dimmed: color-mix(in srgb, var(--color-content) 78%, var(--color-main));
+  & label:has(> input[type='checkbox']) {
+    @apply rounded-xl border border-line p-3 leading-5;
+  }
+  & summary {
+    @apply py-2 font-medium;
+  }
+}
+
+input[type='radio'].radio-option {
+  @apply appearance-none shrink-0 m-0 w-5 h-5 rounded-full border border-line bg-transparent cursor-pointer;
+  &:checked {
+    border: 6px solid var(--color-button);
+    background: var(--color-button-content);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-content);
+    outline-offset: 3px;
+  }
+}

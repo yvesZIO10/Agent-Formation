@@ -1,0 +1,25 @@
+Options -Indexes -ExecCGI
+
+# Uploaded files are data, never executable or active web content. SVG is
+# intentionally blocked here; product-owned SVG assets live in the immutable
+# build instead of the upload directory.
+<FilesMatch "(?i)\.(php(?:[0-9]+)?|phps|phtml|phar|cgi|pl|py|sh|shtml|html?|xhtml|svgz?|xml|js|mjs|cjs)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+RemoveHandler .php .phps .phtml .phar .php3 .php4 .php5 .php7 .php8 .cgi .pl .py .sh .shtml .svg .svgz .js .mjs .cjs
+RemoveType .php .phps .phtml .phar .php3 .php4 .php5 .php7 .php8 .cgi .pl .py .sh .shtml .svg .svgz .js .mjs .cjs
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Cross-Origin-Resource-Policy "same-site"
+</IfModule>

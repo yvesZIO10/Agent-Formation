@@ -1,0 +1,62 @@
+title = "Avatawork secret scanning"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Known public model identifiers in the generated provider registry"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])config[\\/]registry[\\/](?:base|import)\.json$''']
+regexTarget = "secret"
+regexes = [
+  '''^(?:ideogram/v4/tiling(?:/lora)?|sd3-large-turbo|17ae7813-2f5d-4b51-95cb-5ad7930ac6f6|c4ai-aya-expanse-32b)$''',
+  '''^(?:moonvalley/marey/[it]2v|gpt-4o-transcribe-diarize)$''',
+]
+
+[[allowlists]]
+description = "Provider server identifiers (UUIDs) and public model names in the server registry"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])config[\\/]registry[\\/]servers\.json$''']
+regexTarget = "secret"
+regexes = [
+  '''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''',
+  '''^perplexity/sonar$''',
+]
+
+[[allowlists]]
+description = "Generated standalone documentation bundle; its TypeScript sources remain fully scanned"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])documentation-site[\\/]Documentation-Avatawork\.html$''']
+
+[[allowlists]]
+description = "Deterministic non-secret fixtures used by security and payment tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])tests[\\/]Unit[\\/](?:Ai[\\/]OpenAiWebhookSecurityTest|Billing[\\/]PayPalSubscriptionVerificationTest|Presentation[\\/]PasswordRecoveryExchangeTest|Composio[\\/]Composio(?:Client|OptionSecret)Test)\.php$''']
+regexTarget = "secret"
+regexes = [
+  '''^(?:0123456789abcdef0123456789abcdef|ORDER123456789|aJ7vC0xQ91bnM4fRgW5kT8yH2uL6sD3pE9zN1cB7mKo|cmp_live_7f3d9b21|(?:COMPOSIO_API_KEY=)?ak_lavraiecle)$''',
+]
+
+[[allowlists]]
+description = "Deterministic fake Stripe keys used by option policy tests"
+targetRules = ["stripe-access-token"]
+condition = "AND"
+paths = ['''(?:^|[\\/])tests[\\/]Unit[\\/]Option[\\/]OptionSecretPolicyTest\.php$''']
+regexTarget = "secret"
+regexes = [
+  '''^sk_(?:live|test)_(?:replacement|current)$''',
+]
+
+[[allowlists]]
+description = "Deterministic non-secret password fixture used by provisioning, signup and password policy tests (C2-03, C2-25)"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])tests[\\/]Unit[\\/](?:User[\\/]DefaultAdminProvisionerTest|Presentation[\\/]SignupAndPasswordChangeTest|Presentation[\\/]UncommonPasswordRuleTest)\.php$''']
+regexTarget = "secret"
+regexes = [
+  '''^Correct-Horse-Battery-42$''',
+]

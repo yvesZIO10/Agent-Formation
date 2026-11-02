@@ -1,0 +1,103 @@
+@reference './index.css';
+
+x-preview {
+  @apply fixed inset-0 z-60 opacity-0 invisible transition-opacity pointer-events-none;
+
+  &.open {
+    @apply visible opacity-100 pointer-events-auto;
+  }
+
+  .backdrop {
+    @apply fixed inset-0 flex flex-col items-center justify-center
+      bg-content/80 backdrop-blur-sm p-4 md:p-8;
+  }
+
+  .close {
+    @apply fixed top-[max(1rem,env(safe-area-inset-top))] end-[max(1rem,env(safe-area-inset-right))] z-10 size-10 flex items-center justify-center
+      text-main hover:text-content-dimmed transition-colors;
+  }
+
+  /* As large as the screen allows (28/10); the picture then zooms as far as
+     one wants (preview-zoom.js), clipped by the backdrop. */
+  .backdrop {
+    @apply overflow-hidden;
+  }
+
+  .content {
+    @apply flex flex-col items-center gap-4 max-w-[94vw];
+  }
+
+  .media {
+    @apply flex items-center justify-center max-w-[94vw]
+      max-h-[calc(100dvh-10rem)];
+  }
+
+  .img,
+  .video {
+    @apply max-w-full max-h-[calc(100dvh-10rem)]
+      w-auto h-auto object-contain rounded-2xl
+      shadow-xs;
+  }
+
+  .img {
+    @apply relative z-[1] select-none will-change-transform;
+  }
+
+  /* − 100 % + : a frosted pill at the foot, above the zoomed picture. */
+  .zoom {
+    @apply fixed bottom-[max(1rem,env(safe-area-inset-bottom))] start-1/2 -translate-x-1/2 z-10
+      flex items-center gap-1 p-1 rounded-full bg-main/70 backdrop-blur-md ring-1 ring-line-dimmed shadow-sm;
+  }
+
+  .zoom[hidden] {
+    @apply hidden;
+  }
+
+  .zoom button {
+    @apply flex items-center justify-center h-8 min-w-8 px-2 rounded-full text-sm text-content tabular-nums
+      hover:bg-line-dimmed transition-colors;
+  }
+
+  .audio {
+    @apply w-[min(480px,80vw)];
+  }
+
+  /* Pinned to the backdrop, not to .content, so they hold still while the
+     media between them changes size from one item to the next. */
+  .nav {
+    @apply fixed top-1/2 -translate-y-1/2 z-10 size-10 flex items-center justify-center
+      rounded-full bg-main/10 text-main hover:bg-main/20 transition-colors;
+  }
+
+  .prev {
+    @apply start-[max(0.5rem,env(safe-area-inset-left))];
+  }
+
+  .next {
+    @apply end-[max(0.5rem,env(safe-area-inset-right))];
+  }
+
+  .counter {
+    @apply text-sm text-content-dimmed tabular-nums;
+  }
+
+  .meta {
+    @apply flex flex-col items-start gap-1 w-full self-start;
+  }
+
+  .title {
+    @apply text-base font-bold text-main truncate max-w-full;
+  }
+
+  .size {
+    @apply text-sm text-content-dimmed;
+  }
+
+  .actions {
+    @apply flex items-center gap-3 mt-1;
+  }
+
+  .actions button {
+    @apply text-main hover:text-content-dimmed transition-colors text-xl;
+  }
+}

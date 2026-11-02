@@ -1,0 +1,195 @@
+<div class="relative" @click.outside="$refs.usermenu.removeAttribute('data-open')">
+	<div class="start-0 top-auto end-auto bottom-full mb-1 min-w-60 menu max-h-max peer" x-ref="usermenu" @click="$el.removeAttribute('data-open')">
+		<div class="flex flex-col gap-1">
+			{% if view_namespace == 'app' %}
+				<div class="flex items-center rounded-xl hover:bg-intermediate group">
+					<a href="app/workspace" class="flex flex-1 gap-3 items-center py-2 ps-4 pe-2 min-w-0 text-start">
+						<x-avatar icon="building" class="size-7 bg-button text-button-content [&_i]:text-sm"></x-avatar>
+
+						<div class="max-w-[120px] whitespace-nowrap">
+							<div class="overflow-hidden font-semibold text-ellipsis text-xs" x-text="$store.workspace.name">
+								{{ workspace.name }}
+							</div>
+
+							{% if workspace.subscription %}
+								<div class="overflow-hidden text-xs text-content-dimmed text-ellipsis">
+									{{ workspace.subscription.plan.title }}
+								</div>
+							{% endif %}
+						</div>
+					</a>
+
+					<button type="button" class="flex shrink-0 items-center p-2 me-2 rounded-lg text-content-dimmed hover:bg-line-dimmed hover:text-content group-hover:text-content" x-tooltip.raw="{{ __('Switch workspace') }}" @click="modal.open('workspace-switch')">
+						<i class="text-lg ti ti-selector"></i>
+					</button>
+				</div>
+
+			{% else %}
+				<a href="app/settings/account" class="menu-item">
+					<x-avatar class="size-7" title="{{ user.first_name ~ " " ~ user.last_name }}" src="{{ user.avatar }}"></x-avatar>
+
+					<div class="max-w-[156px]">
+						<div class="overflow-hidden font-semibold text-xs text-ellipsis">
+							{{ user.first_name }}
+							{{ user.last_name }}
+						</div>
+
+						<div class="overflow-hidden text-xs text-content-dimmed text-ellipsis">
+							{{ user.email }}
+						</div>
+					</div>
+				</a>
+			{% endif %}
+
+			{% if user.role == 'admin' %}
+				<hr class="border-t border-line-dimmed">
+
+				<ul>
+					{% if view_namespace == 'admin' %}
+						<li>
+							<a href="app" class="menu-item" data-shortcut="switch_area">
+								<i class="text-lg ti ti-sparkles"></i>
+								{{ p__('button', 'Switch to app') }}
+
+								{% include "/snippets/kbd.twig" with { id: 'switch_area' } only %}
+							</a>
+						</li>
+					{% else %}
+						<li>
+							<a href="admin" class="menu-item" data-shortcut="switch_area">
+								<i class="text-lg ti ti-lock-cog"></i>
+								{{ p__('button', 'Switch to admin') }}
+
+								{% include "/snippets/kbd.twig" with { id: 'switch_area' } only %}
+							</a>
+						</li>
+					{% endif %}
+				</ul>
+			{% endif %}
+
+			<hr class="border-t border-line-dimmed">
+
+			<ul>
+				<li>
+					<a href="app/settings/account" class="menu-item">
+						<i class="text-lg ti ti-user-circle"></i>
+
+						{{ p__('button', 'Account') }}
+					</a>
+				</li>
+
+				{% if view_namespace == 'app' %}
+					<li>
+						<a href="app/billing" class="menu-item">
+							<i class="text-lg ti ti-credit-card"></i>
+
+							{{ p__('button', 'Billing') }}
+						</a>
+					</li>
+				{% endif %}
+
+				<li>
+					<a href="app/settings/general" class="menu-item">
+						<i class="text-lg ti ti-settings"></i>
+
+						{{ p__('button', 'Settings') }}
+
+						{% include "/snippets/kbd.twig" with { id: 'settings' } only %}
+					</a>
+				</li>
+
+				<li>
+					<button type="button" class="menu-item" @click="modal.open('shortcuts')">
+						<i class="text-lg ti ti-keyboard"></i>
+
+						{{ p__('button', 'Shortcuts') }}
+
+						{% include "/snippets/kbd.twig" with { id: 'help' } only %}
+					</button>
+				</li>
+
+				{% if option.affiliates is defined and option.affiliates.is_enabled and view_namespace == 'app' %}
+					<li>
+						<a href="app/affiliates" class="menu-item">
+							<i class="text-lg ti ti-coins"></i>
+
+							{{ p__('button', 'Affiliates') }}
+						</a>
+					</li>
+				{% endif %}
+
+				<li>
+					<a href="logout" class="menu-item">
+						<i class="text-lg ti ti-logout"></i>
+
+						{{ p__('button', 'Logout') }}
+					</a>
+				</li>
+			</ul>
+
+			{% set show_admin_api_docs = user.role == 'admin' %}
+			{% set show_policies = (option.policies.tos is defined and option.policies.tos is not empty)
+				or (option.policies.privacy is defined and option.policies.privacy is not empty)
+				or (option.policies.refund is defined and option.policies.refund is not empty) %}
+
+			{% if show_admin_api_docs or show_policies %}
+				<hr class="border-t border-line-dimmed">
+
+				<ul class="flex flex-col gap-2 px-4 py-2 text-xs text-content-dimmed [&>li]:overflow-visible">
+					{% if show_admin_api_docs %}
+						<li>
+							<a href="admin/api-docs" class="flex gap-1 items-center hover:text-content group" target="_blank">
+								<span class="group-hover:underline">
+									{{ p__('button', 'Admin API Docs') }}
+								</span>
+
+								<i class="text-xs ti ti-external-link"></i>
+							</a>
+						</li>
+					{% endif %}
+
+					{% if option.policies.tos is defined and option.policies.tos is not empty %}
+						<li>
+							<a href="policies/terms" class="hover:text-content hover:underline">
+								{{ p__('button', 'Terms of services') }}
+							</a>
+						</li>
+					{% endif %}
+
+					{% if option.policies.privacy is defined and option.policies.privacy is not empty %}
+						<li>
+							<a href="policies/privacy" class="hover:text-content hover:underline">
+								{{ p__('button', 'Privacy policy') }}
+							</a>
+						</li>
+					{% endif %}
+
+					{% if option.policies.refund is defined and option.policies.refund is not empty %}
+						<li>
+							<a href="policies/refund" class="hover:text-content hover:underline">
+								{{ p__('button', 'Refund policy') }}
+							</a>
+						</li>
+					{% endif %}
+				</ul>
+			{% endif %}
+		</div>
+	</div>
+
+	<button class="flex items-center w-full gap-2 rounded-lg text-intermediate-content-dimmed hover:text-content peer-data-open:text-intermediate-content text-start" @click="$refs.usermenu.toggleAttribute('data-open')">
+		<x-avatar class="bg-content text-main size-7" title="{{ user.first_name ~ " " ~ user.last_name }}" src="{{ user.avatar }}"></x-avatar>
+
+		<div class="max-w-[128px] whitespace-nowrap">
+			<div class="overflow-hidden text-xs font-semibold text-intermediate-content text-ellipsis">
+				{{ user.first_name }}
+				{{ user.last_name }}
+			</div>
+
+			<div class="overflow-hidden text-xs text-intermediate-content-dimmed text-ellipsis">
+				{{ user.subscription ? user.subscription.plan.title : user.email }}
+			</div>
+		</div>
+
+		<i class="text-lg ms-auto ti ti-selector"></i>
+	</button>
+</div>

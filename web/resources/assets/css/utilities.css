@@ -1,0 +1,43 @@
+[x-cloak] {
+  @apply hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+/* The composer's « + » when the chosen template still wants a photo: a soft halo that breathes. */
+.reference-nudge {
+  position: relative;
+  color: var(--color-content);
+  animation: reference-nudge-bob 1.6s ease-in-out infinite;
+}
+.reference-nudge::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-content) 35%, transparent);
+  animation: reference-nudge-halo 1.6s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes reference-nudge-halo {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-content) 35%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 10px transparent; }
+}
+@keyframes reference-nudge-bob {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reference-nudge, .reference-nudge::after { animation: none; }
+  .reference-nudge::after { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-content) 35%, transparent); }
+}

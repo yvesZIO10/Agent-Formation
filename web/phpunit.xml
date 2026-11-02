@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  One suite, on MySQL only: the database is the one described by the DB_*
+  environment variables and it must be migrated first. The test image does
+  both: docker compose run - -rm test
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  bootstrap="tests/bootstrap.php"
+  cacheResultFile="var/cache/phpunit/phpunit.result.cache"
+  colors="true"
+  xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.3/phpunit.xsd">
+
+  <php>
+    <env name="ENVIRONMENT" value="test" force="true"/>
+    <env name="DEBUG" value="true" force="true" verbatim="true"/>
+    <env name="CACHE" value="false" force="true" verbatim="true"/>
+    <env name="DB_DRIVER" value="mysql" force="true"/>
+    <env name="JWT_TOKEN" value="test-only-jwt-token" force="true"/>
+    <env name="BYOK_KEK_KEYRING" value="{&quot;1&quot;:&quot;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=&quot;}" force="true"/>
+    <env name="BYOK_KEK_CURRENT_VERSION" value="1" force="true"/>
+  </php>
+
+  <testsuites>
+    <testsuite name="Unit">
+      <directory>./tests/Unit</directory>
+    </testsuite>
+    <testsuite name="MySQL integration">
+      <directory>./tests/Integration/MySql</directory>
+    </testsuite>
+  </testsuites>
+</phpunit>

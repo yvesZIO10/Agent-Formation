@@ -1,0 +1,15 @@
+parameters:
+    level: 5
+    # Keep CI/local debt snapshots deterministic and avoid orphaned workers on Windows.
+    parallel:
+        maximumNumberOfProcesses: 1
+    # bootstrapFiles:
+    #     - bootstrap/app.php
+    # __() is registered at runtime by the translator, not autoloaded.
+    scanFiles:
+        - vendor/gettext/translator/src/functions.php
+    paths:
+        - src
+    excludePaths:
+        analyse:
+            - src/Presentation

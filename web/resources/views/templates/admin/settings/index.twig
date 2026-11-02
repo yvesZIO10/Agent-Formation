@@ -1,0 +1,70 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/settings' %}
+
+{% set groups = [
+	{
+		heading: p__('heading', 'Common'),
+		items: [
+			['general', 'settings', p__('heading', 'General'), __('Website and SEO')],
+			['languages', 'language', p__('heading', 'Languages'), __('Languages available in the application')],
+			['public-details', 'id', p__('heading', 'Public details'), __('Legal name and contact details')],
+			['policies', 'file-text', p__('heading', 'Policies'), __('Terms of service and privacy policy')],
+			['logo', 'photo', p__('heading', 'Logo'), __('Logo and favicon')],
+			['appearance', 'palette', p__('heading', 'Appearance'), __('Colors and typography')],
+			['pwa', 'device-mobile', 'PWA', __('Web application manifest')],
+		],
+	},
+	{
+		heading: p__('heading', 'Billing'),
+		items: [
+			['billing', 'credit-card', p__('heading', 'Billing'), __('Currency and billing rules')],
+			['payments', 'coins', p__('heading', 'Payments'), __('Payment gateways')],
+			['rate-providers', 'arrows-exchange', p__('heading', 'Rate providers'), __('Currency exchange rates')],
+			['tax-engines', 'receipt-tax', p__('heading', 'Tax engines'), __('Tax calculation')],
+		],
+	},
+	{
+		heading: p__('heading', 'Accounts'),
+		items: [
+			['accounts', 'users', p__('heading', 'Accounts'), __('Sign-up and sign-in rules')],
+			['identity-providers', 'fingerprint', p__('heading', 'Identity providers'), __('Google, GitHub, LinkedIn, Facebook')],
+			['recaptcha', 'shield-check', 'reCAPTCHA', __('Protection of the public forms')],
+		],
+	},
+	{
+		heading: p__('heading', 'Infrastructure'),
+		items: [
+			['mail', 'mail', p__('heading', 'Mail'), __('Sender of the emails')],
+			['smtp', 'server', 'SMTP', __('Mail server')],
+			['storage', 'database', p__('heading', 'Storage'), __('Where the files are stored')],
+			['cdn', 'world', 'CDN', __('Public file delivery')],
+			['script-tags', 'code', p__('heading', 'Script Tags'), __('Custom tags, Google Analytics etc.')],
+		],
+	},
+] %}
+
+{% block title p__('title', 'Settings')|title %}
+
+{% block template %}
+	<h1>{{ p__('heading', 'Settings') }}</h1>
+
+	{% for group in groups %}
+		<div>
+			<h2>{{ group.heading }}</h2>
+
+			<div class="grid gap-2 mt-4 sm:grid-cols-2">
+				{% for item in group.items %}
+					<a href="admin/settings/{{ item[0] }}" class="flex gap-4 items-center box hover:border-line">
+						<x-avatar icon="{{ item[1] }}"></x-avatar>
+
+						<div>
+							<h3>{{ item[2] }}</h3>
+							<p class="text-sm text-content-dimmed">{{ item[3] }}</p>
+						</div>
+					</a>
+				{% endfor %}
+			</div>
+		</div>
+	{% endfor %}
+{% endblock %}

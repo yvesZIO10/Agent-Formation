@@ -1,0 +1,238 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\Middlewares;
+
+use Easy\Container\Attributes\Inject;
+use Gettext\Generator\ArrayGenerator;
+use Gettext\Loader\PoLoader;
+use Gettext\Translations;
+use Gettext\Translator;
+use Gettext\TranslatorFunctions;
+use Iterator;
+use Presentation\Response\RedirectResponse;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\I18n\LocaleSettings;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+
+class LocaleMiddleware implements MiddlewareInterface
+{
+    private array $enabledLocaleCodes = [];
+    private string $defaultLocale;
+    private PoLoader $poLoader;
+
+    public function __construct(
+        private Dispatcher $dispatcher,
+
+        #[Inject('config.dirs.locale')]
+        private string $localeDir,
+
+        private LocaleSettings $localeSettings,
+
+        #[Inject('config.dirs.cache')]
+        private string $cacheDir,
+
+        #[Inject('option.site.name')]
+        private mixed $siteName = null,
+    ) {
+        $this->enabledLocaleCodes = $this->localeSettings->enabledCodes();
+        $this->defaultLocale = $this->localeSettings->default();
+        $this->poLoader = new PoLoader();
+    }
+
+    public function process(
+        ServerRequestInterface $request,
+        RequestHandlerInterface $handler
+    ): ResponseInterface {
+        $locale = $request->getAttribute('locale');
+        if ($locale && !in_array($locale, $this->enabledLocaleCodes)) {
+            $path = $request->getUri()->getPath();
+            $path = preg_replace('/^\/[a-z]{2}-[A-Z]{2}/', '', $path);
+
+            return new RedirectResponse($request->getUri()->withPath($path));
+        }
+
+        $translations = [];
+        $languages = $this->getPreferredLanguages($request);
+
+        $locale = $this->loadTranslations(
+            $this->localeDir . "/{locale}/LC_MESSAGES/messages.po",
+            $translations,
+            $languages
+        );
+
+
+        $translator = new Translator();
+        foreach ($translations as $compiled) {
+            $translator->addTranslations($compiled);
+        }
+
+        // The product's name, as set in Settings › General (r05).
+        TranslatorFunctions::register(\Shared\Infrastructure\I18n\BrandedTranslator::wrap($translator, $this->siteName));
+
+        $localeObj = null;
+        foreach ($this->localeSettings->all() as $loc) {
+            if ($loc['code'] === $locale && $loc['enabled'] === true) {
+                $localeObj = $loc;
+            }
+        }
+
+        return $handler->handle($request->withAttribute('locale', $localeObj));
+    }
+
+    private function loadTranslations(
+        string $filePathPattern,
+        array &$translations,
+        array $languages,
+        ?callable $callback = null
+    ): string {
+        foreach ($languages as $language) {
+            $loc = $this->findLocale($language);
+
+            if (!$loc) {
+                continue;
+            }
+
+            $filePath = str_replace('{locale}', $loc, $filePathPattern);
+
+            if (!file_exists($filePath)) {
+                continue;
+            }
+
+            $translations[] = $this->compiled($filePath, $callback);
+            return $loc;
+        }
+
+        return $this->defaultLocale;
+    }
+
+    /**
+     * A catalogue parsed once into a PHP array that OPcache serves: parsing the
+     * 1.1 MB messages.po took about 55 ms on every request (27/09). The key holds
+     * the file's time, so an edited catalogue is read again.
+     */
+    private function compiled(string $file, ?callable $callback): array
+    {
+        // ponytail: older compiled copies stay in var/cache/i18n until the cache is cleared.
+        $cache = $this->cacheDir . '/i18n/' . sha1($file) . '-' . filemtime($file) . '.php';
+        if (is_file($cache)) {
+            return require $cache;
+        }
+
+        $translation = $this->poLoader->loadFile($file);
+        if ($callback !== null) {
+            $callback($translation);
+        }
+        $array = (new ArrayGenerator())->generateArray($translation);
+
+        if (is_dir(dirname($cache)) || @mkdir(dirname($cache), 0775, true)) {
+            $tmp = $cache . '.' . bin2hex(random_bytes(4));
+            if (file_put_contents($tmp, '<?php return ' . var_export($array, true) . ';') !== false) {
+                @rename($tmp, $cache);
+            }
+        }
+
+        return $array;
+    }
+
+    private function findLocale(string $locale): ?string
+    {
+        if (in_array($locale, $this->enabledLocaleCodes)) {
+            return $locale;
+        }
+
+        foreach ($this->enabledLocaleCodes as $enabledLocaleCode) {
+            $parts = explode('-', $enabledLocaleCode);
+
+            if ($parts[0] === $locale) {
+                return $enabledLocaleCode;
+            }
+        }
+
+        return null;
+    }
+
+    private function getPreferredLanguages(ServerRequestInterface $request): array
+    {
+        $languages = [];
+
+        // Get the url language
+        $languages[] = $request->getAttribute('locale');
+
+        // Get the user language
+        /** @var ?UserEntity */
+        $user = $request->getAttribute(UserEntity::class);
+
+        if ($user) {
+            $languages[] = $user->getLanguage()->value;
+        }
+
+        // Get the cookie language
+        $cookie = $request->getCookieParams()['locale'] ?? null;
+
+        if ($cookie) {
+            $languages[] = $cookie;
+        }
+
+        // Get the browser language
+        $languages = array_merge(
+            $languages,
+            $this->getAcceptLanguages($request)
+        );
+
+        // Get the default language
+        $languages[] = $this->defaultLocale;
+
+        // Remove empty values
+        $languages = array_filter($languages);
+
+        array_walk($languages, function (&$language) {
+            $language = $this->normalizeLanguage($language);
+        });
+
+        $languages = array_unique($languages);
+
+        return $languages;
+    }
+
+    private function getAcceptLanguages(
+        ServerRequestInterface $request
+    ): array {
+        $accept_langs = explode(
+            ',',
+            $request->getHeaderLine('Accept-Language')
+        );
+
+        $locales = array_reduce($accept_langs, function ($carry, $item) {
+            list($l, $q) = array_merge(explode(';q=', $item), [1]);
+            $carry[$l] = (float) $q;
+            return $carry;
+        }, []);
+
+        return array_keys($locales);
+    }
+
+    /**
+     * Normalize the language string
+     *
+     * @param string $language
+     * @return string
+     */
+    private function normalizeLanguage(string $language): string
+    {
+        $parts = explode('-', strtolower($language));
+
+        if (count($parts) > 1) {
+            $parts[1] = strtoupper($parts[1]);
+        }
+
+        return implode('-', $parts);
+    }
+
+}

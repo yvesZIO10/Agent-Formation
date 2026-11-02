@@ -1,0 +1,237 @@
+{% extends "/layouts/main.twig" %}
+
+{% set groups = [
+	{
+    heading: p__('heading', 'Text Models'),
+    type: 'llm',
+  },
+	{
+    heading: p__('heading', 'Rerank Models'),
+    type: 'rerank',
+  },
+	{
+    heading: p__('heading', 'Image Models'),
+    type: 'image',
+  },
+	{
+		heading: p__('heading', 'Voice Models'),
+		type: 'tts',
+	},
+	{
+		heading: p__('heading', 'Audio Models'),
+		type: 'composition',
+	},
+	{
+		heading: p__('heading', 'Video Models'),
+		type: 'video',
+	},
+	{
+		heading: p__('heading', 'Capabilities'),
+		type: 'capability',
+	}
+] %}
+
+{% set xdata %}
+plansnapshot({{ plan_snapshot|json_encode|raw }})
+{% endset %}
+
+{% block title p__('title', 'Plan snapshot details')|title %}
+
+{% block template %}
+	<div class="flex flex-col gap-8">
+		<div class="flex flex-col items-start gap-2">
+			<a href="admin/plans" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+				<span>{{ p__('button', 'Plans') }}</span>
+				<i class="ti ti-chevron-right"></i>
+			</a>
+
+			<div class="flex flex-col gap-1">
+				<h1>
+					{{ p__('heading', 'Plan snapshot') }}:
+
+					<span class="font-normal text-intermediate-content" x-text="snapshot.title"></span>
+				</h1>
+
+				<x-uuid x-text="snapshot.id"></x-uuid>
+			</div>
+		</div>
+
+		<div class="flex flex-col gap-2 group" :data-tab="tab">
+			<section class="flex flex-col gap-6 box md:group-[:not([data-tab='overview'])]:hidden" data-density="comfortable">
+				<div class="flex gap-6 justify-between items-center">
+					<div>
+						<div class="flex gap-2 items-center">
+							<h2>{{ p__('heading', 'Details') }}</h2>
+						</div>
+
+						<p class="text-sm text-content-dimmed">
+							{{ __('Snapshot created on %s', '<x-time :datetime="snapshot.created_at"></x-time>')|raw }}
+						</p>
+					</div>
+
+					<button type="button" class="button button-sm button-outline" @click="modal.open('confirm-modal')">
+						{{ p__('button', 'Resync') }}
+					</button>
+				</div>
+
+				<div class="flex flex-col gap-6">
+					<div>
+						<div class="flex flex-wrap gap-y-6 gap-x-10 items-center">
+							<div class="min-w-min">
+								<div class="label">{{ p__('label', 'Original plan') }}</div>
+								<div>
+									<template x-if="snapshot.plan">
+										<a :href="`admin/plans/${snapshot.plan.id}`" class="inline-flex gap-1 items-center group">
+											<span class="group-hover:underline" x-text="snapshot.plan.title"></span>
+											<i class="text-base ti ti-corner-right-up text-content-dimmed"></i>
+										</a>
+									</template>
+
+									<template x-if="!snapshot.plan">
+										<span class="text-content-dimmed">{{ __('Deleted') }}</span>
+									</template>
+								</div>
+							</div>
+
+							<div class="min-w-min">
+								<div class="label">
+									{{ p__('label', 'Price') }}
+								</div>
+
+								<div>
+									<span x-text="snapshot.price"></span>
+								</div>
+							</div>
+
+							<div class="min-w-min">
+								<div class="label">
+									{{ p__('label', 'Plan type') }}
+								</div>
+
+								<template x-if="snapshot.billing_cycle == 'monthly'">
+									<div>{{ __('Monthly') }}</div>
+								</template>
+
+								<template x-if="snapshot.billing_cycle == 'yearly'">
+									<div>{{ __('Yearly') }}</div>
+								</template>
+
+								<template x-if="snapshot.billing_cycle == 'lifetime'">
+									<div>{{ __('Lifetime') }}</div>
+								</template>
+
+								<template x-if="snapshot.billing_cycle == 'one-time'">
+									<div>{{ __('Add-on credits') }}</div>
+								</template>
+							</div>
+						</div>
+
+						<div>
+							<div class="mt-4">
+								<div class="flex gap-1 items-center text-sm font-bold">
+									<i class="text-lg ti ti-info-square-rounded"></i>
+									{{ __('Important') }}
+								</div>
+
+								<p class="mt-2 text-sm">
+									{{ __('The displayed price here is in minor units. The actual price is calculated at the time of order creation, taking into account this value and the billing currency specified in the billing settings.') }}
+								</p>
+							</div>
+						</div>
+					</div>
+
+					<hr>
+
+					<div class="flex flex-wrap gap-y-6 gap-x-10 items-center">
+						<div class="min-w-min">
+							<div class="label" x-text="snapshot.billing_cycle == 'one-time' ? `{{ p__('label', 'Add-on credits') }}` : `{{ p__('label', 'Monthly credits') }}`"></div>
+
+							<div>
+								<x-credit :data-value="snapshot.credit_count"></x-credit>
+							</div>
+						</div>
+
+						<div class="min-w-min">
+							<div class="label">
+								{{ p__('label', 'Member cap') }}
+							</div>
+
+							<div>
+								<span x-text="snapshot.member_cap === null ? `{{ __('Unlimited') }}` : snapshot.member_cap"></span>
+							</div>
+						</div>
+					</div>
+
+					<template x-if="snapshot.description">
+						<hr>
+					</template>
+
+					<template x-if="snapshot.description">
+						<div>
+							<div class="label">{{ p__('label', 'Description') }}</div>
+							<div x-text="snapshot.description"></div>
+						</div>
+					</template>
+				</div>
+			</section>
+
+			<template x-if="orders.length > 0">
+				<section class="flex flex-col gap-6 box md:group-[:not([data-tab='overview'])]:hidden" data-density="comfortable">
+					<div class="flex gap-2 items-center">
+						<h2>{{ p__('heading', 'Latest orders') }}</h2>
+
+						<a class="badge" :href="`admin/orders?plan_snapshot=${snapshot.id}&sort=created_at:desc`">
+							{{ p__('button', 'View all') }}
+						</a>
+					</div>
+
+					<div>
+						<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
+							<div class="col-span-3">{{ p__('label', 'Order') }}</div>
+							<div class="col-span-2">{{ p__('label', 'Status') }}</div>
+							<div class="col-span-2">{{ p__('label', 'Credits') }}</div>
+							<div class="col-span-2">{{ p__('label', 'Total') }}</div>
+							<div class="col-span-2">{{ p__('label', 'Created') }}</div>
+							<div class="col-span-1"></div>
+						</div>
+
+						<div class="text-sm flex flex-col gap-1 group-data-[state=empty]:hidden">
+							<template x-for="order in orders" :key="order.id">
+								{% include "snippets/cards/order.twig" with {ref: 'order', type: 'admin'} %}
+							</template>
+						</div>
+					</div>
+				</section>
+			</template>
+		</div>
+	</div>
+
+	<modal-element name="confirm-modal">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="resync">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl">{{ p__('heading', 'Confirmation') }}</h2>
+
+				{% include "/snippets/modal-close.twig" %}
+			</div>
+
+			<div>
+				<div class="flex gap-1 items-center text-sm font-bold">
+					<i class="text-lg ti ti-info-square-rounded"></i>
+					{{ __('Important') }}
+				</div>
+
+				<p class="mt-2 text-sm">
+					{{ __('This action will resync the snapshot configuration with the latest plan configuration. All subscriptions on this plan snapshot will have their configuration updated to the latest configuration. Price and billing cycle changes will not be applied.') }}
+				</p>
+			</div>
+
+			<div class="flex items-center">
+				<button class="w-full button" type="submit" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Resync configuration') }}
+				</button>
+			</div>
+		</form>
+	</modal-element>
+{% endblock %}
