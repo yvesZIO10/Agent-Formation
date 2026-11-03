@@ -151,10 +151,20 @@ fn verifier_zip(parties: &HashMap<String, Vec<u8>>, regle: &Regle) -> Result<boo
     let present = |texte: &str| texte.contains(&regle.contient) != regle.absent;
     match regle.genre.as_str() {
         "xml" => {
-            if !parties.contains_key(&regle.partie) {
+            // `word/header*.xml` : le logiciel numérote lui-même ses en-têtes, une des parties doit convenir.
+            let (debut, fin) = regle.partie.split_once('*').unwrap_or((&regle.partie, ""));
+            let choisies: Vec<String> = parties
+                .keys()
+                .filter(|nom| match regle.partie.contains('*') {
+                    true => nom.len() >= debut.len() + fin.len() && nom.starts_with(debut) && nom.ends_with(fin),
+                    false => **nom == regle.partie,
+                })
+                .map(|nom| partie(parties, nom))
+                .collect();
+            if choisies.is_empty() {
                 return Err(format!("partie absente : {}", regle.partie));
             }
-            Ok(present(&partie(parties, &regle.partie)))
+            Ok(choisies.iter().any(|p| p.contains(&regle.contient)) != regle.absent)
         }
         "texte" => Ok(present(&texte_docx(&partie(parties, "word/document.xml")))),
         "cellule" => {
@@ -287,6 +297,17 @@ pub mod tests {
         assert_eq!(controler(&doc, &[paysage, marges]), Ok(true));
         assert_eq!(controler(&doc, &[xml("word/document.xml", "w:left=\"1440\"")]), Ok(false));
         assert!(controler(&doc, &[xml("word/footer1.xml", "x")]).is_err(), "une partie absente n'est pas un succès");
+    }
+
+    #[test]
+    fn etoile_pour_une_partie_numerotee_par_le_logiciel() {
+        let parties = [("word/document.xml", DOCX), ("word/header1.xml", "<w:hdr/>"), ("word/header2.xml", "<w:t>Confidentiel</w:t>")];
+        let doc = ecrire("entete.docx", &parties);
+        assert_eq!(controler(&doc, &[xml("word/header*.xml", "Confidentiel")]), Ok(true), "header2 suffit");
+        assert_eq!(controler(&doc, &[xml("word/header1.xml", "Confidentiel")]), Ok(false));
+        let absent = Regle { absent: true, ..xml("word/header*.xml", "Confidentiel") };
+        assert_eq!(controler(&doc, &[absent]), Ok(false), "absent veut dire dans aucune");
+        assert!(controler(&doc, &[xml("word/footer*.xml", "x")]).is_err(), "aucune partie n'est pas un succès");
     }
 
     #[test]
