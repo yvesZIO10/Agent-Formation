@@ -14,7 +14,7 @@ use std::process::ExitCode;
 
 use claude::{Claude, MODELE, SONNET};
 use explorer::{Demande, Rapport};
-use gestes::{Arret, Echec, horloge};
+use gestes::{Arret, Echec, Poste, horloge};
 use poste::{Reel, Surveillance};
 use rejeu::{Bilan, Essai, Tache, lire_guide, marquer_rejouable, prendre};
 
@@ -23,6 +23,8 @@ const USAGE: &str = "agent-formation explorer <dossier> --consigne <texte> [--lo
     --proposer s'arrête au guide, pour qu'une personne le valide.
 agent-formation montrer <dossier> --consigne <texte> [--logiciel <nom>] <logiciel à ouvrir>
     Mode de secours : vous faites la tâche, le poste capture, l'agent écrit le guide. Il reste à le répéter.
+agent-formation connecter <nom> <logiciel à ouvrir>
+    Ouvre le navigateur de l'agent pour que vous vous connectiez au site, une fois. Fermez la fenêtre quand c'est fait.
 agent-formation rejouer <guide.json> <logiciel à ouvrir>
     Sans --openscreen, c'est une répétition : réussie, elle rend le guide rejouable. Avec, c'est l'enregistrement.
 
@@ -56,7 +58,7 @@ struct Options {
 
 fn lire_options(args: &[String]) -> Result<Options, String> {
     let [commande, chemin, reste @ ..] = args else { return Err("arguments manquants".into()) };
-    if !["rejouer", "explorer", "montrer"].contains(&commande.as_str()) {
+    if !["rejouer", "explorer", "montrer", "connecter"].contains(&commande.as_str()) {
         return Err(format!("commande inconnue : {commande}"));
     }
     let rejeu = commande == "rejouer";
@@ -107,7 +109,7 @@ fn lire_options(args: &[String]) -> Result<Options, String> {
     if o.ouvrir.is_empty() || o.titre.is_empty() {
         return Err("--ouvrir et --titre sont obligatoires".into());
     }
-    if !rejeu && o.consigne.is_empty() {
+    if !rejeu && commande != "connecter" && o.consigne.is_empty() {
         return Err("--consigne est obligatoire".into());
     }
     if o.logiciel.is_empty() {
@@ -124,10 +126,27 @@ fn nom_tache(guide: &Path) -> String {
     dossier.map_or("tache".into(), |n| n.to_string_lossy().into_owned())
 }
 
+/// Chrome et Edge s'ouvrent dans un profil à l'agent, créé à la première ouverture : ni les favoris, ni les onglets,
+/// ni les extensions de l'utilisateur ne passent dans les vidéos ou chez Claude. Une connexion par site suffit.
+fn profil_agent(mut ouvrir: Vec<String>, racine: &Path) -> Vec<String> {
+    let exe = Path::new(&ouvrir[0]).file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
+    let deja = ouvrir.iter().any(|a| a.starts_with("--user-data-dir"));
+    if matches!(exe.as_str(), "chrome" | "msedge") && !deja {
+        let profil = format!("--user-data-dir={}", racine.join(&exe).display());
+        ouvrir.splice(1..1, [profil, "--no-first-run".into(), "--no-default-browser-check".into()]);
+    }
+    ouvrir
+}
+
+fn racine_navigateur(o: &Options) -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map_or_else(|| o.sortie.join("navigateur"), |d| PathBuf::from(d).join("Agent-Formation").join("navigateur"))
+}
+
 fn tache(o: &Options) -> Tache {
     Tache {
         nom: nom_tache(&o.guide),
-        ouvrir: o.ouvrir.clone(),
+        ouvrir: profil_agent(o.ouvrir.clone(), &racine_navigateur(o)),
         titre: o.titre.clone(),
         document: o.document.clone(),
         attente: o.attente,
@@ -252,9 +271,30 @@ fn creer(o: &Options) -> Result<bool, String> {
     serie(o, &claude, &arret, &mut poste, &tache, &o.openscreen)
 }
 
+/// La fenêtre de l'agent, pour que la personne s'y connecte elle-même. Aucune capture, aucune entrée, pas de Claude.
+fn connecter(o: &Options) -> Result<bool, String> {
+    let arret = Arret::default();
+    let _surveillance = Surveillance::demarrer(arret.clone())?;
+    let mut poste = Reel::nouveau(arret.clone());
+    let fenetre = poste.ouvrir(&tache(o), None).map_err(|e| format!("{e:?}"))?;
+    println!("Connectez-vous dans cette fenêtre, puis fermez-la. Ctrl+Alt+Q annule.");
+    while poste.ouverte(&fenetre) {
+        if arret.pause(0.5).is_err() {
+            println!("ARRÊT demandé par Ctrl+Alt+Q");
+            return Ok(false);
+        }
+    }
+    println!("Fenêtre fermée : la session reste dans le navigateur de l'agent.");
+    Ok(true)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let lancer = |o: Options| if o.commande == "rejouer" { rejouer(&o) } else { creer(&o) };
+    let lancer = |o: Options| match o.commande.as_str() {
+        "rejouer" => rejouer(&o),
+        "connecter" => connecter(&o),
+        _ => creer(&o),
+    };
     let resultat = lire_options(&args).map_err(|e| format!("{e}\n\n{USAGE}")).and_then(lancer);
     match resultat {
         Ok(true) => ExitCode::SUCCESS,
@@ -285,6 +325,27 @@ mod tests {
         assert_eq!(o.openscreen, ["e.exe", "fork"]);
         assert_eq!((o.fois, o.attente), (10, 12.0));
         assert_eq!(nom_tache(&o.guide), "word");
+    }
+
+    #[test]
+    fn navigateur_dans_le_profil_de_l_agent() {
+        let racine = Path::new(r"C:\Donnees\Agent-Formation\navigateur");
+        let chrome = profil_agent(args(r"C:\Chrome\chrome.exe --new-window http://site"), racine);
+        let profil = format!("--user-data-dir={}", racine.join("chrome").display());
+        assert_eq!(
+            chrome,
+            [r"C:\Chrome\chrome.exe", &profil, "--no-first-run", "--no-default-browser-check", "--new-window", "http://site"]
+        );
+        assert!(profil_agent(args("MSEDGE.EXE x"), racine)[1].ends_with("msedge"), "Edge aussi");
+        assert_eq!(profil_agent(args("chrome.exe --user-data-dir=D:\\p"), racine).len(), 2, "un profil donné reste");
+        assert_eq!(profil_agent(args("word.exe /q"), racine), ["word.exe", "/q"]);
+    }
+
+    #[test]
+    fn connexion_sans_consigne() {
+        let o = lire_options(&args("connecter plateforme --ouvrir chrome.exe --arg http://site --titre Agent")).unwrap();
+        assert_eq!(o.commande, "connecter");
+        assert!(tache(&o).ouvrir.iter().any(|a| a.starts_with("--user-data-dir=")));
     }
 
     #[test]
