@@ -12,7 +12,7 @@ use crate::claude::{Brute, Claude, Usage, resultat, utilisateur};
 use crate::controle::controler;
 use crate::ecran::{SEUIL_ECART, ecart, ecran_stable};
 use crate::gestes::{Arret, Bouton, Echec, Fenetre, Poste, R, banc, executer, ramener};
-use crate::rejeu::{Action, Etape, Tache, copier_document, lire_guide, remettre};
+use crate::rejeu::{Action, Etape, Guide, Tache, copier_document, lire_guide, remettre};
 
 const MAX_TOURS: usize = 40;
 const MAX_SECONDES: f64 = 300.0;
@@ -35,9 +35,18 @@ pub struct Rapport {
     pub etapes_brutes: usize,
     pub etapes: usize,
     pub controle_fichier: Option<bool>,
+    /// Les critères que le juge du rejeu refuse encore sur les captures du parcours, après une réécriture.
+    pub criteres_refuses: Vec<String>,
     pub usage: Usage,
+    pub usage_juge: Usage,
     pub cout_usd: f64,
     pub guide: Option<PathBuf>,
+}
+
+impl Rapport {
+    fn chiffrer(&mut self) {
+        self.cout_usd = self.usage.cout_sonnet_usd() + self.usage_juge.cout_usd();
+    }
 }
 
 impl Rapport {
@@ -232,6 +241,40 @@ fn parcourir(poste: &mut impl Poste, d: &Demande, fenetre: &Fenetre, brutes: &mu
     Ok("ÉCHEC : trop de tours".into())
 }
 
+/// Le juge du rejeu pose ses questions sur les écrans mêmes du parcours, où chaque action a réussi : un critère qu'il
+/// y refuse ferait échouer toutes les répétitions. L'écran qui suit une étape est celui de son étape brute `source`.
+fn juger(d: &Demande, depart: &[u8], ecrans: &[Brute], scenario: &Value, etapes: &[Etape], usage: &mut Usage) -> R<Vec<String>> {
+    let mut refus = Vec::new();
+    for i in 0..=etapes.len() {
+        let (fait, suivante) = (i.checked_sub(1).map(|j| &etapes[j]), etapes.get(i));
+        let png = match i {
+            0 => Some(depart),
+            _ => scenario["etapes"][i - 1]["source"]
+                .as_u64()
+                .and_then(|s| ecrans.get((s as usize).wrapping_sub(1)))
+                .map(|b| b.png.as_slice()),
+        };
+        let Some(png) = png else {
+            refus.push(format!("étape {i} : source inconnue"));
+            continue;
+        };
+        let vue = d.claude.regarder(png, fait, suivante, usage).map_err(banc)?;
+        if fait.is_some() && !vue.conforme {
+            refus.push(format!("étape {i}, attendu refusé : {}", vue.raison));
+        }
+        if suivante.is_some_and(|s| !s.facultative) && !vue.pret {
+            refus.push(format!("étape {}, avant refusé : {}", i + 1, vue.raison));
+        }
+    }
+    Ok(refus)
+}
+
+fn ecrire_guide(chemin: &Path, scenario: &Value) -> R<Guide> {
+    let guide = json!({"rejouable": false, "etapes": scenario["etapes"], "controle": scenario["controle"]});
+    fs::write(chemin, serde_json::to_string_pretty(&guide).map_err(banc)?).map_err(banc)?;
+    lire_guide(chemin).map_err(banc)
+}
+
 /// `parcours.json` et `guide.json`. Le guide reste non rejouable : seule une répétition réussie lève la marque.
 fn structurer(d: &Demande, document: Option<&Path>, brutes: &[Value], r: &mut Rapport) -> R<()> {
     let parcours = json!({"consigne": d.consigne, "etapes": brutes});
@@ -245,11 +288,22 @@ fn structurer(d: &Demande, document: Option<&Path>, brutes: &[Value], r: &mut Ra
             format!("Étape brute {} : {} {}. Écran après :", i + 1, e["action"].as_str().unwrap_or_default(), e["entree"]);
         ecrans.push(Brute { texte, png: lire(e["reference"].as_str().unwrap_or_default())? });
     }
-    let scenario = d.claude.compiler(d.consigne, d.logiciel, &depart, &ecrans, &mut r.usage).map_err(banc)?;
-    let guide = json!({"rejouable": false, "etapes": scenario["etapes"], "controle": scenario["controle"]});
     let chemin = d.dossier.join("guide.json");
-    fs::write(&chemin, serde_json::to_string_pretty(&guide).map_err(banc)?).map_err(banc)?;
-    let lu = lire_guide(&chemin).map_err(banc)?;
+    let mut scenario = d.claude.compiler(d.consigne, d.logiciel, &depart, &ecrans, "", &mut r.usage).map_err(banc)?;
+    let mut lu = ecrire_guide(&chemin, &scenario)?;
+    r.criteres_refuses = juger(d, &depart, &ecrans, &scenario, &lu.etapes, &mut r.usage_juge)?;
+    // ponytail: une seule réécriture. Un critère encore refusé reste signalé pour la relecture humaine.
+    if !r.criteres_refuses.is_empty() {
+        let retour = format!(
+            "Le juge du rejeu a relu tes critères sur les captures mêmes de ce parcours, où chaque action a réussi, et il en \
+             refuse : {}. Ces critères sont donc faux. Réécris le scénario complet avec les mêmes actions, en corrigeant ces \
+             avant et attendu pour qu'ils ne citent que ce que montrent ces captures.",
+            r.criteres_refuses.join(" ; ")
+        );
+        scenario = d.claude.compiler(d.consigne, d.logiciel, &depart, &ecrans, &retour, &mut r.usage).map_err(banc)?;
+        lu = ecrire_guide(&chemin, &scenario)?;
+        r.criteres_refuses = juger(d, &depart, &ecrans, &scenario, &lu.etapes, &mut r.usage_juge)?;
+    }
     r.etapes = lu.etapes.len();
     r.guide = Some(chemin);
     // Sur le parcours lui-même : une règle fausse ou un résultat faux se voient ici, avant toute répétition.
@@ -283,7 +337,7 @@ pub fn explorer(poste: &mut impl Poste, d: &Demande) -> R<Rapport> {
     if r.statut.starts_with("TERMINÉ") {
         structurer(d, document.as_deref(), &brutes, &mut r)?;
     }
-    r.cout_usd = r.usage.cout_sonnet_usd();
+    r.chiffrer();
     Ok(r)
 }
 
@@ -329,14 +383,14 @@ pub fn montrer(poste: &mut impl Poste, d: &Demande) -> R<Rapport> {
     }
     r.statut = "MONTRÉ".into();
     structurer(d, document.as_deref(), &brutes, &mut r)?;
-    r.cout_usd = r.usage.cout_sonnet_usd();
+    r.chiffrer();
     Ok(r)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::claude::tests::{client, faux_serveur};
+    use crate::claude::tests::{client, faux_serveur, reponse_vue};
     use crate::ecran::Image;
     use crate::gestes::faux::{Ev, FauxPoste};
     use crate::mcp::tests::dossier_temporaire;
@@ -347,6 +401,10 @@ mod tests {
 
     fn appel(id: &str, nom: &str, entree: Value) -> Value {
         json!({"type": "tool_use", "id": id, "name": nom, "input": entree, "toolset_name": "computer"})
+    }
+
+    fn bonne() -> Value {
+        json!({"conforme": true, "pret": true, "x": 50, "y": 60, "raison": "ok"})
     }
 
     fn scenario() -> (u16, String) {
@@ -386,15 +444,18 @@ mod tests {
             reponse(json!([appel("t3", "screenshot", json!({}))]), "tool_use"),
             reponse(json!([{"type": "text", "text": "C'est fait.\nTERMINÉ"}]), "end_turn"),
             scenario(),
+            reponse_vue(bonne()),
+            reponse_vue(bonne()),
         ]);
         let (claude, tache) = (client(&base), tache());
         let d =
             Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "Fais-le", logiciel: "Word", dossier: &dossier };
         let r = explorer(&mut poste, &d).unwrap();
         assert_eq!((r.statut.as_str(), r.etapes_brutes, r.etapes), ("TERMINÉ", 2, 1));
-        assert!(r.exploitable());
-        assert_eq!(r.usage.appels, 4);
-        assert!((r.cout_usd - (400.0 * 2.0 + 40.0 * 10.0) / 1e6).abs() < 1e-12);
+        assert!(r.exploitable() && r.criteres_refuses.is_empty());
+        assert_eq!((r.usage.appels, r.usage_juge.appels), (4, 2), "le départ, puis l'écran après l'étape");
+        let haiku = (2000.0 * 1.0 + 400.0 * 5.0) / 1e7;
+        assert!((r.cout_usd - (400.0 * 2.0 + 40.0 * 10.0) / 1e6 - haiku).abs() < 1e-12);
         assert_eq!(poste.souris, (40, 50));
         assert_eq!(poste.fermetures, 1);
         assert!(dossier.join("depart.png").exists() && dossier.join("002.png").exists());
@@ -414,6 +475,37 @@ mod tests {
         let tour3 = corps(&recues[2]);
         assert_eq!(tour3["messages"][4]["content"][0]["content"][1]["type"], "image");
         assert_eq!(corps(&recues[3])["model"], "claude-sonnet-5-5");
+        let juge = corps(&recues[5]);
+        assert_eq!(juge["model"], "claude-haiku-5-5");
+        let source = fs::read(dossier.join("001.png")).unwrap();
+        let envoyee = juge["messages"][0]["content"][0]["source"]["data"].as_str().unwrap();
+        assert_eq!(envoyee, base64::Engine::encode(&base64::engine::general_purpose::STANDARD, source), "l'écran de la source 1");
+    }
+
+    #[test]
+    fn critere_refuse_sur_le_parcours_fait_reecrire_le_scenario_une_fois() {
+        let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer-juge"));
+        let refus = json!({"conforme": false, "pret": true, "x": 0, "y": 0, "raison": "le reste n'est pas grisé"});
+        let (base, recues) = faux_serveur(vec![
+            reponse(json!([appel("t1", "left_click", json!({"coordinate": [40, 50]}))]), "tool_use"),
+            reponse(json!([{"type": "text", "text": "TERMINÉ"}]), "end_turn"),
+            scenario(),
+            reponse_vue(bonne()),
+            reponse_vue(refus.clone()),
+            scenario(),
+            reponse_vue(bonne()),
+            reponse_vue(refus),
+        ]);
+        let (claude, tache) = (client(&base), tache());
+        let d = Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "x", logiciel: "Word", dossier: &dossier };
+        let r = explorer(&mut poste, &d).unwrap();
+        assert_eq!(r.criteres_refuses, ["étape 1, attendu refusé : le reste n'est pas grisé"]);
+        assert!(r.exploitable(), "le guide reste, pour la relecture");
+        let recues = recues.lock().unwrap();
+        assert_eq!(recues.len(), 8, "une seule réécriture");
+        let reecriture = corps(&recues[5]);
+        let dernier = reecriture["messages"][0]["content"].as_array().unwrap().last().unwrap().clone();
+        assert!(dernier["text"].as_str().unwrap().contains("étape 1, attendu refusé : le reste n'est pas grisé"));
     }
 
     #[test]
@@ -494,7 +586,7 @@ mod tests {
         poste.ecrans = vec![ecran(255), ecran(255), ecran(255), ecran(0), ecran(0), ecran(0), ecran(100), ecran(100), ecran(100)];
         poste.tours_ouverte = 8;
         poste.clic = Some((7, 8));
-        let (base, recues) = faux_serveur(vec![scenario()]);
+        let (base, recues) = faux_serveur(vec![scenario(), reponse_vue(bonne()), reponse_vue(bonne())]);
         let (claude, tache) = (client(&base), tache());
         let d =
             Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "Montre", logiciel: "Word", dossier: &dossier };

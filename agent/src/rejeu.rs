@@ -9,7 +9,7 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::claude::{Claude, MODELE, Usage, Vue};
+use crate::claude::{Claude, INJOIGNABLE, MODELE, Usage, Vue};
 use crate::controle::{Regle, controler};
 use crate::ecran::ecran_stable;
 use crate::gestes::{Arret, Echec, Fenetre, Poste, R, banc, executer, horloge, ramener};
@@ -342,7 +342,11 @@ fn tourner(
             regards += 1;
             fs::write(e.dossier.join(format!("regard-{regards:03}.png")), &png).map_err(banc)?; // Reste sur le poste.
             let debut_regard = Instant::now();
-            let vue = claude.regarder(&png, fait, suivante, usage).map_err(banc)?;
+            // Une coupure réseau est passagère : la prise repart, comme pour un écran refusé.
+            let vue = claude.regarder(&png, fait, suivante, usage).map_err(|e| match e.starts_with(INJOIGNABLE) {
+                true => Echec::Relance(e),
+                false => banc(e),
+            })?;
             *regard += debut_regard.elapsed().as_secs_f64();
             let mut ligne = json!({"fait": fait.map(|e| &e.attendu), "suivante": suivante.map(|e| &e.cible)});
             ligne.as_object_mut().unwrap().extend(json!(vue).as_object().unwrap().clone());
@@ -952,6 +956,28 @@ mod tests {
         };
         assert_eq!(prendre(&mut poste, &e).len(), 1);
         assert_eq!(recues.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn coupure_reseau_relance_la_prise() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        let dossier = dossier_temporaire("reprise-reseau");
+        let (claude, tache, etapes) = (client("http://127.0.0.1:1"), tache(), scenario());
+        let e = Essai {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            etapes: &etapes,
+            dossier: &dossier,
+            openscreen: None,
+            numero: 1,
+            prise: 1,
+            prises: 2,
+            controle: &[],
+        };
+        let bilans = prendre(&mut poste, &e);
+        assert_eq!(bilans.len(), 2, "{:?}", bilans[0].panne);
+        assert!(bilans.iter().all(|b| b.relancable && b.panne.as_ref().unwrap().starts_with(INJOIGNABLE)));
     }
 
     fn avec_controle(nom: &str, contenu: &str) -> (Vec<Bilan>, PathBuf, Vec<Value>) {

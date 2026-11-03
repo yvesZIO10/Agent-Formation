@@ -301,7 +301,8 @@ pub mod tests {
 
     #[test]
     fn etoile_pour_une_partie_numerotee_par_le_logiciel() {
-        let parties = [("word/document.xml", DOCX), ("word/header1.xml", "<w:hdr/>"), ("word/header2.xml", "<w:t>Confidentiel</w:t>")];
+        let parties =
+            [("word/document.xml", DOCX), ("word/header1.xml", "<w:hdr/>"), ("word/header2.xml", "<w:t>Confidentiel</w:t>")];
         let doc = ecrire("entete.docx", &parties);
         assert_eq!(controler(&doc, &[xml("word/header*.xml", "Confidentiel")]), Ok(true), "header2 suffit");
         assert_eq!(controler(&doc, &[xml("word/header1.xml", "Confidentiel")]), Ok(false));

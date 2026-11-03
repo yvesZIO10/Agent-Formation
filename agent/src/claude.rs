@@ -13,6 +13,7 @@ use crate::rejeu::Etape;
 pub const MODELE: &str = "claude-haiku-5-5";
 pub const SONNET: &str = "claude-sonnet-5-5";
 const API: &str = "https://api.anthropic.com";
+pub const INJOIGNABLE: &str = "API Claude injoignable";
 const VERSION_API: &str = "2026-10-21"; // celle du SDK Python 2.3.0 du lot 0
 const NOUVEAUX_ESSAIS: u32 = 2; // comme le SDK Python
 // ponytail: une réponse Haiku prend quelques secondes ; le SDK attendait 10 min, ce qui retarderait la fin après un arrêt.
@@ -321,6 +322,7 @@ impl Claude {
         logiciel: &str,
         depart: &[u8],
         brutes: &[Brute],
+        retour: &str,
         usage: &mut Usage,
     ) -> Result<Value, String> {
         let entete = format!("Consigne : {consigne}\nLogiciel : {logiciel}\nÉcran de départ :");
@@ -328,6 +330,9 @@ impl Claude {
         for b in brutes {
             contenu.push(json!({"type": "text", "text": b.texte}));
             contenu.push(image(&b.png));
+        }
+        if !retour.is_empty() {
+            contenu.push(json!({"type": "text", "text": retour}));
         }
         let corps = json!({
             "model": SONNET, "max_tokens": 16000, "system": format!("{SYSTEME_COMPILER}{COMPLEMENT_COMPILER}"),
@@ -381,7 +386,7 @@ impl Claude {
                     }
                     erreur
                 }
-                Err(e) => format!("API Claude injoignable : {e}"),
+                Err(e) => format!("{INJOIGNABLE} : {e}"),
             };
             if essai == NOUVEAUX_ESSAIS {
                 return Err(erreur);
@@ -586,7 +591,7 @@ pub mod tests {
         let (base, recues) = faux_serveur(vec![(200, corps.to_string())]);
         let mut usage = Usage::default();
         let brute = Brute { texte: "Étape brute 1".into(), png: b"png".to_vec() };
-        let rendu = client(&base).compiler("Consigne", "Word", b"png", &[brute], &mut usage).unwrap();
+        let rendu = client(&base).compiler("Consigne", "Word", b"png", &[brute], "", &mut usage).unwrap();
         assert_eq!(rendu, scenario);
         assert!((usage.cout_sonnet_usd() - 2.0).abs() < 1e-9);
         let recue = recues.lock().unwrap()[0].clone();
