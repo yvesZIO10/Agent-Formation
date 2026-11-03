@@ -1,6 +1,6 @@
 # Lot 2 : rapport sur l'agent local
 
-Travail commencé le 02/11/2026. Lot en cours : étapes 1 à 4 faites, sauf le web de l'étape 3 ; étapes 5 à 7 à faire.
+Travail commencé le 02/11/2026. Lot en cours : étapes 1 à 4 faites, sauf le mode de secours et Ctrl+Alt+Q à la main ; étapes 5 à 7 à faire.
 
 ## Étape 1 : fork d'OpenScreen
 
@@ -81,9 +81,32 @@ Chaque fichier est contrôlé à part : paysage, marges de 1,27 cm. La vidéo ne
 
 Les premières répétitions échouaient sur des critères écrits par Sonnet que la capture ne permet pas de juger : « portrait », puis « presque toute la largeur » pour une page aux trois quarts. Sa consigne demande désormais des faits lisibles, avec une marge.
 
-Non fait :
-- Web : ERPNext est suspendu. Proposition à valider : la plateforme locale.
-- Mode de secours C14 et Ctrl+Alt+Q, non essayés en réel.
+**Web, sur la plateforme locale :** consigne « Crée une équipe nommée « Comptabilité » », dans Chrome, sans aide.
+
+| Phase | Résultat |
+| --- | --- |
+| Exploration | Réussie en 23 s, 0,09 $, aucun critère refusé par la relecture |
+| Répétitions | 3 sur 3, 21 s chacune, 0,002 $ |
+| Film | Réussi du premier coup : 14 s, export en 11 s |
+
+Mon contrôle lit la base : après chaque prise, il compte les équipes « Comptabilité », puis les supprime pour la prise suivante. Il a trouvé exactement 1 équipe à chaque fois.
+
+**Navigateur de l'agent :** le premier film montrait la barre de favoris du fondateur, qui passait aussi dans les captures envoyées à Claude. Chrome et Edge s'ouvrent maintenant dans un profil propre à l'agent, que l'agent crée lui-même, sans réglage demandé à l'utilisateur. `agent-formation connecter` ouvre ce navigateur pour que la personne se connecte elle-même, une fois par site. La session survit à un redémarrage, car le cookie de la plateforme est persistant. Avant chaque ouverture, l'agent coupe dans ce profil :
+- les suggestions de saisie ;
+- l'enregistrement des mots de passe ;
+- la connexion à un compte Google ;
+- le maintien en arrière-plan ;
+- la bulle « Restaurer les pages ? » après un arrêt brutal.
+
+Les réglages ont été vérifiés sur le film final. Un profil de l'utilisateur n'est jamais touché.
+
+**Ctrl+Alt+Q :** essayé par une frappe simulée, 15 s après le début d'un rejeu. L'agent s'est arrêté en 1,4 s au plus, sans nouvelle prise ni nouvel essai, et Word est resté à l'écran.
+
+Non fait ou ouvert :
+- **Ctrl+Alt+Q à la main :** pas encore fait. Deux essais ont été lancés sans que personne n'appuie. Le clavier français, où Ctrl+Alt équivaut à AltGr, reste à vérifier.
+- **Mode de secours C14 :** non abouti en réel. Au premier essai, Word est resté ouvert et l'agent a attendu sa fermeture jusqu'au délai. Au second, la tâche n'a pas été montrée. La démonstration du premier essai était pourtant juste, avec 4 captures et un fichier conforme. **Défaut du produit :** la consigne « faites la tâche, puis fermez le logiciel » ne s'affiche que dans la console de l'agent. Il faut une consigne visible à l'écran et un bouton « J'ai terminé ».
+- **Coupure réseau :** pendant l'exploration, elle arrête tout, alors qu'en répétition elle relance la prise. L'écriture du guide devrait être retentée.
+- **Bulle « Veuillez renseigner ce champ » :** elle apparaît au survol d'un champ obligatoire vide. C'est l'aide normale de Chrome, et elle reste visible dans la vidéo.
 
 ## Étape 4 : reprise et contrôle
 
@@ -117,4 +140,4 @@ Non vérifié ou ouvert :
 - Les contrôles écrits par l'agent ont produit deux faux échecs, `header1.xml` et `=SOMME(`, toujours dans le sens prudent.
 - Sur Access, deux critères restent refusés après réécriture, alors que les 3 répétitions passent. La capture prise juste après la saisie montrait encore l'ancienne valeur. Le rapport les signale pour la relecture.
 - La relance après une coupure réseau n'a pas été vue en réel.
-- Le PC, débranché à 09:09, s'est mis en veille une minute plus tard pendant une série. Proposition à valider : l'agent empêche la veille pendant une exécution, et signale un poste sur batterie.
+- Le PC, débranché à 09:09, s'est mis en veille une minute plus tard pendant une série, alors que l'agent demande déjà à Windows de rester éveillé. Proposition à valider : l'agent signale un poste sur batterie avant de commencer.
