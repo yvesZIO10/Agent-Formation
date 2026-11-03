@@ -12,6 +12,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use serde_json::{Value, json};
+
 use claude::{Claude, MODELE, SONNET};
 use explorer::{Demande, Rapport};
 use gestes::{Arret, Echec, Poste, horloge};
@@ -138,6 +140,51 @@ fn profil_agent(mut ouvrir: Vec<String>, racine: &Path) -> Vec<String> {
     ouvrir
 }
 
+/// Le navigateur de l'agent ne propose ni saisie apprise, ni mot de passe, ni compte Google, et il se ferme avec sa
+/// dernière fenêtre. Chrome réécrit ces fichiers en quittant : on règle avant chaque ouverture. Un profil choisi par
+/// l'utilisateur, hors de `racine`, n'est jamais touché.
+fn regler_navigateur(ouvrir: &[String], racine: &Path) -> Result<(), String> {
+    let Some(dossier) = ouvrir.iter().find_map(|a| a.strip_prefix("--user-data-dir=")).map(Path::new) else {
+        return Ok(());
+    };
+    if !dossier.starts_with(racine) {
+        return Ok(());
+    }
+    regler(&dossier.join("Local State"), &[("background_mode/enabled", json!(false))])?;
+    let preferences = [
+        ("autofill/profile_enabled", json!(false)),
+        ("autofill/credit_card_enabled", json!(false)),
+        ("credentials_enable_service", json!(false)),
+        ("profile/password_manager_enabled", json!(false)),
+        ("signin/allowed", json!(false)),
+    ];
+    regler(&dossier.join("Default").join("Preferences"), &preferences)
+}
+
+/// Écrit des clés dans un fichier de réglages JSON. Illisible, il reste tel quel : mieux vaut un réglage manqué
+/// que des réglages perdus.
+fn regler(fichier: &Path, reglages: &[(&str, Value)]) -> Result<(), String> {
+    let mut contenu = match fs::read_to_string(fichier) {
+        Ok(texte) => match serde_json::from_str(&texte) {
+            Ok(v @ Value::Object(_)) => v,
+            _ => return Ok(()),
+        },
+        Err(_) => json!({}),
+    };
+    for (chemin, valeur) in reglages {
+        let mut noeud = &mut contenu;
+        for cle in chemin.split('/') {
+            if !noeud.is_object() {
+                *noeud = json!({});
+            }
+            noeud = noeud.as_object_mut().unwrap().entry(cle).or_insert(json!({}));
+        }
+        *noeud = valeur.clone();
+    }
+    fs::create_dir_all(fichier.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
+    fs::write(fichier, contenu.to_string()).map_err(|e| format!("{}: {e}", fichier.display()))
+}
+
 fn racine_navigateur(o: &Options) -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
         .map_or_else(|| o.sortie.join("navigateur"), |d| PathBuf::from(d).join("Agent-Formation").join("navigateur"))
@@ -154,6 +201,12 @@ fn tache(o: &Options) -> Tache {
         remise: o.remise.clone(),
         sortie: o.sortie.clone(),
     }
+}
+
+fn tache_prete(o: &Options) -> Result<Tache, String> {
+    let t = tache(o);
+    regler_navigateur(&t.ouvrir, &racine_navigateur(o))?;
+    Ok(t)
 }
 
 /// Une série sur un guide, filmée si `openscreen` n'est pas vide. Une répétition réussie rend le guide rejouable.
@@ -222,7 +275,7 @@ fn rejouer(o: &Options) -> Result<bool, String> {
     let arret = Arret::default();
     let _surveillance = Surveillance::demarrer(arret.clone())?;
     let mut poste = Reel::nouveau(arret.clone());
-    serie(o, &claude, &arret, &mut poste, &tache(o), &o.openscreen)
+    serie(o, &claude, &arret, &mut poste, &tache_prete(o)?, &o.openscreen)
 }
 
 fn afficher(rapport: &Rapport, dossier: &Path) -> Result<(), String> {
@@ -240,7 +293,7 @@ fn creer(o: &Options) -> Result<bool, String> {
     let arret = Arret::default();
     let _surveillance = Surveillance::demarrer(arret.clone())?;
     let mut poste = Reel::nouveau(arret.clone());
-    let tache = tache(o);
+    let tache = tache_prete(o)?;
     let dossier = o.guide.parent().ok_or("dossier invalide")?;
     let d = Demande { claude: &claude, arret: &arret, tache: &tache, consigne: &o.consigne, logiciel: &o.logiciel, dossier };
     let montre = o.commande == "montrer";
@@ -276,7 +329,7 @@ fn connecter(o: &Options) -> Result<bool, String> {
     let arret = Arret::default();
     let _surveillance = Surveillance::demarrer(arret.clone())?;
     let mut poste = Reel::nouveau(arret.clone());
-    let fenetre = poste.ouvrir(&tache(o), None).map_err(|e| format!("{e:?}"))?;
+    let fenetre = poste.ouvrir(&tache_prete(o)?, None).map_err(|e| format!("{e:?}"))?;
     println!("Connectez-vous dans cette fenêtre, puis fermez-la. Ctrl+Alt+Q annule.");
     while poste.ouverte(&fenetre) {
         if arret.pause(0.5).is_err() {
@@ -339,6 +392,36 @@ mod tests {
         assert!(profil_agent(args("MSEDGE.EXE x"), racine)[1].ends_with("msedge"), "Edge aussi");
         assert_eq!(profil_agent(args("chrome.exe --user-data-dir=D:\\p"), racine).len(), 2, "un profil donné reste");
         assert_eq!(profil_agent(args("word.exe /q"), racine), ["word.exe", "/q"]);
+    }
+
+    #[test]
+    fn reglages_du_navigateur_de_l_agent_seulement() {
+        let racine = std::env::temp_dir().join(format!("af-navigateur-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&racine);
+        let profil = racine.join("chrome");
+        fs::create_dir_all(profil.join("Default")).unwrap();
+        let preferences = profil.join("Default").join("Preferences");
+        fs::write(&preferences, r#"{"autofill":{"profile_enabled":true,"autre":1},"garde":"x"}"#).unwrap();
+        let ouvrir = profil_agent(vec!["chrome.exe".into()], &racine);
+        regler_navigateur(&ouvrir, &racine).unwrap();
+        let lu: Value = serde_json::from_str(&fs::read_to_string(&preferences).unwrap()).unwrap();
+        assert_eq!(
+            (&lu["autofill"]["profile_enabled"], &lu["autofill"]["autre"], &lu["garde"]),
+            (&json!(false), &json!(1), &json!("x"))
+        );
+        assert_eq!(lu["signin"]["allowed"], false);
+        let etat: Value = serde_json::from_str(&fs::read_to_string(profil.join("Local State")).unwrap()).unwrap();
+        assert_eq!(etat["background_mode"]["enabled"], false);
+
+        fs::write(&preferences, "abîmé").unwrap();
+        regler_navigateur(&ouvrir, &racine).unwrap();
+        assert_eq!(fs::read_to_string(&preferences).unwrap(), "abîmé", "illisible : laissé tel quel");
+
+        let ailleurs = std::env::temp_dir().join(format!("af-utilisateur-{}", std::process::id()));
+        let autre = ["chrome.exe".to_string(), format!("--user-data-dir={}", ailleurs.display())];
+        regler_navigateur(&autre, &racine).unwrap();
+        assert!(!ailleurs.exists(), "le profil de l'utilisateur n'est pas touché");
+        let _ = fs::remove_dir_all(&racine);
     }
 
     #[test]
