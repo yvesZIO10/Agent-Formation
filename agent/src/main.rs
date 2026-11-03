@@ -135,7 +135,8 @@ fn profil_agent(mut ouvrir: Vec<String>, racine: &Path) -> Vec<String> {
     let deja = ouvrir.iter().any(|a| a.starts_with("--user-data-dir"));
     if matches!(exe.as_str(), "chrome" | "msedge") && !deja {
         let profil = format!("--user-data-dir={}", racine.join(&exe).display());
-        ouvrir.splice(1..1, [profil, "--no-first-run".into(), "--no-default-browser-check".into()]);
+        let drapeaux = ["--no-first-run", "--no-default-browser-check", "--hide-crash-restore-bubble"];
+        ouvrir.splice(1..1, std::iter::once(profil).chain(drapeaux.map(String::from)));
     }
     ouvrir
 }
@@ -157,6 +158,9 @@ fn regler_navigateur(ouvrir: &[String], racine: &Path) -> Result<(), String> {
         ("credentials_enable_service", json!(false)),
         ("profile/password_manager_enabled", json!(false)),
         ("signin/allowed", json!(false)),
+        // Après un arrêt brutal, la bulle « Restaurer les pages ? » masquerait l'écran attendu.
+        ("profile/exit_type", json!("Normal")),
+        ("profile/exited_cleanly", json!(true)),
     ];
     regler(&dossier.join("Default").join("Preferences"), &preferences)
 }
@@ -387,7 +391,15 @@ mod tests {
         let profil = format!("--user-data-dir={}", racine.join("chrome").display());
         assert_eq!(
             chrome,
-            [r"C:\Chrome\chrome.exe", &profil, "--no-first-run", "--no-default-browser-check", "--new-window", "http://site"]
+            [
+                r"C:\Chrome\chrome.exe",
+                &profil,
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--hide-crash-restore-bubble",
+                "--new-window",
+                "http://site"
+            ]
         );
         assert!(profil_agent(args("MSEDGE.EXE x"), racine)[1].ends_with("msedge"), "Edge aussi");
         assert_eq!(profil_agent(args("chrome.exe --user-data-dir=D:\\p"), racine).len(), 2, "un profil donné reste");
@@ -409,7 +421,7 @@ mod tests {
             (&lu["autofill"]["profile_enabled"], &lu["autofill"]["autre"], &lu["garde"]),
             (&json!(false), &json!(1), &json!("x"))
         );
-        assert_eq!(lu["signin"]["allowed"], false);
+        assert_eq!((&lu["signin"]["allowed"], &lu["profile"]["exit_type"]), (&json!(false), &json!("Normal")));
         let etat: Value = serde_json::from_str(&fs::read_to_string(profil.join("Local State")).unwrap()).unwrap();
         assert_eq!(etat["background_mode"]["enabled"], false);
 
