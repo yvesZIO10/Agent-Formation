@@ -143,6 +143,29 @@ fn sans_espaces(texte: &str) -> String {
     texte.split_whitespace().collect::<String>().to_uppercase()
 }
 
+/// Excel affiche `=SOMME(` mais enregistre `SUM(`. Les plus longs d'abord : `NB.SI(` avant `SI(`.
+// ponytail: les fonctions courantes seulement. Une autre fonction française échoue au contrôle, sans faux succès.
+const FONCTIONS: [(&str, &str); 8] = [
+    ("SOMME.SI(", "SUMIF("),
+    ("NB.SI(", "COUNTIF("),
+    ("MOYENNE(", "AVERAGE("),
+    ("ARRONDI(", "ROUND("),
+    ("SOMME(", "SUM("),
+    ("NB(", "COUNT("),
+    ("SI(", "IF("),
+    (";", ","),
+];
+
+fn en_anglais(formule: &str) -> String {
+    let mut sortie = sans_espaces(formule);
+    if sortie.starts_with('=') {
+        for (fr, en) in FONCTIONS {
+            sortie = sortie.replace(fr, en);
+        }
+    }
+    sortie
+}
+
 fn partie(parties: &HashMap<String, Vec<u8>>, nom: &str) -> String {
     parties.get(nom).map(|p| String::from_utf8_lossy(p).into_owned()).unwrap_or_default()
 }
@@ -171,7 +194,7 @@ fn verifier_zip(parties: &HashMap<String, Vec<u8>>, regle: &Regle) -> Result<boo
             let feuille = partie(parties, "xl/worksheets/sheet1.xml");
             let Some(xml) = cellule(&feuille, &regle.cellule) else { return Ok(regle.absent) };
             let contenu = contenu_cellule(xml, &partie(parties, "xl/sharedStrings.xml"));
-            let attendu = sans_espaces(&contenu).contains(&sans_espaces(&regle.contient));
+            let attendu = sans_espaces(&contenu).contains(&en_anglais(&regle.contient));
             Ok(attendu && (!regle.gras || cellule_grasse(xml, &partie(parties, "xl/styles.xml"))))
         }
         autre => Err(format!("règle {autre} sur ce fichier")),
@@ -332,6 +355,10 @@ pub mod tests {
         let classeur = ecrire("b.xlsx", &parties);
         assert_eq!(controler(&classeur, &[case("B6", "=sum(B2:B5", false)]), Ok(true));
         assert_eq!(controler(&classeur, &[case("B6", "=SUM(B2:B4", false)]), Ok(false));
+        assert_eq!(controler(&classeur, &[case("B6", "=SOMME(B2:B5)", false)]), Ok(true), "Excel enregistre SUM");
+        assert_eq!(controler(&classeur, &[case("B6", "=SOMME(B2:B4)", false)]), Ok(false));
+        assert_eq!(en_anglais("=SI(NB.SI(A1:A5;\"x\")>0;1;0)"), "=IF(COUNTIF(A1:A5,\"X\")>0,1,0)");
+        assert_eq!(en_anglais("SOMME"), "SOMME", "une valeur reste telle quelle");
         assert_eq!(controler(&classeur, &[case("A1", "Poste", true)]), Ok(true));
         assert_eq!(controler(&classeur, &[case("B1", "Montant", true)]), Ok(false), "B1 n'est pas gras");
         assert_eq!(controler(&classeur, &[case("B2", "1200", false)]), Ok(true));

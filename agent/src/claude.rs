@@ -48,7 +48,9 @@ Règles du produit :
 - Enregistre avec Ctrl+S seulement si la tâche porte sur un document ou le demande.
 - Vérifie le résultat à l'écran avant de conclure : relis ce que tu as changé, et n'annonce jamais une réussite que tu n'as pas constatée.
 
-Termine par une seule ligne : « TERMINÉ » si la tâche est faite, ou « ÉCHEC : » suivi de la raison.";
+Termine par une seule ligne : « TERMINÉ » si la tâche est faite, ou « ÉCHEC : » suivi de la raison.
+
+Si un élément que la consigne présente comme existant (style, feuille, champ, modèle, menu) reste introuvable, ne le crée pas, même indirectement : beaucoup de logiciels créent en silence un élément dont on tape le nom dans une zone de saisie. Termine alors par « ÉCHEC : » suivi de ce qui manque.";
 
 const SYSTEME_COMPILER: &str = "Tu reçois le parcours brut d'un agent qui a exécuté une consigne dans un logiciel, avec l'écran après chaque action. Le parcours contient des hésitations, des erreurs et des corrections.
 
@@ -81,7 +83,7 @@ controle : les vérifications du fichier produit, à faire hors de l'écran une 
 - texte : contient, un texte du document Word ;
 - cellule : cellule, comme B6, contient, un extrait de sa formule commençant par = ou de sa valeur, et gras, vrai si elle doit être en gras ;
 - requete : sql, une requête SELECT sur la base Access, et contient, une ligne attendue du résultat, colonnes séparées par |.
-absent à vrai inverse une règle xml ou texte : l'extrait ne doit plus s'y trouver. Les champs sans objet sont des chaînes vides ou à faux. Une règle vérifie ce que la consigne exige, jamais un détail qui peut varier.";
+absent à vrai inverse une règle xml ou texte : l'extrait ne doit plus s'y trouver. Les champs sans objet sont des chaînes vides ou à faux. Une règle vérifie ce que la consigne exige, jamais un détail qui peut varier. Chaque interdit de la consigne qui se voit dans le fichier a aussi sa règle, avec absent à vrai pour ce qui ne doit pas y apparaître.";
 
 /// Ce qui n'a pas de sens sur un poste : garder un bouton enfoncé, le clic du milieu. Comme `OUTILS` de `run.py`.
 fn outils_pilote() -> Value {
