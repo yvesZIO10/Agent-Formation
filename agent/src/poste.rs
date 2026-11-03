@@ -213,8 +213,10 @@ impl Poste for Reel {
         }
     }
 
+    /// Chrome cache sa dernière fenêtre au lieu de la détruire, et son processus reste : une fenêtre cachée est fermée.
     fn ouverte(&self, fenetre: &Fenetre) -> bool {
-        unsafe { IsWindow(fenetre.hwnd as HWND) != 0 }
+        let hwnd = fenetre.hwnd as HWND;
+        unsafe { IsWindow(hwnd) != 0 && IsWindowVisible(hwnd) != 0 }
     }
 
     /// Sans crochet global : rien du clavier n'est lu, donc aucun mot de passe.
