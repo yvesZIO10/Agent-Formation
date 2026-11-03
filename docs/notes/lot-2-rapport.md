@@ -111,7 +111,7 @@ Les 27 répétitions réussies et les 9 explorations réussies sont toutes confo
 
 **Le faux succès de `cfceebb` :** Word a créé en silence le style absent tapé dans « Appliquer les styles ». L'agent a conclu « Je n'ai créé aucun style. TERMINÉ », et son propre contrôle vérifiait seulement que le style était appliqué. Seul le contrôle séparé l'a vu. L'agent ne peut contrôler que les interdits qu'il voit : **le contrôle séparé et la relecture humaine du scénario restent nécessaires dans le produit.**
 
-**L'échec de la tâche 8 :** « Nouvelle diapositive » est un bouton partagé. Le juge vise le centre du bouton, qui tombe sur le libellé et ouvre un menu. Corrigé par `5bbdfb9`, qui n'est pas encore mesuré.
+**L'échec de la tâche 8 :** « Nouvelle diapositive » est un bouton partagé. Le juge vise le centre du bouton, qui tombe sur le libellé et ouvre un menu. Corrigé par `5bbdfb9` : la cible devient « Icône du haut du bouton « Nouvelle diapositive », au-dessus de son libellé », et la tâche passe à 3 sur 3, fichiers conformes, 0,11 $. Seule cette tâche a été remesurée sur `5bbdfb9`.
 
 Non vérifié ou ouvert :
 - Les contrôles écrits par l'agent ont produit deux faux échecs, `header1.xml` et `=SOMME(`, toujours dans le sens prudent.
