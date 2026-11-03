@@ -113,6 +113,10 @@ pub trait Poste {
     fn ouverte(&self, fenetre: &Fenetre) -> bool;
     /// Le dernier clic de l'expert depuis l'appel précédent (C14). Lecture seule.
     fn dernier_clic(&mut self) -> Option<(i32, i32)>;
+    /// C14 : la consigne et « J'ai terminé » restent sous les yeux de l'expert, hors des captures. `fermer` les retire.
+    fn consigne(&mut self, texte: &str) -> R<()>;
+    /// L'expert a cliqué « J'ai terminé ».
+    fn termine(&self) -> bool;
     fn capture(&mut self) -> R<Image>;
     fn ouvrir(&mut self, tache: &Tache, document: Option<&Path>) -> R<Fenetre>;
     fn titre(&self, fenetre: &Fenetre) -> String;
@@ -331,6 +335,9 @@ pub mod faux {
         pub ecrans: Vec<Image>,
         pub tours_ouverte: usize,
         pub clic: Option<(i32, i32)>,
+        pub consigne: Option<String>,
+        /// L'expert clique « J'ai terminé » quand il reste ce nombre de tours.
+        pub termine_a: Option<usize>,
     }
 
     impl FauxPoste {
@@ -351,6 +358,8 @@ pub mod faux {
                 ecrans: vec![],
                 tours_ouverte: 0,
                 clic: None,
+                consigne: None,
+                termine_a: None,
             }
         }
         pub fn evs(&self) -> Vec<Ev> {
@@ -410,6 +419,13 @@ pub mod faux {
             self.tours_ouverte = self.tours_ouverte.saturating_sub(1);
             self.vol += std::mem::take(&mut self.vol_au_clic);
             self.clic.take()
+        }
+        fn consigne(&mut self, texte: &str) -> R<()> {
+            self.consigne = Some(texte.into());
+            Ok(())
+        }
+        fn termine(&self) -> bool {
+            self.termine_a.is_some_and(|n| self.tours_ouverte <= n)
         }
         fn capture(&mut self) -> R<Image> {
             if !self.ecrans.is_empty() {

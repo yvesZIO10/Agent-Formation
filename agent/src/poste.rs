@@ -6,12 +6,14 @@ use std::mem::{size_of, zeroed};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::JobObjects::*;
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Power::*;
 use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::System::Threading::*;
@@ -38,13 +40,14 @@ pub struct Reel {
     /// Une entrée a été retenue depuis le dernier `devant` : le geste en cours n'a pas abouti.
     perdu: Cell<bool>,
     document: Option<PathBuf>,
+    panneau: Option<Panneau>,
 }
 
 impl Reel {
     pub fn nouveau(arret: Arret) -> Self {
         dpi_reel();
         let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-        Self { arret, w, h, cible: None, perdu: Cell::new(false), document: None }
+        Self { arret, w, h, cible: None, perdu: Cell::new(false), document: None, panneau: None }
     }
 
     /// Dernière barrière : aucune entrée ne part si une autre fenêtre est devant. Seul Ctrl+Alt+Q arrête tout.
@@ -219,10 +222,21 @@ impl Poste for Reel {
         unsafe { IsWindow(hwnd) != 0 && IsWindowVisible(hwnd) != 0 }
     }
 
-    /// Sans crochet global : rien du clavier n'est lu, donc aucun mot de passe.
+    /// Sans crochet global : rien du clavier n'est lu, donc aucun mot de passe. Un clic sur le panneau n'est pas un geste.
     fn dernier_clic(&mut self) -> Option<(i32, i32)> {
         let clique = unsafe { GetAsyncKeyState(VK_LBUTTON as i32) } as u16 & 1 != 0;
-        clique.then(|| self.position())
+        let p = self.position();
+        (clique && !self.panneau.as_ref().is_some_and(|panneau| panneau.contient(p))).then_some(p)
+    }
+
+    fn consigne(&mut self, texte: &str) -> R<()> {
+        self.panneau = None;
+        self.panneau = Some(Panneau::montrer(texte)?);
+        Ok(())
+    }
+
+    fn termine(&self) -> bool {
+        self.panneau.as_ref().is_some_and(|panneau| panneau.fini.load(Ordering::SeqCst))
     }
 
     fn capture(&mut self) -> R<Image> {
@@ -273,6 +287,7 @@ impl Poste for Reel {
 
     /// Ferme proprement : une fermeture forcée laisse à Office de quoi rouvrir le document aux prises suivantes.
     fn fermer(&mut self, fenetre: &Fenetre, tache: &Tache) -> R<()> {
+        self.panneau = None;
         self.cible = Some(fenetre.pid);
         let hwnd = fenetre.hwnd as HWND;
         let document = tache.document.is_some();
@@ -419,6 +434,132 @@ impl Drop for Surveillance {
     }
 }
 
+/// C14 : la consigne et « J'ai terminé », en bas à droite et devant tout. Le panneau ne prend jamais le focus,
+/// le logiciel reste donc devant, et Windows le retire de toute capture : ni le guide ni le film ne le voient.
+struct Panneau {
+    fil: u32,
+    hwnd: isize,
+    attente: Option<JoinHandle<()>>,
+    fini: Arc<AtomicBool>,
+}
+
+const ID_TERMINE: usize = 1;
+
+unsafe extern "system" fn rappel_panneau(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if msg == WM_COMMAND && w & 0xFFFF == ID_TERMINE {
+        unsafe {
+            (*(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const AtomicBool)).store(true, Ordering::SeqCst);
+            SetWindowTextW(l as HWND, large("Fermeture…").as_ptr());
+            EnableWindow(l as HWND, 0);
+        }
+        return 0;
+    }
+    unsafe { DefWindowProcW(hwnd, msg, w, l) }
+}
+
+impl Panneau {
+    fn montrer(consigne: &str) -> R<Self> {
+        let fini = Arc::new(AtomicBool::new(false));
+        let (envoi, reception) = mpsc::channel();
+        let (texte, drapeau) = (large(consigne), fini.clone());
+        let attente = thread::spawn(move || unsafe {
+            let instance = GetModuleHandleW(null());
+            let classe = large("AgentFormationPanneau");
+            let mut modele: WNDCLASSW = zeroed();
+            modele.lpfnWndProc = Some(rappel_panneau);
+            modele.hInstance = instance;
+            modele.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
+            modele.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
+            modele.lpszClassName = classe.as_ptr();
+            RegisterClassW(&modele); // Déjà faite au panneau précédent : sans effet.
+            let s = |v: i32| v * GetDpiForSystem() as i32 / 96;
+            let (largeur, marge, bouton_l, bouton_h) = (s(380), s(14), s(150), s(34));
+            let police = CreateFontW(-s(16), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, large("Segoe UI").as_ptr());
+            // La hauteur du texte, retours à la ligne compris.
+            let dc = GetDC(null_mut());
+            let ancien = SelectObject(dc, police);
+            let mut zone = RECT { left: 0, top: 0, right: largeur - 2 * marge, bottom: 0 };
+            DrawTextW(dc, texte.as_ptr(), -1, &mut zone, DT_CALCRECT | DT_WORDBREAK);
+            SelectObject(dc, ancien);
+            ReleaseDC(null_mut(), dc);
+            let (style, etendu) = (WS_POPUP | WS_CAPTION, WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+            let mut cadre = RECT { left: 0, top: 0, right: largeur, bottom: 3 * marge + zone.bottom + bouton_h };
+            AdjustWindowRectEx(&mut cadre, style, 0, etendu);
+            let mut travail: RECT = zeroed();
+            SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut travail as *mut _ as *mut _, 0);
+            let (w, h) = (cadre.right - cadre.left, cadre.bottom - cadre.top);
+            let titre = large("Agent-Formation · Ctrl+Alt+Q annule");
+            let hwnd = CreateWindowExW(
+                etendu,
+                classe.as_ptr(),
+                titre.as_ptr(),
+                style,
+                travail.right - w - marge,
+                travail.bottom - h - marge,
+                w,
+                h,
+                null_mut(),
+                null_mut(),
+                instance,
+                null(),
+            );
+            if hwnd.is_null() || SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) == 0 {
+                let _ = envoi.send(Err(format!("panneau de consigne impossible (erreur {})", GetLastError())));
+                return;
+            }
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, Arc::as_ptr(&drapeau) as isize);
+            let enfant = |sorte: &str, texte: *const u16, x, y, w, h, id: usize| {
+                let e = CreateWindowExW(
+                    0,
+                    large(sorte).as_ptr(),
+                    texte,
+                    WS_CHILD | WS_VISIBLE,
+                    x,
+                    y,
+                    w,
+                    h,
+                    hwnd,
+                    id as HMENU,
+                    instance,
+                    null(),
+                );
+                SendMessageW(e, WM_SETFONT, police as usize, 1);
+            };
+            enfant("STATIC", texte.as_ptr(), marge, marge, zone.right, zone.bottom, 0);
+            let (x, y) = (largeur - marge - bouton_l, 2 * marge + zone.bottom);
+            enfant("BUTTON", large("J'ai terminé").as_ptr(), x, y, bouton_l, bouton_h, ID_TERMINE);
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            let _ = envoi.send(Ok((GetCurrentThreadId(), hwnd as isize)));
+            let mut msg: MSG = zeroed();
+            while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            DestroyWindow(hwnd);
+            DeleteObject(police);
+        });
+        match reception.recv() {
+            Ok(Ok((fil, hwnd))) => Ok(Self { fil, hwnd, attente: Some(attente), fini }),
+            Ok(Err(e)) => Err(Echec::Banc(e)),
+            Err(_) => Err(Echec::Banc("panneau de consigne impossible".into())),
+        }
+    }
+
+    fn contient(&self, (x, y): (i32, i32)) -> bool {
+        let mut cadre: RECT = unsafe { zeroed() };
+        unsafe { GetWindowRect(self.hwnd as HWND, &mut cadre) != 0 && PtInRect(&cadre, POINT { x, y }) != 0 }
+    }
+}
+
+impl Drop for Panneau {
+    fn drop(&mut self) {
+        unsafe { PostThreadMessageW(self.fil, WM_QUIT, 0, 0) };
+        if let Some(attente) = self.attente.take() {
+            let _ = attente.join();
+        }
+    }
+}
+
 /// Le groupe de processus d'OpenScreen. Electron et ses assistants de capture y restent attachés :
 /// `tuer` coupe tout d'un coup, sans lancer de programme, et le groupe meurt avec l'agent.
 pub struct Groupe(isize);
@@ -481,6 +622,26 @@ mod tests {
         drop(surveillance);
         let encore = Surveillance::demarrer(Arret::default());
         assert!(encore.is_ok(), "le raccourci doit être rendu à la fin");
+    }
+
+    /// Le clic sur « J'ai terminé » est le message que le bouton envoie, posté directement : aucune entrée injectée.
+    #[test]
+    fn panneau_hors_capture_sans_focus_et_bouton_termine() {
+        let devant = unsafe { GetForegroundWindow() };
+        let panneau = Panneau::montrer("Mets le titre en gras, puis enregistre.").unwrap();
+        let hwnd = panneau.hwnd as HWND;
+        let mut affinite = 0;
+        unsafe { GetWindowDisplayAffinity(hwnd, &mut affinite) };
+        assert_eq!(affinite, WDA_EXCLUDEFROMCAPTURE, "absent des captures");
+        assert_eq!(unsafe { GetForegroundWindow() }, devant, "le panneau ne prend pas le focus");
+        let mut cadre: RECT = unsafe { zeroed() };
+        unsafe { GetWindowRect(hwnd, &mut cadre) };
+        assert!(panneau.contient(((cadre.left + cadre.right) / 2, (cadre.top + cadre.bottom) / 2)) && !panneau.contient((0, 0)));
+        assert!(!panneau.fini.load(Ordering::SeqCst));
+        unsafe { SendMessageW(hwnd, WM_COMMAND, ID_TERMINE, 0) };
+        assert!(panneau.fini.load(Ordering::SeqCst));
+        drop(panneau);
+        assert_eq!(unsafe { IsWindow(hwnd) }, 0, "retiré à la fin");
     }
 
     #[test]

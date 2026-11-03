@@ -342,17 +342,17 @@ pub fn explorer(poste: &mut impl Poste, d: &Demande) -> R<Rapport> {
 }
 
 /// C14 : l'expert exécute, le poste garde chaque écran stable qui change, et les clics. Le clavier n'est pas lu.
-/// Rien n'est capturé quand une autre fenêtre est devant. L'expert finit en fermant le logiciel.
+/// Rien n'est capturé quand une autre fenêtre est devant. L'expert finit par « J'ai terminé » ou en fermant le logiciel.
 pub fn montrer(poste: &mut impl Poste, d: &Demande) -> R<Rapport> {
     fs::create_dir_all(d.dossier).map_err(banc)?;
     let document = copier_document(d.tache, d.dossier)?;
     let fenetre = poste.ouvrir(d.tache, document.as_deref())?;
     depart(poste, d, &fenetre)?;
-    println!("À vous : faites la tâche, puis fermez le logiciel. Ctrl+Alt+Q annule.");
+    poste.consigne(d.consigne)?;
     let (debut, mut brutes, mut r) = (Instant::now(), Vec::new(), Rapport::default());
     let (mut reference, mut clic) = (poste.capture()?, None);
     poste.dernier_clic();
-    while poste.ouverte(&fenetre) {
+    while poste.ouverte(&fenetre) && !poste.termine() {
         d.arret.pause(PAS_MONTRER)?;
         clic = poste.dernier_clic().or(clic);
         if poste.devant().is_err() {
@@ -584,7 +584,8 @@ mod tests {
     fn expert_montre_captures_locales_et_guide_non_rejouable() {
         let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("montrer"));
         poste.ecrans = vec![ecran(255), ecran(255), ecran(255), ecran(0), ecran(0), ecran(0), ecran(100), ecran(100), ecran(100)];
-        poste.tours_ouverte = 8;
+        // L'expert clique « J'ai terminé » au huitième tour, le logiciel encore ouvert.
+        (poste.tours_ouverte, poste.termine_a) = (1000, Some(992));
         poste.clic = Some((7, 8));
         let (base, recues) = faux_serveur(vec![scenario(), reponse_vue(bonne()), reponse_vue(bonne())]);
         let (claude, tache) = (client(&base), tache());
@@ -592,6 +593,7 @@ mod tests {
             Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "Montre", logiciel: "Word", dossier: &dossier };
         let r = montrer(&mut poste, &d).unwrap();
         assert!(poste.evs.is_empty() && poste.trace.is_empty(), "l'agent ne touche à rien");
+        assert_eq!((poste.consigne.as_deref(), poste.fermetures), (Some("Montre"), 1));
         assert_eq!((r.statut.as_str(), r.etapes_brutes), ("MONTRÉ", 2));
         assert!(r.exploitable() && !lire_guide(&dossier.join("guide.json")).unwrap().rejouable);
         let recue = recues.lock().unwrap()[0].clone();
