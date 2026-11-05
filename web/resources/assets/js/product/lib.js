@@ -63,6 +63,7 @@ export function humanError(error) {
         invitation_email_mismatch: __('This invitation was sent to another address. Sign in with that address.'),
         invitation_email_unverified: __('Confirm your e-mail address first, using the link we sent you, then open this invitation again.'),
         team_name_taken: __('A team already has this name.'),
+        request_not_proposed: __('This request has already been decided, or has no scenario yet.'),
         owned_workspace_cap: __('You have reached the number of companies your account can own.'),
         payment_gateway_error: __('The payment could not be started. No money was taken: try again in a moment.'),
         unexpected_error: __('Something went wrong on our side. Try again in a moment.'),
@@ -161,6 +162,10 @@ export function useSubmit(action) {
 
 export const dateOf = (timestamp) => timestamp
     ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'long' }).format(timestamp * 1000)
+    : '—';
+
+export const dateTimeOf = (timestamp) => timestamp
+    ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' }).format(timestamp * 1000)
     : '—';
 
 export const money = (amount, code = 'XOF') => new Intl.NumberFormat(document.documentElement.lang, {

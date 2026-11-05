@@ -1,0 +1,168 @@
+# API agent
+
+Contrat entre la plateforme (`web/`) et l'agent de bureau, lot 2 étape 5. Base : `/api/agent`. Corps et réponses en JSON, identifiants en UUID, dates en secondes Unix.
+
+## Authentification
+
+Toutes les routes sauf `POST /pair` demandent le jeton du poste :
+
+```
+Authorization: Bearer <64 caractères hexadécimaux>
+```
+
+- Le jeton fait 32 octets aléatoires. La plateforme n'en garde que le SHA-256 et ne le montre qu'à l'appairage.
+- Il ouvre ces routes et aucune autre. Une session utilisateur est refusée ici, et le jeton est refusé partout ailleurs.
+- La révocation vaut dès la requête suivante.
+- Jeton absent, inconnu ou révoqué : `401`. L'agent s'arrête et demande un nouvel appairage.
+
+## Erreurs
+
+```json
+{ "code": "model_not_allowed", "message": "This model is not allowed.", "param": "model" }
+```
+
+`code` est le champ à lire : `message` n'est pas stable. Une erreur de validation répond `400` avec `param`, et `code` n'est alors pas significatif.
+
+| Statut | Code | Que faire |
+| --- | --- | --- |
+| 400 | | Requête mal formée, à corriger |
+| 401 | | Jeton refusé : s'arrêter |
+| 404 | `pairing_code_invalid` | Code inconnu, expiré ou déjà utilisé |
+| 404 | | Ressource absente, ou d'une autre entreprise, ou d'un autre poste |
+| 409 | `request_not_available` | La demande n'attend pas ou plus d'exécution |
+| 409 | `run_finished` | L'exécution est terminée |
+| 409 | `scenario_not_expected` | Pas de scénario attendu sur cette exécution |
+| 413 | `body_too_large` | Corps trop lourd |
+| 422 | `model_not_allowed`, `stream_not_supported` | Requête Claude à corriger |
+| 422 | `subscription_required` | Plus d'abonnement actif : s'arrêter et le signaler |
+| 429 | `too_many_attempts` | Attendre `Retry-After` secondes |
+| 503 | `claude_unavailable` | Rien n'est facturé, réessayer après `Retry-After` |
+
+## Appairage
+
+`POST /pair`, sans jeton. Dix essais par adresse IP et par quart d'heure, réussis ou non.
+
+```json
+{ "code": "ABCD-EFGH" }
+```
+
+Le code vient de la page Postes. Tirets, espaces et casse ne comptent pas. Il vaut 10 minutes, une seule fois. Le nom du poste est saisi par l'admin avec le code.
+
+`201` :
+
+```json
+{
+  "token": "…",
+  "workstation": { "id": "…", "name": "Poste compta", "status": "active", "last_seen_at": null, "revoked_at": null, "created_at": 1793620800 }
+}
+```
+
+L'agent range le jeton dans le coffre du système.
+
+## Le poste
+
+`GET /workstation` : à appeler au démarrage. Il remplace la vérification de clé de `claude.rs`.
+
+```json
+{ "workstation": { "id": "…", "name": "…", "status": "active" }, "workspace": { "id": "…", "name": "…" }, "is_entitled": true }
+```
+
+`is_entitled` à faux : l'entreprise n'a pas d'abonnement actif et le relais refusera.
+
+Chaque requête authentifiée met à jour la dernière activité, à la minute près.
+
+## Demandes
+
+`GET /requests/next` : `204` s'il n'y a rien, sinon la plus ancienne demande à traiter. Elle est partagée entre les postes de l'entreprise.
+
+```json
+{ "id": "…", "prompt": "Saisir une facture", "software": "excel", "url": null, "status": "submitted", "scenario": null, "created_at": 1793620800 }
+```
+
+`software` vaut `word`, `excel`, `powerpoint`, `access` ou `web`, choisi par le créateur. L'agent ouvre ce logiciel sur un document vierge. `url`, en `http` ou `https`, n'existe que pour `web` : c'est la page que le navigateur de l'agent ouvre.
+
+Dans le scénario, une étape à `"ajoutee": true` n'apparaît pas dans la démonstration de l'expert. La page des demandes la signale avant la validation.
+
+| Statut de la demande | Signification |
+| --- | --- |
+| `submitted` | À explorer. Rendue par `next` |
+| `exploring` | Une exploration tourne |
+| `proposed` | Scénario en attente d'une personne |
+| `validated` | À enregistrer, `scenario` rempli. Rendue par `next` |
+| `recording` | Un enregistrement tourne |
+| `completed`, `rejected`, `failed` | Terminée |
+
+Seule une personne fait passer une demande de `proposed` à `validated` ou `rejected`. Aucune route agent ne le permet.
+
+## Exécutions
+
+`POST /runs`
+
+```json
+{ "request_id": "…" }
+```
+
+`201`. Le genre vient du statut de la demande : `exploration` depuis `submitted`, `recording` depuis `validated`. L'agent ne le choisit pas. Si deux postes tentent en même temps, un seul obtient la demande, l'autre reçoit `409`.
+
+```json
+{
+  "id": "…",
+  "kind": "recording",
+  "status": "running",
+  "duration_seconds": null,
+  "request": { "id": "…", "prompt": "…", "status": "recording", "scenario": { }, "created_at": 1793620800 }
+}
+```
+
+`PUT /runs/{id}/scenario`, sur une exploration en cours. Limite de 1 Mio.
+
+```json
+{ "scenario": { } }
+```
+
+`200`, la demande passe à `proposed`. Le scénario est un objet JSON libre, affiché tel quel. MySQL ne garde pas l'ordre des clés d'un objet : un ordre qui compte doit tenir dans un tableau.
+
+`PATCH /runs/{id}`, à la fin de chaque exécution, y compris après un arrêt d'urgence.
+
+```json
+{ "status": "failed", "reason": "Le document obtenu ne correspond pas à ce que demandait la consigne." }
+```
+
+Valeurs : `succeeded`, `failed`, `stopped`. La durée est calculée par le serveur. Une exploration terminée sans scénario proposé fait échouer sa demande. Un enregistrement `succeeded` termine la sienne, tout autre statut la fait échouer.
+
+`reason` est facultatif, 500 caractères au plus. Si la demande échoue, la raison s'affiche sous « Échec » pour la personne qui l'a faite. Sinon, elle est ignorée.
+
+Tokens et coût ne s'envoient pas : ils viennent des réponses d'Anthropic.
+
+Une exécution sert à un seul poste : un autre poste reçoit `404`.
+
+## Relais Claude
+
+`POST /runs/{id}/claude/messages`, sur une exécution en cours.
+
+Le corps est celui de `POST /v1/messages`, transmis tel quel. La réponse est celle d'Anthropic, telle quelle. La clé reste sur la plateforme : l'agent n'envoie ni `x-api-key` ni `anthropic-version`. La version est fixée à `2026-10-21`, et aucun en-tête `anthropic-beta` n'est transmis.
+
+- Modèles : `claude-sonnet-5-5` et `claude-haiku-5-5`, sinon `422 model_not_allowed`.
+- Pas de flux : `"stream": true` répond `422 stream_not_supported`. Un appel dure au plus 280 s.
+- 30 Mio au plus, sinon `413`.
+- Sans abonnement actif : `422 subscription_required`, sans appel.
+
+| Réponse d'Anthropic | Réponse à l'agent | Coût imputé |
+| --- | --- | --- |
+| 200 avec `usage` | 200, corps d'Anthropic | Oui |
+| 400, 413, 422 | Même statut, corps d'Anthropic | Non |
+| 401, 403, 429, 5xx, réseau, clé absente, réponse illisible | `503 claude_unavailable` | Non |
+
+Corps et réponses ne sont ni journalisés ni stockés. Seuls le modèle, les tokens, le coût et l'issue vont au journal d'audit.
+
+## Journal d'audit
+
+`agent.pairing.code_created`, `agent.pairing.exchanged`, `agent.workstation.revoked`, `agent.token.refused`, `agent.run.started`, `agent.run.finished`, `agent.scenario.proposed`, `agent.scenario.decided`, `agent.relay`.
+
+## Boucle type
+
+1. `POST /pair` une fois, puis `GET /workstation` à chaque démarrage.
+2. `GET /requests/next` régulièrement.
+3. `POST /runs`, puis selon `kind` :
+   - `exploration` : relais Claude, `PUT /runs/{id}/scenario`, `PATCH /runs/{id}` ;
+   - `recording` : rejeu du scénario de la réponse, relais Claude, `PATCH /runs/{id}`.

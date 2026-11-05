@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState } from 'react';
+import { FileVideo } from 'lucide-react';
+import { __ } from '../../base/translate';
+import { EmptyState, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { api, canSeeTeams, dateOf, useResource, useSubmit } from '../lib';
+import { useSession } from '../shell';
+import { Button } from '../ui/button';
+import { Input, Label, Textarea } from '../ui/input';
+import { Alert, Badge, Card } from '../ui/misc';
+import { Select } from '../ui/select';
+
+const statusLabels = () => ({
+    submitted: __('Waiting for the agent'),
+    exploring: __('The agent is exploring'),
+    proposed: __('Scenario to validate'),
+    validated: __('Validated, waiting for the agent'),
+    recording: __('The agent is recording'),
+    completed: __('Finished'),
+    rejected: __('Rejected'),
+    failed: __('Failed'),
+});
+
+const REFRESH_MILLISECONDS = 5000;
+
+const softwareOptions = () => [
+    { value: 'word', label: 'Word' },
+    { value: 'excel', label: 'Excel' },
+    { value: 'powerpoint', label: 'PowerPoint' },
+    { value: 'access', label: 'Access' },
+    { value: 'web', label: __('A website') },
+];
+
+function NewRequest({ path, reload }) {
+    const form = useRef(null);
+    const [software, setSoftware] = useState('word');
+    const submission = useSubmit(async ({ prompt, url }) => {
+        await api('POST', path, software === 'web' ? { prompt, software, url } : { prompt, software });
+        form.current?.reset();
+        await reload();
+    });
+
+    return (
+        <Card className="mb-6 p-4">
+            <form ref={form} className="grid gap-3" onSubmit={submission.submit}>
+                <FormError submission={submission} />
+                <Label htmlFor="prompt">{__('What should the tutorial show?')}</Label>
+                <Textarea id="prompt" name="prompt" required maxLength={4000} placeholder={__('Enter a supplier invoice in the accounting software')} />
+                <Label htmlFor="software">{__('Software')}</Label>
+                <Select id="software" value={software} onValueChange={setSoftware} disabled={submission.busy} options={softwareOptions()} />
+                {software === 'web' && (
+                    <>
+                        <Label htmlFor="url">{__('Address of the page to open')}</Label>
+                        <Input id="url" name="url" type="url" required maxLength={2048} placeholder="https://" />
+                    </>
+                )}
+                <Button type="submit" busy={submission.busy} className="justify-self-end">{__('Send the request')}</Button>
+            </form>
+        </Card>
+    );
+}
+
+/** What each gesture of the guide means for the expert who reads it. */
+const actionLabels = () => ({
+    left_click: __('Click on'),
+    double_click: __('Double-click on'),
+    triple_click: __('Select'),
+    right_click: __('Right-click on'),
+    left_click_drag: __('Drag'),
+    type: __('Type the text'),
+    key: __('Press'),
+    scroll: __('Scroll'),
+    wait: __('Wait'),
+});
+
+/** `ctrl+s` as printed on the keyboard: Ctrl+S. */
+const keys = (value = '') => value.split('+').map((key) => key.charAt(0).toUpperCase() + key.slice(1)).join('+');
+
+/** The agent's guide, step by step. A step the agent added, unseen in the demonstration, is flagged for the expert. */
+function Scenario({ scenario }) {
+    if (!Array.isArray(scenario.etapes)) {
+        return <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(scenario, null, 2)}</pre>;
+    }
+    const added = scenario.etapes.filter((step) => step.ajoutee).length;
+
+    return (
+        <div className="grid gap-2">
+            {added > 0 && (
+                <Alert variant="warning">{__('The agent added steps that nobody showed it. Check them before validating.')}</Alert>
+            )}
+            <ol className="grid list-decimal gap-1 pl-5 text-sm">
+                {scenario.etapes.map((step, index) => (
+                    <li key={index} className="space-y-1">
+                        <p>
+                            <span className="font-medium">{actionLabels()[step.action] ?? step.action}</span>
+                            {step.action === 'key' ? ` ${keys(step.valeur)}` : step.cible && ` ${step.cible}`}
+                            {step.ajoutee && <Badge variant="warning" className="ml-2">{__('Added by the agent')}</Badge>}
+                        </p>
+                        {step.action === 'type' && step.valeur && (
+                            <p className="rounded-md bg-muted p-2 whitespace-pre-wrap">{step.valeur.trimEnd()}</p>
+                        )}
+                        {step.attendu && <p className="text-xs text-muted-foreground">{__('Expected result')} : {step.attendu}</p>}
+                    </li>
+                ))}
+            </ol>
+        </div>
+    );
+}
+
+function Decision({ path, reload }) {
+    const submission = useSubmit(async (decision) => {
+        await api('PATCH', path, { decision });
+        await reload();
+    });
+
+    return (
+        <div className="grid gap-2">
+            <FormError submission={submission} />
+            <div className="flex gap-2">
+                <Button size="sm" busy={submission.busy} onClick={() => submission.submit('validated')}>{__('Validate the scenario')}</Button>
+                <Button size="sm" variant="outline" disabled={submission.busy} onClick={() => submission.submit('rejected')}>{__('Reject')}</Button>
+            </div>
+        </div>
+    );
+}
+
+/** A simple page until the conversation of lot 3 replaces it. */
+export function Training() {
+    const { role, workspace } = useSession();
+    const allowed = canSeeTeams(role);
+    const path = `/api/workspaces/${workspace.id}/training-requests`;
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), workspace.id);
+
+    useEffect(() => {
+        const timer = setInterval(() => allowed && reload(), REFRESH_MILLISECONDS);
+        return () => clearInterval(timer);
+    }, [allowed, reload]);
+
+    if (!allowed) {
+        return <><PageHeader title={__('Training requests')} /><Forbidden /></>;
+    }
+
+    const labels = statusLabels();
+
+    return (
+        <>
+            <PageHeader title={__('Training requests')} description={__('Ask for a tutorial, then validate the scenario before anything is recorded.')} />
+            <NewRequest path={path} reload={reload} />
+            {loading && !data && <Loading />}
+            {error && <LoadError error={error} retry={reload} />}
+            {data && data.data.length === 0 && (
+                <EmptyState icon={FileVideo} title={__('No request yet')}>
+                    {__('Your requests and their scenarios will appear here.')}
+                </EmptyState>
+            )}
+            {data && data.data.length > 0 && (
+                <ul className="grid gap-3" data-testid="training-requests">
+                    {data.data.map((item) => (
+                        <li key={item.id}>
+                            <Card className="grid gap-3 p-4">
+                                <div className="flex items-start justify-between gap-3">
+                                    <p className="min-w-0 text-sm whitespace-pre-wrap">{item.prompt}</p>
+                                    <Badge variant={item.status === 'proposed' ? 'warning' : 'default'}>{labels[item.status]}</Badge>
+                                </div>
+                                <p className="text-xs text-muted-foreground">{dateOf(item.created_at)}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    {softwareOptions().find((option) => option.value === item.software)?.label}
+                                    {item.url && <> · {item.url}</>}
+                                </p>
+                                {item.failure_reason && <Alert variant="destructive">{item.failure_reason}</Alert>}
+                                {item.scenario && <Scenario scenario={item.scenario} />}
+                                {item.status === 'proposed' && <Decision path={`${path}/${item.id}`} reload={reload} />}
+                            </Card>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </>
+    );
+}
