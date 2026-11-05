@@ -311,6 +311,10 @@ fn creer(o: &Options) -> Result<bool, String> {
         Err(Echec::Banc(e) | Echec::Relance(e)) => return Err(e),
     };
     afficher(&rapport, dossier)?;
+    if !rapport.etapes_ajoutees.is_empty() {
+        let n: Vec<String> = rapport.etapes_ajoutees.iter().map(|i| i.to_string()).collect();
+        println!("À confirmer par l'expert : étape(s) {} ajoutée(s) par l'agent, absente(s) de la démonstration.", n.join(", "));
+    }
     if !rapport.exploitable() {
         if !montre {
             println!("Pas de guide utilisable. Mode de secours : agent-formation montrer {}", dossier.display());

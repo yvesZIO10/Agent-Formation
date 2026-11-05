@@ -76,6 +76,8 @@ Chaque avant et chaque attendu sera jugé sur une seule capture par un modèle p
 
 Le parcours peut venir d'un expert et non d'un agent : ses actions sont alors notées « geste », avec au plus la position d'un clic, et ce qu'il a tapé n'est pas enregistré. Déduis l'action et le texte de ce qui change à l'écran. Un geste qui porte la position d'un clic reste un clic (left_click, double_click ou triple_click) sur l'élément situé à cette position, même si un raccourci clavier ferait la même chose : le guide montre ce que l'expert a fait. Seul ce qui n'a laissé aucun clic devient une touche ou une saisie.
 
+ajoutee : vrai pour une étape qu'aucune étape brute ne montre à l'écran, ajoutée parce que la consigne l'exige, comme un enregistrement que l'expert n'a pas fait ; source est alors l'étape brute après laquelle elle vient. Elle sera signalée à l'expert pour confirmation. Toutes les autres étapes sont à faux.
+
 facultative : vrai pour une étape qui répond à une fenêtre imprévue pouvant ne pas revenir (mise à jour, publicité, astuce). Elle n'est jouée que si son « avant » est vrai à l'écran, sinon elle est sautée. Le « attendu » de l'étape précédente doit rester vrai que cette fenêtre soit là ou non. Toutes les autres étapes sont à faux.
 
 controle : les vérifications du fichier produit, à faire hors de l'écran une fois le logiciel fermé. Liste vide si la tâche ne produit aucun fichier. Chaque règle a pour genre :
@@ -98,11 +100,11 @@ fn schema_scenario() -> Value {
     json!({"type": "object", "additionalProperties": false, "required": ["etapes", "controle"], "properties": {
         "etapes": {"type": "array", "items": {
             "type": "object", "additionalProperties": false,
-            "required": ["action", "source", "cible", "valeur", "avant", "attendu", "facultative"],
+            "required": ["action", "source", "cible", "valeur", "avant", "attendu", "facultative", "ajoutee"],
             "properties": {
                 "action": {"type": "string", "enum": ["left_click", "double_click", "triple_click", "right_click", "type", "key"]},
                 "source": {"type": "integer"}, "cible": texte, "valeur": texte, "avant": texte, "attendu": texte,
-                "facultative": oui_non,
+                "facultative": oui_non, "ajoutee": oui_non,
             },
         }},
         "controle": {"type": "array", "items": {
@@ -599,7 +601,7 @@ pub mod tests {
         let recue = recues.lock().unwrap()[0].clone();
         let c: Value = serde_json::from_str(recue.split_once("\r\n\r\n").unwrap().1).unwrap();
         let requis = &c["output_config"]["format"]["schema"]["properties"]["etapes"]["items"]["required"];
-        assert!(requis.as_array().unwrap().contains(&json!("facultative")));
+        assert!(["facultative", "ajoutee"].iter().all(|c| requis.as_array().unwrap().contains(&json!(c))));
         assert_eq!(c["messages"][0]["content"].as_array().unwrap().len(), 4, "le départ, puis texte et image par étape");
     }
 

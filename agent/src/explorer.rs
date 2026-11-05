@@ -37,6 +37,8 @@ pub struct Rapport {
     pub controle_fichier: Option<bool>,
     /// Les critères que le juge du rejeu refuse encore sur les captures du parcours, après une réécriture.
     pub criteres_refuses: Vec<String>,
+    /// Les numéros des étapes qu'aucun écran du parcours ne montre, ajoutées par l'agent : l'expert doit les confirmer.
+    pub etapes_ajoutees: Vec<usize>,
     pub usage: Usage,
     pub usage_juge: Usage,
     pub cout_usd: f64,
@@ -305,6 +307,7 @@ fn structurer(d: &Demande, document: Option<&Path>, brutes: &[Value], r: &mut Ra
         r.criteres_refuses = juger(d, &depart, &ecrans, &scenario, &lu.etapes, &mut r.usage_juge)?;
     }
     r.etapes = lu.etapes.len();
+    r.etapes_ajoutees = (1..=lu.etapes.len()).filter(|&i| scenario["etapes"][i - 1]["ajoutee"] == true).collect();
     r.guide = Some(chemin);
     // Sur le parcours lui-même : une règle fausse ou un résultat faux se voient ici, avant toute répétition.
     if let (Some(document), false) = (document, lu.controle.is_empty()) {
@@ -587,14 +590,20 @@ mod tests {
         // L'expert clique « J'ai terminé » au huitième tour, le logiciel encore ouvert.
         (poste.tours_ouverte, poste.termine_a) = (1000, Some(992));
         poste.clic = Some((7, 8));
-        let (base, recues) = faux_serveur(vec![scenario(), reponse_vue(bonne()), reponse_vue(bonne())]);
+        // L'expert n'a pas enregistré : l'agent ajoute Ctrl+S et le dit.
+        let guide = json!({"controle": [], "etapes": [
+            {"action": "left_click", "source": 1, "cible": "c", "valeur": "", "avant": "a", "attendu": "b", "facultative": false, "ajoutee": false},
+            {"action": "key", "source": 2, "cible": "", "valeur": "ctrl+s", "avant": "b", "attendu": "b", "facultative": false, "ajoutee": true}]});
+        let compile = reponse(json!([{"type": "text", "text": guide.to_string()}]), "end_turn");
+        let (base, recues) = faux_serveur(vec![compile, reponse_vue(bonne()), reponse_vue(bonne()), reponse_vue(bonne())]);
         let (claude, tache) = (client(&base), tache());
         let d =
             Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "Montre", logiciel: "Word", dossier: &dossier };
         let r = montrer(&mut poste, &d).unwrap();
         assert!(poste.evs.is_empty() && poste.trace.is_empty(), "l'agent ne touche à rien");
         assert_eq!((poste.consigne.as_deref(), poste.fermetures), (Some("Montre"), 1));
-        assert_eq!((r.statut.as_str(), r.etapes_brutes), ("MONTRÉ", 2));
+        assert_eq!((r.statut.as_str(), r.etapes_brutes, r.etapes_ajoutees.as_slice()), ("MONTRÉ", 2, &[2][..]));
+        assert!(fs::read_to_string(dossier.join("guide.json")).unwrap().contains("\"ajoutee\": true"), "gardé pour la relecture");
         assert!(r.exploitable() && !lire_guide(&dossier.join("guide.json")).unwrap().rejouable);
         let recue = recues.lock().unwrap()[0].clone();
         assert!(recue.contains("Étape brute 1 : geste"));
