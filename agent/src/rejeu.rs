@@ -360,7 +360,11 @@ fn tourner(
                 false => banc(e),
             })?;
             *regard += debut_regard.elapsed().as_secs_f64();
-            let decision = format!("regard : conforme {}, prêt {}", vue.conforme, vue.pret);
+            let decision = format!(
+                "regard : {}, {}",
+                if vue.conforme { "résultat vu" } else { "résultat pas vu" },
+                if vue.pret { "suite prête" } else { "suite pas prête" }
+            );
             let duree_ms = debut_regard.elapsed().as_millis();
             let ecran = Some(png.as_slice());
             journal::noter(Evenement {
