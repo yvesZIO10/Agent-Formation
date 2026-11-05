@@ -151,6 +151,31 @@ pub struct Logiciel {
     pub processus: Option<String>,
 }
 
+/// Un lien `agent-formation://action?cle=valeur` ouvert depuis une page. Il peut venir de n'importe quel site : il ne
+/// fait que proposer, la personne confirme toujours.
+pub fn lire_lien(lien: &str) -> Result<(String, std::collections::HashMap<String, String>), String> {
+    let reste = lien.strip_prefix("agent-formation://").ok_or("lien inconnu")?;
+    let (action, requete) = reste.split_once('?').unwrap_or((reste, ""));
+    let parametres =
+        requete.split('&').filter_map(|p| p.split_once('=')).map(|(cle, valeur)| (cle.to_string(), decoder(valeur))).collect();
+    Ok((action.trim_matches('/').to_string(), parametres))
+}
+
+/// Le décodage `%XX` et `+` d'une adresse, sans dépendance.
+fn decoder(texte: &str) -> String {
+    let b = texte.as_bytes();
+    let (mut octets, mut i) = (Vec::new(), 0);
+    while i < b.len() {
+        let hex = (b[i] == b'%').then(|| texte.get(i + 1..i + 3)).flatten().and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (hex, b[i]) {
+            (Some(o), _) => (octets.push(o), i += 3),
+            (None, b'+') => (octets.push(b' '), i += 1),
+            (None, o) => (octets.push(o), i += 1),
+        };
+    }
+    String::from_utf8_lossy(&octets).into_owned()
+}
+
 /// Le coffre d'un site : un par hôte, comme le navigateur garde ses mots de passe.
 pub fn cible_site(site: &str) -> String {
     format!("Agent-Formation/site/{}", site.to_lowercase())
@@ -270,6 +295,18 @@ mod tests {
         let web = logiciel(&json!({"software": "web", "url": "https://erp.test/factures"}), installe).unwrap();
         assert_eq!(web.ouvrir, [r"C:\Prog\msedge.exe", "--new-window", "https://erp.test/factures"], "Edge sans Chrome");
         assert!(web.extension.is_none());
+    }
+
+    #[test]
+    fn lien_de_la_page_lu_et_decode() {
+        let (action, p) = lire_lien("agent-formation://appairer/?adresse=http%3A%2F%2F127.0.0.1%3A8000&code=ABCD-EFGH").unwrap();
+        assert_eq!(
+            (action.as_str(), p["adresse"].as_str(), p["code"].as_str()),
+            ("appairer", "http://127.0.0.1:8000", "ABCD-EFGH")
+        );
+        assert_eq!(lire_lien("agent-formation://identifiant?site=erp.test%3A8080").unwrap().1["site"], "erp.test:8080");
+        assert_eq!(decoder("a+b%20c%zz%E2%82%AC%"), "a b c%zz€%", "un % mal formé reste tel quel");
+        assert!(lire_lien("https://pirate.test/?code=x").is_err());
     }
 
     #[test]

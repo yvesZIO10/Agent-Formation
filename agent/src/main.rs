@@ -24,6 +24,9 @@ use plateforme::Liaison;
 use poste::{Reel, Surveillance};
 use rejeu::{Bilan, Essai, Etape, Guide, Tache, lire_guide, marquer_rejouable, prendre};
 
+/// L'application de capture, nommée par l'installateur du fork d'OpenScreen (`productName`).
+const CAPTURE: &str = "Agent-Formation Capture.exe";
+
 const USAGE: &str = "agent-formation explorer <dossier> --consigne <texte> [--logiciel <nom>] [--proposer] <logiciel à ouvrir>
     Sonnet exécute la consigne et écrit <dossier>/guide.json, puis le guide est répété, puis filmé avec --openscreen.
     --proposer s'arrête au guide, pour qu'une personne le valide.
@@ -33,6 +36,10 @@ agent-formation connecter <nom> <logiciel à ouvrir>
     Ouvre le navigateur de l'agent pour que vous vous connectiez au site, une fois. Fermez la fenêtre quand c'est fait.
 agent-formation rejouer <guide.json> <logiciel à ouvrir>
     Sans --openscreen, c'est une répétition : réussie, elle rend le guide rejouable. Avec, c'est l'enregistrement.
+agent-formation servir
+    L'agent installé, lancé à l'ouverture de session : il trouve seul son dossier et l'application de capture.
+agent-formation lien <agent-formation://…>
+    Les liens de la plateforme : appairer ce poste, ranger l'identifiant d'un site. Chacun demande votre accord.
 agent-formation identifiant <site>
     Ouvre la fenêtre de Windows où vous tapez l'identifiant de l'agent pour ce site. Il reste dans le coffre de Windows.
 agent-formation appairer <adresse de la plateforme> <code>
@@ -384,10 +391,89 @@ fn identifiant(site: &str) -> Result<bool, String> {
 }
 
 fn appairer(adresse: &str, code: &str) -> Result<bool, String> {
+    let nom = relier(adresse, code)?;
+    println!("Poste « {nom} » appairé. Le jeton est rangé dans le coffre de Windows.");
+    Ok(true)
+}
+
+/// Échange le code contre le jeton du poste, rangé dans le coffre. Rend le nom du poste.
+fn relier(adresse: &str, code: &str) -> Result<String, String> {
     let (jeton, poste) = Liaison::appairer(adresse, code)?;
     poste::coffre_ecrire(plateforme::COFFRE, adresse.trim_end_matches('/'), &jeton)?;
-    println!("Poste « {} » appairé. Le jeton est rangé dans le coffre de Windows.", poste["name"].as_str().unwrap_or_default());
-    Ok(true)
+    Ok(poste["name"].as_str().unwrap_or_default().to_string())
+}
+
+/// Un lien `agent-formation://` ouvert depuis la plateforme. Rien ne se fait sans l'accord de la personne, qui voit
+/// l'adresse : un autre site pourrait ouvrir le même lien pour relier ce poste chez lui.
+fn lien(url: &str) -> Result<bool, String> {
+    let (action, p) = plateforme::lire_lien(url)?;
+    let valeur = |cle: &str| p.get(cle).map(String::as_str).unwrap_or_default();
+    match action.as_str() {
+        "appairer" => {
+            let adresse = valeur("adresse").trim_end_matches('/');
+            if plateforme::site(adresse).is_none() || adresse.contains(['?', '#', '@']) || valeur("code").is_empty() {
+                poste::informer("Ce lien d'appairage est invalide.", true);
+                return Ok(false);
+            }
+            let question = format!(
+                "Relier ce poste à la plateforme {adresse} ?\n\nN'acceptez que si vous venez de cliquer « Appairer ce poste » \
+                 sur cette plateforme. L'agent y prendra ensuite les demandes de tuto de votre entreprise."
+            );
+            if !poste::demander(&question) {
+                return Ok(false);
+            }
+            match relier(adresse, valeur("code")) {
+                Ok(nom) => poste::informer(&format!("Poste « {nom} » relié à {adresse}. L'agent attend vos demandes."), false),
+                Err(e) => poste::informer(&format!("L'appairage a échoué : {e}"), true),
+            }
+            Ok(true)
+        }
+        "identifiant" => {
+            let Some(hote) = plateforme::site(&format!("https://{}", valeur("site"))) else {
+                poste::informer("Ce lien d'identifiant est invalide.", true);
+                return Ok(false);
+            };
+            let range = poste::coffre_demander(&plateforme::cible_site(&hote), &hote)?;
+            if range {
+                poste::informer(&format!("Identifiant de {hote} rangé dans le coffre de Windows de ce poste."), false);
+            }
+            Ok(range)
+        }
+        autre => Err(format!("lien inconnu : {autre}")),
+    }
+}
+
+/// L'agent installé, lancé à l'ouverture de session. Il trouve seul son dossier et l'application de capture, attend
+/// d'être appairé, et reprend après une erreur. Seul Ctrl+Alt+Q l'arrête, jusqu'à la prochaine session.
+fn servir_installe() -> Result<bool, String> {
+    if !poste::seule_instance("Local\\Agent-Formation-servir") {
+        return Ok(true);
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    // L'installateur range l'agent dans <installation>\resources\agent\ : la capture est à la racine.
+    let capture = exe.ancestors().nth(3).ok_or("dossier d'installation introuvable")?.join(CAPTURE);
+    // ponytail: Documents sous le profil. Un dossier Documents déplacé (OneDrive) demanderait SHGetKnownFolderPath.
+    let dossier =
+        PathBuf::from(std::env::var_os("USERPROFILE").ok_or("USERPROFILE absent")?).join("Documents").join("Agent-Formation");
+    let args = ["servir".into(), dossier.display().to_string(), "--openscreen".into(), capture.display().to_string()];
+    let o = lire_options(&args)?;
+    loop {
+        if poste::coffre_lire(plateforme::COFFRE).is_none() {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            continue;
+        }
+        match servir(&o) {
+            Ok(false) => {
+                poste::informer("L'agent est arrêté (Ctrl+Alt+Q). Il reprendra à la prochaine ouverture de session.", false);
+                return Ok(false);
+            }
+            Ok(true) => return Ok(true),
+            Err(e) => {
+                eprintln!("{e}");
+                std::thread::sleep(std::time::Duration::from_secs(60));
+            }
+        }
+    }
 }
 
 /// Prend les demandes de l'entreprise l'une après l'autre, jusqu'à Ctrl+Alt+Q.
@@ -553,6 +639,8 @@ fn main() -> ExitCode {
     let resultat = match args.as_slice() {
         [commande, adresse, code] if commande == "appairer" => appairer(adresse, code),
         [commande, site] if commande == "identifiant" => identifiant(site),
+        [commande, url] if commande == "lien" => lien(url),
+        [commande] if commande == "servir" => servir_installe(),
         _ => lire_options(&args).map_err(|e| format!("{e}\n\n{USAGE}")).and_then(lancer),
     };
     match resultat {
