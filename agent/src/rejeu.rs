@@ -13,6 +13,7 @@ use crate::claude::{Claude, INJOIGNABLE, MODELE, Usage, Vue};
 use crate::controle::{Regle, controler};
 use crate::ecran::ecran_stable;
 use crate::gestes::{Arret, Echec, Fenetre, Poste, R, banc, executer, horloge, ramener};
+use crate::journal::{self, Evenement};
 use crate::mcp::{Mcp, Prise};
 
 const PAUSE_LECTURE: f64 = 0.5; // le spectateur doit voir chaque action
@@ -331,6 +332,8 @@ fn tourner(
     let mut regards = 0;
     let Mesures { usage, regard, secondes, plages, premier_clic, vols } = mesures;
     let vus = Cell::new(0);
+    let phase = if e.openscreen.is_some() { "recording" } else { "repetition" };
+    let numero = Cell::new(0);
 
     let voir = |fait: Option<&Etape>, suivante: Option<&Etape>| -> R<Vue> {
         let delai = if fait.is_none() { DELAI_DEPART } else { ATTENTE_EFFET };
@@ -357,6 +360,18 @@ fn tourner(
                 false => banc(e),
             })?;
             *regard += debut_regard.elapsed().as_secs_f64();
+            let decision = format!("regard : conforme {}, prêt {}", vue.conforme, vue.pret);
+            let duree_ms = debut_regard.elapsed().as_millis();
+            let ecran = Some(png.as_slice());
+            journal::noter(Evenement {
+                phase,
+                etape: numero.get(),
+                action: "regard",
+                decision: &decision,
+                raison: &vue.raison,
+                duree_ms,
+                ecran,
+            });
             let mut ligne = json!({"fait": fait.map(|e| &e.attendu), "suivante": suivante.map(|e| &e.cible)});
             ligne.as_object_mut().unwrap().extend(json!(vue).as_object().unwrap().clone());
             writeln!(journal, "{ligne}").map_err(banc)?;
@@ -371,7 +386,17 @@ fn tourner(
     let agir = |etape: &Etape, vue: &Vue| -> R<()> {
         vus.set(vus.get() + ramener(*poste.borrow_mut(), arret, fenetre)? as usize);
         let debut_geste = horloge();
-        executer(*poste.borrow_mut(), arret, etape, (vue.x, vue.y), premier_clic)?;
+        let fait = executer(*poste.borrow_mut(), arret, etape, (vue.x, vue.y), premier_clic);
+        let duree_ms = ((horloge() - debut_geste) * 1000.0) as u128;
+        numero.set(numero.get() + 1);
+        let (decision, raison) = match &fait {
+            Err(Echec::Banc(e) | Echec::Relance(e)) => ("erreur", e.as_str()),
+            Err(Echec::Arret) => ("arrêt", "Ctrl+Alt+Q"),
+            Ok(()) => ("fait", ""),
+        };
+        let action = etape.action.nom();
+        journal::noter(Evenement { phase, etape: numero.get(), action, decision, raison, duree_ms, ecran: None });
+        fait?;
         plages.push((debut_geste, horloge()));
         arret.pause(PAUSE_LECTURE)
     };

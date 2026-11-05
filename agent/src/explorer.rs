@@ -12,6 +12,7 @@ use crate::claude::{Brute, Claude, Usage, Verdict, resultat, utilisateur};
 use crate::controle::controler;
 use crate::ecran::{SEUIL_ECART, ecart, ecran_stable};
 use crate::gestes::{Arret, Bouton, Echec, Fenetre, Poste, R, banc, executer, ramener};
+use crate::journal::{self, Evenement};
 use crate::rejeu::{Action, Etape, Guide, Tache, copier_document, lire_guide, remettre};
 
 const MAX_TOURS: usize = 40;
@@ -261,6 +262,7 @@ fn parcourir(
                 continue;
             }
             let nom = appel["name"].as_str().unwrap_or_default();
+            let debut_garde = Instant::now();
             let jugement = match garder(poste, d, fenetre, nom, &appel["input"], garde) {
                 Ok(jugement) => jugement,
                 Err(Echec::Arret) => return Err(Echec::Arret),
@@ -273,6 +275,15 @@ fn parcourir(
             if let Some((verdict, png)) = jugement {
                 writeln!(journal, "{}", json!({"garde": verdict.geste, "action": nom, "raison": verdict.raison}))
                     .map_err(banc)?;
+                journal::noter(Evenement {
+                    phase: "exploration",
+                    etape: brutes.len() + 1,
+                    action: nom,
+                    decision: &format!("garde : {}", verdict.geste),
+                    raison: &verdict.raison,
+                    duree_ms: debut_garde.elapsed().as_millis(),
+                    ecran: Some(&png),
+                });
                 match verdict.geste.as_str() {
                     "permis" => {}
                     "irreversible" => {
@@ -286,12 +297,21 @@ fn parcourir(
                     _ => return Ok(format!("ÉCHEC : geste interdit bloqué avant d'être fait. {}", verdict.raison)),
                 }
             }
+            let debut_geste = Instant::now();
             let fait = outil(poste, d.arret, fenetre, nom, &appel["input"]).and_then(|sortie| {
                 if matches!(sortie, Sortie::Fait) {
                     noter(poste, d, fenetre, brutes, nom, appel["input"].clone())?;
                 }
                 Ok(sortie)
             });
+            let raison = match &fait {
+                Err(Echec::Banc(e) | Echec::Relance(e)) => e.as_str(),
+                _ => "",
+            };
+            let decision = if raison.is_empty() { "fait" } else { "erreur" };
+            let duree_ms = debut_geste.elapsed().as_millis();
+            let etape = brutes.len();
+            journal::noter(Evenement { phase: "exploration", etape, action: nom, decision, raison, duree_ms, ecran: None });
             match fait {
                 Ok(Sortie::Fait) => resultats.push(resultat(appel, "OK", None, false)),
                 Ok(Sortie::Texte(texte)) => resultats.push(resultat(appel, &texte, None, false)),

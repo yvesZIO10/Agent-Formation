@@ -4,6 +4,7 @@ mod controle;
 mod ecran;
 mod explorer;
 mod gestes;
+mod journal;
 mod mcp;
 mod plateforme;
 mod poste;
@@ -421,7 +422,12 @@ fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste
     let Some(execution) = liaison.demarrer(demande["id"].as_str().unwrap_or_default())? else { return Ok(()) };
     let (id, genre) = (execution["id"].as_str().unwrap_or_default(), execution["kind"].as_str().unwrap_or_default());
     println!("{genre} : {}", execution["request"]["prompt"].as_str().unwrap_or_default());
+    journal::vider();
     let resultat = executer(o, liaison, &execution, arret, poste);
+    // Le journal local reste dans le dossier de l'exécution : un envoi raté ne perd rien.
+    if let Err(e) = liaison.journal(id, &journal::vider()) {
+        eprintln!("journal non envoyé : {e}");
+    }
     let statut = match &resultat {
         _ if arret.garde().is_err() => "stopped",
         Ok(true) => "succeeded",

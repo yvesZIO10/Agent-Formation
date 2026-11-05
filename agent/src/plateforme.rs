@@ -10,6 +10,8 @@ use ureq::Agent;
 use crate::claude::{self, Claude};
 
 pub const COFFRE: &str = "Agent-Formation/poste";
+/// Le plus grand paquet que la plateforme accepte.
+const PAQUET_JOURNAL: usize = 100;
 /// Le nom du fichier que la vidéo montre dans la barre de titre du logiciel.
 pub const NOM_DOCUMENT: &str = "Document";
 const DELAI: Duration = Duration::from_secs(30);
@@ -87,6 +89,17 @@ impl Liaison {
             (200, _) => Ok(()),
             (statut, corps) => Err(erreur(statut, &corps)),
         }
+    }
+
+    /// Le journal de l'exécution, par paquets : chaque événement devient une ligne du journal signé.
+    pub fn journal(&self, execution: &str, evenements: &[Value]) -> Result<(), String> {
+        for paquet in evenements.chunks(PAQUET_JOURNAL) {
+            match self.appel("POST", &format!("/runs/{execution}/events"), Some(json!({"events": paquet})))? {
+                (200, _) => {}
+                (statut, corps) => return Err(erreur(statut, &corps)),
+            }
+        }
+        Ok(())
     }
 
     /// Les appels à Claude de cette exécution, par la plateforme.
@@ -245,6 +258,22 @@ mod tests {
         let web = logiciel(&json!({"software": "web", "url": "https://erp.test/factures"}), installe).unwrap();
         assert_eq!(web.ouvrir, [r"C:\Prog\msedge.exe", "--new-window", "https://erp.test/factures"], "Edge sans Chrome");
         assert!(web.extension.is_none());
+    }
+
+    #[test]
+    fn journal_par_paquets_de_cent() {
+        let (base, recues) = faux_serveur(vec![(200, "{}".into()), (200, "{}".into())]);
+        let evenements: Vec<Value> = (0..150).map(|i| json!({"step": i})).collect();
+        Liaison::nouvelle(&base, "jeton".into()).journal("e1", &evenements).unwrap();
+        let recues = recues.lock().unwrap();
+        let tailles: Vec<usize> = recues
+            .iter()
+            .map(|r| {
+                serde_json::from_str::<Value>(r.split_once("\r\n\r\n").unwrap().1).unwrap()["events"].as_array().unwrap().len()
+            })
+            .collect();
+        assert_eq!(tailles, [100, 50]);
+        assert!(recues[0].starts_with("POST /api/agent/runs/e1/events HTTP/1.1"));
     }
 
     #[test]
