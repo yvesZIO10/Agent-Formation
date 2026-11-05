@@ -48460,3 +48460,27 @@ msgstr "Journal de l'agent"
 
 msgid "The agent has done nothing yet."
 msgstr "L'agent n'a encore rien fait."
+
+msgid "The agent opens on this computer and asks you to confirm. Answer Yes."
+msgstr "L'agent s'ouvre sur cet ordinateur et vous demande de confirmer. Répondez Oui."
+
+msgid "Open the agent again"
+msgstr "Rouvrir l'agent"
+
+msgid "Backup code, for the command line of the agent:"
+msgstr "Code de secours, pour la ligne de commande de l'agent :"
+
+msgid "Enter the address of the site."
+msgstr "Saisissez l'adresse du site."
+
+msgid "Sign-in to your sites"
+msgstr "Connexion à vos sites"
+
+msgid "When a site asks the agent to sign in, it uses the sign-in stored on the workstation. You type it in a Windows window on this computer: the platform never sees it."
+msgstr "Quand un site demande à l'agent de se connecter, il utilise l'identifiant rangé sur le poste. Vous le tapez dans une fenêtre de Windows sur cet ordinateur : la plateforme ne le voit jamais."
+
+msgid "Address of the site"
+msgstr "Adresse du site"
+
+msgid "Store the sign-in on this computer"
+msgstr "Ranger l'identifiant sur cet ordinateur"
