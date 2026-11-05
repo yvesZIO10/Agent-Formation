@@ -48439,3 +48439,24 @@ msgstr "L'agent ne les fait jamais : chaque geste est vérifié avant de partir.
 
 msgid "Default list"
 msgstr "Liste par défaut"
+
+msgid "Exploration"
+msgstr "Exploration"
+
+msgid "Rehearsal"
+msgstr "Répétition"
+
+msgid "Recording"
+msgstr "Enregistrement"
+
+msgid "Look at the screen"
+msgstr "Regarder l'écran"
+
+msgid "Sign in to the site"
+msgstr "Se connecter au site"
+
+msgid "Journal of the agent"
+msgstr "Journal de l'agent"
+
+msgid "The agent has done nothing yet."
+msgstr "L'agent n'a encore rien fait."

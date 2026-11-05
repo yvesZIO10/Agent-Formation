@@ -113,6 +113,47 @@ function Scenario({ scenario }) {
     );
 }
 
+const phaseLabels = () => ({ exploration: __('Exploration'), repetition: __('Rehearsal'), recording: __('Recording') });
+const kindLabels = () => ({ exploration: __('Exploration'), recording: __('Recording') });
+
+/** What the agent did, gesture by gesture, read back from the signed ledger. Loaded when opened. */
+function Journal({ path }) {
+    const [data, setData] = useState(null);
+    const [error, setError] = useState(null);
+    const open = (event) => {
+        if (event.currentTarget.open && !data) {
+            api('GET', `${path}/journal`).then(setData, setError);
+        }
+    };
+    const action = (name) => ({ ...actionLabels(), regard: __('Look at the screen'), se_connecter: __('Sign in to the site') })[name] ?? name;
+
+    return (
+        <details className="text-sm" onToggle={open}>
+            <summary className="cursor-pointer text-muted-foreground">{__('Journal of the agent')}</summary>
+            {error && <LoadError error={error} />}
+            {data && data.data.length === 0 && <p className="mt-2 text-muted-foreground">{__('The agent has done nothing yet.')}</p>}
+            {data && data.data.map((run) => (
+                <div key={run.id} className="mt-3 grid gap-1">
+                    <p className="font-medium">
+                        {kindLabels()[run.kind] ?? run.kind}
+                        {run.duration_seconds !== null && <span className="text-muted-foreground"> · {run.duration_seconds} s</span>}
+                    </p>
+                    <ol className="grid gap-1 border-l border-border pl-3" data-testid="journal">
+                        {run.events.map((event, index) => (
+                            <li key={index} className="text-xs">
+                                <span className="text-muted-foreground">{event.at.slice(11, 19)} · {phaseLabels()[event.phase] ?? event.phase} · </span>
+                                <span className="font-medium">{action(event.action)}</span>
+                                {' '}— {event.decision} <span className="text-muted-foreground">({event.duration_ms} ms)</span>
+                                {event.reason && <span className="block text-muted-foreground">{event.reason}</span>}
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+            ))}
+        </details>
+    );
+}
+
 function Decision({ path, reload }) {
     const submission = useSubmit(async (decision) => {
         await api('PATCH', path, { decision });
@@ -176,6 +217,7 @@ export function Training() {
                                 {item.failure_reason && <Alert variant="destructive">{item.failure_reason}</Alert>}
                                 {item.scenario && <Scenario scenario={item.scenario} />}
                                 {item.status === 'proposed' && <Decision path={`${path}/${item.id}`} reload={reload} />}
+                                {item.status !== 'submitted' && <Journal path={`${path}/${item.id}`} />}
                             </Card>
                         </li>
                     ))}

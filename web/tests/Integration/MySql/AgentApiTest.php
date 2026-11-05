@@ -335,4 +335,23 @@ final class AgentApiTest extends AgentTestCase
         $this->agent('PATCH', "/api/agent/runs/$run", $token, ['status' => 'failed']);
         self::assertSame(409, $this->agent('POST', $path, $token, ['events' => [$event()]])->getStatusCode(), 'nothing is added once it is over');
     }
+
+    public function testTheJournalOfARequestReadsBackItsOwnRunsOnly(): void
+    {
+        $token = $this->paired()['token'];
+        $id = $this->trainingRequest();
+        $run = $this->json($this->agent('POST', '/api/agent/runs', $token, ['request_id' => $id]))['id'];
+        $step = ['phase' => 'exploration', 'step' => 1, 'action' => 'key', 'decision' => 'fait', 'duration_ms' => 5];
+        $this->agent('POST', "/api/agent/runs/$run/events", $token, ['events' => [$step, ['step' => 2] + $step]]);
+        $other = $this->startRun($token);
+        $this->agent('POST', "/api/agent/runs/$other/events", $token, ['events' => [['action' => 'regard'] + $step]]);
+
+        $requests = "/api/workspaces/{$this->c->id()}/training-requests";
+        $journal = $this->request('GET', "$requests/$id/journal", $this->c->creator);
+        self::assertSame(200, $journal->getStatusCode(), (string) $journal->getBody());
+        $runs = $this->json($journal)['data'];
+        self::assertSame([$run], array_column($runs, 'id'));
+        self::assertSame([1, 2], array_column($runs[0]['events'], 'step'), 'in order, and not the events of the other request');
+        self::assertSame(403, $this->request('GET', "$requests/$id/journal", $this->c->learner)->getStatusCode());
+    }
 }
