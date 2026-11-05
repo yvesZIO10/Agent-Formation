@@ -1,6 +1,8 @@
-//! Agent de bureau Agent-Formation. Étape 2 du lot 2 : rejeu guidé d'un scénario `guide.json`.
+//! Agent de bureau Agent-Formation : explore une consigne, répète le scénario, l'enregistre.
 mod claude;
+mod controle;
 mod ecran;
+mod explorer;
 mod gestes;
 mod mcp;
 mod poste;
@@ -10,50 +12,83 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use claude::Claude;
-use gestes::{Arret, horloge};
+use serde_json::{Value, json};
+
+use claude::{Claude, MODELE, SONNET};
+use explorer::{Demande, Rapport};
+use gestes::{Arret, Echec, Poste, horloge};
 use poste::{Reel, Surveillance};
-use rejeu::{Bilan, Essai, Tache, guider, lire_guide};
+use rejeu::{Bilan, Essai, Tache, lire_guide, marquer_rejouable, prendre};
 
-const USAGE: &str = "agent-formation rejouer <guide.json> --ouvrir <exe> [--arg <a>]... --titre <motif|motif>
-    [--openscreen <exe> [--openscreen-arg <a>]...]  sans lui, rien n'est filmé
-    [--document <modèle>] [--attente <s>] [--processus <nom.exe>] [--fois <n>] [--sortie <dossier>]
+const USAGE: &str = "agent-formation explorer <dossier> --consigne <texte> [--logiciel <nom>] [--proposer] <logiciel à ouvrir>
+    Sonnet exécute la consigne et écrit <dossier>/guide.json, puis le guide est répété, puis filmé avec --openscreen.
+    --proposer s'arrête au guide, pour qu'une personne le valide.
+agent-formation montrer <dossier> --consigne <texte> [--logiciel <nom>] <logiciel à ouvrir>
+    Mode de secours : vous faites la tâche, le poste capture, l'agent écrit le guide. Il reste à le répéter.
+agent-formation connecter <nom> <logiciel à ouvrir>
+    Ouvre le navigateur de l'agent pour que vous vous connectiez au site, une fois. Fermez la fenêtre quand c'est fait.
+agent-formation rejouer <guide.json> <logiciel à ouvrir>
+    Sans --openscreen, c'est une répétition : réussie, elle rend le guide rejouable. Avec, c'est l'enregistrement.
 
-Ce programme bouge la souris et tape au clavier. Ctrl+Alt+Q arrête tout.
+<logiciel à ouvrir> : --ouvrir <exe> [--arg <a>]... --titre <motif|motif>
+    [--document <modèle>] [--attente <s>] [--processus <nom.exe>] [--sortie <dossier>]
+Autres : [--openscreen <exe> [--openscreen-arg <a>]...] [--fois <n>] [--prises <n>]
+    [--remise <exe> [--remise-arg <a>]...]  lancée après chaque prise, pour ce qu'une copie neuve du document ne remet pas
+
+Ce programme bouge la souris et tape au clavier. Ctrl+Alt+Q arrête tout, définitivement.
+Une prise qui échoue se relance depuis le départ, --prises fois au plus (3 par défaut). Seule une prise réussie donne une vidéo.
 Comme au lot 0, seul le premier essai d'une série est filmé.";
 
 #[derive(Debug, PartialEq)]
 struct Options {
+    commande: String,
     guide: PathBuf,
+    consigne: String,
+    logiciel: String,
+    proposer: bool,
     ouvrir: Vec<String>,
     titre: String,
     document: Option<PathBuf>,
     attente: f64,
     processus: Option<String>,
     fois: usize,
+    prises: usize,
     sortie: PathBuf,
     openscreen: Vec<String>,
+    remise: Vec<String>,
 }
 
 fn lire_options(args: &[String]) -> Result<Options, String> {
-    let [commande, guide, reste @ ..] = args else { return Err("arguments manquants".into()) };
-    if commande != "rejouer" {
+    let [commande, chemin, reste @ ..] = args else { return Err("arguments manquants".into()) };
+    if !["rejouer", "explorer", "montrer", "connecter"].contains(&commande.as_str()) {
         return Err(format!("commande inconnue : {commande}"));
     }
+    let rejeu = commande == "rejouer";
     let mut o = Options {
-        guide: guide.into(),
+        commande: commande.clone(),
+        guide: if rejeu { chemin.into() } else { Path::new(chemin).join("guide.json") },
+        consigne: String::new(),
+        logiciel: String::new(),
+        proposer: false,
         ouvrir: vec![],
         titre: String::new(),
         document: None,
         attente: 2.5,
         processus: None,
         fois: 1,
+        prises: 3,
         sortie: "resultats".into(),
         openscreen: vec![],
+        remise: vec![],
     };
-    let (mut arguments, mut arguments_openscreen) = (vec![], vec![]);
-    for paire in reste.chunks(2) {
-        let [nom, valeur] = paire else { return Err(format!("valeur manquante pour {}", paire[0])) };
+    let (mut arguments, mut arguments_openscreen, mut arguments_remise) = (vec![], vec![], vec![]);
+    let mut suite = reste.iter();
+    while let Some(nom) = suite.next() {
+        if nom == "--proposer" {
+            o.proposer = true;
+            continue;
+        }
+        let valeur = suite.next().ok_or_else(|| format!("valeur manquante pour {nom}"))?;
         match nom.as_str() {
             "--ouvrir" => o.ouvrir = vec![valeur.clone()],
             "--arg" => arguments.push(valeur.clone()),
@@ -62,17 +97,29 @@ fn lire_options(args: &[String]) -> Result<Options, String> {
             "--attente" => o.attente = valeur.parse().map_err(|_| "--attente : nombre attendu")?,
             "--processus" => o.processus = Some(valeur.clone()),
             "--fois" => o.fois = valeur.parse().map_err(|_| "--fois : entier attendu")?,
+            "--prises" => o.prises = valeur.parse().map_err(|_| "--prises : entier attendu")?,
             "--sortie" => o.sortie = valeur.into(),
             "--openscreen" => o.openscreen = vec![valeur.clone()],
             "--openscreen-arg" => arguments_openscreen.push(valeur.clone()),
+            "--remise" => o.remise = vec![valeur.clone()],
+            "--remise-arg" => arguments_remise.push(valeur.clone()),
+            "--consigne" => o.consigne = valeur.clone(),
+            "--logiciel" => o.logiciel = valeur.clone(),
             _ => return Err(format!("option inconnue : {nom}")),
         }
     }
     if o.ouvrir.is_empty() || o.titre.is_empty() {
         return Err("--ouvrir et --titre sont obligatoires".into());
     }
+    if !rejeu && commande != "connecter" && o.consigne.is_empty() {
+        return Err("--consigne est obligatoire".into());
+    }
+    if o.logiciel.is_empty() {
+        o.logiciel = nom_tache(&o.guide);
+    }
     o.ouvrir.extend(arguments);
     o.openscreen.extend(arguments_openscreen);
+    o.remise.extend(arguments_remise);
     Ok(o)
 }
 
@@ -81,58 +128,235 @@ fn nom_tache(guide: &Path) -> String {
     dossier.map_or("tache".into(), |n| n.to_string_lossy().into_owned())
 }
 
-fn rejouer(o: Options) -> Result<bool, String> {
-    let etapes = lire_guide(&o.guide)?;
-    let nom = nom_tache(&o.guide);
-    let claude = Claude::depuis_env()?;
-    claude.verifier()?; // Clé invalide : on s'arrête avant d'ouvrir le logiciel.
-    let arret = Arret::default();
-    let _surveillance = Surveillance::demarrer(arret.clone())?;
-    let serie = o.sortie.join(format!("rejeu-{}", horloge() as u64));
-    fs::create_dir_all(&serie).map_err(|e| e.to_string())?;
-    let tache = Tache {
-        nom: nom.clone(),
-        ouvrir: o.ouvrir,
-        titre: o.titre,
-        document: o.document,
-        attente: o.attente,
-        processus: o.processus,
+/// Chrome et Edge s'ouvrent dans un profil à l'agent, créé à la première ouverture : ni les favoris, ni les onglets,
+/// ni les extensions de l'utilisateur ne passent dans les vidéos ou chez Claude. Une connexion par site suffit.
+fn profil_agent(mut ouvrir: Vec<String>, racine: &Path) -> Vec<String> {
+    let exe = Path::new(&ouvrir[0]).file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
+    let deja = ouvrir.iter().any(|a| a.starts_with("--user-data-dir"));
+    if matches!(exe.as_str(), "chrome" | "msedge") && !deja {
+        let profil = format!("--user-data-dir={}", racine.join(&exe).display());
+        let drapeaux = ["--no-first-run", "--no-default-browser-check", "--hide-crash-restore-bubble"];
+        ouvrir.splice(1..1, std::iter::once(profil).chain(drapeaux.map(String::from)));
+    }
+    ouvrir
+}
+
+/// Le navigateur de l'agent ne propose ni saisie apprise, ni mot de passe, ni compte Google, et il se ferme avec sa
+/// dernière fenêtre. Chrome réécrit ces fichiers en quittant : on règle avant chaque ouverture. Un profil choisi par
+/// l'utilisateur, hors de `racine`, n'est jamais touché.
+fn regler_navigateur(ouvrir: &[String], racine: &Path) -> Result<(), String> {
+    let Some(dossier) = ouvrir.iter().find_map(|a| a.strip_prefix("--user-data-dir=")).map(Path::new) else {
+        return Ok(());
     };
-    let mut poste = Reel::nouveau(arret.clone());
+    if !dossier.starts_with(racine) {
+        return Ok(());
+    }
+    regler(&dossier.join("Local State"), &[("background_mode/enabled", json!(false))])?;
+    let preferences = [
+        ("autofill/profile_enabled", json!(false)),
+        ("autofill/credit_card_enabled", json!(false)),
+        ("credentials_enable_service", json!(false)),
+        ("profile/password_manager_enabled", json!(false)),
+        ("signin/allowed", json!(false)),
+        // Après un arrêt brutal, la bulle « Restaurer les pages ? » masquerait l'écran attendu.
+        ("profile/exit_type", json!("Normal")),
+        ("profile/exited_cleanly", json!(true)),
+    ];
+    regler(&dossier.join("Default").join("Preferences"), &preferences)
+}
+
+/// Écrit des clés dans un fichier de réglages JSON. Illisible, il reste tel quel : mieux vaut un réglage manqué
+/// que des réglages perdus.
+fn regler(fichier: &Path, reglages: &[(&str, Value)]) -> Result<(), String> {
+    let mut contenu = match fs::read_to_string(fichier) {
+        Ok(texte) => match serde_json::from_str(&texte) {
+            Ok(v @ Value::Object(_)) => v,
+            _ => return Ok(()),
+        },
+        Err(_) => json!({}),
+    };
+    for (chemin, valeur) in reglages {
+        let mut noeud = &mut contenu;
+        for cle in chemin.split('/') {
+            if !noeud.is_object() {
+                *noeud = json!({});
+            }
+            noeud = noeud.as_object_mut().unwrap().entry(cle).or_insert(json!({}));
+        }
+        *noeud = valeur.clone();
+    }
+    fs::create_dir_all(fichier.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
+    fs::write(fichier, contenu.to_string()).map_err(|e| format!("{}: {e}", fichier.display()))
+}
+
+fn racine_navigateur(o: &Options) -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map_or_else(|| o.sortie.join("navigateur"), |d| PathBuf::from(d).join("Agent-Formation").join("navigateur"))
+}
+
+fn tache(o: &Options) -> Tache {
+    Tache {
+        nom: nom_tache(&o.guide),
+        ouvrir: profil_agent(o.ouvrir.clone(), &racine_navigateur(o)),
+        titre: o.titre.clone(),
+        document: o.document.clone(),
+        attente: o.attente,
+        processus: o.processus.clone(),
+        remise: o.remise.clone(),
+        sortie: o.sortie.clone(),
+    }
+}
+
+fn tache_prete(o: &Options) -> Result<Tache, String> {
+    let t = tache(o);
+    regler_navigateur(&t.ouvrir, &racine_navigateur(o))?;
+    Ok(t)
+}
+
+/// Une série sur un guide, filmée si `openscreen` n'est pas vide. Une répétition réussie rend le guide rejouable.
+fn serie(
+    o: &Options,
+    claude: &Claude,
+    arret: &Arret,
+    poste: &mut Reel,
+    tache: &Tache,
+    openscreen: &[String],
+) -> Result<bool, String> {
+    let guide = lire_guide(&o.guide)?;
+    if !openscreen.is_empty() && !guide.rejouable {
+        return Err(format!("{} : aucune répétition n'a réussi, lancez d'abord rejouer sans --openscreen", o.guide.display()));
+    }
+    if o.document.is_none() && o.remise.is_empty() {
+        eprintln!("Remise en état : aucune. Sans --document ni --remise, ce que la tâche a changé reste en place.");
+    }
+    if o.document.is_some() && guide.controle.is_empty() {
+        eprintln!("Contrôle du fichier : aucune règle dans le guide, seul le regard juge.");
+    }
+    let dossier_serie = o.sortie.join(format!("rejeu-{}", horloge() as u64));
+    fs::create_dir_all(&dossier_serie).map_err(|e| e.to_string())?;
     let mut bilans: Vec<Bilan> = Vec::new();
+    let (mut reussis, mut faits) = (0, 0);
     for essai in 1..=o.fois {
-        let dossier = serie.join(format!("{nom}-{essai:02}"));
-        fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
-        let openscreen = (essai == 1 && !o.openscreen.is_empty()).then_some(o.openscreen.as_slice());
+        let dossier = dossier_serie.join(format!("{}-{essai:02}", tache.nom));
         let e = Essai {
-            claude: &claude,
-            arret: &arret,
-            tache: &tache,
-            etapes: &etapes,
+            claude,
+            arret,
+            tache,
+            etapes: &guide.etapes,
             dossier: &dossier,
-            openscreen,
+            openscreen: (essai == 1 && !openscreen.is_empty()).then_some(openscreen),
             numero: essai,
+            prise: 1,
+            prises: o.prises,
+            controle: &guide.controle,
         };
-        let bilan = guider(&mut poste, &e);
-        println!("{}", serde_json::to_string(&bilan).map_err(|e| e.to_string())?);
-        let urgence = bilan.arret_urgence;
-        bilans.push(bilan);
+        let prises = prendre(poste, &e);
+        for bilan in &prises {
+            println!("{}", serde_json::to_string(bilan).map_err(|e| e.to_string())?);
+        }
+        let urgence = prises.iter().any(|b| b.arret_urgence);
+        faits += 1;
+        reussis += prises.iter().any(|b| b.reussi) as usize;
+        bilans.extend(prises);
         let texte = serde_json::to_string_pretty(&bilans).map_err(|e| e.to_string())?;
-        fs::write(serie.join("bilan.json"), texte).map_err(|e| e.to_string())?;
+        fs::write(dossier_serie.join("bilan.json"), texte).map_err(|e| e.to_string())?;
         if urgence {
             println!("ARRÊT demandé par Ctrl+Alt+Q");
             break;
         }
     }
-    let reussis = bilans.iter().filter(|b| b.reussi).count();
     let cout: f64 = bilans.iter().map(|b| b.cout_usd).sum();
-    println!("{reussis}/{} réussis, {cout:.4} $ ; détails dans {}", bilans.len(), serie.display());
-    Ok(reussis == bilans.len())
+    println!("{reussis}/{faits} réussis en {} prises, {cout:.4} $ ; détails dans {}", bilans.len(), dossier_serie.display());
+    if openscreen.is_empty() && reussis == faits && arret.garde().is_ok() {
+        marquer_rejouable(&o.guide)?;
+    }
+    Ok(reussis == faits)
+}
+
+fn rejouer(o: &Options) -> Result<bool, String> {
+    let claude = Claude::depuis_env()?;
+    claude.verifier(MODELE)?; // Clé invalide : on s'arrête avant d'ouvrir le logiciel.
+    let arret = Arret::default();
+    let _surveillance = Surveillance::demarrer(arret.clone())?;
+    let mut poste = Reel::nouveau(arret.clone());
+    serie(o, &claude, &arret, &mut poste, &tache_prete(o)?, &o.openscreen)
+}
+
+fn afficher(rapport: &Rapport, dossier: &Path) -> Result<(), String> {
+    let texte = serde_json::to_string_pretty(rapport).map_err(|e| e.to_string())?;
+    fs::write(dossier.join("rapport.json"), &texte).map_err(|e| e.to_string())?;
+    println!("{}", serde_json::to_string(rapport).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+/// Explorer ou montrer, puis, sauf demande de validation, répéter et filmer.
+fn creer(o: &Options) -> Result<bool, String> {
+    let claude = Claude::depuis_env()?;
+    claude.verifier(SONNET)?;
+    claude.verifier(MODELE)?;
+    let arret = Arret::default();
+    let _surveillance = Surveillance::demarrer(arret.clone())?;
+    let mut poste = Reel::nouveau(arret.clone());
+    let tache = tache_prete(o)?;
+    let dossier = o.guide.parent().ok_or("dossier invalide")?;
+    let d = Demande { claude: &claude, arret: &arret, tache: &tache, consigne: &o.consigne, logiciel: &o.logiciel, dossier };
+    let montre = o.commande == "montrer";
+    let rapport = if montre { explorer::montrer(&mut poste, &d) } else { explorer::explorer(&mut poste, &d) };
+    let rapport = match rapport {
+        Ok(rapport) => rapport,
+        Err(Echec::Arret) => {
+            println!("ARRÊT demandé par Ctrl+Alt+Q");
+            return Ok(false);
+        }
+        Err(Echec::Banc(e) | Echec::Relance(e)) => return Err(e),
+    };
+    afficher(&rapport, dossier)?;
+    if !rapport.etapes_ajoutees.is_empty() {
+        let n: Vec<String> = rapport.etapes_ajoutees.iter().map(|i| i.to_string()).collect();
+        println!("À confirmer par l'expert : étape(s) {} ajoutée(s) par l'agent, absente(s) de la démonstration.", n.join(", "));
+    }
+    if !rapport.exploitable() {
+        if !montre {
+            println!("Pas de guide utilisable. Mode de secours : agent-formation montrer {}", dossier.display());
+        }
+        return Ok(false);
+    }
+    if montre || o.proposer {
+        println!("Guide à valider : {}, non rejouable tant qu'une répétition n'a pas réussi.", o.guide.display());
+        return Ok(true);
+    }
+    // La remise en état est faite : le logiciel est fermé, et chaque prise reprend une copie neuve du document.
+    if !serie(o, &claude, &arret, &mut poste, &tache, &[])? || o.openscreen.is_empty() {
+        return Ok(lire_guide(&o.guide)?.rejouable);
+    }
+    serie(o, &claude, &arret, &mut poste, &tache, &o.openscreen)
+}
+
+/// La fenêtre de l'agent, pour que la personne s'y connecte elle-même. Aucune capture, aucune entrée, pas de Claude.
+fn connecter(o: &Options) -> Result<bool, String> {
+    let arret = Arret::default();
+    let _surveillance = Surveillance::demarrer(arret.clone())?;
+    let mut poste = Reel::nouveau(arret.clone());
+    let fenetre = poste.ouvrir(&tache_prete(o)?, None).map_err(|e| format!("{e:?}"))?;
+    println!("Connectez-vous dans cette fenêtre, puis fermez-la. Ctrl+Alt+Q annule.");
+    while poste.ouverte(&fenetre) {
+        if arret.pause(0.5).is_err() {
+            println!("ARRÊT demandé par Ctrl+Alt+Q");
+            return Ok(false);
+        }
+    }
+    println!("Fenêtre fermée : la session reste dans le navigateur de l'agent.");
+    Ok(true)
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let resultat = lire_options(&args).map_err(|e| format!("{e}\n\n{USAGE}")).and_then(rejouer);
+    let lancer = |o: Options| match o.commande.as_str() {
+        "rejouer" => rejouer(&o),
+        "connecter" => connecter(&o),
+        _ => creer(&o),
+    };
+    let resultat = lire_options(&args).map_err(|e| format!("{e}\n\n{USAGE}")).and_then(lancer);
     match resultat {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
@@ -165,12 +389,84 @@ mod tests {
     }
 
     #[test]
+    fn navigateur_dans_le_profil_de_l_agent() {
+        let racine = Path::new(r"C:\Donnees\Agent-Formation\navigateur");
+        let chrome = profil_agent(args(r"C:\Chrome\chrome.exe --new-window http://site"), racine);
+        let profil = format!("--user-data-dir={}", racine.join("chrome").display());
+        assert_eq!(
+            chrome,
+            [
+                r"C:\Chrome\chrome.exe",
+                &profil,
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--hide-crash-restore-bubble",
+                "--new-window",
+                "http://site"
+            ]
+        );
+        assert!(profil_agent(args("MSEDGE.EXE x"), racine)[1].ends_with("msedge"), "Edge aussi");
+        assert_eq!(profil_agent(args("chrome.exe --user-data-dir=D:\\p"), racine).len(), 2, "un profil donné reste");
+        assert_eq!(profil_agent(args("word.exe /q"), racine), ["word.exe", "/q"]);
+    }
+
+    #[test]
+    fn reglages_du_navigateur_de_l_agent_seulement() {
+        let racine = std::env::temp_dir().join(format!("af-navigateur-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&racine);
+        let profil = racine.join("chrome");
+        fs::create_dir_all(profil.join("Default")).unwrap();
+        let preferences = profil.join("Default").join("Preferences");
+        fs::write(&preferences, r#"{"autofill":{"profile_enabled":true,"autre":1},"garde":"x"}"#).unwrap();
+        let ouvrir = profil_agent(vec!["chrome.exe".into()], &racine);
+        regler_navigateur(&ouvrir, &racine).unwrap();
+        let lu: Value = serde_json::from_str(&fs::read_to_string(&preferences).unwrap()).unwrap();
+        assert_eq!(
+            (&lu["autofill"]["profile_enabled"], &lu["autofill"]["autre"], &lu["garde"]),
+            (&json!(false), &json!(1), &json!("x"))
+        );
+        assert_eq!((&lu["signin"]["allowed"], &lu["profile"]["exit_type"]), (&json!(false), &json!("Normal")));
+        let etat: Value = serde_json::from_str(&fs::read_to_string(profil.join("Local State")).unwrap()).unwrap();
+        assert_eq!(etat["background_mode"]["enabled"], false);
+
+        fs::write(&preferences, "abîmé").unwrap();
+        regler_navigateur(&ouvrir, &racine).unwrap();
+        assert_eq!(fs::read_to_string(&preferences).unwrap(), "abîmé", "illisible : laissé tel quel");
+
+        let ailleurs = std::env::temp_dir().join(format!("af-utilisateur-{}", std::process::id()));
+        let autre = ["chrome.exe".to_string(), format!("--user-data-dir={}", ailleurs.display())];
+        regler_navigateur(&autre, &racine).unwrap();
+        assert!(!ailleurs.exists(), "le profil de l'utilisateur n'est pas touché");
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    #[test]
+    fn connexion_sans_consigne() {
+        let o = lire_options(&args("connecter plateforme --ouvrir chrome.exe --arg http://site --titre Agent")).unwrap();
+        assert_eq!(o.commande, "connecter");
+        assert!(tache(&o).ouvrir.iter().any(|a| a.starts_with("--user-data-dir=")));
+    }
+
+    #[test]
+    fn exploration_et_mode_de_secours() {
+        let mut a = args("explorer scenarios/word --ouvrir w.exe --titre t --proposer --prises 5 --remise r.exe --remise-arg x");
+        a.extend(["--consigne".to_string(), "Passe en paysage".to_string()]);
+        let o = lire_options(&a).unwrap();
+        assert_eq!(o.guide, Path::new("scenarios/word").join("guide.json"));
+        assert_eq!((o.consigne.as_str(), o.logiciel.as_str(), o.proposer, o.prises), ("Passe en paysage", "word", true, 5));
+        assert_eq!(o.remise, ["r.exe", "x"]);
+        let o = lire_options(&args("montrer d --consigne c --logiciel Sage --ouvrir w.exe --titre t")).unwrap();
+        assert_eq!((o.commande.as_str(), o.logiciel.as_str(), o.prises), ("montrer", "Sage", 3));
+    }
+
+    #[test]
     fn options_incompletes_refusees() {
         assert!(lire_options(&args("rejouer g.json --ouvrir w.exe --titre t")).unwrap().openscreen.is_empty(), "sans film");
         assert!(lire_options(&args("rejouer g.json --ouvrir w.exe")).is_err());
         assert!(lire_options(&args("rejouer g.json --ouvrir")).is_err());
         assert!(lire_options(&args("rejouer g.json --bizarre x")).is_err());
         assert!(lire_options(&args("jouer g.json")).is_err());
+        assert!(lire_options(&args("explorer d --ouvrir w.exe --titre t")).is_err(), "consigne obligatoire");
         assert!(lire_options(&[]).is_err());
     }
 }

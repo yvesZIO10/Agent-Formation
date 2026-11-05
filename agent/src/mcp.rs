@@ -18,7 +18,11 @@ use tokio::time::timeout;
 use crate::poste::Groupe;
 
 const DELAI_DEMARRAGE: Duration = Duration::from_secs(45);
+// Compte aussi la veille du poste : un capot fermé pendant l'arrêt fait expirer ce délai, sans panne d'OpenScreen.
+#[cfg(not(test))]
 const DELAI_ARRET: Duration = Duration::from_secs(120);
+#[cfg(test)]
+const DELAI_ARRET: Duration = Duration::from_secs(1);
 const DELAI_MONTAGE: Duration = Duration::from_secs(30);
 const DELAI_EXPORT: Duration = Duration::from_secs(600);
 
@@ -126,6 +130,8 @@ impl Drop for Mcp {
         if let Some(service) = self.service.take() {
             let _ = self.moteur.block_on(async { timeout(Duration::from_secs(5), service.cancel()).await });
         }
+        // Le moteur attend la fin de ses lectures sur le processus : un OpenScreen muet le bloquerait sans fin.
+        self.groupe.tuer();
     }
 }
 
@@ -198,6 +204,18 @@ pub mod tests {
         mcp.groupe().tuer();
         assert!(mcp.arreter_prise().is_err(), "plus personne ne répond");
         assert!(debut.elapsed() < Duration::from_secs(2), "{:?}", debut.elapsed());
+    }
+
+    #[test]
+    fn openscreen_muet_ne_bloque_ni_l_arret_ni_la_fermeture() {
+        let dossier = dossier_temporaire("mcp-muet");
+        let commande = [faux_serveur(), dossier.join("journal").to_string_lossy().into_owned(), "muet".into()];
+        let mcp = Mcp::lancer(&commande).unwrap();
+        mcp.demarrer_prise("tache").unwrap();
+        assert!(mcp.arreter_prise().unwrap_err().contains("pas de réponse"));
+        let debut = Instant::now();
+        drop(mcp);
+        assert!(debut.elapsed() < Duration::from_secs(8), "{:?}", debut.elapsed());
     }
 
     #[test]

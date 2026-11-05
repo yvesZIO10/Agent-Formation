@@ -11,11 +11,20 @@ use crate::ecran::Image;
 use crate::rejeu::{Action, Etape, Tache};
 
 const PAS_SOURIS: f64 = 0.008;
+#[cfg(not(test))]
+const ATTENTE_FOCUS: f64 = 1.0; // une fenêtre passagère reste moins d'une à deux secondes
+#[cfg(test)]
+const ATTENTE_FOCUS: f64 = 0.0;
+const ESSAIS_FOCUS: usize = 4;
 
 #[derive(Debug, PartialEq)]
 pub enum Echec {
+    /// Ctrl+Alt+Q : immédiat et définitif.
     Arret,
+    /// Panne qui ne se règle pas toute seule : clé refusée, fichier absent.
     Banc(String),
+    /// Panne passagère : vol de focus, OpenScreen muet. La prise se relance depuis le départ.
+    Relance(String),
 }
 pub type R<T> = Result<T, Echec>;
 
@@ -95,11 +104,50 @@ pub trait Poste {
     fn bouton(&mut self, bouton: Bouton, bas: bool);
     fn touche(&mut self, vk: u16, bas: bool);
     fn unicode(&mut self, unite: u16, haut: bool);
+    fn molette(&mut self, crans: i32, horizontale: bool);
     fn vk_de(&self, car: char) -> u16;
+    /// Le logiciel piloté est-il toujours devant, et aucune entrée n'a-t-elle été retenue depuis le dernier appel ?
+    fn devant(&mut self) -> R<()>;
+    /// Remet le logiciel devant, sans aucune entrée.
+    fn activer(&mut self, fenetre: &Fenetre);
+    fn ouverte(&self, fenetre: &Fenetre) -> bool;
+    /// Le dernier clic de l'expert depuis l'appel précédent (C14). Lecture seule.
+    fn dernier_clic(&mut self) -> Option<(i32, i32)>;
+    /// C14 : la consigne et « J'ai terminé » restent sous les yeux de l'expert, hors des captures. `fermer` les retire.
+    fn consigne(&mut self, texte: &str) -> R<()>;
+    /// L'expert a cliqué « J'ai terminé ».
+    fn termine(&self) -> bool;
     fn capture(&mut self) -> R<Image>;
     fn ouvrir(&mut self, tache: &Tache, document: Option<&Path>) -> R<Fenetre>;
     fn titre(&self, fenetre: &Fenetre) -> String;
     fn fermer(&mut self, fenetre: &Fenetre, tache: &Tache) -> R<()>;
+}
+
+/// Une autre fenêtre est devant : aucune entrée ne part vers elle. On lui laisse le temps de partir,
+/// puis on remet le logiciel devant. Rend vrai s'il y a eu vol : l'écran a pu changer, le prochain regard le dira.
+pub fn ramener(poste: &mut impl Poste, arret: &Arret, fenetre: &Fenetre) -> R<bool> {
+    let mut vol = poste.devant();
+    if vol.is_ok() {
+        return Ok(false);
+    }
+    for _ in 0..ESSAIS_FOCUS {
+        arret.pause(ATTENTE_FOCUS)?;
+        if poste.devant().is_ok() {
+            return Ok(true);
+        }
+        poste.activer(fenetre);
+        arret.pause(0.3)?;
+        vol = poste.devant();
+        if vol.is_ok() {
+            return Ok(true);
+        }
+    }
+    vol.map(|_| true)
+}
+
+fn pret(poste: &mut impl Poste, arret: &Arret) -> R<()> {
+    arret.garde()?;
+    poste.devant()
 }
 
 pub fn horloge() -> f64 {
@@ -178,20 +226,20 @@ fn codes_touches(texte: &str, vk_de: impl Fn(char) -> u16) -> R<Vec<u16>> {
 }
 
 fn combo(poste: &mut impl Poste, arret: &Arret, texte: &str) -> R<()> {
-    arret.garde()?;
+    pret(poste, arret)?;
     let codes = codes_touches(texte, |car| poste.vk_de(car))?;
     for &code in &codes {
         poste.touche(code, true);
     }
     for &code in codes.iter().rev() {
-        poste.touche(code, false);
+        poste.touche(code, false); // Toujours, même si la fenêtre a changé : une touche ne reste jamais enfoncée.
     }
-    Ok(())
+    poste.devant()
 }
 
 fn taper(poste: &mut impl Poste, arret: &Arret, texte: &str) -> R<()> {
     for car in texte.chars() {
-        arret.garde()?;
+        pret(poste, arret)?;
         if car == '\n' {
             combo(poste, arret, "return")?;
             continue;
@@ -207,14 +255,14 @@ fn taper(poste: &mut impl Poste, arret: &Arret, texte: &str) -> R<()> {
 }
 
 fn cliquer(poste: &mut impl Poste, arret: &Arret, action: Action, cible: (i64, i64), premier_clic: &mut Option<f64>) -> R<()> {
-    arret.garde()?;
+    pret(poste, arret)?;
     let (w, h) = poste.taille();
     if !(0..w as i64).contains(&cible.0) || !(0..h as i64).contains(&cible.1) {
         return Err(Echec::Banc(format!("coordonnées hors de l'écran : {cible:?}")));
     }
     let cible = (cible.0 as i32, cible.1 as i32);
     for (x, y) in trajet(poste.position(), cible, uniforme(-0.12, 0.12)) {
-        arret.garde()?;
+        pret(poste, arret)?;
         poste.deplacer(x, y);
         arret.pause(PAS_SOURIS)?;
     }
@@ -229,14 +277,14 @@ fn cliquer(poste: &mut impl Poste, arret: &Arret, action: Action, cible: (i64, i
         _ => (Bouton::Gauche, 1),
     };
     for _ in 0..nombre {
-        arret.garde()?;
+        pret(poste, arret)?;
         poste.bouton(bouton, true);
         // Un doigt reste enfoncé un instant. Jamais interrompu : le bouton doit remonter.
         thread::sleep(Duration::from_secs_f64(uniforme(0.06, 0.1)));
         poste.bouton(bouton, false);
         thread::sleep(Duration::from_millis(30));
     }
-    Ok(())
+    poste.devant()
 }
 
 /// Exécute une étape du guide à la position lue par le regard.
@@ -265,6 +313,7 @@ pub mod faux {
         Haut(Bouton),
         Touche(u16, bool),
         Unicode(u16, bool),
+        Molette(i32),
     }
 
     /// Un poste en mémoire : il note les entrées et n'en injecte aucune.
@@ -276,12 +325,42 @@ pub mod faux {
         pub image: Image,
         pub fermetures: usize,
         pub arret_au_pas: Option<(usize, Arret)>,
+        /// Combien d'appels de `devant` trouvent une autre fenêtre, et l'activation la chasse-t-elle ?
+        pub vol: usize,
+        pub vol_tenace: bool,
+        /// Le vol ne commence qu'à la première lecture des clics, une fois le logiciel ouvert.
+        pub vol_au_clic: usize,
+        pub activations: usize,
+        /// Les écrans à venir, le dernier reste.
+        pub ecrans: Vec<Image>,
+        pub tours_ouverte: usize,
+        pub clic: Option<(i32, i32)>,
+        pub consigne: Option<String>,
+        /// L'expert clique « J'ai terminé » quand il reste ce nombre de tours.
+        pub termine_a: Option<usize>,
     }
 
     impl FauxPoste {
         pub fn nouveau() -> Self {
             let image = Image { w: 200, h: 200, rgb: vec![255; 120_000] };
-            Self { souris: (0, 0), trace: vec![], evs: vec![], arrivee: None, image, fermetures: 0, arret_au_pas: None }
+            Self {
+                souris: (0, 0),
+                trace: vec![],
+                evs: vec![],
+                arrivee: None,
+                image,
+                fermetures: 0,
+                arret_au_pas: None,
+                vol: 0,
+                vol_tenace: false,
+                vol_au_clic: 0,
+                activations: 0,
+                ecrans: vec![],
+                tours_ouverte: 0,
+                clic: None,
+                consigne: None,
+                termine_a: None,
+            }
         }
         pub fn evs(&self) -> Vec<Ev> {
             self.evs.iter().map(|e| e.1.clone()).collect()
@@ -314,10 +393,44 @@ pub mod faux {
         fn unicode(&mut self, unite: u16, haut: bool) {
             self.evs.push((Instant::now(), Ev::Unicode(unite, haut)));
         }
+        fn molette(&mut self, crans: i32, _: bool) {
+            self.evs.push((Instant::now(), Ev::Molette(crans)));
+        }
         fn vk_de(&self, car: char) -> u16 {
             car.to_ascii_uppercase() as u16
         }
+        fn devant(&mut self) -> R<()> {
+            if self.vol == 0 {
+                return Ok(());
+            }
+            self.vol -= 1;
+            Err(Echec::Relance("fenêtre devant : pid 9 « Terminal »".into()))
+        }
+        fn activer(&mut self, _: &Fenetre) {
+            self.activations += 1;
+            if !self.vol_tenace {
+                self.vol = 0;
+            }
+        }
+        fn ouverte(&self, _: &Fenetre) -> bool {
+            self.tours_ouverte > 0
+        }
+        fn dernier_clic(&mut self) -> Option<(i32, i32)> {
+            self.tours_ouverte = self.tours_ouverte.saturating_sub(1);
+            self.vol += std::mem::take(&mut self.vol_au_clic);
+            self.clic.take()
+        }
+        fn consigne(&mut self, texte: &str) -> R<()> {
+            self.consigne = Some(texte.into());
+            Ok(())
+        }
+        fn termine(&self) -> bool {
+            self.termine_a.is_some_and(|n| self.tours_ouverte <= n)
+        }
         fn capture(&mut self) -> R<Image> {
+            if !self.ecrans.is_empty() {
+                self.image = self.ecrans.remove(0);
+            }
             Ok(self.image.clone())
         }
         fn ouvrir(&mut self, _: &Tache, _: Option<&Path>) -> R<Fenetre> {
@@ -339,7 +452,14 @@ mod tests {
     use super::*;
 
     fn etape(action: Action, valeur: &str) -> Etape {
-        Etape { action, cible: String::new(), valeur: valeur.into(), avant: String::new(), attendu: String::new() }
+        Etape {
+            action,
+            cible: String::new(),
+            valeur: valeur.into(),
+            avant: String::new(),
+            attendu: String::new(),
+            facultative: false,
+        }
     }
 
     fn declencher_apres(arret: &Arret, ms: u64) {
@@ -475,6 +595,52 @@ mod tests {
         assert_eq!(executer(&mut p, &arret, &etape(Action::Type, &texte), (0, 0), &mut premier), Err(Echec::Arret));
         assert!(p.evs.len() < 20);
         assert_eq!(p.evs.len() % 2, 0, "chaque touche descendue remonte");
+    }
+
+    #[test]
+    fn vol_de_focus_pas_d_entree_et_pas_d_arret_d_urgence() {
+        let (mut p, arret, mut premier) = (FauxPoste::nouveau(), Arret::default(), None);
+        p.vol = 1;
+        let r = executer(&mut p, &arret, &etape(Action::LeftClick, ""), (10, 10), &mut premier);
+        assert!(matches!(r, Err(Echec::Relance(_))), "{r:?}");
+        assert!(p.trace.is_empty() && p.evs.is_empty(), "aucune entrée");
+        assert_eq!(arret.garde(), Ok(()), "une fenêtre passagère n'est pas un Ctrl+Alt+Q");
+
+        p.vol = 1;
+        let r = executer(&mut p, &arret, &etape(Action::Key, "ctrl+s"), (0, 0), &mut premier);
+        assert!(matches!(r, Err(Echec::Relance(_))));
+        assert!(p.evs.is_empty());
+    }
+
+    #[test]
+    fn fenetre_passagere_reprise_sans_entree() {
+        let (mut p, arret) = (FauxPoste::nouveau(), Arret::default());
+        let fenetre = Fenetre { hwnd: 1, pid: 1 };
+        assert_eq!(ramener(&mut p, &arret, &fenetre), Ok(false), "rien à faire");
+        assert_eq!(p.activations, 0);
+
+        p.vol = 1;
+        assert_eq!(ramener(&mut p, &arret, &fenetre), Ok(true), "partie d'elle-même");
+        assert_eq!(p.activations, 0);
+
+        p.vol = 2;
+        assert_eq!(ramener(&mut p, &arret, &fenetre), Ok(true), "reprise du focus");
+        assert_eq!(p.activations, 1);
+        assert!(p.evs.is_empty() && p.trace.is_empty());
+
+        p.vol = 100;
+        p.vol_tenace = true;
+        assert!(matches!(ramener(&mut p, &arret, &fenetre), Err(Echec::Relance(_))), "elle reste : on abandonne sans agir");
+        assert!(p.evs.is_empty());
+    }
+
+    #[test]
+    fn ctrl_alt_q_prime_sur_le_vol() {
+        let (mut p, arret) = (FauxPoste::nouveau(), Arret::default());
+        p.vol = 100;
+        arret.declencher();
+        assert_eq!(ramener(&mut p, &arret, &Fenetre { hwnd: 1, pid: 1 }), Err(Echec::Arret));
+        assert_eq!(p.activations, 0);
     }
 
     #[test]

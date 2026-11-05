@@ -1,7 +1,10 @@
-//! Faux `openscreen mcp` pour les tests : `faux_mcp <journal> <ok|refus> mcp`.
+//! Faux `openscreen mcp` pour les tests : `faux_mcp <journal> <ok|refus|muet> mcp`.
+//! `muet` : le premier `stopRecording` du journal ne répond jamais, comme à l'étape 2.
 //! JSON-RPC ligne à ligne sur stdin et stdout, avec les réponses du vrai serveur (`electron/mcp/media-tools.ts`).
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, Write, stdin, stdout};
+use std::thread;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -48,7 +51,11 @@ fn main() {
                 let trace = json!({"pid": std::process::id(), "outil": nom, "args": arguments});
                 let mut journal = OpenOptions::new().create(true).append(true).open(chemin).unwrap();
                 writeln!(journal, "{trace}").unwrap();
-                outil(nom, arguments, mode)
+                let deja = fs::read_to_string(chemin).unwrap().matches("stopRecording").count();
+                if nom == "stopRecording" && mode == "muet" && deja == 1 {
+                    thread::sleep(Duration::from_secs(3600));
+                }
+                outil(nom, arguments, if mode == "muet" { "ok" } else { mode })
             }
             _ => continue,
         };

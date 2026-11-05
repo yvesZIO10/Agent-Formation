@@ -1,16 +1,18 @@
 //! Le rejeu guidé du lot 0 (`guider`, `deroule`, `coupes`, `regions`, `monter` de `spike/etape-0/lot0.py`).
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::claude::{Claude, MODELE, Usage, Vue};
+use crate::claude::{Claude, INJOIGNABLE, MODELE, Usage, Vue};
+use crate::controle::{Regle, controler};
 use crate::ecran::ecran_stable;
-use crate::gestes::{Arret, Echec, Fenetre, Poste, R, banc, executer, horloge};
+use crate::gestes::{Arret, Echec, Fenetre, Poste, R, banc, executer, horloge, ramener};
 use crate::mcp::{Mcp, Prise};
 
 const PAUSE_LECTURE: f64 = 0.5; // le spectateur doit voir chaque action
@@ -18,10 +20,14 @@ const PAUSE_LECTURE: f64 = 0.5; // le spectateur doit voir chaque action
 const DELAI_DEPART: f64 = 15.0;
 #[cfg(not(test))]
 const ATTENTE_EFFET: f64 = 10.0; // une page web peut charger plusieurs secondes après un clic
+#[cfg(not(test))]
+const PAUSE_PRISE: f64 = 2.0; // le temps que le logiciel finisse de se fermer
 #[cfg(test)]
 const DELAI_DEPART: f64 = 0.0;
 #[cfg(test)]
 const ATTENTE_EFFET: f64 = 0.0;
+#[cfg(test)]
+const PAUSE_PRISE: f64 = 0.0;
 const AVANT_GESTE: f64 = 0.3;
 const TEMPS_LECTURE: f64 = 0.9; // ce qu'il reste à l'écran après un geste, pour que le spectateur voie son effet
 const DUREE_ATTENTE: f64 = 0.4; // durée d'une attente une fois accélérée
@@ -58,20 +64,41 @@ pub struct Etape {
     pub valeur: String,
     pub avant: String,
     pub attendu: String,
+    /// Pour une fenêtre qui peut ne pas revenir : sautée si son `avant` n'est pas vrai.
+    #[serde(default)]
+    pub facultative: bool,
 }
 
 #[derive(Deserialize)]
-struct Guide {
-    etapes: Vec<Etape>,
+pub struct Guide {
+    pub etapes: Vec<Etape>,
+    /// Faux tant qu'une répétition n'a pas réussi (C14). Les guides du lot 0 n'ont pas ce champ : ils ont déjà tourné.
+    #[serde(default = "vrai")]
+    pub rejouable: bool,
+    #[serde(default)]
+    pub controle: Vec<Regle>,
 }
 
-pub fn lire_guide(chemin: &Path) -> Result<Vec<Etape>, String> {
+fn vrai() -> bool {
+    true
+}
+
+pub fn lire_guide(chemin: &Path) -> Result<Guide, String> {
     let texte = fs::read_to_string(chemin).map_err(|e| format!("{}: {e}", chemin.display()))?;
     let guide: Guide = serde_json::from_str(&texte).map_err(|e| format!("{}: {e}", chemin.display()))?;
     if guide.etapes.is_empty() {
         return Err(format!("{}: aucune étape", chemin.display()));
     }
-    Ok(guide.etapes)
+    Ok(guide)
+}
+
+/// Une répétition a réussi : le guide peut être filmé. Le reste du fichier ne bouge pas.
+pub fn marquer_rejouable(chemin: &Path) -> Result<(), String> {
+    let texte = fs::read_to_string(chemin).map_err(|e| format!("{}: {e}", chemin.display()))?;
+    let mut guide: Value = serde_json::from_str(&texte).map_err(|e| format!("{}: {e}", chemin.display()))?;
+    guide["rejouable"] = json!(true);
+    let texte = serde_json::to_string_pretty(&guide).map_err(|e| e.to_string())?;
+    fs::write(chemin, texte).map_err(|e| format!("{}: {e}", chemin.display()))
 }
 
 /// Ce qui, au lot 0, venait de la table `TACHES`.
@@ -82,6 +109,10 @@ pub struct Tache {
     pub document: Option<PathBuf>,
     pub attente: f64,
     pub processus: Option<String>,
+    /// Commande de remise en état, lancée après chaque prise, pour ce que fermer le document n'efface pas.
+    pub remise: Vec<String>,
+    /// Là où vont les prises. Office y oublie ce qu'il voudrait rouvrir.
+    pub sortie: PathBuf,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -99,6 +130,11 @@ pub fn deroule(
 ) -> R<Option<ArretEtape>> {
     let mut vue = voir(None, Some(&etapes[0]))?;
     for (i, etape) in etapes.iter().enumerate() {
+        // L'état attendu n'est pas là : la fenêtre imprévue n'a pas surgi, on passe à la suite.
+        if !vue.pret && etape.facultative {
+            vue = voir(None, etapes.get(i + 1))?;
+            continue;
+        }
         if !vue.pret {
             return Ok(Some(ArretEtape { etape: i + 1, avant: true, raison: vue.raison }));
         }
@@ -210,14 +246,17 @@ pub struct Bilan {
     pub etapes: usize,
     pub arret: Option<ArretEtape>,
     pub panne: Option<String>,
-    pub controle_fichier: Option<bool>, // reste nul : le contrôle hors du regard arrive à l'étape 4
+    pub controle_fichier: Option<bool>, // nul sans document ou sans règle
+    pub prise: usize,
+    pub relancable: bool,
+    pub vols_focus: usize,
     pub modele: &'static str,
     pub usage: Usage,
     pub cout_usd: f64,
     pub export: Option<Export>,
 }
 
-fn copier_document(tache: &Tache, dossier: &Path) -> R<Option<PathBuf>> {
+pub fn copier_document(tache: &Tache, dossier: &Path) -> R<Option<PathBuf>> {
     let Some(modele) = &tache.document else { return Ok(None) };
     // Un nom par essai : Office refuse deux fichiers de même nom et réutilise ses fichiers de récupération.
     let (souche, extension) = (modele.file_stem().unwrap_or_default(), modele.extension().unwrap_or_default());
@@ -227,7 +266,19 @@ fn copier_document(tache: &Tache, dossier: &Path) -> R<Option<PathBuf>> {
     Ok(Some(copie))
 }
 
+/// Lance la remise en état de la tâche. Une copie neuve du document couvre le reste.
+pub fn remettre(tache: &Tache) -> R<()> {
+    let Some((commande, arguments)) = tache.remise.split_first() else { return Ok(()) };
+    let fin = Command::new(commande).args(arguments).env_remove("ANTHROPIC_API_KEY").status();
+    match fin {
+        Ok(fin) if fin.success() => Ok(()),
+        Ok(fin) => Err(Echec::Banc(format!("remise en état : {fin}"))),
+        Err(e) => Err(Echec::Banc(format!("remise en état : {e}"))),
+    }
+}
+
 /// Un rejeu à faire. `openscreen` absent : pas de prise.
+#[derive(Clone, Copy)]
 pub struct Essai<'a> {
     pub claude: &'a Claude,
     pub arret: &'a Arret,
@@ -236,6 +287,9 @@ pub struct Essai<'a> {
     pub dossier: &'a Path,
     pub openscreen: Option<&'a [String]>,
     pub numero: usize,
+    pub prise: usize,
+    pub prises: usize,
+    pub controle: &'a [Regle],
 }
 
 #[derive(Default)]
@@ -245,6 +299,7 @@ struct Mesures {
     secondes: f64,
     plages: Vec<(f64, f64)>,
     premier_clic: Option<f64>,
+    vols: usize,
 }
 
 fn tourner(
@@ -260,35 +315,52 @@ fn tourner(
         let mut capture = || poste.borrow_mut().capture();
         ecran_stable(&mut capture, arret)?; // Le titre d'une page web change jusqu'à la fin du chargement.
         let titre: String = poste.borrow().titre(fenetre).chars().take(20).collect();
-        mcp.demarrer_prise(&titre).map_err(banc)?;
+        mcp.demarrer_prise(&titre).map_err(Echec::Relance)?;
     }
     let debut = Instant::now();
     let mut journal = File::create(e.dossier.join("journal.jsonl")).map_err(banc)?;
     let mut regards = 0;
-    let Mesures { usage, regard, secondes, plages, premier_clic } = mesures;
+    let Mesures { usage, regard, secondes, plages, premier_clic, vols } = mesures;
+    let vus = Cell::new(0);
 
     let voir = |fait: Option<&Etape>, suivante: Option<&Etape>| -> R<Vue> {
         let delai = if fait.is_none() { DELAI_DEPART } else { ATTENTE_EFFET };
         let fin = horloge() + delai;
         loop {
             // Le logiciel peut mettre du temps à réagir : on le laisse faire avant de conclure.
+            vus.set(vus.get() + ramener(*poste.borrow_mut(), arret, fenetre)? as usize);
             let mut capture = || poste.borrow_mut().capture();
-            let png = ecran_stable(&mut capture, arret)?.png()?;
+            let image = ecran_stable(&mut capture, arret)?;
+            // Rien ne part chez Anthropic si une fenêtre s'est glissée devant pendant la capture.
+            if let Err(vol) = poste.borrow_mut().devant() {
+                if horloge() > fin {
+                    return Err(vol);
+                }
+                continue;
+            }
+            let png = image.png()?;
             regards += 1;
             fs::write(e.dossier.join(format!("regard-{regards:03}.png")), &png).map_err(banc)?; // Reste sur le poste.
             let debut_regard = Instant::now();
-            let vue = claude.regarder(&png, fait, suivante, usage).map_err(banc)?;
+            // Une coupure réseau est passagère : la prise repart, comme pour un écran refusé.
+            let vue = claude.regarder(&png, fait, suivante, usage).map_err(|e| match e.starts_with(INJOIGNABLE) {
+                true => Echec::Relance(e),
+                false => banc(e),
+            })?;
             *regard += debut_regard.elapsed().as_secs_f64();
             let mut ligne = json!({"fait": fait.map(|e| &e.attendu), "suivante": suivante.map(|e| &e.cible)});
             ligne.as_object_mut().unwrap().extend(json!(vue).as_object().unwrap().clone());
             writeln!(journal, "{ligne}").map_err(banc)?;
-            if (vue.conforme && vue.pret) || horloge() > fin {
+            // Une étape facultative peut ne jamais être prête : on ne l'attend pas.
+            let pret = vue.pret || suivante.is_some_and(|s| s.facultative);
+            if (vue.conforme && pret) || horloge() > fin {
                 return Ok(vue);
             }
             arret.pause(1.0)?;
         }
     };
     let agir = |etape: &Etape, vue: &Vue| -> R<()> {
+        vus.set(vus.get() + ramener(*poste.borrow_mut(), arret, fenetre)? as usize);
         let debut_geste = horloge();
         executer(*poste.borrow_mut(), arret, etape, (vue.x, vue.y), premier_clic)?;
         plages.push((debut_geste, horloge()));
@@ -296,6 +368,7 @@ fn tourner(
     };
     let arret_etape = deroule(e.etapes, voir, agir);
     *secondes = debut.elapsed().as_secs_f64();
+    *vols = vus.get();
     let arret_etape = arret_etape?;
     let fin = poste.borrow_mut().capture()?.png()?;
     fs::write(e.dossier.join("fin.png"), fin).map_err(banc)?;
@@ -338,6 +411,9 @@ pub fn guider(poste: &mut impl Poste, e: &Essai) -> Bilan {
         usage: Usage::default(),
         cout_usd: 0.0,
         export: None,
+        prise: e.prise,
+        relancable: false,
+        vols_focus: 0,
     };
     let fin = essayer(poste, e, &mut mesures, &mut bilan);
     e.arret.retirer();
@@ -345,8 +421,17 @@ pub fn guider(poste: &mut impl Poste, e: &Essai) -> Bilan {
         Ok(()) => {}
         Err(Echec::Arret) => bilan.arret_urgence = true,
         Err(Echec::Banc(panne)) => bilan.panne = Some(panne),
+        Err(Echec::Relance(panne)) => {
+            bilan.panne = Some(panne);
+            bilan.relancable = true;
+        }
     }
-    bilan.reussi = !bilan.arret_urgence && bilan.panne.is_none() && bilan.arret.is_none();
+    // Le regard ne suffit pas : le fichier et la vidéo comptent aussi.
+    let video = bilan.export.as_ref().is_none_or(|x| x.reussi);
+    bilan.reussi =
+        !bilan.arret_urgence && bilan.panne.is_none() && bilan.arret.is_none() && bilan.controle_fichier != Some(false) && video;
+    bilan.relancable |= !bilan.reussi && !bilan.arret_urgence && bilan.panne.is_none();
+    bilan.vols_focus = mesures.vols;
     bilan.secondes = mesures.secondes;
     bilan.secondes_regard = mesures.regard;
     bilan.cout_usd = mesures.usage.cout_usd();
@@ -355,8 +440,9 @@ pub fn guider(poste: &mut impl Poste, e: &Essai) -> Bilan {
 }
 
 fn essayer(poste: &mut impl Poste, e: &Essai, mesures: &mut Mesures, bilan: &mut Bilan) -> R<()> {
+    fs::create_dir_all(e.dossier).map_err(banc)?;
     // OpenScreen d'abord : s'il ne démarre pas, rien n'a été ouvert ni touché.
-    let mcp = e.openscreen.map(Mcp::lancer).transpose().map_err(banc)?;
+    let mcp = e.openscreen.map(Mcp::lancer).transpose().map_err(Echec::Relance)?;
     if let Some(mcp) = &mcp {
         let groupe = mcp.groupe();
         e.arret.a_l_arret(Box::new(move || groupe.tuer()));
@@ -369,14 +455,38 @@ fn essayer(poste: &mut impl Poste, e: &Essai, mesures: &mut Mesures, bilan: &mut
     // Après une panne, la prise éventuelle se referme sans s'exporter.
     let prise = mcp.as_ref().map(Mcp::arreter_prise);
     poste.fermer(&fenetre, e.tache)?;
+    remettre(e.tache)?;
     bilan.arret = tour?;
-    let prise = prise.transpose().map_err(banc)?;
-    // Arrêt sur un écran non conforme : aucune vidéo.
-    if let (Some(mcp), Some(prise), None) = (&mcp, &prise, &bilan.arret) {
+    let prise = prise.transpose().map_err(Echec::Relance)?;
+    // Une fois le logiciel fermé : c'est le fichier enregistré qui compte, pas l'écran.
+    if let (Some(copie), None, false) = (&document, &bilan.arret, e.controle.is_empty()) {
+        let verdict = controler(copie, e.controle);
+        bilan.controle_fichier = Some(*verdict.as_ref().unwrap_or(&false));
+        verdict.map_err(Echec::Banc)?;
+    }
+    // Arrêt sur un écran non conforme ou fichier faux : aucune vidéo.
+    if let (Some(mcp), Some(prise), None, false) = (&mcp, &prise, &bilan.arret, bilan.controle_fichier == Some(false)) {
         let sortie = std::path::absolute(e.dossier.join(format!("{}.mp4", e.tache.nom))).map_err(banc)?;
         bilan.export = Some(exporter(mcp, prise, mesures, &sortie));
     }
     Ok(())
+}
+
+/// Relance depuis le départ, `e.prises` fois au plus, ce qui a échoué pour une raison passagère. Chaque prise part
+/// d'un logiciel fermé et d'une copie neuve du document. Seule une prise réussie donne une vidéo. Ctrl+Alt+Q arrête tout.
+pub fn prendre(poste: &mut impl Poste, e: &Essai) -> Vec<Bilan> {
+    let mut bilans = Vec::new();
+    for prise in 1..=e.prises.max(1) {
+        let suffixe = if prise == 1 { String::new() } else { format!("-p{prise}") };
+        let dossier = PathBuf::from(format!("{}{suffixe}", e.dossier.display()));
+        let bilan = guider(poste, &Essai { dossier: &dossier, prise, ..*e });
+        let suite = bilan.relancable;
+        bilans.push(bilan);
+        if !suite || e.arret.pause(PAUSE_PRISE).is_err() {
+            break;
+        }
+    }
+    bilans
 }
 
 #[cfg(test)]
@@ -408,7 +518,14 @@ mod tests {
     }
 
     fn etape(action: Action) -> Etape {
-        Etape { action, cible: "cible".into(), valeur: "v".into(), avant: "avant".into(), attendu: "attendu".into() }
+        Etape {
+            action,
+            cible: "cible".into(),
+            valeur: "v".into(),
+            avant: "avant".into(),
+            attendu: "attendu".into(),
+            facultative: false,
+        }
     }
 
     #[test]
@@ -509,11 +626,13 @@ mod tests {
     fn lit_les_six_guides_du_lot_0() {
         let racine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../spike/etape-0/scenarios");
         for nom in ["word", "excel", "access", "winscp", "chatgpt", "erpnext"] {
-            let etapes = lire_guide(&racine.join(nom).join("guide.json")).unwrap();
+            let guide = lire_guide(&racine.join(nom).join("guide.json")).unwrap();
+            assert!(guide.rejouable && guide.controle.is_empty(), "{nom} a déjà tourné");
+            let etapes = guide.etapes;
             assert!(etapes.len() >= 3, "{nom}");
             assert!(etapes.iter().all(|e| !e.attendu.is_empty()));
         }
-        let word = lire_guide(&racine.join("word/guide.json")).unwrap();
+        let word = lire_guide(&racine.join("word/guide.json")).unwrap().etapes;
         assert_eq!(word.len(), 6);
         assert_eq!((word[5].action, word[5].valeur.as_str()), (Action::Key, "ctrl+s"));
     }
@@ -543,6 +662,8 @@ mod tests {
             document: None,
             attente: 0.0,
             processus: None,
+            remise: vec![],
+            sortie: ".".into(),
         }
     }
 
@@ -564,6 +685,9 @@ mod tests {
             dossier: &dossier,
             openscreen: Some(&commande),
             numero: 1,
+            prise: 1,
+            prises: 1,
+            controle: &[],
         };
         let bilan = guider(poste, &e);
         let appels = fs::read_to_string(&journal).unwrap_or_default();
@@ -632,6 +756,9 @@ mod tests {
             dossier: &dossier,
             openscreen: Some(&commande),
             numero: 1,
+            prise: 1,
+            prises: 1,
+            controle: &[],
         };
         let bilan = guider(&mut poste, &e);
         assert!(!bilan.reussi && bilan.panne.unwrap().contains("401"));
@@ -654,6 +781,9 @@ mod tests {
             dossier: &dossier,
             openscreen: Some(&commande),
             numero: 1,
+            prise: 1,
+            prises: 1,
+            controle: &[],
         };
         let bilan = guider(&mut poste, &e);
         assert!(bilan.panne.unwrap().contains("No window"));
@@ -689,10 +819,254 @@ mod tests {
             dossier: &dossier,
             openscreen: None,
             numero: 2,
+            prise: 1,
+            prises: 1,
+            controle: &[],
         };
         let bilan = guider(&mut poste, &e);
         assert!(bilan.reussi && bilan.export.is_none());
         assert_eq!(bilan.essai, 2);
+    }
+
+    #[test]
+    fn etape_facultative_jouee_ou_sautee_selon_l_ecran() {
+        let (ok, absente) = (vue(true, true), vue(true, false));
+        let mut fenetre = etape(Action::LeftClick);
+        fenetre.facultative = true;
+        let suite = etape(Action::Key);
+
+        let (a, f) = essai_deroule(vec![absente.clone(), ok.clone(), ok.clone()], &[fenetre.clone(), suite.clone()]);
+        assert_eq!((a, f), (None, vec![Action::Key]), "fenêtre absente : l'étape est sautée");
+
+        let (a, f) = essai_deroule(vec![ok.clone(), ok.clone(), ok.clone()], &[fenetre.clone(), suite.clone()]);
+        assert_eq!((a, f), (None, vec![Action::LeftClick, Action::Key]), "fenêtre là : on la traite");
+
+        let (a, f) = essai_deroule(vec![ok.clone(), absente.clone(), ok.clone()], &[suite.clone(), fenetre.clone()]);
+        assert_eq!((a, f), (None, vec![Action::Key]), "sautée aussi à la fin");
+
+        let (a, _) = essai_deroule(vec![absente.clone(), absente], &[fenetre, suite]);
+        assert_eq!(a.unwrap().etape, 2, "une étape normale n'est jamais sautée");
+    }
+
+    fn prises(
+        mode: &str,
+        nom: &str,
+        vues: Vec<Value>,
+        poste: &mut FauxPoste,
+        arret: &Arret,
+    ) -> (Vec<Bilan>, PathBuf, Vec<Value>) {
+        let dossier = dossier_temporaire(nom);
+        let journal = dossier.join("mcp");
+        let commande = [faux_mcp(), journal.to_string_lossy().into_owned(), mode.into()];
+        let (base, _) = faux_serveur(vues.into_iter().map(reponse_vue).collect());
+        let (claude, tache, etapes) = (client(&base), tache(), scenario());
+        let essai = dossier.join("word-01");
+        let e = Essai {
+            claude: &claude,
+            arret,
+            tache: &tache,
+            etapes: &etapes,
+            dossier: &essai,
+            openscreen: Some(&commande),
+            numero: 1,
+            prise: 1,
+            prises: 3,
+            controle: &[],
+        };
+        let bilans = prendre(poste, &e);
+        let appels = fs::read_to_string(&journal).unwrap_or_default();
+        (bilans, dossier, appels.lines().map(|l| serde_json::from_str(l).unwrap()).collect())
+    }
+
+    #[test]
+    fn openscreen_muet_la_prise_se_relance_et_seule_la_bonne_donne_une_video() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        let vues = vec![BONNE(); 6];
+        let (bilans, dossier, appels) = prises("muet", "reprise-muet", vues, &mut poste, &arret);
+        assert_eq!(bilans.len(), 2);
+        assert!(!bilans[0].reussi && bilans[0].relancable && bilans[0].panne.as_ref().unwrap().contains("stopRecording"));
+        assert!(bilans[0].export.is_none() && !dossier.join("word-01/word.mp4").exists());
+        assert!(bilans[1].reussi && bilans[1].prise == 2);
+        assert!(dossier.join("word-01-p2/word.mp4").exists());
+        assert_eq!(poste.fermetures, 2, "chaque prise repart d'un logiciel fermé");
+        assert_eq!(noms(&appels).iter().filter(|n| **n == "startRecording").count(), 2);
+        assert_eq!(noms(&appels).iter().filter(|n| **n == "exportVideo").count(), 1);
+    }
+
+    #[test]
+    fn clic_sans_effet_relance_puis_abandon_au_bout_de_n_prises() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        let non = json!({"conforme": false, "pret": false, "x": 0, "y": 0, "raison": "menu fermé"});
+        let (bilans, dossier, _) = prises("ok", "reprise-abandon", vec![non; 3], &mut poste, &arret);
+        assert_eq!(bilans.len(), 3, "N prises au plus");
+        assert!(bilans.iter().all(|b| !b.reussi && b.relancable && b.export.is_none()));
+        assert!(!dossier.join("word-01/word.mp4").exists());
+    }
+
+    #[test]
+    fn fenetre_passagere_entre_deux_gestes_ne_coupe_pas_la_prise() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        poste.vol = 2;
+        let (bilans, _, appels) = prises("ok", "reprise-vol", vec![BONNE(); 3], &mut poste, &arret);
+        assert_eq!(bilans.len(), 1, "{:?}", bilans[0].panne);
+        assert!(bilans[0].reussi && bilans[0].vols_focus == 1);
+        assert_eq!(poste.activations, 1);
+        assert_eq!(*noms(&appels).last().unwrap(), "exportVideo");
+        assert_eq!(arret.garde(), Ok(()));
+    }
+
+    #[test]
+    fn fenetre_qui_reste_aucune_entree_aucune_capture_envoyee_et_relance() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        poste.vol = 1000;
+        poste.vol_tenace = true;
+        let (bilans, dossier, _) = prises("ok", "reprise-tenace", vec![], &mut poste, &arret);
+        assert_eq!(bilans.len(), 3);
+        assert!(bilans.iter().all(|b| b.relancable && !b.arret_urgence && b.usage.appels == 0));
+        assert!(poste.evs.is_empty() && poste.trace.is_empty(), "rien vers l'autre fenêtre");
+        assert!(!dossier.join("word-01/regard-001.png").exists());
+    }
+
+    #[test]
+    fn ctrl_alt_q_ne_relance_jamais() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        poste.arret_au_pas = Some((10, arret.clone()));
+        let (bilans, _, _) = prises("ok", "reprise-urgence", vec![BONNE(); 3], &mut poste, &arret);
+        assert_eq!(bilans.len(), 1);
+        assert!(bilans[0].arret_urgence && !bilans[0].relancable);
+    }
+
+    #[test]
+    fn panne_durable_ne_relance_pas() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        let dossier = dossier_temporaire("reprise-cle");
+        let (base, recues) = faux_serveur(vec![(401, "{}".into())]);
+        let (claude, tache, etapes) = (client(&base), tache(), scenario());
+        let e = Essai {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            etapes: &etapes,
+            dossier: &dossier,
+            openscreen: None,
+            numero: 1,
+            prise: 1,
+            prises: 3,
+            controle: &[],
+        };
+        assert_eq!(prendre(&mut poste, &e).len(), 1);
+        assert_eq!(recues.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn coupure_reseau_relance_la_prise() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        let dossier = dossier_temporaire("reprise-reseau");
+        let (claude, tache, etapes) = (client("http://127.0.0.1:1"), tache(), scenario());
+        let e = Essai {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            etapes: &etapes,
+            dossier: &dossier,
+            openscreen: None,
+            numero: 1,
+            prise: 1,
+            prises: 2,
+            controle: &[],
+        };
+        let bilans = prendre(&mut poste, &e);
+        assert_eq!(bilans.len(), 2, "{:?}", bilans[0].panne);
+        assert!(bilans.iter().all(|b| b.relancable && b.panne.as_ref().unwrap().starts_with(INJOIGNABLE)));
+    }
+
+    fn avec_controle(nom: &str, contenu: &str) -> (Vec<Bilan>, PathBuf, Vec<Value>) {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        let dossier = dossier_temporaire(nom);
+        let modele = dossier.join("tache.docx");
+        fs::write(&modele, crate::controle::tests::zip(&[("word/document.xml", contenu)])).unwrap();
+        let journal = dossier.join("mcp");
+        let commande = [faux_mcp(), journal.to_string_lossy().into_owned(), "ok".into()];
+        let (base, _) = faux_serveur(vec![BONNE(); 12].into_iter().map(reponse_vue).collect());
+        let (claude, mut tache, etapes) = (client(&base), tache(), scenario());
+        tache.document = Some(modele);
+        let regle =
+            Regle { genre: "xml".into(), partie: "word/document.xml".into(), contient: "landscape".into(), ..Regle::default() };
+        let essai = dossier.join("word-01");
+        let controle = [regle];
+        let e = Essai {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            etapes: &etapes,
+            dossier: &essai,
+            openscreen: Some(&commande),
+            numero: 1,
+            prise: 1,
+            prises: 2,
+            controle: &controle,
+        };
+        let bilans = prendre(&mut poste, &e);
+        let appels = fs::read_to_string(&journal).unwrap_or_default();
+        (bilans, dossier, appels.lines().map(|l| serde_json::from_str(l).unwrap()).collect())
+    }
+
+    #[test]
+    fn faux_succes_du_regard_arrete_par_le_fichier_sans_video() {
+        let (bilans, dossier, appels) = avec_controle("controle-faux", "<portrait/>");
+        assert_eq!(bilans.len(), 2, "le regard a tout validé, le fichier dément : on relance");
+        assert!(bilans.iter().all(|b| !b.reussi && b.controle_fichier == Some(false) && b.export.is_none()));
+        assert!(!noms(&appels).contains(&"exportVideo"));
+        assert!(!dossier.join("word-01/word.mp4").exists());
+    }
+
+    #[test]
+    fn fichier_conforme_donne_la_video() {
+        let (bilans, dossier, _) = avec_controle("controle-bon", "<landscape/>");
+        assert_eq!(bilans.len(), 1);
+        assert!(bilans[0].reussi && bilans[0].controle_fichier == Some(true));
+        assert!(dossier.join("word-01/word.mp4").exists());
+    }
+
+    #[test]
+    fn remise_en_etat_lancee_apres_la_prise() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        let dossier = dossier_temporaire("remise");
+        let trace = dossier.join("remis.txt");
+        let (base, _) = faux_serveur(vec![BONNE(); 3].into_iter().map(reponse_vue).collect());
+        let (claude, mut tache, etapes) = (client(&base), tache(), scenario());
+        tache.remise = ["cmd", "/c", "echo.>", &trace.to_string_lossy()].map(String::from).to_vec();
+        let e = Essai {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            etapes: &etapes,
+            dossier: &dossier,
+            openscreen: None,
+            numero: 1,
+            prise: 1,
+            prises: 1,
+            controle: &[],
+        };
+        assert!(guider(&mut poste, &e).reussi);
+        assert!(trace.exists());
+
+        let mut echec = self::tests::tache();
+        echec.remise = ["cmd", "/c", "exit 3"].map(String::from).to_vec();
+        assert!(matches!(remettre(&echec), Err(Echec::Banc(_))));
+    }
+
+    #[test]
+    fn guide_non_rejouable_jusqu_a_la_repetition() {
+        let chemin = dossier_temporaire("rejouable").join("guide.json");
+        let guide = json!({"rejouable": false, "controle": [], "etapes": [
+            {"action": "key", "source": 1, "cible": "", "valeur": "ctrl+s", "avant": "a", "attendu": "b", "facultative": true}]});
+        fs::write(&chemin, guide.to_string()).unwrap();
+        assert!(!lire_guide(&chemin).unwrap().rejouable);
+        marquer_rejouable(&chemin).unwrap();
+        let lu = lire_guide(&chemin).unwrap();
+        assert!(lu.rejouable && lu.etapes[0].facultative);
+        assert!(fs::read_to_string(&chemin).unwrap().contains("\"source\""), "le reste du guide ne bouge pas");
     }
 
     #[test]

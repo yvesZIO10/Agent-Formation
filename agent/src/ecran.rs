@@ -9,6 +9,7 @@ const TUILE: usize = 40;
 const SEUIL_PIXEL: i16 = 30;
 const SEUIL_STABLE: f64 = 0.01;
 const DELAI_STABLE: f64 = 6.0;
+pub const SEUIL_ECART: f64 = 0.06; // celui du lot 0 : au-dessus, l'écran a vraiment changé
 
 #[derive(Clone)]
 pub struct Image {
@@ -22,6 +23,14 @@ impl Image {
         let p = &self.rgb[(y * self.w + x) * 3..];
         // La formule de Pillow pour convert("L").
         ((19595 * p[0] as u32 + 38470 * p[1] as u32 + 7471 * p[2] as u32 + 0x8000) >> 16) as i16
+    }
+
+    /// Une zone de l'image, bornée à ses limites.
+    pub fn zone(&self, (x0, y0, x1, y1): (usize, usize, usize, usize)) -> Image {
+        let (x1, y1) = (x1.clamp(1, self.w), y1.clamp(1, self.h));
+        let (x0, y0) = (x0.min(x1 - 1), y0.min(y1 - 1));
+        let rgb = (y0..y1).flat_map(|y| &self.rgb[(y * self.w + x0) * 3..(y * self.w + x1) * 3]).copied().collect();
+        Image { w: x1 - x0, h: y1 - y0, rgb }
     }
 
     pub fn png(&self) -> R<Vec<u8>> {
@@ -79,8 +88,6 @@ pub fn ecran_stable(capture: &mut impl FnMut() -> R<Image>, arret: &Arret) -> R<
 mod tests {
     use super::*;
     use crate::gestes::Echec;
-
-    const SEUIL_ECART: f64 = 0.06; // celui du lot 0 : un arrêt de rejeu à l'aveugle, repris ici comme repère
 
     fn blanc(w: usize, h: usize) -> Image {
         Image { w, h, rgb: vec![255; w * h * 3] }
@@ -144,6 +151,16 @@ mod tests {
         arret.declencher();
         let mut capture = || Ok(blanc(200, 200));
         assert_eq!(ecran_stable(&mut capture, &arret).err(), Some(Echec::Arret));
+    }
+
+    #[test]
+    fn zone_bornee() {
+        let mut image = blanc(10, 10);
+        rectangle(&mut image, (2, 3, 2, 3), [0, 0, 0]);
+        let zone = image.zone((2, 3, 4, 5));
+        assert_eq!((zone.w, zone.h, zone.rgb.len()), (2, 2, 12));
+        assert_eq!(zone.gris(0, 0), 0);
+        assert_eq!(image.zone((5, 5, 99, 99)).w, 5);
     }
 
     #[test]
