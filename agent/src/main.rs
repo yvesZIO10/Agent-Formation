@@ -424,6 +424,10 @@ fn lien(url: &str) -> Result<bool, String> {
             }
             match relier(adresse, valeur("code")) {
                 Ok(nom) => poste::informer(&format!("Poste « {nom} » relié à {adresse}. L'agent attend vos demandes."), false),
+                // Un second clic sur le lien rejoue un code déjà consommé : le poste, lui, est relié.
+                Err(_) if poste::coffre_lire(plateforme::COFFRE).is_some_and(|(a, _)| a == adresse) => {
+                    poste::informer(&format!("Ce poste est déjà relié à {adresse}. L'agent attend vos demandes."), false)
+                }
                 Err(e) => poste::informer(&format!("L'appairage a échoué : {e}"), true),
             }
             Ok(true)
