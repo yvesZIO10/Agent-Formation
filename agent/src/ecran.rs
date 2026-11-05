@@ -1,0 +1,154 @@
+//! Comparaison d'écrans et attente de stabilité, portées de `spike/etape-0/lot0.py`.
+use std::time::{Duration, Instant};
+
+use crate::gestes::{Arret, R, banc};
+
+const HAUT_TITRE: usize = 60;
+const LARGE_DEFILEMENT: usize = 40;
+const TUILE: usize = 40;
+const SEUIL_PIXEL: i16 = 30;
+const SEUIL_STABLE: f64 = 0.01;
+const DELAI_STABLE: f64 = 6.0;
+
+#[derive(Clone)]
+pub struct Image {
+    pub w: usize,
+    pub h: usize,
+    pub rgb: Vec<u8>,
+}
+
+impl Image {
+    fn gris(&self, x: usize, y: usize) -> i16 {
+        let p = &self.rgb[(y * self.w + x) * 3..];
+        // La formule de Pillow pour convert("L").
+        ((19595 * p[0] as u32 + 38470 * p[1] as u32 + 7471 * p[2] as u32 + 0x8000) >> 16) as i16
+    }
+
+    pub fn png(&self) -> R<Vec<u8>> {
+        let mut sortie = Vec::new();
+        let mut e = png::Encoder::new(&mut sortie, self.w as u32, self.h as u32);
+        e.set_color(png::ColorType::Rgb);
+        e.set_depth(png::BitDepth::Eight);
+        e.write_header().and_then(|mut w| w.write_image_data(&self.rgb)).map_err(banc)?;
+        Ok(sortie)
+    }
+}
+
+/// Compare par tuiles : un petit libellé changé compte autant qu'un grand aplat.
+/// La barre de titre et la barre de défilement sont ignorées, comme au lot 0.
+pub fn ecart(a: &Image, b: &Image) -> (f64, (usize, usize)) {
+    if (a.w, a.h) != (b.w, b.h) {
+        return (1.0, (0, 0));
+    }
+    let lignes = a.h.saturating_sub(HAUT_TITRE) / TUILE;
+    let colonnes = a.w.saturating_sub(LARGE_DEFILEMENT) / TUILE;
+    let mut tuiles = vec![0u32; lignes * colonnes];
+    for y in 0..lignes * TUILE {
+        for x in 0..colonnes * TUILE {
+            if (a.gris(x, y + HAUT_TITRE) - b.gris(x, y + HAUT_TITRE)).abs() > SEUIL_PIXEL {
+                tuiles[y / TUILE * colonnes + x / TUILE] += 1;
+            }
+        }
+    }
+    let mut pire = (0, 0);
+    for (i, &n) in tuiles.iter().enumerate() {
+        if n > pire.1 {
+            pire = (i, n);
+        }
+    }
+    let position = (pire.0 % colonnes.max(1) * TUILE, pire.0 / colonnes.max(1) * TUILE + HAUT_TITRE);
+    (pire.1 as f64 / (TUILE * TUILE) as f64, position)
+}
+
+/// Attend que l'écran ne bouge plus : le temps d'attente n'est plus fixé à la main.
+pub fn ecran_stable(capture: &mut impl FnMut() -> R<Image>, arret: &Arret) -> R<Image> {
+    let fin = Instant::now() + Duration::from_secs_f64(DELAI_STABLE);
+    let mut avant = capture()?;
+    while Instant::now() < fin {
+        arret.pause(0.25)?;
+        let apres = capture()?;
+        if ecart(&avant, &apres).0 < SEUIL_STABLE {
+            return Ok(apres);
+        }
+        avant = apres;
+    }
+    Ok(avant)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gestes::Echec;
+
+    const SEUIL_ECART: f64 = 0.06; // celui du lot 0 : un arrêt de rejeu à l'aveugle, repris ici comme repère
+
+    fn blanc(w: usize, h: usize) -> Image {
+        Image { w, h, rgb: vec![255; w * h * 3] }
+    }
+
+    fn rectangle(image: &mut Image, (x0, y0, x1, y1): (usize, usize, usize, usize), rgb: [u8; 3]) {
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                image.rgb[(y * image.w + x) * 3..][..3].copy_from_slice(&rgb);
+            }
+        }
+    }
+
+    #[test]
+    fn gris_comme_pillow() {
+        let mut image = blanc(2, 1);
+        assert_eq!(image.gris(0, 0), 255);
+        rectangle(&mut image, (0, 0, 0, 0), [255, 0, 0]);
+        assert_eq!(image.gris(0, 0), 76);
+    }
+
+    #[test]
+    fn memes_cas_que_test_lot0() {
+        let base = blanc(1600, 900);
+        assert_eq!(ecart(&base, &base.clone()).0, 0.0);
+
+        let mut curseur = base.clone();
+        rectangle(&mut curseur, (600, 300, 600, 318), [0, 0, 0]);
+        assert!(ecart(&base, &curseur).0 < SEUIL_ECART, "un curseur de texte ne doit pas compter");
+
+        let mut bouton = base.clone();
+        rectangle(&mut bouton, (500, 300, 530, 320), [0, 0, 0]);
+        let (mesure, position) = ecart(&base, &bouton);
+        assert!(mesure > SEUIL_ECART);
+        assert_eq!(position, (480, 300));
+
+        let mut avatar = base.clone();
+        rectangle(&mut avatar, (1500, 5, 1540, 45), [255, 0, 0]);
+        assert_eq!(ecart(&base, &avatar).0, 0.0, "la barre de titre doit être ignorée");
+
+        let mut defilement = base.clone();
+        rectangle(&mut defilement, (1585, 200, 1595, 500), [128, 128, 128]);
+        assert_eq!(ecart(&base, &defilement).0, 0.0, "la barre de défilement doit être ignorée");
+
+        assert_eq!(ecart(&base, &blanc(1280, 720)).0, 1.0);
+    }
+
+    #[test]
+    fn stable_rend_la_premiere_image_qui_ne_bouge_plus() {
+        let mut changeante = blanc(200, 200);
+        rectangle(&mut changeante, (0, 60, 150, 190), [0, 0, 0]);
+        let mut images = vec![blanc(200, 200), blanc(200, 200), changeante].into_iter().rev();
+        let mut capture = || Ok(images.next().unwrap());
+        let image = ecran_stable(&mut capture, &Arret::default()).unwrap();
+        assert_eq!(image.gris(10, 100), 255);
+    }
+
+    #[test]
+    fn stable_s_arrete_sur_demande() {
+        let arret = Arret::default();
+        arret.declencher();
+        let mut capture = || Ok(blanc(200, 200));
+        assert_eq!(ecran_stable(&mut capture, &arret).err(), Some(Echec::Arret));
+    }
+
+    #[test]
+    fn png_lisible() {
+        let png = blanc(4, 2).png().unwrap();
+        assert_eq!(&png[1..4], b"PNG");
+    }
+}
