@@ -73,8 +73,17 @@ impl Liaison {
     }
 
     /// `succeeded`, `failed` ou `stopped`, y compris après un arrêt d'urgence.
-    pub fn finir(&self, execution: &str, statut: &str) -> Result<(), String> {
-        match self.appel("PATCH", &format!("/runs/{execution}"), Some(json!({"status": statut})))? {
+    pub fn finir(&self, execution: &str, statut: &str, raison: Option<&str>) -> Result<(), String> {
+        // 500 caractères au plus côté plateforme, octets compris.
+        let raison = raison.map(|r| {
+            r.chars()
+                .scan(0, |n, c| {
+                    *n += c.len_utf8();
+                    (*n <= 500).then_some(c)
+                })
+                .collect::<String>()
+        });
+        match self.appel("PATCH", &format!("/runs/{execution}"), Some(json!({"status": statut, "reason": raison})))? {
             (200, _) => Ok(()),
             (statut, corps) => Err(erreur(statut, &corps)),
         }
@@ -254,7 +263,7 @@ mod tests {
         assert!(l.suivante().unwrap().is_none());
         assert!(l.demarrer("d1").unwrap().is_none(), "prise par un autre poste");
         l.proposer("e1", &json!({"etapes": []})).unwrap();
-        l.finir("e1", "stopped").unwrap();
+        l.finir("e1", "failed", Some(&"é".repeat(300))).unwrap();
         assert!(l.poste().unwrap_err().contains("appairez"));
         let recues = recues.lock().unwrap();
         let lignes: Vec<&str> = recues.iter().map(|r| r.lines().next().unwrap()).collect();
@@ -270,7 +279,8 @@ mod tests {
             ]
         );
         assert!(recues[1].to_lowercase().contains("authorization: bearer jeton"));
-        assert!(recues[4].ends_with(r#"{"status":"stopped"}"#));
+        assert!(recues[4].contains(&format!("\"reason\":\"{}\",", "é".repeat(250))), "500 octets au plus");
+        assert!(recues[4].ends_with(r#""status":"failed"}"#));
     }
 
     /// Lance Office sans fenêtre : à la main seulement, `cargo test vierges -- --ignored`.

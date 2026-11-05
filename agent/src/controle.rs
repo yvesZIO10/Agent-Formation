@@ -171,7 +171,7 @@ fn typographie(texte: &str) -> String {
     texte.replace(['\u{a0}', '\u{202f}'], " ").replace('\u{2019}', "'")
 }
 
-fn partie(parties:&HashMap<String, Vec<u8>>, nom: &str) -> String {
+fn partie(parties: &HashMap<String, Vec<u8>>, nom: &str) -> String {
     parties.get(nom).map(|p| String::from_utf8_lossy(p).into_owned()).unwrap_or_default()
 }
 
@@ -347,7 +347,8 @@ pub mod tests {
         assert_eq!(controler(&doc, &[texte("La société & co", false)]), Ok(true));
         assert_eq!(controler(&doc, &[texte("société", true)]), Ok(false), "le mot devait disparaître");
         assert_eq!(controler(&doc, &[texte("entreprise", true)]), Ok(true));
-        let francais = "<w:document><w:body><w:p><w:r><w:t>TTC\u{a0}: 600,00\u{a0}€ l\u{2019}an</w:t></w:r></w:p></w:body></w:document>";
+        let francais =
+            "<w:document><w:body><w:p><w:r><w:t>TTC\u{a0}: 600,00\u{a0}€ l\u{2019}an</w:t></w:r></w:p></w:body></w:document>";
         let doc = ecrire("francais.docx", &[("word/document.xml", francais)]);
         assert_eq!(controler(&doc, &[texte("TTC : 600,00 € l'an", false)]), Ok(true), "corrections de Word");
     }

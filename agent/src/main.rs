@@ -413,9 +413,35 @@ fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste
     if let Err(e) = &resultat {
         eprintln!("{e}");
     }
-    liaison.finir(id, statut)?;
-    println!("{genre} : {statut}");
+    let dossier = o.guide.parent().unwrap_or(&o.guide).join(demande["id"].as_str().unwrap_or("demande"));
+    let raison = match (statut, &resultat) {
+        ("succeeded", _) => None,
+        ("stopped", _) => Some("Arrêté par Ctrl+Alt+Q sur le poste.".to_string()),
+        (_, Err(e)) => Some(e.clone()),
+        _ => Some(raison(&dossier, genre)),
+    };
+    liaison.finir(id, statut, raison.as_deref())?;
+    println!("{genre} : {statut}{}", raison.map(|r| format!(" ({r})")).unwrap_or_default());
     Ok(())
+}
+
+/// Ce que la personne qui a demandé lit sous « Échec », d'après le rapport de l'exploration.
+fn raison(dossier: &Path, genre: &str) -> String {
+    let rapport: Value =
+        fs::read_to_string(dossier.join("rapport.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let statut = rapport["statut"].as_str().unwrap_or_default();
+    match statut.strip_prefix("ÉCHEC : ") {
+        _ if genre == "recording" => "Le film n'a pas pu être tourné : le guide n'a pas abouti à la reprise.".into(),
+        Some(cause) => format!("L'agent n'a pas pu faire la tâche : {cause}"),
+        None if rapport["controle_fichier"] == false => {
+            "Le document obtenu ne correspond pas à ce que demandait la consigne.".into()
+        }
+        None if rapport["criteres_refuses"].as_array().is_some_and(|c| !c.is_empty()) => {
+            "Le résultat à l'écran n'a pas été confirmé.".into()
+        }
+        None if statut == "TERMINÉ" => "La répétition du guide n'a pas réussi.".into(),
+        None => "L'exploration n'a pas abouti.".into(),
+    }
 }
 
 fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, poste: &mut Reel) -> Result<bool, String> {
