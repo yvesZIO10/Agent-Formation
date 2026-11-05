@@ -4,6 +4,7 @@ mod controle;
 mod ecran;
 mod explorer;
 mod gestes;
+mod journal;
 mod mcp;
 mod plateforme;
 mod poste;
@@ -16,11 +17,12 @@ use std::process::ExitCode;
 use serde_json::{Value, json};
 
 use claude::{Claude, MODELE, SONNET};
+use controle::Regle;
 use explorer::{Demande, Rapport};
 use gestes::{Arret, Echec, Poste, horloge};
 use plateforme::Liaison;
 use poste::{Reel, Surveillance};
-use rejeu::{Bilan, Essai, Tache, lire_guide, marquer_rejouable, prendre};
+use rejeu::{Bilan, Essai, Etape, Guide, Tache, lire_guide, marquer_rejouable, prendre};
 
 const USAGE: &str = "agent-formation explorer <dossier> --consigne <texte> [--logiciel <nom>] [--proposer] <logiciel à ouvrir>
     Sonnet exécute la consigne et écrit <dossier>/guide.json, puis le guide est répété, puis filmé avec --openscreen.
@@ -31,6 +33,8 @@ agent-formation connecter <nom> <logiciel à ouvrir>
     Ouvre le navigateur de l'agent pour que vous vous connectiez au site, une fois. Fermez la fenêtre quand c'est fait.
 agent-formation rejouer <guide.json> <logiciel à ouvrir>
     Sans --openscreen, c'est une répétition : réussie, elle rend le guide rejouable. Avec, c'est l'enregistrement.
+agent-formation identifiant <site>
+    Ouvre la fenêtre de Windows où vous tapez l'identifiant de l'agent pour ce site. Il reste dans le coffre de Windows.
 agent-formation appairer <adresse de la plateforme> <code>
     Le code vient de la page Postes. Le jeton du poste va dans le coffre de Windows.
 agent-formation servir <dossier de travail> --openscreen <exe> [--openscreen-arg <a>]...
@@ -67,6 +71,8 @@ struct Options {
     sortie: PathBuf,
     openscreen: Vec<String>,
     remise: Vec<String>,
+    /// Celles de l'entreprise pour une demande de la plateforme, sinon celles du brief.
+    interdits: Vec<String>,
 }
 
 fn lire_options(args: &[String]) -> Result<Options, String> {
@@ -92,6 +98,7 @@ fn lire_options(args: &[String]) -> Result<Options, String> {
         sortie: "resultats".into(),
         openscreen: vec![],
         remise: vec![],
+        interdits: claude::INTERDITS.map(String::from).to_vec(),
     };
     let (mut arguments, mut arguments_openscreen, mut arguments_remise) = (vec![], vec![], vec![]);
     let mut suite = reste.iter();
@@ -231,6 +238,14 @@ fn tache_prete(o: &Options) -> Result<Tache, String> {
 }
 
 /// Une série sur un guide, filmée si `openscreen` n'est pas vide. Une répétition réussie rend le guide rejouable.
+/// Une répétition s'arrête avant le geste irréversible : il attend la validation, et le fichier ne l'a pas encore subi.
+fn a_jouer(guide: &Guide, film: bool) -> (&[Etape], &[Regle]) {
+    match guide.etapes.iter().position(|e| e.irreversible).filter(|_| !film) {
+        Some(n) => (&guide.etapes[..n], &[]),
+        None => (&guide.etapes, &guide.controle),
+    }
+}
+
 fn serie(
     o: &Options,
     claude: &Claude,
@@ -253,19 +268,20 @@ fn serie(
     fs::create_dir_all(&dossier_serie).map_err(|e| e.to_string())?;
     let mut bilans: Vec<Bilan> = Vec::new();
     let (mut reussis, mut faits) = (0, 0);
+    let (etapes, controle) = a_jouer(&guide, !openscreen.is_empty());
     for essai in 1..=o.fois {
         let dossier = dossier_serie.join(format!("{}-{essai:02}", tache.nom));
         let e = Essai {
             claude,
             arret,
             tache,
-            etapes: &guide.etapes,
+            etapes,
             dossier: &dossier,
             openscreen: (essai == 1 && !openscreen.is_empty()).then_some(openscreen),
             numero: essai,
             prise: 1,
             prises: o.prises,
-            controle: &guide.controle,
+            controle,
         };
         let prises = prendre(poste, &e);
         for bilan in &prises {
@@ -320,7 +336,9 @@ fn creer(o: &Options) -> Result<bool, String> {
 fn creer_avec(o: &Options, claude: &Claude, arret: &Arret, poste: &mut Reel) -> Result<bool, String> {
     let tache = tache_prete(o)?;
     let dossier = o.guide.parent().ok_or("dossier invalide")?;
-    let d = Demande { claude, arret, tache: &tache, consigne: &o.consigne, logiciel: &o.logiciel, dossier };
+    let site = o.ouvrir.iter().find_map(|a| plateforme::site(a));
+    let (consigne, logiciel, interdits, site) = (&o.consigne, &o.logiciel, &o.interdits, site.as_deref());
+    let d = Demande { claude, arret, tache: &tache, consigne, logiciel, dossier, interdits, site };
     let montre = o.commande == "montrer";
     let rapport = if montre { explorer::montrer(poste, &d) } else { explorer::explorer(poste, &d) };
     let rapport = match rapport {
@@ -335,6 +353,9 @@ fn creer_avec(o: &Options, claude: &Claude, arret: &Arret, poste: &mut Reel) -> 
     if !rapport.etapes_ajoutees.is_empty() {
         let n: Vec<String> = rapport.etapes_ajoutees.iter().map(|i| i.to_string()).collect();
         println!("À confirmer par l'expert : étape(s) {} ajoutée(s) par l'agent, absente(s) de la démonstration.", n.join(", "));
+    }
+    if let Some(n) = rapport.etape_irreversible {
+        println!("Étape {n} irréversible : arrêtée avant d'être faite, elle ne le sera qu'au film, après validation.");
     }
     if !rapport.exploitable() {
         if !montre {
@@ -351,6 +372,15 @@ fn creer_avec(o: &Options, claude: &Claude, arret: &Arret, poste: &mut Reel) -> 
         return Ok(lire_guide(&o.guide)?.rejouable);
     }
     serie(o, claude, arret, poste, &tache, &o.openscreen)
+}
+
+/// La personne tape l'identifiant d'un site dans la fenêtre de Windows. L'agent s'en sert quand le site le redemande.
+fn identifiant(site: &str) -> Result<bool, String> {
+    let hote =
+        plateforme::site(site).or_else(|| plateforme::site(&format!("https://{site}"))).ok_or("adresse de site invalide")?;
+    let range = poste::coffre_demander(&plateforme::cible_site(&hote), &hote)?;
+    println!("{}", if range { format!("Identifiant de {hote} rangé dans le coffre de Windows.") } else { "Annulé.".into() });
+    Ok(range)
 }
 
 fn appairer(adresse: &str, code: &str) -> Result<bool, String> {
@@ -404,7 +434,12 @@ fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste
     let Some(execution) = liaison.demarrer(demande["id"].as_str().unwrap_or_default())? else { return Ok(()) };
     let (id, genre) = (execution["id"].as_str().unwrap_or_default(), execution["kind"].as_str().unwrap_or_default());
     println!("{genre} : {}", execution["request"]["prompt"].as_str().unwrap_or_default());
+    journal::vider();
     let resultat = executer(o, liaison, &execution, arret, poste);
+    // Le journal local reste dans le dossier de l'exécution : un envoi raté ne perd rien.
+    if let Err(e) = liaison.journal(id, &journal::vider()) {
+        eprintln!("journal non envoyé : {e}");
+    }
     let statut = match &resultat {
         _ if arret.garde().is_err() => "stopped",
         Ok(true) => "succeeded",
@@ -468,6 +503,7 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
         sortie: racine.join("resultats"),
         openscreen: vec![],
         remise: vec![],
+        interdits: plateforme::interdits(demande),
     };
     let claude = liaison.claude(execution["id"].as_str().unwrap_or_default());
     match execution["kind"].as_str() {
@@ -516,6 +552,7 @@ fn main() -> ExitCode {
     };
     let resultat = match args.as_slice() {
         [commande, adresse, code] if commande == "appairer" => appairer(adresse, code),
+        [commande, site] if commande == "identifiant" => identifiant(site),
         _ => lire_options(&args).map_err(|e| format!("{e}\n\n{USAGE}")).and_then(lancer),
     };
     match resultat {
@@ -534,6 +571,17 @@ mod tests {
 
     fn args(texte: &str) -> Vec<String> {
         texte.split(' ').map(str::to_string).collect()
+    }
+
+    #[test]
+    fn repetition_avant_le_geste_irreversible_et_film_entier() {
+        let etape = |irreversible| json!({"action": "key", "cible": "", "valeur": "x", "avant": "a", "attendu": "b", "irreversible": irreversible});
+        let regle = json!({"genre": "texte", "contient": "x"});
+        let guide: Guide = serde_json::from_value(json!({"etapes": [etape(false), etape(true)], "controle": [regle]})).unwrap();
+        let (etapes, controle) = a_jouer(&guide, false);
+        assert_eq!((etapes.len(), controle.len()), (1, 0), "la répétition ne fait pas le geste, et ne contrôle pas le fichier");
+        let (etapes, controle) = a_jouer(&guide, true);
+        assert_eq!((etapes.len(), controle.len()), (2, 1), "le film fait tout, puis contrôle");
     }
 
     #[test]

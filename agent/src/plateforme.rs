@@ -10,6 +10,8 @@ use ureq::Agent;
 use crate::claude::{self, Claude};
 
 pub const COFFRE: &str = "Agent-Formation/poste";
+/// Le plus grand paquet que la plateforme accepte.
+const PAQUET_JOURNAL: usize = 100;
 /// Le nom du fichier que la vidéo montre dans la barre de titre du logiciel.
 pub const NOM_DOCUMENT: &str = "Document";
 const DELAI: Duration = Duration::from_secs(30);
@@ -89,6 +91,17 @@ impl Liaison {
         }
     }
 
+    /// Le journal de l'exécution, par paquets : chaque événement devient une ligne du journal signé.
+    pub fn journal(&self, execution: &str, evenements: &[Value]) -> Result<(), String> {
+        for paquet in evenements.chunks(PAQUET_JOURNAL) {
+            match self.appel("POST", &format!("/runs/{execution}/events"), Some(json!({"events": paquet})))? {
+                (200, _) => {}
+                (statut, corps) => return Err(erreur(statut, &corps)),
+            }
+        }
+        Ok(())
+    }
+
     /// Les appels à Claude de cette exécution, par la plateforme.
     pub fn claude(&self, execution: &str) -> Claude {
         Claude::relais(format!("{}/api/agent/runs/{execution}/claude/messages", self.adresse), &self.jeton)
@@ -136,6 +149,27 @@ pub struct Logiciel {
     pub extension: Option<&'static str>,
     pub attente: f64,
     pub processus: Option<String>,
+}
+
+/// Le coffre d'un site : un par hôte, comme le navigateur garde ses mots de passe.
+pub fn cible_site(site: &str) -> String {
+    format!("Agent-Formation/site/{}", site.to_lowercase())
+}
+
+/// L'hôte d'une adresse http ou https, ou rien.
+pub fn site(url: &str) -> Option<String> {
+    let reste = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))?;
+    let hote = reste.split(['/', '?', '#']).next()?.rsplit('@').next()?;
+    (!hote.is_empty()).then(|| hote.to_lowercase())
+}
+
+/// Les actions interdites que la plateforme envoie avec la demande. Sans elles, celles du brief : jamais aucune.
+pub fn interdits(demande: &Value) -> Vec<String> {
+    let liste: Vec<String> = demande["forbidden_actions"]
+        .as_array()
+        .map(|l| l.iter().filter_map(|a| a.as_str()).map(str::trim).filter(|a| !a.is_empty()).map(String::from).collect())
+        .unwrap_or_default();
+    if liste.is_empty() { crate::claude::INTERDITS.map(String::from).to_vec() } else { liste }
 }
 
 /// `trouver` donne le chemin d'un exécutable installé, comme `poste::programme`.
@@ -236,6 +270,38 @@ mod tests {
         let web = logiciel(&json!({"software": "web", "url": "https://erp.test/factures"}), installe).unwrap();
         assert_eq!(web.ouvrir, [r"C:\Prog\msedge.exe", "--new-window", "https://erp.test/factures"], "Edge sans Chrome");
         assert!(web.extension.is_none());
+    }
+
+    #[test]
+    fn hote_d_une_adresse() {
+        assert_eq!(site("https://Erp.Exemple.test/factures?x=1").as_deref(), Some("erp.exemple.test"));
+        assert_eq!(site("http://moi:pass@erp.test:8080/").as_deref(), Some("erp.test:8080"));
+        assert_eq!(site("file:///C:/x"), None);
+        assert_eq!(site("--remote-debugging-port=9222"), None);
+        assert_eq!(cible_site("ERP.test"), "Agent-Formation/site/erp.test");
+    }
+
+    #[test]
+    fn journal_par_paquets_de_cent() {
+        let (base, recues) = faux_serveur(vec![(200, "{}".into()), (200, "{}".into())]);
+        let evenements: Vec<Value> = (0..150).map(|i| json!({"step": i})).collect();
+        Liaison::nouvelle(&base, "jeton".into()).journal("e1", &evenements).unwrap();
+        let recues = recues.lock().unwrap();
+        let tailles: Vec<usize> = recues
+            .iter()
+            .map(|r| {
+                serde_json::from_str::<Value>(r.split_once("\r\n\r\n").unwrap().1).unwrap()["events"].as_array().unwrap().len()
+            })
+            .collect();
+        assert_eq!(tailles, [100, 50]);
+        assert!(recues[0].starts_with("POST /api/agent/runs/e1/events HTTP/1.1"));
+    }
+
+    #[test]
+    fn interdits_de_l_entreprise_sinon_ceux_du_brief() {
+        assert_eq!(interdits(&json!({"forbidden_actions": [" payer ", "", "supprimer"]})), ["payer", "supprimer"]);
+        assert_eq!(interdits(&json!({"forbidden_actions": []})).len(), 4, "jamais aucun interdit");
+        assert_eq!(interdits(&json!({})).len(), 4);
     }
 
     #[test]

@@ -459,6 +459,7 @@ mod tests {
             avant: String::new(),
             attendu: String::new(),
             facultative: false,
+            irreversible: false,
         }
     }
 

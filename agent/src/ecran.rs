@@ -33,6 +33,23 @@ impl Image {
         Image { w: x1 - x0, h: y1 - y0, rgb }
     }
 
+    /// Une croix rouge sur le point visé, pour la garde qui juge un clic.
+    pub fn viseur(&self, (x, y): (usize, usize)) -> Image {
+        let mut image = self.clone();
+        for d in 0..=40usize {
+            for e in 0..3usize {
+                let points = [(x + d, y + e), (x.wrapping_sub(d), y + e), (x + e, y + d), (x + e, y.wrapping_sub(d))];
+                for (px, py) in points {
+                    if px < image.w && py < image.h {
+                        let i = (py * image.w + px) * 3;
+                        image.rgb[i..i + 3].copy_from_slice(&[255, 0, 0]);
+                    }
+                }
+            }
+        }
+        image
+    }
+
     pub fn png(&self) -> R<Vec<u8>> {
         let mut sortie = Vec::new();
         let mut e = png::Encoder::new(&mut sortie, self.w as u32, self.h as u32);
