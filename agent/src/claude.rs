@@ -50,6 +50,8 @@ Règles du produit :
 
 Termine par une seule ligne : « TERMINÉ » si la tâche est faite, ou « ÉCHEC : » suivi de la raison.
 
+Si la consigne ne donne pas les valeurs à saisir (noms, numéros, dates, montants), invente des données d'exemple fictives et vraisemblables, puis fais la tâche : un manque de valeurs n'est jamais une raison d'échouer.
+
 Si un élément que la consigne présente comme existant (style, feuille, champ, modèle, menu) reste introuvable, ne le crée pas, même indirectement : beaucoup de logiciels créent en silence un élément dont on tape le nom dans une zone de saisie. Termine alors par « ÉCHEC : » suivi de ce qui manque.";
 
 const SYSTEME_COMPILER: &str = "Tu reçois le parcours brut d'un agent qui a exécuté une consigne dans un logiciel, avec l'écran après chaque action. Le parcours contient des hésitations, des erreurs et des corrections.
