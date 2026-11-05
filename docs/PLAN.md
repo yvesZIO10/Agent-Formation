@@ -95,13 +95,25 @@ Les fonctions C1 à C13 viennent ensuite, dans l'ordre que tu fixeras.
 
 ### Lot 2 : agent local
 
-- Fork léger d'OpenScreen, et agent Rust installé avec lui.
-- Boucle complète : explorer, proposer, répéter, remettre en état, enregistrer, en mode Tuto.
-- Contrôle de chaque étape repris du lot 0, arrêt en cas d'écart.
-- Applications web et de bureau.
-- Appairage par code à usage unique, jeton de poste révocable, échanges avec la plateforme.
-- Coffre Windows pour les identifiants, actions interdites, arrêt instantané, journal.
-- Coût par exécution enregistré, pour préparer C12.
+Plan validé par le fondateur le 02/11/2026. Une Pull Request par étape.
+
+| Étape | Livrable | Preuve |
+| --- | --- | --- |
+| 1. Fork d'OpenScreen | Dépôt privé séparé, à notre nom, comptage d'usage coupé, version épinglée | Enregistrement et export pilotés depuis l'agent |
+| 2. Agent Rust | Rejeu guidé et gestes du lot 0, arrêt instantané | Mêmes tâches qu'au lot 0, au moins 9 sur 10 |
+| 3. Boucle complète | Explorer, proposer, répéter, remettre en état, enregistrer, étapes facultatives, mode de secours (C14) | Une vidéo produite sans aide, web et bureau |
+| 4. Reprise et contrôle | Relance automatique de la prise, contrôle du résultat séparé de l'agent | Aucun faux succès, sur des tâches nouvelles |
+| 5. Plateforme | Appairage par code à usage unique, jeton de poste révocable, échanges, coût par exécution pour C12 | Tests d'isolation, jeton révoqué refusé |
+| 6. Sécurité | Coffre Windows, actions interdites, journal | Aucun identifiant dans les prompts, journaux ou vidéos |
+| 7. Installateur et machine dédiée | Installateur, essai du Microsoft Store, test en machine virtuelle | Installation sur le PC, puis sur la machine dédiée |
+
+Sous 9 sur 10 à l'étape 4, je m'arrête et je propose des solutions.
+
+Décisions du 02/11/2026 :
+- L'agent passe par la plateforme, qui garde la clé Claude. Les captures y transitent sans y être stockées.
+- Avant le lot 3, une page simple de la plateforme reçoit la demande et la validation du scénario.
+- Machine dédiée : machine virtuelle Hyper-V sur le PC du fondateur.
+- Signature : essai du Microsoft Store d'abord, certificat local pour les tests.
 
 **Critères du brief :** 5, 6, 11.
 
