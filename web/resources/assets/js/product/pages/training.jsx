@@ -81,9 +81,15 @@ function Scenario({ scenario }) {
         return <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(scenario, null, 2)}</pre>;
     }
     const added = scenario.etapes.filter((step) => step.ajoutee).length;
+    const irreversible = scenario.etapes.some((step) => step.irreversible);
 
     return (
         <div className="grid gap-2">
+            {irreversible && (
+                <Alert variant="destructive">
+                    {__('A step cannot be undone. The agent stopped just before it: it will do it for the first time during the recording, once you validate.')}
+                </Alert>
+            )}
             {added > 0 && (
                 <Alert variant="warning">{__('The agent added steps that nobody showed it. Check them before validating.')}</Alert>
             )}
@@ -94,6 +100,7 @@ function Scenario({ scenario }) {
                             <span className="font-medium">{actionLabels()[step.action] ?? step.action}</span>
                             {step.action === 'key' ? ` ${keys(step.valeur)}` : step.cible && ` ${step.cible}`}
                             {step.ajoutee && <Badge variant="warning" className="ml-2">{__('Added by the agent')}</Badge>}
+                            {step.irreversible && <Badge variant="destructive" className="ml-2">{__('Irreversible')}</Badge>}
                         </p>
                         {step.action === 'type' && step.valeur && (
                             <p className="rounded-md bg-muted p-2 whitespace-pre-wrap">{step.valeur.trimEnd()}</p>

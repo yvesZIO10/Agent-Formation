@@ -49,6 +49,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/training-requests',
         'POST /api/workspaces/[uuid:id]/training-requests',
         'PATCH /api/workspaces/[uuid:id]/training-requests/[uuid:rid]',
+        'GET /api/workspaces/[uuid:id]/forbidden-actions',
+        'PUT /api/workspaces/[uuid:id]/forbidden-actions/[a:software]',
     ];
 
     /**
@@ -520,6 +522,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             '[uuid:uid]' => (string) $this->b->learner->getId(),
             '[uuid:sid]' => (string) $this->stationB->getId(),
             '[uuid:rid]' => (string) $this->requestB->getId(),
+            '[a:software]' => 'word',
         ]);
     }
 
@@ -569,7 +572,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         $rows = [];
         $tables = [
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
-            'workstation', 'workstation_pairing_code', 'training_request', 'agent_run',
+            'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

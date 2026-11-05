@@ -6,6 +6,7 @@ import { api, canManage, dateTimeOf, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
+import { Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 
 function PairWorkstation({ workspace, reload }) {
@@ -43,6 +44,51 @@ function PairWorkstation({ workspace, reload }) {
                     )}
             </DialogContent>
         </Dialog>
+    );
+}
+
+const softwareLabels = () => ({ word: 'Word', excel: 'Excel', powerpoint: 'PowerPoint', access: 'Access', web: __('A website') });
+
+/** One software: one forbidden action per line. The guard of the agent blocks them before any gesture. */
+function ForbiddenList({ path, item, reload }) {
+    const submission = useSubmit(async ({ actions }) => {
+        await api('PUT', `${path}/${item.software}`, { actions: actions.split('\n') });
+        await reload();
+    });
+
+    return (
+        <form className="grid gap-2 p-4" onSubmit={submission.submit}>
+            <div className="flex items-center gap-2">
+                <p className="text-sm font-medium">{softwareLabels()[item.software]}</p>
+                {!item.customized && <Badge variant="outline">{__('Default list')}</Badge>}
+            </div>
+            <FormError submission={submission} fields={['actions']} />
+            <Textarea name="actions" aria-label={softwareLabels()[item.software]} rows={4} required defaultValue={item.actions.join('\n')} />
+            <Button type="submit" size="sm" variant="outline" busy={submission.busy} className="justify-self-end">{__('Save')}</Button>
+        </form>
+    );
+}
+
+function ForbiddenActions({ workspace }) {
+    const path = `/api/workspaces/${workspace.id}/forbidden-actions`;
+    const { data, error, loading, reload } = useResource(() => api('GET', path), workspace.id);
+
+    return (
+        <section className="mt-8 grid gap-3">
+            <div>
+                <h2 className="text-lg font-semibold">{__('Forbidden actions')}</h2>
+                <p className="text-sm text-muted-foreground">
+                    {__('The agent never does them: each gesture is checked before it is made. One action per line.')}
+                </p>
+            </div>
+            {loading && !data && <Loading />}
+            {error && <LoadError error={error} retry={reload} />}
+            {data && (
+                <Card className="divide-y divide-border" data-testid="forbidden-actions">
+                    {data.data.map((item) => <ForbiddenList key={item.software} path={path} item={item} reload={reload} />)}
+                </Card>
+            )}
+        </section>
     );
 }
 
@@ -101,6 +147,7 @@ export function Workstations() {
                     </ul>
                 </Card>
             )}
+            <ForbiddenActions workspace={workspace} />
         </>
     );
 }

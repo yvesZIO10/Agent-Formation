@@ -76,6 +76,11 @@ class TrainingRequestEntity implements WorkspaceScoped
         $this->createdAt = new DateTimeImmutable();
     }
 
+    public function getWorkspace(): WorkspaceEntity
+    {
+        return $this->workspace;
+    }
+
     public function getSoftware(): TrainingSoftware
     {
         return $this->software;

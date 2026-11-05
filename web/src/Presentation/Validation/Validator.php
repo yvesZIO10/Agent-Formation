@@ -60,8 +60,15 @@ class Validator
             $messages = $validation->errors()->firstOfAll();
 
             foreach ($messages as $field => $message) {
+                // A rule on `list.*` reports its items under the list: the first item names the field.
+                while (is_array($message)) {
+                    $item = array_key_first($message);
+                    $field .= ".$item";
+                    $message = $message[$item];
+                }
+
                 // Throw exception for the first error
-                throw new ValidationException($message, $field);
+                throw new ValidationException($message, (string) $field);
             }
         }
     }

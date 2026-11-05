@@ -48424,3 +48424,18 @@ msgstr "Attendre"
 
 msgid "Expected result"
 msgstr "Résultat attendu"
+
+msgid "Irreversible"
+msgstr "Irréversible"
+
+msgid "A step cannot be undone. The agent stopped just before it: it will do it for the first time during the recording, once you validate."
+msgstr "Une étape ne peut pas être défaite. L'agent s'est arrêté juste avant : il la fera pour la première fois pendant l'enregistrement, une fois que vous aurez validé."
+
+msgid "Forbidden actions"
+msgstr "Actions interdites"
+
+msgid "The agent never does them: each gesture is checked before it is made. One action per line."
+msgstr "L'agent ne les fait jamais : chaque geste est vérifié avant de partir. Une action par ligne."
+
+msgid "Default list"
+msgstr "Liste par défaut"
