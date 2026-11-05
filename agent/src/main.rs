@@ -16,11 +16,12 @@ use std::process::ExitCode;
 use serde_json::{Value, json};
 
 use claude::{Claude, MODELE, SONNET};
+use controle::Regle;
 use explorer::{Demande, Rapport};
 use gestes::{Arret, Echec, Poste, horloge};
 use plateforme::Liaison;
 use poste::{Reel, Surveillance};
-use rejeu::{Bilan, Essai, Tache, lire_guide, marquer_rejouable, prendre};
+use rejeu::{Bilan, Essai, Etape, Guide, Tache, lire_guide, marquer_rejouable, prendre};
 
 const USAGE: &str = "agent-formation explorer <dossier> --consigne <texte> [--logiciel <nom>] [--proposer] <logiciel à ouvrir>
     Sonnet exécute la consigne et écrit <dossier>/guide.json, puis le guide est répété, puis filmé avec --openscreen.
@@ -67,6 +68,8 @@ struct Options {
     sortie: PathBuf,
     openscreen: Vec<String>,
     remise: Vec<String>,
+    /// Celles de l'entreprise pour une demande de la plateforme, sinon celles du brief.
+    interdits: Vec<String>,
 }
 
 fn lire_options(args: &[String]) -> Result<Options, String> {
@@ -92,6 +95,7 @@ fn lire_options(args: &[String]) -> Result<Options, String> {
         sortie: "resultats".into(),
         openscreen: vec![],
         remise: vec![],
+        interdits: claude::INTERDITS.map(String::from).to_vec(),
     };
     let (mut arguments, mut arguments_openscreen, mut arguments_remise) = (vec![], vec![], vec![]);
     let mut suite = reste.iter();
@@ -231,6 +235,14 @@ fn tache_prete(o: &Options) -> Result<Tache, String> {
 }
 
 /// Une série sur un guide, filmée si `openscreen` n'est pas vide. Une répétition réussie rend le guide rejouable.
+/// Une répétition s'arrête avant le geste irréversible : il attend la validation, et le fichier ne l'a pas encore subi.
+fn a_jouer(guide: &Guide, film: bool) -> (&[Etape], &[Regle]) {
+    match guide.etapes.iter().position(|e| e.irreversible).filter(|_| !film) {
+        Some(n) => (&guide.etapes[..n], &[]),
+        None => (&guide.etapes, &guide.controle),
+    }
+}
+
 fn serie(
     o: &Options,
     claude: &Claude,
@@ -253,19 +265,20 @@ fn serie(
     fs::create_dir_all(&dossier_serie).map_err(|e| e.to_string())?;
     let mut bilans: Vec<Bilan> = Vec::new();
     let (mut reussis, mut faits) = (0, 0);
+    let (etapes, controle) = a_jouer(&guide, !openscreen.is_empty());
     for essai in 1..=o.fois {
         let dossier = dossier_serie.join(format!("{}-{essai:02}", tache.nom));
         let e = Essai {
             claude,
             arret,
             tache,
-            etapes: &guide.etapes,
+            etapes,
             dossier: &dossier,
             openscreen: (essai == 1 && !openscreen.is_empty()).then_some(openscreen),
             numero: essai,
             prise: 1,
             prises: o.prises,
-            controle: &guide.controle,
+            controle,
         };
         let prises = prendre(poste, &e);
         for bilan in &prises {
@@ -320,7 +333,8 @@ fn creer(o: &Options) -> Result<bool, String> {
 fn creer_avec(o: &Options, claude: &Claude, arret: &Arret, poste: &mut Reel) -> Result<bool, String> {
     let tache = tache_prete(o)?;
     let dossier = o.guide.parent().ok_or("dossier invalide")?;
-    let d = Demande { claude, arret, tache: &tache, consigne: &o.consigne, logiciel: &o.logiciel, dossier };
+    let d =
+        Demande { claude, arret, tache: &tache, consigne: &o.consigne, logiciel: &o.logiciel, dossier, interdits: &o.interdits };
     let montre = o.commande == "montrer";
     let rapport = if montre { explorer::montrer(poste, &d) } else { explorer::explorer(poste, &d) };
     let rapport = match rapport {
@@ -335,6 +349,9 @@ fn creer_avec(o: &Options, claude: &Claude, arret: &Arret, poste: &mut Reel) -> 
     if !rapport.etapes_ajoutees.is_empty() {
         let n: Vec<String> = rapport.etapes_ajoutees.iter().map(|i| i.to_string()).collect();
         println!("À confirmer par l'expert : étape(s) {} ajoutée(s) par l'agent, absente(s) de la démonstration.", n.join(", "));
+    }
+    if let Some(n) = rapport.etape_irreversible {
+        println!("Étape {n} irréversible : arrêtée avant d'être faite, elle ne le sera qu'au film, après validation.");
     }
     if !rapport.exploitable() {
         if !montre {
@@ -468,6 +485,7 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
         sortie: racine.join("resultats"),
         openscreen: vec![],
         remise: vec![],
+        interdits: plateforme::interdits(demande),
     };
     let claude = liaison.claude(execution["id"].as_str().unwrap_or_default());
     match execution["kind"].as_str() {
@@ -534,6 +552,17 @@ mod tests {
 
     fn args(texte: &str) -> Vec<String> {
         texte.split(' ').map(str::to_string).collect()
+    }
+
+    #[test]
+    fn repetition_avant_le_geste_irreversible_et_film_entier() {
+        let etape = |irreversible| json!({"action": "key", "cible": "", "valeur": "x", "avant": "a", "attendu": "b", "irreversible": irreversible});
+        let regle = json!({"genre": "texte", "contient": "x"});
+        let guide: Guide = serde_json::from_value(json!({"etapes": [etape(false), etape(true)], "controle": [regle]})).unwrap();
+        let (etapes, controle) = a_jouer(&guide, false);
+        assert_eq!((etapes.len(), controle.len()), (1, 0), "la répétition ne fait pas le geste, et ne contrôle pas le fichier");
+        let (etapes, controle) = a_jouer(&guide, true);
+        assert_eq!((etapes.len(), controle.len()), (2, 1), "le film fait tout, puis contrôle");
     }
 
     #[test]

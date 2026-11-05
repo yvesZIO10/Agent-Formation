@@ -8,7 +8,7 @@ use std::time::Instant;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::claude::{Brute, Claude, Usage, resultat, utilisateur};
+use crate::claude::{Brute, Claude, Usage, Verdict, resultat, utilisateur};
 use crate::controle::controler;
 use crate::ecran::{SEUIL_ECART, ecart, ecran_stable};
 use crate::gestes::{Arret, Bouton, Echec, Fenetre, Poste, R, banc, executer, ramener};
@@ -26,6 +26,8 @@ pub struct Demande<'a> {
     pub consigne: &'a str,
     pub logiciel: &'a str,
     pub dossier: &'a Path,
+    /// Les actions interdites que la garde fait respecter.
+    pub interdits: &'a [String],
 }
 
 #[derive(Default, Serialize)]
@@ -39,6 +41,8 @@ pub struct Rapport {
     pub criteres_refuses: Vec<String>,
     /// Les numéros des étapes qu'aucun écran du parcours ne montre, ajoutées par l'agent : l'expert doit les confirmer.
     pub etapes_ajoutees: Vec<usize>,
+    /// L'étape que la garde a jugée irréversible : arrêtée avant d'être faite, elle ne le sera qu'au film.
+    pub etape_irreversible: Option<usize>,
     pub usage: Usage,
     pub usage_juge: Usage,
     pub cout_usd: f64,
@@ -87,6 +91,7 @@ fn etape(action: Action, valeur: &str) -> Etape {
         avant: String::new(),
         attendu: String::new(),
         facultative: false,
+        irreversible: false,
     }
 }
 
@@ -171,6 +176,43 @@ fn outil(poste: &mut impl Poste, arret: &Arret, fenetre: &Fenetre, nom: &str, e:
     }
 }
 
+/// Ce que la garde doit juger avant qu'il parte. Une capture, un défilement ou une saisie sans Entrée ne changent rien.
+fn a_garder(nom: &str, entree: &Value) -> Option<String> {
+    let texte = entree["text"].as_str().unwrap_or_default();
+    match nom {
+        "left_click" | "double_click" | "triple_click" | "right_click" => {
+            Some(format!("{nom} au point marqué par la croix rouge"))
+        }
+        "left_click_drag" => Some(format!("glisser de {} à {}", entree["start_coordinate"], entree["coordinate"])),
+        "key" => Some(format!("touche {texte}")),
+        "type" if texte.contains('\n') => Some(format!("saisie de « {texte} », avec la touche Entrée")),
+        _ => None,
+    }
+}
+
+/// Le verdict de la garde et l'écran qu'elle a jugé, ou rien pour un geste qui n'a pas à l'être.
+fn garder(
+    poste: &mut impl Poste,
+    d: &Demande,
+    fenetre: &Fenetre,
+    nom: &str,
+    entree: &Value,
+    usage: &mut Usage,
+) -> R<Option<(Verdict, Vec<u8>)>> {
+    let Some(geste) = a_garder(nom, entree) else { return Ok(None) };
+    ramener(poste, d.arret, fenetre)?;
+    let mut image = poste.capture()?;
+    poste.devant()?;
+    if nom.ends_with("click")
+        && let Ok((x, y)) = point(entree, "coordinate")
+    {
+        image = image.viseur((x.max(0) as usize, y.max(0) as usize));
+    }
+    let png = image.png()?;
+    let verdict = d.claude.garder(&png, &geste, d.interdits, usage).map_err(banc)?;
+    Ok(Some((verdict, png)))
+}
+
 /// L'écran après une action du parcours, pour `compiler`. Il reste sur le poste jusqu'à la compilation.
 fn noter(poste: &mut impl Poste, d: &Demande, fenetre: &Fenetre, brutes: &mut Vec<Value>, action: &str, entree: Value) -> R<()> {
     ramener(poste, d.arret, fenetre)?;
@@ -183,10 +225,19 @@ fn noter(poste: &mut impl Poste, d: &Demande, fenetre: &Fenetre, brutes: &mut Ve
     Ok(())
 }
 
-fn parcourir(poste: &mut impl Poste, d: &Demande, fenetre: &Fenetre, brutes: &mut Vec<Value>, usage: &mut Usage) -> R<String> {
+fn parcourir(
+    poste: &mut impl Poste,
+    d: &Demande,
+    fenetre: &Fenetre,
+    brutes: &mut Vec<Value>,
+    usage: &mut Usage,
+    garde: &mut Usage,
+) -> R<String> {
     let mut journal = File::create(d.dossier.join("journal.jsonl")).map_err(banc)?;
     let debut = Instant::now();
-    let mut messages = vec![utilisateur(json!(format!("Logiciel : {}. {}", d.logiciel, d.consigne)))];
+    let interdits = d.interdits.join(" ; ");
+    let mut messages =
+        vec![utilisateur(json!(format!("Logiciel : {}. {}\n\nActions interdites : {interdits}.", d.logiciel, d.consigne)))];
     for tour in 0..MAX_TOURS {
         if debut.elapsed().as_secs_f64() > MAX_SECONDES {
             return Ok("ÉCHEC : délai dépassé".into());
@@ -210,6 +261,31 @@ fn parcourir(poste: &mut impl Poste, d: &Demande, fenetre: &Fenetre, brutes: &mu
                 continue;
             }
             let nom = appel["name"].as_str().unwrap_or_default();
+            let jugement = match garder(poste, d, fenetre, nom, &appel["input"], garde) {
+                Ok(jugement) => jugement,
+                Err(Echec::Arret) => return Err(Echec::Arret),
+                Err(Echec::Banc(e) | Echec::Relance(e)) => {
+                    panne = true;
+                    resultats.push(resultat(appel, &e, None, true));
+                    continue;
+                }
+            };
+            if let Some((verdict, png)) = jugement {
+                writeln!(journal, "{}", json!({"garde": verdict.geste, "action": nom, "raison": verdict.raison}))
+                    .map_err(banc)?;
+                match verdict.geste.as_str() {
+                    "permis" => {}
+                    "irreversible" => {
+                        let reference = format!("{:03}.png", brutes.len() + 1);
+                        fs::write(d.dossier.join(&reference), &png).map_err(banc)?;
+                        let brute =
+                            json!({"action": nom, "entree": appel["input"], "reference": reference, "irreversible": true});
+                        brutes.push(brute);
+                        return Ok("TERMINÉ".into());
+                    }
+                    _ => return Ok(format!("ÉCHEC : geste interdit bloqué avant d'être fait. {}", verdict.raison)),
+                }
+            }
             let fait = outil(poste, d.arret, fenetre, nom, &appel["input"]).and_then(|sortie| {
                 if matches!(sortie, Sortie::Fait) {
                     noter(poste, d, fenetre, brutes, nom, appel["input"].clone())?;
@@ -261,7 +337,8 @@ fn juger(d: &Demande, depart: &[u8], ecrans: &[Brute], scenario: &Value, etapes:
             continue;
         };
         let vue = d.claude.regarder(png, fait, suivante, usage).map_err(banc)?;
-        if fait.is_some() && !vue.conforme {
+        // L'écran d'une étape irréversible est celui d'avant : elle n'a pas été faite.
+        if fait.is_some_and(|f| !f.irreversible) && !vue.conforme {
             refus.push(format!("étape {i}, attendu refusé : {}", vue.raison));
         }
         if suivante.is_some_and(|s| !s.facultative) && !vue.pret {
@@ -269,6 +346,15 @@ fn juger(d: &Demande, depart: &[u8], ecrans: &[Brute], scenario: &Value, etapes:
         }
     }
     Ok(refus)
+}
+
+/// L'étape tirée du geste arrêté par la garde devient la dernière, marquée irréversible.
+fn marquer(scenario: &mut Value, source: Option<u64>) {
+    let (Some(source), Some(etapes)) = (source, scenario["etapes"].as_array_mut()) else { return };
+    if let Some(n) = etapes.iter().position(|e| e["source"] == source) {
+        etapes.truncate(n + 1);
+        etapes[n]["irreversible"] = json!(true);
+    }
 }
 
 fn ecrire_guide(chemin: &Path, scenario: &Value) -> R<Guide> {
@@ -286,12 +372,21 @@ fn structurer(d: &Demande, document: Option<&Path>, brutes: &[Value], r: &mut Ra
     let depart = lire("depart.png")?;
     let mut ecrans = Vec::new();
     for (i, e) in brutes.iter().enumerate() {
-        let texte =
-            format!("Étape brute {} : {} {}. Écran après :", i + 1, e["action"].as_str().unwrap_or_default(), e["entree"]);
+        let (action, entree) = (e["action"].as_str().unwrap_or_default(), &e["entree"]);
+        let texte = match e["irreversible"] == true {
+            true => format!(
+                "Étape brute {} : {action} {entree}. NON FAITE : geste irréversible, arrêté avant d'être fait. Il sera fait au \
+                 film, après validation par une personne. Écran juste avant ce geste, la croix rouge marque le point visé :",
+                i + 1
+            ),
+            false => format!("Étape brute {} : {action} {entree}. Écran après :", i + 1),
+        };
         ecrans.push(Brute { texte, png: lire(e["reference"].as_str().unwrap_or_default())? });
     }
     let chemin = d.dossier.join("guide.json");
+    let irreversible = brutes.iter().position(|e| e["irreversible"] == true).map(|i| i as u64 + 1);
     let mut scenario = d.claude.compiler(d.consigne, d.logiciel, &depart, &ecrans, "", &mut r.usage).map_err(banc)?;
+    marquer(&mut scenario, irreversible);
     let mut lu = ecrire_guide(&chemin, &scenario)?;
     r.criteres_refuses = juger(d, &depart, &ecrans, &scenario, &lu.etapes, &mut r.usage_juge)?;
     // ponytail: une seule réécriture. Un critère encore refusé reste signalé pour la relecture humaine.
@@ -303,12 +398,18 @@ fn structurer(d: &Demande, document: Option<&Path>, brutes: &[Value], r: &mut Ra
             r.criteres_refuses.join(" ; ")
         );
         scenario = d.claude.compiler(d.consigne, d.logiciel, &depart, &ecrans, &retour, &mut r.usage).map_err(banc)?;
+        marquer(&mut scenario, irreversible);
         lu = ecrire_guide(&chemin, &scenario)?;
         r.criteres_refuses = juger(d, &depart, &ecrans, &scenario, &lu.etapes, &mut r.usage_juge)?;
     }
     r.etapes = lu.etapes.len();
     r.etapes_ajoutees = (1..=lu.etapes.len()).filter(|&i| scenario["etapes"][i - 1]["ajoutee"] == true).collect();
+    r.etape_irreversible = lu.etapes.iter().position(|e| e.irreversible).map(|i| i + 1);
     r.guide = Some(chemin);
+    // Le fichier n'a pas encore subi le geste irréversible : il ne sera contrôlé qu'après le film.
+    if r.etape_irreversible.is_some() {
+        return Ok(());
+    }
     // Sur le parcours lui-même : une règle fausse ou un résultat faux se voient ici, avant toute répétition.
     if let (Some(document), false) = (document, lu.controle.is_empty()) {
         r.controle_fichier = Some(controler(document, &lu.controle).map_err(banc)?);
@@ -329,7 +430,8 @@ pub fn explorer(poste: &mut impl Poste, d: &Demande) -> R<Rapport> {
     let document = copier_document(d.tache, d.dossier)?;
     let fenetre = poste.ouvrir(d.tache, document.as_deref())?;
     let (debut, mut brutes, mut r) = (Instant::now(), Vec::new(), Rapport::default());
-    let parcours = depart(poste, d, &fenetre).and_then(|()| parcourir(poste, d, &fenetre, &mut brutes, &mut r.usage));
+    let parcours =
+        depart(poste, d, &fenetre).and_then(|()| parcourir(poste, d, &fenetre, &mut brutes, &mut r.usage, &mut r.usage_juge));
     // Après un arrêt d'urgence, plus aucune entrée : la fenêtre reste telle quelle.
     d.arret.garde()?;
     r.secondes = debut.elapsed().as_secs_f64();
@@ -410,6 +512,10 @@ mod tests {
         json!({"conforme": true, "pret": true, "x": 50, "y": 60, "raison": "ok"})
     }
 
+    fn garde(geste: &str) -> (u16, String) {
+        reponse(json!([{"type": "text", "text": json!({"geste": geste, "raison": "vu"}).to_string()}]), "end_turn")
+    }
+
     fn scenario() -> (u16, String) {
         let guide = json!({"controle": [], "etapes": [
             {"action": "left_click", "source": 1, "cible": "c", "valeur": "", "avant": "a", "attendu": "b", "facultative": false}]});
@@ -445,6 +551,8 @@ mod tests {
                 ]),
                 "tool_use",
             ),
+            garde("permis"),
+            garde("permis"),
             reponse(json!([appel("t3", "screenshot", json!({}))]), "tool_use"),
             reponse(json!([{"type": "text", "text": "C'est fait.\nTERMINÉ"}]), "end_turn"),
             scenario(),
@@ -452,13 +560,20 @@ mod tests {
             reponse_vue(bonne()),
         ]);
         let (claude, tache) = (client(&base), tache());
-        let d =
-            Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "Fais-le", logiciel: "Word", dossier: &dossier };
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "Fais-le",
+            logiciel: "Word",
+            dossier: &dossier,
+            interdits: &[],
+        };
         let r = explorer(&mut poste, &d).unwrap();
         assert_eq!((r.statut.as_str(), r.etapes_brutes, r.etapes), ("TERMINÉ", 2, 1));
         assert!(r.exploitable() && r.criteres_refuses.is_empty());
-        assert_eq!((r.usage.appels, r.usage_juge.appels), (4, 2), "le départ, puis l'écran après l'étape");
-        let haiku = (2000.0 * 1.0 + 400.0 * 5.0) / 1e7;
+        assert_eq!((r.usage.appels, r.usage_juge.appels), (4, 4), "deux gestes gardés, le départ, l'écran après l'étape");
+        let haiku = (2000.0 * 1.0 + 400.0 * 5.0) / 1e7 + 2.0 * (100.0 + 10.0 * 5.0) / 1e7;
         assert!((r.cout_usd - (400.0 * 2.0 + 40.0 * 10.0) / 1e6 - haiku).abs() < 1e-12);
         assert_eq!(poste.souris, (40, 50));
         assert_eq!(poste.fermetures, 1);
@@ -470,16 +585,20 @@ mod tests {
         assert!(parcours.contains("\"left_click\"") && parcours.contains("002.png"));
 
         let recues = recues.lock().unwrap();
-        let tour2 = corps(&recues[1]);
+        let gardien = corps(&recues[1]);
+        assert_eq!(gardien["model"], "claude-haiku-5-5");
+        assert!(gardien["messages"][0]["content"][1]["text"].as_str().unwrap().contains("croix rouge"));
+        assert!(corps(&recues[0])["messages"][0]["content"].as_str().unwrap().contains("Actions interdites"));
+        let tour2 = corps(&recues[3]);
         let suite = &tour2["messages"][2]["content"];
         assert_eq!(suite[0]["toolset_name"], "computer");
         assert_eq!(suite[0]["tool_use_id"], "t1");
         assert_eq!(suite[0]["content"], "OK");
         assert_eq!(suite[1]["content"][1]["type"], "image", "la dernière action montre son effet");
-        let tour3 = corps(&recues[2]);
+        let tour3 = corps(&recues[4]);
         assert_eq!(tour3["messages"][4]["content"][0]["content"][1]["type"], "image");
-        assert_eq!(corps(&recues[3])["model"], "claude-sonnet-5-5");
-        let juge = corps(&recues[5]);
+        assert_eq!(corps(&recues[5])["model"], "claude-sonnet-5-5");
+        let juge = corps(&recues[7]);
         assert_eq!(juge["model"], "claude-haiku-5-5");
         let source = fs::read(dossier.join("001.png")).unwrap();
         let envoyee = juge["messages"][0]["content"][0]["source"]["data"].as_str().unwrap();
@@ -492,6 +611,7 @@ mod tests {
         let refus = json!({"conforme": false, "pret": true, "x": 0, "y": 0, "raison": "le reste n'est pas grisé"});
         let (base, recues) = faux_serveur(vec![
             reponse(json!([appel("t1", "left_click", json!({"coordinate": [40, 50]}))]), "tool_use"),
+            garde("permis"),
             reponse(json!([{"type": "text", "text": "TERMINÉ"}]), "end_turn"),
             scenario(),
             reponse_vue(bonne()),
@@ -501,13 +621,21 @@ mod tests {
             reponse_vue(refus),
         ]);
         let (claude, tache) = (client(&base), tache());
-        let d = Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "x", logiciel: "Word", dossier: &dossier };
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "x",
+            logiciel: "Word",
+            dossier: &dossier,
+            interdits: &[],
+        };
         let r = explorer(&mut poste, &d).unwrap();
         assert_eq!(r.criteres_refuses, ["étape 1, attendu refusé : le reste n'est pas grisé"]);
         assert!(r.exploitable(), "le guide reste, pour la relecture");
         let recues = recues.lock().unwrap();
-        assert_eq!(recues.len(), 8, "une seule réécriture");
-        let reecriture = corps(&recues[5]);
+        assert_eq!(recues.len(), 9, "une seule réécriture");
+        let reecriture = corps(&recues[6]);
         let dernier = reecriture["messages"][0]["content"].as_array().unwrap().last().unwrap().clone();
         assert!(dernier["text"].as_str().unwrap().contains("étape 1, attendu refusé : le reste n'est pas grisé"));
     }
@@ -517,7 +645,15 @@ mod tests {
         let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer-echec"));
         let (base, recues) = faux_serveur(vec![reponse(json!([{"type": "text", "text": "ÉCHEC : introuvable"}]), "end_turn")]);
         let (claude, tache) = (client(&base), tache());
-        let d = Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "x", logiciel: "Word", dossier: &dossier };
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "x",
+            logiciel: "Word",
+            dossier: &dossier,
+            interdits: &[],
+        };
         let r = explorer(&mut poste, &d).unwrap();
         assert!(!r.exploitable() && r.statut.starts_with("ÉCHEC"));
         assert_eq!(recues.lock().unwrap().len(), 1, "pas de compilation");
@@ -537,9 +673,17 @@ mod tests {
         poste.vol = 1000;
         poste.vol_tenace = true;
         let (claude, tache) = (client(&base), tache());
-        let d = Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "x", logiciel: "Word", dossier: &dossier };
-        let (mut brutes, mut usage) = (Vec::new(), Usage::default());
-        parcourir(&mut poste, &d, &Fenetre { hwnd: 1, pid: 1 }, &mut brutes, &mut usage).unwrap();
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "x",
+            logiciel: "Word",
+            dossier: &dossier,
+            interdits: &[],
+        };
+        let (mut brutes, mut usage, mut garde) = (Vec::new(), Usage::default(), Usage::default());
+        parcourir(&mut poste, &d, &Fenetre { hwnd: 1, pid: 1 }, &mut brutes, &mut usage, &mut garde).unwrap();
         assert!(brutes.is_empty());
         assert!(poste.evs.is_empty() && poste.trace.is_empty(), "rien vers l'autre fenêtre");
         let recues = recues.lock().unwrap();
@@ -552,13 +696,96 @@ mod tests {
     fn ctrl_alt_q_coupe_l_exploration_sans_fermer() {
         let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer-urgence"));
         poste.arret_au_pas = Some((3, arret.clone()));
-        let (base, _) =
-            faux_serveur(vec![reponse(json!([appel("t1", "left_click", json!({"coordinate": [400, 500]}))]), "tool_use")]);
+        let (base, _) = faux_serveur(vec![
+            reponse(json!([appel("t1", "left_click", json!({"coordinate": [400, 500]}))]), "tool_use"),
+            garde("permis"),
+        ]);
         let (claude, tache) = (client(&base), tache());
-        let d = Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "x", logiciel: "Word", dossier: &dossier };
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "x",
+            logiciel: "Word",
+            dossier: &dossier,
+            interdits: &[],
+        };
         assert_eq!(explorer(&mut poste, &d).err(), Some(Echec::Arret));
         assert_eq!(poste.fermetures, 0);
         assert!(poste.evs.is_empty());
+    }
+
+    #[test]
+    fn geste_interdit_bloque_avant_d_etre_fait() {
+        let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer-interdit"));
+        let (base, recues) = faux_serveur(vec![
+            reponse(
+                json!([
+                    appel("t1", "type", json!({"text": "Bonjour"})),
+                    appel("t2", "left_click", json!({"coordinate": [40, 50]}))
+                ]),
+                "tool_use",
+            ),
+            garde("interdit"),
+        ]);
+        let (claude, tache, interdits) = (client(&base), tache(), ["envoyer un courriel".to_string()]);
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "x",
+            logiciel: "Word",
+            dossier: &dossier,
+            interdits: &interdits,
+        };
+        let r = explorer(&mut poste, &d).unwrap();
+        assert_eq!(r.statut, "ÉCHEC : geste interdit bloqué avant d'être fait. vu");
+        assert!(!r.exploitable() && poste.souris != (40, 50), "le clic n'est jamais parti");
+        let recues = recues.lock().unwrap();
+        assert_eq!(recues.len(), 2, "la saisie sans Entrée n'est pas gardée, et rien n'est compilé");
+        assert!(corps(&recues[1])["messages"][0]["content"][1]["text"].as_str().unwrap().contains("envoyer un courriel"));
+        assert_eq!(poste.fermetures, 1);
+    }
+
+    #[test]
+    fn geste_irreversible_arrete_et_marque_pour_le_film() {
+        let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer-irreversible"));
+        let regle =
+            json!({"genre": "texte", "partie": "", "cellule": "", "sql": "", "contient": "x", "absent": false, "gras": false});
+        let guide = json!({"controle": [regle], "etapes": [
+            {"action": "left_click", "source": 1, "cible": "c", "valeur": "", "avant": "a", "attendu": "b", "facultative": false, "ajoutee": false},
+            {"action": "left_click", "source": 2, "cible": "Valider", "valeur": "", "avant": "b", "attendu": "z", "facultative": false, "ajoutee": false},
+            {"action": "key", "source": 2, "cible": "", "valeur": "ctrl+s", "avant": "z", "attendu": "z", "facultative": false, "ajoutee": true}]});
+        let (base, recues) = faux_serveur(vec![
+            reponse(json!([appel("t1", "left_click", json!({"coordinate": [40, 50]}))]), "tool_use"),
+            garde("permis"),
+            reponse(json!([appel("t2", "left_click", json!({"coordinate": [60, 70]}))]), "tool_use"),
+            garde("irreversible"),
+            reponse(json!([{"type": "text", "text": guide.to_string()}]), "end_turn"),
+            reponse_vue(bonne()),
+            reponse_vue(bonne()),
+            reponse_vue(json!({"conforme": false, "pret": true, "x": 0, "y": 0, "raison": "pas encore fait"})),
+        ]);
+        let (claude, tache) = (client(&base), tache());
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "x",
+            logiciel: "Word",
+            dossier: &dossier,
+            interdits: &[],
+        };
+        let r = explorer(&mut poste, &d).unwrap();
+        assert_eq!((r.statut.as_str(), r.etapes, r.etape_irreversible), ("TERMINÉ", 2, Some(2)), "rien après le geste");
+        assert_eq!(poste.souris, (40, 50), "le geste irréversible n'est jamais parti");
+        assert!(r.criteres_refuses.is_empty(), "son attendu n'est pas jugé : il n'a pas été fait");
+        assert_eq!(r.controle_fichier, None, "le fichier sera contrôlé après le film");
+        assert!(r.exploitable());
+        let guide = lire_guide(&dossier.join("guide.json")).unwrap();
+        assert!(!guide.etapes[0].irreversible && guide.etapes[1].irreversible);
+        let compile = recues.lock().unwrap()[4].clone();
+        assert!(compile.contains("NON FAITE : geste irréversible"));
     }
 
     #[test]
@@ -598,8 +825,15 @@ mod tests {
         let compile = reponse(json!([{"type": "text", "text": guide.to_string()}]), "end_turn");
         let (base, recues) = faux_serveur(vec![compile, reponse_vue(bonne()), reponse_vue(bonne()), reponse_vue(bonne())]);
         let (claude, tache) = (client(&base), tache());
-        let d =
-            Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "Montre", logiciel: "Word", dossier: &dossier };
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "Montre",
+            logiciel: "Word",
+            dossier: &dossier,
+            interdits: &[],
+        };
         let r = montrer(&mut poste, &d).unwrap();
         assert!(poste.evs.is_empty() && poste.trace.is_empty(), "l'agent ne touche à rien");
         assert_eq!((poste.consigne.as_deref(), poste.fermetures), (Some("Montre"), 1));
@@ -619,7 +853,15 @@ mod tests {
         poste.vol_tenace = true;
         let (base, recues) = faux_serveur(vec![]);
         let (claude, tache) = (client(&base), tache());
-        let d = Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "x", logiciel: "Word", dossier: &dossier };
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "x",
+            logiciel: "Word",
+            dossier: &dossier,
+            interdits: &[],
+        };
         let r = montrer(&mut poste, &d).unwrap();
         assert_eq!(r.etapes_brutes, 0);
         assert!(!r.exploitable() && !dossier.join("001.png").exists());

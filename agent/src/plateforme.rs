@@ -138,6 +138,15 @@ pub struct Logiciel {
     pub processus: Option<String>,
 }
 
+/// Les actions interdites que la plateforme envoie avec la demande. Sans elles, celles du brief : jamais aucune.
+pub fn interdits(demande: &Value) -> Vec<String> {
+    let liste: Vec<String> = demande["forbidden_actions"]
+        .as_array()
+        .map(|l| l.iter().filter_map(|a| a.as_str()).map(str::trim).filter(|a| !a.is_empty()).map(String::from).collect())
+        .unwrap_or_default();
+    if liste.is_empty() { crate::claude::INTERDITS.map(String::from).to_vec() } else { liste }
+}
+
 /// `trouver` donne le chemin d'un exécutable installé, comme `poste::programme`.
 pub fn logiciel(demande: &Value, trouver: impl Fn(&str) -> Option<PathBuf>) -> Result<Logiciel, String> {
     let office = |nom, exe: &str, extension, attente, processus: bool| -> Result<Logiciel, String> {
@@ -236,6 +245,13 @@ mod tests {
         let web = logiciel(&json!({"software": "web", "url": "https://erp.test/factures"}), installe).unwrap();
         assert_eq!(web.ouvrir, [r"C:\Prog\msedge.exe", "--new-window", "https://erp.test/factures"], "Edge sans Chrome");
         assert!(web.extension.is_none());
+    }
+
+    #[test]
+    fn interdits_de_l_entreprise_sinon_ceux_du_brief() {
+        assert_eq!(interdits(&json!({"forbidden_actions": [" payer ", "", "supprimer"]})), ["payer", "supprimer"]);
+        assert_eq!(interdits(&json!({"forbidden_actions": []})).len(), 4, "jamais aucun interdit");
+        assert_eq!(interdits(&json!({})).len(), 4);
     }
 
     #[test]

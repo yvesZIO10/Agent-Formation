@@ -67,6 +67,9 @@ pub struct Etape {
     /// Pour une fenêtre qui peut ne pas revenir : sautée si son `avant` n'est pas vrai.
     #[serde(default)]
     pub facultative: bool,
+    /// Un geste que rien ne défait : jamais fait avant la validation du scénario, donc ni exploré ni répété, seulement filmé.
+    #[serde(default)]
+    pub irreversible: bool,
 }
 
 #[derive(Deserialize)]
@@ -531,6 +534,7 @@ mod tests {
             avant: "avant".into(),
             attendu: "attendu".into(),
             facultative: false,
+            irreversible: false,
         }
     }
 
