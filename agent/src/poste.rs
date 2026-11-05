@@ -617,6 +617,42 @@ pub fn coffre_ecrire(cible: &str, adresse: &str, jeton: &str) -> Result<(), Stri
     Ok(())
 }
 
+/// La personne tape elle-même l'identifiant d'un site dans la fenêtre de Windows : il va droit au coffre, sans passer
+/// par l'agent ailleurs qu'en mémoire. Faux si elle annule.
+pub fn coffre_demander(cible: &str, site: &str) -> Result<bool, String> {
+    let (mut utilisateur, mut secret) = ([0u16; CREDUI_MAX_USERNAME_LENGTH as usize + 1], [0u16; 257]);
+    let message = large(&format!(
+        "Identifiant de l'agent pour {site}. Il reste dans le coffre de Windows : ni la plateforme ni Claude ne le voient."
+    ));
+    let titre = large("Agent-Formation");
+    let info = CREDUI_INFOW {
+        cbSize: size_of::<CREDUI_INFOW>() as u32,
+        pszMessageText: message.as_ptr(),
+        pszCaptionText: titre.as_ptr(),
+        ..Default::default()
+    };
+    let drapeaux = CREDUI_FLAGS_GENERIC_CREDENTIALS
+        | CREDUI_FLAGS_ALWAYS_SHOW_UI
+        | CREDUI_FLAGS_DO_NOT_PERSIST
+        | CREDUI_FLAGS_EXCLUDE_CERTIFICATES;
+    let mut garder = 0;
+    let (u, s) = (utilisateur.len() as u32, secret.len() as u32);
+    let (pu, ps) = (utilisateur.as_mut_ptr(), secret.as_mut_ptr());
+    // SAFETY: tampons de la taille annoncée, chaînes terminées par zéro et vivantes pendant l'appel.
+    let retour =
+        unsafe { CredUIPromptForCredentialsW(&info, large(site).as_ptr(), null(), 0, pu, u, ps, s, &mut garder, drapeaux) };
+    match retour {
+        0 => {}
+        ERROR_CANCELLED => return Ok(false),
+        e => return Err(format!("fenêtre d'identifiant de Windows : erreur {e}")),
+    }
+    let texte = |t: &[u16]| String::from_utf16_lossy(&t[..t.iter().position(|&c| c == 0).unwrap_or(t.len())]);
+    // ponytail: les String ne sont pas effacées de la mémoire. Un coffre qui rend des octets effaçables, si un audit l'exige.
+    let ecrit = coffre_ecrire(cible, &texte(&utilisateur), &texte(&secret));
+    secret.fill(0);
+    ecrit.map(|()| true)
+}
+
 /// L'adresse et le jeton rangés par `coffre_ecrire`, ou rien.
 pub fn coffre_lire(cible: &str) -> Option<(String, String)> {
     let mut lu: *mut CREDENTIALW = null_mut();

@@ -151,6 +151,18 @@ pub struct Logiciel {
     pub processus: Option<String>,
 }
 
+/// Le coffre d'un site : un par hôte, comme le navigateur garde ses mots de passe.
+pub fn cible_site(site: &str) -> String {
+    format!("Agent-Formation/site/{}", site.to_lowercase())
+}
+
+/// L'hôte d'une adresse http ou https, ou rien.
+pub fn site(url: &str) -> Option<String> {
+    let reste = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))?;
+    let hote = reste.split(['/', '?', '#']).next()?.rsplit('@').next()?;
+    (!hote.is_empty()).then(|| hote.to_lowercase())
+}
+
 /// Les actions interdites que la plateforme envoie avec la demande. Sans elles, celles du brief : jamais aucune.
 pub fn interdits(demande: &Value) -> Vec<String> {
     let liste: Vec<String> = demande["forbidden_actions"]
@@ -258,6 +270,15 @@ mod tests {
         let web = logiciel(&json!({"software": "web", "url": "https://erp.test/factures"}), installe).unwrap();
         assert_eq!(web.ouvrir, [r"C:\Prog\msedge.exe", "--new-window", "https://erp.test/factures"], "Edge sans Chrome");
         assert!(web.extension.is_none());
+    }
+
+    #[test]
+    fn hote_d_une_adresse() {
+        assert_eq!(site("https://Erp.Exemple.test/factures?x=1").as_deref(), Some("erp.exemple.test"));
+        assert_eq!(site("http://moi:pass@erp.test:8080/").as_deref(), Some("erp.test:8080"));
+        assert_eq!(site("file:///C:/x"), None);
+        assert_eq!(site("--remote-debugging-port=9222"), None);
+        assert_eq!(cible_site("ERP.test"), "Agent-Formation/site/erp.test");
     }
 
     #[test]

@@ -8,11 +8,12 @@ use std::time::Instant;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::claude::{Brute, Claude, Usage, Verdict, resultat, utilisateur};
+use crate::claude::{Brute, Claude, SE_CONNECTER, Usage, Verdict, resultat, utilisateur};
 use crate::controle::controler;
 use crate::ecran::{SEUIL_ECART, ecart, ecran_stable};
 use crate::gestes::{Arret, Bouton, Echec, Fenetre, Poste, R, banc, executer, ramener};
 use crate::journal::{self, Evenement};
+use crate::plateforme;
 use crate::rejeu::{Action, Etape, Guide, Tache, copier_document, lire_guide, remettre};
 
 const MAX_TOURS: usize = 40;
@@ -29,6 +30,8 @@ pub struct Demande<'a> {
     pub dossier: &'a Path,
     /// Les actions interdites que la garde fait respecter.
     pub interdits: &'a [String],
+    /// L'hôte d'un site, pour son identifiant dans le coffre de Windows.
+    pub site: Option<&'a str>,
 }
 
 #[derive(Default, Serialize)]
@@ -177,6 +180,39 @@ fn outil(poste: &mut impl Poste, arret: &Arret, fenetre: &Fenetre, nom: &str, e:
     }
 }
 
+/// Remplit le formulaire de connexion avec l'identifiant du coffre, puis Entrée. Le parcours garde l'écran du
+/// formulaire vide, jamais un écran où une valeur est tapée : rien de l'identifiant ne part chez Claude.
+fn connecter(
+    poste: &mut impl Poste,
+    d: &Demande,
+    fenetre: &Fenetre,
+    entree: &Value,
+    (utilisateur, secret): &(String, String),
+    brutes: &mut Vec<Value>,
+) -> R<()> {
+    let champs = [("identifiant", utilisateur), ("mot_de_passe", secret)];
+    let champs: Vec<((i64, i64), &String)> =
+        champs.iter().filter_map(|(champ, valeur)| point(entree, champ).ok().map(|p| (p, *valeur))).collect();
+    if champs.is_empty() {
+        return Err(Echec::Banc("aucun champ de connexion donné".into()));
+    }
+    ramener(poste, d.arret, fenetre)?;
+    let vide = poste.capture()?.png()?;
+    poste.devant()?;
+    let reference = format!("{:03}.png", brutes.len() + 1);
+    fs::write(d.dossier.join(&reference), vide).map_err(banc)?;
+    for ((x, y), valeur) in champs {
+        dans_ecran(poste, (x, y))?;
+        ramener(poste, d.arret, fenetre)?;
+        executer(poste, d.arret, &etape(Action::LeftClick, ""), (x, y), &mut None)?;
+        executer(poste, d.arret, &etape(Action::Key, "ctrl+a"), (0, 0), &mut None)?;
+        executer(poste, d.arret, &etape(Action::Type, valeur), (0, 0), &mut None)?;
+    }
+    executer(poste, d.arret, &etape(Action::Key, "enter"), (0, 0), &mut None)?;
+    brutes.push(json!({"action": "connexion", "entree": {}, "reference": reference}));
+    Ok(())
+}
+
 /// Ce que la garde doit juger avant qu'il parte. Une capture, un défilement ou une saisie sans Entrée ne changent rien.
 fn a_garder(nom: &str, entree: &Value) -> Option<String> {
     let texte = entree["text"].as_str().unwrap_or_default();
@@ -262,6 +298,41 @@ fn parcourir(
                 continue;
             }
             let nom = appel["name"].as_str().unwrap_or_default();
+            if nom == SE_CONNECTER {
+                let cible = d.site.map(plateforme::cible_site).unwrap_or_default();
+                let Some(identifiant) = crate::poste::coffre_lire(&cible) else {
+                    let site = d.site.unwrap_or("ce logiciel");
+                    return Ok(format!(
+                        "ÉCHEC : {site} demande une connexion, et aucun identifiant n'est rangé sur le poste pour ce site."
+                    ));
+                };
+                let debut = Instant::now();
+                let fait = connecter(poste, d, fenetre, &appel["input"], &identifiant, brutes);
+                let raison = match &fait {
+                    Err(Echec::Banc(e) | Echec::Relance(e)) => e.as_str(),
+                    _ => "",
+                };
+                let decision = if raison.is_empty() { "fait" } else { "erreur" };
+                let duree_ms = debut.elapsed().as_millis();
+                journal::noter(Evenement {
+                    phase: "exploration",
+                    etape: brutes.len(),
+                    action: nom,
+                    decision,
+                    raison,
+                    duree_ms,
+                    ecran: None,
+                });
+                match fait {
+                    Ok(()) => resultats.push(resultat(appel, "Connexion envoyée.", None, false)),
+                    Err(Echec::Arret) => return Err(Echec::Arret),
+                    Err(Echec::Banc(e) | Echec::Relance(e)) => {
+                        panne = true;
+                        resultats.push(resultat(appel, &e, None, true));
+                    }
+                }
+                continue;
+            }
             let debut_garde = Instant::now();
             let jugement = match garder(poste, d, fenetre, nom, &appel["input"], garde) {
                 Ok(jugement) => jugement,
@@ -326,7 +397,7 @@ fn parcourir(
         // Le modèle voit l'effet de sa dernière action sans redemander une capture.
         let dernier = r.appels.last().and_then(|a| a["name"].as_str()).unwrap_or_default();
         if !panne
-            && !matches!(dernier, "screenshot" | "zoom")
+            && !matches!(dernier, "screenshot" | "zoom" | SE_CONNECTER)
             && ramener(poste, d.arret, fenetre).is_ok()
             && let Ok(image) = poste.capture()
             && poste.devant().is_ok()
@@ -394,6 +465,10 @@ fn structurer(d: &Demande, document: Option<&Path>, brutes: &[Value], r: &mut Ra
     for (i, e) in brutes.iter().enumerate() {
         let (action, entree) = (e["action"].as_str().unwrap_or_default(), &e["entree"]);
         let texte = match e["irreversible"] == true {
+            _ if action == "connexion" => format!(
+                "Étape brute {} : connexion au site, faite par l'agent hors caméra. Écran du formulaire vide, avant la connexion :",
+                i + 1
+            ),
             true => format!(
                 "Étape brute {} : {action} {entree}. NON FAITE : geste irréversible, arrêté avant d'être fait. Il sera fait au \
                  film, après validation par une personne. Écran juste avant ce geste, la croix rouge marque le point visé :",
@@ -588,6 +663,7 @@ mod tests {
             logiciel: "Word",
             dossier: &dossier,
             interdits: &[],
+            site: None,
         };
         let r = explorer(&mut poste, &d).unwrap();
         assert_eq!((r.statut.as_str(), r.etapes_brutes, r.etapes), ("TERMINÉ", 2, 1));
@@ -649,6 +725,7 @@ mod tests {
             logiciel: "Word",
             dossier: &dossier,
             interdits: &[],
+            site: None,
         };
         let r = explorer(&mut poste, &d).unwrap();
         assert_eq!(r.criteres_refuses, ["étape 1, attendu refusé : le reste n'est pas grisé"]);
@@ -658,6 +735,69 @@ mod tests {
         let reecriture = corps(&recues[6]);
         let dernier = reecriture["messages"][0]["content"].as_array().unwrap().last().unwrap().clone();
         assert!(dernier["text"].as_str().unwrap().contains("étape 1, attendu refusé : le reste n'est pas grisé"));
+    }
+
+    fn tape(poste: &FauxPoste) -> String {
+        let unites: Vec<u16> =
+            poste.evs().iter().filter_map(|e| if let Ev::Unicode(u, false) = e { Some(*u) } else { None }).collect();
+        String::from_utf16_lossy(&unites)
+    }
+
+    #[test]
+    fn connexion_par_le_coffre_sans_que_claude_voie_rien() {
+        let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer-connexion"));
+        let site = format!("essai-{}.test", std::process::id());
+        let cible = plateforme::cible_site(&site);
+        crate::poste::coffre_ecrire(&cible, "compta@exemple.test", "Secret-42").unwrap();
+        let connexion = json!({"type": "tool_use", "id": "t1", "name": "se_connecter",
+            "input": {"identifiant": [40, 50], "mot_de_passe": [40, 80]}});
+        let (base, recues) = faux_serveur(vec![
+            reponse(json!([connexion]), "tool_use"),
+            reponse(json!([{"type": "text", "text": "ÉCHEC : la suite n'importe pas ici"}]), "end_turn"),
+        ]);
+        let (claude, tache) = (client(&base), tache());
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "x",
+            logiciel: "un site",
+            dossier: &dossier,
+            interdits: &[],
+            site: Some(&site),
+        };
+        let r = explorer(&mut poste, &d);
+        crate::poste::coffre_effacer(&cible);
+        r.unwrap();
+        assert_eq!(tape(&poste), "compta@exemple.testSecret-42", "le coffre va droit au clavier");
+        assert_eq!(poste.souris, (40, 80));
+        let recues = recues.lock().unwrap();
+        assert!(recues.iter().all(|r| !r.contains("compta@exemple") && !r.contains("Secret-42")), "rien chez Claude");
+        let retour = &corps(&recues[1])["messages"][2]["content"][0];
+        assert_eq!((retour["content"].as_str(), retour.get("toolset_name")), (Some("Connexion envoyée."), None));
+        assert!(retour.get("content").unwrap().is_string(), "aucune capture après la saisie");
+    }
+
+    #[test]
+    fn sans_identifiant_dans_le_coffre_la_demande_le_dit() {
+        let (mut poste, arret, dossier) =
+            (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer-sans-identifiant"));
+        let connexion = json!({"type": "tool_use", "id": "t1", "name": "se_connecter", "input": {"identifiant": [40, 50]}});
+        let (base, _) = faux_serveur(vec![reponse(json!([connexion]), "tool_use")]);
+        let (claude, tache) = (client(&base), tache());
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "x",
+            logiciel: "un site",
+            dossier: &dossier,
+            interdits: &[],
+            site: Some("jamais-range.test"),
+        };
+        let r = explorer(&mut poste, &d).unwrap();
+        assert!(r.statut.starts_with("ÉCHEC : jamais-range.test demande une connexion"), "{}", r.statut);
+        assert!(tape(&poste).is_empty());
     }
 
     #[test]
@@ -673,6 +813,7 @@ mod tests {
             logiciel: "Word",
             dossier: &dossier,
             interdits: &[],
+            site: None,
         };
         let r = explorer(&mut poste, &d).unwrap();
         assert!(!r.exploitable() && r.statut.starts_with("ÉCHEC"));
@@ -701,6 +842,7 @@ mod tests {
             logiciel: "Word",
             dossier: &dossier,
             interdits: &[],
+            site: None,
         };
         let (mut brutes, mut usage, mut garde) = (Vec::new(), Usage::default(), Usage::default());
         parcourir(&mut poste, &d, &Fenetre { hwnd: 1, pid: 1 }, &mut brutes, &mut usage, &mut garde).unwrap();
@@ -729,6 +871,7 @@ mod tests {
             logiciel: "Word",
             dossier: &dossier,
             interdits: &[],
+            site: None,
         };
         assert_eq!(explorer(&mut poste, &d).err(), Some(Echec::Arret));
         assert_eq!(poste.fermetures, 0);
@@ -757,6 +900,7 @@ mod tests {
             logiciel: "Word",
             dossier: &dossier,
             interdits: &interdits,
+            site: None,
         };
         let r = explorer(&mut poste, &d).unwrap();
         assert_eq!(r.statut, "ÉCHEC : geste interdit bloqué avant d'être fait. vu");
@@ -795,6 +939,7 @@ mod tests {
             logiciel: "Word",
             dossier: &dossier,
             interdits: &[],
+            site: None,
         };
         let r = explorer(&mut poste, &d).unwrap();
         assert_eq!((r.statut.as_str(), r.etapes, r.etape_irreversible), ("TERMINÉ", 2, Some(2)), "rien après le geste");
@@ -853,6 +998,7 @@ mod tests {
             logiciel: "Word",
             dossier: &dossier,
             interdits: &[],
+            site: None,
         };
         let r = montrer(&mut poste, &d).unwrap();
         assert!(poste.evs.is_empty() && poste.trace.is_empty(), "l'agent ne touche à rien");
@@ -881,6 +1027,7 @@ mod tests {
             logiciel: "Word",
             dossier: &dossier,
             interdits: &[],
+            site: None,
         };
         let r = montrer(&mut poste, &d).unwrap();
         assert_eq!(r.etapes_brutes, 0);
