@@ -114,12 +114,12 @@ class AgentRunEntity implements WorkspaceScoped
         return $this->durationSeconds;
     }
 
-    public function finish(AgentRunStatus $status): void
+    public function finish(AgentRunStatus $status, ?string $reason = null): void
     {
         $now = new DateTimeImmutable();
         $this->status = $status;
         $this->finishedAt = $now;
         $this->durationSeconds = $now->getTimestamp() - $this->startedAt->getTimestamp();
-        $this->trainingRequest->runEnded($status);
+        $this->trainingRequest->runEnded($status, $reason);
     }
 }

@@ -143,6 +143,7 @@ export function Training() {
                                     {softwareOptions().find((option) => option.value === item.software)?.label}
                                     {item.url && <> · {item.url}</>}
                                 </p>
+                                {item.failure_reason && <Alert variant="destructive">{item.failure_reason}</Alert>}
                                 {item.scenario && <Scenario scenario={item.scenario} />}
                                 {item.status === 'proposed' && <Decision path={`${path}/${item.id}`} reload={reload} />}
                             </Card>

@@ -34,7 +34,10 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
         $run = $this->ownRun($this->em, $request);
 
         $payload = $this->payload($request);
-        $this->validator->validate($payload, ['status' => 'required|in:succeeded,failed,stopped']);
+        $this->validator->validate($payload, [
+            'status' => 'required|in:succeeded,failed,stopped',
+            'reason' => 'nullable|string|max:500',
+        ]);
 
         if (!$run->isRunning()) {
             throw new HttpException(
@@ -44,7 +47,7 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
             );
         }
 
-        $run->finish(AgentRunStatus::from($payload['status']));
+        $run->finish(AgentRunStatus::from($payload['status']), $payload['reason'] ?? null);
         $this->audit->record(
             $this->workstation($request),
             'agent.run.finished',

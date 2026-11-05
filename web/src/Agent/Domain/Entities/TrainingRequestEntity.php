@@ -53,6 +53,10 @@ class TrainingRequestEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $scenario = null;
 
+    /** Why the agent gave up, in its own words, for the person who asked. */
+    #[ORM\Column(name: 'failure_reason', type: Types::STRING, length: 500, nullable: true)]
+    private ?string $failureReason = null;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
@@ -103,6 +107,11 @@ class TrainingRequestEntity implements WorkspaceScoped
         return $this->scenario;
     }
 
+    public function getFailureReason(): ?string
+    {
+        return $this->failureReason;
+    }
+
     public function getCreatedAt(): DateTimeInterface
     {
         return $this->createdAt;
@@ -133,7 +142,7 @@ class TrainingRequestEntity implements WorkspaceScoped
         return true;
     }
 
-    public function runEnded(AgentRunStatus $status): void
+    public function runEnded(AgentRunStatus $status, ?string $reason = null): void
     {
         $this->status = match (true) {
             $this->status === TrainingRequestStatus::RECORDING && $status === AgentRunStatus::SUCCEEDED
@@ -143,5 +152,6 @@ class TrainingRequestEntity implements WorkspaceScoped
                 => TrainingRequestStatus::FAILED,
             default => $this->status,
         };
+        $this->failureReason = $this->status === TrainingRequestStatus::FAILED ? $reason : null;
     }
 }

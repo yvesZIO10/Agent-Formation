@@ -125,10 +125,12 @@ Seule une personne fait passer une demande de `proposed` à `validated` ou `reje
 `PATCH /runs/{id}`, à la fin de chaque exécution, y compris après un arrêt d'urgence.
 
 ```json
-{ "status": "succeeded" }
+{ "status": "failed", "reason": "Le document obtenu ne correspond pas à ce que demandait la consigne." }
 ```
 
 Valeurs : `succeeded`, `failed`, `stopped`. La durée est calculée par le serveur. Une exploration terminée sans scénario proposé fait échouer sa demande. Un enregistrement `succeeded` termine la sienne, tout autre statut la fait échouer.
+
+`reason` est facultatif, 500 caractères au plus. Si la demande échoue, la raison s'affiche sous « Échec » pour la personne qui l'a faite. Sinon, elle est ignorée.
 
 Tokens et coût ne s'envoient pas : ils viennent des réponses d'Anthropic.
 

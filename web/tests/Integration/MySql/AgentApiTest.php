@@ -283,6 +283,20 @@ final class AgentApiTest extends AgentTestCase
         self::assertSame('failed', $this->connection()->fetchOne('SELECT status FROM training_request'));
     }
 
+    public function testTheReasonOfAFailureReachesThePersonWhoAsked(): void
+    {
+        $token = $this->paired()['token'];
+        $run = $this->startRun($token);
+        $path = "/api/agent/runs/$run";
+
+        $long = ['status' => 'failed', 'reason' => str_repeat('x', 501)];
+        self::assertSame(400, $this->agent('PATCH', $path, $token, $long)->getStatusCode());
+        $this->agent('PATCH', $path, $token, ['status' => 'failed', 'reason' => 'Word ne s’ouvre pas.']);
+
+        $requests = $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/training-requests", $this->c->creator));
+        self::assertSame('Word ne s’ouvre pas.', $requests['data'][0]['failure_reason']);
+    }
+
     public function testARunCannotStateItsCost(): void
     {
         $token = $this->paired()['token'];
