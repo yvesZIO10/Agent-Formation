@@ -415,9 +415,22 @@ fn parcourir(
 
 /// Le juge du rejeu pose ses questions sur les écrans mêmes du parcours, où chaque action a réussi : un critère qu'il
 /// y refuse ferait échouer toutes les répétitions. L'écran qui suit une étape est celui de son étape brute `source`.
-fn juger(d: &Demande, depart: &[u8], ecrans: &[Brute], scenario: &Value, etapes: &[Etape], usage: &mut Usage) -> R<Vec<String>> {
+/// Après une connexion, l'écran de départ est le formulaire : la vidéo, elle, part du site connecté, que le parcours
+/// ne capture pas. Le avant de la première étape n'y est pas jugé ; la répétition le jugera sur le vrai écran.
+fn juger(
+    d: &Demande,
+    depart: &[u8],
+    ecrans: &[Brute],
+    scenario: &Value,
+    etapes: &[Etape],
+    connecte: bool,
+    usage: &mut Usage,
+) -> R<Vec<String>> {
     let mut refus = Vec::new();
     for i in 0..=etapes.len() {
+        if i == 0 && connecte {
+            continue;
+        }
         let (fait, suivante) = (i.checked_sub(1).map(|j| &etapes[j]), etapes.get(i));
         let png = match i {
             0 => Some(depart),
@@ -483,10 +496,11 @@ fn structurer(d: &Demande, document: Option<&Path>, brutes: &[Value], r: &mut Ra
     }
     let chemin = d.dossier.join("guide.json");
     let irreversible = brutes.iter().position(|e| e["irreversible"] == true).map(|i| i as u64 + 1);
+    let connecte = brutes.iter().any(|e| e["action"] == "connexion");
     let mut scenario = d.claude.compiler(d.consigne, d.logiciel, &depart, &ecrans, "", &mut r.usage).map_err(banc)?;
     marquer(&mut scenario, irreversible);
     let mut lu = ecrire_guide(&chemin, &scenario)?;
-    r.criteres_refuses = juger(d, &depart, &ecrans, &scenario, &lu.etapes, &mut r.usage_juge)?;
+    r.criteres_refuses = juger(d, &depart, &ecrans, &scenario, &lu.etapes, connecte, &mut r.usage_juge)?;
     // ponytail: une seule réécriture. Un critère encore refusé reste signalé pour la relecture humaine.
     if !r.criteres_refuses.is_empty() {
         let retour = format!(
@@ -498,7 +512,7 @@ fn structurer(d: &Demande, document: Option<&Path>, brutes: &[Value], r: &mut Ra
         scenario = d.claude.compiler(d.consigne, d.logiciel, &depart, &ecrans, &retour, &mut r.usage).map_err(banc)?;
         marquer(&mut scenario, irreversible);
         lu = ecrire_guide(&chemin, &scenario)?;
-        r.criteres_refuses = juger(d, &depart, &ecrans, &scenario, &lu.etapes, &mut r.usage_juge)?;
+        r.criteres_refuses = juger(d, &depart, &ecrans, &scenario, &lu.etapes, connecte, &mut r.usage_juge)?;
     }
     r.etapes = lu.etapes.len();
     r.etapes_ajoutees = (1..=lu.etapes.len()).filter(|&i| scenario["etapes"][i - 1]["ajoutee"] == true).collect();
