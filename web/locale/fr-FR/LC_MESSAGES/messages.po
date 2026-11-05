@@ -48394,3 +48394,33 @@ msgstr "L'agent a ajouté des étapes que personne ne lui a montrées. Vérifiez
 
 msgid "Added by the agent"
 msgstr "Ajoutée par l'agent"
+
+msgid "Click on"
+msgstr "Cliquer sur"
+
+msgid "Double-click on"
+msgstr "Double-cliquer sur"
+
+msgid "Select"
+msgstr "Sélectionner"
+
+msgid "Right-click on"
+msgstr "Clic droit sur"
+
+msgid "Drag"
+msgstr "Faire glisser"
+
+msgid "Type the text"
+msgstr "Saisir le texte"
+
+msgid "Press"
+msgstr "Appuyer sur"
+
+msgid "Scroll"
+msgstr "Faire défiler"
+
+msgid "Wait"
+msgstr "Attendre"
+
+msgid "Expected result"
+msgstr "Résultat attendu"

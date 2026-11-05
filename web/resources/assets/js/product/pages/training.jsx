@@ -59,6 +59,22 @@ function NewRequest({ path, reload }) {
     );
 }
 
+/** What each gesture of the guide means for the expert who reads it. */
+const actionLabels = () => ({
+    left_click: __('Click on'),
+    double_click: __('Double-click on'),
+    triple_click: __('Select'),
+    right_click: __('Right-click on'),
+    left_click_drag: __('Drag'),
+    type: __('Type the text'),
+    key: __('Press'),
+    scroll: __('Scroll'),
+    wait: __('Wait'),
+});
+
+/** `ctrl+s` as printed on the keyboard: Ctrl+S. */
+const keys = (value = '') => value.split('+').map((key) => key.charAt(0).toUpperCase() + key.slice(1)).join('+');
+
 /** The agent's guide, step by step. A step the agent added, unseen in the demonstration, is flagged for the expert. */
 function Scenario({ scenario }) {
     if (!Array.isArray(scenario.etapes)) {
@@ -73,9 +89,16 @@ function Scenario({ scenario }) {
             )}
             <ol className="grid list-decimal gap-1 pl-5 text-sm">
                 {scenario.etapes.map((step, index) => (
-                    <li key={index}>
-                        <span className="font-mono text-xs">{step.action}</span> {step.cible || step.valeur}
-                        {step.ajoutee && <Badge variant="warning" className="ml-2">{__('Added by the agent')}</Badge>}
+                    <li key={index} className="space-y-1">
+                        <p>
+                            <span className="font-medium">{actionLabels()[step.action] ?? step.action}</span>
+                            {step.action === 'key' ? ` ${keys(step.valeur)}` : step.cible && ` ${step.cible}`}
+                            {step.ajoutee && <Badge variant="warning" className="ml-2">{__('Added by the agent')}</Badge>}
+                        </p>
+                        {step.action === 'type' && step.valeur && (
+                            <p className="rounded-md bg-muted p-2 whitespace-pre-wrap">{step.valeur.trimEnd()}</p>
+                        )}
+                        {step.attendu && <p className="text-xs text-muted-foreground">{__('Expected result')} : {step.attendu}</p>}
                     </li>
                 ))}
             </ol>
