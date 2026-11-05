@@ -83,6 +83,8 @@ Chaque requête authentifiée met à jour la dernière activité, à la minute p
 
 Dans le scénario, une étape à `"ajoutee": true` n'apparaît pas dans la démonstration de l'expert. La page des demandes la signale avant la validation.
 
+Une étape à `"irreversible": true` est la dernière. La garde de l'agent l'a jugée impossible à défaire : elle n'a été ni faite pendant l'exploration, ni répétée. Elle ne sera faite qu'au film, et la validation par une personne vaut confirmation. La page des demandes l'affiche avec le badge « Irréversible ».
+
 | Statut de la demande | Signification |
 | --- | --- |
 | `submitted` | À explorer. Rendue par `next` |
@@ -110,9 +112,12 @@ Seule une personne fait passer une demande de `proposed` à `validated` ou `reje
   "kind": "recording",
   "status": "running",
   "duration_seconds": null,
-  "request": { "id": "…", "prompt": "…", "status": "recording", "scenario": { }, "created_at": 1793620800 }
+  "request": { "id": "…", "prompt": "…", "status": "recording", "scenario": { }, "created_at": 1793620800,
+               "forbidden_actions": ["valider un paiement, un virement ou une commande", "…"] }
 }
 ```
+
+`forbidden_actions` est la liste de l'entreprise pour ce logiciel, réglée sur la page Postes, ou à défaut celle du brief. Elle n'est jamais vide. Avant chaque clic, glissé, touche ou saisie avec Entrée, la garde de l'agent juge le geste sur l'écran. Un geste interdit est bloqué et l'exploration échoue.
 
 `PUT /runs/{id}/scenario`, sur une exploration en cours. Limite de 1 Mio.
 
@@ -136,6 +141,15 @@ Tokens et coût ne s'envoient pas : ils viennent des réponses d'Anthropic.
 
 Une exécution sert à un seul poste : un autre poste reçoit `404`.
 
+`POST /runs/{id}/events`, sur une exécution en cours, 100 événements au plus par appel.
+
+```json
+{ "events": [ { "phase": "exploration", "step": 3, "action": "left_click", "decision": "garde : permis",
+                "reason": "Bouton Gras du ruban", "duration_ms": 812, "screenshot_sha256": "…" } ] }
+```
+
+Chaque événement devient une ligne `agent.step` du journal d'audit signé. `phase` vaut `exploration`, `repetition` ou `recording`. `reason` fait 250 octets au plus, et `screenshot_sha256` est l'empreinte de la capture, qui reste sur le poste. Aucune valeur tapée n'est envoyée. L'agent envoie son journal juste avant `PATCH /runs/{id}`.
+
 ## Relais Claude
 
 `POST /runs/{id}/claude/messages`, sur une exécution en cours.
@@ -157,12 +171,12 @@ Corps et réponses ne sont ni journalisés ni stockés. Seuls le modèle, les to
 
 ## Journal d'audit
 
-`agent.pairing.code_created`, `agent.pairing.exchanged`, `agent.workstation.revoked`, `agent.token.refused`, `agent.run.started`, `agent.run.finished`, `agent.scenario.proposed`, `agent.scenario.decided`, `agent.relay`.
+`agent.pairing.code_created`, `agent.pairing.exchanged`, `agent.workstation.revoked`, `agent.token.refused`, `agent.run.started`, `agent.run.finished`, `agent.scenario.proposed`, `agent.scenario.decided`, `agent.relay`, `agent.step`, `agent.forbidden_actions.updated`.
 
 ## Boucle type
 
 1. `POST /pair` une fois, puis `GET /workstation` à chaque démarrage.
 2. `GET /requests/next` régulièrement.
 3. `POST /runs`, puis selon `kind` :
-   - `exploration` : relais Claude, `PUT /runs/{id}/scenario`, `PATCH /runs/{id}` ;
-   - `recording` : rejeu du scénario de la réponse, relais Claude, `PATCH /runs/{id}`.
+   - `exploration` : relais Claude, `PUT /runs/{id}/scenario`, `POST /runs/{id}/events`, `PATCH /runs/{id}` ;
+   - `recording` : rejeu du scénario de la réponse, relais Claude, `POST /runs/{id}/events`, `PATCH /runs/{id}`.

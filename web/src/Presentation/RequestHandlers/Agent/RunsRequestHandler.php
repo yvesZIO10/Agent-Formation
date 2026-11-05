@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Agent;
 
+use Agent\Application\ForbiddenActions;
 use Agent\Application\WorkstationAudit;
 use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
@@ -34,6 +35,7 @@ class RunsRequestHandler extends WorkstationApi implements RequestHandlerInterfa
         private EntityManagerInterface $em,
         private Validator $validator,
         private WorkstationAudit $audit,
+        private ForbiddenActions $forbidden,
     ) {
     }
 
@@ -68,6 +70,8 @@ class RunsRequestHandler extends WorkstationApi implements RequestHandlerInterfa
         $this->em->persist($run);
         $this->audit->record($this->workstation($request), 'agent.run.started', 'agent_run', (string) $run->getId(), metadata: ['kind' => $kind->value]);
 
-        return new JsonResponse(new AgentRunResource($run), StatusCode::CREATED);
+        $forbidden = $this->forbidden->of($training->getWorkspace(), $training->getSoftware());
+
+        return new JsonResponse(new AgentRunResource($run, $forbidden), StatusCode::CREATED);
     }
 }

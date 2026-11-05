@@ -38,6 +38,7 @@ final class PrivacyDatabaseEraser
         'workstation_pairing_code',
         'training_request',
         'agent_run',
+        'agent_forbidden_actions',
     ];
 
     private Connection $connection;

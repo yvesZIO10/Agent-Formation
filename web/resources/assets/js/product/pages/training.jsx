@@ -81,9 +81,15 @@ function Scenario({ scenario }) {
         return <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(scenario, null, 2)}</pre>;
     }
     const added = scenario.etapes.filter((step) => step.ajoutee).length;
+    const irreversible = scenario.etapes.some((step) => step.irreversible);
 
     return (
         <div className="grid gap-2">
+            {irreversible && (
+                <Alert variant="destructive">
+                    {__('A step cannot be undone. The agent stopped just before it: it will do it for the first time during the recording, once you validate.')}
+                </Alert>
+            )}
             {added > 0 && (
                 <Alert variant="warning">{__('The agent added steps that nobody showed it. Check them before validating.')}</Alert>
             )}
@@ -94,6 +100,7 @@ function Scenario({ scenario }) {
                             <span className="font-medium">{actionLabels()[step.action] ?? step.action}</span>
                             {step.action === 'key' ? ` ${keys(step.valeur)}` : step.cible && ` ${step.cible}`}
                             {step.ajoutee && <Badge variant="warning" className="ml-2">{__('Added by the agent')}</Badge>}
+                            {step.irreversible && <Badge variant="destructive" className="ml-2">{__('Irreversible')}</Badge>}
                         </p>
                         {step.action === 'type' && step.valeur && (
                             <p className="rounded-md bg-muted p-2 whitespace-pre-wrap">{step.valeur.trimEnd()}</p>
@@ -103,6 +110,47 @@ function Scenario({ scenario }) {
                 ))}
             </ol>
         </div>
+    );
+}
+
+const phaseLabels = () => ({ exploration: __('Exploration'), repetition: __('Rehearsal'), recording: __('Recording') });
+const kindLabels = () => ({ exploration: __('Exploration'), recording: __('Recording') });
+
+/** What the agent did, gesture by gesture, read back from the signed ledger. Loaded when opened. */
+function Journal({ path }) {
+    const [data, setData] = useState(null);
+    const [error, setError] = useState(null);
+    const open = (event) => {
+        if (event.currentTarget.open && !data) {
+            api('GET', `${path}/journal`).then(setData, setError);
+        }
+    };
+    const action = (name) => ({ ...actionLabels(), regard: __('Look at the screen'), se_connecter: __('Sign in to the site') })[name] ?? name;
+
+    return (
+        <details className="text-sm" onToggle={open}>
+            <summary className="cursor-pointer text-muted-foreground">{__('Journal of the agent')}</summary>
+            {error && <LoadError error={error} />}
+            {data && data.data.length === 0 && <p className="mt-2 text-muted-foreground">{__('The agent has done nothing yet.')}</p>}
+            {data && data.data.map((run) => (
+                <div key={run.id} className="mt-3 grid gap-1">
+                    <p className="font-medium">
+                        {kindLabels()[run.kind] ?? run.kind}
+                        {run.duration_seconds !== null && <span className="text-muted-foreground"> · {run.duration_seconds} s</span>}
+                    </p>
+                    <ol className="grid gap-1 border-l border-border pl-3" data-testid="journal">
+                        {run.events.map((event, index) => (
+                            <li key={index} className="text-xs">
+                                <span className="text-muted-foreground">{event.at.slice(11, 19)} · {phaseLabels()[event.phase] ?? event.phase} · </span>
+                                <span className="font-medium">{action(event.action)}</span>
+                                {' '}— {event.decision} <span className="text-muted-foreground">({event.duration_ms} ms)</span>
+                                {event.reason && <span className="block text-muted-foreground">{event.reason}</span>}
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+            ))}
+        </details>
     );
 }
 
@@ -169,6 +217,7 @@ export function Training() {
                                 {item.failure_reason && <Alert variant="destructive">{item.failure_reason}</Alert>}
                                 {item.scenario && <Scenario scenario={item.scenario} />}
                                 {item.status === 'proposed' && <Decision path={`${path}/${item.id}`} reload={reload} />}
+                                {item.status !== 'submitted' && <Journal path={`${path}/${item.id}`} />}
                             </Card>
                         </li>
                     ))}

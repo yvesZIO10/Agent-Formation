@@ -307,4 +307,51 @@ final class AgentApiTest extends AgentTestCase
         self::assertSame(0, (int) $this->runRow($run)['cost_micro_usd']);
         self::assertSame(0, (int) $this->runRow($run)['input_tokens']);
     }
+
+    public function testEachGestureGoesToTheSignedLedgerAndNothingElse(): void
+    {
+        $token = $this->paired()['token'];
+        $run = $this->startRun($token);
+        $path = "/api/agent/runs/$run/events";
+        $sha = hash('sha256', 'écran');
+        $event = fn (array $over = []) => $over + [
+            'phase' => 'exploration', 'step' => 1, 'action' => 'left_click', 'decision' => 'garde : permis',
+            'reason' => 'Bouton Gras', 'duration_ms' => 812, 'screenshot_sha256' => $sha,
+        ];
+
+        self::assertSame(400, $this->agent('POST', $path, $token, ['events' => array_fill(0, 101, $event())])->getStatusCode());
+        self::assertSame(400, $this->agent('POST', $path, $token, ['events' => [$event(['screenshot_sha256' => 'png'])]])->getStatusCode());
+        self::assertSame(400, $this->agent('POST', $path, $token, ['events' => [$event(['phase' => 'ailleurs'])]])->getStatusCode());
+        self::assertSame([], $this->audited('agent.step'), 'a refused batch writes nothing');
+
+        $sent = $this->agent('POST', $path, $token, ['events' => [$event(), $event(['step' => 2, 'action' => 'key', 'screenshot_sha256' => null])]]);
+        self::assertSame(200, $sent->getStatusCode(), (string) $sent->getBody());
+        self::assertSame(['success', 'success'], $this->audited('agent.step'));
+        $metadata = json_decode((string) $this->connection()->fetchOne(
+            "SELECT metadata FROM security_audit_log WHERE event_type = 'agent.step' ORDER BY sequence_id LIMIT 1"
+        ), true);
+        self::assertEquals(['phase' => 'exploration', 'step' => 1, 'decision' => 'garde : permis', 'screenshot_sha256' => $sha], array_intersect_key($metadata, array_flip(['phase', 'step', 'decision', 'screenshot_sha256'])));
+
+        $this->agent('PATCH', "/api/agent/runs/$run", $token, ['status' => 'failed']);
+        self::assertSame(409, $this->agent('POST', $path, $token, ['events' => [$event()]])->getStatusCode(), 'nothing is added once it is over');
+    }
+
+    public function testTheJournalOfARequestReadsBackItsOwnRunsOnly(): void
+    {
+        $token = $this->paired()['token'];
+        $id = $this->trainingRequest();
+        $run = $this->json($this->agent('POST', '/api/agent/runs', $token, ['request_id' => $id]))['id'];
+        $step = ['phase' => 'exploration', 'step' => 1, 'action' => 'key', 'decision' => 'fait', 'duration_ms' => 5];
+        $this->agent('POST', "/api/agent/runs/$run/events", $token, ['events' => [$step, ['step' => 2] + $step]]);
+        $other = $this->startRun($token);
+        $this->agent('POST', "/api/agent/runs/$other/events", $token, ['events' => [['action' => 'regard'] + $step]]);
+
+        $requests = "/api/workspaces/{$this->c->id()}/training-requests";
+        $journal = $this->request('GET', "$requests/$id/journal", $this->c->creator);
+        self::assertSame(200, $journal->getStatusCode(), (string) $journal->getBody());
+        $runs = $this->json($journal)['data'];
+        self::assertSame([$run], array_column($runs, 'id'));
+        self::assertSame([1, 2], array_column($runs[0]['events'], 'step'), 'in order, and not the events of the other request');
+        self::assertSame(403, $this->request('GET', "$requests/$id/journal", $this->c->learner)->getStatusCode());
+    }
 }
