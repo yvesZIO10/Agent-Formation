@@ -5,6 +5,7 @@ mod ecran;
 mod explorer;
 mod gestes;
 mod mcp;
+mod plateforme;
 mod poste;
 mod rejeu;
 
@@ -17,6 +18,7 @@ use serde_json::{Value, json};
 use claude::{Claude, MODELE, SONNET};
 use explorer::{Demande, Rapport};
 use gestes::{Arret, Echec, Poste, horloge};
+use plateforme::Liaison;
 use poste::{Reel, Surveillance};
 use rejeu::{Bilan, Essai, Tache, lire_guide, marquer_rejouable, prendre};
 
@@ -29,6 +31,11 @@ agent-formation connecter <nom> <logiciel à ouvrir>
     Ouvre le navigateur de l'agent pour que vous vous connectiez au site, une fois. Fermez la fenêtre quand c'est fait.
 agent-formation rejouer <guide.json> <logiciel à ouvrir>
     Sans --openscreen, c'est une répétition : réussie, elle rend le guide rejouable. Avec, c'est l'enregistrement.
+agent-formation appairer <adresse de la plateforme> <code>
+    Le code vient de la page Postes. Le jeton du poste va dans le coffre de Windows.
+agent-formation servir <dossier de travail> --openscreen <exe> [--openscreen-arg <a>]...
+    Prend les demandes de la plateforme : explore et propose le guide, puis filme celui qu'une personne a validé.
+    Le logiciel vient de la demande, Claude passe par la plateforme : aucune clé sur le poste.
 
 <logiciel à ouvrir> : --ouvrir <exe> [--arg <a>]... --titre <motif|motif>
     [--document <modèle>] [--attente <s>] [--processus <nom.exe>] [--sortie <dossier>]
@@ -38,6 +45,9 @@ Autres : [--openscreen <exe> [--openscreen-arg <a>]...] [--fois <n>] [--prises <
 Ce programme bouge la souris et tape au clavier. Ctrl+Alt+Q arrête tout, définitivement.
 Une prise qui échoue se relance depuis le départ, --prises fois au plus (3 par défaut). Seule une prise réussie donne une vidéo.
 Comme au lot 0, seul le premier essai d'une série est filmé.";
+
+/// Entre deux questions à la plateforme quand rien n'attend.
+const ATTENTE_DEMANDES: f64 = 5.0;
 
 #[derive(Debug, PartialEq)]
 struct Options {
@@ -49,6 +59,7 @@ struct Options {
     ouvrir: Vec<String>,
     titre: String,
     document: Option<PathBuf>,
+    nom_document: Option<String>,
     attente: f64,
     processus: Option<String>,
     fois: usize,
@@ -60,7 +71,7 @@ struct Options {
 
 fn lire_options(args: &[String]) -> Result<Options, String> {
     let [commande, chemin, reste @ ..] = args else { return Err("arguments manquants".into()) };
-    if !["rejouer", "explorer", "montrer", "connecter"].contains(&commande.as_str()) {
+    if !["rejouer", "explorer", "montrer", "connecter", "servir"].contains(&commande.as_str()) {
         return Err(format!("commande inconnue : {commande}"));
     }
     let rejeu = commande == "rejouer";
@@ -73,6 +84,7 @@ fn lire_options(args: &[String]) -> Result<Options, String> {
         ouvrir: vec![],
         titre: String::new(),
         document: None,
+        nom_document: None,
         attente: 2.5,
         processus: None,
         fois: 1,
@@ -108,10 +120,14 @@ fn lire_options(args: &[String]) -> Result<Options, String> {
             _ => return Err(format!("option inconnue : {nom}")),
         }
     }
-    if o.ouvrir.is_empty() || o.titre.is_empty() {
+    let servir = commande == "servir";
+    if servir && o.openscreen.is_empty() {
+        return Err("--openscreen est obligatoire : chaque enregistrement est filmé".into());
+    }
+    if !servir && (o.ouvrir.is_empty() || o.titre.is_empty()) {
         return Err("--ouvrir et --titre sont obligatoires".into());
     }
-    if !rejeu && commande != "connecter" && o.consigne.is_empty() {
+    if !rejeu && !servir && commande != "connecter" && o.consigne.is_empty() {
         return Err("--consigne est obligatoire".into());
     }
     if o.logiciel.is_empty() {
@@ -200,6 +216,7 @@ fn tache(o: &Options) -> Tache {
         ouvrir: profil_agent(o.ouvrir.clone(), &racine_navigateur(o)),
         titre: o.titre.clone(),
         document: o.document.clone(),
+        nom_document: o.nom_document.clone(),
         attente: o.attente,
         processus: o.processus.clone(),
         remise: o.remise.clone(),
@@ -297,11 +314,15 @@ fn creer(o: &Options) -> Result<bool, String> {
     let arret = Arret::default();
     let _surveillance = Surveillance::demarrer(arret.clone())?;
     let mut poste = Reel::nouveau(arret.clone());
+    creer_avec(o, &claude, &arret, &mut poste)
+}
+
+fn creer_avec(o: &Options, claude: &Claude, arret: &Arret, poste: &mut Reel) -> Result<bool, String> {
     let tache = tache_prete(o)?;
     let dossier = o.guide.parent().ok_or("dossier invalide")?;
-    let d = Demande { claude: &claude, arret: &arret, tache: &tache, consigne: &o.consigne, logiciel: &o.logiciel, dossier };
+    let d = Demande { claude, arret, tache: &tache, consigne: &o.consigne, logiciel: &o.logiciel, dossier };
     let montre = o.commande == "montrer";
-    let rapport = if montre { explorer::montrer(&mut poste, &d) } else { explorer::explorer(&mut poste, &d) };
+    let rapport = if montre { explorer::montrer(poste, &d) } else { explorer::explorer(poste, &d) };
     let rapport = match rapport {
         Ok(rapport) => rapport,
         Err(Echec::Arret) => {
@@ -326,10 +347,146 @@ fn creer(o: &Options) -> Result<bool, String> {
         return Ok(true);
     }
     // La remise en état est faite : le logiciel est fermé, et chaque prise reprend une copie neuve du document.
-    if !serie(o, &claude, &arret, &mut poste, &tache, &[])? || o.openscreen.is_empty() {
+    if !serie(o, claude, arret, poste, &tache, &[])? || o.openscreen.is_empty() {
         return Ok(lire_guide(&o.guide)?.rejouable);
     }
-    serie(o, &claude, &arret, &mut poste, &tache, &o.openscreen)
+    serie(o, claude, arret, poste, &tache, &o.openscreen)
+}
+
+fn appairer(adresse: &str, code: &str) -> Result<bool, String> {
+    let (jeton, poste) = Liaison::appairer(adresse, code)?;
+    poste::coffre_ecrire(plateforme::COFFRE, adresse.trim_end_matches('/'), &jeton)?;
+    println!("Poste « {} » appairé. Le jeton est rangé dans le coffre de Windows.", poste["name"].as_str().unwrap_or_default());
+    Ok(true)
+}
+
+/// Prend les demandes de l'entreprise l'une après l'autre, jusqu'à Ctrl+Alt+Q.
+fn servir(o: &Options) -> Result<bool, String> {
+    let (adresse, jeton) = poste::coffre_lire(plateforme::COFFRE)
+        .ok_or("ce poste n'est pas appairé : agent-formation appairer <adresse de la plateforme> <code>")?;
+    let liaison = Liaison::nouvelle(&adresse, jeton);
+    let p = liaison.poste()?;
+    if p["is_entitled"] != true {
+        return Err("l'entreprise n'a pas d'abonnement actif".into());
+    }
+    let nom = |v: &Value| v["name"].as_str().unwrap_or_default().to_string();
+    println!(
+        "Poste « {} » de « {} », à l'écoute de {adresse}. Ctrl+Alt+Q arrête tout.",
+        nom(&p["workstation"]),
+        nom(&p["workspace"])
+    );
+    let arret = Arret::default();
+    let _surveillance = Surveillance::demarrer(arret.clone())?;
+    let mut poste = Reel::nouveau(arret.clone());
+    loop {
+        match liaison.suivante() {
+            Ok(Some(demande)) => traiter(o, &liaison, &demande, &arret, &mut poste)?,
+            Ok(None) => {}
+            // Le réseau peut revenir ; un jeton refusé, non.
+            Err(e) if e.contains("injoignable") => eprintln!("{e}"),
+            Err(e) => {
+                // Un poste révoqué oublie son jeton : il ne reprendra qu'avec un nouvel appairage.
+                if e.contains("appairez") {
+                    poste::coffre_effacer(plateforme::COFFRE);
+                }
+                return Err(e);
+            }
+        }
+        if arret.pause(ATTENTE_DEMANDES).is_err() {
+            println!("ARRÊT demandé par Ctrl+Alt+Q");
+            return Ok(false);
+        }
+    }
+}
+
+/// Une demande : l'exploration jusqu'au guide répété et proposé, ou l'enregistrement du guide validé.
+fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste: &mut Reel) -> Result<(), String> {
+    let Some(execution) = liaison.demarrer(demande["id"].as_str().unwrap_or_default())? else { return Ok(()) };
+    let (id, genre) = (execution["id"].as_str().unwrap_or_default(), execution["kind"].as_str().unwrap_or_default());
+    println!("{genre} : {}", execution["request"]["prompt"].as_str().unwrap_or_default());
+    let resultat = executer(o, liaison, &execution, arret, poste);
+    let statut = match &resultat {
+        _ if arret.garde().is_err() => "stopped",
+        Ok(true) => "succeeded",
+        _ => "failed",
+    };
+    if let Err(e) = &resultat {
+        eprintln!("{e}");
+    }
+    let dossier = o.guide.parent().unwrap_or(&o.guide).join(demande["id"].as_str().unwrap_or("demande"));
+    let raison = match (statut, &resultat) {
+        ("succeeded", _) => None,
+        ("stopped", _) => Some("Arrêté par Ctrl+Alt+Q sur le poste.".to_string()),
+        (_, Err(e)) => Some(e.clone()),
+        _ => Some(raison(&dossier, genre)),
+    };
+    liaison.finir(id, statut, raison.as_deref())?;
+    println!("{genre} : {statut}{}", raison.map(|r| format!(" ({r})")).unwrap_or_default());
+    Ok(())
+}
+
+/// Ce que la personne qui a demandé lit sous « Échec », d'après le rapport de l'exploration.
+fn raison(dossier: &Path, genre: &str) -> String {
+    let rapport: Value =
+        fs::read_to_string(dossier.join("rapport.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let statut = rapport["statut"].as_str().unwrap_or_default();
+    match statut.strip_prefix("ÉCHEC : ") {
+        _ if genre == "recording" => "Le film n'a pas pu être tourné : le guide n'a pas abouti à la reprise.".into(),
+        Some(cause) => format!("L'agent n'a pas pu faire la tâche : {cause}"),
+        None if rapport["controle_fichier"] == false => {
+            "Le document obtenu ne correspond pas à ce que demandait la consigne.".into()
+        }
+        None if rapport["criteres_refuses"].as_array().is_some_and(|c| !c.is_empty()) => {
+            "Le résultat à l'écran n'a pas été confirmé.".into()
+        }
+        None if statut == "TERMINÉ" => "La répétition du guide n'a pas réussi.".into(),
+        None => "L'exploration n'a pas abouti.".into(),
+    }
+}
+
+fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, poste: &mut Reel) -> Result<bool, String> {
+    let demande = &execution["request"];
+    let racine = o.guide.parent().ok_or("dossier invalide")?;
+    let l = plateforme::logiciel(demande, poste::programme)?;
+    let document = l.extension.map(|e| plateforme::vierge(&racine.join("vierges"), e)).transpose()?;
+    let dossier = racine.join(demande["id"].as_str().unwrap_or("demande"));
+    fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
+    let od = Options {
+        commande: "explorer".into(),
+        guide: dossier.join("guide.json"),
+        consigne: demande["prompt"].as_str().unwrap_or_default().into(),
+        logiciel: l.nom.into(),
+        proposer: false,
+        ouvrir: l.ouvrir,
+        titre: l.titre,
+        nom_document: document.as_ref().map(|_| plateforme::NOM_DOCUMENT.into()),
+        document,
+        attente: l.attente,
+        processus: l.processus,
+        fois: 1,
+        prises: o.prises,
+        sortie: racine.join("resultats"),
+        openscreen: vec![],
+        remise: vec![],
+    };
+    let claude = liaison.claude(execution["id"].as_str().unwrap_or_default());
+    match execution["kind"].as_str() {
+        // Une seule répétition réussie rend le guide rejouable : seul un guide qui a marché est proposé.
+        Some("exploration") => {
+            let rejouable = creer_avec(&od, &claude, arret, poste)?;
+            if rejouable {
+                let guide: Value = serde_json::from_str(&fs::read_to_string(&od.guide).map_err(|e| e.to_string())?)
+                    .map_err(|e| e.to_string())?;
+                liaison.proposer(execution["id"].as_str().unwrap_or_default(), &guide)?;
+            }
+            Ok(rejouable)
+        }
+        Some("recording") => {
+            fs::write(&od.guide, demande["scenario"].to_string()).map_err(|e| e.to_string())?;
+            serie(&od, &claude, arret, poste, &tache_prete(&od)?, &o.openscreen)
+        }
+        autre => Err(format!("exécution inconnue : {autre:?}")),
+    }
 }
 
 /// La fenêtre de l'agent, pour que la personne s'y connecte elle-même. Aucune capture, aucune entrée, pas de Claude.
@@ -354,9 +511,13 @@ fn main() -> ExitCode {
     let lancer = |o: Options| match o.commande.as_str() {
         "rejouer" => rejouer(&o),
         "connecter" => connecter(&o),
+        "servir" => servir(&o),
         _ => creer(&o),
     };
-    let resultat = lire_options(&args).map_err(|e| format!("{e}\n\n{USAGE}")).and_then(lancer);
+    let resultat = match args.as_slice() {
+        [commande, adresse, code] if commande == "appairer" => appairer(adresse, code),
+        _ => lire_options(&args).map_err(|e| format!("{e}\n\n{USAGE}")).and_then(lancer),
+    };
     match resultat {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
@@ -457,6 +618,13 @@ mod tests {
         assert_eq!(o.remise, ["r.exe", "x"]);
         let o = lire_options(&args("montrer d --consigne c --logiciel Sage --ouvrir w.exe --titre t")).unwrap();
         assert_eq!((o.commande.as_str(), o.logiciel.as_str(), o.prises), ("montrer", "Sage", 3));
+    }
+
+    #[test]
+    fn servir_sans_logiciel_mais_toujours_filme() {
+        let o = lire_options(&args("servir C:\\travail --openscreen e.exe --openscreen-arg fork")).unwrap();
+        assert_eq!((o.commande.as_str(), o.openscreen.as_slice()), ("servir", &["e.exe".to_string(), "fork".into()][..]));
+        assert!(lire_options(&args("servir C:\\travail")).is_err(), "un enregistrement sans film n'a pas de sens");
     }
 
     #[test]

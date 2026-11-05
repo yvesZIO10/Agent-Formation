@@ -166,12 +166,16 @@ fn en_anglais(formule: &str) -> String {
     sortie
 }
 
+/// Word en français corrige la frappe : espace insécable avant « : », apostrophe courbe.
+fn typographie(texte: &str) -> String {
+    texte.replace(['\u{a0}', '\u{202f}'], " ").replace('\u{2019}', "'")
+}
+
 fn partie(parties: &HashMap<String, Vec<u8>>, nom: &str) -> String {
     parties.get(nom).map(|p| String::from_utf8_lossy(p).into_owned()).unwrap_or_default()
 }
 
 fn verifier_zip(parties: &HashMap<String, Vec<u8>>, regle: &Regle) -> Result<bool, String> {
-    let present = |texte: &str| texte.contains(&regle.contient) != regle.absent;
     match regle.genre.as_str() {
         "xml" => {
             // `word/header*.xml` : le logiciel numérote lui-même ses en-têtes, une des parties doit convenir.
@@ -189,7 +193,10 @@ fn verifier_zip(parties: &HashMap<String, Vec<u8>>, regle: &Regle) -> Result<boo
             }
             Ok(choisies.iter().any(|p| p.contains(&regle.contient)) != regle.absent)
         }
-        "texte" => Ok(present(&texte_docx(&partie(parties, "word/document.xml")))),
+        "texte" => {
+            let texte = typographie(&texte_docx(&partie(parties, "word/document.xml")));
+            Ok(texte.contains(&typographie(&regle.contient)) != regle.absent)
+        }
         "cellule" => {
             let feuille = partie(parties, "xl/worksheets/sheet1.xml");
             let Some(xml) = cellule(&feuille, &regle.cellule) else { return Ok(regle.absent) };
@@ -340,6 +347,10 @@ pub mod tests {
         assert_eq!(controler(&doc, &[texte("La société & co", false)]), Ok(true));
         assert_eq!(controler(&doc, &[texte("société", true)]), Ok(false), "le mot devait disparaître");
         assert_eq!(controler(&doc, &[texte("entreprise", true)]), Ok(true));
+        let francais =
+            "<w:document><w:body><w:p><w:r><w:t>TTC\u{a0}: 600,00\u{a0}€ l\u{2019}an</w:t></w:r></w:p></w:body></w:document>";
+        let doc = ecrire("francais.docx", &[("word/document.xml", francais)]);
+        assert_eq!(controler(&doc, &[texte("TTC : 600,00 € l'an", false)]), Ok(true), "corrections de Word");
     }
 
     const FEUILLE: &str = r#"<worksheet><sheetData><row r="1"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1" s="2" t="s"><v>1</v></c></row>

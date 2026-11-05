@@ -107,6 +107,9 @@ pub struct Tache {
     pub ouvrir: Vec<String>,
     pub titre: String,
     pub document: Option<PathBuf>,
+    /// Le nom que montre la vidéo, comme « Document » : la copie le prend tel quel dans le dossier de l'essai.
+    /// Sans lui, elle porte le nom du dossier, pour le banc d'essai.
+    pub nom_document: Option<String>,
     pub attente: f64,
     pub processus: Option<String>,
     /// Commande de remise en état, lancée après chaque prise, pour ce que fermer le document n'efface pas.
@@ -260,7 +263,10 @@ pub fn copier_document(tache: &Tache, dossier: &Path) -> R<Option<PathBuf>> {
     let Some(modele) = &tache.document else { return Ok(None) };
     // Un nom par essai : Office refuse deux fichiers de même nom et réutilise ses fichiers de récupération.
     let (souche, extension) = (modele.file_stem().unwrap_or_default(), modele.extension().unwrap_or_default());
-    let nom = format!("{}-{}.{}", souche.display(), dossier.file_name().unwrap_or_default().display(), extension.display());
+    let nom = match &tache.nom_document {
+        Some(nom) => format!("{nom}.{}", extension.display()),
+        None => format!("{}-{}.{}", souche.display(), dossier.file_name().unwrap_or_default().display(), extension.display()),
+    };
     let copie = std::path::absolute(dossier.join(nom)).map_err(banc)?;
     fs::copy(modele, &copie).map_err(|e| Echec::Banc(format!("{}: {e}", modele.display())))?;
     Ok(Some(copie))
@@ -660,6 +666,7 @@ mod tests {
             ouvrir: vec!["word.exe".into()],
             titre: "tache".into(),
             document: None,
+            nom_document: None,
             attente: 0.0,
             processus: None,
             remise: vec![],
@@ -1080,6 +1087,9 @@ mod tests {
         t.document = Some(modele);
         let copie = copier_document(&t, &essai).unwrap().unwrap();
         assert!(copie.ends_with("word-01/tache-word-01.docx") && copie.exists() && copie.is_absolute());
+        t.nom_document = Some("Document".into());
+        let copie = copier_document(&t, &essai).unwrap().unwrap();
+        assert!(copie.ends_with("word-01/Document.docx") && copie.exists(), "le nom que montre la vidéo");
     }
 
     #[test]

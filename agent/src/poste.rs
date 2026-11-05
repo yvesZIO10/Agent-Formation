@@ -12,6 +12,7 @@ use std::thread::{self, JoinHandle};
 
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::Security::Credentials::*;
 use windows_sys::Win32::System::JobObjects::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Power::*;
@@ -600,11 +601,79 @@ impl Drop for Groupe {
     }
 }
 
+/// Le jeton du poste, dans le gestionnaire d'identifiants de Windows, avec l'adresse de la plateforme comme nom.
+pub fn coffre_ecrire(cible: &str, adresse: &str, jeton: &str) -> Result<(), String> {
+    let (mut nom, mut utilisateur) = (large(cible), large(adresse));
+    let mut identifiant: CREDENTIALW = unsafe { zeroed() };
+    identifiant.Type = CRED_TYPE_GENERIC;
+    identifiant.TargetName = nom.as_mut_ptr();
+    identifiant.UserName = utilisateur.as_mut_ptr();
+    identifiant.CredentialBlobSize = jeton.len() as u32;
+    identifiant.CredentialBlob = jeton.as_ptr().cast_mut();
+    identifiant.Persist = CRED_PERSIST_LOCAL_MACHINE;
+    if unsafe { CredWriteW(&identifiant, 0) } == 0 {
+        return Err(format!("coffre de Windows : erreur {}", unsafe { GetLastError() }));
+    }
+    Ok(())
+}
+
+/// L'adresse et le jeton rangés par `coffre_ecrire`, ou rien.
+pub fn coffre_lire(cible: &str) -> Option<(String, String)> {
+    let mut lu: *mut CREDENTIALW = null_mut();
+    if unsafe { CredReadW(large(cible).as_ptr(), CRED_TYPE_GENERIC, 0, &mut lu) } == 0 {
+        return None;
+    }
+    let i = unsafe { &*lu };
+    let jeton = unsafe { std::slice::from_raw_parts(i.CredentialBlob, i.CredentialBlobSize as usize) };
+    let n = (0..).take_while(|&k| unsafe { *i.UserName.add(k) } != 0).count();
+    let adresse = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(i.UserName, n) });
+    let paire = (adresse, String::from_utf8_lossy(jeton).into_owned());
+    unsafe { CredFree(lu.cast()) };
+    Some(paire)
+}
+
+pub fn coffre_effacer(cible: &str) {
+    unsafe { CredDeleteW(large(cible).as_ptr(), CRED_TYPE_GENERIC, 0) };
+}
+
+/// Où Windows a installé un programme, d'après « App Paths » : c'est là qu'Office et les navigateurs s'inscrivent.
+pub fn programme(exe: &str) -> Option<PathBuf> {
+    let cle = large(&format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}"));
+    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE].into_iter().find_map(|racine| {
+        let mut tampon = [0u16; 1024];
+        let mut taille = size_of::<[u16; 1024]>() as u32;
+        let lu = unsafe {
+            RegGetValueW(racine, cle.as_ptr(), null(), RRF_RT_REG_SZ, null_mut(), tampon.as_mut_ptr().cast(), &mut taille)
+        };
+        let n = (taille as usize / 2).saturating_sub(1);
+        let chemin = PathBuf::from(String::from_utf16_lossy(&tampon[..n]).trim_matches('"'));
+        (lu == ERROR_SUCCESS && chemin.is_file()).then_some(chemin)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::gestes::Echec;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn jeton_dans_le_coffre_puis_efface() {
+        let cible = format!("Agent-Formation/essai-{}", std::process::id());
+        coffre_ecrire(&cible, "http://127.0.0.1:8000", "abc123").unwrap();
+        assert_eq!(coffre_lire(&cible), Some(("http://127.0.0.1:8000".into(), "abc123".into())));
+        coffre_effacer(&cible);
+        assert_eq!(coffre_lire(&cible), None);
+    }
+
+    #[test]
+    fn programme_installe_ou_rien() {
+        assert!(programme("aucun-programme-de-ce-nom.exe").is_none());
+        // Sur ce poste, Office est installé : Word doit être trouvé sans réglage.
+        if Path::new(r"C:\Program Files\Microsoft Office\Root\Office16\WINWORD.EXE").exists() {
+            assert!(programme("WINWORD.EXE").is_some_and(|p| p.ends_with("WINWORD.EXE")));
+        }
+    }
 
     /// Le message que Windows envoie pour le raccourci, posté directement : aucune touche n'est injectée.
     #[test]
