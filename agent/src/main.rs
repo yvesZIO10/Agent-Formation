@@ -443,6 +443,15 @@ fn lien(url: &str) -> Result<bool, String> {
     }
 }
 
+/// Sans console, l'agent installé dit ce qu'il fait dans ce fichier. Une ligne qui ne s'écrit pas est perdue, sans plus.
+fn noter_log(fichier: &Path, texte: &str) {
+    use std::io::Write;
+    let secondes = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(fichier) {
+        let _ = writeln!(f, "{secondes} {texte}");
+    }
+}
+
 /// L'agent installé, lancé à l'ouverture de session. Il trouve seul son dossier et l'application de capture, attend
 /// d'être appairé, et reprend après une erreur. Seul Ctrl+Alt+Q l'arrête, jusqu'à la prochaine session.
 fn servir_installe() -> Result<bool, String> {
@@ -457,6 +466,9 @@ fn servir_installe() -> Result<bool, String> {
         PathBuf::from(std::env::var_os("USERPROFILE").ok_or("USERPROFILE absent")?).join("Documents").join("Agent-Formation");
     let args = ["servir".into(), dossier.display().to_string(), "--openscreen".into(), capture.display().to_string()];
     let o = lire_options(&args)?;
+    fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
+    let log = dossier.join("agent.log");
+    noter_log(&log, "démarré");
     loop {
         if poste::coffre_lire(plateforme::COFFRE).is_none() {
             std::thread::sleep(std::time::Duration::from_secs(5));
@@ -464,12 +476,13 @@ fn servir_installe() -> Result<bool, String> {
         }
         match servir(&o) {
             Ok(false) => {
+                noter_log(&log, "arrêté par Ctrl+Alt+Q");
                 poste::informer("L'agent est arrêté (Ctrl+Alt+Q). Il reprendra à la prochaine ouverture de session.", false);
                 return Ok(false);
             }
             Ok(true) => return Ok(true),
             Err(e) => {
-                eprintln!("{e}");
+                noter_log(&log, &format!("{e} ; nouvel essai dans une minute"));
                 std::thread::sleep(std::time::Duration::from_secs(60));
             }
         }
