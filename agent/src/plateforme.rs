@@ -1,0 +1,292 @@
+//! La plateforme (lot 2, étape 5) : appairage, demandes, exécutions et relais Claude. Contrat : `docs/notes/api-agent.md`.
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use ureq::Agent;
+
+use crate::claude::{self, Claude};
+
+pub const COFFRE: &str = "Agent-Formation/poste";
+const DELAI: Duration = Duration::from_secs(30);
+
+pub struct Liaison {
+    pub adresse: String,
+    jeton: String,
+    http: Agent,
+}
+
+impl Liaison {
+    pub fn nouvelle(adresse: &str, jeton: String) -> Self {
+        Self { adresse: adresse.trim_end_matches('/').into(), jeton, http: claude::http(DELAI) }
+    }
+
+    /// Échange le code de la page Postes contre le jeton du poste. Rend le jeton et la réponse de la plateforme.
+    pub fn appairer(adresse: &str, code: &str) -> Result<(String, Value), String> {
+        let l = Self::nouvelle(adresse, String::new());
+        let (statut, corps) = l.appel("POST", "/pair", Some(json!({"code": code})))?;
+        match statut {
+            201 => {
+                let jeton = corps["token"].as_str().ok_or("réponse d'appairage sans jeton")?.to_string();
+                Ok((jeton, corps["workstation"].clone()))
+            }
+            404 => Err("code inconnu, expiré ou déjà utilisé : générez-en un nouveau sur la page Postes".into()),
+            429 => Err("trop d'essais : réessayez dans un quart d'heure".into()),
+            _ => Err(erreur(statut, &corps)),
+        }
+    }
+
+    /// Le poste, son entreprise et l'abonnement. À chaque démarrage.
+    pub fn poste(&self) -> Result<Value, String> {
+        match self.appel("GET", "/workstation", None)? {
+            (200, corps) => Ok(corps),
+            (statut, corps) => Err(erreur(statut, &corps)),
+        }
+    }
+
+    pub fn suivante(&self) -> Result<Option<Value>, String> {
+        match self.appel("GET", "/requests/next", None)? {
+            (204, _) => Ok(None),
+            (200, corps) => Ok(Some(corps)),
+            (statut, corps) => Err(erreur(statut, &corps)),
+        }
+    }
+
+    /// L'exécution de cette demande, ou rien si un autre poste l'a prise entre-temps.
+    pub fn demarrer(&self, demande: &str) -> Result<Option<Value>, String> {
+        match self.appel("POST", "/runs", Some(json!({"request_id": demande})))? {
+            (201, corps) => Ok(Some(corps)),
+            (409, _) => Ok(None),
+            (statut, corps) => Err(erreur(statut, &corps)),
+        }
+    }
+
+    pub fn proposer(&self, execution: &str, scenario: &Value) -> Result<(), String> {
+        match self.appel("PUT", &format!("/runs/{execution}/scenario"), Some(json!({"scenario": scenario})))? {
+            (200, _) => Ok(()),
+            (statut, corps) => Err(erreur(statut, &corps)),
+        }
+    }
+
+    /// `succeeded`, `failed` ou `stopped`, y compris après un arrêt d'urgence.
+    pub fn finir(&self, execution: &str, statut: &str) -> Result<(), String> {
+        match self.appel("PATCH", &format!("/runs/{execution}"), Some(json!({"status": statut})))? {
+            (200, _) => Ok(()),
+            (statut, corps) => Err(erreur(statut, &corps)),
+        }
+    }
+
+    /// Les appels à Claude de cette exécution, par la plateforme.
+    pub fn claude(&self, execution: &str) -> Claude {
+        Claude::relais(format!("{}/api/agent/runs/{execution}/claude/messages", self.adresse), &self.jeton)
+    }
+
+    fn appel(&self, methode: &str, chemin: &str, corps: Option<Value>) -> Result<(u16, Value), String> {
+        let url = format!("{}/api/agent{chemin}", self.adresse);
+        let jeton = format!("Bearer {}", self.jeton);
+        let reponse = match (methode, corps) {
+            ("GET", _) => self.http.get(&url).header("authorization", &jeton).call(),
+            (m, corps) => {
+                let corps = corps.unwrap_or(json!({})).to_string();
+                let requete = match m {
+                    "POST" => self.http.post(&url),
+                    "PUT" => self.http.put(&url),
+                    _ => self.http.patch(&url),
+                };
+                requete.header("authorization", &jeton).content_type("application/json").send(&corps)
+            }
+        };
+        let mut reponse = reponse.map_err(|e| format!("plateforme injoignable ({}) : {e}", self.adresse))?;
+        let statut = reponse.status().as_u16();
+        let texte = reponse.body_mut().read_to_string().unwrap_or_default();
+        Ok((statut, serde_json::from_str(&texte).unwrap_or(Value::Null)))
+    }
+}
+
+fn erreur(statut: u16, corps: &Value) -> String {
+    match (statut, corps["code"].as_str()) {
+        (401, _) => "jeton du poste refusé : appairez ce poste de nouveau".into(),
+        (422, Some("subscription_required")) => "l'entreprise n'a plus d'abonnement actif".into(),
+        (_, code) => {
+            format!("plateforme {statut} {} {}", code.unwrap_or_default(), corps["message"].as_str().unwrap_or_default())
+        }
+    }
+}
+
+/// Ce qu'il faut pour ouvrir le logiciel d'une demande, sans aucun réglage de la personne.
+#[derive(Debug, PartialEq)]
+pub struct Logiciel {
+    pub nom: &'static str,
+    pub ouvrir: Vec<String>,
+    pub titre: String,
+    /// Le modèle vierge à copier : Office l'ouvre comme un document de la tâche.
+    pub extension: Option<&'static str>,
+    pub attente: f64,
+    pub processus: Option<String>,
+}
+
+/// `trouver` donne le chemin d'un exécutable installé, comme `poste::programme`.
+pub fn logiciel(demande: &Value, trouver: impl Fn(&str) -> Option<PathBuf>) -> Result<Logiciel, String> {
+    let office = |nom, exe: &str, extension, attente, processus: bool| -> Result<Logiciel, String> {
+        let chemin = trouver(exe).ok_or_else(|| format!("{nom} n'est pas installé sur ce poste"))?;
+        let mut ouvrir = vec![chemin.display().to_string()];
+        if exe == "WINWORD.EXE" {
+            ouvrir.push("/q".into());
+        }
+        Ok(Logiciel {
+            nom,
+            ouvrir,
+            titre: "tache".into(),
+            extension: Some(extension),
+            attente,
+            processus: processus.then(|| exe.to_string()),
+        })
+    };
+    match demande["software"].as_str().unwrap_or_default() {
+        "word" => office("Word", "WINWORD.EXE", "docx", 2.5, false),
+        "excel" => office("Excel", "EXCEL.EXE", "xlsx", 2.5, false),
+        "powerpoint" => office("PowerPoint", "POWERPNT.EXE", "pptx", 2.5, false),
+        "access" => office("Access", "MSACCESS.EXE", "accdb", 4.0, true),
+        "web" => {
+            let url = demande["url"].as_str().unwrap_or_default();
+            // L'adresse part en argument du navigateur : rien d'autre qu'une page web, jamais une option.
+            if !(url.starts_with("https://") || url.starts_with("http://")) || url.chars().any(char::is_whitespace) {
+                return Err(format!("adresse refusée : {url}"));
+            }
+            let navigateur =
+                ["chrome.exe", "msedge.exe"].into_iter().find_map(&trouver).ok_or("ni Chrome ni Edge sur ce poste")?;
+            Ok(Logiciel {
+                nom: "navigateur",
+                ouvrir: vec![navigateur.display().to_string(), "--new-window".into(), url.into()],
+                titre: "google chrome|microsoft edge".into(),
+                extension: None,
+                attente: 6.0,
+                processus: None,
+            })
+        }
+        autre => Err(format!("logiciel inconnu : {autre}")),
+    }
+}
+
+/// Un document vierge créé une fois par Office lui-même, sur le poste : il porte ses réglages et sa langue.
+pub fn vierge(dossier: &Path, extension: &str) -> Result<PathBuf, String> {
+    let chemin = std::path::absolute(dossier.join(format!("tache.{extension}"))).map_err(|e| e.to_string())?;
+    if chemin.is_file() {
+        return Ok(chemin);
+    }
+    fs::create_dir_all(dossier).map_err(|e| e.to_string())?;
+    let script = match extension {
+        "docx" => {
+            "$a = New-Object -ComObject Word.Application; $d = $a.Documents.Add(); $d.SaveAs2($env:AF_VIERGE, 16); $d.Close(); $a.Quit()"
+        }
+        "xlsx" => {
+            "$a = New-Object -ComObject Excel.Application; $a.DisplayAlerts = $false; $c = $a.Workbooks.Add(); $c.SaveAs($env:AF_VIERGE, 51); $c.Close(); $a.Quit()"
+        }
+        "pptx" => {
+            "$a = New-Object -ComObject PowerPoint.Application; $d = $a.Presentations.Add(0); $null = $d.Slides.Add(1, 1); $d.SaveAs($env:AF_VIERGE, 24); $d.Close(); $a.Quit()"
+        }
+        "accdb" => {
+            "$a = New-Object -ComObject Access.Application; $a.NewCurrentDatabase($env:AF_VIERGE); $a.CloseCurrentDatabase(); $a.Quit()"
+        }
+        autre => return Err(format!("aucun modèle vierge pour .{autre}")),
+    };
+    let fin = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env("AF_VIERGE", &chemin)
+        .env_remove("ANTHROPIC_API_KEY")
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !chemin.is_file() {
+        return Err(format!("document vierge .{extension} non créé : {}", String::from_utf8_lossy(&fin.stderr).trim()));
+    }
+    Ok(chemin)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::claude::tests::faux_serveur;
+
+    fn installe(exe: &str) -> Option<PathBuf> {
+        (exe != "chrome.exe").then(|| PathBuf::from(format!(r"C:\Prog\{exe}")))
+    }
+
+    #[test]
+    fn logiciel_de_la_demande_sans_reglage() {
+        let word = logiciel(&json!({"software": "word"}), installe).unwrap();
+        assert_eq!(
+            (word.ouvrir.as_slice(), word.titre.as_str(), word.extension),
+            (&[r"C:\Prog\WINWORD.EXE".to_string(), "/q".into()][..], "tache", Some("docx"))
+        );
+        let access = logiciel(&json!({"software": "access"}), installe).unwrap();
+        assert_eq!(access.processus.as_deref(), Some("MSACCESS.EXE"));
+        let web = logiciel(&json!({"software": "web", "url": "https://erp.test/factures"}), installe).unwrap();
+        assert_eq!(web.ouvrir, [r"C:\Prog\msedge.exe", "--new-window", "https://erp.test/factures"], "Edge sans Chrome");
+        assert!(web.extension.is_none());
+    }
+
+    #[test]
+    fn adresse_ou_logiciel_refuses() {
+        for url in ["--remote-debugging-port=9222", "file:///C:/Windows", "https://a.test --x", ""] {
+            assert!(logiciel(&json!({"software": "web", "url": url}), installe).is_err(), "{url}");
+        }
+        assert!(logiciel(&json!({"software": "paint"}), installe).is_err());
+        assert!(logiciel(&json!({"software": "word"}), |_| None).unwrap_err().contains("pas installé"));
+    }
+
+    #[test]
+    fn appairage_puis_demandes_et_executions() {
+        let (base, recues) = faux_serveur(vec![
+            (201, json!({"token": "jeton", "workstation": {"name": "Poste compta"}}).to_string()),
+            (204, String::new()),
+            (409, json!({"code": "request_not_available"}).to_string()),
+            (200, json!({"id": "r1"}).to_string()),
+            (200, "{}".into()),
+            (401, "{}".into()),
+        ]);
+        let (jeton, poste) = Liaison::appairer(&format!("{base}/"), "ABCD-EFGH").unwrap();
+        assert_eq!((jeton.as_str(), &poste["name"]), ("jeton", &json!("Poste compta")));
+        let l = Liaison::nouvelle(&base, jeton);
+        assert!(l.suivante().unwrap().is_none());
+        assert!(l.demarrer("d1").unwrap().is_none(), "prise par un autre poste");
+        l.proposer("e1", &json!({"etapes": []})).unwrap();
+        l.finir("e1", "stopped").unwrap();
+        assert!(l.poste().unwrap_err().contains("appairez"));
+        let recues = recues.lock().unwrap();
+        let lignes: Vec<&str> = recues.iter().map(|r| r.lines().next().unwrap()).collect();
+        assert_eq!(
+            lignes,
+            [
+                "POST /api/agent/pair HTTP/1.1",
+                "GET /api/agent/requests/next HTTP/1.1",
+                "POST /api/agent/runs HTTP/1.1",
+                "PUT /api/agent/runs/e1/scenario HTTP/1.1",
+                "PATCH /api/agent/runs/e1 HTTP/1.1",
+                "GET /api/agent/workstation HTTP/1.1",
+            ]
+        );
+        assert!(recues[1].to_lowercase().contains("authorization: bearer jeton"));
+        assert!(recues[4].ends_with(r#"{"status":"stopped"}"#));
+    }
+
+    /// Lance Office sans fenêtre : à la main seulement, `cargo test vierges -- --ignored`.
+    #[test]
+    #[ignore]
+    fn vierges_par_office() {
+        let dossier = std::env::temp_dir().join(format!("af-vierges-{}", std::process::id()));
+        for extension in ["docx", "xlsx", "pptx", "accdb"] {
+            let chemin = vierge(&dossier, extension).unwrap();
+            assert!(fs::metadata(&chemin).unwrap().len() > 1000, "{extension}");
+            assert_eq!(vierge(&dossier, extension).unwrap(), chemin, "créé une seule fois");
+        }
+        let _ = fs::remove_dir_all(&dossier);
+    }
+
+    #[test]
+    fn code_refuse_dit_quoi_faire() {
+        let (base, _) = faux_serveur(vec![(404, json!({"code": "pairing_code_invalid"}).to_string())]);
+        assert!(Liaison::appairer(&base, "X").unwrap_err().contains("page Postes"));
+    }
+}

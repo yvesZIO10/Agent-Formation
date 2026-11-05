@@ -255,10 +255,19 @@ fn corps_requete(png: &[u8], question: String) -> serde_json::Value {
 }
 
 pub struct Claude {
-    base: String,
-    cle: String,
+    /// `POST` des messages : Anthropic, ou le relais de la plateforme pour une exécution.
+    messages: String,
+    /// Vide pour le relais : la plateforme vérifie le poste et choisit les modèles permis.
+    modeles: String,
+    entetes: Vec<(&'static str, String)>,
     http: Agent,
     http_sonnet: Agent,
+}
+
+/// Le client HTTP de l'agent : certificats du système, statuts d'erreur rendus comme des réponses.
+pub fn http(delai: Duration) -> Agent {
+    let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
+    Agent::config_builder().tls_config(tls).http_status_as_error(false).timeout_global(Some(delai)).build().into()
 }
 
 impl Tour {
@@ -274,21 +283,32 @@ impl Claude {
     }
 
     fn nouveau(base: &str, cle: String) -> Self {
-        let agent = |delai| {
-            let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
-            Agent::config_builder().tls_config(tls).http_status_as_error(false).timeout_global(Some(delai)).build().into()
-        };
-        Self { base: base.into(), cle, http: agent(DELAI_REPONSE), http_sonnet: agent(DELAI_SONNET) }
+        Self {
+            messages: format!("{base}/v1/messages"),
+            modeles: format!("{base}/v1/models"),
+            entetes: vec![("x-api-key", cle), ("anthropic-version", VERSION_API.into())],
+            http: http(DELAI_REPONSE),
+            http_sonnet: http(DELAI_SONNET),
+        }
+    }
+
+    /// Par la plateforme : la clé reste chez elle, le poste n'envoie que son jeton.
+    pub fn relais(messages: String, jeton: &str) -> Self {
+        let entetes = vec![("authorization", format!("Bearer {jeton}"))];
+        Self { messages, modeles: String::new(), entetes, http: http(DELAI_REPONSE), http_sonnet: http(DELAI_SONNET) }
     }
 
     /// Clé invalide ou modèle absent : on s'arrête avant d'ouvrir le logiciel.
     pub fn verifier(&self, modele: &str) -> Result<(), String> {
+        if self.modeles.is_empty() {
+            return Ok(());
+        }
         self.avec_reprises(|| {
-            self.http
-                .get(format!("{}/v1/models/{modele}", self.base))
-                .header("x-api-key", &self.cle)
-                .header("anthropic-version", VERSION_API)
-                .call()
+            let mut r = self.http.get(format!("{}/{modele}", self.modeles));
+            for (nom, valeur) in &self.entetes {
+                r = r.header(*nom, valeur);
+            }
+            r.call()
         })
         .map(|_| ())
     }
@@ -354,11 +374,11 @@ impl Claude {
     fn envoyer<T: serde::de::DeserializeOwned>(&self, http: &Agent, corps: Value, usage: &mut Usage) -> Result<T, String> {
         let corps = corps.to_string();
         let texte = self.avec_reprises(|| {
-            http.post(format!("{}/v1/messages", self.base))
-                .header("x-api-key", &self.cle)
-                .header("anthropic-version", VERSION_API)
-                .content_type("application/json")
-                .send(&corps)
+            let mut r = http.post(&self.messages);
+            for (nom, valeur) in &self.entetes {
+                r = r.header(*nom, valeur);
+            }
+            r.content_type("application/json").send(&corps)
         })?;
         let compte: Compte = serde_json::from_str(&texte).map_err(|e| format!("réponse illisible : {e}"))?;
         usage.ajouter(&compte.usage);
@@ -455,6 +475,21 @@ pub mod tests {
 
     pub fn client(base: &str) -> Claude {
         Claude::nouveau(base, CLE.into())
+    }
+
+    #[test]
+    fn relais_sans_cle_ni_version_avec_le_jeton_du_poste() {
+        let (base, recues) =
+            faux_serveur(vec![reponse_vue(json!({"conforme": true, "pret": true, "x": 1, "y": 2, "raison": "ok"}))]);
+        let claude = Claude::relais(format!("{base}/api/agent/runs/r1/claude/messages"), "jeton-du-poste");
+        claude.verifier(SONNET).unwrap(); // rien n'est envoyé : la plateforme vérifie le poste
+        claude.regarder(b"png", None, None, &mut Usage::default()).unwrap();
+        let recues = recues.lock().unwrap();
+        assert_eq!(recues.len(), 1);
+        let tete = recues[0].split_once("\r\n\r\n").unwrap().0.to_lowercase();
+        assert!(tete.starts_with("post /api/agent/runs/r1/claude/messages "));
+        assert!(tete.contains("authorization: bearer jeton-du-poste"));
+        assert!(!tete.contains("x-api-key") && !tete.contains("anthropic-version"));
     }
 
     fn clic() -> Etape {
