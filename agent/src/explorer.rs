@@ -422,6 +422,7 @@ mod tests {
             ouvrir: vec!["word.exe".into()],
             titre: "tache".into(),
             document: None,
+            nom_document: None,
             attente: 0.0,
             processus: None,
             remise: vec![],

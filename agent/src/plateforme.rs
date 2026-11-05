@@ -10,6 +10,8 @@ use ureq::Agent;
 use crate::claude::{self, Claude};
 
 pub const COFFRE: &str = "Agent-Formation/poste";
+/// Le nom du fichier que la vidéo montre dans la barre de titre du logiciel.
+pub const NOM_DOCUMENT: &str = "Document";
 const DELAI: Duration = Duration::from_secs(30);
 
 pub struct Liaison {
@@ -138,7 +140,7 @@ pub fn logiciel(demande: &Value, trouver: impl Fn(&str) -> Option<PathBuf>) -> R
         Ok(Logiciel {
             nom,
             ouvrir,
-            titre: "tache".into(),
+            titre: NOM_DOCUMENT.to_lowercase(),
             extension: Some(extension),
             attente,
             processus: processus.then(|| exe.to_string()),
@@ -218,7 +220,7 @@ mod tests {
         let word = logiciel(&json!({"software": "word"}), installe).unwrap();
         assert_eq!(
             (word.ouvrir.as_slice(), word.titre.as_str(), word.extension),
-            (&[r"C:\Prog\WINWORD.EXE".to_string(), "/q".into()][..], "tache", Some("docx"))
+            (&[r"C:\Prog\WINWORD.EXE".to_string(), "/q".into()][..], "document", Some("docx"))
         );
         let access = logiciel(&json!({"software": "access"}), installe).unwrap();
         assert_eq!(access.processus.as_deref(), Some("MSACCESS.EXE"));
