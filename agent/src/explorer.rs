@@ -205,7 +205,10 @@ fn connecter(
         dans_ecran(poste, (x, y))?;
         ramener(poste, d.arret, fenetre)?;
         executer(poste, d.arret, &etape(Action::LeftClick, ""), (x, y), &mut None)?;
-        executer(poste, d.arret, &etape(Action::Key, "ctrl+a"), (0, 0), &mut None)?;
+        // Une suggestion du navigateur s'ouvre au clic et prendrait les touches : on la ferme, puis le champ est vidé.
+        for touche in ["escape", "ctrl+a", "backspace"] {
+            executer(poste, d.arret, &etape(Action::Key, touche), (0, 0), &mut None)?;
+        }
         executer(poste, d.arret, &etape(Action::Type, valeur), (0, 0), &mut None)?;
     }
     executer(poste, d.arret, &etape(Action::Key, "enter"), (0, 0), &mut None)?;
@@ -534,6 +537,9 @@ pub fn explorer(poste: &mut impl Poste, d: &Demande) -> R<Rapport> {
     remettre(d.tache)?;
     r.statut = parcours?;
     r.etapes_brutes = brutes.len();
+    if r.statut.starts_with("TERMINÉ") && brutes.is_empty() {
+        r.statut = "ÉCHEC : rien à montrer, la tâche était déjà faite à l'ouverture du logiciel.".into();
+    }
     if r.statut.starts_with("TERMINÉ") {
         structurer(d, document.as_deref(), &brutes, &mut r)?;
     }
@@ -819,6 +825,26 @@ mod tests {
         assert!(!r.exploitable() && r.statut.starts_with("ÉCHEC"));
         assert_eq!(recues.lock().unwrap().len(), 1, "pas de compilation");
         assert_eq!(poste.fermetures, 1);
+    }
+
+    #[test]
+    fn tache_deja_faite_a_l_ouverture_le_dit_en_mots() {
+        let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer-deja-fait"));
+        let (base, recues) = faux_serveur(vec![reponse(json!([{"type": "text", "text": "Déjà ouvert.\nTERMINÉ"}]), "end_turn")]);
+        let (claude, tache) = (client(&base), tache());
+        let d = Demande {
+            claude: &claude,
+            arret: &arret,
+            tache: &tache,
+            consigne: "x",
+            logiciel: "Word",
+            dossier: &dossier,
+            interdits: &[],
+            site: None,
+        };
+        let r = explorer(&mut poste, &d).unwrap();
+        assert!(!r.exploitable() && r.statut.starts_with("ÉCHEC : rien à montrer"), "{}", r.statut);
+        assert_eq!(recues.lock().unwrap().len(), 1, "pas de compilation d'un parcours vide");
     }
 
     #[test]
