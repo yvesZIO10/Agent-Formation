@@ -307,4 +307,32 @@ final class AgentApiTest extends AgentTestCase
         self::assertSame(0, (int) $this->runRow($run)['cost_micro_usd']);
         self::assertSame(0, (int) $this->runRow($run)['input_tokens']);
     }
+
+    public function testEachGestureGoesToTheSignedLedgerAndNothingElse(): void
+    {
+        $token = $this->paired()['token'];
+        $run = $this->startRun($token);
+        $path = "/api/agent/runs/$run/events";
+        $sha = hash('sha256', 'écran');
+        $event = fn (array $over = []) => $over + [
+            'phase' => 'exploration', 'step' => 1, 'action' => 'left_click', 'decision' => 'garde : permis',
+            'reason' => 'Bouton Gras', 'duration_ms' => 812, 'screenshot_sha256' => $sha,
+        ];
+
+        self::assertSame(400, $this->agent('POST', $path, $token, ['events' => array_fill(0, 101, $event())])->getStatusCode());
+        self::assertSame(400, $this->agent('POST', $path, $token, ['events' => [$event(['screenshot_sha256' => 'png'])]])->getStatusCode());
+        self::assertSame(400, $this->agent('POST', $path, $token, ['events' => [$event(['phase' => 'ailleurs'])]])->getStatusCode());
+        self::assertSame([], $this->audited('agent.step'), 'a refused batch writes nothing');
+
+        $sent = $this->agent('POST', $path, $token, ['events' => [$event(), $event(['step' => 2, 'action' => 'key', 'screenshot_sha256' => null])]]);
+        self::assertSame(200, $sent->getStatusCode(), (string) $sent->getBody());
+        self::assertSame(['success', 'success'], $this->audited('agent.step'));
+        $metadata = json_decode((string) $this->connection()->fetchOne(
+            "SELECT metadata FROM security_audit_log WHERE event_type = 'agent.step' ORDER BY sequence_id LIMIT 1"
+        ), true);
+        self::assertEquals(['phase' => 'exploration', 'step' => 1, 'decision' => 'garde : permis', 'screenshot_sha256' => $sha], array_intersect_key($metadata, array_flip(['phase', 'step', 'decision', 'screenshot_sha256'])));
+
+        $this->agent('PATCH', "/api/agent/runs/$run", $token, ['status' => 'failed']);
+        self::assertSame(409, $this->agent('POST', $path, $token, ['events' => [$event()]])->getStatusCode(), 'nothing is added once it is over');
+    }
 }

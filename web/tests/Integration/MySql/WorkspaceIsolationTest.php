@@ -63,6 +63,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/agent/runs',
         'PATCH /api/agent/runs/[uuid:id]',
         'PUT /api/agent/runs/[uuid:id]/scenario',
+        'POST /api/agent/runs/[uuid:id]/events',
         'POST /api/agent/runs/[uuid:id]/claude/messages',
     ];
 
