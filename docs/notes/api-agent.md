@@ -76,8 +76,12 @@ Chaque requête authentifiée met à jour la dernière activité, à la minute p
 `GET /requests/next` : `204` s'il n'y a rien, sinon la plus ancienne demande à traiter. Elle est partagée entre les postes de l'entreprise.
 
 ```json
-{ "id": "…", "prompt": "Saisir une facture", "status": "submitted", "scenario": null, "created_at": 1793620800 }
+{ "id": "…", "prompt": "Saisir une facture", "software": "excel", "url": null, "status": "submitted", "scenario": null, "created_at": 1793620800 }
 ```
+
+`software` vaut `word`, `excel`, `powerpoint`, `access` ou `web`, choisi par le créateur. L'agent ouvre ce logiciel sur un document vierge. `url`, en `http` ou `https`, n'existe que pour `web` : c'est la page que le navigateur de l'agent ouvre.
+
+Dans le scénario, une étape à `"ajoutee": true` n'apparaît pas dans la démonstration de l'expert. La page des demandes la signale avant la validation.
 
 | Statut de la demande | Signification |
 | --- | --- |

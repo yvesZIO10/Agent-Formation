@@ -56,7 +56,7 @@ abstract class AgentTestCase extends HttpTestCase
     protected function trainingRequest(?Company $company = null): string
     {
         $company ??= $this->c;
-        $response = $this->request('POST', "/api/workspaces/{$company->id()}/training-requests", $company->creator, ['prompt' => 'Saisir une facture']);
+        $response = $this->request('POST', "/api/workspaces/{$company->id()}/training-requests", $company->creator, ['prompt' => 'Saisir une facture', 'software' => 'excel']);
         self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
 
         return $this->json($response)['id'];

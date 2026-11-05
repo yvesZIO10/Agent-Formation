@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\ValueObjects\TrainingSoftware;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -14,6 +15,7 @@ use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Resources\Api\TrainingRequestResource;
 use Presentation\Resources\ListResource;
 use Presentation\Response\JsonResponse;
+use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -56,12 +58,23 @@ class TrainingRequestsRequestHandler extends WorkspaceApi implements
 
         $this->validator->validateRequest($request, [
             'prompt' => 'required|string|max:4000',
+            'software' => 'required|string|in:' . implode(',', array_column(TrainingSoftware::cases(), 'value')),
+            'url' => 'nullable|string|max:2048|url:http,https',
         ]);
 
-        /** @var object{prompt:string} */
+        /** @var object{prompt:string,software:string,url?:?string} */
         $payload = $request->getParsedBody();
+        if ($payload->software === TrainingSoftware::WEB->value && empty($payload->url)) {
+            throw new ValidationException('The address of the page is required for a website.', 'url');
+        }
 
-        $training = new TrainingRequestEntity($workspace, $user, $payload->prompt);
+        $training = new TrainingRequestEntity(
+            $workspace,
+            $user,
+            $payload->prompt,
+            TrainingSoftware::from($payload->software),
+            $payload->url ?? null,
+        );
         $this->em->persist($training);
 
         return new JsonResponse(new TrainingRequestResource($training), StatusCode::CREATED);

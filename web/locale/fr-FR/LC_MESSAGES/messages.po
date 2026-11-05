@@ -48379,3 +48379,18 @@ msgstr "Vos demandes et leurs scénarios apparaîtront ici."
 
 msgid "This request has already been decided, or has no scenario yet."
 msgstr "Cette demande a déjà été tranchée, ou n'a pas encore de scénario."
+
+msgid "A website"
+msgstr "Un site web"
+
+msgid "Software"
+msgstr "Logiciel"
+
+msgid "Address of the page to open"
+msgstr "Adresse de la page à ouvrir"
+
+msgid "The agent added steps that nobody showed it. Check them before validating."
+msgstr "L'agent a ajouté des étapes que personne ne lui a montrées. Vérifiez-les avant de valider."
+
+msgid "Added by the agent"
+msgstr "Ajoutée par l'agent"

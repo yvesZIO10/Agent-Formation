@@ -6,6 +6,7 @@ namespace Agent\Domain\Entities;
 
 use Agent\Domain\ValueObjects\AgentRunStatus;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
+use Agent\Domain\ValueObjects\TrainingSoftware;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
@@ -38,6 +39,13 @@ class TrainingRequestEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::TEXT)]
     private string $prompt;
 
+    #[ORM\Column(type: Types::STRING, enumType: TrainingSoftware::class, length: 16)]
+    private TrainingSoftware $software;
+
+    /** The page the browser opens, for `TrainingSoftware::WEB` only. */
+    #[ORM\Column(type: Types::STRING, length: 2048, nullable: true)]
+    private ?string $url;
+
     #[ORM\Column(type: Types::STRING, enumType: TrainingRequestStatus::class, length: 16)]
     private TrainingRequestStatus $status = TrainingRequestStatus::SUBMITTED;
 
@@ -48,13 +56,30 @@ class TrainingRequestEntity implements WorkspaceScoped
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
-    public function __construct(WorkspaceEntity $workspace, UserEntity $requestedBy, string $prompt)
-    {
+    public function __construct(
+        WorkspaceEntity $workspace,
+        UserEntity $requestedBy,
+        string $prompt,
+        TrainingSoftware $software = TrainingSoftware::WORD,
+        ?string $url = null,
+    ) {
         $this->id = new Id();
         $this->workspace = $workspace;
         $this->requestedBy = $requestedBy;
         $this->prompt = $prompt;
+        $this->software = $software;
+        $this->url = $software === TrainingSoftware::WEB ? $url : null;
         $this->createdAt = new DateTimeImmutable();
+    }
+
+    public function getSoftware(): TrainingSoftware
+    {
+        return $this->software;
+    }
+
+    public function getUrl(): ?string
+    {
+        return $this->url;
     }
 
     public function getId(): Id

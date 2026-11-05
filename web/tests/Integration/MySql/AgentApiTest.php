@@ -169,7 +169,10 @@ final class AgentApiTest extends AgentTestCase
         $id = $this->trainingRequest();
 
         $next = $this->json($this->agent('GET', '/api/agent/requests/next', $token));
-        self::assertSame([$id, 'Saisir une facture', 'submitted'], [$next['id'], $next['prompt'], $next['status']]);
+        self::assertSame(
+            [$id, 'Saisir une facture', 'excel', null, 'submitted'],
+            [$next['id'], $next['prompt'], $next['software'], $next['url'], $next['status']]
+        );
 
         $exploration = $this->json($this->agent('POST', '/api/agent/runs', $token, ['request_id' => $id]));
         self::assertSame(['exploration', 'running'], [$exploration['kind'], $exploration['status']]);
@@ -221,6 +224,22 @@ final class AgentApiTest extends AgentTestCase
         self::assertSame(409, $this->request('PATCH', $path, $this->c->admin, ['decision' => 'validated'])->getStatusCode());
 
         self::assertSame(409, $this->agent('POST', '/api/agent/runs', $token, ['request_id' => $id])->getStatusCode());
+    }
+
+    public function testTheSoftwareIsChosenAndTheWebNeedsAnAddress(): void
+    {
+        $path = "/api/workspaces/{$this->c->id()}/training-requests";
+        $ask = fn (array $body) => $this->request('POST', $path, $this->c->creator, ['prompt' => 'Créer une équipe'] + $body);
+
+        self::assertSame(400, $ask([])->getStatusCode(), 'no software');
+        self::assertSame(400, $ask(['software' => 'paint'])->getStatusCode());
+        self::assertSame(400, $ask(['software' => 'web'])->getStatusCode(), 'no address');
+        self::assertSame(400, $ask(['software' => 'web', 'url' => 'file:///C:/Windows'])->getStatusCode());
+
+        $web = $this->json($ask(['software' => 'web', 'url' => 'https://erp.example.test/factures']));
+        self::assertSame(['web', 'https://erp.example.test/factures'], [$web['software'], $web['url']]);
+        $word = $this->json($ask(['software' => 'word', 'url' => 'https://ignoree.example.test']));
+        self::assertSame(['word', null], [$word['software'], $word['url']], 'an address only for the web');
     }
 
     public function testALearnerAsksForNothing(): void

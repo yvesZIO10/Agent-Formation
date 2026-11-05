@@ -1,12 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FileVideo } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, dateOf, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
-import { Label, Textarea } from '../ui/input';
-import { Badge, Card } from '../ui/misc';
+import { Input, Label, Textarea } from '../ui/input';
+import { Alert, Badge, Card } from '../ui/misc';
+import { Select } from '../ui/select';
 
 const statusLabels = () => ({
     submitted: __('Waiting for the agent'),
@@ -21,10 +22,19 @@ const statusLabels = () => ({
 
 const REFRESH_MILLISECONDS = 5000;
 
+const softwareOptions = () => [
+    { value: 'word', label: 'Word' },
+    { value: 'excel', label: 'Excel' },
+    { value: 'powerpoint', label: 'PowerPoint' },
+    { value: 'access', label: 'Access' },
+    { value: 'web', label: __('A website') },
+];
+
 function NewRequest({ path, reload }) {
     const form = useRef(null);
-    const submission = useSubmit(async ({ prompt }) => {
-        await api('POST', path, { prompt });
+    const [software, setSoftware] = useState('word');
+    const submission = useSubmit(async ({ prompt, url }) => {
+        await api('POST', path, software === 'web' ? { prompt, software, url } : { prompt, software });
         form.current?.reset();
         await reload();
     });
@@ -35,9 +45,41 @@ function NewRequest({ path, reload }) {
                 <FormError submission={submission} />
                 <Label htmlFor="prompt">{__('What should the tutorial show?')}</Label>
                 <Textarea id="prompt" name="prompt" required maxLength={4000} placeholder={__('Enter a supplier invoice in the accounting software')} />
+                <Label htmlFor="software">{__('Software')}</Label>
+                <Select id="software" value={software} onValueChange={setSoftware} disabled={submission.busy} options={softwareOptions()} />
+                {software === 'web' && (
+                    <>
+                        <Label htmlFor="url">{__('Address of the page to open')}</Label>
+                        <Input id="url" name="url" type="url" required maxLength={2048} placeholder="https://" />
+                    </>
+                )}
                 <Button type="submit" busy={submission.busy} className="justify-self-end">{__('Send the request')}</Button>
             </form>
         </Card>
+    );
+}
+
+/** The agent's guide, step by step. A step the agent added, unseen in the demonstration, is flagged for the expert. */
+function Scenario({ scenario }) {
+    if (!Array.isArray(scenario.etapes)) {
+        return <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(scenario, null, 2)}</pre>;
+    }
+    const added = scenario.etapes.filter((step) => step.ajoutee).length;
+
+    return (
+        <div className="grid gap-2">
+            {added > 0 && (
+                <Alert variant="warning">{__('The agent added steps that nobody showed it. Check them before validating.')}</Alert>
+            )}
+            <ol className="grid list-decimal gap-1 pl-5 text-sm">
+                {scenario.etapes.map((step, index) => (
+                    <li key={index}>
+                        <span className="font-mono text-xs">{step.action}</span> {step.cible || step.valeur}
+                        {step.ajoutee && <Badge variant="warning" className="ml-2">{__('Added by the agent')}</Badge>}
+                    </li>
+                ))}
+            </ol>
+        </div>
     );
 }
 
@@ -97,9 +139,11 @@ export function Training() {
                                     <Badge variant={item.status === 'proposed' ? 'warning' : 'default'}>{labels[item.status]}</Badge>
                                 </div>
                                 <p className="text-xs text-muted-foreground">{dateOf(item.created_at)}</p>
-                                {item.scenario && (
-                                    <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(item.scenario, null, 2)}</pre>
-                                )}
+                                <p className="text-xs text-muted-foreground">
+                                    {softwareOptions().find((option) => option.value === item.software)?.label}
+                                    {item.url && <> · {item.url}</>}
+                                </p>
+                                {item.scenario && <Scenario scenario={item.scenario} />}
                                 {item.status === 'proposed' && <Decision path={`${path}/${item.id}`} reload={reload} />}
                             </Card>
                         </li>

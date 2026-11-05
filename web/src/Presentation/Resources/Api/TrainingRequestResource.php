@@ -20,6 +20,8 @@ class TrainingRequestResource implements JsonSerializable
         return [
             'id' => $this->request->getId(),
             'prompt' => $this->request->getPrompt(),
+            'software' => $this->request->getSoftware(),
+            'url' => $this->request->getUrl(),
             'status' => $this->request->getStatus(),
             'scenario' => $this->request->getScenario(),
             'created_at' => new DateTimeResource($this->request->getCreatedAt()),

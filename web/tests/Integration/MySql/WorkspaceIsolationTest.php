@@ -201,6 +201,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
                 'role' => 'learner',
                 'user_id' => (string) $this->b->learner->getId(),
                 'prompt' => 'Pris',
+                'software' => 'word',
                 'decision' => 'validated',
             ],
         ), $route);
