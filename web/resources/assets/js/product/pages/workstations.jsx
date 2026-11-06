@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MonitorSmartphone } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -17,12 +17,28 @@ const openAgent = (action, values) => {
 function PairWorkstation({ workspace, reload }) {
     const [open, setOpen] = useState(false);
     const [pairing, setPairing] = useState(null);
+    const path = `/api/workspaces/${workspace.id}/workstations`;
     const link = (code) => openAgent('appairer', { adresse: window.location.origin, code });
     const submission = useSubmit(async ({ name }) => {
-        const created = await api('POST', `/api/workspaces/${workspace.id}/workstations/pairing-codes`, { name });
-        setPairing(created);
+        const known = (await api('GET', path)).data.map((item) => item.id);
+        const created = await api('POST', `${path}/pairing-codes`, { name });
+        setPairing({ ...created, known });
         link(created.code);
     });
+
+    // Once the agent has confirmed, the new workstation shows up: the dialog closes by itself.
+    useEffect(() => {
+        if (!pairing) {
+            return undefined;
+        }
+        const timer = setInterval(async () => {
+            const { data } = await api('GET', path).catch(() => ({ data: [] }));
+            if (data.some((item) => !pairing.known.includes(item.id))) {
+                change(false);
+            }
+        }, 3000);
+        return () => clearInterval(timer);
+    }, [pairing]);
 
     const change = (next) => {
         setOpen(next);
