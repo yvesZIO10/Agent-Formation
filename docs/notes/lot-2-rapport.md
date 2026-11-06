@@ -1,6 +1,6 @@
 # Lot 2 : rapport sur l'agent local
 
-Travail commencé le 02/11/2026. Lot en cours : étapes 1 à 4 faites, sauf le mode de secours et Ctrl+Alt+Q à la main ; étapes 5 à 7 à faire.
+Travail commencé le 02/11/2026, étapes 1 à 7 faites le 06/11/2026. Restent le mode de secours, Ctrl+Alt+Q à la main et le Microsoft Store.
 
 ## Étape 1 : fork d'OpenScreen
 
@@ -141,3 +141,68 @@ Non vérifié ou ouvert :
 - Sur Access, deux critères restent refusés après réécriture, alors que les 3 répétitions passent. La capture prise juste après la saisie montrait encore l'ancienne valeur. Le rapport les signale pour la relecture.
 - La relance après une coupure réseau n'a pas été vue en réel.
 - Le PC, débranché à 09:09, s'est mis en veille une minute plus tard pendant une série, alors que l'agent demande déjà à Windows de rester éveillé. Proposition à valider : l'agent signale un poste sur batterie avant de commencer.
+
+## Étapes 5 et 6 : liaison, garde et journal
+
+Code dans les PR #11, #12 et #13.
+
+L'agent se branche sur la plateforme. Il est appairé au poste, il prend les demandes de l'entreprise, et Claude lui est relayé par la plateforme : aucune clé API n'est posée sur le poste.
+
+Avant chaque clic, glissé, touche ou saisie validée, une garde Haiku juge le geste : permis, interdit ou irréversible. Elle s'appuie sur la liste d'actions interdites de l'entreprise, modifiable par logiciel sur la page Postes.
+
+Une étape irréversible ne peut être que la dernière du scénario. La répétition s'arrête juste avant elle, et le film la joue après la validation du scénario.
+
+Les identifiants d'un site vont dans le coffre Windows. La personne les tape elle-même dans une fenêtre Windows, et ni la plateforme ni Claude ne les voient. L'agent les tape hors caméra, et le scénario commence sur le site déjà connecté.
+
+Le journal de chaque exécution part à la plateforme, ligne par ligne, chaîné et signé dans le journal d'audit.
+
+Vérifié en vrai sur le PC du fondateur :
+- connexion à un site par le coffre ;
+- film d'un site réussi du premier coup ;
+- film Word réussi du premier coup ;
+- 206 lignes de journal signé relues.
+
+## Étape 7 : installation chez le client
+
+Trois branches :
+- l'installateur dans le fork (`feat/installateur-agent`) ;
+- l'agent installé (`feat/lot-2-installation`) ;
+- la page Postes (`feat/lot-2-installation-web`).
+
+L'installateur du fork, NSIS, embarque l'agent compilé en `crt-static`, donc sans redistribuable Visual C++. Tout se fait pour l'utilisateur courant, sans droits d'administrateur :
+- un raccourci du dossier Démarrage lance l'agent à l'ouverture de session, sans console, par `conhost --headless` ;
+- le lien `agent-formation://` est enregistré ;
+- une mise à jour arrête l'agent en cours avant de le remplacer. Vérifié sur le PC : l'ancien processus s'arrête et le nouveau démarre.
+
+L'appairage se fait par le bouton « Appairer un poste ». L'agent montre l'adresse de la plateforme et demande confirmation, et la fenêtre de la page se ferme dès que le poste est relié. L'identifiant d'un site se range depuis la même page.
+
+**Essai aux conditions du client, dans le bac à sable Windows :** machine neuve, sans Chrome, sans Office et sans carte graphique. Le fondateur a tout fait lui-même :
+1. installation ;
+2. appairage ;
+3. identifiant du site ;
+4. demande « Ouvre la page Postes de la plateforme » ;
+5. validation du scénario.
+
+**Film réussi le 06/11, exporté en moins d'une minute.**
+
+Défauts trouvés par cet essai, tous corrigés :
+
+| Symptôme | Cause | Correction |
+| --- | --- | --- |
+| Agent absent après l'installation | Installateur 32 bits redirigé vers SysWOW64, où `conhost.exe` n'existe pas | `DisableX64FSRedirection` |
+| Agent non lancé à la session | Entrée Run ignorée en silence | Raccourci du dossier Démarrage |
+| « Fenêtre introuvable » | Le titre d'Edge contient un espace invisible (U+200B) | Titres comparés sans caractères invisibles |
+| Fenêtre d'appairage restée ouverte | La page ne savait pas que le poste était relié | La page vérifie toutes les 3 s et se ferme |
+| « Le guide n'a pas abouti à la reprise » | Message générique : la cause restait sur le poste | La vraie cause s'affiche sur la plateforme |
+| Répétition impossible | La page restée blanche après la connexion, rechargée par le pilote, est devenue la première étape | La compilation écarte ces incidents de chargement |
+| Export en échec (`hwdevice_ctx_init`) | Le pilote d'affichage de base se présente comme du matériel sans savoir décoder la vidéo | Le mode logiciel d'OpenScreen prend le relais. Le PC du fondateur reste en mode matériel |
+
+Non fait ou ouvert :
+- **Le rechargement est resté dans le scénario du film réussi**, malgré la nouvelle règle de compilation : il n'a rien bloqué, mais un tuto ne doit pas le montrer. La règle n'est donc pas suffisante seule.
+- **La vidéo reste sur le poste.** Son envoi à la plateforme vient avec la chaîne média.
+- **Installateur non signé** : SmartScreen avertit à l'installation. Le Microsoft Store vient ensuite, avec le compte Partner Center du fondateur. Icônes toujours celles d'OpenScreen.
+- Une mise à jour lancée à la main dans le premier bac à sable n'a pas remplacé l'agent, sans cause trouvée. Sur le PC, elle marche.
+- L'agent du PC a redémarré seul une fois vers 18:35 le 05/11, sans cause trouvée.
+- Lien `agent-formation://` refusé par Edge s'il était ouvert avant l'installation : il faut fermer puis rouvrir le navigateur. La page ne le dit pas encore.
+- Le mode d'export logiciel n'est vérifié que sur ce film court. Sa durée sur un long tuto n'est pas mesurée.
+- Comptes d'essai locaux créés pendant les essais : « Bac à sable », poste révoqué, et « Essai Appairage », entreprise d'essai avec un poste fictif.
