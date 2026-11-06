@@ -48544,3 +48544,21 @@ msgstr "De quel tuto avez-vous besoin ?"
 
 msgid "Your message"
 msgstr "Votre message"
+
+msgid "Copied"
+msgstr "Copié"
+
+msgid "The text could not be copied."
+msgstr "Le texte n'a pas pu être copié."
+
+msgid "Claude is answering"
+msgstr "Claude répond"
+
+msgid "Fold the sidebar"
+msgstr "Replier le menu"
+
+msgid "Unfold the sidebar"
+msgstr "Déplier le menu"
+
+msgid "New chat"
+msgstr "Nouveau chat"

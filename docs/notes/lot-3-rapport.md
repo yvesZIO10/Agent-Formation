@@ -89,3 +89,19 @@ Un onglet rouvert en pleine réponse ne réaffichait pas le texte déjà écrit.
 - Le clic sur une vraie carte n'a pas été joué en réel : aucun outil réel n'existe avant l'étape 3. Il est couvert par les tests du serveur.
 - Sur mobile, la liste des fils est cachée : on n'y a que le dernier fil et le bouton « Nouveau ».
 - Claude a mis une fois 14 s avant son premier mot. La page affiche un indicateur d'attente pendant ce temps, sans autre explication.
+
+## Design de la plateforme
+
+À la demande du fondateur, l'interface reprend le langage de Kimi : sa structure, ses mesures et ses interactions, relevées dans le navigateur du fondateur sur sa page connectée. L'identité de Kimi n'est pas reprise : ni son logo, ni sa mascotte, ni son nom, ni son bleu. L'accent reste le vert d'Agent-Formation.
+
+La source de vérité est `docs/DESIGN.md` : primitives, tokens sémantiques, typographie, formes, mise en page, interactions. Les valeurs vivent dans `web/resources/assets/css/product.css`, et toutes les pages en héritent.
+
+**Ce qui change**
+- La barre latérale est sur le fond blanc cassé, et le contenu est une feuille blanche aux coins de 12 px.
+- La barre latérale se replie, et elle s'ouvre sur un bouton « Nouveau chat » qui affiche son raccourci Ctrl+K. Les conversations y sont listées.
+- La page Conversation a perdu sa colonne de gauche. Sans message, la zone de saisie est centrée ; ensuite, elle se cale en bas. Le bouton d'envoi devient vert dès qu'il y a du texte. Un bouton « Copier » apparaît sous chaque réponse.
+- La police système remplace IBM Plex. La serif ne reste que dans le logo.
+
+**Vérifié dans le navigateur intégré**, en clair et en sombre : la conversation, le raccourci Ctrl+K, la barre latérale repliée puis dépliée, la zone de saisie sans contour parasite, et la page Postes.
+
+**Pas revu** : la mise en page des autres pages, pièce par pièce. Elles prennent les tokens, mais leur disposition date du lot 1.

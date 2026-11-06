@@ -8,7 +8,7 @@ export const DropdownMenuContent = ({ className, ...props }) => (
     <Menu.Portal>
         <Menu.Content
             sideOffset={4}
-            className={cn('z-50 min-w-48 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md', className)}
+            className={cn('z-50 min-w-48 rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float', className)}
             {...props}
         />
     </Menu.Portal>
@@ -16,7 +16,7 @@ export const DropdownMenuContent = ({ className, ...props }) => (
 
 export const DropdownMenuItem = ({ className, destructive, ...props }) => (
     <Menu.Item
-        className={cn('flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-2 text-sm outline-none data-[highlighted]:bg-accent [&_svg]:size-4', destructive && 'text-destructive', className)}
+        className={cn('flex cursor-pointer select-none items-center gap-2 rounded-md px-2 h-9 text-sm outline-none data-[highlighted]:bg-fill-1 [&_svg]:size-4', destructive && 'text-destructive', className)}
         {...props}
     />
 );

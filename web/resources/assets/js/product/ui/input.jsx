@@ -1,10 +1,10 @@
 import * as LabelPrimitive from '@radix-ui/react-label';
 import { cn } from '../lib';
 
-const field = 'w-full rounded-md border border-input bg-card text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive';
+const field = 'w-full rounded-md border border-separator bg-surface text-sm text-label-1 transition-colors duration-150 placeholder:text-label-4 hover:border-fill-4 focus-visible:border-label-3 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive';
 
 export const Input = ({ className, ...props }) => (
-    <input className={cn(field, 'h-10 px-3', className)} {...props} />
+    <input className={cn(field, 'h-9 px-3', className)} {...props} />
 );
 
 export const Textarea = ({ className, ...props }) => (
