@@ -105,3 +105,48 @@ La source de vérité est `docs/DESIGN.md` : primitives, tokens sémantiques, ty
 **Vérifié dans le navigateur intégré**, en clair et en sombre : la conversation, le raccourci Ctrl+K, la barre latérale repliée puis dépliée, la zone de saisie sans contour parasite, et la page Postes.
 
 **Pas revu** : la mise en page des autres pages, pièce par pièce. Elles prennent les tokens, mais leur disposition date du lot 1.
+
+## Ajouts demandés avant l'étape 3
+
+Demandés par le fondateur le 06/11, après avoir vu le design : infobulles, choix du modèle, dossiers, inspiration, fichiers et dictée.
+
+- **Infobulles** : elles sont dessinées au-dessus de la page et restent dans l'écran. Tous les boutons qui n'ont qu'une icône en ont une.
+- **Choix du modèle**, dans la zone de saisie :
+  - Haiku 5.5 Rapide ;
+  - Sonnet 5.5 Standard, par défaut ;
+  - Opus 5.5 Approfondi.
+
+  Le fil garde son modèle. Quand on change de modèle, le raisonnement interne de l'ancien n'est pas renvoyé au nouveau : ces modèles le refusent.
+- **Dossiers** : propres au créateur. On les crée, renomme, supprime et déplie dans le menu, et on choisit celui d'un fil dans le bandeau sous la zone de saisie. Supprimer un dossier garde ses fils.
+- **Inspiration** : une page avec trois onglets, des modèles de demandes par logiciel, vos tutos terminés et des exemples.
+  - On y entre par le bouton « Explorer l'inspiration » ou par le menu.
+  - Un modèle ouvre un fil avec la demande déjà écrite, et cinq modèles apparaissent en pastilles sous une zone de saisie vide.
+  - Modèles et exemples sont écrits dans le code pour l'instant.
+- **Fichiers de tout format**, par « + », glisser-déposer ou collage, jusqu'à 95 Mo chacun et 10 par message. Ils sont rangés dans le stockage privé de l'entreprise, donc effacés avec elle.
+
+  Ce que Claude en reçoit :
+
+  | Format | Ce que Claude reçoit | Limite |
+  | --- | --- | --- |
+  | Image | L'image elle-même | 5 Mo |
+  | PDF | Le document lui-même | 20 Mo |
+  | Texte | Son texte | |
+  | Word, Excel, PowerPoint, OpenDocument | Leur texte, lu dans l'archive, sans nouvelle bibliothèque | |
+  | Audio, vidéo | Leur transcription par Whisper | |
+  | Autre | Le nom du fichier, et Claude dit qu'il ne peut pas l'ouvrir | |
+
+  Un texte lu ou transcrit l'est une seule fois, puis il est gardé.
+- **Dictée** : le micro enregistre dans le navigateur, et Whisper transcrit sur notre serveur. La voix ne quitte pas la plateforme.
+
+**Whisper.** On utilise whisper.cpp v1.7.6, compilé dans l'image, avec le modèle `ggml-small.bin` (488 Mo, téléchargé avec l'accord du fondateur) et ffmpeg.
+
+**Vérifié**
+- 1 062 tests au vert, plus `phpstan` et `phpcs`.
+- Essai réel : une phrase française produite par la synthèse vocale de Windows est transcrite mot pour mot, en 15 s pour 5 s de parole.
+- Un fichier audio envoyé dans un fil arrive à Claude transcrit, et Claude répond sur son contenu.
+- Le choix du modèle, les dossiers et l'inspiration ont été essayés dans le navigateur intégré.
+
+**Ouvert**
+- La transcription tourne sur le processeur et prend environ 3 fois la durée de l'audio. Une vidéo d'une heure bloquerait un tour : il faudra un worker dédié.
+- L'image de l'application grossit d'environ 600 Mo, entre le modèle et ffmpeg.
+- La dictée au micro n'a pas été essayée avec un vrai micro, puisque le navigateur intégré n'en a pas. Seul l'envoi d'un enregistrement l'a été.

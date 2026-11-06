@@ -6,6 +6,8 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
+use Conversation\Domain\Entities\ConversationAttachmentEntity;
+use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Infrastructure\AfterResponse;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
@@ -13,7 +15,9 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Response\JsonResponse;
+use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
+use Shared\Domain\ValueObjects\Id;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -44,9 +48,12 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         $this->validator->validateRequest($request, [
             'text' => 'required|string|max:20000',
             'model' => 'nullable|string|in:' . implode(',', ConversationTurns::MODELS),
+            'files' => 'nullable|array|max:10',
+            'files.*' => 'string|uuid',
         ]);
         $text = trim((string) $request->getParsedBody()->text);
         $model = $request->getParsedBody()->model ?? null;
+        $files = $this->files($conversation, (array) ($request->getParsedBody()->files ?? []));
 
         $since = $this->events->last($conversation);
         if (!$this->turns->claim($conversation)) {
@@ -57,7 +64,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             if ($model !== null) {
                 $conversation->useModel($model);
             }
-            $message = $this->turns->say($conversation, $user, $text);
+            $message = $this->turns->say($conversation, $user, $text, $files);
         } catch (\Throwable $e) {
             $this->turns->release($conversation);
             throw $e;
@@ -69,5 +76,26 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             // The events of this turn come after this one.
             'after' => $since,
         ], StatusCode::ACCEPTED);
+    }
+
+    /**
+     * Files dropped in this thread and not sent yet: a file of another thread,
+     * company or person, or one already sent, is refused.
+     *
+     * @param list<mixed> $ids
+     * @return list<ConversationAttachmentEntity>
+     */
+    private function files(ConversationEntity $conversation, array $ids): array
+    {
+        $files = [];
+        foreach (array_unique(array_map('strval', $ids)) as $id) {
+            $file = $this->em->find(ConversationAttachmentEntity::class, new Id($id));
+            if (!$file instanceof ConversationAttachmentEntity || $file->getConversation() !== $conversation || $file->getMessage() !== null) {
+                throw new ValidationException('This file cannot be sent in this conversation.', 'files');
+            }
+            $files[] = $file;
+        }
+
+        return $files;
     }
 }

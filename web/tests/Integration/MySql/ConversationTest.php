@@ -9,6 +9,10 @@ use Conversation\Application\ConversationTool;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Infrastructure\AfterResponse;
+use Conversation\Infrastructure\Whisper;
+use Laminas\Diactoros\StreamFactory;
+use Laminas\Diactoros\UploadedFile;
+use ZipArchive;
 use ReflectionProperty;
 use User\Domain\Entities\UserEntity;
 
@@ -73,6 +77,12 @@ final class ConversationTest extends HttpTestCase
         $toolbox = $this->service(ConversationToolbox::class);
         $toolbox->register($this->tool('start_recording'));
         $toolbox->register($this->tool('get_job_status'));
+        // ffmpeg and whisper-cli stand in a script: known, quick, offline.
+        $fake = dirname(__DIR__, 2) . '/fake-whisper.sh';
+        $whisper = $this->service(Whisper::class);
+        foreach (['binary' => $fake, 'ffmpeg' => $fake, 'model' => $fake] as $property => $value) {
+            (new ReflectionProperty(Whisper::class, $property))->setValue($whisper, $value);
+        }
     }
 
     protected function tearDown(): void
@@ -316,6 +326,72 @@ final class ConversationTest extends HttpTestCase
         self::assertSame(200, $this->request('GET', "$this->base/$id", $this->a->creator)->getStatusCode());
     }
 
+    public function testEveryFileReachesClaudeInTheFormItCanRead(): void
+    {
+        $id = $this->thread();
+        $png = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        $wav = 'RIFF' . pack('V', 36) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16) . 'data' . pack('V', 0);
+        $ids = [
+            $this->drop($id, 'notes.txt', 'Le fournisseur Dupont, facture 42.'),
+            $this->drop($id, 'ecran.png', $png),
+            $this->drop($id, 'procedure.docx', $this->docx('Ouvrir le module Achats.')),
+            $this->drop($id, 'consigne.wav', $wav),
+            $this->drop($id, 'archive.bin', random_bytes(64)),
+        ];
+        $this->answers([$this->text('Bien reçu.')]);
+
+        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Voici les fichiers', 'files' => $ids]);
+        self::assertSame(202, $sent->getStatusCode(), (string) $sent->getBody());
+        $this->service(AfterResponse::class)->run();
+
+        $content = json_decode($this->received()[0]['body'], true)['messages'][0]['content'];
+        $all = json_encode($content, JSON_UNESCAPED_UNICODE);
+        self::assertStringContainsString('Le fournisseur Dupont, facture 42.', $all);
+        self::assertSame([base64_encode($png)], array_column(array_column(array_filter($content, static fn($b) => $b['type'] === 'image'), 'source'), 'data'));
+        self::assertStringContainsString('Ouvrir le module Achats.', $all);
+        self::assertStringContainsString('Bonjour, ceci est la transcription de test.', $all);
+        self::assertStringContainsString('ne peut pas être lu', $all);
+        self::assertSame('Voici les fichiers', end($content)['text']);
+
+        $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
+        self::assertSame(['notes.txt', 'ecran.png', 'procedure.docx', 'consigne.wav', 'archive.bin'], array_column($thread['messages'][0]['files'], 'name'));
+        self::assertSame(['text', 'image', 'office', 'audio', 'other'], array_column($thread['messages'][0]['files'], 'kind'));
+    }
+
+    public function testAFileIsSentOnceAndOnlyInItsOwnThread(): void
+    {
+        $id = $this->thread();
+        $other = $this->thread();
+        $file = $this->drop($id, 'notes.txt', 'Secret de ce fil.');
+        $this->answers([$this->text('Ok.'), $this->text('Ok.')]);
+
+        $elsewhere = $this->request('POST', "$this->base/$other/messages", $this->a->creator, ['text' => 'Vole', 'files' => [$file]]);
+        self::assertSame(400, $elsewhere->getStatusCode());
+
+        $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'files' => [$file]]);
+        $this->service(AfterResponse::class)->run();
+        $twice = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Deux', 'files' => [$file]]);
+        self::assertSame(400, $twice->getStatusCode());
+
+        $upload = $this->request('POST', "$this->base/$id/files", $this->a->admin, [], [], ['file' => $this->upload('x.txt', 'x')]);
+        self::assertSame(404, $upload->getStatusCode());
+    }
+
+    public function testDictationComesBackAsText(): void
+    {
+        $response = $this->request(
+            'POST',
+            "$this->base/transcriptions",
+            $this->a->creator,
+            [],
+            [],
+            ['audio' => $this->upload('dictee.webm', 'enregistrement')],
+        );
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame('Bonjour, ceci est la transcription de test.', $this->json($response)['text']);
+    }
+
     public function testOneTurnAtATime(): void
     {
         $id = $this->thread();
@@ -355,6 +431,33 @@ final class ConversationTest extends HttpTestCase
 
         self::assertSame(422, $sent->getStatusCode());
         self::assertSame([], $this->received());
+    }
+
+    private function drop(string $thread, string $name, string $contents): string
+    {
+        $response = $this->request('POST', "$this->base/$thread/files", $this->a->creator, [], [], ['file' => $this->upload($name, $contents)]);
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+
+        return $this->json($response)['id'];
+    }
+
+    private function upload(string $name, string $contents): UploadedFile
+    {
+        return new UploadedFile((new StreamFactory())->createStream($contents), strlen($contents), UPLOAD_ERR_OK, $name);
+    }
+
+    private function docx(string $text): string
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'docx');
+        $zip = new ZipArchive();
+        $zip->open($path, ZipArchive::OVERWRITE);
+        $zip->addFromString('[Content_Types].xml', '<Types/>');
+        $zip->addFromString('word/document.xml', '<w:document><w:body><w:p><w:r><w:t>' . $text . '</w:t></w:r></w:p></w:body></w:document>');
+        $zip->close();
+        $contents = (string) file_get_contents($path);
+        unlink($path);
+
+        return $contents;
     }
 
     private function thread(): string

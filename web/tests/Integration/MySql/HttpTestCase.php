@@ -73,6 +73,7 @@ abstract class HttpTestCase extends MySqlTestCase
         ?UserEntity $user,
         array $body = [],
         array $headers = [],
+        array $files = [],
     ): ResponseInterface {
         $this->em()->clear();
         $this->scope()->reset();
@@ -100,6 +101,10 @@ abstract class HttpTestCase extends MySqlTestCase
             $request = $request
                 ->withHeader('Content-Type', 'application/json')
                 ->withBody((new StreamFactory())->createStream(json_encode($body, JSON_THROW_ON_ERROR)));
+        }
+
+        if ($files !== []) {
+            $request = $request->withUploadedFiles($files);
         }
 
         $response = $this->service(ServerRequestHandler::class)->handle($request);

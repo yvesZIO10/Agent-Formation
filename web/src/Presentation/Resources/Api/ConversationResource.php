@@ -45,6 +45,7 @@ final class ConversationResource
      * @param list<ConversationToolCallEntity> $calls
      * @param callable(ConversationToolCallEntity):array<string,mixed> $callView
      * @param callable(string):string $textSoFar The text written so far of an answer still streaming.
+     * @param array<string,list<array<string,mixed>>> $files The files of each message, by its id.
      * @return array<string,mixed>
      */
     public static function thread(
@@ -54,6 +55,7 @@ final class ConversationResource
         int $lastEvent,
         callable $callView,
         callable $textSoFar,
+        array $files = [],
     ): array {
         $byMessage = [];
         foreach ($calls as $call) {
@@ -78,6 +80,7 @@ final class ConversationResource
                         $m->getContent(),
                     )),
                 'tool_calls' => $byMessage[(string) $m->getId()] ?? [],
+                'files' => $files[(string) $m->getId()] ?? [],
                 'created_at' => $m->getCreatedAt()->format(DateTimeInterface::ATOM),
             ], $visible),
         ];

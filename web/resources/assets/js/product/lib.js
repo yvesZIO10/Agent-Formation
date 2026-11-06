@@ -17,6 +17,32 @@ export class ApiError extends Error {
     }
 }
 
+/** A multipart POST (a file, a recording), with the same errors as `api`. */
+export async function upload(path, form) {
+    const headers = { Accept: 'application/json' };
+    const csrf = getCsrfToken();
+    if (csrf) {
+        headers['X-CSRF-Token'] = decodeURIComponent(csrf);
+    }
+    let response;
+    try {
+        response = await fetch(path, { method: 'POST', headers, credentials: 'same-origin', body: form });
+    } catch {
+        throw new ApiError(0, { code: 'network' });
+    }
+    const text = await response.text();
+    let data = null;
+    try {
+        data = text ? JSON.parse(text) : null;
+    } catch {
+        // An HTML error page: its status says enough.
+    }
+    if (!response.ok) {
+        throw new ApiError(response.status, data || {}, response.headers.get('Retry-After'));
+    }
+    return data;
+}
+
 export async function api(method, path, body) {
     const headers = { Accept: 'application/json' };
     if (body !== undefined) {

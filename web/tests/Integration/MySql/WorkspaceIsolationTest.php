@@ -68,6 +68,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/conversation-folders',
         'PATCH /api/workspaces/[uuid:id]/conversation-folders/[uuid:fid]',
         'DELETE /api/workspaces/[uuid:id]/conversation-folders/[uuid:fid]',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/files',
+        'POST /api/workspaces/[uuid:id]/conversations/transcriptions',
     ];
 
     /**
@@ -615,7 +617,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         $tables = [
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
-            'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event',
+            'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

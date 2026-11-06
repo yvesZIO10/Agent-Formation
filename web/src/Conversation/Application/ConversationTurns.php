@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Conversation\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
@@ -55,6 +56,7 @@ class ConversationTurns
         private ConversationToolbox $toolbox,
         private ConversationEvents $events,
         private SecurityAuditTrail $audit,
+        private ConversationAttachments $attachments,
         #[Inject('config.dirs.root')]
         private string $root,
         #[Inject('option.conversation.model')]
@@ -82,8 +84,13 @@ class ConversationTurns
         );
     }
 
-    /** What the creator wrote. A call still waiting is refused first: they wrote instead of clicking. */
-    public function say(ConversationEntity $conversation, UserEntity $user, string $text): ConversationMessageEntity
+    /**
+     * What the creator wrote, with the files dropped in the composer. A call
+     * still waiting is refused first: they wrote instead of clicking.
+     *
+     * @param list<ConversationAttachmentEntity> $files Of this thread, not sent yet: the caller checked.
+     */
+    public function say(ConversationEntity $conversation, UserEntity $user, string $text, array $files = []): ConversationMessageEntity
     {
         $answers = [];
         foreach ($this->pendingCalls($conversation) as $call) {
@@ -98,10 +105,14 @@ class ConversationTurns
         $conversation->nameAfter($text);
         $conversation->touch();
         $message = $this->message($conversation, MessageRole::USER, [['type' => 'text', 'text' => $text]]);
+        foreach ($files as $file) {
+            $file->attachTo($message);
+        }
         $this->em->flush();
         $this->events->append($conversation, 'user-message', [
             'message_id' => (string) $message->getId(),
             'text' => $text,
+            'files' => array_map(static fn(ConversationAttachmentEntity $f): array => self::fileView($f), $files),
         ]);
 
         return $message;
@@ -254,12 +265,24 @@ class ConversationTurns
     {
         $history = [];
         $model = $this->model($conversation);
+        $files = [];
+        foreach ($this->filesOf($conversation) as $file) {
+            if ($file->getMessage() !== null) {
+                $files[(string) $file->getMessage()->getId()][] = $file;
+            }
+        }
         foreach ($this->messages($conversation) as $message) {
             if ($message->getRole() === MessageRole::ASSISTANT && !in_array($message->getStatus(), [MessageStatus::COMPLETE, MessageStatus::WAITING], true)) {
                 continue;
             }
             $role = $message->getRole()->value;
             $content = $message->getContent();
+            // The files first, then the words of the creator about them.
+            $read = [];
+            foreach ($files[(string) $message->getId()] ?? [] as $file) {
+                $read = [...$read, ...$this->attachments->blocks($file)];
+            }
+            $content = [...$read, ...$content];
             // The reasoning of a model is tied to that model: another one does not get it.
             if ($message->getModel() !== null && $message->getModel() !== $model) {
                 $content = array_values(array_filter(
@@ -366,6 +389,24 @@ class ConversationTurns
     {
         return $this->em->getRepository(ConversationMessageEntity::class)
             ->findBy(['conversation' => $conversation], ['position' => 'ASC']);
+    }
+
+    /** @return list<ConversationAttachmentEntity> */
+    public function filesOf(ConversationEntity $conversation): array
+    {
+        return $this->em->getRepository(ConversationAttachmentEntity::class)
+            ->findBy(['conversation' => $conversation], ['createdAt' => 'ASC']);
+    }
+
+    /** @return array<string,mixed> */
+    public static function fileView(ConversationAttachmentEntity $file): array
+    {
+        return [
+            'id' => (string) $file->getId(),
+            'name' => $file->getName(),
+            'kind' => $file->getKind(),
+            'size' => $file->getSize(),
+        ];
     }
 
     /** @return list<ConversationToolCallEntity> */

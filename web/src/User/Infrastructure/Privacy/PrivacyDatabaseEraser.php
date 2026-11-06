@@ -44,6 +44,7 @@ final class PrivacyDatabaseEraser
         'conversation_message',
         'conversation_tool_call',
         'conversation_event',
+        'conversation_attachment',
     ];
 
     private Connection $connection;

@@ -48706,3 +48706,27 @@ msgstr "Une procédure pour le support"
 
 msgid "A step-by-step guide with its screenshots, to send to an employee who asks how to reset a password."
 msgstr "Un guide pas à pas avec ses captures, à envoyer au salarié qui demande comment réinitialiser son mot de passe."
+
+msgid "Remove the file"
+msgstr "Retirer le fichier"
+
+msgid "Dictation is not available on this server."
+msgstr "La dictée n'est pas disponible sur ce serveur."
+
+msgid "The microphone could not be opened. Check the permission of the browser."
+msgstr "Le micro n'a pas pu s'ouvrir. Vérifiez l'autorisation du navigateur."
+
+msgid "Writing what you said…"
+msgstr "Transcription en cours…"
+
+msgid "Stop and write"
+msgstr "Arrêter et transcrire"
+
+msgid "Dictate"
+msgstr "Dicter"
+
+msgid "Add files"
+msgstr "Ajouter des fichiers"
+
+msgid ":name is too large: 95 MB at most."
+msgstr ":name est trop lourd : 95 Mo au plus."

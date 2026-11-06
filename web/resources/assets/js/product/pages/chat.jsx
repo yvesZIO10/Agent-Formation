@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, Check, ChevronDown, CircleAlert, Copy, FileText, Folder, Loader2, PanelRight, Wrench, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, Copy, File, FileAudio, FileImage, FileText, FileVideo, Folder, Loader2, Mic, PanelRight, Plus, Square, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
-import { api, cn, humanError } from '../lib';
+import { api, cn, humanError, upload } from '../lib';
 import { UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
@@ -114,6 +114,67 @@ function ComposerWithTray({ composer, workspace, thread }) {
     );
 }
 
+const fileIcons = { image: FileImage, pdf: FileText, text: FileText, office: FileText, audio: FileAudio, video: FileVideo, other: File };
+
+/** A file shown in a message or waiting in the composer. */
+function FileChip({ file, onRemove }) {
+    const Icon = fileIcons[file.kind] || File;
+    return (
+        <span className="inline-flex h-8 max-w-60 items-center gap-1.5 rounded-md border border-stroke bg-surface px-2 text-xs text-label-2">
+            {file.uploading ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <Icon className="size-4 shrink-0" />}
+            <span className="truncate text-label-1">{file.name}</span>
+            {onRemove && (
+                <button type="button" onClick={onRemove} aria-label={__('Remove the file')} className="grid size-5 place-items-center rounded-sm hover:bg-fill-1">
+                    <X className="size-3.5" />
+                </button>
+            )}
+        </span>
+    );
+}
+
+/** The dictation: the browser records, Whisper on our server writes. */
+function Dictation({ workspace, onText }) {
+    const [state, setState] = useState('idle');
+    const recorder = useRef(null);
+
+    const start = async () => {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const chunks = [];
+            const media = new MediaRecorder(stream);
+            media.ondataavailable = (e) => chunks.push(e.data);
+            media.onstop = async () => {
+                stream.getTracks().forEach((t) => t.stop());
+                setState('writing');
+                try {
+                    const form = new FormData();
+                    form.append('audio', new Blob(chunks, { type: media.mimeType || 'audio/webm' }), 'dictee.webm');
+                    const { text } = await upload(`/api/workspaces/${workspace.id}/conversations/transcriptions`, form);
+                    if (text) {
+                        onText(text);
+                    }
+                } catch (e) {
+                    toast.error(e.code === 'transcription_unavailable' ? __('Dictation is not available on this server.') : humanError(e));
+                } finally {
+                    setState('idle');
+                }
+            };
+            recorder.current = media;
+            media.start();
+            setState('recording');
+        } catch {
+            toast.error(__('The microphone could not be opened. Check the permission of the browser.'));
+        }
+    };
+
+    if (state === 'writing') {
+        return <IconButton label={__('Writing what you said…')} disabled><Loader2 className="animate-spin" /></IconButton>;
+    }
+    return state === 'recording'
+        ? <IconButton label={__('Stop and write')} onClick={() => recorder.current?.stop()} className="text-destructive"><Square className="fill-current" /></IconButton>
+        : <IconButton label={__('Dictate')} onClick={start}><Mic /></IconButton>;
+}
+
 /** The width of the thread and of its composer. */
 const COLUMN = 'mx-auto w-full max-w-[768px] px-4';
 
@@ -194,7 +255,10 @@ function Actions({ text }) {
 function Message({ message, onDecide }) {
     if (message.role === 'user') {
         return (
-            <div className="flex justify-end">
+            <div className="grid justify-items-end gap-2">
+                {message.files?.length > 0 && (
+                    <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{message.files.map((f) => <FileChip key={f.id} file={f} />)}</div>
+                )}
                 <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-bubble px-3 py-2.5 text-message text-label-1">{message.text}</div>
             </div>
         );
@@ -239,7 +303,7 @@ function applyEvent(messages, type, data) {
         case 'user-message':
             return messages.some((m) => m.id === data.message_id)
                 ? messages
-                : [...messages, { id: data.message_id, role: 'user', text: data.text, status: 'complete', tool_calls: [] }];
+                : [...messages, { id: data.message_id, role: 'user', text: data.text, files: data.files || [], status: 'complete', tool_calls: [] }];
         case 'message':
             return messages.some((m) => m.id === data.message_id)
                 ? messages
@@ -268,7 +332,7 @@ function applyEvent(messages, type, data) {
 const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish'];
 
 /** The composer: 24 px corners, a soft shadow, the send button that turns green once there is text. */
-function Composer({ text, setText, onSend, running, sending, model, setModel }) {
+function Composer({ text, setText, onSend, running, sending, model, setModel, workspace, files, onFiles, onRemoveFile }) {
     const area = useRef(null);
 
     // The field grows with what is typed, up to a third of the screen.
@@ -280,10 +344,27 @@ function Composer({ text, setText, onSend, running, sending, model, setModel }) 
         }
     }, [text]);
 
-    const ready = text.trim() !== '' && !running && !sending;
+    const picker = useRef(null);
+    const [over, setOver] = useState(false);
+    const uploading = files.some((f) => f.uploading);
+    const ready = text.trim() !== '' && !running && !sending && !uploading;
 
     return (
-        <form onSubmit={onSend} className="rounded-2xl border border-stroke bg-surface shadow-float transition-[border-color,box-shadow] duration-300 focus-within:border-separator">
+        <form
+            onSubmit={onSend}
+            onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => { e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]); }}
+            className={cn(
+                'rounded-2xl border bg-surface shadow-float transition-[border-color,box-shadow] duration-300 focus-within:border-separator',
+                over ? 'border-primary' : 'border-stroke',
+            )}
+        >
+            {files.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 px-3 pt-3">
+                    {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} />)}
+                </div>
+            )}
             <textarea
                 ref={area}
                 aria-label={__('Your message')}
@@ -293,6 +374,12 @@ function Composer({ text, setText, onSend, running, sending, model, setModel }) 
                 placeholder={__('Ask for a tutorial, correct a scenario…')}
                 className="block w-full resize-none bg-transparent px-4 pt-3.5 text-base leading-6 text-label-1 placeholder:text-label-4 focus:outline-none focus-visible:outline-none"
                 onChange={(e) => setText(e.target.value)}
+                onPaste={(e) => {
+                    if (e.clipboardData.files.length > 0) {
+                        e.preventDefault();
+                        onFiles([...e.clipboardData.files]);
+                    }
+                }}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                         onSend(e);
@@ -300,7 +387,10 @@ function Composer({ text, setText, onSend, running, sending, model, setModel }) 
                 }}
             />
             <div className="flex items-center justify-end gap-1 px-3 pb-3">
+                <input ref={picker} type="file" multiple hidden onChange={(e) => { onFiles([...e.target.files]); e.target.value = ''; }} />
+                <IconButton label={__('Add files')} onClick={() => picker.current?.click()} className="mr-auto"><Plus /></IconButton>
                 <ModelPicker value={model} onChange={setModel} />
+                <Dictation workspace={workspace} onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))} />
                 <button
                     type="submit"
                     aria-label={__('Send')}
@@ -330,6 +420,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
     const [text, setText] = useState(() => location.state?.draft || '');
     const [sending, setSending] = useState(false);
     const [model, setModel] = useState(DEFAULT_MODEL);
+    const [files, setFiles] = useState([]);
     const cursor = useRef(0);
     const source = useRef(null);
     const bottom = useRef(null);
@@ -397,15 +488,36 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
         }
         setSending(true);
         try {
-            const sent = await api('POST', `${path}/messages`, { text: value, model });
+            const sent = await api('POST', `${path}/messages`, { text: value, model, files: files.map((f) => f.id) });
             cursor.current = Math.max(cursor.current, sent.after);
             setText('');
+            setFiles([]);
             setRunning(true);
             listen();
         } catch (e) {
             toast.error(e.code === 'turn_running' ? __('Claude is still answering. Wait for the end of the answer.') : humanError(e));
         } finally {
             setSending(false);
+        }
+    };
+
+    /** Each file goes up at once; the message sends their ids. 95 MB at most each. */
+    const addFiles = (list) => {
+        for (const file of list.slice(0, 10)) {
+            const key = `${file.name}-${file.size}-${Math.random()}`;
+            if (file.size > 95 * 1024 * 1024) {
+                toast.error(__(':name is too large: 95 MB at most.', { name: file.name }));
+                continue;
+            }
+            setFiles((now) => [...now, { key, name: file.name, kind: 'other', uploading: true }]);
+            const form = new FormData();
+            form.append('file', file, file.name);
+            upload(`${path}/files`, form)
+                .then((stored) => setFiles((now) => now.map((f) => (f.key === key ? { ...stored, key } : f))))
+                .catch((e) => {
+                    setFiles((now) => now.filter((f) => f.key !== key));
+                    toast.error(humanError(e));
+                });
         }
     };
 
@@ -431,7 +543,21 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
         <ComposerWithTray
             workspace={workspace}
             thread={thread}
-            composer={<Composer text={text} setText={setText} onSend={send} running={running} sending={sending} model={model} setModel={setModel} />}
+            composer={(
+                <Composer
+                    text={text}
+                    setText={setText}
+                    onSend={send}
+                    running={running}
+                    sending={sending}
+                    model={model}
+                    setModel={setModel}
+                    workspace={workspace}
+                    files={files}
+                    onFiles={addFiles}
+                    onRemoveFile={(key) => setFiles((now) => now.filter((f) => f.key !== key))}
+                />
+            )}
         />
     );
 

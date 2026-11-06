@@ -60,6 +60,12 @@ class ConversationRequestHandler extends ConversationApi implements RequestHandl
         $messages = $this->turns->messages($conversation);
         $calls = $this->em->getRepository(ConversationToolCallEntity::class)->findBy(['conversation' => $conversation]);
         $last = $this->events->last($conversation);
+        $files = [];
+        foreach ($this->turns->filesOf($conversation) as $file) {
+            if ($file->getMessage() !== null) {
+                $files[(string) $file->getMessage()->getId()][] = ConversationTurns::fileView($file);
+            }
+        }
 
         return new JsonResponse(ConversationResource::thread(
             $conversation,
@@ -68,6 +74,7 @@ class ConversationRequestHandler extends ConversationApi implements RequestHandl
             $last,
             $this->turns->callView(...),
             fn(string $messageId): string => $this->events->textSoFar($conversation, $messageId, $last),
+            $files,
         ));
     }
 }
