@@ -1,5 +1,6 @@
 /* The screens of the product (resources/assets/js/product). The super-admin keeps index.css. */
 @import "tailwindcss" source("../js/product");
+@plugin "@tailwindcss/typography";
 @import "@fontsource-variable/ibm-plex-sans/wght.css";
 @import "@fontsource-variable/source-serif-4/wght.css";
 

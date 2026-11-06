@@ -32,16 +32,19 @@ class ConversationRequestHandler extends ConversationApi implements RequestHandl
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $conversation = $this->conversation($this->em, $request, $this->workspace($this->ac, $request));
-        // The last event first: an event written after it is read again by the tab, never lost.
-        $last = $this->events->last($conversation);
+        // Messages first, the last event after: an answer finished in between is whole and
+        // ended before that event; one still written shows its text up to it, then reads on.
+        $messages = $this->turns->messages($conversation);
         $calls = $this->em->getRepository(ConversationToolCallEntity::class)->findBy(['conversation' => $conversation]);
+        $last = $this->events->last($conversation);
 
         return new JsonResponse(ConversationResource::thread(
             $conversation,
-            $this->turns->messages($conversation),
+            $messages,
             $calls,
             $last,
             $this->turns->callView(...),
+            fn(string $messageId): string => $this->events->textSoFar($conversation, $messageId, $last),
         ));
     }
 }

@@ -48484,3 +48484,63 @@ msgstr "Adresse du site"
 
 msgid "Store the sign-in on this computer"
 msgstr "Ranger l'identifiant sur cet ordinateur"
+
+msgid "Ask for a tutorial, correct a scenario…"
+msgstr "Demandez un tuto, corrigez un scénario…"
+
+msgid "Assign the course"
+msgstr "Attribuer le parcours"
+
+msgid "Claude is answering. You can close this page: the answer goes on."
+msgstr "Claude répond. Vous pouvez fermer cette page : la réponse continue."
+
+msgid "Claude is still answering. Wait for the end of the answer."
+msgstr "Claude répond encore. Attendez la fin de sa réponse."
+
+msgid "Close the canvas"
+msgstr "Fermer le canevas"
+
+msgid "Confirm"
+msgstr "Confirmer"
+
+msgid "Describe it in one sentence: the software, and what the video should show."
+msgstr "Décrivez-le en une phrase : le logiciel, et ce que la vidéo doit montrer."
+
+msgid "Enter sends, Shift+Enter goes to a new line."
+msgstr "Entrée envoie, Maj+Entrée passe à la ligne."
+
+msgid "New conversation"
+msgstr "Nouvelle conversation"
+
+msgid "Nothing happens until you confirm. Typing yes is not enough: use the buttons."
+msgstr "Rien ne se passe tant que vous ne confirmez pas. Écrire oui ne suffit pas : utilisez les boutons."
+
+msgid "Publish"
+msgstr "Publier"
+
+msgid "Scenario"
+msgstr "Scénario"
+
+msgid "Send to the employees"
+msgstr "Envoyer aux salariés"
+
+msgid "Show the scenario"
+msgstr "Afficher le scénario"
+
+msgid "Start the recording"
+msgstr "Lancer l'enregistrement"
+
+msgid "The answer could not be finished."
+msgstr "La réponse n'a pas pu aller au bout."
+
+msgid "The scenario of the request will show here, step by step, with its screenshots."
+msgstr "Le scénario de la demande s'affichera ici, étape par étape, avec ses captures."
+
+msgid "This action was already decided."
+msgstr "Cette action a déjà été décidée."
+
+msgid "What tutorial do you need?"
+msgstr "De quel tuto avez-vous besoin ?"
+
+msgid "Your message"
+msgstr "Votre message"

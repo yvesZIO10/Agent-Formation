@@ -128,6 +128,31 @@ final class ConversationTest extends HttpTestCase
         self::assertSame(str_repeat('Une longue réponse. ', 40), $this->streamedText($all));
     }
 
+    public function testATabThatComesBackMidAnswerShowsTheTextSoFar(): void
+    {
+        $id = $this->thread();
+        $conversation = $this->em()->find(ConversationEntity::class, new \Shared\Domain\ValueObjects\Id($id));
+        $answer = new \Conversation\Domain\Entities\ConversationMessageEntity(
+            $conversation,
+            1,
+            \Conversation\Domain\ValueObjects\MessageRole::ASSISTANT,
+            [],
+            \Conversation\Domain\ValueObjects\MessageStatus::STREAMING,
+        );
+        $this->em()->persist($answer);
+        $this->em()->flush();
+        $events = $this->service(\Conversation\Application\ConversationEvents::class);
+        $events->append($conversation, 'message', ['message_id' => (string) $answer->getId()]);
+        $events->append($conversation, 'text-delta', ['message_id' => (string) $answer->getId(), 'text' => 'Déjà ']);
+        $events->append($conversation, 'text-delta', ['message_id' => (string) $answer->getId(), 'text' => 'écrit']);
+
+        $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
+
+        self::assertSame('streaming', $thread['messages'][0]['status']);
+        self::assertSame('Déjà écrit', $thread['messages'][0]['text']);
+        self::assertSame([], $this->events($id, ['Last-Event-ID' => (string) $thread['last_event']]), 'Nothing shown twice.');
+    }
+
     public function testARecordingWaitsForTheClickAndOnlyTheClickStartsIt(): void
     {
         $id = $this->thread();

@@ -59,3 +59,33 @@ Essai réel sur la plateforme locale, à travers nginx et PHP-FPM, avec le vrai 
 - **Les tokens sont comptés par message, mais rien ne plafonne la dépense d'une entreprise.** Il faudra un quota ou les crédits.
 - Un processus par tour en cours : une file et des workers quand beaucoup de créateurs parleront en même temps.
 - Pour l'essai réel, j'ai donné un abonnement à l'entreprise d'essai locale « Essai Appairage », en base, en copiant celui de l'entreprise du fondateur.
+
+## Étape 2 : l'interface du fil
+
+La page est `web/resources/assets/js/product/pages/chat.jsx`, en React et shadcn comme le reste de la plateforme. Elle s'ouvre par l'entrée « Conversation » du menu, pour tous les rôles sauf l'apprenant.
+
+**La disposition reprend celle d'Avatawork**
+- À gauche, les fils, du plus récent au plus ancien, et le bouton « Nouvelle conversation ».
+- Au milieu, la conversation. Le texte s'affiche en Markdown avec le rendu d'Avatawork (`base/markdown.js`), qui désactive le HTML et nettoie ce qu'il affiche.
+- À droite, le canevas, qu'on ouvre ou ferme. Il reste vide jusqu'à l'étape 4, qui y mettra le scénario.
+
+**Le comportement**
+- Les outils en cours s'affichent comme de petites étiquettes.
+- Une action à confirmer devient une carte avec Annuler et Confirmer, et la carte rappelle qu'écrire « oui » ne suffit pas.
+- La page lit les événements du fil en SSE seulement pendant qu'une réponse s'écrit. Elle ferme la connexion à la fin, pour ne pas garder un processus par onglet ouvert.
+- Entrée envoie le message, Maj+Entrée passe à la ligne. Pendant une réponse, un rappel indique qu'on peut fermer la page.
+
+**Corrigé pendant l'essai**
+Un onglet rouvert en pleine réponse ne réaffichait pas le texte déjà écrit. Le serveur le rend désormais, recomposé à partir des événements. Les messages sont lus avant le dernier événement, pour que rien ne s'affiche deux fois. Un test couvre ce cas.
+
+**Vérifié**
+- 1 041 tests au vert, plus `phpstan` et `phpcs`.
+- Essai réel dans le navigateur intégré, avec le compte d'essai local et le vrai Claude :
+  - la réponse s'affiche au fil de l'écriture, listes et gras compris ;
+  - page rechargée quand 70 mots étaient affichés, elle en montrait 200 aussitôt rouverte, puis la réponse est allée à son terme, 303 mots, sans doublon ;
+  - une carte de confirmation, créée à la main en base puis supprimée, s'affiche avec ses deux boutons.
+
+**Reste à faire ou ouvert**
+- Le clic sur une vraie carte n'a pas été joué en réel : aucun outil réel n'existe avant l'étape 3. Il est couvert par les tests du serveur.
+- Sur mobile, la liste des fils est cachée : on n'y a que le dernier fil et le bouton « Nouveau ».
+- Claude a mis une fois 14 s avant son premier mot. La page affiche un indicateur d'attente pendant ce temps, sans autre explication.

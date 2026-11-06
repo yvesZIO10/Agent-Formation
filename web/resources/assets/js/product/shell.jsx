@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-    Building2, ChevronsUpDown, CreditCard, FileVideo, House, LogOut, Mail, Menu, MonitorSmartphone, Moon, Sun, UserRound, Users, UsersRound,
+    Building2, ChevronsUpDown, CreditCard, FileVideo, House, LogOut, Mail, Menu, MessagesSquare, MonitorSmartphone, Moon, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -58,6 +58,7 @@ function navigation(role) {
         { to: '/app', label: __('Home'), icon: House, end: true },
         canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },
         canManage(role) && { to: '/app/invitations', label: __('Invitations'), icon: Mail },
+        canSeeTeams(role) && { to: '/app/chat', label: __('Conversation'), icon: MessagesSquare },
         canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
         canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
         canManage(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
@@ -192,6 +193,12 @@ export function AppShell() {
                         </Dialog>
                         <Link to="/app"><Logo className="text-base" /></Link>
                     </div>
+                    {/* The conversation takes the whole height: its thread scrolls, its composer stays. */}
+                    {pathname.startsWith('/app/chat') ? (
+                        <main id="content" className="flex min-h-0 flex-1 flex-col">
+                            <Outlet />
+                        </main>
+                    ) : (
                     <main id="content" className="flex-1 overflow-y-auto">
                         <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:py-10">
                             {user.is_email_verified === false && pathname !== '/app/account' && (
@@ -206,6 +213,7 @@ export function AppShell() {
                             <Outlet />
                         </div>
                     </main>
+                    )}
                 </div>
             </div>
         </Session.Provider>

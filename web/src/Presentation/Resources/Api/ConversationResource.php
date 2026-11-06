@@ -7,6 +7,7 @@ namespace Presentation\Resources\Api;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
+use Conversation\Domain\ValueObjects\MessageStatus;
 use DateTimeInterface;
 
 /**
@@ -29,11 +30,18 @@ final class ConversationResource
     /**
      * @param list<ConversationMessageEntity> $messages
      * @param list<ConversationToolCallEntity> $calls
-     * @param array<string,mixed> $callView
+     * @param callable(ConversationToolCallEntity):array<string,mixed> $callView
+     * @param callable(string):string $textSoFar The text written so far of an answer still streaming.
      * @return array<string,mixed>
      */
-    public static function thread(ConversationEntity $conversation, array $messages, array $calls, int $lastEvent, callable $callView): array
-    {
+    public static function thread(
+        ConversationEntity $conversation,
+        array $messages,
+        array $calls,
+        int $lastEvent,
+        callable $callView,
+        callable $textSoFar,
+    ): array {
         $byMessage = [];
         foreach ($calls as $call) {
             $byMessage[(string) $call->getMessage()->getId()][] = $callView($call);
@@ -50,10 +58,12 @@ final class ConversationResource
                 'id' => (string) $m->getId(),
                 'role' => $m->getRole()->value,
                 'status' => $m->getStatus()->value,
-                'text' => implode('', array_map(
-                    static fn(array $block): string => ($block['type'] ?? '') === 'text' ? (string) ($block['text'] ?? '') : '',
-                    $m->getContent(),
-                )),
+                'text' => $m->getStatus() === MessageStatus::STREAMING
+                    ? $textSoFar((string) $m->getId())
+                    : implode('', array_map(
+                        static fn(array $block): string => ($block['type'] ?? '') === 'text' ? (string) ($block['text'] ?? '') : '',
+                        $m->getContent(),
+                    )),
                 'tool_calls' => $byMessage[(string) $m->getId()] ?? [],
                 'created_at' => $m->getCreatedAt()->format(DateTimeInterface::ATOM),
             ], $visible),
