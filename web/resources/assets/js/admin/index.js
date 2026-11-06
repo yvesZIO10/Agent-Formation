@@ -25,6 +25,7 @@ const componentLoaders = [
     { names: ['plansnapshot'], load: () => import('./plan-snapshot.js').then(({ planSnapshowView }) => planSnapshowView()) },
     { names: ['settings', 'models', 'llm', 'colorSchemes'], load: () => import('./settings.js').then(({ settingsView }) => settingsView()) },
     { names: ['coupon'], load: () => import('./coupon.js').then(({ couponView }) => couponView()) },
+    { names: ['aiModels'], load: () => import('./ai-models.js').then(({ aiModelsView }) => aiModelsView()) },
     { names: ['order'], load: () => import('./order.js').then(({ orderView }) => orderView()) },
     { names: ['languages'], load: () => import('./languages.js').then(({ languagesView }) => languagesView()) },
 ];

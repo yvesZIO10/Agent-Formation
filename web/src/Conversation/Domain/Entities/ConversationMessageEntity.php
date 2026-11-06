@@ -48,7 +48,7 @@ class ConversationMessageEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, enumType: MessageStatus::class, length: 16)]
     private MessageStatus $status;
 
-    #[ORM\Column(type: Types::STRING, length: 64, nullable: true)]
+    #[ORM\Column(type: Types::STRING, length: 191, nullable: true)]
     private ?string $model = null;
 
     #[ORM\Column(name: 'input_tokens', type: Types::INTEGER)]

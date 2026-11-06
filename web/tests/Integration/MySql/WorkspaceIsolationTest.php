@@ -68,6 +68,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/conversation-folders',
         'PATCH /api/workspaces/[uuid:id]/conversation-folders/[uuid:fid]',
         'DELETE /api/workspaces/[uuid:id]/conversation-folders/[uuid:fid]',
+        'GET /api/workspaces/[uuid:id]/conversation-models',
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/files',
         'POST /api/workspaces/[uuid:id]/conversations/transcriptions',
         'DELETE /api/workspaces/[uuid:id]/conversations/[uuid:cid]',

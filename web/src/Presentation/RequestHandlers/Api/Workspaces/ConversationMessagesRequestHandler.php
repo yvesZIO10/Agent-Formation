@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Ai\Application\AiModels;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
@@ -37,6 +38,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         private ConversationTurns $turns,
         private ConversationEvents $events,
         private AfterResponse $after,
+        private AiModels $models,
     ) {
     }
 
@@ -47,12 +49,23 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         $this->ensureSubscribed($workspace);
         $this->validator->validateRequest($request, [
             'text' => 'required|string|max:20000',
-            'model' => 'nullable|string|in:' . implode(',', ConversationTurns::MODELS),
+            'model' => 'nullable|string|max:191',
+            'effort' => 'nullable|string|max:16',
             'files' => 'nullable|array|max:10',
             'files.*' => 'string|uuid',
         ]);
         $text = trim((string) $request->getParsedBody()->text);
         $model = $request->getParsedBody()->model ?? null;
+        $effort = $request->getParsedBody()->effort ?? null;
+        if ($model !== null) {
+            $offered = $this->models->forConversation($workspace, (string) $model);
+            if ($offered === null) {
+                throw new ValidationException("Ce modèle n'est pas proposé à votre forfait.", 'model');
+            }
+            if ($effort !== null && !in_array($effort, $offered->getEfforts(), true)) {
+                throw new ValidationException("Ce modèle ne propose pas cet effort.", 'effort');
+            }
+        }
         $files = $this->files($conversation, (array) ($request->getParsedBody()->files ?? []));
 
         $since = $this->events->last($conversation);
@@ -62,7 +75,8 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         $user = $this->user($request);
         try {
             if ($model !== null) {
-                $conversation->useModel($model);
+                $conversation->useModel((string) $model);
+                $conversation->useEffort($effort === null ? null : (string) $effort);
             }
             $message = $this->turns->say($conversation, $user, $text, $files);
         } catch (\Throwable $e) {

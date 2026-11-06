@@ -65,6 +65,9 @@ class Helper
         $item = new Item('/admin/workspaces', p__('nav', 'Workspaces'), 'building');
         $r->item('admin.accounts', $item);
 
+        $item = new Item('/admin/models', p__('nav', 'Models'), 'cpu');
+        $r->item('admin.platform', $item);
+
         $item = new Item('/admin/settings', p__('nav', 'Settings'), 'settings');
         $r->item('admin.platform', $item);
 

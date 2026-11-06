@@ -48778,3 +48778,9 @@ msgstr "Actions de la conversation"
 
 msgid "Delete this conversation? Its messages and files go with it."
 msgstr "Supprimer cette conversation ? Ses messages et ses fichiers partent avec elle."
+
+msgid "Plans that offer it"
+msgstr "Forfaits qui le proposent"
+
+msgid "Every plan"
+msgstr "Tous les forfaits"

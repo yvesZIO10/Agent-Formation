@@ -150,3 +150,36 @@ Demandés par le fondateur le 06/11, après avoir vu le design : infobulles, cho
 - La transcription tourne sur le processeur et prend environ 3 fois la durée de l'audio. Une vidéo d'une heure bloquerait un tour : il faudra un worker dédié.
 - L'image de l'application grossit d'environ 600 Mo, entre le modèle et ffmpeg.
 - La dictée au micro n'a pas été essayée avec un vrai micro, puisque le navigateur intégré n'en a pas. Seul l'envoi d'un enregistrement l'a été.
+
+## Catalogue de modèles avec OpenRouter
+
+**Fait**
+- **Page Modèles de l'administration**, avec deux onglets :
+  - les modèles ajoutés ;
+  - le catalogue entier d'OpenRouter, avec recherche par mot et par type (texte, image, vidéo, voix, transcription, embeddings…). Il est relu une fois par jour, ou à la demande.
+- **Claude reste en direct chez Anthropic** (Haiku, Sonnet, Opus 5.5), toujours présent. On peut le désactiver, pas le supprimer.
+- **Réglages par modèle** :
+  - libellé, description, ordre ;
+  - efforts proposés, parmi ceux que le modèle accepte, et effort par défaut ;
+  - forfaits qui le proposent, ou tous les forfaits.
+- **Clé OpenRouter** : saisie dans Paramètres > OpenRouter. Comme les autres clés, elle n'est jamais réaffichée après enregistrement.
+- **Côté créateur**, le sélecteur de la zone de saisie montre :
+  - les trois Claude ;
+  - les autres modèles du forfait, sous « Plus de modèles » ;
+  - l'effort du modèle, sous « Effort de réflexion ».
+- **Contrôles du serveur** : il refuse un modèle hors forfait, désactivé ou incapable de converser (outils et API Messages requis), et un effort que le modèle ne propose pas.
+- **Appels** :
+  - les modèles d'OpenRouter passent par son API Messages au format Anthropic, avec `provider.data_collection: deny`, pour exclure les fournisseurs qui gardent les données ou entraînent dessus ;
+  - l'effort part dans `output_config.effort`, chez Anthropic comme chez OpenRouter.
+
+**Vérifié**
+- 1 095 tests au vert, plus `phpstan` et `phpcs`.
+- Les tests vérifient :
+  - qu'un modèle d'OpenRouter part avec la clé d'OpenRouter et jamais celle d'Anthropic ;
+  - l'effort envoyé ;
+  - le refus d'un modèle hors forfait et d'un modèle désactivé.
+
+**Ouvert**
+- **Rien n'a été essayé contre le vrai OpenRouter**, faute de clé. Un modèle non-Claude sur `/api/v1/messages`, avec outils et `provider`, reste à confirmer dès que la clé est saisie.
+- **Seuls les modèles de conversation sont branchés.** Les autres types (image, voix, vidéo) s'ajoutent et se règlent déjà, mais aucun écran ne les utilise encore.
+- **Coût** : il n'y a ni quota ni décompte par modèle. Un forfait qui propose Opus ou un modèle cher n'est limité par rien.

@@ -49,9 +49,13 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'folder_id', nullable: true, onDelete: 'SET NULL')]
     private ?ConversationFolderEntity $folder = null;
 
-    /** The model the creator chose for this thread, among ConversationTurns::MODELS. Empty: the default. */
-    #[ORM\Column(type: Types::STRING, length: 64, nullable: true)]
+    /** The key of the model the creator chose, among those of his plan (AiModels). Empty: the default. */
+    #[ORM\Column(type: Types::STRING, length: 191, nullable: true)]
     private ?string $model = null;
+
+    /** The effort the creator chose for that model. Empty: the default of the model. */
+    #[ORM\Column(type: Types::STRING, length: 16, nullable: true)]
+    private ?string $effort = null;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
@@ -176,6 +180,16 @@ class ConversationEntity implements WorkspaceScoped
     public function useModel(?string $model): void
     {
         $this->model = $model;
+    }
+
+    public function getEffort(): ?string
+    {
+        return $this->effort;
+    }
+
+    public function useEffort(?string $effort): void
+    {
+        $this->effort = $effort;
     }
 
     public function touch(): void

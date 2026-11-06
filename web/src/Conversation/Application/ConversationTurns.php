@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Conversation\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Application\AiModels;
+use Ai\Domain\Entities\AiModelEntity;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
@@ -34,9 +36,6 @@ class ConversationTurns
 {
     public const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
-    /** What a creator can choose in the composer: fast, standard, deep. */
-    public const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
-
     /** Rounds of tools in one turn, as in Avatawork. */
     private const MAX_ROUNDS = 20;
 
@@ -64,6 +63,7 @@ class ConversationTurns
         private ConversationEvents $events,
         private SecurityAuditTrail $audit,
         private ConversationAttachments $attachments,
+        private AiModels $models,
         #[Inject('config.dirs.root')]
         private string $root,
         #[Inject('option.conversation.model')]
@@ -234,7 +234,7 @@ class ConversationTurns
                 $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId()]);
 
                 $reader = $this->answer($conversation, $message);
-                $message->finish($reader->blocks(), MessageStatus::COMPLETE, $this->model($conversation), $reader->inputTokens(), $reader->outputTokens());
+                $message->finish($reader->blocks(), MessageStatus::COMPLETE, $this->model($conversation)->getModelKey(), $reader->inputTokens(), $reader->outputTokens());
                 $this->em->flush();
 
                 if ($reader->stopReason() === 'stopped') {
@@ -284,13 +284,15 @@ class ConversationTurns
             }
         });
 
-        if (!$this->relay->isConfigured()) {
-            throw new RuntimeException("Claude n'est pas configuré sur cette plateforme.");
+        $model = $this->model($conversation);
+        $openRouter = $model->getProvider() === 'openrouter';
+        if (!$this->relay->isConfigured($openRouter)) {
+            throw new RuntimeException($openRouter ? "OpenRouter n'est pas configuré sur cette plateforme." : "Claude n'est pas configuré sur cette plateforme.");
         }
-        $response = $this->relay->stream(json_encode($this->body($conversation), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $response = $this->relay->stream(json_encode($this->body($conversation), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $openRouter);
         if ($response->getStatusCode() !== 200) {
             $error = json_decode($response->body(), true)['error']['message'] ?? '';
-            throw new RuntimeException('Claude a répondu ' . $response->getStatusCode() . ($error !== '' ? " : {$error}" : '.'));
+            throw new RuntimeException($model->getLabel() . ' a répondu ' . $response->getStatusCode() . ($error !== '' ? " : {$error}" : '.'));
         }
         try {
             $reader->read($response->chunks());
@@ -316,13 +318,23 @@ class ConversationTurns
     /** @return array<string,mixed> */
     private function body(ConversationEntity $conversation): array
     {
+        $model = $this->model($conversation);
         $body = [
-            'model' => $this->model($conversation),
+            'model' => $model->getModelKey(),
             'max_tokens' => 8000,
             'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md'),
             'messages' => $this->history($conversation),
             'stream' => true,
         ];
+        // The same field at Anthropic and on the Messages API of OpenRouter.
+        $effort = $this->effort($conversation, $model);
+        if ($effort !== null) {
+            $body['output_config'] = ['effort' => $effort];
+        }
+        if ($model->getProvider() === 'openrouter') {
+            // Only the providers that neither keep nor train on what is sent.
+            $body['provider'] = ['data_collection' => 'deny'];
+        }
         $tools = $this->toolbox->definitions();
         if ($tools !== []) {
             $body['tools'] = $tools;
@@ -340,7 +352,7 @@ class ConversationTurns
     private function history(ConversationEntity $conversation): array
     {
         $history = [];
-        $model = $this->model($conversation);
+        $model = $this->model($conversation)->getModelKey();
         $files = [];
         foreach ($this->filesOf($conversation) as $file) {
             if ($file->getMessage() !== null) {
@@ -564,13 +576,37 @@ class ConversationTurns
         );
     }
 
-    private function model(ConversationEntity $conversation): string
+    /**
+     * The model of the thread if the plan still offers it, else the default
+     * of the platform, else the first the plan offers.
+     */
+    private function model(ConversationEntity $conversation): AiModelEntity
     {
-        if (in_array($conversation->getModel(), self::MODELS, true)) {
-            return (string) $conversation->getModel();
+        $workspace = $conversation->getWorkspace();
+        $default = trim((string) $this->model) !== '' ? (string) $this->model : self::DEFAULT_MODEL;
+        foreach ([(string) $conversation->getModel(), $default] as $key) {
+            if ($key !== '' && ($model = $this->models->forConversation($workspace, $key)) !== null) {
+                return $model;
+            }
+        }
+        foreach ($this->models->offeredTo($workspace, 'llm') as $model) {
+            if ($model->canConverse()) {
+                return $model;
+            }
         }
 
-        return trim((string) $this->model) !== '' ? (string) $this->model : self::DEFAULT_MODEL;
+        throw new RuntimeException("Aucun modèle n'est proposé à votre forfait.");
+    }
+
+    /** The effort chosen, if the model offers it, else its default. */
+    private function effort(ConversationEntity $conversation, AiModelEntity $model): ?string
+    {
+        $efforts = $model->getEfforts();
+        if (in_array($conversation->getEffort(), $efforts, true)) {
+            return $conversation->getEffort();
+        }
+
+        return in_array($model->getDefaultEffort(), $efforts, true) ? $model->getDefaultEffort() : null;
     }
 
     /** What the creator reads: our own messages, never a trace. */

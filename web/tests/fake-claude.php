@@ -19,6 +19,7 @@ $body = (string) file_get_contents('php://input');
 $state['requests'][] = [
     'path' => (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH),
     'api_key' => $_SERVER['HTTP_X_API_KEY'] ?? '',
+    'authorization' => $_SERVER['HTTP_AUTHORIZATION'] ?? '',
     'version' => $_SERVER['HTTP_ANTHROPIC_VERSION'] ?? '',
     'body' => $body,
 ];

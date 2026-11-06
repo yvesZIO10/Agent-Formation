@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Domain\Entities\AiModelEntity;
 use Conversation\Application\ConversationTool;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -24,6 +25,7 @@ use User\Domain\Entities\UserEntity;
 final class ConversationTest extends HttpTestCase
 {
     private const KEY = 'sk-ant-only-for-the-fake-server';
+    private const OPENROUTER_KEY = 'sk-or-only-for-the-fake-server';
 
     /** @var resource|null */
     private static $server = null;
@@ -283,6 +285,60 @@ final class ConversationTest extends HttpTestCase
         self::assertSame([], $this->streamed());
     }
 
+    public function testAModelOfOpenRouterAnswersThroughOpenRouterWithItsEffort(): void
+    {
+        $this->openRouterModel();
+        $id = $this->thread();
+        $this->answers([$this->text('Réponse de GPT.')]);
+
+        self::assertSame(400, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'openai/gpt-test', 'effort' => 'max'])->getStatusCode(), 'An effort the model does not offer.');
+        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'openai/gpt-test', 'effort' => 'high']);
+        self::assertSame(202, $sent->getStatusCode(), (string) $sent->getBody());
+        $this->service(AfterResponse::class)->run();
+
+        $request = $this->streamed()[0];
+        $body = json_decode($request['body'], true);
+        self::assertSame(['/v1/messages', 'Bearer ' . self::OPENROUTER_KEY, ''], [$request['path'], $request['authorization'], $request['api_key']], 'The key of OpenRouter, never that of Anthropic.');
+        self::assertSame(['openai/gpt-test', ['effort' => 'high'], ['data_collection' => 'deny']], [$body['model'], $body['output_config'], $body['provider']]);
+        $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
+        self::assertSame(['openai/gpt-test', 'high'], [$thread['model'], $thread['effort']]);
+    }
+
+    public function testClaudeGetsTheEffortByDefaultAndNoProvider(): void
+    {
+        $id = $this->thread();
+        $this->say($id, 'Un');
+
+        $body = json_decode($this->streamed()[0]['body'], true);
+        self::assertSame(['claude-sonnet-5-5', ['effort' => 'medium']], [$body['model'], $body['output_config']]);
+        self::assertArrayNotHasKey('provider', $body);
+        self::assertSame(self::KEY, $this->streamed()[0]['api_key']);
+    }
+
+    public function testAModelThePlanDoesNotOfferIsNeitherListedNorAccepted(): void
+    {
+        $model = $this->openRouterModel();
+        $model->offerTo(['00000000-0000-4000-8000-000000000000']);
+        $this->em()->flush();
+        $id = $this->thread();
+        $models = "/api/workspaces/{$this->a->id()}/conversation-models";
+
+        self::assertSame(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'], array_column($this->json($this->request('GET', $models, $this->a->creator))['data'], 'key'));
+        self::assertSame(400, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'openai/gpt-test'])->getStatusCode());
+
+        // A request clears the entity manager: the model is read again.
+        $model = $this->em()->find(AiModelEntity::class, $model->getId());
+        $model->offerTo([(string) $this->a->subscription->getPlan()->getPlan()?->getId()]);
+        $this->em()->flush();
+        $listed = $this->json($this->request('GET', $models, $this->a->creator))['data'];
+        self::assertSame(['openai/gpt-test', ['low', 'medium', 'high']], [$listed[3]['key'], $listed[3]['efforts']]);
+
+        $model = $this->em()->find(AiModelEntity::class, $model->getId());
+        $model->configure(null, null, false, null, null, null);
+        $this->em()->flush();
+        self::assertCount(3, $this->json($this->request('GET', $models, $this->a->creator))['data'], 'A model turned off leaves every plan.');
+    }
+
     public function testAnotherModelDoesNotGetTheReasoningOfThePreviousOne(): void
     {
         $id = $this->thread();
@@ -402,7 +458,8 @@ final class ConversationTest extends HttpTestCase
 
         self::assertSame('Tableau croisé dynamique', $this->json($this->request('GET', "$this->base/$id", $this->a->creator))['title']);
         self::assertSame(['title' => 'Tableau croisé dynamique'], $this->only($this->events($id), 'title'));
-        $title = json_decode(end($this->received())['body'], true);
+        $received = $this->received();
+        $title = json_decode(end($received)['body'], true);
         self::assertSame('claude-haiku-5-5', $title['model']);
 
         $this->request('PATCH', "$this->base/$id", $this->a->creator, ['title' => 'Mon titre']);
@@ -692,5 +749,21 @@ final class ConversationTest extends HttpTestCase
         $relay = $this->service(ClaudeRelay::class);
         (new ReflectionProperty(ClaudeRelay::class, 'baseUrl'))->setValue($relay, $url);
         (new ReflectionProperty(ClaudeRelay::class, 'apiKey'))->setValue($relay, $key);
+        (new ReflectionProperty(ClaudeRelay::class, 'openRouterUrl'))->setValue($relay, $url);
+        (new ReflectionProperty(ClaudeRelay::class, 'openRouterKey'))->setValue($relay, self::OPENROUTER_KEY);
+    }
+
+    /** A model of OpenRouter able to converse, added by the administrator, offered to every plan. */
+    private function openRouterModel(): AiModelEntity
+    {
+        $model = new AiModelEntity('openrouter', 'openai/gpt-test', 'llm', 'GPT Test', [
+            'id' => 'openai/gpt-test', 'name' => 'GPT Test', 'type' => 'llm', 'tools' => true, 'messages_api' => true,
+            'reasoning' => ['supported_efforts' => ['low', 'medium', 'high'], 'default_effort' => 'medium'],
+        ]);
+        $model->configure(null, null, true, null, null, 100);
+        $this->em()->persist($model);
+        $this->em()->flush();
+
+        return $model;
     }
 }

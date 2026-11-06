@@ -24,6 +24,7 @@ final class ConversationResource
             'id' => (string) $conversation->getId(),
             'title' => $conversation->getTitle(),
             'model' => $conversation->getModel(),
+            'effort' => $conversation->getEffort(),
             'folder_id' => $conversation->getFolder() === null ? null : (string) $conversation->getFolder()->getId(),
             'pinned' => $conversation->getPinnedAt() !== null,
             'created_at' => $conversation->getCreatedAt()->format(DateTimeInterface::ATOM),

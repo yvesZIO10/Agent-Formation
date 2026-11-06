@@ -12,7 +12,7 @@ import { IconButton } from '../ui/icon-button';
 import { Badge } from '../ui/misc';
 import { InspirationButton } from './inspiration';
 import { templates } from '../templates';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 /**
  * The thread of the creator. Design and interactions: docs/DESIGN.md. The page
@@ -31,36 +31,97 @@ const toolLabels = () => ({
 
 const toolLabel = (name) => toolLabels()[name] || name;
 
-/** The models a creator can choose, as the server lists them (ConversationTurns::MODELS). */
-const models = () => [
-    { id: 'claude-haiku-5-5', name: 'Haiku 5.5', mode: __('Fast'), hint: __('Short answers, at the lowest cost') },
-    { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', mode: __('Standard'), hint: __('The balance, by default') },
-    { id: 'claude-opus-5-5', name: 'Opus 5.5', mode: __('Deep'), hint: __('For complex software and long scenarios') },
-];
+/** What Claude, direct, is for: the three are always on top of the picker. */
+const claudeModes = () => ({
+    'claude-haiku-5-5': [__('Fast'), __('Short answers, at the lowest cost')],
+    'claude-sonnet-5-5': [__('Standard'), __('The balance, by default')],
+    'claude-opus-5-5': [__('Deep'), __('For complex software and long scenarios')],
+});
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
-function ModelPicker({ value, onChange }) {
-    const current = models().find((m) => m.id === value) || models()[1];
+const effortLabels = () => ({
+    none: __('None'),
+    minimal: __('Minimal'),
+    low: __('Low'),
+    medium: __('Medium'),
+    high: __('High'),
+    xhigh: __('Very high'),
+    max: __('Maximum'),
+});
+
+/** The models the plan offers (GET conversation-models); null while they load. */
+function useModels(workspace) {
+    const [models, setModels] = useState(null);
+    useEffect(() => {
+        api('GET', `/api/workspaces/${workspace.id}/conversation-models`)
+            .then((r) => setModels(r.data))
+            .catch(() => setModels([]));
+    }, [workspace.id]);
+    return models;
+}
+
+function ModelItem({ model, current, onSelect }) {
+    const [mode, hint] = claudeModes()[model.key] || [null, model.description];
+    return (
+        <DropdownMenuItem onSelect={onSelect} className="h-auto items-start py-2">
+            <span className="grid min-w-0 flex-1 gap-0.5">
+                <span><span className="text-label-1">{model.name}</span> {mode && <span className="text-label-3">{mode}</span>}</span>
+                {hint && <span className="line-clamp-2 text-xs text-label-3">{hint}</span>}
+            </span>
+            {model.key === current && <Check className="mt-0.5 text-primary" />}
+        </DropdownMenuItem>
+    );
+}
+
+/**
+ * Claude first, the other models of the plan under "More models", and the
+ * effort of the current model under its own submenu, as at Kimi.
+ */
+function ModelPicker({ models, value, effort, onChange }) {
+    if (!models || models.length === 0) {
+        return null;
+    }
+    const current = models.find((m) => m.key === value) || models.find((m) => m.key === DEFAULT_MODEL) || models[0];
+    const chosenEffort = current.efforts.includes(effort) ? effort : current.default_effort;
+    const claude = models.filter((m) => claudeModes()[m.key]);
+    const others = models.filter((m) => !claudeModes()[m.key]);
+    const pick = (m) => onChange(m.key, m.efforts.includes(chosenEffort) ? chosenEffort : m.default_effort);
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
-                className="flex h-9 items-center gap-1 rounded-md px-2 text-sm transition-colors duration-150 hover:bg-fill-1"
+                className="flex h-9 min-w-0 items-center gap-1 rounded-md px-2 text-sm transition-colors duration-150 hover:bg-fill-1"
                 aria-label={__('Choose the model')}
             >
-                <span className="text-label-1">{current.name}</span>
-                <span className="text-label-3">{current.mode}</span>
-                <ChevronDown className="size-4 text-label-3" />
+                <span className="truncate text-label-1">{current.name}</span>
+                {chosenEffort && <span className="text-label-3">{effortLabels()[chosenEffort] || chosenEffort}</span>}
+                <ChevronDown className="size-4 shrink-0 text-label-3" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" side="top" className="w-72">
-                {models().map((m) => (
-                    <DropdownMenuItem key={m.id} onSelect={() => onChange(m.id)} className="h-auto items-start py-2">
-                        <span className="grid flex-1 gap-0.5">
-                            <span><span className="text-label-1">{m.name}</span> <span className="text-label-3">{m.mode}</span></span>
-                            <span className="text-xs text-label-3">{m.hint}</span>
-                        </span>
-                        {m.id === current.id && <Check className="mt-0.5 text-primary" />}
-                    </DropdownMenuItem>
-                ))}
+                {claude.map((m) => <ModelItem key={m.key} model={m} current={current.key} onSelect={() => pick(m)} />)}
+                {others.length > 0 && (
+                    <DropdownMenuSub>
+                        <DropdownMenuSubTrigger hint={!claudeModes()[current.key] ? current.name : null}>{__('More models')}</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="max-h-80 w-72 overflow-y-auto">
+                            {others.map((m) => <ModelItem key={m.key} model={m} current={current.key} onSelect={() => pick(m)} />)}
+                        </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                )}
+                {current.efforts.length > 1 && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuSub>
+                            <DropdownMenuSubTrigger hint={effortLabels()[chosenEffort] || chosenEffort}>{__('Thinking effort')}</DropdownMenuSubTrigger>
+                            <DropdownMenuSubContent>
+                                {current.efforts.map((e) => (
+                                    <DropdownMenuItem key={e} onSelect={() => onChange(current.key, e)}>
+                                        <span className="flex-1">{effortLabels()[e] || e}</span>
+                                        {e === chosenEffort && <Check className="text-primary" />}
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -392,7 +453,7 @@ function ComposerPanel({ items, active, onChoose, onHover }) {
     );
 }
 
-function Composer({ text, setText, onSend, onStop, running, sending, model, setModel, workspace, files, onFiles, onRemoveFile, queued }) {
+function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, queued }) {
     const area = useRef(null);
     const picker = useRef(null);
     const navigate = useNavigate();
@@ -519,7 +580,7 @@ function Composer({ text, setText, onSend, onStop, running, sending, model, setM
                     >
                         <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
                     </IconButton>
-                    <ModelPicker value={model} onChange={setModel} />
+                    <ModelPicker models={models} value={model} effort={effort} onChange={setModel} />
                     <Dictation workspace={workspace} onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))} />
                     {running ? (
                         <IconButton label={__('Stop the answer')} tooltip="top" onClick={onStop} className="rounded-full bg-label-1 text-surface hover:bg-label-1 hover:text-surface">
@@ -557,7 +618,9 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
     // A template or a former request arrives written in the composer.
     const [text, setText] = useState(() => location.state?.draft || '');
     const [sending, setSending] = useState(false);
+    const models = useModels(workspace);
     const [model, setModel] = useState(DEFAULT_MODEL);
+    const [effort, setEffort] = useState(null);
     const [files, setFiles] = useState([]);
     // What the creator writes while Claude answers: sent one after the other.
     const [queued, setQueued] = useState([]);
@@ -607,6 +670,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
             })));
             cursor.current = thread.last_event;
             setModel(thread.model || DEFAULT_MODEL);
+            setEffort(thread.effort || null);
             setRunning(thread.running);
             if (thread.running) {
                 listen();
@@ -626,7 +690,10 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
     const post = async (value, attached) => {
         setSending(true);
         try {
-            const sent = await api('POST', `${path}/messages`, { text: value, model, files: attached.map((f) => f.id) });
+            // The model sent is one the plan offers: the picker shows no other.
+            const offered = models?.find((m) => m.key === model) || models?.find((m) => m.key === DEFAULT_MODEL) || models?.[0];
+            const chosen = offered && (offered.efforts.includes(effort) ? effort : offered.default_effort);
+            const sent = await api('POST', `${path}/messages`, { text: value, model: offered?.key, effort: chosen || undefined, files: attached.map((f) => f.id) });
             cursor.current = Math.max(cursor.current, sent.after);
             if (attached === files) {
                 setText('');
@@ -744,8 +811,10 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
                     queued={queued}
                     running={running}
                     sending={sending}
+                    models={models}
                     model={model}
-                    setModel={setModel}
+                    effort={effort}
+                    setModel={(key, e) => { setModel(key); setEffort(e || null); }}
                     workspace={workspace}
                     files={files}
                     onFiles={addFiles}
