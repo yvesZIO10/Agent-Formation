@@ -310,7 +310,25 @@ fn serie(
     if openscreen.is_empty() && reussis == faits && arret.garde().is_ok() {
         marquer_rejouable(&o.guide)?;
     }
-    Ok(reussis == faits)
+    // Un film raté dit pourquoi : la personne qui a demandé ne voit pas le dossier du poste.
+    match bilans.last() {
+        Some(b) if !openscreen.is_empty() && reussis < faits && !b.arret_urgence => Err(cause_film(b)),
+        _ => Ok(reussis == faits),
+    }
+}
+
+fn cause_film(b: &Bilan) -> String {
+    let cause = match (&b.panne, &b.arret, b.controle_fichier, &b.export) {
+        (Some(panne), ..) => panne.clone(),
+        (_, Some(a), ..) => format!("le guide s'est arrêté à l'étape {} : {}", a.etape, a.raison),
+        (_, _, Some(false), _) => "le document obtenu ne correspond pas à la consigne".into(),
+        (.., Some(x)) => match &x.erreur {
+            Some(erreur) => format!("l'export de la vidéo a échoué : {erreur}"),
+            None => "la vidéo exportée est vide".into(),
+        },
+        _ => "cause inconnue".into(),
+    };
+    format!("Le film n'a pas pu être tourné après {} prise(s) : {cause}", b.prise)
 }
 
 fn rejouer(o: &Options) -> Result<bool, String> {
@@ -676,6 +694,40 @@ mod tests {
 
     fn args(texte: &str) -> Vec<String> {
         texte.split(' ').map(str::to_string).collect()
+    }
+
+    #[test]
+    fn un_film_rate_dit_pourquoi() {
+        let mut b = Bilan {
+            tache: "web".into(),
+            essai: 1,
+            reussi: false,
+            arret_urgence: false,
+            secondes: 0.0,
+            secondes_regard: 0.0,
+            etapes: 1,
+            arret: None,
+            panne: Some("OpenScreen : stopRecording".into()),
+            controle_fichier: None,
+            prise: 3,
+            relancable: true,
+            vols_focus: 0,
+            modele: MODELE,
+            usage: Default::default(),
+            cout_usd: 0.0,
+            export: None,
+        };
+        assert_eq!(cause_film(&b), "Le film n'a pas pu être tourné après 3 prise(s) : OpenScreen : stopRecording");
+        b.panne = None;
+        b.export = Some(rejeu::Export {
+            reussi: false,
+            secondes: 0.0,
+            fichier: "web.mp4".into(),
+            octets: 0,
+            attentes_raccourcies_s: 0.0,
+            erreur: Some("GPU absent".into()),
+        });
+        assert!(cause_film(&b).ends_with("l'export de la vidéo a échoué : GPU absent"));
     }
 
     #[test]
