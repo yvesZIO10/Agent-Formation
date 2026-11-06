@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, Check, CircleAlert, Copy, FileText, Loader2, PanelRight, Wrench, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, Copy, FileText, Loader2, PanelRight, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -10,6 +10,7 @@ import { UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
 import { Badge } from '../ui/misc';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 /**
  * The thread of the creator. Design and interactions: docs/DESIGN.md. The page
@@ -27,6 +28,41 @@ const toolLabels = () => ({
 });
 
 const toolLabel = (name) => toolLabels()[name] || name;
+
+/** The models a creator can choose, as the server lists them (ConversationTurns::MODELS). */
+const models = () => [
+    { id: 'claude-haiku-5-5', name: 'Haiku 5.5', mode: __('Fast'), hint: __('Short answers, at the lowest cost') },
+    { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', mode: __('Standard'), hint: __('The balance, by default') },
+    { id: 'claude-opus-5-5', name: 'Opus 5.5', mode: __('Deep'), hint: __('For complex software and long scenarios') },
+];
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
+
+function ModelPicker({ value, onChange }) {
+    const current = models().find((m) => m.id === value) || models()[1];
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                className="flex h-9 items-center gap-1 rounded-md px-2 text-sm transition-colors duration-150 hover:bg-fill-1"
+                aria-label={__('Choose the model')}
+            >
+                <span className="text-label-1">{current.name}</span>
+                <span className="text-label-3">{current.mode}</span>
+                <ChevronDown className="size-4 text-label-3" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side="top" className="w-72">
+                {models().map((m) => (
+                    <DropdownMenuItem key={m.id} onSelect={() => onChange(m.id)} className="h-auto items-start py-2">
+                        <span className="grid flex-1 gap-0.5">
+                            <span><span className="text-label-1">{m.name}</span> <span className="text-label-3">{m.mode}</span></span>
+                            <span className="text-xs text-label-3">{m.hint}</span>
+                        </span>
+                        {m.id === current.id && <Check className="mt-0.5 text-primary" />}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
 
 /** The width of the thread and of its composer. */
 const COLUMN = 'mx-auto w-full max-w-[768px] px-4';
@@ -182,7 +218,7 @@ function applyEvent(messages, type, data) {
 const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish'];
 
 /** The composer: 24 px corners, a soft shadow, the send button that turns green once there is text. */
-function Composer({ text, setText, onSend, running, sending }) {
+function Composer({ text, setText, onSend, running, sending, model, setModel }) {
     const area = useRef(null);
 
     // The field grows with what is typed, up to a third of the screen.
@@ -213,7 +249,8 @@ function Composer({ text, setText, onSend, running, sending }) {
                     }
                 }}
             />
-            <div className="flex items-center justify-end gap-2 px-3 pb-3">
+            <div className="flex items-center justify-end gap-1 px-3 pb-3">
+                <ModelPicker value={model} onChange={setModel} />
                 <button
                     type="submit"
                     aria-label={__('Send')}
@@ -239,6 +276,7 @@ function Thread({ workspace, id, title, canvas, onCanvas }) {
     const [error, setError] = useState(null);
     const [text, setText] = useState('');
     const [sending, setSending] = useState(false);
+    const [model, setModel] = useState(DEFAULT_MODEL);
     const cursor = useRef(0);
     const source = useRef(null);
     const bottom = useRef(null);
@@ -281,6 +319,7 @@ function Thread({ workspace, id, title, canvas, onCanvas }) {
                 tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: confirmed.has(call.name) })),
             })));
             cursor.current = thread.last_event;
+            setModel(thread.model || DEFAULT_MODEL);
             setRunning(thread.running);
             if (thread.running) {
                 listen();
@@ -305,7 +344,7 @@ function Thread({ workspace, id, title, canvas, onCanvas }) {
         }
         setSending(true);
         try {
-            const sent = await api('POST', `${path}/messages`, { text: value });
+            const sent = await api('POST', `${path}/messages`, { text: value, model });
             cursor.current = Math.max(cursor.current, sent.after);
             setText('');
             setRunning(true);
@@ -335,7 +374,7 @@ function Thread({ workspace, id, title, canvas, onCanvas }) {
         return <div className="p-6"><Loading /></div>;
     }
 
-    const composer = <Composer text={text} setText={setText} onSend={send} running={running} sending={sending} />;
+    const composer = <Composer text={text} setText={setText} onSend={send} running={running} sending={sending} model={model} setModel={setModel} />;
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">

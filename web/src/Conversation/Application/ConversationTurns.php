@@ -33,6 +33,9 @@ class ConversationTurns
 {
     public const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
+    /** What a creator can choose in the composer: fast, standard, deep. */
+    public const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
+
     /** Rounds of tools in one turn, as in Avatawork. */
     private const MAX_ROUNDS = 20;
 
@@ -160,7 +163,7 @@ class ConversationTurns
                 $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId()]);
 
                 $reader = $this->answer($conversation, $message);
-                $message->finish($reader->blocks(), MessageStatus::COMPLETE, $this->model(), $reader->inputTokens(), $reader->outputTokens());
+                $message->finish($reader->blocks(), MessageStatus::COMPLETE, $this->model($conversation), $reader->inputTokens(), $reader->outputTokens());
                 $this->em->flush();
 
                 if ($reader->stopReason() !== 'tool_use') {
@@ -227,7 +230,7 @@ class ConversationTurns
     private function body(ConversationEntity $conversation): array
     {
         $body = [
-            'model' => $this->model(),
+            'model' => $this->model($conversation),
             'max_tokens' => 8000,
             'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md'),
             'messages' => $this->history($conversation),
@@ -250,17 +253,26 @@ class ConversationTurns
     private function history(ConversationEntity $conversation): array
     {
         $history = [];
+        $model = $this->model($conversation);
         foreach ($this->messages($conversation) as $message) {
             if ($message->getRole() === MessageRole::ASSISTANT && !in_array($message->getStatus(), [MessageStatus::COMPLETE, MessageStatus::WAITING], true)) {
                 continue;
             }
             $role = $message->getRole()->value;
+            $content = $message->getContent();
+            // The reasoning of a model is tied to that model: another one does not get it.
+            if ($message->getModel() !== null && $message->getModel() !== $model) {
+                $content = array_values(array_filter(
+                    $content,
+                    static fn(array $block): bool => !in_array($block['type'] ?? '', ['thinking', 'redacted_thinking'], true),
+                ));
+            }
             $last = array_key_last($history);
             if ($last !== null && $history[$last]['role'] === $role) {
-                $history[$last]['content'] = [...$history[$last]['content'], ...$message->getContent()];
+                $history[$last]['content'] = [...$history[$last]['content'], ...$content];
                 continue;
             }
-            $history[] = ['role' => $role, 'content' => $message->getContent()];
+            $history[] = ['role' => $role, 'content' => $content];
         }
 
         return $history;
@@ -400,8 +412,12 @@ class ConversationTurns
         );
     }
 
-    private function model(): string
+    private function model(ConversationEntity $conversation): string
     {
+        if (in_array($conversation->getModel(), self::MODELS, true)) {
+            return (string) $conversation->getModel();
+        }
+
         return trim((string) $this->model) !== '' ? (string) $this->model : self::DEFAULT_MODEL;
     }
 

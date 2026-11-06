@@ -22,6 +22,7 @@ final class ConversationResource
         return [
             'id' => (string) $conversation->getId(),
             'title' => $conversation->getTitle(),
+            'model' => $conversation->getModel(),
             'created_at' => $conversation->getCreatedAt()->format(DateTimeInterface::ATOM),
             'updated_at' => $conversation->getUpdatedAt()->format(DateTimeInterface::ATOM),
         ];

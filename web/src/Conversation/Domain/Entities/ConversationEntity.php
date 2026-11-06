@@ -44,6 +44,10 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 200)]
     private string $title;
 
+    /** The model the creator chose for this thread, among ConversationTurns::MODELS. Empty: the default. */
+    #[ORM\Column(type: Types::STRING, length: 64, nullable: true)]
+    private ?string $model = null;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
@@ -101,6 +105,16 @@ class ConversationEntity implements WorkspaceScoped
         if ($this->title === '') {
             $this->title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $text)), 0, 80);
         }
+    }
+
+    public function getModel(): ?string
+    {
+        return $this->model;
+    }
+
+    public function useModel(?string $model): void
+    {
+        $this->model = $model;
     }
 
     public function touch(): void

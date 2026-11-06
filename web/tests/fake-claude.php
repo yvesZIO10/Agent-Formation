@@ -69,6 +69,10 @@ data: " . json_encode(['type' => $type, ...$data]) . "
             foreach (mb_str_split($block['text'], 5) as $piece) {
                 $send('content_block_delta', ['index' => $index, 'delta' => ['type' => 'text_delta', 'text' => $piece]]);
             }
+        } elseif ($block['type'] === 'thinking') {
+            $send('content_block_start', ['index' => $index, 'content_block' => ['type' => 'thinking', 'thinking' => '']]);
+            $send('content_block_delta', ['index' => $index, 'delta' => ['type' => 'thinking_delta', 'thinking' => $block['thinking']]]);
+            $send('content_block_delta', ['index' => $index, 'delta' => ['type' => 'signature_delta', 'signature' => $block['signature']]]);
         } else {
             $send('content_block_start', ['index' => $index, 'content_block' => [...$block, 'input' => []]]);
             $json = json_encode($block['input'] ?? new stdClass());

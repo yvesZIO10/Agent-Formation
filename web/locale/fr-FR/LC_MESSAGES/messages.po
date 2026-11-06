@@ -48562,3 +48562,21 @@ msgstr "Déplier le menu"
 
 msgid "New chat"
 msgstr "Nouveau chat"
+
+msgid "Standard"
+msgstr "Standard"
+
+msgid "Deep"
+msgstr "Approfondi"
+
+msgid "Short answers, at the lowest cost"
+msgstr "Réponses courtes, au plus bas coût"
+
+msgid "The balance, by default"
+msgstr "L'équilibre, par défaut"
+
+msgid "For complex software and long scenarios"
+msgstr "Pour les logiciels complexes et les longs scénarios"
+
+msgid "Choose the model"
+msgstr "Choisir le modèle"

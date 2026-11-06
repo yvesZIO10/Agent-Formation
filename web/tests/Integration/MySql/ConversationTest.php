@@ -246,6 +246,50 @@ final class ConversationTest extends HttpTestCase
         ));
     }
 
+    public function testTheChosenModelAnswersAndStaysWithTheThread(): void
+    {
+        $id = $this->thread();
+        $this->answers([$this->text('Réponse approfondie.'), $this->text('Toujours approfondie.')]);
+
+        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'claude-opus-5-5']);
+        self::assertSame(202, $sent->getStatusCode(), (string) $sent->getBody());
+        $this->service(AfterResponse::class)->run();
+        $this->say($id, 'Deux');
+
+        self::assertSame(['claude-opus-5-5', 'claude-opus-5-5'], array_map(
+            static fn(array $r): string => json_decode($r['body'], true)['model'],
+            $this->received(),
+        ));
+        self::assertSame('claude-opus-5-5', $this->json($this->request('GET', "$this->base/$id", $this->a->creator))['model']);
+    }
+
+    public function testAModelOutsideTheListIsRefused(): void
+    {
+        $id = $this->thread();
+
+        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'claude-fable-5-1']);
+
+        self::assertSame(400, $sent->getStatusCode());
+        self::assertSame([], $this->received());
+    }
+
+    public function testAnotherModelDoesNotGetTheReasoningOfThePreviousOne(): void
+    {
+        $id = $this->thread();
+        $this->answers([
+            $this->answer([['type' => 'thinking', 'thinking' => 'Je réfléchis.', 'signature' => 'sig'], ['type' => 'text', 'text' => 'Réponse.']], 'end_turn'),
+            $this->text('Autre réponse.'),
+        ]);
+        $this->say($id, 'Un');
+
+        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Deux', 'model' => 'claude-haiku-5-5']);
+        self::assertSame(202, $sent->getStatusCode());
+        $this->service(AfterResponse::class)->run();
+
+        $history = json_decode($this->received()[1]['body'], true)['messages'];
+        self::assertSame(['text'], array_column($history[1]['content'], 'type'));
+    }
+
     public function testOneTurnAtATime(): void
     {
         $id = $this->thread();

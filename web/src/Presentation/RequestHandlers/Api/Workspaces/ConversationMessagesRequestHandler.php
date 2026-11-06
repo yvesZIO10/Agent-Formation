@@ -41,8 +41,12 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         $workspace = $this->workspace($this->ac, $request);
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->ensureSubscribed($workspace);
-        $this->validator->validateRequest($request, ['text' => 'required|string|max:20000']);
+        $this->validator->validateRequest($request, [
+            'text' => 'required|string|max:20000',
+            'model' => 'nullable|string|in:' . implode(',', ConversationTurns::MODELS),
+        ]);
         $text = trim((string) $request->getParsedBody()->text);
+        $model = $request->getParsedBody()->model ?? null;
 
         $since = $this->events->last($conversation);
         if (!$this->turns->claim($conversation)) {
@@ -50,6 +54,9 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         }
         $user = $this->user($request);
         try {
+            if ($model !== null) {
+                $conversation->useModel($model);
+            }
             $message = $this->turns->say($conversation, $user, $text);
         } catch (\Throwable $e) {
             $this->turns->release($conversation);
