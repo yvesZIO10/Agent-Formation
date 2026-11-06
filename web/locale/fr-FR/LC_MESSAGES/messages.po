@@ -48607,3 +48607,102 @@ msgstr "Supprimer le dossier"
 
 msgid "Folder deleted: its conversations are kept."
 msgstr "Dossier supprimé : ses conversations sont gardées."
+
+msgid "Inspiration"
+msgstr "Inspiration"
+
+msgid "Your tutorials, requests ready to use, and what the agent knows how to do."
+msgstr "Vos tutos, des demandes prêtes à l'emploi, et ce que l'agent sait faire."
+
+msgid "Templates"
+msgstr "Modèles"
+
+msgid "Your tutorials"
+msgstr "Vos tutos"
+
+msgid "Examples"
+msgstr "Exemples"
+
+msgid "Example"
+msgstr "Exemple"
+
+msgid "Use this template"
+msgstr "Utiliser ce modèle"
+
+msgid "Start a request from it"
+msgstr "Repartir de cette demande"
+
+msgid "No tutorial yet"
+msgstr "Aucun tuto pour le moment"
+
+msgid "Your finished tutorials will show here, to watch again or to start a new request from them."
+msgstr "Vos tutos terminés apparaîtront ici, pour les revoir ou repartir de leur demande."
+
+msgid "Explore inspiration"
+msgstr "Explorer l'inspiration"
+
+msgid "Mail merge"
+msgstr "Publipostage"
+
+msgid "Make a tutorial in Word: create a mail merge from an Excel list of customers, with the name and address in the letter."
+msgstr "Fais un tuto sur Word : crée un publipostage à partir d'une liste de clients Excel, avec le nom et l'adresse dans la lettre."
+
+msgid "Table of contents"
+msgstr "Table des matières"
+
+msgid "Make a tutorial in Word: apply heading styles to a report, then insert an automatic table of contents."
+msgstr "Fais un tuto sur Word : applique les styles de titre à un rapport, puis insère une table des matières automatique."
+
+msgid "Pivot table"
+msgstr "Tableau croisé dynamique"
+
+msgid "Make a tutorial in Excel: build a pivot table of sales by month and by salesperson from a sales list."
+msgstr "Fais un tuto sur Excel : construis un tableau croisé dynamique des ventes par mois et par commercial à partir d'une liste de ventes."
+
+msgid "Conditional formatting"
+msgstr "Mise en forme conditionnelle"
+
+msgid "Make a tutorial in Excel: highlight in red the invoices overdue by more than 30 days with conditional formatting."
+msgstr "Fais un tuto sur Excel : surligne en rouge les factures en retard de plus de 30 jours avec une mise en forme conditionnelle."
+
+msgid "Slide master"
+msgstr "Masque des diapositives"
+
+msgid "Make a tutorial in PowerPoint: put the company logo and colours in the slide master so every slide uses them."
+msgstr "Fais un tuto sur PowerPoint : mets le logo et les couleurs de l'entreprise dans le masque des diapositives, pour que toutes les diapositives les reprennent."
+
+msgid "Simple query"
+msgstr "Requête simple"
+
+msgid "Make a tutorial in Access: create a query that lists the customers of one city, sorted by name."
+msgstr "Fais un tuto sur Access : crée une requête qui liste les clients d'une ville, triés par nom."
+
+msgid "Enter a supplier invoice"
+msgstr "Saisir une facture fournisseur"
+
+msgid "Make a tutorial on our accounting website: enter a supplier invoice, with its date, amount and VAT, then save it."
+msgstr "Fais un tuto sur notre site de comptabilité : saisis une facture fournisseur, avec sa date, son montant et sa TVA, puis enregistre-la."
+
+msgid "Create a user"
+msgstr "Créer un utilisateur"
+
+msgid "Make a tutorial on our website: create a new user account and give it the right role."
+msgstr "Fais un tuto sur notre site : crée un nouveau compte utilisateur et donne-lui le bon rôle."
+
+msgid "Onboarding of a new accountant"
+msgstr "L'arrivée d'un nouveau comptable"
+
+msgid "Five short tutorials on the accounting software: sign in, enter an invoice, find a supplier, export the ledger, close the month."
+msgstr "Cinq tutos courts sur le logiciel de comptabilité : se connecter, saisir une facture, retrouver un fournisseur, exporter le grand livre, clôturer le mois."
+
+msgid "A new version of the ERP"
+msgstr "Une nouvelle version de l'ERP"
+
+msgid "The agent replays the tutorials on the new version, shows the screens that changed, and records again only those steps."
+msgstr "L'agent rejoue les tutos sur la nouvelle version, montre les écrans qui ont changé, et ne refilme que ces étapes."
+
+msgid "A procedure for the help desk"
+msgstr "Une procédure pour le support"
+
+msgid "A step-by-step guide with its screenshots, to send to an employee who asks how to reset a password."
+msgstr "Un guide pas à pas avec ses captures, à envoyer au salarié qui demande comment réinitialiser son mot de passe."

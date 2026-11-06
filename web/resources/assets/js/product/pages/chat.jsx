@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowUp, Check, ChevronDown, CircleAlert, Copy, FileText, Folder, Loader2, PanelRight, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -10,6 +10,8 @@ import { UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
 import { Badge } from '../ui/misc';
+import { InspirationButton } from './inspiration';
+import { templates } from '../templates';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 /**
@@ -318,11 +320,14 @@ function Composer({ text, setText, onSend, running, sending, model, setModel }) 
 /** One thread: what it showed, then its events, live while Claude answers. */
 function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
     const { reload } = useConversations();
+    const location = useLocation();
+    const navigate = useNavigate();
     const path = `/api/workspaces/${workspace.id}/conversations/${id}`;
     const [messages, setMessages] = useState(null);
     const [running, setRunning] = useState(false);
     const [error, setError] = useState(null);
-    const [text, setText] = useState('');
+    // A template or a former request arrives written in the composer.
+    const [text, setText] = useState(() => location.state?.draft || '');
     const [sending, setSending] = useState(false);
     const [model, setModel] = useState(DEFAULT_MODEL);
     const cursor = useRef(0);
@@ -442,13 +447,28 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
 
             {messages.length === 0 ? (
                 // An empty thread: the composer waits in the middle of the page.
-                <div className="flex flex-1 flex-col justify-center pb-[12vh]">
+                <div className="flex flex-1 flex-col justify-center pt-[12vh] pb-6">
                     <div className={COLUMN}>
                         <h1 className="mb-6 text-center text-[22px] leading-9 font-semibold text-label-1">{__('What tutorial do you need?')}</h1>
                         {composer}
                         <p className="mt-3 text-center text-sm text-label-3">
                             {__('Describe it in one sentence: the software, and what the video should show.')}
                         </p>
+                        <div className="mt-6 flex flex-wrap justify-center gap-2">
+                            {templates().slice(0, 5).map((t) => (
+                                <button
+                                    key={t.title}
+                                    type="button"
+                                    onClick={() => setText(t.prompt)}
+                                    className="h-9 rounded-full border border-stroke px-4 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1"
+                                >
+                                    {t.software} · {t.title}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="mt-auto pt-8">
+                        <InspirationButton onClick={() => navigate('/app/inspiration')} />
                     </div>
                 </div>
             ) : (

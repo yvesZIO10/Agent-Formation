@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, FolderPlus, MoreHorizontal, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, Sun, UserRound, Users, UsersRound,
+    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, FolderPlus, Lightbulb, MoreHorizontal, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -79,6 +79,7 @@ function navigation(role) {
         { to: '/app', label: __('Home'), icon: House, end: true },
         canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },
         canManage(role) && { to: '/app/invitations', label: __('Invitations'), icon: Mail },
+        canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
         canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
         canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
         canManage(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
@@ -345,7 +346,8 @@ function useThreads(session) {
     const navigate = useNavigate();
     const [creating, setCreating] = useState(false);
 
-    const create = useCallback(async () => {
+    /** A new thread; `draft` is written in its composer, to adapt before sending. */
+    const create = useCallback(async (draft = '') => {
         if (!allowed || creating) {
             return;
         }
@@ -353,7 +355,7 @@ function useThreads(session) {
         try {
             const thread = await api('POST', base, {});
             await reload();
-            navigate(`/app/chat/${thread.id}`);
+            navigate(`/app/chat/${thread.id}`, { state: { draft: typeof draft === 'string' ? draft : '' } });
         } catch (e) {
             toast.error(humanError(e));
         } finally {
