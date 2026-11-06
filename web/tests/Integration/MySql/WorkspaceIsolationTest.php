@@ -9,6 +9,10 @@ use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\Entities\WorkstationEntity;
 use Agent\Domain\ValueObjects\AgentRunKind;
 use Application;
+use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Domain\Entities\ConversationMessageEntity;
+use Conversation\Domain\Entities\ConversationToolCallEntity;
+use Conversation\Domain\ValueObjects\MessageRole;
 use Doctrine\DBAL\ParameterType;
 use Easy\Router\Mapper\AttributeMapper;
 use Psr\Http\Message\ResponseInterface;
@@ -52,6 +56,12 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/training-requests/[uuid:rid]/journal',
         'GET /api/workspaces/[uuid:id]/forbidden-actions',
         'PUT /api/workspaces/[uuid:id]/forbidden-actions/[a:software]',
+        'GET /api/workspaces/[uuid:id]/conversations',
+        'POST /api/workspaces/[uuid:id]/conversations',
+        'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/messages',
+        'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]/events',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/tool-calls/[uuid:call]',
     ];
 
     /**
@@ -147,6 +157,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
     private WorkstationEntity $stationB;
     private TrainingRequestEntity $requestB;
     private AgentRunEntity $runB;
+    private ConversationEntity $conversationB;
+
+    private ConversationToolCallEntity $callB;
+
     /** The token of a workstation of A. */
     private string $tokenA;
 
@@ -165,6 +179,15 @@ final class WorkspaceIsolationTest extends HttpTestCase
         $this->em()->persist($this->stationB);
         $this->em()->persist($this->requestB);
         $this->em()->persist($this->runB);
+        // A thread of B with a call waiting for its click.
+        $this->conversationB = new ConversationEntity($this->b->workspace, $this->b->creator, 'Fil beta');
+        $answerB = new ConversationMessageEntity($this->conversationB, 1, MessageRole::ASSISTANT, [
+            ['type' => 'tool_use', 'id' => 'toolu_beta', 'name' => 'start_recording', 'input' => []],
+        ]);
+        $this->callB = new ConversationToolCallEntity($answerB, 'toolu_beta', 'start_recording', [], true);
+        $this->em()->persist($this->conversationB);
+        $this->em()->persist($answerB);
+        $this->em()->persist($this->callB);
         // Pending work of B, what a request for the next one could show.
         $this->em()->persist(new TrainingRequestEntity($this->b->workspace, $this->b->creator, 'Demande beta en attente'));
         $this->em()->flush();
@@ -525,6 +548,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
             '[uuid:sid]' => (string) $this->stationB->getId(),
             '[uuid:rid]' => (string) $this->requestB->getId(),
             '[a:software]' => 'word',
+            '[uuid:cid]' => (string) $this->conversationB->getId(),
+            '[uuid:call]' => (string) $this->callB->getId(),
         ]);
     }
 
@@ -554,6 +579,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
                 (string) $this->stationB->getId(),
                 (string) $this->requestB->getId(),
                 (string) $this->runB->getId(),
+                'Fil beta',
+                'toolu_beta',
             ] as $secret
         ) {
             self::assertStringNotContainsString($secret, $body, $route);
@@ -575,10 +602,15 @@ final class WorkspaceIsolationTest extends HttpTestCase
         $tables = [
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
+            'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(
-                "SELECT * FROM $table WHERE workspace_id = ?" . ($table === 'workspace_usage' ? '' : ' ORDER BY id'),
+                "SELECT * FROM $table WHERE workspace_id = ?" . match ($table) {
+                    'workspace_usage' => '',
+                    'conversation_event' => ' ORDER BY seq',
+                    default => ' ORDER BY id',
+                },
                 [$id],
                 [ParameterType::BINARY],
             );

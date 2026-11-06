@@ -7,6 +7,7 @@ use Laminas\Diactoros\ServerRequestFactory;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Conversation\Infrastructure\AfterResponse;
 use Presentation\ServerRequestHandler;
 use Psr\Container\NotFoundExceptionInterface;
 use Shared\Infrastructure\Persistence\ResponsePersistenceFinalizer;
@@ -54,3 +55,6 @@ $container->get(PerformanceRecorder::class)->recordRequest(
 // The response is emitted only after persistence has succeeded or has been
 // explicitly discarded.
 $emitter->emit($response);
+
+// A turn of Claude goes on once its answer is sent (Conversation\Infrastructure\AfterResponse).
+$container->get(AfterResponse::class)->run();

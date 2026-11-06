@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Conversation\Infrastructure;
+
+use Closure;
+use RuntimeException;
+
+/**
+ * Reads the server-sent events of a streamed Messages answer and rebuilds
+ * the content blocks: text, and tool_use with its input put back together
+ * from `input_json_delta`. Thinking and other blocks are kept as they come.
+ *
+ * ponytail: documented event shapes only (message_start, content_block_*,
+ * message_delta, message_stop, ping, error).
+ */
+final class ClaudeStreamReader
+{
+    /** @var list<array<string,mixed>> */
+    private array $blocks = [];
+
+    /** @var array<int,string> */
+    private array $partialJson = [];
+
+    private string $buffer = '';
+
+    private ?string $stopReason = null;
+
+    private int $inputTokens = 0;
+
+    private int $outputTokens = 0;
+
+    /**
+     * @param Closure(string):void $onText Each piece of text, as it comes.
+     */
+    public function __construct(private Closure $onText)
+    {
+    }
+
+    /** @param iterable<string> $chunks */
+    public function read(iterable $chunks): void
+    {
+        foreach ($chunks as $chunk) {
+            $this->buffer .= str_replace("\r\n", "\n", $chunk);
+            while (($end = strpos($this->buffer, "\n\n")) !== false) {
+                $frame = substr($this->buffer, 0, $end);
+                $this->buffer = substr($this->buffer, $end + 2);
+                $this->frame($frame);
+            }
+        }
+        if ($this->stopReason === null) {
+            throw new RuntimeException("La réponse de Claude s'est arrêtée avant la fin.");
+        }
+    }
+
+    /** @return list<array<string,mixed>> In the order of their index. */
+    public function blocks(): array
+    {
+        ksort($this->blocks);
+
+        return array_values($this->blocks);
+    }
+
+    public function stopReason(): ?string
+    {
+        return $this->stopReason;
+    }
+
+    public function inputTokens(): int
+    {
+        return $this->inputTokens;
+    }
+
+    public function outputTokens(): int
+    {
+        return $this->outputTokens;
+    }
+
+    private function frame(string $frame): void
+    {
+        $data = '';
+        foreach (explode("\n", $frame) as $line) {
+            if (str_starts_with($line, 'data:')) {
+                $data .= ltrim(substr($line, 5));
+            }
+        }
+        if ($data === '') {
+            return;
+        }
+        $event = json_decode($data, true);
+        if (!is_array($event)) {
+            return;
+        }
+        $index = (int) ($event['index'] ?? 0);
+        switch ($event['type'] ?? '') {
+            case 'message_start':
+                $usage = $event['message']['usage'] ?? [];
+                $this->inputTokens = (int) ($usage['input_tokens'] ?? 0)
+                    + (int) ($usage['cache_read_input_tokens'] ?? 0)
+                    + (int) ($usage['cache_creation_input_tokens'] ?? 0);
+                $this->outputTokens = (int) ($usage['output_tokens'] ?? 0);
+                break;
+            case 'content_block_start':
+                $this->blocks[$index] = (array) ($event['content_block'] ?? []);
+                if (($this->blocks[$index]['type'] ?? '') === 'tool_use') {
+                    $this->partialJson[$index] = '';
+                }
+                break;
+            case 'content_block_delta':
+                $delta = (array) ($event['delta'] ?? []);
+                match ($delta['type'] ?? '') {
+                    'text_delta' => $this->text($index, (string) ($delta['text'] ?? '')),
+                    'input_json_delta' => $this->partialJson[$index] = ($this->partialJson[$index] ?? '') . ($delta['partial_json'] ?? ''),
+                    'thinking_delta' => $this->blocks[$index]['thinking'] = ($this->blocks[$index]['thinking'] ?? '') . ($delta['thinking'] ?? ''),
+                    'signature_delta' => $this->blocks[$index]['signature'] = ($this->blocks[$index]['signature'] ?? '') . ($delta['signature'] ?? ''),
+                    default => null,
+                };
+                break;
+            case 'content_block_stop':
+                if (isset($this->partialJson[$index])) {
+                    $input = $this->partialJson[$index] === '' ? [] : json_decode($this->partialJson[$index], true);
+                    $this->blocks[$index]['input'] = is_array($input) ? $input : [];
+                    unset($this->partialJson[$index]);
+                }
+                break;
+            case 'message_delta':
+                $this->stopReason = $event['delta']['stop_reason'] ?? $this->stopReason;
+                $this->outputTokens = (int) ($event['usage']['output_tokens'] ?? $this->outputTokens);
+                break;
+            case 'error':
+                throw new RuntimeException('Claude a renvoyé une erreur : ' . ($event['error']['message'] ?? 'inconnue'));
+        }
+    }
+
+    private function text(int $index, string $text): void
+    {
+        $this->blocks[$index]['text'] = ($this->blocks[$index]['text'] ?? '') . $text;
+        ($this->onText)($text);
+    }
+}

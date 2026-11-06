@@ -1,0 +1,413 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Conversation\Application;
+
+use Agent\Infrastructure\ClaudeRelay;
+use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Domain\Entities\ConversationMessageEntity;
+use Conversation\Domain\Entities\ConversationToolCallEntity;
+use Conversation\Domain\ValueObjects\MessageRole;
+use Conversation\Domain\ValueObjects\MessageStatus;
+use Conversation\Domain\ValueObjects\ToolCallStatus;
+use Conversation\Infrastructure\ClaudeStreamReader;
+use Doctrine\DBAL\ParameterType;
+use Doctrine\ORM\EntityManagerInterface;
+use Easy\Container\Attributes\Inject;
+use RuntimeException;
+use Shared\Infrastructure\Audit\SecurityAuditTrail;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+
+/**
+ * A turn of Claude in a thread, the loop of Avatawork rebuilt on our socle:
+ * stream the answer, run the tools it calls, send their results back, until
+ * Claude is done, or until a tool waits for the click of the creator. Then
+ * the turn stops, and the click starts the next one.
+ *
+ * Every event is written as it comes (ConversationEvents): a turn does not
+ * know whether a tab is listening.
+ */
+class ConversationTurns
+{
+    public const DEFAULT_MODEL = 'claude-sonnet-5-5';
+
+    /** Rounds of tools in one turn, as in Avatawork. */
+    private const MAX_ROUNDS = 20;
+
+    /** A turn older than this died with its process: the thread is free again. */
+    private const STALE_SECONDS = 360;
+
+    /** Text is written by pieces of this size, or this often, whichever comes first. */
+    private const DELTA_BYTES = 200;
+    private const DELTA_SECONDS = 0.15;
+
+    private string $pending = '';
+    private float $lastDelta = 0.0;
+
+    public function __construct(
+        private EntityManagerInterface $em,
+        private ClaudeRelay $relay,
+        private ConversationToolbox $toolbox,
+        private ConversationEvents $events,
+        private SecurityAuditTrail $audit,
+        #[Inject('config.dirs.root')]
+        private string $root,
+        #[Inject('option.conversation.model')]
+        private ?string $model = null,
+    ) {
+    }
+
+    /** One turn at a time in a thread. False: Claude is already answering. */
+    public function claim(ConversationEntity $conversation): bool
+    {
+        return $this->em->getConnection()->executeStatement(
+            'UPDATE conversation SET turn_started_at = NOW()'
+                . ' WHERE id = ? AND (turn_started_at IS NULL OR turn_started_at < NOW() - INTERVAL ' . self::STALE_SECONDS . ' SECOND)',
+            [$conversation->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        ) === 1;
+    }
+
+    public function release(ConversationEntity $conversation): void
+    {
+        $this->em->getConnection()->executeStatement(
+            'UPDATE conversation SET turn_started_at = NULL WHERE id = ?',
+            [$conversation->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+    }
+
+    /** What the creator wrote. A call still waiting is refused first: they wrote instead of clicking. */
+    public function say(ConversationEntity $conversation, UserEntity $user, string $text): ConversationMessageEntity
+    {
+        $answers = [];
+        foreach ($this->pendingCalls($conversation) as $call) {
+            $call->decide($user, false);
+            $this->audit($call, $user);
+            $this->events->append($conversation, 'tool-result', $this->callView($call));
+            $answers[(string) $call->getMessage()->getId()] = $call->getMessage();
+        }
+        foreach ($answers as $answer) {
+            $this->toolResults($answer);
+        }
+        $conversation->nameAfter($text);
+        $conversation->touch();
+        $message = $this->message($conversation, MessageRole::USER, [['type' => 'text', 'text' => $text]]);
+        $this->em->flush();
+        $this->events->append($conversation, 'user-message', [
+            'message_id' => (string) $message->getId(),
+            'text' => $text,
+        ]);
+
+        return $message;
+    }
+
+    /**
+     * The click on a card. The turn is claimed by the caller.
+     *
+     * @return bool Whether Claude has something to answer now.
+     */
+    public function decide(ConversationToolCallEntity $call, UserEntity $user, bool $confirmed): bool
+    {
+        if (!$call->decide($user, $confirmed)) {
+            return false;
+        }
+        $conversation = $call->getConversation();
+        if ($confirmed) {
+            [$result, $failed] = $this->toolbox->call($call->getName(), $conversation, $user, $call->getInput());
+            $call->complete($result, $failed);
+        }
+        $this->audit($call, $user);
+        $this->em->flush();
+        $this->events->append($conversation, 'tool-result', $this->callView($call));
+        if ($this->pendingCalls($conversation) !== []) {
+            return false;
+        }
+        $this->toolResults($call->getMessage());
+        $this->em->flush();
+
+        return true;
+    }
+
+    /**
+     * The turn once the response is sent, from ids: what the request held may
+     * be detached by then (the tests clear the entity manager in between).
+     */
+    public function later(ConversationEntity $conversation, UserEntity $user): \Closure
+    {
+        $conversationId = $conversation->getId();
+        $userId = $user->getId();
+
+        return function () use ($conversationId, $userId): void {
+            $conversation = $this->em->find(ConversationEntity::class, $conversationId);
+            $user = $this->em->find(UserEntity::class, $userId);
+            if ($conversation instanceof ConversationEntity && $user instanceof UserEntity) {
+                $this->run($conversation, $user);
+            }
+        };
+    }
+
+    /** Runs the turn to its end. The thread is released whatever happens. */
+    public function run(ConversationEntity $conversation, UserEntity $user): void
+    {
+        $message = null;
+        try {
+            for ($round = 0; $round < self::MAX_ROUNDS; $round++) {
+                $message = $this->message($conversation, MessageRole::ASSISTANT, [], MessageStatus::STREAMING);
+                $this->em->flush();
+                $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId()]);
+
+                $reader = $this->answer($conversation, $message);
+                $message->finish($reader->blocks(), MessageStatus::COMPLETE, $this->model(), $reader->inputTokens(), $reader->outputTokens());
+                $this->em->flush();
+
+                if ($reader->stopReason() !== 'tool_use') {
+                    $this->finish($conversation, 'complete');
+                    return;
+                }
+                if ($this->tools($conversation, $user, $message)) {
+                    $message->markStatus(MessageStatus::WAITING);
+                    $this->em->flush();
+                    $this->finish($conversation, 'waiting');
+                    return;
+                }
+                $this->toolResults($message);
+                $this->em->flush();
+                $message = null;
+            }
+            throw new RuntimeException('Trop d\'outils appelés dans un seul tour.');
+        } catch (Throwable $e) {
+            $message?->markStatus(MessageStatus::FAILED);
+            $this->em->flush();
+            $this->events->append($conversation, 'error', ['message' => $this->readable($e)]);
+            $this->finish($conversation, 'failed');
+        } finally {
+            $this->release($conversation);
+        }
+    }
+
+    private function answer(ConversationEntity $conversation, ConversationMessageEntity $message): ClaudeStreamReader
+    {
+        $id = (string) $message->getId();
+        $this->pending = '';
+        $this->lastDelta = microtime(true);
+        $reader = new ClaudeStreamReader(function (string $text) use ($conversation, $id): void {
+            $this->pending .= $text;
+            if (strlen($this->pending) >= self::DELTA_BYTES || microtime(true) - $this->lastDelta >= self::DELTA_SECONDS) {
+                $this->delta($conversation, $id);
+            }
+        });
+
+        if (!$this->relay->isConfigured()) {
+            throw new RuntimeException("Claude n'est pas configuré sur cette plateforme.");
+        }
+        $response = $this->relay->stream(json_encode($this->body($conversation), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        if ($response->getStatusCode() !== 200) {
+            $error = json_decode($response->body(), true)['error']['message'] ?? '';
+            throw new RuntimeException('Claude a répondu ' . $response->getStatusCode() . ($error !== '' ? " : {$error}" : '.'));
+        }
+        $reader->read($response->chunks());
+        $this->delta($conversation, $id);
+
+        return $reader;
+    }
+
+    private function delta(ConversationEntity $conversation, string $messageId): void
+    {
+        if ($this->pending !== '') {
+            $this->events->append($conversation, 'text-delta', ['message_id' => $messageId, 'text' => $this->pending]);
+            $this->pending = '';
+        }
+        $this->lastDelta = microtime(true);
+    }
+
+    /** @return array<string,mixed> */
+    private function body(ConversationEntity $conversation): array
+    {
+        $body = [
+            'model' => $this->model(),
+            'max_tokens' => 8000,
+            'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md'),
+            'messages' => $this->history($conversation),
+            'stream' => true,
+        ];
+        $tools = $this->toolbox->definitions();
+        if ($tools !== []) {
+            $body['tools'] = $tools;
+        }
+
+        return $body;
+    }
+
+    /**
+     * The thread as the Messages API wants it: failed or unfinished answers
+     * left out, two messages of the same side in a row joined.
+     *
+     * @return list<array{role:string,content:list<array<string,mixed>>}>
+     */
+    private function history(ConversationEntity $conversation): array
+    {
+        $history = [];
+        foreach ($this->messages($conversation) as $message) {
+            if ($message->getRole() === MessageRole::ASSISTANT && !in_array($message->getStatus(), [MessageStatus::COMPLETE, MessageStatus::WAITING], true)) {
+                continue;
+            }
+            $role = $message->getRole()->value;
+            $last = array_key_last($history);
+            if ($last !== null && $history[$last]['role'] === $role) {
+                $history[$last]['content'] = [...$history[$last]['content'], ...$message->getContent()];
+                continue;
+            }
+            $history[] = ['role' => $role, 'content' => $message->getContent()];
+        }
+
+        return $history;
+    }
+
+    /** Runs the tools of an answer. True if one waits for a click. */
+    private function tools(ConversationEntity $conversation, UserEntity $user, ConversationMessageEntity $message): bool
+    {
+        $waiting = false;
+        foreach ($message->getContent() as $block) {
+            if (($block['type'] ?? '') !== 'tool_use') {
+                continue;
+            }
+            $name = (string) ($block['name'] ?? '');
+            $call = new ConversationToolCallEntity(
+                $message,
+                (string) ($block['id'] ?? ''),
+                $name,
+                is_array($block['input'] ?? null) ? $block['input'] : [],
+                $this->toolbox->needsConfirmation($name),
+            );
+            $this->em->persist($call);
+            if ($call->isPending()) {
+                $waiting = true;
+                $this->em->flush();
+                $this->events->append($conversation, 'confirmation', $this->callView($call));
+                continue;
+            }
+            $this->events->append($conversation, 'tool-call', ['tool_use_id' => $call->getToolUseId(), 'name' => $name]);
+            [$result, $failed] = $this->toolbox->call($name, $conversation, $user, $call->getInput());
+            $call->complete($result, $failed);
+            $this->audit($call, $user);
+            $this->em->flush();
+            $this->events->append($conversation, 'tool-result', $this->callView($call));
+        }
+
+        return $waiting;
+    }
+
+    /** The results of every tool of an answer, as the next user message. */
+    private function toolResults(ConversationMessageEntity $answer): void
+    {
+        $content = [];
+        foreach ($this->callsOf($answer) as $call) {
+            $content[] = [
+                'type' => 'tool_result',
+                'tool_use_id' => $call->getToolUseId(),
+                'content' => json_encode($call->getResult() ?? [], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                'is_error' => $call->getStatus() !== ToolCallStatus::DONE,
+            ];
+        }
+        if ($answer->getStatus() === MessageStatus::WAITING) {
+            $answer->markStatus(MessageStatus::COMPLETE);
+        }
+        $this->message($answer->getConversation(), MessageRole::USER, $content);
+    }
+
+    private function finish(ConversationEntity $conversation, string $status): void
+    {
+        $conversation->touch();
+        $this->em->flush();
+        $this->events->append($conversation, 'finish', ['status' => $status]);
+    }
+
+    /** @param list<array<string,mixed>> $content */
+    private function message(
+        ConversationEntity $conversation,
+        MessageRole $role,
+        array $content,
+        MessageStatus $status = MessageStatus::COMPLETE,
+    ): ConversationMessageEntity {
+        $position = (int) $this->em->getConnection()->fetchOne(
+            'SELECT COALESCE(MAX(position), 0) FROM conversation_message WHERE conversation_id = ?',
+            [$conversation->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+        // Messages persisted in this unit of work and not flushed yet.
+        foreach ($this->em->getUnitOfWork()->getScheduledEntityInsertions() as $entity) {
+            if ($entity instanceof ConversationMessageEntity && $entity->getConversation() === $conversation) {
+                $position = max($position, $entity->getPosition());
+            }
+        }
+        $message = new ConversationMessageEntity($conversation, $position + 1, $role, $content, $status);
+        $this->em->persist($message);
+
+        return $message;
+    }
+
+    /** @return list<ConversationMessageEntity> */
+    public function messages(ConversationEntity $conversation): array
+    {
+        return $this->em->getRepository(ConversationMessageEntity::class)
+            ->findBy(['conversation' => $conversation], ['position' => 'ASC']);
+    }
+
+    /** @return list<ConversationToolCallEntity> */
+    public function pendingCalls(ConversationEntity $conversation): array
+    {
+        return $this->em->getRepository(ConversationToolCallEntity::class)
+            ->findBy(['conversation' => $conversation, 'status' => ToolCallStatus::PENDING]);
+    }
+
+    /** @return list<ConversationToolCallEntity> In the order of the tool_use blocks. */
+    private function callsOf(ConversationMessageEntity $answer): array
+    {
+        $calls = $this->em->getRepository(ConversationToolCallEntity::class)->findBy(['message' => $answer]);
+        $order = array_flip(array_column(array_filter($answer->getContent(), static fn(array $b): bool => ($b['type'] ?? '') === 'tool_use'), 'id'));
+        usort($calls, static fn($a, $b): int => ($order[$a->getToolUseId()] ?? 0) <=> ($order[$b->getToolUseId()] ?? 0));
+
+        return $calls;
+    }
+
+    /** @return array<string,mixed> */
+    public function callView(ConversationToolCallEntity $call): array
+    {
+        return [
+            'tool_call_id' => (string) $call->getId(),
+            'tool_use_id' => $call->getToolUseId(),
+            'name' => $call->getName(),
+            'input' => $call->getInput(),
+            'status' => $call->getStatus()->value,
+            'result' => $call->getResult(),
+        ];
+    }
+
+    private function audit(ConversationToolCallEntity $call, UserEntity $user): void
+    {
+        $this->audit->recordBestEffort(
+            'conversation.tool',
+            $call->getStatus() === ToolCallStatus::DONE ? 'success' : ($call->getStatus() === ToolCallStatus::CANCELLED ? 'denied' : 'failure'),
+            'user',
+            (string) $user->getId(),
+            'conversation_tool_call',
+            (string) $call->getId(),
+            (string) $call->getConversation()->getWorkspace()->getId(),
+            ['tool' => $call->getName(), 'confirmed' => $call->getDecidedAt() !== null],
+        );
+    }
+
+    private function model(): string
+    {
+        return trim((string) $this->model) !== '' ? (string) $this->model : self::DEFAULT_MODEL;
+    }
+
+    /** What the creator reads: our own messages, never a trace. */
+    private function readable(Throwable $e): string
+    {
+        return $e instanceof RuntimeException ? $e->getMessage() : 'Une erreur est survenue pendant la réponse.';
+    }
+}
