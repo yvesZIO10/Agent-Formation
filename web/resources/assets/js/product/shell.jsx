@@ -2,12 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Building2, ChevronsUpDown, CreditCard, FileVideo, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, Sun, UserRound, Users, UsersRound,
+    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, FolderPlus, MoreHorizontal, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
 import { api, boot, canManage, canSeeTeams, cn, humanError, roleLabels, useResource } from './lib';
-import { Dialog, SheetContent } from './ui/dialog';
+import { Dialog, DialogContent, SheetContent } from './ui/dialog';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from './ui/dropdown-menu';
@@ -18,7 +20,7 @@ const Session = createContext(null);
 export const useSession = () => useContext(Session);
 
 /** The threads of the creator, shown in the sidebar and opened by the conversation page. */
-const Conversations = createContext({ threads: [], reload: () => {}, create: () => {}, creating: false, loaded: false });
+const Conversations = createContext({ threads: [], folders: [], reload: () => {}, create: () => {}, creating: false, loaded: false });
 export const useConversations = () => useContext(Conversations);
 
 /** Whether the sidebar is folded away, remembered on this browser. */
@@ -127,20 +129,120 @@ function NewConversation({ onNavigate }) {
     );
 }
 
-function Threads({ onNavigate }) {
-    const { threads } = useConversations();
-    if (threads.length === 0) {
-        return null;
-    }
+/** Names a new folder, or renames one. */
+function FolderDialog({ open, onOpenChange, folder }) {
+    const { workspace } = useSession();
+    const { reload } = useConversations();
+    const [name, setName] = useState('');
+    const [busy, setBusy] = useState(false);
+    useEffect(() => setName(folder?.name || ''), [folder, open]);
+
+    const save = async (event) => {
+        event.preventDefault();
+        if (!name.trim()) {
+            return;
+        }
+        setBusy(true);
+        try {
+            const base = `/api/workspaces/${workspace.id}/conversation-folders`;
+            await (folder ? api('PATCH', `${base}/${folder.id}`, { name }) : api('POST', base, { name }));
+            await reload();
+            onOpenChange(false);
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setBusy(false);
+        }
+    };
+
     return (
-        <section className="grid gap-px" aria-label={__('Conversations')}>
-            <p className="flex h-9 items-center px-2 text-sm text-label-3">{__('Conversations')}</p>
-            {threads.map((thread) => (
-                <NavLink key={thread.id} to={`/app/chat/${thread.id}`} onClick={onNavigate} className={({ isActive }) => cn(entry(isActive), 'rounded-lg')}>
-                    <span className="truncate">{thread.title || __('New conversation')}</span>
-                </NavLink>
-            ))}
-        </section>
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent title={folder ? __('Rename the folder') : __('New folder')}>
+                <form className="grid gap-4" onSubmit={save}>
+                    <Input autoFocus aria-label={__('Name of the folder')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+                    <Button type="submit" busy={busy} disabled={!name.trim()} className="justify-self-end">{folder ? __('Rename') : __('Create')}</Button>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function FolderActions({ folder, onRename }) {
+    const { workspace } = useSession();
+    const { reload } = useConversations();
+    const remove = async () => {
+        try {
+            await api('DELETE', `/api/workspaces/${workspace.id}/conversation-folders/${folder.id}`);
+            await reload();
+            toast.success(__('Folder deleted: its conversations are kept.'));
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                className="ml-auto grid size-7 place-items-center rounded-md text-label-3 opacity-0 transition-opacity group-hover/folder:opacity-100 hover:bg-fill-1 data-[state=open]:opacity-100 [&_svg]:size-4"
+                aria-label={__('Folder actions')}
+                onClick={(e) => e.stopPropagation()}
+            >
+                <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+                <DropdownMenuItem onSelect={onRename}>{__('Rename')}</DropdownMenuItem>
+                <DropdownMenuItem destructive onSelect={remove}>{__('Delete the folder')}</DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+function ThreadLink({ thread, onNavigate, inset }) {
+    return (
+        <NavLink to={`/app/chat/${thread.id}`} onClick={onNavigate} className={({ isActive }) => cn(entry(isActive), 'rounded-lg', inset && 'pl-8')}>
+            <span className="truncate">{thread.title || __('New conversation')}</span>
+        </NavLink>
+    );
+}
+
+/** The folders, open or closed, with their threads; then the threads sorted in no folder. */
+function Threads({ onNavigate }) {
+    const { threads, folders } = useConversations();
+    const [open, setOpen] = useState({});
+    const [dialog, setDialog] = useState(null);
+    const loose = threads.filter((t) => !t.folder_id);
+
+    return (
+        <>
+            <section className="grid gap-px" aria-label={__('Folders')}>
+                <p className="flex h-9 items-center px-2 text-sm text-label-3">{__('Folders')}</p>
+                <button type="button" className={entry(false)} onClick={() => setDialog({ folder: null })}>
+                    <FolderPlus aria-hidden />{__('New folder')}
+                </button>
+                {folders.map((folder) => {
+                    const inside = threads.filter((t) => t.folder_id === folder.id);
+                    const shown = open[folder.id];
+                    return (
+                        <div key={folder.id} className="grid gap-px">
+                            <div className={cn(entry(false), 'group/folder cursor-pointer pr-1')} onClick={() => setOpen({ ...open, [folder.id]: !shown })}>
+                                <ChevronRight aria-hidden className={cn('!size-4 text-label-3 transition-transform duration-150', shown && 'rotate-90')} />
+                                <Folder aria-hidden />
+                                <span className="truncate">{folder.name}</span>
+                                {inside.length > 0 && <span className="text-xs text-label-3">{inside.length}</span>}
+                                <FolderActions folder={folder} onRename={() => setDialog({ folder })} />
+                            </div>
+                            {shown && inside.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} inset />)}
+                        </div>
+                    );
+                })}
+            </section>
+            {loose.length > 0 && (
+                <section className="grid gap-px" aria-label={__('Conversations')}>
+                    <p className="flex h-9 items-center px-2 text-sm text-label-3">{__('Conversations')}</p>
+                    {loose.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} />)}
+                </section>
+            )}
+            <FolderDialog open={dialog !== null} onOpenChange={(next) => !next && setDialog(null)} folder={dialog?.folder} />
+        </>
     );
 }
 
@@ -237,7 +339,9 @@ export function UnfoldSidebar({ className }) {
 function useThreads(session) {
     const allowed = Boolean(session) && canSeeTeams(session.role);
     const base = session ? `/api/workspaces/${session.workspace.id}/conversations` : '';
-    const { data, reload } = useResource(() => (allowed ? api('GET', base) : null), base);
+    const { data, reload: reloadThreads } = useResource(() => (allowed ? api('GET', base) : null), base);
+    const folders = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/conversation-folders`) : null), base);
+    const reload = useCallback(() => Promise.all([reloadThreads(), folders.reload()]), [reloadThreads, folders.reload]);
     const navigate = useNavigate();
     const [creating, setCreating] = useState(false);
 
@@ -272,7 +376,7 @@ function useThreads(session) {
         return () => window.removeEventListener('keydown', onKey);
     }, [allowed, create]);
 
-    return { threads: data?.data || [], reload, create, creating, loaded: Boolean(data) || !allowed };
+    return { threads: data?.data || [], folders: folders.data?.data || [], reload, create, creating, loaded: Boolean(data) || !allowed };
 }
 
 export function AppShell() {

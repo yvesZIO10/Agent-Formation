@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, Check, ChevronDown, CircleAlert, Copy, FileText, Loader2, PanelRight, Wrench, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, Copy, FileText, Folder, Loader2, PanelRight, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -61,6 +61,54 @@ function ModelPicker({ value, onChange }) {
                 ))}
             </DropdownMenuContent>
         </DropdownMenu>
+    );
+}
+
+/** Under the composer, in its tray: the folder the thread is sorted in. */
+function FolderPicker({ workspace, thread }) {
+    const { folders, reload } = useConversations();
+    const current = folders.find((f) => f.id === thread?.folder_id);
+    const move = async (folderId) => {
+        try {
+            await api('PATCH', `/api/workspaces/${workspace.id}/conversations/${thread.id}`, { folder_id: folderId });
+            await reload();
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-2 [&_svg]:size-4">
+                <Folder />{current ? current.name : __('Choose a folder')}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-60">
+                {folders.map((f) => (
+                    <DropdownMenuItem key={f.id} onSelect={() => move(f.id)}>
+                        <Folder />
+                        <span className="flex-1 truncate">{f.name}</span>
+                        {f.id === current?.id && <Check className="text-primary" />}
+                    </DropdownMenuItem>
+                ))}
+                {folders.length === 0 && <p className="px-2 py-2 text-sm text-label-3">{__('Create a folder in the sidebar.')}</p>}
+                <DropdownMenuItem onSelect={() => move(null)}>
+                    <X />
+                    <span className="flex-1">{__('No folder')}</span>
+                    {!current && <Check className="text-primary" />}
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/** The composer with its tray below, slightly narrower, as in the reference design. */
+function ComposerWithTray({ composer, workspace, thread }) {
+    return (
+        <div>
+            <div className="relative z-10">{composer}</div>
+            <div className="mx-5 -mt-3 flex items-center gap-1 rounded-b-2xl bg-surface-2 px-2 pt-4 pb-1.5">
+                <FolderPicker workspace={workspace} thread={thread} />
+            </div>
+        </div>
     );
 }
 
@@ -268,7 +316,7 @@ function Composer({ text, setText, onSend, running, sending, model, setModel }) 
 }
 
 /** One thread: what it showed, then its events, live while Claude answers. */
-function Thread({ workspace, id, title, canvas, onCanvas }) {
+function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
     const { reload } = useConversations();
     const path = `/api/workspaces/${workspace.id}/conversations/${id}`;
     const [messages, setMessages] = useState(null);
@@ -374,7 +422,13 @@ function Thread({ workspace, id, title, canvas, onCanvas }) {
         return <div className="p-6"><Loading /></div>;
     }
 
-    const composer = <Composer text={text} setText={setText} onSend={send} running={running} sending={sending} model={model} setModel={setModel} />;
+    const composer = (
+        <ComposerWithTray
+            workspace={workspace}
+            thread={thread}
+            composer={<Composer text={text} setText={setText} onSend={send} running={running} sending={sending} model={model} setModel={setModel} />}
+        />
+    );
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -467,6 +521,7 @@ export function Chat() {
                     key={id}
                     workspace={workspace}
                     id={id}
+                    thread={threads.find((t) => t.id === id)}
                     title={threads.find((t) => t.id === id)?.title}
                     canvas={canvas}
                     onCanvas={() => setCanvas((open) => !open)}

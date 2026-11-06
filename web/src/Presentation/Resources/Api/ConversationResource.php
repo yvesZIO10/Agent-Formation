@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\Resources\Api;
 
 use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Domain\Entities\ConversationFolderEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
 use Conversation\Domain\ValueObjects\MessageStatus;
@@ -23,8 +24,19 @@ final class ConversationResource
             'id' => (string) $conversation->getId(),
             'title' => $conversation->getTitle(),
             'model' => $conversation->getModel(),
+            'folder_id' => $conversation->getFolder() === null ? null : (string) $conversation->getFolder()->getId(),
             'created_at' => $conversation->getCreatedAt()->format(DateTimeInterface::ATOM),
             'updated_at' => $conversation->getUpdatedAt()->format(DateTimeInterface::ATOM),
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    public static function folder(ConversationFolderEntity $folder): array
+    {
+        return [
+            'id' => (string) $folder->getId(),
+            'name' => $folder->getName(),
+            'created_at' => $folder->getCreatedAt()->format(DateTimeInterface::ATOM),
         ];
     }
 

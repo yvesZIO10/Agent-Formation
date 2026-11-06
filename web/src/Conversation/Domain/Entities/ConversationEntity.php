@@ -44,6 +44,11 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 200)]
     private string $title;
 
+    /** The folder of the creator the thread is sorted in, if any. */
+    #[ORM\ManyToOne(targetEntity: ConversationFolderEntity::class)]
+    #[ORM\JoinColumn(name: 'folder_id', nullable: true, onDelete: 'SET NULL')]
+    private ?ConversationFolderEntity $folder = null;
+
     /** The model the creator chose for this thread, among ConversationTurns::MODELS. Empty: the default. */
     #[ORM\Column(type: Types::STRING, length: 64, nullable: true)]
     private ?string $model = null;
@@ -105,6 +110,22 @@ class ConversationEntity implements WorkspaceScoped
         if ($this->title === '') {
             $this->title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $text)), 0, 80);
         }
+    }
+
+    public function getFolder(): ?ConversationFolderEntity
+    {
+        return $this->folder;
+    }
+
+    public function moveTo(?ConversationFolderEntity $folder): void
+    {
+        $this->folder = $folder;
+    }
+
+    /** A title the creator gives: it replaces the first words. */
+    public function rename(string $title): void
+    {
+        $this->title = mb_substr(trim($title), 0, 200);
     }
 
     public function getModel(): ?string

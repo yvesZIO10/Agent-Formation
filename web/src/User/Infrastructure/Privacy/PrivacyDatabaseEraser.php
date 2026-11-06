@@ -39,6 +39,7 @@ final class PrivacyDatabaseEraser
         'training_request',
         'agent_run',
         'agent_forbidden_actions',
+        'conversation_folder',
         'conversation',
         'conversation_message',
         'conversation_tool_call',

@@ -10,6 +10,7 @@ use Agent\Domain\Entities\WorkstationEntity;
 use Agent\Domain\ValueObjects\AgentRunKind;
 use Application;
 use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Domain\Entities\ConversationFolderEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
 use Conversation\Domain\ValueObjects\MessageRole;
@@ -62,6 +63,11 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/messages',
         'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]/events',
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/tool-calls/[uuid:call]',
+        'PATCH /api/workspaces/[uuid:id]/conversations/[uuid:cid]',
+        'GET /api/workspaces/[uuid:id]/conversation-folders',
+        'POST /api/workspaces/[uuid:id]/conversation-folders',
+        'PATCH /api/workspaces/[uuid:id]/conversation-folders/[uuid:fid]',
+        'DELETE /api/workspaces/[uuid:id]/conversation-folders/[uuid:fid]',
     ];
 
     /**
@@ -161,6 +167,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
 
     private ConversationToolCallEntity $callB;
 
+    private ConversationFolderEntity $folderB;
+
     /** The token of a workstation of A. */
     private string $tokenA;
 
@@ -180,7 +188,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         $this->em()->persist($this->requestB);
         $this->em()->persist($this->runB);
         // A thread of B with a call waiting for its click.
+        $this->folderB = new ConversationFolderEntity($this->b->workspace, $this->b->creator, 'Dossier beta');
+        $this->em()->persist($this->folderB);
         $this->conversationB = new ConversationEntity($this->b->workspace, $this->b->creator, 'Fil beta');
+        $this->conversationB->moveTo($this->folderB);
         $answerB = new ConversationMessageEntity($this->conversationB, 1, MessageRole::ASSISTANT, [
             ['type' => 'tool_use', 'id' => 'toolu_beta', 'name' => 'start_recording', 'input' => []],
         ]);
@@ -550,6 +561,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             '[a:software]' => 'word',
             '[uuid:cid]' => (string) $this->conversationB->getId(),
             '[uuid:call]' => (string) $this->callB->getId(),
+            '[uuid:fid]' => (string) $this->folderB->getId(),
         ]);
     }
 
@@ -581,6 +593,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
                 (string) $this->runB->getId(),
                 'Fil beta',
                 'toolu_beta',
+                'Dossier beta',
             ] as $secret
         ) {
             self::assertStringNotContainsString($secret, $body, $route);
@@ -602,7 +615,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         $tables = [
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
-            'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event',
+            'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

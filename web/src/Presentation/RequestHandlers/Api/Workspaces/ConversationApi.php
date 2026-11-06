@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Domain\Entities\ConversationFolderEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\StatusCode;
 use Presentation\AccessControls\Permission;
@@ -44,6 +45,26 @@ abstract class ConversationApi extends WorkspaceApi
         }
 
         return $conversation;
+    }
+
+    /** A folder of the signed-in creator, in this company: anything else is a 404. */
+    protected function folder(
+        EntityManagerInterface $em,
+        ServerRequestInterface $request,
+        WorkspaceEntity $workspace,
+        string $id,
+        string $param,
+    ): ConversationFolderEntity {
+        $folder = $em->find(ConversationFolderEntity::class, new Id($id));
+        if (
+            !$folder instanceof ConversationFolderEntity
+            || (string) $folder->getWorkspace()->getId() !== (string) $workspace->getId()
+            || !$folder->isOwnedBy($this->user($request))
+        ) {
+            throw new NotFoundException(param: $param);
+        }
+
+        return $folder;
     }
 
     /** Claude costs: a company without an active subscription reads its threads, and nothing more. */

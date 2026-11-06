@@ -290,6 +290,32 @@ final class ConversationTest extends HttpTestCase
         self::assertSame(['text'], array_column($history[1]['content'], 'type'));
     }
 
+    public function testAFolderSortsTheThreadsOfItsCreatorOnly(): void
+    {
+        $id = $this->thread();
+        $folders = "/api/workspaces/{$this->a->id()}/conversation-folders";
+
+        $created = $this->request('POST', $folders, $this->a->creator, ['name' => 'Comptabilité']);
+        self::assertSame(201, $created->getStatusCode(), (string) $created->getBody());
+        $folder = $this->json($created)['id'];
+
+        $moved = $this->request('PATCH', "$this->base/$id", $this->a->creator, ['folder_id' => $folder, 'title' => 'Saisie des factures']);
+        self::assertSame(200, $moved->getStatusCode(), (string) $moved->getBody());
+        $thread = $this->json($this->request('GET', $this->base, $this->a->creator))['data'][0];
+        self::assertSame([$folder, 'Saisie des factures'], [$thread['folder_id'], $thread['title']]);
+
+        // Nobody else sees the folder, nor can sort a thread into it.
+        self::assertSame([], $this->json($this->request('GET', $folders, $this->a->owner))['data']);
+        self::assertSame(404, $this->request('PATCH', "$folders/$folder", $this->a->admin, ['name' => 'Pris'])->getStatusCode());
+        $other = $this->json($this->request('POST', $this->base, $this->a->admin, []))['id'];
+        self::assertSame(404, $this->request('PATCH', "$this->base/$other", $this->a->admin, ['folder_id' => $folder])->getStatusCode());
+
+        // Deleting the folder keeps its threads, out of any folder.
+        self::assertSame(204, $this->request('DELETE', "$folders/$folder", $this->a->creator)->getStatusCode());
+        self::assertNull($this->json($this->request('GET', $this->base, $this->a->creator))['data'][0]['folder_id']);
+        self::assertSame(200, $this->request('GET', "$this->base/$id", $this->a->creator)->getStatusCode());
+    }
+
     public function testOneTurnAtATime(): void
     {
         $id = $this->thread();
