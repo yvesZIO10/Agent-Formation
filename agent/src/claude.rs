@@ -109,6 +109,8 @@ Le parcours peut venir d'un expert et non d'un agent : ses actions sont alors no
 
 Une étape brute « connexion » est la connexion au site, faite par l'agent hors caméra ; son écran est celui du formulaire vide. Ne la mets pas dans le scénario, ni les étapes qui ne servaient qu'à atteindre ce formulaire : le scénario part du site déjà connecté.
 
+Une page restée blanche ou en cours de chargement, que le parcours a rechargée ou attendue, est un incident de chargement : ne mets ni ce rechargement ni cette attente dans le scénario, qui part de la page chargée.
+
 ajoutee : vrai pour une étape qu'aucune étape brute ne montre à l'écran, ajoutée parce que la consigne l'exige, comme un enregistrement que l'expert n'a pas fait ; source est alors l'étape brute après laquelle elle vient. Elle sera signalée à l'expert pour confirmation. Toutes les autres étapes sont à faux.
 
 facultative : vrai pour une étape qui répond à une fenêtre imprévue pouvant ne pas revenir (mise à jour, publicité, astuce). Elle n'est jouée que si son « avant » est vrai à l'écran, sinon elle est sautée. Le « attendu » de l'étape précédente doit rester vrai que cette fenêtre soit là ou non. Toutes les autres étapes sont à faux.
