@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MonitorSmartphone } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -6,15 +6,39 @@ import { api, canManage, dateTimeOf, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
-import { Textarea } from '../ui/input';
+import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
+
+/** The agent installed on this computer answers `agent-formation://` links, and always asks before acting. */
+const openAgent = (action, values) => {
+    window.location.href = `agent-formation://${action}?${new URLSearchParams(values)}`;
+};
 
 function PairWorkstation({ workspace, reload }) {
     const [open, setOpen] = useState(false);
     const [pairing, setPairing] = useState(null);
+    const path = `/api/workspaces/${workspace.id}/workstations`;
+    const link = (code) => openAgent('appairer', { adresse: window.location.origin, code });
     const submission = useSubmit(async ({ name }) => {
-        setPairing(await api('POST', `/api/workspaces/${workspace.id}/workstations/pairing-codes`, { name }));
+        const known = (await api('GET', path)).data.map((item) => item.id);
+        const created = await api('POST', `${path}/pairing-codes`, { name });
+        setPairing({ ...created, known });
+        link(created.code);
     });
+
+    // Once the agent has confirmed, the new workstation shows up: the dialog closes by itself.
+    useEffect(() => {
+        if (!pairing) {
+            return undefined;
+        }
+        const timer = setInterval(async () => {
+            const { data } = await api('GET', path).catch(() => ({ data: [] }));
+            if (data.some((item) => !pairing.known.includes(item.id))) {
+                change(false);
+            }
+        }, 3000);
+        return () => clearInterval(timer);
+    }, [pairing]);
 
     const change = (next) => {
         setOpen(next);
@@ -30,8 +54,11 @@ function PairWorkstation({ workspace, reload }) {
             <DialogContent title={__('Pair a workstation')} description={__('The code works once, for 10 minutes. Type it in the agent installed on the workstation.')}>
                 {pairing
                     ? (
-                        <div className="grid gap-2 text-center">
-                            <p className="font-mono text-3xl font-semibold tracking-widest select-all" data-testid="pairing-code">{pairing.code}</p>
+                        <div className="grid gap-3 text-center">
+                            <p className="text-sm">{__('The agent opens on this computer and asks you to confirm. Answer Yes.')}</p>
+                            <Button onClick={() => link(pairing.code)}>{__('Open the agent again')}</Button>
+                            <p className="text-xs text-muted-foreground">{__('Backup code, for the command line of the agent:')}</p>
+                            <p className="font-mono text-xl font-semibold tracking-widest select-all" data-testid="pairing-code">{pairing.code}</p>
                             <p className="text-sm text-muted-foreground">{__('This code is shown only once.')}</p>
                         </div>
                     )
@@ -66,6 +93,46 @@ function ForbiddenList({ path, item, reload }) {
             <Textarea name="actions" aria-label={softwareLabels()[item.software]} rows={4} required defaultValue={item.actions.join('\n')} />
             <Button type="submit" size="sm" variant="outline" busy={submission.busy} className="justify-self-end">{__('Save')}</Button>
         </form>
+    );
+}
+
+/** The sign-in of a site goes into the Windows vault of this computer, typed by the person: never through the platform. */
+function SiteCredentials() {
+    const [error, setError] = useState(null);
+    const store = (event) => {
+        event.preventDefault();
+        const site = new FormData(event.currentTarget).get('site').trim();
+        let host = '';
+        try {
+            host = new URL(site.includes('://') ? site : `https://${site}`).host;
+        } catch {
+            host = '';
+        }
+        setError(host ? null : __('Enter the address of the site.'));
+        if (host) {
+            openAgent('identifiant', { site: host });
+        }
+    };
+
+    return (
+        <section className="mt-8 grid gap-3">
+            <div>
+                <h2 className="text-lg font-semibold">{__('Sign-in to your sites')}</h2>
+                <p className="text-sm text-muted-foreground">
+                    {__('When a site asks the agent to sign in, it uses the sign-in stored on the workstation. You type it in a Windows window on this computer: the platform never sees it.')}
+                </p>
+            </div>
+            <Card className="p-4">
+                <form className="flex flex-wrap items-end gap-3" onSubmit={store}>
+                    <div className="grid min-w-0 flex-1 gap-1">
+                        <Label htmlFor="site">{__('Address of the site')}</Label>
+                        <Input id="site" name="site" required placeholder="erp.example.com" />
+                    </div>
+                    <Button type="submit" variant="outline">{__('Store the sign-in on this computer')}</Button>
+                </form>
+                {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+            </Card>
+        </section>
     );
 }
 
@@ -147,6 +214,7 @@ export function Workstations() {
                     </ul>
                 </Card>
             )}
+            <SiteCredentials />
             <ForbiddenActions workspace={workspace} />
         </>
     );
