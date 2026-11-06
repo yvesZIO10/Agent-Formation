@@ -261,7 +261,7 @@ impl Poste for Reel {
         let souche = document.and_then(Path::file_stem).map(|s| s.to_string_lossy().to_lowercase());
         for tour in 0..90 {
             let nouvelle = fenetres().into_iter().find(|(hwnd, titre, _)| {
-                let titre = titre.to_lowercase();
+                let titre = titre_lisible(titre);
                 // Un document récupéré d'une autre prise peut s'ouvrir aussi : le nôtre passe d'abord.
                 let le_notre = tour >= 20 || souche.as_ref().is_none_or(|s| titre.contains(s));
                 !avant.contains(hwnd) && le_notre && motifs.iter().any(|m| titre.contains(m))
@@ -279,7 +279,7 @@ impl Poste for Reel {
             }
             self.arret.pause(0.5)?;
         }
-        Err(Echec::Banc(format!("fenêtre introuvable pour {}", tache.nom)))
+        Err(Echec::Banc(format!("la fenêtre du logiciel n'est pas apparue en 45 secondes ({})", tache.titre)))
     }
 
     fn titre(&self, fenetre: &Fenetre) -> String {
@@ -338,8 +338,36 @@ impl Poste for Reel {
     }
 }
 
+/// Edge écrit « Microsoft », un espace invisible, puis « Edge » : on compare sans ces caractères, en minuscules.
+fn titre_lisible(titre: &str) -> String {
+    let visible: String = titre.chars().filter(|c| !matches!(c, '\u{200b}'..='\u{200d}' | '\u{feff}')).collect();
+    visible.replace('\u{a0}', " ").to_lowercase()
+}
+
 fn large(texte: &str) -> Vec<u16> {
     texte.encode_utf16().chain([0]).collect()
+}
+
+/// Une question Oui / Non de Windows, au premier plan : l'agent installé n'a pas de console.
+pub fn demander(texte: &str) -> bool {
+    let (texte, titre) = (large(texte), large("Agent-Formation"));
+    let style = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND;
+    unsafe { MessageBoxW(null_mut(), texte.as_ptr(), titre.as_ptr(), style) == IDYES }
+}
+
+/// Un message de Windows, pour ce que la personne doit savoir.
+pub fn informer(texte: &str, erreur: bool) {
+    let (texte, titre) = (large(texte), large("Agent-Formation"));
+    let icone = if erreur { MB_ICONERROR } else { MB_ICONINFORMATION };
+    unsafe { MessageBoxW(null_mut(), texte.as_ptr(), titre.as_ptr(), MB_OK | icone | MB_TOPMOST | MB_SETFOREGROUND) };
+}
+
+/// Vrai pour la première instance du nom. Le verrou vit jusqu'à la fin du processus.
+pub fn seule_instance(nom: &str) -> bool {
+    let nom = large(nom);
+    // SAFETY: nom terminé par zéro ; la poignée est gardée exprès, Windows la libère à la sortie.
+    let poignee = unsafe { CreateMutexW(null(), 0, nom.as_ptr()) };
+    !poignee.is_null() && unsafe { GetLastError() } != ERROR_ALREADY_EXISTS
 }
 
 /// Office écrit ses chemins en UTF-16 dans une valeur binaire.
@@ -692,6 +720,13 @@ mod tests {
     use super::*;
     use crate::gestes::Echec;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn titre_d_edge_reconnu_malgre_l_espace_invisible() {
+        let titre = titre_lisible("Agent-Formation et 1 page de plus - Personnel\u{a0}- Microsoft\u{200b} Edge");
+        assert!(titre.contains("microsoft edge"), "{titre}");
+        assert!("google chrome|microsoft edge".split('|').any(|m| titre.contains(m)));
+    }
 
     #[test]
     fn jeton_dans_le_coffre_puis_efface() {

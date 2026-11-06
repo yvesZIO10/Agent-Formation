@@ -24,6 +24,9 @@ use plateforme::Liaison;
 use poste::{Reel, Surveillance};
 use rejeu::{Bilan, Essai, Etape, Guide, Tache, lire_guide, marquer_rejouable, prendre};
 
+/// L'application de capture, nommée par l'installateur du fork d'OpenScreen (`productName`).
+const CAPTURE: &str = "Agent-Formation Capture.exe";
+
 const USAGE: &str = "agent-formation explorer <dossier> --consigne <texte> [--logiciel <nom>] [--proposer] <logiciel à ouvrir>
     Sonnet exécute la consigne et écrit <dossier>/guide.json, puis le guide est répété, puis filmé avec --openscreen.
     --proposer s'arrête au guide, pour qu'une personne le valide.
@@ -33,6 +36,10 @@ agent-formation connecter <nom> <logiciel à ouvrir>
     Ouvre le navigateur de l'agent pour que vous vous connectiez au site, une fois. Fermez la fenêtre quand c'est fait.
 agent-formation rejouer <guide.json> <logiciel à ouvrir>
     Sans --openscreen, c'est une répétition : réussie, elle rend le guide rejouable. Avec, c'est l'enregistrement.
+agent-formation servir
+    L'agent installé, lancé à l'ouverture de session : il trouve seul son dossier et l'application de capture.
+agent-formation lien <agent-formation://…>
+    Les liens de la plateforme : appairer ce poste, ranger l'identifiant d'un site. Chacun demande votre accord.
 agent-formation identifiant <site>
     Ouvre la fenêtre de Windows où vous tapez l'identifiant de l'agent pour ce site. Il reste dans le coffre de Windows.
 agent-formation appairer <adresse de la plateforme> <code>
@@ -303,7 +310,25 @@ fn serie(
     if openscreen.is_empty() && reussis == faits && arret.garde().is_ok() {
         marquer_rejouable(&o.guide)?;
     }
-    Ok(reussis == faits)
+    // Un film raté dit pourquoi : la personne qui a demandé ne voit pas le dossier du poste.
+    match bilans.last() {
+        Some(b) if !openscreen.is_empty() && reussis < faits && !b.arret_urgence => Err(cause_film(b)),
+        _ => Ok(reussis == faits),
+    }
+}
+
+fn cause_film(b: &Bilan) -> String {
+    let cause = match (&b.panne, &b.arret, b.controle_fichier, &b.export) {
+        (Some(panne), ..) => panne.clone(),
+        (_, Some(a), ..) => format!("le guide s'est arrêté à l'étape {} : {}", a.etape, a.raison),
+        (_, _, Some(false), _) => "le document obtenu ne correspond pas à la consigne".into(),
+        (.., Some(x)) => match &x.erreur {
+            Some(erreur) => format!("l'export de la vidéo a échoué : {erreur}"),
+            None => "la vidéo exportée est vide".into(),
+        },
+        _ => "cause inconnue".into(),
+    };
+    format!("Le film n'a pas pu être tourné après {} prise(s) : {cause}", b.prise)
 }
 
 fn rejouer(o: &Options) -> Result<bool, String> {
@@ -384,10 +409,106 @@ fn identifiant(site: &str) -> Result<bool, String> {
 }
 
 fn appairer(adresse: &str, code: &str) -> Result<bool, String> {
+    let nom = relier(adresse, code)?;
+    println!("Poste « {nom} » appairé. Le jeton est rangé dans le coffre de Windows.");
+    Ok(true)
+}
+
+/// Échange le code contre le jeton du poste, rangé dans le coffre. Rend le nom du poste.
+fn relier(adresse: &str, code: &str) -> Result<String, String> {
     let (jeton, poste) = Liaison::appairer(adresse, code)?;
     poste::coffre_ecrire(plateforme::COFFRE, adresse.trim_end_matches('/'), &jeton)?;
-    println!("Poste « {} » appairé. Le jeton est rangé dans le coffre de Windows.", poste["name"].as_str().unwrap_or_default());
-    Ok(true)
+    Ok(poste["name"].as_str().unwrap_or_default().to_string())
+}
+
+/// Un lien `agent-formation://` ouvert depuis la plateforme. Rien ne se fait sans l'accord de la personne, qui voit
+/// l'adresse : un autre site pourrait ouvrir le même lien pour relier ce poste chez lui.
+fn lien(url: &str) -> Result<bool, String> {
+    let (action, p) = plateforme::lire_lien(url)?;
+    let valeur = |cle: &str| p.get(cle).map(String::as_str).unwrap_or_default();
+    match action.as_str() {
+        "appairer" => {
+            let adresse = valeur("adresse").trim_end_matches('/');
+            if plateforme::site(adresse).is_none() || adresse.contains(['?', '#', '@']) || valeur("code").is_empty() {
+                poste::informer("Ce lien d'appairage est invalide.", true);
+                return Ok(false);
+            }
+            let question = format!(
+                "Relier ce poste à la plateforme {adresse} ?\n\nN'acceptez que si vous venez de cliquer « Appairer ce poste » \
+                 sur cette plateforme. L'agent y prendra ensuite les demandes de tuto de votre entreprise."
+            );
+            if !poste::demander(&question) {
+                return Ok(false);
+            }
+            match relier(adresse, valeur("code")) {
+                Ok(nom) => poste::informer(&format!("Poste « {nom} » relié à {adresse}. L'agent attend vos demandes."), false),
+                // Un second clic sur le lien rejoue un code déjà consommé : le poste, lui, est relié.
+                Err(_) if poste::coffre_lire(plateforme::COFFRE).is_some_and(|(a, _)| a == adresse) => {
+                    poste::informer(&format!("Ce poste est déjà relié à {adresse}. L'agent attend vos demandes."), false)
+                }
+                Err(e) => poste::informer(&format!("L'appairage a échoué : {e}"), true),
+            }
+            Ok(true)
+        }
+        "identifiant" => {
+            let Some(hote) = plateforme::site(&format!("https://{}", valeur("site"))) else {
+                poste::informer("Ce lien d'identifiant est invalide.", true);
+                return Ok(false);
+            };
+            let range = poste::coffre_demander(&plateforme::cible_site(&hote), &hote)?;
+            if range {
+                poste::informer(&format!("Identifiant de {hote} rangé dans le coffre de Windows de ce poste."), false);
+            }
+            Ok(range)
+        }
+        autre => Err(format!("lien inconnu : {autre}")),
+    }
+}
+
+/// Sans console, l'agent installé dit ce qu'il fait dans ce fichier. Une ligne qui ne s'écrit pas est perdue, sans plus.
+fn noter_log(fichier: &Path, texte: &str) {
+    use std::io::Write;
+    let secondes = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(fichier) {
+        let _ = writeln!(f, "{secondes} {texte}");
+    }
+}
+
+/// L'agent installé, lancé à l'ouverture de session. Il trouve seul son dossier et l'application de capture, attend
+/// d'être appairé, et reprend après une erreur. Seul Ctrl+Alt+Q l'arrête, jusqu'à la prochaine session.
+fn servir_installe() -> Result<bool, String> {
+    if !poste::seule_instance("Local\\Agent-Formation-servir") {
+        return Ok(true);
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    // L'installateur range l'agent dans <installation>\resources\agent\ : la capture est à la racine.
+    let capture = exe.ancestors().nth(3).ok_or("dossier d'installation introuvable")?.join(CAPTURE);
+    // ponytail: Documents sous le profil. Un dossier Documents déplacé (OneDrive) demanderait SHGetKnownFolderPath.
+    let dossier =
+        PathBuf::from(std::env::var_os("USERPROFILE").ok_or("USERPROFILE absent")?).join("Documents").join("Agent-Formation");
+    let args = ["servir".into(), dossier.display().to_string(), "--openscreen".into(), capture.display().to_string()];
+    let o = lire_options(&args)?;
+    fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
+    let log = dossier.join("agent.log");
+    noter_log(&log, "démarré");
+    loop {
+        if poste::coffre_lire(plateforme::COFFRE).is_none() {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            continue;
+        }
+        match servir(&o) {
+            Ok(false) => {
+                noter_log(&log, "arrêté par Ctrl+Alt+Q");
+                poste::informer("L'agent est arrêté (Ctrl+Alt+Q). Il reprendra à la prochaine ouverture de session.", false);
+                return Ok(false);
+            }
+            Ok(true) => return Ok(true),
+            Err(e) => {
+                noter_log(&log, &format!("{e} ; nouvel essai dans une minute"));
+                std::thread::sleep(std::time::Duration::from_secs(60));
+            }
+        }
+    }
 }
 
 /// Prend les demandes de l'entreprise l'une après l'autre, jusqu'à Ctrl+Alt+Q.
@@ -553,6 +674,8 @@ fn main() -> ExitCode {
     let resultat = match args.as_slice() {
         [commande, adresse, code] if commande == "appairer" => appairer(adresse, code),
         [commande, site] if commande == "identifiant" => identifiant(site),
+        [commande, url] if commande == "lien" => lien(url),
+        [commande] if commande == "servir" => servir_installe(),
         _ => lire_options(&args).map_err(|e| format!("{e}\n\n{USAGE}")).and_then(lancer),
     };
     match resultat {
@@ -571,6 +694,40 @@ mod tests {
 
     fn args(texte: &str) -> Vec<String> {
         texte.split(' ').map(str::to_string).collect()
+    }
+
+    #[test]
+    fn un_film_rate_dit_pourquoi() {
+        let mut b = Bilan {
+            tache: "web".into(),
+            essai: 1,
+            reussi: false,
+            arret_urgence: false,
+            secondes: 0.0,
+            secondes_regard: 0.0,
+            etapes: 1,
+            arret: None,
+            panne: Some("OpenScreen : stopRecording".into()),
+            controle_fichier: None,
+            prise: 3,
+            relancable: true,
+            vols_focus: 0,
+            modele: MODELE,
+            usage: Default::default(),
+            cout_usd: 0.0,
+            export: None,
+        };
+        assert_eq!(cause_film(&b), "Le film n'a pas pu être tourné après 3 prise(s) : OpenScreen : stopRecording");
+        b.panne = None;
+        b.export = Some(rejeu::Export {
+            reussi: false,
+            secondes: 0.0,
+            fichier: "web.mp4".into(),
+            octets: 0,
+            attentes_raccourcies_s: 0.0,
+            erreur: Some("GPU absent".into()),
+        });
+        assert!(cause_film(&b).ends_with("l'export de la vidéo a échoué : GPU absent"));
     }
 
     #[test]

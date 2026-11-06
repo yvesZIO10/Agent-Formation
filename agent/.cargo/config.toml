@@ -1,0 +1,4 @@
+# Le runtime C dans l'exécutable : un Windows neuf, comme le bac à sable, n'a pas le
+# redistribuable Visual C++, et l'agent installé n'y démarrerait pas.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
