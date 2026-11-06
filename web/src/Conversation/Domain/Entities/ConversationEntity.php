@@ -59,6 +59,18 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $updatedAt;
 
+    /** Pinned threads come first in the sidebar. */
+    #[ORM\Column(name: 'pinned_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $pinnedAt = null;
+
+    /** A title given by the creator is kept: the generated one only replaces the first words. */
+    #[ORM\Column(name: 'title_by_user', type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $titleByUser = false;
+
+    /** The stop button of the composer: the turn reads it while Claude writes. Written by SQL only. */
+    #[ORM\Column(name: 'stop_requested_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $stopRequestedAt = null;
+
     /** Set while Claude answers: one turn at a time. Written by SQL only, see ConversationTurns. */
     #[ORM\Column(name: 'turn_started_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeInterface $turnStartedAt = null;
@@ -122,10 +134,38 @@ class ConversationEntity implements WorkspaceScoped
         $this->folder = $folder;
     }
 
-    /** A title the creator gives: it replaces the first words. */
+    /** A title the creator gives: it replaces the first words, and no generated title replaces it. */
     public function rename(string $title): void
     {
         $this->title = mb_substr(trim($title), 0, 200);
+        $this->titleByUser = true;
+    }
+
+    /** The few words Claude found, unless the creator named the thread. */
+    public function entitle(string $title): bool
+    {
+        $title = trim(mb_substr((string) preg_replace('/^[\s"«».]+|[\s"«».]+$/u', '', $title), 0, 80));
+        if ($this->titleByUser || $title === '') {
+            return false;
+        }
+        $this->title = $title;
+
+        return true;
+    }
+
+    public function pin(bool $pinned): void
+    {
+        $this->pinnedAt = $pinned ? new DateTimeImmutable() : null;
+    }
+
+    public function getPinnedAt(): ?DateTimeInterface
+    {
+        return $this->pinnedAt;
+    }
+
+    public function getStopRequestedAt(): ?DateTimeInterface
+    {
+        return $this->stopRequestedAt;
     }
 
     public function getModel(): ?string

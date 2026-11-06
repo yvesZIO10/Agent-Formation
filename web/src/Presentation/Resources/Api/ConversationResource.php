@@ -25,6 +25,7 @@ final class ConversationResource
             'title' => $conversation->getTitle(),
             'model' => $conversation->getModel(),
             'folder_id' => $conversation->getFolder() === null ? null : (string) $conversation->getFolder()->getId(),
+            'pinned' => $conversation->getPinnedAt() !== null,
             'created_at' => $conversation->getCreatedAt()->format(DateTimeInterface::ATOM),
             'updated_at' => $conversation->getUpdatedAt()->format(DateTimeInterface::ATOM),
         ];
@@ -81,6 +82,7 @@ final class ConversationResource
                     )),
                 'tool_calls' => $byMessage[(string) $m->getId()] ?? [],
                 'files' => $files[(string) $m->getId()] ?? [],
+                'feedback' => $m->getFeedback(),
                 'created_at' => $m->getCreatedAt()->format(DateTimeInterface::ATOM),
             ], $visible),
         ];

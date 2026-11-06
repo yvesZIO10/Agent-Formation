@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, Check, ChevronDown, CircleAlert, Copy, File, FileAudio, FileImage, FileText, FileVideo, Folder, Loader2, Mic, PanelRight, Plus, Square, Wrench, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, Clock, Copy, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
 import { api, cn, humanError, upload } from '../lib';
-import { UnfoldSidebar, useConversations, useSession } from '../shell';
+import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
 import { Badge } from '../ui/misc';
@@ -235,11 +235,11 @@ function ToolChip({ call }) {
     );
 }
 
-/** Under a finished answer: a row of icon buttons. Copy only, for now. */
-function Actions({ text }) {
+/** Under a finished answer: copy, regenerate (the last answer), thumbs up and down. */
+function Actions({ message, last, onRegenerate, onRate }) {
     const copy = async () => {
         try {
-            await navigator.clipboard.writeText(text);
+            await navigator.clipboard.writeText(message.text);
             toast.success(__('Copied'));
         } catch {
             toast.error(__('The text could not be copied.'));
@@ -247,19 +247,46 @@ function Actions({ text }) {
     };
     return (
         <div className="-ml-1.5 mt-1 flex h-7 items-center gap-0.5">
-            <IconButton size="sm" label={__('Copy')} onClick={copy}><Copy /></IconButton>
+            <IconButton size="sm" tooltip="top" label={__('Copy')} onClick={copy}><Copy /></IconButton>
+            {last && <IconButton size="sm" tooltip="top" label={__('Regenerate')} onClick={onRegenerate}><RotateCcw /></IconButton>}
+            <IconButton size="sm" tooltip="top" label={__('Good answer')} aria-pressed={message.feedback === 'up'} onClick={() => onRate(message, message.feedback === 'up' ? null : 'up')}>
+                <ThumbsUp className={cn(message.feedback === 'up' && 'fill-current text-primary')} />
+            </IconButton>
+            <IconButton size="sm" tooltip="top" label={__('Bad answer')} aria-pressed={message.feedback === 'down'} onClick={() => onRate(message, message.feedback === 'down' ? null : 'down')}>
+                <ThumbsDown className={cn(message.feedback === 'down' && 'fill-current text-destructive')} />
+            </IconButton>
         </div>
     );
 }
 
-function Message({ message, onDecide }) {
+/** Under a message of the creator, on hover: edit it again, or copy it. */
+function UserActions({ message, onEdit }) {
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(message.text);
+            toast.success(__('Copied'));
+        } catch {
+            toast.error(__('The text could not be copied.'));
+        }
+    };
+    const link = 'inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-label-3 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-3.5';
+    return (
+        <div className="flex gap-1 opacity-0 transition-opacity duration-200 group-hover/user:opacity-100 focus-within:opacity-100">
+            <button type="button" className={link} onClick={() => onEdit(message.text)}><Pencil />{__('Edit')}</button>
+            <button type="button" className={link} onClick={copy}><Copy />{__('Copy')}</button>
+        </div>
+    );
+}
+
+function Message({ message, onDecide, last, onRegenerate, onRate, onEdit }) {
     if (message.role === 'user') {
         return (
-            <div className="grid justify-items-end gap-2">
+            <div className="motion-message group/user grid justify-items-end gap-1.5">
                 {message.files?.length > 0 && (
                     <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{message.files.map((f) => <FileChip key={f.id} file={f} />)}</div>
                 )}
                 <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-bubble px-3 py-2.5 text-message text-label-1">{message.text}</div>
+                <UserActions message={message} onEdit={onEdit} />
             </div>
         );
     }
@@ -268,7 +295,7 @@ function Message({ message, onDecide }) {
     const finished = message.status === 'complete' || message.status === 'waiting';
 
     return (
-        <div data-testid="assistant-message">
+        <div className="motion-message" data-testid="assistant-message">
             {message.text && <Markdown text={message.text} />}
             {message.status === 'streaming' && !message.text && (
                 <span className="inline-flex gap-1 py-2" aria-label={__('Claude is answering')}>
@@ -280,7 +307,7 @@ function Message({ message, onDecide }) {
             {chips.length > 0 && <div className="mt-2">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
             {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} />)}
             {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
-            {finished && message.text && <Actions text={message.text} />}
+            {finished && message.text && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} />}
         </div>
     );
 }
@@ -324,16 +351,54 @@ function applyEvent(messages, type, data) {
             const last = messages.findLast((m) => m.role === 'assistant');
             return last && last.status === 'streaming' ? update(last.id, () => ({ status: data.status === 'failed' ? 'failed' : 'complete' })) : messages;
         }
+        case 'regenerate': {
+            const at = messages.findIndex((m) => m.id === data.after_message_id);
+            return at >= 0 ? messages.slice(0, at + 1) : messages;
+        }
         default:
             return messages;
     }
 }
 
-const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish'];
+const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title'];
 
 /** The composer: 24 px corners, a soft shadow, the send button that turns green once there is text. */
-function Composer({ text, setText, onSend, running, sending, model, setModel, workspace, files, onFiles, onRemoveFile }) {
+/**
+ * The panel under the composer: what the "+" offers, or the templates that
+ * match what follows a "/" (docs/DESIGN.md, Interactions).
+ */
+function ComposerPanel({ items, active, onChoose, onHover }) {
+    return (
+        <div className="motion-menu absolute inset-x-0 top-full z-20 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-stroke bg-surface p-1.5 shadow-float" data-state="open" role="listbox">
+            {items.map((item, index) => (item.section ? (
+                <p key={`s-${item.section}`} className="px-2.5 pt-2 pb-1 text-xs text-label-3">{item.section}</p>
+            ) : (
+                <button
+                    key={item.key}
+                    type="button"
+                    role="option"
+                    aria-selected={index === active}
+                    onMouseEnter={() => onHover(index)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => onChoose(item)}
+                    className={cn('flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors duration-150 [&_svg]:size-[18px] [&_svg]:shrink-0', index === active && 'bg-fill-1')}
+                >
+                    {item.icon && <item.icon className="text-label-2" />}
+                    <span className="shrink-0 text-label-1">{item.label}</span>
+                    <span className="truncate text-label-3">{item.hint}</span>
+                </button>
+            )))}
+        </div>
+    );
+}
+
+function Composer({ text, setText, onSend, onStop, running, sending, model, setModel, workspace, files, onFiles, onRemoveFile, queued }) {
     const area = useRef(null);
+    const picker = useRef(null);
+    const navigate = useNavigate();
+    const [over, setOver] = useState(false);
+    const [plus, setPlus] = useState(false);
+    const [active, setActive] = useState(-1);
 
     // The field grows with what is typed, up to a third of the screen.
     useEffect(() => {
@@ -344,66 +409,139 @@ function Composer({ text, setText, onSend, running, sending, model, setModel, wo
         }
     }, [text]);
 
-    const picker = useRef(null);
-    const [over, setOver] = useState(false);
+    // A "/" at the start lists the templates that match what follows it.
+    const slash = text.startsWith('/') ? text.slice(1).toLowerCase() : null;
+    const templateItems = (list) => list.map((t) => ({ key: t.title, label: t.title, hint: t.software, icon: FileText, prompt: t.prompt }));
+    const items = slash !== null
+        ? [{ section: __('Request templates') }, ...templateItems(templates().filter((t) => `${t.software} ${t.title} ${t.prompt}`.toLowerCase().includes(slash)))]
+        : plus
+            ? [
+                { key: 'files', label: __('Add files and images'), hint: __('PDF, Office, images, audio, video…'), icon: Paperclip, action: 'files' },
+                { key: 'inspiration', label: __('Explore inspiration'), hint: __('Templates, your tutorials, examples'), icon: Lightbulb, action: 'inspiration' },
+                { section: __('Request templates') },
+                ...templateItems(templates().slice(0, 5)),
+            ]
+            : [];
+    const choosable = items.map((item, index) => (item.section ? -1 : index)).filter((i) => i >= 0);
+    const open = items.length > 1;
+
+    useEffect(() => {
+        setActive(open ? choosable[0] ?? -1 : -1);
+    }, [open, slash, plus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const choose = (item) => {
+        setPlus(false);
+        if (item.action === 'files') {
+            picker.current?.click();
+        } else if (item.action === 'inspiration') {
+            navigate('/app/inspiration');
+        } else if (item.prompt) {
+            setText(item.prompt);
+            area.current?.focus();
+        }
+    };
+
     const uploading = files.some((f) => f.uploading);
-    const ready = text.trim() !== '' && !running && !sending && !uploading;
+    const ready = text.trim() !== '' && !slash && !sending && !uploading;
 
     return (
-        <form
-            onSubmit={onSend}
-            onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-            onDragLeave={() => setOver(false)}
-            onDrop={(e) => { e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]); }}
-            className={cn(
-                'rounded-2xl border bg-surface shadow-float transition-[border-color,box-shadow] duration-300 focus-within:border-separator',
-                over ? 'border-primary' : 'border-stroke',
-            )}
-        >
-            {files.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 px-3 pt-3">
-                    {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} />)}
-                </div>
-            )}
-            <textarea
-                ref={area}
-                aria-label={__('Your message')}
-                autoFocus
-                rows={2}
-                value={text}
-                placeholder={__('Ask for a tutorial, correct a scenario…')}
-                className="block w-full resize-none bg-transparent px-4 pt-3.5 text-base leading-6 text-label-1 placeholder:text-label-4 focus:outline-none focus-visible:outline-none"
-                onChange={(e) => setText(e.target.value)}
-                onPaste={(e) => {
-                    if (e.clipboardData.files.length > 0) {
-                        e.preventDefault();
-                        onFiles([...e.clipboardData.files]);
-                    }
-                }}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                        onSend(e);
-                    }
-                }}
-            />
-            <div className="flex items-center justify-end gap-1 px-3 pb-3">
-                <input ref={picker} type="file" multiple hidden onChange={(e) => { onFiles([...e.target.files]); e.target.value = ''; }} />
-                <IconButton label={__('Add files')} onClick={() => picker.current?.click()} className="mr-auto"><Plus /></IconButton>
-                <ModelPicker value={model} onChange={setModel} />
-                <Dictation workspace={workspace} onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))} />
-                <button
-                    type="submit"
-                    aria-label={__('Send')}
-                    disabled={!ready}
-                    className={cn(
-                        'grid size-9 place-items-center rounded-full transition-colors duration-150 [&_svg]:size-[18px]',
-                        ready ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-fill-3 text-white',
+        <div className="relative">
+            <form
+                onSubmit={onSend}
+                onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+                onDragLeave={() => setOver(false)}
+                onDrop={(e) => { e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]); }}
+                className={cn(
+                    'rounded-2xl border bg-surface shadow-float transition-[border-color,box-shadow] duration-300 focus-within:border-separator',
+                    over ? 'border-primary' : 'border-stroke',
+                )}
+            >
+                {(files.length > 0 || queued.length > 0) && (
+                    <div className="flex flex-wrap gap-1.5 px-3 pt-3">
+                        {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} />)}
+                        {queued.map((q, i) => (
+                            <span key={i} className="inline-flex h-8 max-w-72 items-center gap-1.5 rounded-md bg-fill-1 px-2 text-xs text-label-2">
+                                <Clock className="size-3.5 shrink-0" /><span className="truncate">{q.text}</span>
+                            </span>
+                        ))}
+                    </div>
+                )}
+                <textarea
+                    ref={area}
+                    aria-label={__('Your message')}
+                    autoFocus
+                    rows={2}
+                    value={text}
+                    placeholder={running ? __('Keep going: your messages are sent one after the other…') : __('Ask for a tutorial, or type / for a template…')}
+                    className="block w-full resize-none bg-transparent px-4 pt-3.5 text-base leading-6 text-label-1 placeholder:text-label-4 focus:outline-none focus-visible:outline-none"
+                    onChange={(e) => { setText(e.target.value); setPlus(false); }}
+                    onBlur={() => setTimeout(() => setPlus(false), 150)}
+                    onPaste={(e) => {
+                        if (e.clipboardData.files.length > 0) {
+                            e.preventDefault();
+                            onFiles([...e.clipboardData.files]);
+                        }
+                    }}
+                    onKeyDown={(e) => {
+                        if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                            e.preventDefault();
+                            const at = choosable.indexOf(active);
+                            const next = e.key === 'ArrowDown' ? (at + 1) % choosable.length : (at - 1 + choosable.length) % choosable.length;
+                            setActive(choosable[next]);
+                            return;
+                        }
+                        if (open && e.key === 'Escape') {
+                            e.preventDefault();
+                            setPlus(false);
+                            if (slash !== null) {
+                                setText('');
+                            }
+                            return;
+                        }
+                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                            e.preventDefault();
+                            if (open && items[active]) {
+                                choose(items[active]);
+                            } else {
+                                onSend(e);
+                            }
+                        }
+                    }}
+                />
+                <div className="flex items-center justify-end gap-1 px-3 pb-3">
+                    <input ref={picker} type="file" multiple hidden onChange={(e) => { onFiles([...e.target.files]); e.target.value = ''; }} />
+                    <IconButton
+                        label={plus ? __('Close') : __('Add')}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => { setPlus((now) => !now); area.current?.focus(); }}
+                        className="mr-auto"
+                        aria-expanded={plus}
+                    >
+                        <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
+                    </IconButton>
+                    <ModelPicker value={model} onChange={setModel} />
+                    <Dictation workspace={workspace} onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))} />
+                    {running ? (
+                        <IconButton label={__('Stop the answer')} tooltip="top" onClick={onStop} className="rounded-full bg-label-1 text-surface hover:bg-label-1 hover:text-surface">
+                            <Square className="!size-3.5 fill-current" />
+                        </IconButton>
+                    ) : (
+                        <button
+                            type="submit"
+                            aria-label={__('Send')}
+                            disabled={!ready}
+                            className={cn(
+                                'grid size-9 place-items-center rounded-full transition-colors duration-150 [&_svg]:size-[18px]',
+                                ready ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-fill-3 text-white',
+                            )}
+                        >
+                            {sending ? <Loader2 className="animate-spin" /> : <ArrowUp />}
+                        </button>
                     )}
-                >
-                    {running || sending ? <Loader2 className="animate-spin" /> : <ArrowUp />}
-                </button>
-            </div>
-        </form>
+                </div>
+            </form>
+            {open && <ComposerPanel items={items} active={active} onChoose={choose} onHover={setActive} />}
+        </div>
     );
 }
 
@@ -421,6 +559,8 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
     const [sending, setSending] = useState(false);
     const [model, setModel] = useState(DEFAULT_MODEL);
     const [files, setFiles] = useState([]);
+    // What the creator writes while Claude answers: sent one after the other.
+    const [queued, setQueued] = useState([]);
     const cursor = useRef(0);
     const source = useRef(null);
     const bottom = useRef(null);
@@ -440,6 +580,9 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
                 cursor.current = Math.max(cursor.current, Number(event.lastEventId) || 0);
                 const data = JSON.parse(event.data);
                 setMessages((current) => applyEvent(current || [], type, data));
+                if (type === 'title') {
+                    reload();
+                }
                 if (type === 'finish') {
                     setRunning(false);
                     close();
@@ -480,24 +623,73 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
         bottom.current?.scrollIntoView({ block: 'end' });
     }, [messages]);
 
-    const send = async (event) => {
-        event?.preventDefault();
-        const value = text.trim();
-        if (!value || running || sending) {
-            return;
-        }
+    const post = async (value, attached) => {
         setSending(true);
         try {
-            const sent = await api('POST', `${path}/messages`, { text: value, model, files: files.map((f) => f.id) });
+            const sent = await api('POST', `${path}/messages`, { text: value, model, files: attached.map((f) => f.id) });
             cursor.current = Math.max(cursor.current, sent.after);
-            setText('');
-            setFiles([]);
+            if (attached === files) {
+                setText('');
+                setFiles([]);
+            }
             setRunning(true);
             listen();
         } catch (e) {
             toast.error(e.code === 'turn_running' ? __('Claude is still answering. Wait for the end of the answer.') : humanError(e));
         } finally {
             setSending(false);
+        }
+    };
+
+    const send = (event) => {
+        event?.preventDefault();
+        const value = text.trim();
+        if (!value || sending || files.some((f) => f.uploading)) {
+            return;
+        }
+        if (running) {
+            setQueued((now) => [...now, { text: value, files }]);
+            setText('');
+            setFiles([]);
+            return;
+        }
+        post(value, files);
+    };
+
+    // The answer is over: the next message of the queue goes.
+    useEffect(() => {
+        if (!running && !sending && queued.length > 0) {
+            const [next, ...rest] = queued;
+            setQueued(rest);
+            post(next.text, next.files);
+        }
+    }, [running, sending, queued]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const stop = async () => {
+        try {
+            await api('POST', `${path}/stop`);
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+
+    const regenerate = async () => {
+        try {
+            const again = await api('POST', `${path}/regenerate`);
+            cursor.current = Math.max(cursor.current, again.after);
+            setRunning(true);
+            listen();
+        } catch (e) {
+            toast.error(e.code === 'turn_running' ? __('Claude is still answering. Wait for the end of the answer.') : humanError(e));
+        }
+    };
+
+    const rate = async (message, feedback) => {
+        setMessages((now) => now.map((m) => (m.id === message.id ? { ...m, feedback } : m)));
+        try {
+            await api('PATCH', `${path}/messages/${message.id}`, { feedback });
+        } catch (e) {
+            toast.error(humanError(e));
         }
     };
 
@@ -548,6 +740,8 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
                     text={text}
                     setText={setText}
                     onSend={send}
+                    onStop={stop}
+                    queued={queued}
                     running={running}
                     sending={sending}
                     model={model}
@@ -565,7 +759,17 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
         <div className="flex min-h-0 flex-1 flex-col">
             <header className="flex h-[52px] shrink-0 items-center gap-1 px-3">
                 <UnfoldSidebar />
-                <p className="min-w-0 truncate px-1 text-base text-label-1">{title || __('New conversation')}</p>
+                {thread ? (
+                    <ThreadMenu
+                        thread={thread}
+                        trigger={(
+                            <DropdownMenuTrigger className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-base text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1">
+                                <span className="truncate">{title || __('New conversation')}</span>
+                                <ChevronDown className="size-4 shrink-0 text-label-3" />
+                            </DropdownMenuTrigger>
+                        )}
+                    />
+                ) : <p className="min-w-0 truncate px-2 text-base text-label-1">{title || __('New conversation')}</p>}
                 <IconButton className="ml-auto" label={canvas ? __('Close the canvas') : __('Show the scenario')} onClick={onCanvas} aria-pressed={canvas}>
                     <PanelRight />
                 </IconButton>
@@ -601,14 +805,24 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
                 <>
                     <div className="min-h-0 flex-1 overflow-y-auto">
                         <div className={cn(COLUMN, 'grid gap-6 pt-4 pb-8')} data-testid="thread">
-                            {messages.map((message) => <Message key={message.id} message={message} onDecide={decide} />)}
+                            {messages.map((message) => (
+                                <Message
+                                    key={message.id}
+                                    message={message}
+                                    onDecide={decide}
+                                    last={!running && message === messages.findLast((m) => m.role === 'assistant')}
+                                    onRegenerate={regenerate}
+                                    onRate={rate}
+                                    onEdit={(said) => setText(said)}
+                                />
+                            ))}
                             <div ref={bottom} />
                         </div>
                     </div>
                     <div className={cn(COLUMN, 'pb-3')}>
                         {composer}
                         <p className="mt-2 text-center text-xs text-label-3">
-                            {running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line.')}
+                            {running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.')}
                         </p>
                     </div>
                 </>

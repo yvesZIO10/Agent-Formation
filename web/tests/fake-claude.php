@@ -26,7 +26,13 @@ $state['requests'][] = [
 $status = $state['status'] ?? 200;
 $location = $state['location'] ?? null;
 // A queue of answers, one per request, for a turn that calls tools: then `answer`, then the default.
-$queued = isset($state['answers']) && $state['answers'] !== [] ? array_shift($state['answers']) : null;
+// Only a streamed request takes from it: a short call aside (a title) gets `title` or the default.
+$streamed = (json_decode($body, true)['stream'] ?? false) === true;
+$queued = $streamed && isset($state['answers']) && $state['answers'] !== [] ? array_shift($state['answers']) : null;
+if (!$streamed && isset($state['title'])) {
+    $queued = ['id' => 'msg_title', 'type' => 'message', 'role' => 'assistant', 'content' => [['type' => 'text', 'text' => $state['title']]],
+        'stop_reason' => 'end_turn', 'usage' => ['input_tokens' => 20, 'output_tokens' => 5]];
+}
 $answer = $queued ?? $state['answer'] ?? [
     'id' => 'msg_fake',
     'type' => 'message',
@@ -81,6 +87,10 @@ data: " . json_encode(['type' => $type, ...$data]) . "
             }
         }
         $send('content_block_stop', ['index' => $index]);
+    }
+    // `slow`: a pause between pieces, for the stop button.
+    if (!empty($state['slow'])) {
+        usleep((int) ($state['slow'] * 1_000_000));
     }
     if (!($state['cut'] ?? false)) {
         $send('message_delta', ['delta' => ['stop_reason' => $answer['stop_reason']], 'usage' => ['output_tokens' => $answer['usage']['output_tokens']]]);

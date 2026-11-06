@@ -18,7 +18,7 @@ export function Select({ options, className, placeholder, id, 'aria-label': labe
                 <SelectPrimitive.Content
                     position="popper"
                     sideOffset={4}
-                    className="z-50 max-h-72 min-w-(--radix-select-trigger-width) overflow-hidden rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float"
+                    className="motion-menu z-50 max-h-72 min-w-(--radix-select-trigger-width) overflow-hidden rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float"
                 >
                     <SelectPrimitive.Viewport className="p-1">
                         {options.map((option) => (

@@ -70,6 +70,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'DELETE /api/workspaces/[uuid:id]/conversation-folders/[uuid:fid]',
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/files',
         'POST /api/workspaces/[uuid:id]/conversations/transcriptions',
+        'DELETE /api/workspaces/[uuid:id]/conversations/[uuid:cid]',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/stop',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/regenerate',
+        'PATCH /api/workspaces/[uuid:id]/conversations/[uuid:cid]/messages/[uuid:mid]',
     ];
 
     /**
@@ -171,6 +175,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
 
     private ConversationFolderEntity $folderB;
 
+    private ConversationMessageEntity $answerB;
+
     /** The token of a workstation of A. */
     private string $tokenA;
 
@@ -194,7 +200,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         $this->em()->persist($this->folderB);
         $this->conversationB = new ConversationEntity($this->b->workspace, $this->b->creator, 'Fil beta');
         $this->conversationB->moveTo($this->folderB);
-        $answerB = new ConversationMessageEntity($this->conversationB, 1, MessageRole::ASSISTANT, [
+        $this->answerB = $answerB = new ConversationMessageEntity($this->conversationB, 1, MessageRole::ASSISTANT, [
             ['type' => 'tool_use', 'id' => 'toolu_beta', 'name' => 'start_recording', 'input' => []],
         ]);
         $this->callB = new ConversationToolCallEntity($answerB, 'toolu_beta', 'start_recording', [], true);
@@ -564,6 +570,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             '[uuid:cid]' => (string) $this->conversationB->getId(),
             '[uuid:call]' => (string) $this->callB->getId(),
             '[uuid:fid]' => (string) $this->folderB->getId(),
+            '[uuid:mid]' => (string) $this->answerB->getId(),
         ]);
     }
 

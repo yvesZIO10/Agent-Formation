@@ -48730,3 +48730,51 @@ msgstr "Ajouter des fichiers"
 
 msgid ":name is too large: 95 MB at most."
 msgstr ":name est trop lourd : 95 Mo au plus."
+
+msgid "Request templates"
+msgstr "Modèles de demandes"
+
+msgid "Add files and images"
+msgstr "Ajouter des fichiers et des images"
+
+msgid "PDF, Office, images, audio, video…"
+msgstr "PDF, Office, images, audio, vidéo…"
+
+msgid "Templates, your tutorials, examples"
+msgstr "Modèles, vos tutos, exemples"
+
+msgid "Keep going: your messages are sent one after the other…"
+msgstr "Continuez : vos messages seront envoyés à la suite…"
+
+msgid "Ask for a tutorial, or type / for a template…"
+msgstr "Demandez un tuto, ou tapez / pour un modèle…"
+
+msgid "Stop the answer"
+msgstr "Arrêter la réponse"
+
+msgid "Regenerate"
+msgstr "Régénérer"
+
+msgid "Good answer"
+msgstr "Bonne réponse"
+
+msgid "Bad answer"
+msgstr "Mauvaise réponse"
+
+msgid "Enter sends, Shift+Enter goes to a new line, / opens the templates."
+msgstr "Entrée envoie, Maj+Entrée passe à la ligne, / ouvre les modèles."
+
+msgid "Unpin"
+msgstr "Désépingler"
+
+msgid "Pin to the top"
+msgstr "Épingler en haut"
+
+msgid "Rename the conversation"
+msgstr "Renommer la conversation"
+
+msgid "Conversation actions"
+msgstr "Actions de la conversation"
+
+msgid "Delete this conversation? Its messages and files go with it."
+msgstr "Supprimer cette conversation ? Ses messages et ses fichiers partent avec elle."

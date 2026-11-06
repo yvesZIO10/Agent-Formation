@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, FolderPlus, Lightbulb, MoreHorizontal, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, Sun, UserRound, Users, UsersRound,
+    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -97,7 +97,7 @@ const entry = (active) => cn(
 
 function Navigation({ role, onNavigate }) {
     return (
-        <nav className="grid gap-px" aria-label={__('Main menu')}>
+        <nav className="grid grid-cols-1 gap-px" aria-label={__('Main menu')}>
             {navigation(role).map(({ to, label, icon: Icon, end }) => (
                 <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
                     <Icon aria-hidden />
@@ -197,11 +197,84 @@ function FolderActions({ folder, onRename }) {
     );
 }
 
+/** Pin, rename, delete: the menu of a thread, in the sidebar and on its title. */
+export function ThreadMenu({ thread, trigger, align = 'start' }) {
+    const { workspace } = useSession();
+    const { reload } = useConversations();
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const [renaming, setRenaming] = useState(false);
+    const [title, setTitle] = useState('');
+    const path = `/api/workspaces/${workspace.id}/conversations/${thread.id}`;
+
+    const patch = async (body) => {
+        try {
+            await api('PATCH', path, body);
+            await reload();
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+    const remove = async () => {
+        if (!window.confirm(__('Delete this conversation? Its messages and files go with it.'))) {
+            return;
+        }
+        try {
+            await api('DELETE', path);
+            await reload();
+            if (pathname.endsWith(thread.id)) {
+                navigate('/app/chat');
+            }
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+
+    return (
+        <>
+            <DropdownMenu>
+                {trigger}
+                <DropdownMenuContent align={align} className="w-48" onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenuItem onSelect={() => patch({ pinned: !thread.pinned })}>
+                        {thread.pinned ? <PinOff /> : <Pin />}{thread.pinned ? __('Unpin') : __('Pin to the top')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => { setTitle(thread.title || ''); setRenaming(true); }}>
+                        <Pencil />{__('Rename')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem destructive onSelect={remove}><Trash2 />{__('Delete')}</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <Dialog open={renaming} onOpenChange={setRenaming}>
+                <DialogContent title={__('Rename the conversation')}>
+                    <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); await patch({ title }); setRenaming(false); }}>
+                        <Input autoFocus aria-label={__('Title')} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+                        <Button type="submit" disabled={!title.trim()} className="justify-self-end">{__('Rename')}</Button>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
 function ThreadLink({ thread, onNavigate, inset }) {
     return (
-        <NavLink to={`/app/chat/${thread.id}`} onClick={onNavigate} className={({ isActive }) => cn(entry(isActive), 'rounded-lg', inset && 'pl-8')}>
-            <span className="truncate">{thread.title || __('New conversation')}</span>
-        </NavLink>
+        <div className="group/thread relative min-w-0">
+            <NavLink to={`/app/chat/${thread.id}`} onClick={onNavigate} className={({ isActive }) => cn(entry(isActive), 'rounded-lg pr-8', inset && 'pl-8')}>
+                {thread.pinned && <Pin aria-hidden className="!size-3.5 text-label-3" />}
+                <span className="truncate">{thread.title || __('New conversation')}</span>
+            </NavLink>
+            <ThreadMenu
+                thread={thread}
+                trigger={(
+                    <DropdownMenuTrigger
+                        aria-label={__('Conversation actions')}
+                        className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-md text-label-3 opacity-0 transition-opacity duration-150 group-hover/thread:opacity-100 hover:bg-fill-1 data-[state=open]:opacity-100 [&_svg]:size-4"
+                    >
+                        <MoreHorizontal />
+                    </DropdownMenuTrigger>
+                )}
+            />
+        </div>
     );
 }
 
@@ -214,7 +287,7 @@ function Threads({ onNavigate }) {
 
     return (
         <>
-            <section className="grid gap-px" aria-label={__('Folders')}>
+            <section className="grid grid-cols-1 gap-px" aria-label={__('Folders')}>
                 <p className="flex h-9 items-center px-2 text-sm text-label-3">{__('Folders')}</p>
                 <button type="button" className={entry(false)} onClick={() => setDialog({ folder: null })}>
                     <FolderPlus aria-hidden />{__('New folder')}
@@ -223,7 +296,7 @@ function Threads({ onNavigate }) {
                     const inside = threads.filter((t) => t.folder_id === folder.id);
                     const shown = open[folder.id];
                     return (
-                        <div key={folder.id} className="grid gap-px">
+                        <div key={folder.id} className="grid grid-cols-1 gap-px">
                             <div className={cn(entry(false), 'group/folder cursor-pointer pr-1')} onClick={() => setOpen({ ...open, [folder.id]: !shown })}>
                                 <ChevronRight aria-hidden className={cn('!size-4 text-label-3 transition-transform duration-150', shown && 'rotate-90')} />
                                 <Folder aria-hidden />
@@ -237,7 +310,7 @@ function Threads({ onNavigate }) {
                 })}
             </section>
             {loose.length > 0 && (
-                <section className="grid gap-px" aria-label={__('Conversations')}>
+                <section className="grid grid-cols-1 gap-px" aria-label={__('Conversations')}>
                     <p className="flex h-9 items-center px-2 text-sm text-label-3">{__('Conversations')}</p>
                     {loose.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} />)}
                 </section>
@@ -306,10 +379,10 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
         <div className="flex h-full flex-col gap-3 px-2 py-3">
             <div className="flex h-9 items-center justify-between pl-2">
                 <Link to="/app" onClick={onNavigate}><Logo className="text-base" /></Link>
-                {onCollapse && <IconButton label={__('Fold the sidebar')} onClick={onCollapse}><PanelLeft /></IconButton>}
+                {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={onCollapse}><PanelLeft /></IconButton>}
             </div>
             {canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
-            <div className="-mx-2 grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-2">
+            <div className="-mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-2 [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:var(--fill-3)_transparent]">
                 <Navigation role={role} onNavigate={onNavigate} />
                 <Threads onNavigate={onNavigate} />
             </div>
@@ -331,7 +404,7 @@ export function UnfoldSidebar({ className }) {
         return null;
     }
     return (
-        <IconButton label={__('Unfold the sidebar')} onClick={toggle} className={cn('hidden lg:inline-flex', className)}>
+        <IconButton label={__('Unfold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={toggle} className={cn('hidden lg:inline-flex', className)}>
             <PanelLeft />
         </IconButton>
     );
@@ -392,6 +465,18 @@ export function AppShell() {
     useEffect(() => {
         document.getElementById('content')?.scrollTo(0, 0);
     }, [pathname]);
+
+    // Ctrl+B, or Cmd+B on a Mac: fold or unfold the sidebar.
+    useEffect(() => {
+        const onKey = (event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !event.target.closest?.('textarea, input, [contenteditable]')) {
+                event.preventDefault();
+                toggle();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
 
     const toggle = () => setCollapsed((now) => {
         try {

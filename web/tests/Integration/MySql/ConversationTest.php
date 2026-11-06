@@ -102,17 +102,17 @@ final class ConversationTest extends HttpTestCase
 
         self::assertSame(202, $sent->getStatusCode());
         $events = $this->events($id);
-        self::assertSame(['user-message', 'message', 'text-delta', 'finish'], array_values(array_unique(array_column($events, 'type'))));
+        self::assertSame(['user-message', 'message', 'text-delta', 'title', 'finish'], array_values(array_unique(array_column($events, 'type'))));
         self::assertSame('Bonjour, je peux vous aider à créer un tuto.', $this->streamedText($events));
         self::assertSame('complete', end($events)['data']['status']);
 
         $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
         self::assertSame(['Je veux un tuto sur Word', 'Bonjour, je peux vous aider à créer un tuto.'], array_column($thread['messages'], 'text'));
-        self::assertSame('Je veux un tuto sur Word', $thread['title']);
+        self::assertSame('Bonjour', $thread['title'], 'Named by the fast model after the first answer.');
         self::assertFalse($thread['running']);
         self::assertSame(end($events)['seq'], $thread['last_event']);
 
-        $asked = $this->received()[0];
+        $asked = $this->streamed()[0];
         self::assertSame(self::KEY, $asked['api_key']);
         $body = json_decode($asked['body'], true);
         self::assertTrue($body['stream']);
@@ -179,14 +179,14 @@ final class ConversationTest extends HttpTestCase
         self::assertSame('start_recording', $card['name']);
         self::assertSame('pending', $card['status']);
         self::assertSame('waiting', end($events)['data']['status']);
-        self::assertCount(1, $this->received());
+        self::assertCount(1, $this->streamed());
 
         $clicked = $this->request('POST', "$this->base/$id/tool-calls/{$card['tool_call_id']}", $this->a->creator, ['decision' => 'confirm']);
         self::assertSame(202, $clicked->getStatusCode(), (string) $clicked->getBody());
         $this->service(AfterResponse::class)->run();
 
         self::assertSame([['name' => 'start_recording', 'input' => ['request' => 'r1']]], $this->calls);
-        $next = json_decode($this->received()[1]['body'], true);
+        $next = json_decode($this->streamed()[1]['body'], true);
         $result = end($next['messages'])['content'][0];
         self::assertSame(['type' => 'tool_result', 'tool_use_id' => 'toolu_1'], ['type' => $result['type'], 'tool_use_id' => $result['tool_use_id']]);
         self::assertFalse($result['is_error']);
@@ -268,7 +268,7 @@ final class ConversationTest extends HttpTestCase
 
         self::assertSame(['claude-opus-5-5', 'claude-opus-5-5'], array_map(
             static fn(array $r): string => json_decode($r['body'], true)['model'],
-            $this->received(),
+            $this->streamed(),
         ));
         self::assertSame('claude-opus-5-5', $this->json($this->request('GET', "$this->base/$id", $this->a->creator))['model']);
     }
@@ -280,7 +280,7 @@ final class ConversationTest extends HttpTestCase
         $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'claude-fable-5-1']);
 
         self::assertSame(400, $sent->getStatusCode());
-        self::assertSame([], $this->received());
+        self::assertSame([], $this->streamed());
     }
 
     public function testAnotherModelDoesNotGetTheReasoningOfThePreviousOne(): void
@@ -296,7 +296,7 @@ final class ConversationTest extends HttpTestCase
         self::assertSame(202, $sent->getStatusCode());
         $this->service(AfterResponse::class)->run();
 
-        $history = json_decode($this->received()[1]['body'], true)['messages'];
+        $history = json_decode($this->streamed()[1]['body'], true)['messages'];
         self::assertSame(['text'], array_column($history[1]['content'], 'type'));
     }
 
@@ -344,7 +344,7 @@ final class ConversationTest extends HttpTestCase
         self::assertSame(202, $sent->getStatusCode(), (string) $sent->getBody());
         $this->service(AfterResponse::class)->run();
 
-        $content = json_decode($this->received()[0]['body'], true)['messages'][0]['content'];
+        $content = json_decode($this->streamed()[0]['body'], true)['messages'][0]['content'];
         $all = json_encode($content, JSON_UNESCAPED_UNICODE);
         self::assertStringContainsString('Le fournisseur Dupont, facture 42.', $all);
         self::assertSame([base64_encode($png)], array_column(array_column(array_filter($content, static fn($b) => $b['type'] === 'image'), 'source'), 'data'));
@@ -392,6 +392,83 @@ final class ConversationTest extends HttpTestCase
         self::assertSame('Bonjour, ceci est la transcription de test.', $this->json($response)['text']);
     }
 
+    public function testTheFirstAnswerNamesTheThreadUnlessTheCreatorDid(): void
+    {
+        $id = $this->thread();
+        $this->world(['title' => '« Tableau croisé dynamique ».']);
+        $this->answers([$this->text('Voici comment faire.'), $this->text('Encore.')]);
+
+        $this->say($id, 'Je veux un tuto pour faire un tableau croisé dynamique dans Excel');
+
+        self::assertSame('Tableau croisé dynamique', $this->json($this->request('GET', "$this->base/$id", $this->a->creator))['title']);
+        self::assertSame(['title' => 'Tableau croisé dynamique'], $this->only($this->events($id), 'title'));
+        $title = json_decode(end($this->received())['body'], true);
+        self::assertSame('claude-haiku-5-5', $title['model']);
+
+        $this->request('PATCH', "$this->base/$id", $this->a->creator, ['title' => 'Mon titre']);
+        $other = $this->thread();
+        $this->request('PATCH', "$this->base/$other", $this->a->creator, ['title' => 'Le mien']);
+        $this->answers([$this->text('Réponse.')]);
+        $this->say($other, 'Bonjour');
+        self::assertSame('Le mien', $this->json($this->request('GET', "$this->base/$other", $this->a->creator))['title']);
+    }
+
+    public function testStopKeepsWhatWasWrittenAndFreesTheThread(): void
+    {
+        $id = $this->thread();
+        $this->answers([$this->text(str_repeat('Une très longue réponse. ', 30))]);
+        $this->world(['slow' => 0.0]);
+        $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Parle longtemps']);
+        // The stop is asked before the turn reads its first pieces.
+        self::assertSame(202, $this->request('POST', "$this->base/$id/stop", $this->a->creator)->getStatusCode());
+        $this->service(AfterResponse::class)->run();
+
+        $events = $this->events($id);
+        self::assertSame('stopped', end($events)['data']['status']);
+        $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
+        self::assertFalse($thread['running']);
+        self::assertSame('complete', $thread['messages'][1]['status']);
+        self::assertStringStartsWith('Une t', $thread['messages'][1]['text']);
+        self::assertLessThan(strlen(str_repeat('Une très longue réponse. ', 30)), strlen($thread['messages'][1]['text']));
+    }
+
+    public function testRegenerateAnswersTheLastWordsAgain(): void
+    {
+        $id = $this->thread();
+        $this->answers([$this->text('Première réponse.'), $this->text('Seconde réponse.')]);
+        $this->say($id, 'Une question');
+
+        $again = $this->request('POST', "$this->base/$id/regenerate", $this->a->creator);
+        self::assertSame(202, $again->getStatusCode(), (string) $again->getBody());
+        $this->service(AfterResponse::class)->run();
+
+        $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
+        self::assertSame(['Une question', 'Seconde réponse.'], array_column($thread['messages'], 'text'));
+        $history = json_decode($this->streamed()[1]['body'], true)['messages'];
+        self::assertCount(1, $history, 'The answer regenerated is not sent back.');
+    }
+
+    public function testPinRateAndDelete(): void
+    {
+        $first = $this->thread();
+        $second = $this->thread();
+        $this->answers([$this->text('Réponse.')]);
+        $this->say($first, 'Bonjour');
+
+        $this->request('PATCH', "$this->base/$second", $this->a->creator, ['pinned' => true]);
+        $list = $this->json($this->request('GET', $this->base, $this->a->creator))['data'];
+        self::assertSame([$second, true], [$list[0]['id'], $list[0]['pinned']]);
+
+        $answer = $this->json($this->request('GET', "$this->base/$first", $this->a->creator))['messages'][1]['id'];
+        $rated = $this->request('PATCH', "$this->base/$first/messages/$answer", $this->a->creator, ['feedback' => 'up']);
+        self::assertSame('up', $this->json($rated)['feedback']);
+        self::assertSame(404, $this->request('PATCH', "$this->base/$first/messages/$answer", $this->a->admin, ['feedback' => 'down'])->getStatusCode());
+
+        self::assertSame(404, $this->request('DELETE', "$this->base/$first", $this->a->owner)->getStatusCode());
+        self::assertSame(204, $this->request('DELETE', "$this->base/$first", $this->a->creator)->getStatusCode());
+        self::assertSame(404, $this->request('GET', "$this->base/$first", $this->a->creator)->getStatusCode());
+    }
+
     public function testOneTurnAtATime(): void
     {
         $id = $this->thread();
@@ -403,7 +480,7 @@ final class ConversationTest extends HttpTestCase
 
         self::assertSame(409, $second->getStatusCode());
         $this->service(AfterResponse::class)->run();
-        self::assertCount(1, $this->received());
+        self::assertCount(1, $this->streamed());
     }
 
     public function testAnAnswerCutShortSaysSoAndFreesTheThread(): void
@@ -430,7 +507,7 @@ final class ConversationTest extends HttpTestCase
         $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Bonjour']);
 
         self::assertSame(422, $sent->getStatusCode());
-        self::assertSame([], $this->received());
+        self::assertSame([], $this->streamed());
     }
 
     private function drop(string $thread, string $name, string $contents): string
@@ -595,10 +672,19 @@ final class ConversationTest extends HttpTestCase
         )));
     }
 
-    /** @return list<array<string,mixed>> */
+    /** @return list<array<string,mixed>> Every request, the short ones aside included. */
     private function received(): array
     {
         return (json_decode((string) file_get_contents(self::$stateFile), true) ?: [])['requests'] ?? [];
+    }
+
+    /** @return list<array<string,mixed>> The turns of Claude only: streamed requests. */
+    private function streamed(): array
+    {
+        return array_values(array_filter(
+            $this->received(),
+            static fn(array $r): bool => (json_decode($r['body'], true)['stream'] ?? false) === true,
+        ));
     }
 
     private function relayTo(string $url, ?string $key): void

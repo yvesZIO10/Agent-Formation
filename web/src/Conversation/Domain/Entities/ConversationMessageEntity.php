@@ -57,6 +57,10 @@ class ConversationMessageEntity implements WorkspaceScoped
     #[ORM\Column(name: 'output_tokens', type: Types::INTEGER)]
     private int $outputTokens = 0;
 
+    /** The thumb of the creator on an answer: up, down, or none. */
+    #[ORM\Column(type: Types::STRING, length: 8, nullable: true)]
+    private ?string $feedback = null;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
@@ -135,6 +139,16 @@ class ConversationMessageEntity implements WorkspaceScoped
     public function markStatus(MessageStatus $status): void
     {
         $this->status = $status;
+    }
+
+    public function getFeedback(): ?string
+    {
+        return $this->feedback;
+    }
+
+    public function rate(?string $feedback): void
+    {
+        $this->feedback = in_array($feedback, ['up', 'down'], true) ? $feedback : null;
     }
 
     public function getModel(): ?string

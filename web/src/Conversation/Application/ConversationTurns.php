@@ -49,6 +49,13 @@ class ConversationTurns
 
     private string $pending = '';
     private float $lastDelta = 0.0;
+    private float $lastStopCheck = 0.0;
+
+    /** How often the turn looks at the stop button while Claude writes. */
+    private const STOP_SECONDS = 0.5;
+
+    /** The few words of a title, written by the fast model after the first answer. */
+    private const TITLE_MODEL = 'claude-haiku-5-5';
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -68,11 +75,64 @@ class ConversationTurns
     public function claim(ConversationEntity $conversation): bool
     {
         return $this->em->getConnection()->executeStatement(
-            'UPDATE conversation SET turn_started_at = NOW()'
+            'UPDATE conversation SET turn_started_at = NOW(), stop_requested_at = NULL'
                 . ' WHERE id = ? AND (turn_started_at IS NULL OR turn_started_at < NOW() - INTERVAL ' . self::STALE_SECONDS . ' SECOND)',
             [$conversation->getId()->getValue()->getBytes()],
             [ParameterType::BINARY],
         ) === 1;
+    }
+
+    /** The stop button: the turn sees it within half a second. */
+    public function requestStop(ConversationEntity $conversation): void
+    {
+        $this->em->getConnection()->executeStatement(
+            'UPDATE conversation SET stop_requested_at = NOW() WHERE id = ? AND turn_started_at IS NOT NULL',
+            [$conversation->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+    }
+
+    /**
+     * Regenerate: what came after the last words of the creator goes, and
+     * Claude answers them again. The turn is claimed by the caller.
+     *
+     * @return bool Whether there was something to answer again.
+     */
+    public function forgetLastAnswer(ConversationEntity $conversation): bool
+    {
+        $messages = $this->messages($conversation);
+        $last = null;
+        foreach ($messages as $message) {
+            if ($message->getRole() === MessageRole::USER && !$message->isToolResults()) {
+                $last = $message;
+            }
+        }
+        if ($last === null) {
+            return false;
+        }
+        foreach ($messages as $message) {
+            if ($message->getPosition() > $last->getPosition()) {
+                $this->em->remove($message);
+            }
+        }
+        $this->em->flush();
+        $this->events->append($conversation, 'regenerate', ['after_message_id' => (string) $last->getId()]);
+
+        return true;
+    }
+
+    private function stopRequested(ConversationEntity $conversation): bool
+    {
+        if (microtime(true) - $this->lastStopCheck < self::STOP_SECONDS) {
+            return false;
+        }
+        $this->lastStopCheck = microtime(true);
+
+        return $this->em->getConnection()->fetchOne(
+            'SELECT stop_requested_at IS NOT NULL FROM conversation WHERE id = ?',
+            [$conversation->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        ) == 1;
     }
 
     public function release(ConversationEntity $conversation): void
@@ -177,7 +237,12 @@ class ConversationTurns
                 $message->finish($reader->blocks(), MessageStatus::COMPLETE, $this->model($conversation), $reader->inputTokens(), $reader->outputTokens());
                 $this->em->flush();
 
+                if ($reader->stopReason() === 'stopped') {
+                    $this->finish($conversation, 'stopped');
+                    return;
+                }
                 if ($reader->stopReason() !== 'tool_use') {
+                    $this->entitleAfterFirstAnswer($conversation);
                     $this->finish($conversation, 'complete');
                     return;
                 }
@@ -207,10 +272,15 @@ class ConversationTurns
         $id = (string) $message->getId();
         $this->pending = '';
         $this->lastDelta = microtime(true);
+        // The first piece of text looks at the stop button at once.
+        $this->lastStopCheck = 0.0;
         $reader = new ClaudeStreamReader(function (string $text) use ($conversation, $id): void {
             $this->pending .= $text;
             if (strlen($this->pending) >= self::DELTA_BYTES || microtime(true) - $this->lastDelta >= self::DELTA_SECONDS) {
                 $this->delta($conversation, $id);
+            }
+            if ($this->stopRequested($conversation)) {
+                throw new StopRequested();
             }
         });
 
@@ -222,7 +292,13 @@ class ConversationTurns
             $error = json_decode($response->body(), true)['error']['message'] ?? '';
             throw new RuntimeException('Claude a répondu ' . $response->getStatusCode() . ($error !== '' ? " : {$error}" : '.'));
         }
-        $reader->read($response->chunks());
+        try {
+            $reader->read($response->chunks());
+        } catch (StopRequested) {
+            // What was written stays; a tool call half written does not.
+            $response->cancel();
+            $reader->stop();
+        }
         $this->delta($conversation, $id);
 
         return $reader;
@@ -351,6 +427,41 @@ class ConversationTurns
             $answer->markStatus(MessageStatus::COMPLETE);
         }
         $this->message($answer->getConversation(), MessageRole::USER, $content);
+    }
+
+    /** After the first answer of a thread, a title of a few words, by the fast model. Best effort. */
+    private function entitleAfterFirstAnswer(ConversationEntity $conversation): void
+    {
+        $answers = array_filter($this->messages($conversation), static fn(ConversationMessageEntity $m): bool => $m->getRole() === MessageRole::ASSISTANT);
+        if (count($answers) !== 1) {
+            return;
+        }
+        $first = array_values(array_filter($this->messages($conversation), static fn(ConversationMessageEntity $m): bool => $m->getRole() === MessageRole::USER))[0] ?? null;
+        $words = $first === null ? '' : implode(' ', array_column(array_filter($first->getContent(), static fn(array $b): bool => ($b['type'] ?? '') === 'text'), 'text'));
+        if (trim($words) === '') {
+            return;
+        }
+        try {
+            $answer = $this->relay->send(json_encode([
+                'model' => self::TITLE_MODEL,
+                'max_tokens' => 60,
+                // A title needs no reasoning: without it the answer is a text block, and fast.
+                'thinking' => ['type' => 'disabled'],
+                'system' => 'Donne un titre de 2 à 5 mots, dans la langue de la demande, sans guillemets ni point final. Réponds par le titre seul.',
+                'messages' => [['role' => 'user', 'content' => mb_substr($words, 0, 2000)]],
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+            if ($answer->getStatusCode() !== 200) {
+                return;
+            }
+            $blocks = json_decode((string) $answer->getBody(), true)['content'] ?? [];
+            $title = (string) (array_values(array_filter($blocks, static fn(array $b): bool => ($b['type'] ?? '') === 'text'))[0]['text'] ?? '');
+            if ($conversation->entitle($title)) {
+                $this->em->flush();
+                $this->events->append($conversation, 'title', ['title' => $conversation->getTitle()]);
+            }
+        } catch (Throwable) {
+            // The first words stay the title.
+        }
     }
 
     private function finish(ConversationEntity $conversation, string $status): void

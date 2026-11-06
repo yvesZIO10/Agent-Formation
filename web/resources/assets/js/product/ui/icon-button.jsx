@@ -5,9 +5,9 @@ import { Tooltip } from './tooltip';
  * A square button with an icon and its tooltip (docs/DESIGN.md, Interactions):
  * transparent, fill-1 on hover.
  */
-export function IconButton({ label, children, className, size = 'md', tooltip = 'bottom', ...props }) {
+export function IconButton({ label, children, className, size = 'md', tooltip = 'bottom', shortcut, ...props }) {
     return (
-        <Tooltip label={label} side={tooltip}>
+        <Tooltip label={label} side={tooltip} shortcut={shortcut}>
             <button
                 type="button"
                 aria-label={label}

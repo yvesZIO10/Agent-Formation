@@ -110,6 +110,26 @@ Le gras vaut 600, jamais 700.
 - **Raccourci** : Ctrl+K (⌘K) ouvre une nouvelle conversation, et le raccourci est affiché dans le bouton.
 - **Carte de confirmation** : `surface`, bord `stroke`, `rounded-lg`. Annuler à gauche, Confirmer, en vert, à droite.
 
+## Interactions de la conversation
+
+Relevées le 06/11/2026 en manipulant l'interface de référence : menus, sous-menus, envoi d'un message, survols.
+
+| Élément | Comportement |
+| --- | --- |
+| Menus et popovers | Apparaissent en 150 ms, de l'échelle 0,85 à 1 avec un fondu. Courbe `cubic-bezier(0, 0, 0.2, 1)` à l'ouverture, `cubic-bezier(0.4, 0, 1, 1)` à la fermeture. Ils partent de leur bouton. |
+| Sous-menus | S'ouvrent au survol d'une ligne qui porte « › », à côté du menu. |
+| Infobulle | Fond sombre, petit texte, raccourci clavier éventuel en petites pastilles (« Replier le menu Ctrl B »). Elle s'affiche à droite des boutons de la barre latérale et au-dessus des actions du bas. |
+| Bouton « + » | Ouvre un panneau sous la zone de saisie, de même largeur : chaque ligne a une icône, un nom et une description grise. Le « + » devient « × ». |
+| « / » en début de saisie | Ouvre le même panneau, filtré par ce qu'on tape : chez nous, les modèles de demandes. Les flèches et Entrée choisissent. |
+| Choix du modèle | Menu ancré à droite : chaque modèle avec une description d'une ligne, et une pastille pour le modèle choisi. Ensuite « Plus de modèles › », puis « Effort de réflexion › » (Standard, Élevé). |
+| Envoi | La page passe au fil aussitôt. Pendant la réponse, le bouton d'envoi devient un carré noir pour arrêter la réponse, et l'indication dit « Continuez, vos messages seront envoyés à la suite ». |
+| Titre | Il est généré en quelques mots après la première réponse. Un clic dessus ouvre un menu : Épingler, Renommer, Supprimer. |
+| Message du créateur | Au survol, apparaît sous la bulle une rangée de textes discrets : Modifier, Copier. |
+| Réponse | Une rangée d'actions sous chaque réponse terminée, avec infobulle au-dessus : Copier, Régénérer, J'aime, Je n'aime pas. La lecture à voix haute et le partage viendront plus tard. |
+| Conversation dans le menu | Au survol, « ⋯ » apparaît à droite, avec le même menu que le titre. La conversation épinglée passe en tête. |
+| Nouveau message | Il entre en glissant de 8 px vers le haut, avec un fondu de 300 ms. |
+| Raccourcis | Ctrl+K pour une nouvelle conversation, Ctrl+B pour replier le menu. |
+
 ## À faire
 
 - Les autres écrans (Postes, Demandes, Membres) prennent les tokens d'office, mais leur mise en page n'a pas été revue pièce par pièce.
