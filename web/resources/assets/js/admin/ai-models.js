@@ -118,6 +118,32 @@ export function aiModelsView() {
             await this.load();
         },
 
+        /** Every plan, or the titles of the few that offer it. */
+        planNames(model) {
+            if (model.plans === null) {
+                return __('Every plan');
+            }
+            const titles = this.plans.filter((p) => model.plans.includes(p.id)).map((p) => p.title);
+            return titles.length ? titles.join(', ') : __('None');
+        },
+
+        typeLabel(type) {
+            return {
+                llm: __('Text'),
+                image: __('Image'),
+                embedding: 'Embedding',
+                speech: __('Voice'),
+                transcription: __('Transcription'),
+                video: __('Video'),
+                rerank: 'Rerank',
+            }[type] || __('Other');
+        },
+
+        /** From the lightest effort to the deepest, whatever order OpenRouter gives. */
+        ordered(efforts) {
+            return this.efforts.filter((e) => (efforts || []).includes(e));
+        },
+
         /** A price of OpenRouter is per token: shown per million. */
         price(value) {
             const n = Number(value) * 1_000_000;

@@ -3,11 +3,11 @@
 {% set active_menu = '/admin/models' %}
 {% set xdata = 'aiModels' %}
 
-{% block title __('Models') %}
+{% block title __('AI models') %}
 
 {% block template %}
 	<div class="flex flex-col gap-1">
-		<h1>{{ __('Models') }}</h1>
+		<h1>{{ __('AI models') }}</h1>
 		<p class="text-sm text-content-dimmed">{{ __('Claude, reached directly, and the models of OpenRouter you add. The plans then say which ones their companies see.') }}</p>
 	</div>
 
@@ -24,13 +24,14 @@
 					<div class="flex flex-wrap items-center gap-2">
 						<span class="font-semibold" x-text="model.label"></span>
 						<span class="badge" x-text="model.provider === 'anthropic' ? 'Anthropic' : 'OpenRouter'"></span>
-						<span class="badge" x-text="model.type"></span>
+						<span class="badge" x-text="typeLabel(model.type)"></span>
 						<template x-if="model.facts.zdr"><span class="badge badge-success">{{ __('Zero retention') }}</span></template>
 						<template x-if="model.type === 'llm' && !model.can_converse"><span class="badge badge-warning">{{ __('Not for the conversation') }}</span></template>
 					</div>
 					<div class="text-xs text-content-dimmed">
 						<span x-text="model.key"></span>
 						<template x-if="model.efforts.length"><span> · {{ __('Efforts') }} : <span x-text="model.efforts.join(', ')"></span></span></template>
+						<span> · {{ __('Plans') }} : <span x-text="planNames(model)"></span></span>
 					</div>
 				</div>
 				<label class="flex items-center gap-2 text-sm">
@@ -71,14 +72,14 @@
 					<div class="min-w-0 flex-1">
 						<div class="flex flex-wrap items-center gap-2">
 							<span class="font-semibold" x-text="entry.name"></span>
-							<span class="badge" x-text="entry.type"></span>
+							<span class="badge" x-text="typeLabel(entry.type)"></span>
 							<template x-if="entry.zdr"><span class="badge badge-success">{{ __('Zero retention') }}</span></template>
 							<template x-if="entry.type === 'llm' && entry.tools && entry.messages_api"><span class="badge">{{ __('Conversation') }}</span></template>
-							<template x-if="entry.reasoning && entry.reasoning.supported_efforts"><span class="badge">{{ __('Efforts') }} : <span x-text="entry.reasoning.supported_efforts.join(', ')"></span></span></template>
+							<template x-if="entry.reasoning && entry.reasoning.supported_efforts"><span class="badge">{{ __('Efforts') }} : <span x-text="ordered(entry.reasoning.supported_efforts).join(', ')"></span></span></template>
 						</div>
 						<div class="text-xs text-content-dimmed">
 							<span x-text="entry.id"></span>
-							· <span x-text="(entry.context || 0).toLocaleString()"></span> tokens
+							· <span x-text="(entry.context || 0).toLocaleString()"></span> {{ __('tokens') }}
 							· {{ __('in') }} <span x-text="price(entry.prices.prompt)"></span> · {{ __('out') }} <span x-text="price(entry.prices.completion)"></span> {{ __('per million tokens') }}
 						</div>
 					</div>
@@ -98,7 +99,7 @@
 	{# Editing a model #}
 	<template x-if="editing">
 		<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="editing = null" @keydown.escape.window="editing = null">
-			<form class="box flex w-full max-w-lg flex-col gap-4" data-density="comfortable" @submit.prevent="save()">
+			<form class="box flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto bg-main shadow-xl" data-density="comfortable" @submit.prevent="save()">
 				<h2 class="font-semibold" x-text="editing.name"></h2>
 				<div>
 					<label>{{ __('Name shown to the creators') }}</label>
@@ -118,7 +119,7 @@
 						</div>
 						<label class="mt-2">{{ __('Effort by default') }}</label>
 						<select class="input" x-model="editing.default_effort">
-							<template x-for="e in editing.efforts" :key="e"><option :value="e" x-text="e"></option></template>
+							<template x-for="e in editing.efforts" :key="e"><option :value="e" x-text="e" :selected="e === editing.default_effort"></option></template>
 						</select>
 					</div>
 				</template>

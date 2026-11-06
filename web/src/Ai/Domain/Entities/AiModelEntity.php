@@ -29,6 +29,9 @@ class AiModelEntity
     /** What a model produces, from the output modalities of the catalog. */
     public const TYPES = ['llm', 'image', 'embedding', 'speech', 'transcription', 'video', 'rerank', 'other'];
 
+    /** Every effort a model can take, from the lightest to the deepest. */
+    public const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
 
@@ -148,13 +151,24 @@ class AiModelEntity
     /** @return list<string> */
     public function supportedEfforts(): array
     {
-        return array_values(array_filter((array) ($this->facts['reasoning']['supported_efforts'] ?? []), 'is_string'));
+        return self::ordered((array) ($this->facts['reasoning']['supported_efforts'] ?? []));
     }
 
     /** @return list<string> */
     public function getEfforts(): array
     {
-        return $this->efforts;
+        return self::ordered($this->efforts);
+    }
+
+    /**
+     * From the lightest effort to the deepest: OpenRouter lists them in any order.
+     *
+     * @param array<mixed> $efforts
+     * @return list<string>
+     */
+    private static function ordered(array $efforts): array
+    {
+        return array_values(array_intersect(self::EFFORTS, $efforts));
     }
 
     public function getDefaultEffort(): ?string

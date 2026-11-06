@@ -48784,3 +48784,172 @@ msgstr "Forfaits qui le proposent"
 
 msgid "Every plan"
 msgstr "Tous les forfaits"
+
+msgid "Claude, reached directly, and the models of OpenRouter you add. The plans then say which ones their companies see."
+msgstr "Claude, appelé en direct, et les modèles d'OpenRouter que vous ajoutez. Chaque forfait dit ensuite lesquels ses entreprises voient."
+
+msgid "Added models"
+msgstr "Modèles ajoutés"
+
+msgid "Catalog of OpenRouter"
+msgstr "Catalogue d'OpenRouter"
+
+msgid "Zero retention"
+msgstr "Aucune conservation"
+
+msgid "Not for the conversation"
+msgstr "Pas pour la conversation"
+
+msgid "Efforts"
+msgstr "Efforts"
+
+msgid "Search: gpt, gemini, mistral, image, embedding…"
+msgstr "Rechercher : gpt, gemini, mistral, image, embedding…"
+
+msgid "Every type"
+msgstr "Tous les types"
+
+msgid "Read again from OpenRouter"
+msgstr "Relire depuis OpenRouter"
+
+msgid "models"
+msgstr "modèles"
+
+msgid "catalog read on"
+msgstr "catalogue lu le"
+
+msgid "in"
+msgstr "entrée"
+
+msgid "out"
+msgstr "sortie"
+
+msgid "per million tokens"
+msgstr "par million de jetons"
+
+msgid "tokens"
+msgstr "jetons"
+
+msgid "No model matches."
+msgstr "Aucun modèle ne correspond."
+
+msgid "Name shown to the creators"
+msgstr "Nom montré aux créateurs"
+
+msgid "Description, one line"
+msgstr "Description, une ligne"
+
+msgid "Efforts offered to the creators"
+msgstr "Efforts proposés aux créateurs"
+
+msgid "Effort by default"
+msgstr "Effort par défaut"
+
+msgid "Order in the lists"
+msgstr "Ordre dans les listes"
+
+msgid "OpenRouter API key"
+msgstr "Clé d'API OpenRouter"
+
+msgid "The models of the catalog, other than Claude, go through OpenRouter with this key. It stays on the server."
+msgstr "Les modèles du catalogue, hors Claude, passent par OpenRouter avec cette clé. Elle reste sur le serveur."
+
+msgid "Every call refuses the providers that store the data or train on it."
+msgstr "Chaque appel refuse les fournisseurs qui conservent les données ou s'entraînent dessus."
+
+msgid "Languages available in the application"
+msgstr "Langues proposées dans l'application"
+
+msgid "Legal name and contact details"
+msgstr "Raison sociale et coordonnées"
+
+msgid "Terms of service and privacy policy"
+msgstr "Conditions d'utilisation et politique de confidentialité"
+
+msgid "Colors and typography"
+msgstr "Couleurs et typographie"
+
+msgid "Web application manifest"
+msgstr "Manifeste de l'application web"
+
+msgid "Currency and billing rules"
+msgstr "Devise et règles de facturation"
+
+msgid "Payment gateways"
+msgstr "Passerelles de paiement"
+
+msgid "Currency exchange rates"
+msgstr "Taux de change"
+
+msgid "Tax calculation"
+msgstr "Calcul des taxes"
+
+msgid "Sign-up and sign-in rules"
+msgstr "Règles d'inscription et de connexion"
+
+msgid "Google, GitHub, LinkedIn, Facebook"
+msgstr "Google, GitHub, LinkedIn, Facebook"
+
+msgid "Protection of the public forms"
+msgstr "Protection des formulaires publics"
+
+msgid "Sender of the emails"
+msgstr "Expéditeur des e-mails"
+
+msgid "Mail server"
+msgstr "Serveur d'envoi"
+
+msgid "Where the files are stored"
+msgstr "Où les fichiers sont rangés"
+
+msgid "Public file delivery"
+msgstr "Diffusion des fichiers publics"
+
+msgid "Key of the models of the catalog"
+msgstr "Clé des modèles du catalogue"
+
+msgid "The catalog of OpenRouter cannot be reached."
+msgstr "Le catalogue d'OpenRouter est injoignable."
+
+msgid "Catalog read again from OpenRouter."
+msgstr "Catalogue relu depuis OpenRouter."
+
+msgid "Model added."
+msgstr "Modèle ajouté."
+
+msgid "The model could not be added."
+msgstr "Le modèle n'a pas pu être ajouté."
+
+msgid "Model saved."
+msgstr "Modèle enregistré."
+
+msgid "The model could not be saved."
+msgstr "Le modèle n'a pas pu être enregistré."
+
+msgid "Remove this model? The plans that offer it stop offering it."
+msgstr "Retirer ce modèle ? Les forfaits qui le proposent cessent de le proposer."
+
+msgctxt "heading"
+msgid "Rate providers"
+msgstr "Fournisseurs de taux"
+
+msgctxt "heading"
+msgid "Infrastructure"
+msgstr "Infrastructure"
+
+msgctxt "nav"
+msgid "Company name, owner and removal"
+msgstr "Nom de l'entreprise, propriétaire et suppression"
+
+msgctxt "nav"
+msgid "Plan and invoices"
+msgstr "Forfait et factures"
+
+msgid "Offered"
+msgstr "Proposé"
+
+msgid "Added"
+msgstr "Ajouté"
+
+msgid "Plans"
+msgstr "Forfaits"
