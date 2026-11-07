@@ -165,6 +165,21 @@ final class AdminScreensTest extends HttpTestCase
         self::assertArrayNotHasKey('env', $options, 'nothing of it is stored either');
     }
 
+    public function testLanguagesAndThePwaAreNotSavedAroundTheirRules(): void
+    {
+        $nothingEnabled = ['locale' => ['enabled' => [], 'default' => 'fr-FR']];
+        $manifest = ['pwa' => ['name' => 'Autre nom', 'is_enabled' => '1']];
+
+        foreach ([$nothingEnabled, $manifest] as $body) {
+            $response = $this->request('POST', '/admin/api/options', $this->admin, $body);
+            self::assertSame(422, $response->getStatusCode(), (string) array_key_first($body));
+        }
+        $this->readTheOptionsAgain();
+        $options = $this->json($this->request('GET', '/admin/api/settings', $this->admin))['options'];
+        self::assertNotSame([], $options['locale']['enabled'] ?? null, 'the languages are untouched');
+        self::assertNotSame('Autre nom', $options['pwa']['name'] ?? null);
+    }
+
     public function testTheStatusIsOnlyRead(): void
     {
         $status = $this->json($this->request('GET', '/admin/api/status', $this->admin));

@@ -116,6 +116,7 @@ Le script remplace aussi la clé Paystack de la base locale par une fausse clé 
   - les langues avec leur avancement.
 - `GET /admin/api/status` donne les faits du serveur, la version et l'état du cron. Pour le cron, il réutilise `SchedulerHealthProbe`.
 - `POST /admin/api/options` refuse la clé `env` avec une 422. L'administration n'écrit plus jamais dans `.env` : le code de `Easy\Menv` est retiré du contrôleur.
+- Il refuse aussi `locale` et `pwa`, à la demande du fondateur. Ces réglages passent par `/options/locale` et `/options/pwa`, qui gardent leurs règles : au moins une langue activée, et un manifeste qui reste celui de la mise en production.
 - `AdminProductView` sert `/admin/settings/**` et `/admin/status`.
 
 **Côté écran** (`product/admin/settings.jsx`)
@@ -159,6 +160,5 @@ Le script remplace aussi la clé Paystack de la base locale par une fausse clé 
 **Vérifié à l'écran** (Chrome, sans rien enregistrer) : l'index, Facturation, Paystack, Langues, Apparence, Google et Statut s'affichent, et la console ne montre aucune erreur.
 
 **À signaler, non corrigé**
-- `/admin/api/options` accepte toujours les clés `locale` et `pwa`. Cela contourne les règles de leurs routes dédiées (au moins une langue activée, manifeste figé). Je propose de les refuser comme `env`.
 - Le registre PHP du menu (`Shared/Infrastructure/Navigation`) ne sert plus à aucun gabarit. Il enregistre pourtant les fonctions `__()` de traduction au passage, donc je l'ai laissé. Son retrait demande de déplacer cet enregistrement.
 - Alpine et les CSS d'Avatawork servent encore à `base.twig` (page des politiques). Leur retrait est la PR 4 proposée.

@@ -41,8 +41,17 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
     {
         // The server settings (debug, cache) are the deployment's, read from .env:
         // the administration no longer writes them.
-        if (array_key_exists('env', (array) $request->getParsedBody())) {
+        $body = (array) $request->getParsedBody();
+        if (array_key_exists('env', $body)) {
             throw new UnprocessableEntityException('The server settings are not changed from the administration.');
+        }
+
+        // Languages and the PWA have their own routes, with their rules (one
+        // language stays enabled, the manifest is the release's): not around them.
+        foreach (['locale' => '/options/locale', 'pwa' => '/options/pwa'] as $key => $route) {
+            if (array_key_exists($key, $body)) {
+                throw new UnprocessableEntityException(sprintf('This setting is saved through %s.', $route));
+            }
         }
 
         try {
