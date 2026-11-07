@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, Sun, UserRound, Users, UsersRound,
+    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -90,7 +90,7 @@ function navigation(role) {
 }
 
 /** An entry of the sidebar: 36 px, fill-1 on hover, fill-2 when it is the page shown. */
-const entry = (active) => cn(
+export const entry = (active) => cn(
     'flex h-9 min-w-0 items-center gap-2 rounded-md px-2 text-sm text-label-1 transition-colors duration-150 [&_svg]:size-[18px] [&_svg]:shrink-0',
     active ? 'bg-fill-2' : 'hover:bg-fill-1',
 );
@@ -351,7 +351,11 @@ function CompanySwitcher({ user, reload }) {
     );
 }
 
-function UserMenu({ user, role }) {
+// The shortcut between the administration and the application, as Avatawork: U, since ⇧⌘A is the tab search of Chrome.
+const Keys = () => <span className="ms-auto ps-4 text-xs text-label-3">{isMac ? '⇧⌘U' : 'Ctrl+Maj+U'}</span>;
+
+export function UserMenu({ user, role }) {
+    const inAdmin = useLocation().pathname.startsWith('/admin');
     return (
         <DropdownMenu>
             <DropdownMenuTrigger className={cn(entry(false), 'h-11 flex-1 text-left')}>
@@ -366,6 +370,13 @@ function UserMenu({ user, role }) {
             <DropdownMenuContent align="start" side="top">
                 <DropdownMenuLabel>{user.email}</DropdownMenuLabel>
                 <DropdownMenuItem asChild><Link to="/app/account"><UserRound />{__('My account')}</Link></DropdownMenuItem>
+                {user.role === 'admin' && (
+                    <DropdownMenuItem asChild>
+                        {inAdmin
+                            ? <Link to="/app"><House />{__('Switch to the application')}<Keys /></Link>
+                            : <Link to="/admin"><ShieldCheck />{__('Platform administration')}<Keys /></Link>}
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={logout}><LogOut />{__('Sign out')}</DropdownMenuItem>
             </DropdownMenuContent>
@@ -454,29 +465,20 @@ function useThreads(session) {
     return { threads: data?.data || [], folders: folders.data?.data || [], reload, create, creating, loaded: Boolean(data) || !allowed };
 }
 
-export function AppShell() {
-    const { data: user, error, loading, reload } = useResource(() => api('GET', '/api/account'));
+/**
+ * The frame of every signed-in screen: the sidebar, folded with Ctrl+B and in a
+ * sheet on a phone, and the white sheet of content. `sidebar` draws the
+ * sidebar's content, given { onNavigate, onCollapse }.
+ */
+export function Frame({ sidebar, home, other, bare, wide, children }) {
+    const navigate = useNavigate();
     const [menu, setMenu] = useState(false);
     const [collapsed, setCollapsed] = useState(() => remembered('sidebar_collapsed', '0') === '1');
     const { pathname } = useLocation();
-    const session = user ? { user, role: user.workspace_role, workspace: user.workspace, reload } : null;
-    const conversations = useThreads(session);
 
     useEffect(() => {
         document.getElementById('content')?.scrollTo(0, 0);
     }, [pathname]);
-
-    // Ctrl+B, or Cmd+B on a Mac: fold or unfold the sidebar.
-    useEffect(() => {
-        const onKey = (event) => {
-            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !event.target.closest?.('textarea, input, [contenteditable]')) {
-                event.preventDefault();
-                toggle();
-            }
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    });
 
     const toggle = () => setCollapsed((now) => {
         try {
@@ -487,6 +489,73 @@ export function AppShell() {
         return !now;
     });
 
+    // Ctrl+B, or Cmd+B on a Mac: fold or unfold the sidebar.
+    useEffect(() => {
+        const onKey = (event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !event.target.closest?.('textarea, input, [contenteditable]')) {
+                event.preventDefault();
+                toggle();
+            }
+            // Ctrl+Shift+U: from the administration to the application and back, for a super-admin only.
+            if (other && (event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'u') {
+                event.preventDefault();
+                navigate(other);
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
+
+    return (
+        <Sidebar.Provider value={{ collapsed, toggle }}>
+            <div className="flex h-dvh bg-ground">
+                <aside
+                    className={cn(
+                        'hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out lg:block',
+                        collapsed ? 'w-0' : 'w-60',
+                    )}
+                    aria-hidden={collapsed}
+                >
+                    <div className="h-full w-60">{sidebar({ onCollapse: toggle })}</div>
+                </aside>
+                <div className={cn('flex min-w-0 flex-1 flex-col lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
+                    <div className="flex h-14 shrink-0 items-center gap-2 px-2 lg:hidden">
+                        <Dialog open={menu} onOpenChange={setMenu}>
+                            <IconButton label={__('Open the menu')} onClick={() => setMenu(true)}><Menu /></IconButton>
+                            <SheetContent title={__('Main menu')} className="w-72 max-w-[85vw] bg-ground">
+                                {sidebar({ onNavigate: () => setMenu(false) })}
+                            </SheetContent>
+                        </Dialog>
+                        <Link to={home}><Logo className="text-base" /></Link>
+                    </div>
+                    {/* The sheet of content: white, 12 px corners, a hairline. */}
+                    <main
+                        id="content"
+                        className={cn(
+                            'flex min-h-0 flex-1 flex-col bg-surface lg:rounded-lg lg:border lg:border-hairline',
+                            bare ? 'overflow-hidden' : 'overflow-y-auto',
+                        )}
+                    >
+                        {bare ? children : (
+                            <div className={cn('mx-auto w-full px-4 py-6 sm:px-6 lg:py-10', wide ? 'max-w-6xl' : 'max-w-4xl')}>
+                                <UnfoldSidebar className="-mt-4 mb-4" />
+                                {children}
+                            </div>
+                        )}
+                    </main>
+                </div>
+            </div>
+        </Sidebar.Provider>
+    );
+}
+
+export function AppShell() {
+    const { data: user, error, loading, reload } = useResource(() => api('GET', '/api/account'));
+    const { pathname } = useLocation();
+    const session = user ? { user, role: user.workspace_role, workspace: user.workspace, reload } : null;
+    const conversations = useThreads(session);
+    const chat = pathname.startsWith('/app/chat');
+
     if (!user) {
         return (
             <div className="mx-auto max-w-3xl p-6">
@@ -495,61 +564,21 @@ export function AppShell() {
         );
     }
 
-    const chat = pathname.startsWith('/app/chat');
-
     return (
         <Session.Provider value={session}>
             <Conversations.Provider value={conversations}>
-                <Sidebar.Provider value={{ collapsed, toggle }}>
-                    <div className="flex h-dvh bg-ground">
-                        <aside
-                            className={cn(
-                                'hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out lg:block',
-                                collapsed ? 'w-0' : 'w-60',
-                            )}
-                            aria-hidden={collapsed}
-                        >
-                            <div className="h-full w-60">
-                                <SidebarContent session={session} onCollapse={toggle} />
-                            </div>
-                        </aside>
-                        <div className={cn('flex min-w-0 flex-1 flex-col lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
-                            <div className="flex h-14 shrink-0 items-center gap-2 px-2 lg:hidden">
-                                <Dialog open={menu} onOpenChange={setMenu}>
-                                    <IconButton label={__('Open the menu')} onClick={() => setMenu(true)}><Menu /></IconButton>
-                                    <SheetContent title={__('Main menu')} className="w-72 max-w-[85vw] bg-ground">
-                                        <SidebarContent session={session} onNavigate={() => setMenu(false)} />
-                                    </SheetContent>
-                                </Dialog>
-                                <Link to="/app"><Logo className="text-base" /></Link>
-                            </div>
-                            {/* The sheet of content: white, 12 px corners, a hairline. */}
-                            <main
-                                id="content"
-                                className={cn(
-                                    'flex min-h-0 flex-1 flex-col bg-surface lg:rounded-lg lg:border lg:border-hairline',
-                                    chat ? 'overflow-hidden' : 'overflow-y-auto',
-                                )}
-                            >
-                                {chat ? <Outlet /> : (
-                                    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:py-10">
-                                        <UnfoldSidebar className="-mt-4 mb-4" />
-                                        {user.is_email_verified === false && pathname !== '/app/account' && (
-                                            <Alert variant="warning" className="mb-6">
-                                                <Mail />
-                                                <span>
-                                                    {__('Your e-mail address is not confirmed yet.')}{' '}
-                                                    <Link className="underline" to="/app/account">{__('Confirm it')}</Link>
-                                                </span>
-                                            </Alert>
-                                        )}
-                                        <Outlet />
-                                    </div>
-                                )}
-                            </main>
-                        </div>
-                    </div>
-                </Sidebar.Provider>
+                <Frame home="/app" other={user.role === 'admin' ? '/admin' : null} bare={chat} sidebar={(props) => <SidebarContent session={session} {...props} />}>
+                    {!chat && user.is_email_verified === false && pathname !== '/app/account' && (
+                        <Alert variant="warning" className="mb-6">
+                            <Mail />
+                            <span>
+                                {__('Your e-mail address is not confirmed yet.')}{' '}
+                                <Link className="underline" to="/app/account">{__('Confirm it')}</Link>
+                            </span>
+                        </Alert>
+                    )}
+                    <Outlet />
+                </Frame>
             </Conversations.Provider>
         </Session.Provider>
     );
