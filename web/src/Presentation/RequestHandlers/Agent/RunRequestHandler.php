@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Agent;
 
+use Conversation\Application\ConversationNotes;
 use Agent\Application\WorkstationAudit;
 use Agent\Domain\ValueObjects\AgentRunStatus;
 use Doctrine\ORM\EntityManagerInterface;
@@ -26,6 +27,7 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
         private EntityManagerInterface $em,
         private Validator $validator,
         private WorkstationAudit $audit,
+        private ConversationNotes $notes,
     ) {
     }
 
@@ -55,6 +57,7 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
             (string) $run->getId(),
             metadata: ['status' => $payload['status'], 'duration_seconds' => $run->getDurationSeconds()],
         );
+        $this->notes->runEnded($run, $payload['reason'] ?? null);
 
         return new JsonResponse(new AgentRunResource($run));
     }

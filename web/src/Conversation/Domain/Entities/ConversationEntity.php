@@ -105,6 +105,12 @@ class ConversationEntity implements WorkspaceScoped
         return $this->trainingRequest;
     }
 
+    /** The request asked from this thread: one per thread, so the tools always know which one. */
+    public function attach(TrainingRequestEntity $request): void
+    {
+        $this->trainingRequest = $request;
+    }
+
     public function getOwner(): UserEntity
     {
         return $this->owner;

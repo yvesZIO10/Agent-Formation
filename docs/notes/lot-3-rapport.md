@@ -183,3 +183,74 @@ Demandés par le fondateur le 06/11, après avoir vu le design : infobulles, cho
 - **Rien n'a été essayé contre le vrai OpenRouter**, faute de clé. Un modèle non-Claude sur `/api/v1/messages`, avec outils et `provider`, reste à confirmer dès que la clé est saisie.
 - **Seuls les modèles de conversation sont branchés.** Les autres types (image, voix, vidéo) s'ajoutent et se règlent déjà, mais aucun écran ne les utilise encore.
 - **Coût** : il n'y a ni quota ni décompte par modèle. Un forfait qui propose Opus ou un modèle cher n'est limité par rien.
+
+## Étape 3 : les vrais outils de la conversation
+
+Travail du 07/11/2026, en deux PR : #21 (cycle de vie) et la suivante (outils).
+
+**Décisions du fondateur**
+- Valider et enregistrer sont deux clics séparés.
+- Quand l'agent finit, la plateforme écrit elle-même dans le fil, sans appeler Claude.
+- L'avancement est suivi en direct.
+- Les versions du scénario sont gardées.
+
+**Les six outils** (`web/src/Conversation/Application/Tools/`, enregistrés par `ConversationModuleBootstrapper`)
+
+| Outil | Clic | Ce qu'il fait |
+| --- | --- | --- |
+| `create_training_request` | non | crée la demande du fil, une seule en cours par fil |
+| `get_job_status` | non | statut, version en cours et ses étapes, étape où en est l'agent |
+| `update_scenario` | non | nouvelle version, répétée aussitôt |
+| `start_rehearsal` | non | rejoue la version en cours |
+| `validate_scenario` | **oui** | valide la version répétée, dont le numéro est vérifié |
+| `start_recording` | **oui** | lance le film de la version validée |
+
+- Chaque outil n'agit que sur la demande de son fil, dans son entreprise, pour le créateur du fil. Un apprenant est refusé.
+- `validate_scenario` et `start_recording` exigent le numéro de version : on ne valide jamais une ancienne version par erreur.
+- La consigne `createur.md` décrit le déroulé.
+
+**Le cycle de vie**
+- Statuts : `rehearsal_queued`, `rehearsing` et `recording_queued`. Genre d'exécution : `rehearsal`.
+- Une correction crée une version avec `rejouable: false`, répétée sans clic.
+- Une répétition ratée rend le scénario au créateur avec l'étape en cause.
+- Une version non répétée ne se valide pas.
+- Valider ne donne rien à l'agent tant que le second clic n'a pas eu lieu.
+- Les versions vont dans `training_request_scenario`.
+- `Agent\Application\TrainingRequests` sert à la fois la page des demandes et les outils.
+
+**Le retour dans le fil**
+- `ConversationNotes` écrit une phrase quand :
+  - le scénario est proposé ;
+  - une répétition réussit ou échoue ;
+  - l'enregistrement se termine ;
+  - l'agent est arrêté.
+- C'est un message de l'assistant avec l'événement `note`. Aucun jeton n'est consommé. Claude le lit au tour suivant.
+
+**L'avancement**
+- L'agent envoie son journal toutes les 3 s. Un envoi raté est repris au suivant.
+- Sous le fil, une barre lit `GET …/conversations/{cid}/request` toutes les 4 s tant que l'agent travaille, par exemple « Répétition de la version 2 : étape 4 sur 9 ».
+- Quand le statut change, la barre relit les messages, ce qui fait apparaître la note.
+
+**Vérifié**
+- 1 159 tests au vert, plus `phpstan`, `phpcs`, `check-product-locale`, `cargo test` (113) et `cargo clippy`.
+- `ConversationToolsTest` couvre :
+  - le parcours complet dans un fil ;
+  - la répétition ratée ;
+  - une liste d'étapes refusée ;
+  - l'avancement en cours d'exécution ;
+  - l'isolation : un fil qui pointerait vers la demande d'une autre entreprise, et le fil d'un autre créateur ;
+  - le créateur seul, jamais un apprenant ;
+  - la note écrite dans le seul fil de la demande, sans appel à un modèle.
+- `TrainingLifecycleTest` couvre le cycle de vie et la vérification des étapes.
+- La page Conversation s'ouvre sans erreur dans le navigateur.
+
+**Pas encore fait**
+- **Le parcours réel n'a pas été joué.** Il demande la nouvelle version de l'agent sur le poste du bac à sable. Je n'ai pas créé de demande moi-même : l'ancien agent installé l'aurait prise et aurait pris la souris sans prévenir.
+- **Le test client du lot 3** est à faire par le fondateur :
+  - demander un tuto en une phrase ;
+  - corriger le scénario ;
+  - valider ;
+  - lancer l'enregistrement ;
+  - fermer l'onglet, revenir et retrouver l'avancement.
+- **Le canevas** reste vide : le scénario et ses captures y arrivent à l'étape 4.
+- **La dépense Claude** n'est toujours pas plafonnée, et les répétitions automatiques s'y ajoutent.

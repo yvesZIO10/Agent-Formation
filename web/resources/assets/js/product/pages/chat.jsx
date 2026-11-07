@@ -21,7 +21,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
  */
 
 /** The actions that wait for a click, as the server lists them (ConversationToolbox::CONFIRMED). */
+const CONFIRMED = new Set(['validate_scenario', 'start_recording', 'publish_content', 'assign_course', 'send_to_learners']);
+
 const toolLabels = () => ({
+    create_training_request: __('Tutorial request'),
+    get_job_status: __('State of the request'),
+    update_scenario: __('Scenario corrected'),
+    start_rehearsal: __('Rehearsal'),
     validate_scenario: __('Validate the scenario'),
     start_recording: __('Start the recording'),
     publish_content: __('Publish'),
@@ -263,6 +269,7 @@ function ConfirmationCard({ call, onDecide }) {
             <div className="flex items-center gap-2 text-sm">
                 <CircleAlert className="size-[18px] text-primary" />
                 <p className="font-semibold">{toolLabel(call.name)}</p>
+                {call.input?.version && <Badge variant="outline">{__('Version :n', { n: call.input.version })}</Badge>}
                 {!pending && (
                     <Badge variant={call.status === 'done' ? 'success' : 'outline'} className="ml-auto">
                         {call.status === 'done' ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
@@ -412,6 +419,11 @@ function applyEvent(messages, type, data) {
             const last = messages.findLast((m) => m.role === 'assistant');
             return last && last.status === 'streaming' ? update(last.id, () => ({ status: data.status === 'failed' ? 'failed' : 'complete' })) : messages;
         }
+        // What the platform writes when the agent finishes: no call to Claude.
+        case 'note':
+            return messages.some((m) => m.id === data.message_id)
+                ? messages
+                : [...messages, { id: data.message_id, role: 'assistant', text: data.text, status: 'complete', tool_calls: [], note: true }];
         case 'regenerate': {
             const at = messages.findIndex((m) => m.id === data.after_message_id);
             return at >= 0 ? messages.slice(0, at + 1) : messages;
@@ -421,7 +433,81 @@ function applyEvent(messages, type, data) {
     }
 }
 
-const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title'];
+const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note'];
+
+/** While the agent works, the bar asks often; otherwise it only follows what the turns change. */
+const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording'];
+
+function requestLine(request) {
+    const run = request.run && request.run.status === 'running' ? request.run : null;
+    const step = run?.step && run.total ? __(': step :step of :total', { step: run.step, total: run.total }) : '';
+    const n = request.version ?? 1;
+    return {
+        submitted: __('Waiting for a workstation: the agent will explore the task.'),
+        exploring: __('The agent explores the task') + (run?.step ? __(', step :step', { step: run.step }) : '') + '.',
+        proposed: request.rehearsed
+            ? __('Version :n of the scenario is ready to validate.', { n })
+            : __('Version :n of the scenario is to correct.', { n }),
+        rehearsal_queued: __('Waiting for a workstation to rehearse version :n.', { n }),
+        rehearsing: __('Rehearsal of version :n', { n }) + step + '.',
+        validated: __('Version :n is validated. The recording starts on your click.', { n }),
+        recording_queued: __('Waiting for a workstation to record.'),
+        recording: __('Recording') + step + '.',
+        completed: __('The tutorial is recorded.'),
+        rejected: __('The scenario was rejected.'),
+        failed: __('The request failed.'),
+    }[request.status] || request.status;
+}
+
+/** Under the thread: where its request is, and the step the agent is at, read every few seconds while it works. */
+function RequestProgress({ path, onChange }) {
+    const [request, setRequest] = useState(null);
+    const last = useRef(null);
+
+    useEffect(() => {
+        let alive = true;
+        let timer;
+        const read = async () => {
+            try {
+                const { data } = await api('GET', `${path}/request`);
+                if (!alive) {
+                    return;
+                }
+                setRequest(data);
+                const key = data ? `${data.status}:${data.version}:${data.run?.status}` : null;
+                if (last.current !== null && key !== last.current) {
+                    onChange();
+                }
+                last.current = key;
+                timer = setTimeout(read, data && ACTIVE.includes(data.status) ? 4000 : 15000);
+            } catch {
+                timer = alive ? setTimeout(read, 15000) : undefined;
+            }
+        };
+        read();
+        return () => {
+            alive = false;
+            clearTimeout(timer);
+        };
+    }, [path, onChange]);
+
+    if (!request) {
+        return null;
+    }
+    const run = request.run && request.run.status === 'running' ? request.run : null;
+    const share = run?.step && run.total ? Math.round((100 * run.step) / run.total) : null;
+    return (
+        <div className="mb-2 flex items-center gap-3 rounded-xl bg-fill-1 px-3 py-2 text-sm text-label-2" data-testid="request-progress" role="status">
+            {ACTIVE.includes(request.status) ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <FileVideo className="size-4 shrink-0" />}
+            <span className="min-w-0 flex-1 truncate">{requestLine(request)}</span>
+            {share !== null && (
+                <span className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-fill-3" aria-hidden>
+                    <span className="block h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${share}%` }} />
+                </span>
+            )}
+        </div>
+    );
+}
 
 /** The composer: 24 px corners, a soft shadow, the send button that turns green once there is text. */
 /**
@@ -607,6 +693,12 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
 }
 
 /** One thread: what it showed, then its events, live while Claude answers. */
+/** The messages of a thread as the server gives them, each call marked if it waits for a click. */
+const fromServer = (thread) => thread.messages.map((m) => ({
+    ...m,
+    tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: CONFIRMED.has(call.name) })),
+}));
+
 function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
     const { reload } = useConversations();
     const location = useLocation();
@@ -663,11 +755,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
             if (!alive) {
                 return;
             }
-            const confirmed = new Set(Object.keys(toolLabels()));
-            setMessages(thread.messages.map((m) => ({
-                ...m,
-                tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: confirmed.has(call.name) })),
-            })));
+            setMessages(fromServer(thread));
             cursor.current = thread.last_event;
             setModel(thread.model || DEFAULT_MODEL);
             setEffort(thread.effort || null);
@@ -686,6 +774,17 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
     useEffect(() => {
         bottom.current?.scrollIntoView({ block: 'end' });
     }, [messages]);
+
+    // The request moved: what the platform wrote about it is read again, unless Claude is writing.
+    const refresh = useCallback(() => {
+        if (source.current) {
+            return;
+        }
+        api('GET', path).then((thread) => {
+            setMessages(fromServer(thread));
+            cursor.current = Math.max(cursor.current, thread.last_event);
+        }).catch(() => {});
+    }, [path]);
 
     const post = async (value, attached) => {
         setSending(true);
@@ -889,6 +988,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
                         </div>
                     </div>
                     <div className={cn(COLUMN, 'pb-3')}>
+                        <RequestProgress path={path} onChange={refresh} />
                         {composer}
                         <p className="mt-2 text-center text-xs text-label-3">
                             {running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.')}

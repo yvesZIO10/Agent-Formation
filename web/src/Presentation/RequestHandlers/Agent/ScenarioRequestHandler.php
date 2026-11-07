@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Agent;
 
+use Conversation\Application\ConversationNotes;
 use Agent\Application\WorkstationAudit;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
@@ -23,6 +24,7 @@ class ScenarioRequestHandler extends WorkstationApi implements RequestHandlerInt
     public function __construct(
         private EntityManagerInterface $em,
         private WorkstationAudit $audit,
+        private ConversationNotes $notes,
     ) {
     }
 
@@ -50,6 +52,7 @@ class ScenarioRequestHandler extends WorkstationApi implements RequestHandlerInt
         }
 
         $this->audit->record($this->workstation($request), 'agent.scenario.proposed', 'training_request', (string) $training->getId());
+        $this->notes->proposed($training);
 
         return new JsonResponse(new TrainingRequestResource($training));
     }

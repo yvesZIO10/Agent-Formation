@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Conversation\Infrastructure;
+
+use Conversation\Application\ConversationToolbox;
+use Conversation\Application\Tools\CreateTrainingRequestTool;
+use Conversation\Application\Tools\GetJobStatusTool;
+use Conversation\Application\Tools\StartRecordingTool;
+use Conversation\Application\Tools\StartRehearsalTool;
+use Conversation\Application\Tools\UpdateScenarioTool;
+use Conversation\Application\Tools\ValidateScenarioTool;
+use Override;
+use Psr\Container\ContainerInterface;
+use Shared\Infrastructure\BootstrapperInterface;
+
+/** The tools Claude has in the thread of a creator (brief, lot 3). Which ones wait for a click: ConversationToolbox::CONFIRMED. */
+class ConversationModuleBootstrapper implements BootstrapperInterface
+{
+    public const TOOLS = [
+        CreateTrainingRequestTool::class,
+        GetJobStatusTool::class,
+        UpdateScenarioTool::class,
+        StartRehearsalTool::class,
+        ValidateScenarioTool::class,
+        StartRecordingTool::class,
+    ];
+
+    public function __construct(
+        private ContainerInterface $container,
+    ) {
+    }
+
+    #[Override]
+    public function bootstrap(): void
+    {
+        $toolbox = $this->container->get(ConversationToolbox::class);
+        foreach (self::TOOLS as $tool) {
+            $toolbox->register($this->container->get($tool));
+        }
+    }
+}

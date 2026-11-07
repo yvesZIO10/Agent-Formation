@@ -63,6 +63,9 @@ final class ConversationTest extends HttpTestCase
         unlink(self::$stateFile);
     }
 
+    /** @var array<string,\Conversation\Application\ConversationTool> */
+    private array $realTools = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -77,6 +80,8 @@ final class ConversationTest extends HttpTestCase
         $this->a = $this->company('alpha');
         $this->base = "/api/workspaces/{$this->a->id()}/conversations";
         $toolbox = $this->service(ConversationToolbox::class);
+        // The real tools come back after: the other suites use them.
+        $this->realTools = (new ReflectionProperty(ConversationToolbox::class, 'tools'))->getValue($toolbox);
         $toolbox->register($this->tool('start_recording'));
         $toolbox->register($this->tool('get_job_status'));
         // ffmpeg and whisper-cli stand in a script: known, quick, offline.
@@ -89,7 +94,7 @@ final class ConversationTest extends HttpTestCase
 
     protected function tearDown(): void
     {
-        (new ReflectionProperty(ConversationToolbox::class, 'tools'))->setValue($this->service(ConversationToolbox::class), []);
+        (new ReflectionProperty(ConversationToolbox::class, 'tools'))->setValue($this->service(ConversationToolbox::class), $this->realTools);
         $this->relayTo('https://api.anthropic.com', null);
         unset($_ENV['ENVIRONMENT'], $_ENV['MCP_CONNECTIONS_ALLOW_PRIVATE'], $_ENV['AUDIT_LOG_HMAC_KEYS'], $_ENV['AUDIT_LOG_HMAC_CURRENT_VERSION']);
         parent::tearDown();

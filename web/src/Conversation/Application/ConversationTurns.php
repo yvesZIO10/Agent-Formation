@@ -483,6 +483,21 @@ class ConversationTurns
         $this->events->append($conversation, 'finish', ['status' => $status]);
     }
 
+    /**
+     * A message the platform writes in the thread when the agent finishes,
+     * without asking Claude: nothing is billed. Claude reads it with the
+     * rest of the thread on the next turn.
+     */
+    public function note(ConversationEntity $conversation, string $text): ConversationMessageEntity
+    {
+        $message = $this->message($conversation, MessageRole::ASSISTANT, [['type' => 'text', 'text' => $text]]);
+        $conversation->touch();
+        $this->em->flush();
+        $this->events->append($conversation, 'note', ['message_id' => (string) $message->getId(), 'text' => $text]);
+
+        return $message;
+    }
+
     /** @param list<array<string,mixed>> $content */
     private function message(
         ConversationEntity $conversation,
