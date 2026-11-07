@@ -5,15 +5,21 @@ declare(strict_types=1);
 namespace Agent\Domain\ValueObjects;
 
 /**
- * submitted > exploring > proposed > validated > recording > completed.
- * Only a person moves a request from proposed: to validated, or to rejected.
+ * submitted > exploring > proposed > validated > recording_queued > recording > completed.
+ *
+ * A correction sends a proposed or validated request to rehearsal_queued, then
+ * rehearsing, and back to proposed. Only a person validates, rejects or starts
+ * the recording: two separate clicks, validating films nothing.
  */
 enum TrainingRequestStatus: string
 {
     case SUBMITTED = 'submitted';
     case EXPLORING = 'exploring';
     case PROPOSED = 'proposed';
+    case REHEARSAL_QUEUED = 'rehearsal_queued';
+    case REHEARSING = 'rehearsing';
     case VALIDATED = 'validated';
+    case RECORDING_QUEUED = 'recording_queued';
     case RECORDING = 'recording';
     case COMPLETED = 'completed';
     case REJECTED = 'rejected';
@@ -24,8 +30,21 @@ enum TrainingRequestStatus: string
     {
         return match ($this) {
             self::SUBMITTED => AgentRunKind::EXPLORATION,
-            self::VALIDATED => AgentRunKind::RECORDING,
+            self::REHEARSAL_QUEUED => AgentRunKind::REHEARSAL,
+            self::RECORDING_QUEUED => AgentRunKind::RECORDING,
             default => null,
         };
+    }
+
+    /** @return list<self> What a workstation picks up. */
+    public static function waitingForARun(): array
+    {
+        return array_values(array_filter(self::cases(), static fn(self $s): bool => $s->nextRun() !== null));
+    }
+
+    /** Whether the scenario can still be corrected: never while a run works on it. */
+    public function isCorrectable(): bool
+    {
+        return in_array($this, [self::PROPOSED, self::VALIDATED], true);
     }
 }

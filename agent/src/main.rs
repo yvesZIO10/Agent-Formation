@@ -13,6 +13,7 @@ mod rejeu;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::{Value, json};
 
@@ -59,6 +60,8 @@ Comme au lot 0, seul le premier essai d'une série est filmé.";
 
 /// Entre deux questions à la plateforme quand rien n'attend.
 const ATTENTE_DEMANDES: f64 = 5.0;
+/// Tous les combien la plateforme reçoit les gestes faits pendant une exécution.
+const ENVOI_JOURNAL_MS: u64 = 3000;
 
 #[derive(Debug, PartialEq)]
 struct Options {
@@ -312,7 +315,10 @@ fn serie(
     }
     // Un film raté dit pourquoi : la personne qui a demandé ne voit pas le dossier du poste.
     match bilans.last() {
-        Some(b) if !openscreen.is_empty() && reussis < faits && !b.arret_urgence => Err(cause_film(b)),
+        // Une répétition demandée par la plateforme dit aussi où elle a calé : le créateur corrige cette étape.
+        Some(b) if (!openscreen.is_empty() || o.commande == "repetition") && reussis < faits && !b.arret_urgence => {
+            Err(cause_film(b))
+        }
         _ => Ok(reussis == faits),
     }
 }
@@ -556,9 +562,28 @@ fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste
     let (id, genre) = (execution["id"].as_str().unwrap_or_default(), execution["kind"].as_str().unwrap_or_default());
     println!("{genre} : {}", execution["request"]["prompt"].as_str().unwrap_or_default());
     journal::vider();
-    let resultat = executer(o, liaison, &execution, arret, poste);
+    // Le journal part au fil de l'eau : la plateforme montre l'avancement pendant que l'agent travaille.
+    let fini = AtomicBool::new(false);
+    let resultat = std::thread::scope(|s| {
+        s.spawn(|| {
+            while !fini.load(Ordering::Relaxed) {
+                for _ in 0..(ENVOI_JOURNAL_MS / 250) {
+                    if fini.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                }
+                if let Err(e) = liaison.envoyer_journal(id) {
+                    eprintln!("journal en attente : {e}");
+                }
+            }
+        });
+        let r = executer(o, liaison, &execution, arret, poste);
+        fini.store(true, Ordering::Relaxed);
+        r
+    });
     // Le journal local reste dans le dossier de l'exécution : un envoi raté ne perd rien.
-    if let Err(e) = liaison.journal(id, &journal::vider()) {
+    if let Err(e) = liaison.envoyer_journal(id) {
         eprintln!("journal non envoyé : {e}");
     }
     let statut = match &resultat {
@@ -588,6 +613,7 @@ fn raison(dossier: &Path, genre: &str) -> String {
     let statut = rapport["statut"].as_str().unwrap_or_default();
     match statut.strip_prefix("ÉCHEC : ") {
         _ if genre == "recording" => "Le film n'a pas pu être tourné : le guide n'a pas abouti à la reprise.".into(),
+        _ if genre == "rehearsal" => "La répétition du scénario corrigé n'a pas abouti.".into(),
         Some(cause) => format!("L'agent n'a pas pu faire la tâche : {cause}"),
         None if rapport["controle_fichier"] == false => {
             "Le document obtenu ne correspond pas à ce que demandait la consigne.".into()
@@ -637,6 +663,12 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
                 liaison.proposer(execution["id"].as_str().unwrap_or_default(), &guide)?;
             }
             Ok(rejouable)
+        }
+        // Le scénario corrigé dans la conversation, joué une fois, jamais filmé : il s'arrête avant le geste irréversible.
+        Some("rehearsal") => {
+            fs::write(&od.guide, demande["scenario"].to_string()).map_err(|e| e.to_string())?;
+            let orepete = Options { commande: "repetition".into(), ..od };
+            serie(&orepete, &claude, arret, poste, &tache_prete(&orepete)?, &[])
         }
         Some("recording") => {
             fs::write(&od.guide, demande["scenario"].to_string()).map_err(|e| e.to_string())?;

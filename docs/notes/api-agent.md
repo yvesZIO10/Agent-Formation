@@ -83,18 +83,23 @@ Chaque requête authentifiée met à jour la dernière activité, à la minute p
 
 Dans le scénario, une étape à `"ajoutee": true` n'apparaît pas dans la démonstration de l'expert. La page des demandes la signale avant la validation.
 
-Une étape à `"irreversible": true` est la dernière. La garde de l'agent l'a jugée impossible à défaire : elle n'a été ni faite pendant l'exploration, ni répétée. Elle ne sera faite qu'au film, et la validation par une personne vaut confirmation. La page des demandes l'affiche avec le badge « Irréversible ».
+Une étape à `"irreversible": true` est la dernière. La garde de l'agent l'a jugée impossible à défaire : elle n'a été ni faite pendant l'exploration, ni répétée. Elle ne sera faite qu'au film, que la personne lance par un clic séparé de la validation. La page des demandes l'affiche avec le badge « Irréversible ».
 
 | Statut de la demande | Signification |
 | --- | --- |
 | `submitted` | À explorer. Rendue par `next` |
 | `exploring` | Une exploration tourne |
 | `proposed` | Scénario en attente d'une personne |
-| `validated` | À enregistrer, `scenario` rempli. Rendue par `next` |
+| `rehearsal_queued` | Scénario corrigé dans la conversation, à répéter. Rendue par `next` |
+| `rehearsing` | Une répétition tourne |
+| `validated` | Validé, en attente du clic « Lancer l'enregistrement ». Pas rendue par `next` |
+| `recording_queued` | À enregistrer, `scenario` rempli. Rendue par `next` |
 | `recording` | Un enregistrement tourne |
 | `completed`, `rejected`, `failed` | Terminée |
 
-Seule une personne fait passer une demande de `proposed` à `validated` ou `rejected`. Aucune route agent ne le permet.
+Seule une personne fait passer une demande de `proposed` à `validated` ou `rejected`, puis de `validated` à `recording_queued`. Aucune route agent ne le permet.
+
+Une correction écrit une nouvelle version du scénario avec `"rejouable": false`. Une répétition `succeeded` la passe à `true` et rend la demande à `proposed`. Une répétition ratée la rend aussi à `proposed`, avec la raison dans `failure_reason` : la personne corrige à nouveau.
 
 ## Exécutions
 
@@ -104,7 +109,7 @@ Seule une personne fait passer une demande de `proposed` à `validated` ou `reje
 { "request_id": "…" }
 ```
 
-`201`. Le genre vient du statut de la demande : `exploration` depuis `submitted`, `recording` depuis `validated`. L'agent ne le choisit pas. Si deux postes tentent en même temps, un seul obtient la demande, l'autre reçoit `409`.
+`201`. Le genre vient du statut de la demande : `exploration` depuis `submitted`, `rehearsal` depuis `rehearsal_queued`, `recording` depuis `recording_queued`. L'agent ne le choisit pas. Si deux postes tentent en même temps, un seul obtient la demande, l'autre reçoit `409`.
 
 ```json
 {
@@ -148,7 +153,7 @@ Une exécution sert à un seul poste : un autre poste reçoit `404`.
                 "reason": "Bouton Gras du ruban", "duration_ms": 812, "screenshot_sha256": "…" } ] }
 ```
 
-Chaque événement devient une ligne `agent.step` du journal d'audit signé. `phase` vaut `exploration`, `repetition` ou `recording`. `reason` fait 250 octets au plus, et `screenshot_sha256` est l'empreinte de la capture, qui reste sur le poste. Aucune valeur tapée n'est envoyée. L'agent envoie son journal juste avant `PATCH /runs/{id}`.
+Chaque événement devient une ligne `agent.step` du journal d'audit signé. `phase` vaut `exploration`, `repetition` ou `recording`. `reason` fait 250 octets au plus, et `screenshot_sha256` est l'empreinte de la capture, qui reste sur le poste. Aucune valeur tapée n'est envoyée. L'agent envoie son journal toutes les 3 secondes pendant l'exécution, puis une dernière fois juste avant `PATCH /runs/{id}`. Un envoi raté est repris au suivant.
 
 ## Relais Claude
 
@@ -179,4 +184,5 @@ Corps et réponses ne sont ni journalisés ni stockés. Seuls le modèle, les to
 2. `GET /requests/next` régulièrement.
 3. `POST /runs`, puis selon `kind` :
    - `exploration` : relais Claude, `PUT /runs/{id}/scenario`, `POST /runs/{id}/events`, `PATCH /runs/{id}` ;
+   - `rehearsal` : rejeu du scénario de la réponse une fois, sans film, jusqu'avant l'étape irréversible, puis `POST /runs/{id}/events` et `PATCH /runs/{id}` ;
    - `recording` : rejeu du scénario de la réponse, relais Claude, `POST /runs/{id}/events`, `PATCH /runs/{id}`.

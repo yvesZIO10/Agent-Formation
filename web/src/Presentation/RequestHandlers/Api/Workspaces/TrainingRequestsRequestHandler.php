@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Doctrine\ORM\EntityManagerInterface;
@@ -32,6 +33,7 @@ class TrainingRequestsRequestHandler extends WorkspaceApi implements
         private WorkspaceAccessControl $ac,
         private Validator $validator,
         private EntityManagerInterface $em,
+        private TrainingRequests $requests,
     ) {
     }
 
@@ -68,14 +70,13 @@ class TrainingRequestsRequestHandler extends WorkspaceApi implements
             throw new ValidationException('The address of the page is required for a website.', 'url');
         }
 
-        $training = new TrainingRequestEntity(
+        $training = $this->requests->create(
             $workspace,
             $user,
             $payload->prompt,
             TrainingSoftware::from($payload->software),
             $payload->url ?? null,
         );
-        $this->em->persist($training);
 
         return new JsonResponse(new TrainingRequestResource($training), StatusCode::CREATED);
     }

@@ -102,6 +102,16 @@ impl Liaison {
         Ok(())
     }
 
+    /// Ce que l'agent a fait depuis le dernier envoi, pendant l'exécution : la plateforme suit l'avancement en direct.
+    /// Un envoi raté remet les événements dans le tampon, le prochain les reprend.
+    pub fn envoyer_journal(&self, execution: &str) -> Result<(), String> {
+        let evenements = crate::journal::vider();
+        if evenements.is_empty() {
+            return Ok(());
+        }
+        self.journal(execution, &evenements).inspect_err(|_| crate::journal::remettre(evenements))
+    }
+
     /// Les appels à Claude de cette exécution, par la plateforme.
     pub fn claude(&self, execution: &str) -> Claude {
         Claude::relais(format!("{}/api/agent/runs/{execution}/claude/messages", self.adresse), &self.jeton)
@@ -307,6 +317,22 @@ mod tests {
         assert_eq!(lire_lien("agent-formation://identifiant?site=erp.test%3A8080").unwrap().1["site"], "erp.test:8080");
         assert_eq!(decoder("a+b%20c%zz%E2%82%AC%"), "a b c%zz€%", "un % mal formé reste tel quel");
         assert!(lire_lien("https://pirate.test/?code=x").is_err());
+    }
+
+    #[test]
+    fn journal_en_direct_garde_ce_qui_n_est_pas_parti() {
+        use crate::journal::{self, Evenement};
+        let _v = journal::VERROU.lock().unwrap_or_else(|p| p.into_inner());
+        journal::vider();
+        journal::noter(Evenement { phase: "essai-direct", etape: 1, action: "key", decision: "fait", raison: "", duree_ms: 1, ecran: None });
+        let (base, recues) = faux_serveur(vec![(503, "{}".into()), (200, "{}".into())]);
+        let liaison = Liaison::nouvelle(&base, "jeton".into());
+        assert!(liaison.envoyer_journal("e1").is_err(), "la plateforme ne répond pas");
+        liaison.envoyer_journal("e1").unwrap();
+        let recues = recues.lock().unwrap();
+        assert_eq!(recues.len(), 2);
+        assert!(recues[1].contains("essai-direct"), "le second envoi reprend ce que le premier n'a pas pu livrer");
+        assert!(liaison.envoyer_journal("e1").is_ok(), "rien de nouveau, aucun appel");
     }
 
     #[test]

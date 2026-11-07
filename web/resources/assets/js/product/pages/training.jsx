@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileVideo } from 'lucide-react';
 import { __ } from '../../base/translate';
-import { EmptyState, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, EmptyState, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, dateOf, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -13,7 +13,10 @@ const statusLabels = () => ({
     submitted: __('Waiting for the agent'),
     exploring: __('The agent is exploring'),
     proposed: __('Scenario to validate'),
-    validated: __('Validated, waiting for the agent'),
+    rehearsal_queued: __('Corrected, waiting for the rehearsal'),
+    rehearsing: __('The agent is rehearsing'),
+    validated: __('Validated, ready to record'),
+    recording_queued: __('Waiting for the agent to record'),
     recording: __('The agent is recording'),
     completed: __('Finished'),
     rejected: __('Rejected'),
@@ -87,7 +90,7 @@ function Scenario({ scenario }) {
         <div className="grid gap-2">
             {irreversible && (
                 <Alert variant="destructive">
-                    {__('A step cannot be undone. The agent stopped just before it: it will do it for the first time during the recording, once you validate.')}
+                    {__('A step cannot be undone. The agent stopped just before it: it will do it for the first time during the recording, once you start it.')}
                 </Alert>
             )}
             {added > 0 && (
@@ -114,7 +117,7 @@ function Scenario({ scenario }) {
 }
 
 const phaseLabels = () => ({ exploration: __('Exploration'), repetition: __('Rehearsal'), recording: __('Recording') });
-const kindLabels = () => ({ exploration: __('Exploration'), recording: __('Recording') });
+const kindLabels = () => ({ exploration: __('Exploration'), rehearsal: __('Rehearsal'), recording: __('Recording') });
 
 /** What the agent did, gesture by gesture, read back from the signed ledger. Loaded when opened. */
 function Journal({ path }) {
@@ -154,17 +157,32 @@ function Journal({ path }) {
     );
 }
 
-function Decision({ path, reload }) {
+function Decision({ path, item, reload }) {
     const submission = useSubmit(async (decision) => {
         await api('PATCH', path, { decision });
         await reload();
     });
 
+    if (item.status === 'validated') {
+        // The second click: validating films nothing.
+        return (
+            <ConfirmDialog
+                trigger={<Button size="sm" className="justify-self-start">{__('Start the recording')}</Button>}
+                title={__('Start the recording?')}
+                description={__('A workstation of the company films the validated scenario, the irreversible step included.')}
+                confirm={__('Start the recording')}
+                destructive={false}
+                onConfirm={() => api('PATCH', path, { decision: 'recording' }).then(reload)}
+            />
+        );
+    }
+
     return (
         <div className="grid gap-2">
             <FormError submission={submission} />
+            {!item.is_rehearsed && <p className="text-xs text-muted-foreground">{__('This version was not rehearsed successfully: correct it in the conversation.')}</p>}
             <div className="flex gap-2">
-                <Button size="sm" busy={submission.busy} onClick={() => submission.submit('validated')}>{__('Validate the scenario')}</Button>
+                <Button size="sm" busy={submission.busy} disabled={!item.is_rehearsed} onClick={() => submission.submit('validated')}>{__('Validate the scenario')}</Button>
                 <Button size="sm" variant="outline" disabled={submission.busy} onClick={() => submission.submit('rejected')}>{__('Reject')}</Button>
             </div>
         </div>
@@ -216,7 +234,7 @@ export function Training() {
                                 </p>
                                 {item.failure_reason && <Alert variant="destructive">{item.failure_reason}</Alert>}
                                 {item.scenario && <Scenario scenario={item.scenario} />}
-                                {item.status === 'proposed' && <Decision path={`${path}/${item.id}`} reload={reload} />}
+                                {['proposed', 'validated'].includes(item.status) && <Decision path={`${path}/${item.id}`} item={item} reload={reload} />}
                                 {item.status !== 'submitted' && <Journal path={`${path}/${item.id}`} />}
                             </Card>
                         </li>
