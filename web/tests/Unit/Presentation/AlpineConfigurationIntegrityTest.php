@@ -60,7 +60,6 @@ final class AlpineConfigurationIntegrityTest extends TestCase
     {
         $files = [
             '/resources/views/layouts/base.twig' => '/resources/assets/js/base/index.js',
-            '/resources/views/layouts/main.twig' => "/resources/assets/js/' ~ view_namespace ~ '/index.js",
         ];
 
         foreach ($files as $file => $needle) {
@@ -73,23 +72,6 @@ final class AlpineConfigurationIntegrityTest extends TestCase
                 "Primary script is nested in a template in {$file}"
             );
         }
-    }
-
-    public function testSidebarSectionsUseAnExplicitAlpineVisibilityContract(): void
-    {
-        $template = (string) file_get_contents(
-            $this->root . '/resources/views/snippets/navigation.twig'
-        );
-        $component = (string) file_get_contents(
-            $this->root . '/resources/assets/js/base/nav-section.js'
-        );
-
-        // Version 5 renders app and admin sections from one loop, namespaced by view.
-        self::assertStringContainsString('data-nav-section-toggle="{{ view_namespace }}.{{ state_key }}"', $template);
-        self::assertGreaterThanOrEqual(1, substr_count($template, 'x-show="expanded"'));
-        self::assertGreaterThanOrEqual(1, substr_count($template, ':aria-expanded="expanded.toString()"'));
-        self::assertStringContainsString('typeof stored[id] === \'boolean\'', $component);
-        self::assertStringContainsString('writeState(namespace, key, this.expanded)', $component);
     }
 
     private function templateDepth(string $source): int

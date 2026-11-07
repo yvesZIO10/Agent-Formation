@@ -58,12 +58,12 @@ async function configureBackOffice(browser, project) {
     await page.waitForURL('**/admin**');
 
     await page.goto('/admin/settings/payments/paystack');
-    await page.locator('input[id="paystack[secret_key]"]').fill(PAYSTACK_KEY);
+    await page.locator('input[id="f-paystack.secret_key"]').fill(PAYSTACK_KEY);
     await shot(page, project, 'admin-paystack');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByText(/enregistr/i).first()).toBeVisible();
     await page.reload();
-    await expect(page.locator('input[id="paystack[secret_key]"]')).toHaveAttribute('placeholder', /enregistr/i);
+    await expect(page.locator('input[id="f-paystack.secret_key"]')).toHaveAttribute('placeholder', /enregistr/i);
 
     // Stockage du plan Équipe, saisi en Go.
     await page.goto('/admin/plans/11111111-0000-4000-8000-000000000002');

@@ -41,7 +41,6 @@ const input = {
     base: './resources/assets/js/base/index.js',
     product: './resources/assets/js/product/main.jsx',
     productStyle: './resources/assets/css/product.css',
-    admin: './resources/assets/js/admin/index.js',
     style: './resources/assets/css/index.css',
     icons: './resources/assets/css/icons.css',
 };

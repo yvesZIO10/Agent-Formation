@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MySql;
 
+use Option\Infrastructure\OptionResolver;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role;
 
@@ -27,6 +28,7 @@ final class AdminScreensTest extends HttpTestCase
     {
         $paths = ['', '/dashboard', '/users', '/workspaces', '/plans', '/subscriptions', '/orders', '/coupons', '/models'];
         $paths = [...$paths, '/users/new', '/plans/new', '/coupons/new', '/plans/duplicate/' . self::SOME_ID];
+        $paths = [...$paths, '/settings', '/settings/general', '/settings/identity-providers/google', '/status'];
         foreach (['users', 'workspaces', 'plans', 'subscriptions', 'orders', 'coupons', 'plan-snapshots'] as $record) {
             $paths[] = "/{$record}/" . self::SOME_ID;
         }
@@ -127,6 +129,67 @@ final class AdminScreensTest extends HttpTestCase
         $response = $this->request('DELETE', "/admin/api/orders/{$order}/approve", $this->admin);
 
         self::assertContains($response->getStatusCode(), [404, 405], 'only « reject » is left');
+    }
+
+    public function testTheSettingsNeverCarryASecretInClear(): void
+    {
+        $secrets = [
+            'paystack' => ['secret_key' => 'sk_test_never-shown-1'],
+            'anthropic' => ['api_key' => 'sk-ant-never-shown-2'],
+            'openrouter' => ['api_key' => 'sk-or-never-shown-3'],
+            'recaptcha' => ['secret_key' => 'never-shown-4'],
+        ];
+        $saved = $this->request('POST', '/admin/api/options', $this->admin, $secrets);
+        self::assertSame(204, $saved->getStatusCode());
+        $this->readTheOptionsAgain();
+
+        $response = $this->request('GET', '/admin/api/settings', $this->admin);
+        self::assertSame(200, $response->getStatusCode());
+        $body = (string) $response->getBody();
+        foreach (['sk_test_never-shown-1', 'sk-ant-never-shown-2', 'sk-or-never-shown-3', 'never-shown-4'] as $secret) {
+            self::assertStringNotContainsString($secret, $body);
+        }
+        $options = $this->json($response)['options'];
+        self::assertSame('__SECRET_CONFIGURED__', $options['paystack']['secret_key']);
+        self::assertSame('__SECRET_CONFIGURED__', $options['anthropic']['api_key']);
+        self::assertNotEmpty($this->json($response)['currencies'], 'the selects have their lists');
+    }
+
+    public function testTheServerSettingsAreNotChangedFromTheAdministration(): void
+    {
+        $response = $this->request('POST', '/admin/api/options', $this->admin, ['env' => ['DEBUG' => '1', 'CACHE' => '0']]);
+
+        self::assertSame(422, $response->getStatusCode());
+        $this->readTheOptionsAgain();
+        $options = $this->json($this->request('GET', '/admin/api/settings', $this->admin))['options'];
+        self::assertArrayNotHasKey('env', $options, 'nothing of it is stored either');
+    }
+
+    public function testTheStatusIsOnlyRead(): void
+    {
+        $status = $this->json($this->request('GET', '/admin/api/status', $this->admin));
+
+        foreach (['debug', 'cache', 'environment', 'database', 'cron', 'version'] as $fact) {
+            self::assertArrayHasKey($fact, $status);
+        }
+        self::assertContains($this->request('POST', '/admin/api/status', $this->admin)->getStatusCode(), [404, 405]);
+    }
+
+    public function testTheSettingsAndTheStatusAreClosedToACustomer(): void
+    {
+        $customer = $this->company('alpha')->owner;
+
+        foreach (['/admin/api/settings', '/admin/api/status'] as $path) {
+            self::assertSame(401, $this->request('GET', $path, $customer)->getStatusCode(), $path);
+        }
+        self::assertSame(401, $this->request('POST', '/admin/api/options', $customer, ['site' => ['name' => 'x']])->getStatusCode());
+    }
+
+    /** A new request is a new process in production: the options are read again. */
+    private function readTheOptionsAgain(): void
+    {
+        $resolver = $this->service(OptionResolver::class);
+        (fn() => $this->isRetrieved = false)->call($resolver);
     }
 
     public function testTheDashboardIsClosedToACustomer(): void

@@ -27,6 +27,7 @@ import { Models } from './admin/models';
 import {
     CouponScreen, OrderScreen, PlanScreen, SnapshotScreen, SubscriptionScreen, UserScreen, WorkspaceScreen,
 } from './admin/records';
+import { SettingsIndex, SettingsScreen, StatusScreen } from './admin/settings';
 
 const NotFound = () => (
     <div className="mx-auto max-w-lg p-6">
@@ -87,6 +88,9 @@ function App() {
                     <Route path="coupons/new" element={<CouponScreen />} />
                     <Route path="coupons/:id" element={<CouponScreen />} />
                     <Route path="models" element={<Models />} />
+                    <Route path="settings" element={<SettingsIndex />} />
+                    <Route path="settings/*" element={<SettingsScreen />} />
+                    <Route path="status" element={<StatusScreen />} />
                     <Route path="*" element={<NotFound />} />
                 </Route>
                 <Route path="*" element={<NotFound />} />

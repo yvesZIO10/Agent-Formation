@@ -97,3 +97,68 @@ Les sept fiches sont regroupées dans `product/admin/records.jsx`. Chacune a un 
 - La largeur téléphone n'a pas été vérifiée.
 
 **Reste à faire** : la PR 3, paramètres et statut.
+
+**Parcours e2e lancé après la PR 2** : la partie admin du début est passée. C'est la saisie de la clé Paystack de test et la modification du stockage en Go sur la nouvelle fiche forfait.
+
+Le parcours client a échoué avant la partie admin, pour deux raisons sans lien avec cette refonte :
+- Sur ordinateur, les forfaits locaux « PROVISOIRE » coûtent 0 F CFA. Le paiement est donc sauté, alors que le test attend la page Paystack.
+- Sur téléphone, la session retombe sur la connexion au moment d'ouvrir les invitations.
+
+Le script remplace aussi la clé Paystack de la base locale par une fausse clé de test. Il faut ressaisir la vraie clé de test après chaque lancement.
+
+## PR 3 : paramètres et statut (`feat/admin-react-parametres`)
+
+**Côté serveur**
+- `GET /admin/api/settings` remplace les trois lectures prévues. Il renvoie :
+  - les options, filtrées par le même `OptionViewDataSanitizer` que les pages Twig, donc chaque secret vaut le marqueur `__SECRET_CONFIGURED__` et n'apparaît jamais en clair ;
+  - les listes des menus déroulants : devises, fournisseurs de taux, moteurs de taxes, stockages ;
+  - le manifeste PWA et la version de conservation du serveur ;
+  - les langues avec leur avancement.
+- `GET /admin/api/status` donne les faits du serveur, la version et l'état du cron. Pour le cron, il réutilise `SchedulerHealthProbe`.
+- `POST /admin/api/options` refuse la clé `env` avec une 422. L'administration n'écrit plus jamais dans `.env` : le code de `Easy\Menv` est retiré du contrôleur.
+- `AdminProductView` sert `/admin/settings/**` et `/admin/status`.
+
+**Côté écran** (`product/admin/settings.jsx`)
+- Les pages qui ne sont que des champs sont des déclarations lues par un `SettingsForm` générique.
+  - Types de champs : texte, zone de texte, nombre, interrupteur, liste, secret, couleur, fichier, modes, copie.
+  - Un champ peut dépendre d'un autre et n'apparaître que s'il est activé.
+  - L'envoi suit l'ancien protocole : multipart, clés entre crochets, `'1'`/`'0'`, champs masqués non envoyés (la fusion garde leur valeur).
+- Les secrets : un champ vide garde la valeur enregistrée, « Supprimer cette valeur » envoie `''`.
+- Pages concernées :
+  - général, comptes, apparence, logo, facturation, Paystack, CurrencyAPI ;
+  - e-mail, SMTP (l'enregistrement teste la connexion), politiques, coordonnées publiques ;
+  - reCAPTCHA, stockage, Claude, OpenRouter ;
+  - les 4 fournisseurs d'identité et les 4 balises de script.
+- Trois pages ont leur propre écran : les langues (`/options/locale`), la PWA (seul l'interrupteur se modifie, le manifeste est affiché) et le statut.
+- Le statut est en lecture seule. Le débogage et le cache s'affichent sans interrupteur. « Vider le cache » est gardé.
+- L'index des paramètres est une liste de cartes groupées, avec l'état activé ou désactivé des pages qui en ont un.
+
+**Pas repris**
+- Les pages « Moteurs de taxes » et « Stockages cloud », qui affichaient seulement « Non disponible ».
+- Les index d'une seule carte : Paystack et CurrencyAPI sont reliés directement.
+- Le bloc « AI watch » du statut, qui lisait une variable et des routes inexistantes.
+- Les composants Alpine morts (`models`, `llm`, `recharged`).
+- Le chargement de tous les forfaits sur chaque page.
+
+**Supprimé**
+- Les 31 pages de paramètres, le statut et la page CurrencyAPI du module de facturation, ainsi que leurs contrôleurs.
+- Tout `resources/assets/js/admin/` et l'entrée `admin` de Vite.
+- `layouts/main.twig` et 17 sections et fragments que plus rien n'incluait.
+- Deux tests qui vérifiaient ces gabarits : le menu du compte en Twig et la barre latérale Alpine.
+
+**Tests**
+- `AdminScreensTest` vérifie :
+  - les paramètres et le statut sont servis par React ;
+  - aucun secret ne revient en clair (Paystack, Anthropic, OpenRouter, reCAPTCHA) ;
+  - la clé `env` est refusée et rien n'est stocké ;
+  - le statut n'a pas d'écriture ;
+  - un client reçoit 401 sur les paramètres, le statut et l'enregistrement des options.
+- Résultats : phpunit (1 137 tests), phpstan, phpcs et `check-product-locale` passent.
+- `parcours.spec.js` vise le nouveau champ Paystack.
+
+**Vérifié à l'écran** (Chrome, sans rien enregistrer) : l'index, Facturation, Paystack, Langues, Apparence, Google et Statut s'affichent, et la console ne montre aucune erreur.
+
+**À signaler, non corrigé**
+- `/admin/api/options` accepte toujours les clés `locale` et `pwa`. Cela contourne les règles de leurs routes dédiées (au moins une langue activée, manifeste figé). Je propose de les refuser comme `env`.
+- Le registre PHP du menu (`Shared/Infrastructure/Navigation`) ne sert plus à aucun gabarit. Il enregistre pourtant les fonctions `__()` de traduction au passage, donc je l'ai laissé. Son retrait demande de déplacer cet enregistrement.
+- Alpine et les CSS d'Avatawork servent encore à `base.twig` (page des politiques). Leur retrait est la PR 4 proposée.
