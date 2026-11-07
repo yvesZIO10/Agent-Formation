@@ -24,6 +24,9 @@ import {
     CouponsList, OrdersList, PlansList, SubscriptionsList, UsersList, WorkspacesList,
 } from './admin/lists';
 import { Models } from './admin/models';
+import {
+    CouponScreen, OrderScreen, PlanScreen, SnapshotScreen, SubscriptionScreen, UserScreen, WorkspaceScreen,
+} from './admin/records';
 
 const NotFound = () => (
     <div className="mx-auto max-w-lg p-6">
@@ -67,11 +70,22 @@ function App() {
                     <Route index element={<Dashboard />} />
                     <Route path="dashboard" element={<Navigate to="/admin" replace />} />
                     <Route path="users" element={<UsersList />} />
+                    <Route path="users/new" element={<UserScreen />} />
+                    <Route path="users/:id" element={<UserScreen />} />
                     <Route path="workspaces" element={<WorkspacesList />} />
+                    <Route path="workspaces/:id" element={<WorkspaceScreen />} />
                     <Route path="plans" element={<PlansList />} />
+                    <Route path="plans/new" element={<PlanScreen />} />
+                    <Route path="plans/:id" element={<PlanScreen />} />
+                    <Route path="plans/duplicate/:id" element={<PlanScreen duplicate />} />
+                    <Route path="plan-snapshots/:id" element={<SnapshotScreen />} />
                     <Route path="subscriptions" element={<SubscriptionsList />} />
+                    <Route path="subscriptions/:id" element={<SubscriptionScreen />} />
                     <Route path="orders" element={<OrdersList />} />
+                    <Route path="orders/:id" element={<OrderScreen />} />
                     <Route path="coupons" element={<CouponsList />} />
+                    <Route path="coupons/new" element={<CouponScreen />} />
+                    <Route path="coupons/:id" element={<CouponScreen />} />
                     <Route path="models" element={<Models />} />
                     <Route path="*" element={<NotFound />} />
                 </Route>

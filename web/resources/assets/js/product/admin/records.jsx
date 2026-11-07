@@ -1,0 +1,987 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Check, Copy, Pencil, RefreshCw, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { __ } from '../../base/translate';
+import { ConfirmDialog, EmptyState, Field, FormError, LoadError, Loading, PageHeader } from '../common';
+import { dateOf, humanError, useResource, useSubmit } from '../lib';
+import { Button } from '../ui/button';
+import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
+import { Label, Textarea } from '../ui/input';
+import { Alert, Badge, Card } from '../ui/misc';
+import { Select } from '../ui/select';
+import { Checkbox, Switch } from '../ui/switch';
+import {
+    adminApi, billingCycleLabels, currencyCode, decimals, orderStatusLabels, planStatusLabels, price, statusVariant, subscriptionStatusLabels,
+} from './lib';
+import { usePlans } from './lists';
+import { useAdmin } from './shell';
+
+const GIGABYTE = 1073741824;
+const NONE = 'all';
+
+/** A number field left empty for « unlimited ». */
+const cap = (value) => (value === '' || value === null || value === undefined ? null : Number(value));
+const shown = (value) => (value === null || value === undefined ? '' : String(value));
+const unlimited = (value, unit = (v) => v) => (value === null || value === undefined ? __('Unlimited') : unit(value));
+
+/** One record of the admin API: loading, missing, failing, then drawn. */
+function Record({ path, back, children }) {
+    const state = useResource(() => (path ? adminApi('GET', path) : Promise.resolve(null)), path);
+    if (state.loading && !state.data) {
+        return <Loading />;
+    }
+    if (state.error?.status === 404) {
+        return (
+            <EmptyState title={__('This page does not exist.')}>
+                <Button asChild variant="outline" className="mt-4"><Link to={back.to}>{back.label}</Link></Button>
+            </EmptyState>
+        );
+    }
+    if (state.error) {
+        return <LoadError error={state.error} retry={state.reload} />;
+    }
+    return children(state.data, state.reload);
+}
+
+const Back = ({ to, label }) => (
+    <Link to={to} className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-label-1">
+        <ArrowLeft className="size-4" aria-hidden />{label}
+    </Link>
+);
+
+const Section = ({ title, action, children, className }) => (
+    <Card className={`p-5 sm:p-6 ${className || ''}`}>
+        {(title || action) && (
+            <div className="mb-4 flex items-center justify-between gap-2">
+                <h2 className="font-semibold">{title}</h2>
+                {action}
+            </div>
+        )}
+        {children}
+    </Card>
+);
+
+const Facts = ({ items }) => (
+    <dl className="grid gap-4 sm:grid-cols-2">
+        {items.filter(Boolean).map(([label, value]) => (
+            <div key={label} className="min-w-0">
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="mt-0.5 truncate text-sm font-medium">{value ?? '—'}</dd>
+            </div>
+        ))}
+    </dl>
+);
+
+const Id = ({ id }) => <p className="font-mono text-xs text-label-3">{id}</p>;
+
+const Status = ({ status, labels }) => <Badge variant={statusVariant(status)}>{labels[status] || status}</Badge>;
+
+/** A switch with its label, on a soft background, as the settings of the product. */
+const Toggle = ({ label, hint, checked, onChange, disabled }) => (
+    <div className="flex items-center justify-between gap-4 rounded-lg bg-fill-1 p-3">
+        <div>
+            <p className="text-sm font-medium">{label}</p>
+            {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        </div>
+        <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-label={label} />
+    </div>
+);
+
+const Choice = ({ id, label, hint, ...props }) => (
+    <div className="grid gap-1.5">
+        <Label htmlFor={id}>{label}</Label>
+        <Select id={id} {...props} />
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+);
+
+const Actions = ({ cancel, busy, label }) => (
+    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button asChild variant="outline"><Link to={cancel}>{__('Cancel')}</Link></Button>
+        <Button type="submit" busy={busy}>{label}</Button>
+    </div>
+);
+
+/** The last three orders of a company, a plan copy or a coupon, and the way to all of them. */
+function LatestOrders({ query, title = __('Latest orders') }) {
+    const { data } = useResource(() => adminApi('GET', `/orders?${query}&sort=created_at:desc&limit=3`), query);
+    if (!data || data.data.length === 0) {
+        return null;
+    }
+    return (
+        <Section title={title} action={<Button asChild variant="ghost" size="sm"><Link to={`/admin/orders?${query}`}>{__('See all')}</Link></Button>}>
+            <ul className="-mx-5 divide-y divide-border sm:-mx-6">
+                {data.data.map((order) => (
+                    <li key={order.id} className="flex items-center gap-3 px-5 py-3 text-sm sm:px-6">
+                        <Link to={`/admin/orders/${order.id}`} className="min-w-0 flex-1 truncate hover:underline">{order.workspace?.name || order.plan.title}</Link>
+                        <span className="hidden text-muted-foreground sm:inline">{dateOf(order.created_at)}</span>
+                        <span className="tabular-nums">{price(order.total, order.currency.code)}</span>
+                        <Status status={order.status} labels={orderStatusLabels()} />
+                    </li>
+                ))}
+            </ul>
+        </Section>
+    );
+}
+
+/* ---------------------------------------------------------------- Users */
+
+function UserForm({ user }) {
+    const { user: me } = useAdmin();
+    const navigate = useNavigate();
+    const self = user && user.id === me.id;
+    const [model, setModel] = useState(() => ({
+        first_name: user?.first_name || '',
+        last_name: user?.last_name || '',
+        email: user?.email || '',
+        password: '',
+        phone_number: user?.phone_number || '',
+        workspace_cap: shown(user?.workspace_cap),
+        role: user?.role ?? 0,
+        active: user ? user.status !== 0 : true,
+    }));
+    const set = (name) => (event) => setModel({ ...model, [name]: event.target.value });
+
+    const submission = useSubmit(async () => {
+        const data = {
+            first_name: model.first_name,
+            last_name: model.last_name,
+            phone_number: model.phone_number,
+            workspace_cap: cap(model.workspace_cap),
+        };
+        // Role and status are sent only when they change, and never on yourself: one is not locked out by a slip.
+        if (!self && (!user || model.role !== user.role)) {
+            data.role = model.role;
+        }
+        if (!self && (!user || model.active !== (user.status !== 0))) {
+            data.status = model.active ? 1 : 0;
+        }
+        if (user) {
+            await adminApi('PATCH', `/users/${user.id}`, data);
+            toast.success(__('User has been updated successfully!'));
+        } else {
+            const created = await adminApi('POST', '/users', { ...data, email: model.email, password: model.password });
+            toast.success(__('User has been created successfully!'));
+            navigate(`/admin/users/${created.id}`, { replace: true });
+        }
+    });
+
+    const workspaces = user ? [
+        ...(user.owned_workspaces || []).map((ws) => ({ ...ws, owner: true })),
+        ...(user.workspaces || []).filter((ws) => !(user.owned_workspaces || []).some((own) => own.id === ws.id)),
+    ] : [];
+
+    return (
+        <form className="grid gap-4" onSubmit={submission.submit}>
+            {user && (
+                <Section>
+                    <div className="flex items-center gap-3">
+                        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                            {`${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                            <p className="flex flex-wrap items-center gap-2 font-medium">
+                                {user.first_name} {user.last_name}
+                                {user.role === 1 && <Badge>{__('Platform administrator')}</Badge>}
+                                {user.is_email_verified ? <Badge variant="success">{__('Confirmed')}</Badge> : <Badge variant="warning">{__('E-mail not confirmed')}</Badge>}
+                            </p>
+                            <p className="truncate text-sm text-muted-foreground">
+                                {__('First seen')} {dateOf(user.created_at)}
+                                {user.country && ` · ${user.city_name ? `${user.city_name}, ` : ''}${user.country.name}`}
+                            </p>
+                        </div>
+                    </div>
+                </Section>
+            )}
+            <Section title={__('Profile')}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label={__('First name')} name="first_name" value={model.first_name} onChange={set('first_name')} error={submission.error} required maxLength={50} />
+                    <Field label={__('Last name')} name="last_name" value={model.last_name} onChange={set('last_name')} error={submission.error} required maxLength={50} />
+                    <Field label={__('E-mail')} name="email" type="email" value={model.email} onChange={set('email')} error={submission.error} required disabled={Boolean(user)} autoComplete="off" />
+                    {!user && (
+                        <Field label={__('Password')} name="password" type="password" value={model.password} onChange={set('password')} error={submission.error} required minLength={8} maxLength={128} autoComplete="new-password" hint={__('At least 8 characters.')} />
+                    )}
+                    <Field label={__('Phone number')} name="phone_number" type="tel" value={model.phone_number} onChange={set('phone_number')} error={submission.error} maxLength={30} />
+                    <Field
+                        label={__('Companies this person can own')}
+                        name="workspace_cap"
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={model.workspace_cap}
+                        onChange={set('workspace_cap')}
+                        error={submission.error}
+                        placeholder={__('Unlimited')}
+                        hint={__('The personal space counts. 2 or more lets this person create a shared company. Empty for unlimited, 0 for the platform setting.')}
+                    />
+                </div>
+            </Section>
+            {!self && (
+                <Section title={__('Access')}>
+                    <div className="grid gap-3">
+                        <Choice
+                            id="role"
+                            label={__('Role')}
+                            value={String(model.role)}
+                            onValueChange={(value) => setModel({ ...model, role: Number(value) })}
+                            options={[{ value: '0', label: __('User') }, { value: '1', label: __('Platform administrator') }]}
+                            hint={__('A platform administrator reaches this administration and every company.')}
+                        />
+                        <Toggle label={__('Active account')} hint={__('An inactive account can no longer sign in.')} checked={model.active} onChange={(active) => setModel({ ...model, active })} />
+                    </div>
+                </Section>
+            )}
+            {workspaces.length > 0 && (
+                <Section title={__('Companies')}>
+                    <ul className="grid gap-2 sm:grid-cols-2">
+                        {workspaces.map((ws) => (
+                            <li key={ws.id}>
+                                <Link to={`/admin/workspaces/${ws.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-stroke p-3 text-sm hover:bg-fill-1">
+                                    <span className="truncate font-medium">{ws.name}</span>
+                                    <Badge variant="outline">{ws.owner ? __('Owner') : __('Member')}</Badge>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </Section>
+            )}
+            <FormError submission={submission} fields={['first_name', 'last_name', 'email', 'password', 'phone_number', 'workspace_cap']} />
+            <Actions cancel="/admin/users" busy={submission.busy} label={user ? __('Save changes') : __('Create user')} />
+        </form>
+    );
+}
+
+export function UserScreen() {
+    const { id } = useParams();
+    const back = { to: '/admin/users', label: __('Users') };
+    return (
+        <>
+            <Back {...back} />
+            <Record path={id ? `/users/${id}` : null} back={back}>
+                {(user) => (
+                    <>
+                        <PageHeader title={user ? `${user.first_name} ${user.last_name}` : __('New user')} description={user && <Id id={user.id} />} />
+                        <UserForm key={user?.id || 'new'} user={user} />
+                    </>
+                )}
+            </Record>
+        </>
+    );
+}
+
+/* ----------------------------------------------------------- Companies */
+
+function Rename({ company, onDone }) {
+    const [open, setOpen] = useState(false);
+    const [name, setName] = useState(company.name);
+    const submission = useSubmit(async () => {
+        onDone(await adminApi('PATCH', `/workspaces/${company.id}`, { name: name.trim() }));
+        toast.success(__('Company renamed.'));
+        setOpen(false);
+    });
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <Button variant="outline" onClick={() => setOpen(true)}><Pencil />{__('Rename')}</Button>
+            <DialogContent title={__('Rename the company')}>
+                <form className="grid gap-4" onSubmit={submission.submit}>
+                    <Field label={__('Name')} name="name" value={name} onChange={(e) => setName(e.target.value)} error={submission.error} required maxLength={50} autoFocus />
+                    <FormError submission={submission} fields={['name']} />
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <DialogClose asChild><Button variant="outline">{__('Cancel')}</Button></DialogClose>
+                        <Button type="submit" busy={submission.busy}>{__('Save changes')}</Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function Kind({ company, onDone }) {
+    const [kind, setKind] = useState(company.kind || 'shared');
+    const review = company.kind_review_required;
+    const save = async () => {
+        onDone(await adminApi('PATCH', `/workspaces/${company.id}`, { kind }));
+        toast.success(review && kind === company.kind ? __('Company classification confirmed.') : __('Company type updated.'));
+    };
+    const unchanged = kind === company.kind && !review;
+    const label = review && kind === company.kind ? __('Confirm the classification') : __('Save the type');
+
+    return (
+        <div className="grid gap-3">
+            {review && <Alert variant="warning">{__('An old classification, to be checked by an administrator.')}</Alert>}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                    <Choice
+                        id="kind"
+                        label={__('Type of company')}
+                        value={kind}
+                        onValueChange={setKind}
+                        options={[{ value: 'shared', label: __('Shared, a team') }, { value: 'personal', label: __('Personal, no SharePoint') }]}
+                        hint={__('Only a shared company can use Microsoft 365 and SharePoint.')}
+                    />
+                </div>
+                {kind === 'personal' && !unchanged
+                    ? (
+                        <ConfirmDialog
+                            trigger={<Button variant="outline">{label}</Button>}
+                            title={__('Make this company personal?')}
+                            description={__('Microsoft 365 and SharePoint are cut at once for this company.')}
+                            confirm={__('Make it personal')}
+                            onConfirm={save}
+                        />
+                    )
+                    : <Button variant="outline" disabled={unchanged} onClick={() => save().catch((error) => toast.error(humanError(error)))}>{label}</Button>}
+            </div>
+        </div>
+    );
+}
+
+function AssignPlan({ company, onDone }) {
+    const plans = usePlans();
+    const [open, setOpen] = useState(false);
+    const [plan, setPlan] = useState('');
+    const submission = useSubmit(async () => {
+        await adminApi('POST', '/subscriptions', { workspace_id: company.id, plan_id: plan });
+        onDone();
+        toast.success(__('Subscription created.'));
+        setOpen(false);
+    });
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <Button variant={company.subscription ? 'outline' : 'default'} onClick={() => setOpen(true)}>
+                {company.subscription ? __('Change plan') : __('Create a subscription')}
+            </Button>
+            <DialogContent title={__('New subscription')} description={__('The company gets the plan you choose at once, without any charge, and its current subscription ends.')}>
+                <Choice
+                    id="plan"
+                    label={__('Plan')}
+                    value={plan}
+                    onValueChange={setPlan}
+                    placeholder={__('Choose a plan')}
+                    options={plans.map((p) => ({ value: p.id, label: `${p.title} · ${billingCycleLabels()[p.billing_cycle] || p.billing_cycle}` }))}
+                />
+                <FormError submission={submission} />
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <DialogClose asChild><Button variant="outline">{__('Cancel')}</Button></DialogClose>
+                    <Button busy={submission.busy} disabled={!plan} onClick={() => submission.submit()}>{__('Give this plan')}</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function SubscriptionSummary({ subscription }) {
+    if (!subscription) {
+        return <p className="text-sm text-muted-foreground">{__('This company has no subscription.')}</p>;
+    }
+    const plan = subscription.plan;
+    return (
+        <Facts
+            items={[
+                [__('Status'), <Status key="s" status={subscription.status} labels={subscriptionStatusLabels()} />],
+                [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className="hover:underline">{plan.title}</Link>],
+                [__('Billing cycle'), billingCycleLabels()[plan.billing_cycle] || plan.billing_cycle],
+                [__('Price'), subscription.order ? price(subscription.order.total, subscription.order.currency.code) : __('Given without any charge')],
+                subscription.cancel_at ? [__('Ends on'), dateOf(subscription.cancel_at)] : subscription.renew_at && [__('Renews on'), dateOf(subscription.renew_at)],
+            ]}
+        />
+    );
+}
+
+export function WorkspaceScreen() {
+    const { id } = useParams();
+    const { user: me } = useAdmin();
+    const back = { to: '/admin/workspaces', label: __('Companies') };
+
+    return (
+        <>
+            <Back {...back} />
+            <Record path={`/workspaces/${id}`} back={back}>
+                {(company, reload) => {
+                    const onDone = () => reload();
+                    const address = company.address;
+                    // The owner first: the API lists the members without them.
+                    const team = [company.owner, ...(company.users || []).filter((u) => u.id !== company.owner?.id)].filter(Boolean);
+                    return (
+                        <>
+                            <PageHeader title={company.name} description={<Id id={company.id} />}>
+                                <Rename company={company} onDone={onDone} />
+                            </PageHeader>
+                            <div className="grid gap-4 lg:grid-cols-2">
+                                <Section title={__('General')} className="lg:col-span-2">
+                                    <div className="grid gap-6">
+                                        <Facts
+                                            items={[
+                                                [__('Created on'), dateOf(company.created_at)],
+                                                company.owner && [__('Owner'), <Link key="o" to={`/admin/users/${company.owner.id}`} className="hover:underline">{company.owner.first_name} {company.owner.last_name}</Link>],
+                                                address && [__('Billing address'), [address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')],
+                                            ]}
+                                        />
+                                        <Kind key={company.kind + String(company.kind_review_required)} company={company} onDone={onDone} />
+                                    </div>
+                                </Section>
+                                <Section
+                                    title={__('Subscription')}
+                                    action={company.subscription && <Button asChild variant="ghost" size="sm"><Link to={`/admin/subscriptions/${company.subscription.id}`}>{__('See the details')}</Link></Button>}
+                                >
+                                    <div className="grid gap-4">
+                                        <SubscriptionSummary subscription={company.subscription} />
+                                        <div className="flex flex-wrap gap-2">
+                                            <AssignPlan company={company} onDone={onDone} />
+                                            <Button asChild variant="ghost"><Link to={`/admin/subscriptions?workspace=${company.id}`}>{__('History')}</Link></Button>
+                                        </div>
+                                    </div>
+                                </Section>
+                                <Section title={__('Team')}>
+                                    {team.length + (company.invitations || []).length === 0
+                                        ? <p className="text-sm text-muted-foreground">{__('This company has no members yet.')}</p>
+                                        : (
+                                            <ul className="-mx-5 divide-y divide-border sm:-mx-6">
+                                                {team.map((u) => (
+                                                    <li key={u.id} className="flex items-center gap-3 px-5 py-2.5 text-sm sm:px-6">
+                                                        <div className="min-w-0 flex-1">
+                                                            <Link to={`/admin/users/${u.id}`} className="block truncate font-medium hover:underline">{u.first_name} {u.last_name}</Link>
+                                                            <span className="block truncate text-muted-foreground">{u.email}</span>
+                                                        </div>
+                                                        {u.id === me.id && <Badge variant="outline">{__('You')}</Badge>}
+                                                        <Badge variant="outline">{u.id === company.owner?.id ? __('Owner') : __('Member')}</Badge>
+                                                    </li>
+                                                ))}
+                                                {(company.invitations || []).map((invitation) => (
+                                                    <li key={invitation.id} className="flex items-center gap-3 px-5 py-2.5 text-sm sm:px-6">
+                                                        <span className="min-w-0 flex-1 truncate text-muted-foreground">{invitation.email}</span>
+                                                        <Badge variant="warning">{__('Invited')}</Badge>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                </Section>
+                                <div className="lg:col-span-2"><LatestOrders query={`workspace=${company.id}`} /></div>
+                            </div>
+                        </>
+                    );
+                }}
+            </Record>
+        </>
+    );
+}
+
+/* --------------------------------------------------------------- Plans */
+
+const toMajor = (amount, code) => ((amount || 0) / 10 ** decimals(code)).toFixed(decimals(code));
+const toMinor = (text, code) => Math.round(Number(String(text).replace(/[\s,]/g, (c) => (c === ',' ? '.' : ''))) * 10 ** decimals(code));
+
+function planModel(plan, duplicate) {
+    const cycle = plan?.billing_cycle || 'monthly';
+    return {
+        title: plan?.title || '',
+        description: plan?.description || '',
+        icon: plan?.icon || '',
+        features: plan?.features || '',
+        // A copy flips the cycle and starts hidden: the usual monthly plan becomes its yearly twin.
+        billing_cycle: duplicate ? (cycle === 'monthly' ? 'yearly' : 'monthly') : cycle,
+        price: plan ? toMajor(plan.price, currencyCode()) : '',
+        member_cap: shown(plan?.member_cap),
+        storage_cap_gb: plan?.storage_cap_bytes === null || plan?.storage_cap_bytes === undefined ? '' : String(plan.storage_cap_bytes / GIGABYTE),
+        video_minutes_cap: shown(plan?.video_minutes_cap),
+        status: duplicate ? 0 : (plan?.status ?? 0),
+        is_featured: duplicate ? false : Boolean(plan?.is_featured),
+        update_snapshots: false,
+    };
+}
+
+function PlanForm({ plan, duplicate }) {
+    const navigate = useNavigate();
+    const editing = plan && !duplicate;
+    const [model, setModel] = useState(() => planModel(plan, duplicate));
+    const set = (name) => (event) => setModel({ ...model, [name]: event.target.value });
+    const code = currencyCode();
+
+    const submission = useSubmit(async () => {
+        const storage = cap(model.storage_cap_gb);
+        const data = {
+            title: model.title,
+            description: model.description,
+            icon: model.icon,
+            features: model.features,
+            billing_cycle: model.billing_cycle,
+            price: toMinor(model.price, code),
+            member_cap: cap(model.member_cap),
+            storage_cap_bytes: storage === null ? null : Math.round(storage * GIGABYTE),
+            video_minutes_cap: cap(model.video_minutes_cap),
+            status: model.status,
+            is_featured: model.is_featured ? 1 : 0,
+        };
+        if (editing) {
+            await adminApi('PATCH', `/plans/${plan.id}`, { ...data, update_snapshots: model.update_snapshots });
+            setModel({ ...model, update_snapshots: false });
+            toast.success(__('Plan has been updated successfully!'));
+        } else {
+            const created = await adminApi('POST', '/plans', data);
+            toast.success(__('Plan has been created successfully!'));
+            navigate(`/admin/plans/${created.id}`, { replace: true });
+        }
+    });
+
+    const statusHints = {
+        0: __('Hidden from the customers.'),
+        1: __('Shown on the page of plans.'),
+        2: __('Left off the page of plans; only the administration can give it.'),
+    };
+
+    return (
+        <form className="grid gap-4" onSubmit={submission.submit}>
+            <Section title={__('Details')}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Choice
+                        id="status"
+                        label={__('Status')}
+                        value={String(model.status)}
+                        onValueChange={(value) => setModel({ ...model, status: Number(value) })}
+                        options={Object.entries(planStatusLabels()).map(([value, label]) => ({ value, label }))}
+                        hint={statusHints[model.status]}
+                    />
+                    <div className="self-start sm:pt-6">
+                        <Toggle label={__('Featured')} hint={__('Put forward on the page of plans.')} checked={model.is_featured} onChange={(is_featured) => setModel({ ...model, is_featured })} />
+                    </div>
+                    <Field label={__('Title')} name="title" value={model.title} onChange={set('title')} error={submission.error} required maxLength={255} />
+                    <Field label={__('Icon')} name="icon" value={model.icon} onChange={set('icon')} error={submission.error} hint={__('The name of a Tabler icon, or SVG code.')} />
+                    <div className="grid gap-1.5 sm:col-span-2">
+                        <Label htmlFor="description">{__('Description')}</Label>
+                        <Textarea id="description" rows={2} value={model.description} onChange={set('description')} />
+                    </div>
+                    <div className="grid gap-1.5 sm:col-span-2">
+                        <Label htmlFor="features">{__('What the plan includes')}</Label>
+                        <Textarea id="features" rows={3} value={model.features} onChange={set('features')} placeholder={__('Support by e-mail, -Dedicated account manager')} />
+                        <p className="text-xs text-muted-foreground">{__('Separated by commas. A dash before a line shows it as not included.')}</p>
+                    </div>
+                </div>
+            </Section>
+            <Section title={__('Price and limits')}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Choice
+                        id="billing_cycle"
+                        label={__('Billing cycle')}
+                        value={model.billing_cycle}
+                        onValueChange={(billing_cycle) => setModel({ ...model, billing_cycle })}
+                        options={['monthly', 'yearly'].map((value) => ({ value, label: billingCycleLabels()[value] }))}
+                        hint={model.billing_cycle === 'monthly' ? __('Renews every 30 days.') : __('Renews every 365 days.')}
+                    />
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="price">{__('Price')} ({code})</Label>
+                        <input
+                            id="price"
+                            inputMode="decimal"
+                            required
+                            value={model.price}
+                            onChange={set('price')}
+                            className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3"
+                        />
+                        <p className="text-xs text-muted-foreground">{model.price !== '' && price(toMinor(model.price, code), code)}</p>
+                    </div>
+                    <Field label={__('Member limit')} name="member_cap" type="number" min={0} step={1} value={model.member_cap} onChange={set('member_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('Members and pending invitations, the owner aside. Empty for unlimited.')} />
+                    <Field label={__('Storage limit (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Empty for unlimited.')} />
+                    <Field label={__('Minutes of video per 30 days')} name="video_minutes_cap" type="number" min={0} step={1} value={model.video_minutes_cap} onChange={set('video_minutes_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('Empty for unlimited.')} />
+                </div>
+            </Section>
+            {editing && (
+                <Section>
+                    <label className="flex cursor-pointer items-start gap-3">
+                        <Checkbox className="mt-0.5" checked={model.update_snapshots} onChange={(e) => setModel({ ...model, update_snapshots: e.target.checked })} />
+                        <span>
+                            <span className="block text-sm font-medium">{__('Apply to the current subscriptions')}</span>
+                            <span className="block text-xs text-muted-foreground">{__('The companies already on this plan get its new limits and contents. Their price and billing cycle stay as they are.')}</span>
+                        </span>
+                    </label>
+                </Section>
+            )}
+            <FormError submission={submission} fields={['title', 'icon', 'member_cap', 'storage_cap_gb', 'video_minutes_cap']} />
+            <Actions cancel="/admin/plans" busy={submission.busy} label={editing ? __('Save changes') : __('Create the plan')} />
+        </form>
+    );
+}
+
+export function PlanScreen({ duplicate = false }) {
+    const { id } = useParams();
+    const back = { to: '/admin/plans', label: __('Plans') };
+    return (
+        <>
+            <Back {...back} />
+            <Record path={id ? `/plans/${id}` : null} back={back}>
+                {(plan) => (
+                    <>
+                        <PageHeader
+                            title={!plan ? __('New plan') : duplicate ? __('Copy of :title', { title: plan.title }) : plan.title}
+                            description={plan && !duplicate && <Id id={plan.id} />}
+                        />
+                        <PlanForm key={`${plan?.id || 'new'}-${duplicate}`} plan={plan} duplicate={duplicate} />
+                    </>
+                )}
+            </Record>
+        </>
+    );
+}
+
+/* ------------------------------------------------------ Plan snapshots */
+
+export function SnapshotScreen() {
+    const { id } = useParams();
+    const back = { to: '/admin/subscriptions', label: __('Subscriptions') };
+    return (
+        <>
+            <Back {...back} />
+            <Record path={`/plan-snapshots/${id}`} back={back}>
+                {(snapshot, reload) => (
+                    <>
+                        <PageHeader title={snapshot.title} description={__('The copy of the plan its subscriptions keep, taken on :date.', { date: dateOf(snapshot.created_at) })}>
+                            {snapshot.plan && (
+                                <ConfirmDialog
+                                    trigger={<Button variant="outline"><RefreshCw />{__('Align with the plan')}</Button>}
+                                    title={__('Align this copy with the plan?')}
+                                    description={__('Every subscription on this copy gets the current limits and contents of the plan. Their price and billing cycle stay as they are.')}
+                                    confirm={__('Align')}
+                                    destructive={false}
+                                    onConfirm={async () => {
+                                        await adminApi('POST', `/plan-snapshots/${snapshot.id}/resync`);
+                                        toast.success(__('The copy is aligned with the plan.'));
+                                        await reload();
+                                    }}
+                                />
+                            )}
+                        </PageHeader>
+                        <div className="grid gap-4">
+                            <Section title={__('Details')}>
+                                <Facts
+                                    items={[
+                                        [__('Plan'), snapshot.plan ? <Link key="p" to={`/admin/plans/${snapshot.plan.id}`} className="hover:underline">{snapshot.plan.title}</Link> : __('Deleted')],
+                                        [__('Billing cycle'), billingCycleLabels()[snapshot.billing_cycle] || snapshot.billing_cycle],
+                                        [__('Price'), price(snapshot.price)],
+                                        [__('Member limit'), unlimited(snapshot.member_cap)],
+                                        [__('Storage limit'), unlimited(snapshot.storage_cap_bytes, (b) => __(':count GB', { count: b / GIGABYTE }))],
+                                        [__('Minutes of video per 30 days'), unlimited(snapshot.video_minutes_cap)],
+                                    ]}
+                                />
+                                {snapshot.description && <p className="mt-4 text-sm text-muted-foreground">{snapshot.description}</p>}
+                                {(snapshot.feature_list || []).length > 0 && (
+                                    <ul className="mt-4 grid gap-1.5 text-sm">
+                                        {snapshot.feature_list.map((f) => (
+                                            <li key={f.title} className={`flex items-center gap-2 ${f.is_included ? '' : 'text-muted-foreground line-through'}`}>
+                                                {f.is_included ? <Check className="size-4 text-success" aria-hidden /> : <X className="size-4" aria-hidden />}{f.title}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </Section>
+                            <LatestOrders query={`plan_snapshot=${snapshot.id}`} />
+                        </div>
+                    </>
+                )}
+            </Record>
+        </>
+    );
+}
+
+/* ------------------------------------------------------- Subscriptions */
+
+export function SubscriptionScreen() {
+    const { id } = useParams();
+    const back = { to: '/admin/subscriptions', label: __('Subscriptions') };
+    return (
+        <>
+            <Back {...back} />
+            <Record path={`/subscriptions/${id}`} back={back}>
+                {(sub, reload) => {
+                    const plan = sub.plan;
+                    const cancellable = ['active', 'trialing'].includes(sub.status) && sub.renew_at;
+                    return (
+                        <>
+                            <PageHeader title={sub.workspace?.name || plan.title} description={<Id id={sub.id} />}>
+                                {cancellable && (
+                                    <ConfirmDialog
+                                        trigger={<Button variant="outline">{__('Cancel the subscription')}</Button>}
+                                        title={__('Cancel the subscription to :plan for :company?', { plan: plan.title, company: sub.workspace?.name || '' })}
+                                        description={__('It will not renew; access ends with the current period.')}
+                                        confirm={__('Cancel the subscription')}
+                                        onConfirm={async () => {
+                                            await adminApi('DELETE', `/subscriptions/${sub.id}`);
+                                            await reload();
+                                            toast.success(__('Subscription cancelled.'));
+                                        }}
+                                    />
+                                )}
+                            </PageHeader>
+                            <div className="grid gap-4">
+                                <Section title={__('Subscription')}>
+                                    <Facts
+                                        items={[
+                                            [__('Status'), <Status key="s" status={sub.status} labels={subscriptionStatusLabels()} />],
+                                            sub.workspace && [__('Company'), <Link key="w" to={`/admin/workspaces/${sub.workspace.id}`} className="hover:underline">{sub.workspace.name}</Link>],
+                                            [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className="hover:underline">{plan.title}</Link>],
+                                            [__('Billing cycle'), billingCycleLabels()[plan.billing_cycle] || plan.billing_cycle],
+                                            [__('Started on'), dateOf(sub.created_at)],
+                                            sub.trial_period_days > 0 && [__('Trial'), __(':count days', { count: sub.trial_period_days })],
+                                            ['active', 'trialing'].includes(sub.status) && sub.renew_at && [__('Renews on'), dateOf(sub.renew_at)],
+                                            sub.cancel_at && [__('Ends on'), dateOf(sub.cancel_at)],
+                                            sub.canceled_at && [__('Cancelled on'), dateOf(sub.canceled_at)],
+                                            sub.ended_at && [__('Ended on'), dateOf(sub.ended_at)],
+                                            sub.paid_until && [__('Paid until'), dateOf(sub.paid_until)],
+                                            sub.payment_gateway && [__('Payment'), sub.payment_gateway],
+                                            sub.external_id && [__('Reference'), sub.external_id],
+                                        ]}
+                                    />
+                                </Section>
+                                <Section title={__('Order')}>
+                                    {sub.order
+                                        ? (
+                                            <Facts
+                                                items={[
+                                                    [__('Order'), <Link key="o" to={`/admin/orders/${sub.order.id}`} className="hover:underline">{dateOf(sub.order.created_at)}</Link>],
+                                                    [__('Status'), <Status key="s" status={sub.order.status} labels={orderStatusLabels()} />],
+                                                    [__('Total'), price(sub.order.total, sub.order.currency.code)],
+                                                ]}
+                                            />
+                                        )
+                                        : <p className="text-sm text-muted-foreground">{__('Given without any charge')}</p>}
+                                </Section>
+                            </div>
+                        </>
+                    );
+                }}
+            </Record>
+        </>
+    );
+}
+
+/* -------------------------------------------------------------- Orders */
+
+export function OrderScreen() {
+    const { id } = useParams();
+    const back = { to: '/admin/orders', label: __('Orders') };
+    return (
+        <>
+            <Back {...back} />
+            <Record path={`/orders/${id}`} back={back}>
+                {(order, reload) => {
+                    const code = order.currency.code;
+                    return (
+                        <>
+                            <PageHeader title={order.workspace?.name || order.plan.title} description={<Id id={order.id} />}>
+                                {order.status === 'pending' && (
+                                    <ConfirmDialog
+                                        trigger={<Button variant="outline">{__('Reject the order')}</Button>}
+                                        title={__('Reject this order?')}
+                                        description={__('The order is cancelled for good. This cannot be undone.')}
+                                        confirm={__('Reject the order')}
+                                        onConfirm={async () => {
+                                            await adminApi('DELETE', `/orders/${order.id}/reject`);
+                                            await reload();
+                                            toast.success(__('Order rejected.'));
+                                        }}
+                                    />
+                                )}
+                            </PageHeader>
+                            <div className="grid gap-4">
+                                <Section title={__('Order')}>
+                                    <Facts
+                                        items={[
+                                            [__('Status'), <Status key="s" status={order.status} labels={orderStatusLabels()} />],
+                                            order.workspace && [__('Company'), <Link key="w" to={`/admin/workspaces/${order.workspace.id}`} className="hover:underline">{order.workspace.name}</Link>],
+                                            [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${order.plan.id}`} className="hover:underline">{order.plan.title}</Link>],
+                                            [__('Billing cycle'), billingCycleLabels()[order.plan.billing_cycle] || order.plan.billing_cycle],
+                                            [__('Created on'), dateOf(order.created_at)],
+                                            order.payment_gateway && [__('Payment'), order.payment_gateway],
+                                            order.external_id && [__('Reference'), order.external_id],
+                                        ]}
+                                    />
+                                </Section>
+                                <Section title={__('Amount')}>
+                                    <Facts
+                                        items={[
+                                            [__('Subtotal'), price(order.subtotal, code)],
+                                            order.discount > 0 && [__('Discount'), `−${price(order.discount, code)}`],
+                                            order.coupon && [__('Coupon'), <Link key="c" to={`/admin/coupons/${order.coupon.id}`} className="hover:underline">{order.coupon.code}</Link>],
+                                            [__('Total'), price(order.total, code)],
+                                        ]}
+                                    />
+                                </Section>
+                                {order.subscription && (
+                                    <Section title={__('Subscription')} action={<Button asChild variant="ghost" size="sm"><Link to={`/admin/subscriptions/${order.subscription.id}`}>{__('See the details')}</Link></Button>}>
+                                        <SubscriptionSummary subscription={{ ...order.subscription, order }} />
+                                    </Section>
+                                )}
+                            </div>
+                        </>
+                    );
+                }}
+            </Record>
+        </>
+    );
+}
+
+/* ------------------------------------------------------------- Coupons */
+
+const newCode = () => Array.from({ length: 8 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[Math.floor(Math.random() * 36)]).join('');
+const dayOf = (timestamp) => (timestamp ? new Date(timestamp * 1000).toISOString().slice(0, 10) : '');
+const timestampOf = (day) => (day ? Math.floor(new Date(`${day}T00:00:00`).getTime() / 1000) : null);
+
+function CouponForm({ coupon }) {
+    const navigate = useNavigate();
+    const plans = usePlans();
+    const code = currencyCode();
+    const digits = (type) => (type === 'percentage' ? 2 : decimals(code));
+    const [model, setModel] = useState(() => ({
+        title: coupon?.title || '',
+        code: coupon?.code || newCode(),
+        discount_type: coupon?.discount_type || 'percentage',
+        amount: coupon ? ((coupon.amount || 0) / 10 ** digits(coupon.discount_type)).toFixed(digits(coupon.discount_type)) : '',
+        plan: coupon?.plan?.id || NONE,
+        billing_cycle: coupon?.billing_cycle || NONE,
+        active: coupon ? coupon.status === 1 : true,
+        starts_at: dayOf(coupon?.starts_at),
+        expires_at: dayOf(coupon?.expires_at),
+        cycle_count: shown(coupon?.cycle_count),
+        redemption_limit: shown(coupon?.redemption_limit),
+    }));
+    const set = (name) => (event) => setModel({ ...model, [name]: event.target.value });
+
+    const submission = useSubmit(async () => {
+        const data = {
+            title: model.title,
+            status: model.active ? 1 : 0,
+            plan: model.plan === NONE ? null : model.plan,
+            billing_cycle: model.plan !== NONE || model.billing_cycle === NONE ? null : model.billing_cycle,
+            starts_at: timestampOf(model.starts_at),
+            expires_at: timestampOf(model.expires_at),
+            redemption_limit: cap(model.redemption_limit),
+        };
+        if (coupon) {
+            await adminApi('PATCH', `/coupons/${coupon.id}`, data);
+            toast.success(__('Coupon has been updated successfully!'));
+        } else {
+            const created = await adminApi('POST', '/coupons', {
+                ...data,
+                code: model.code,
+                discount_type: model.discount_type,
+                amount: Math.round(Number(String(model.amount).replace(',', '.')) * 10 ** digits(model.discount_type)),
+                cycle_count: cap(model.cycle_count),
+            });
+            toast.success(__('Coupon has been created successfully!'));
+            navigate(`/admin/coupons/${created.id}`, { replace: true });
+        }
+    });
+
+    return (
+        <form className="grid gap-4" onSubmit={submission.submit}>
+            <Section title={__('Discount')}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label={__('Title')} name="title" value={model.title} onChange={set('title')} error={submission.error} required maxLength={255} />
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="code">{__('Code')}</Label>
+                        <div className="flex gap-2">
+                            <input id="code" value={model.code} readOnly className="h-9 min-w-0 flex-1 rounded-md border border-separator bg-fill-1 px-3 font-mono text-sm" />
+                            {coupon
+                                ? <Button type="button" variant="outline" size="icon" aria-label={__('Copy the code')} onClick={() => navigator.clipboard.writeText(model.code).then(() => toast.success(__('Code copied.')))}><Copy /></Button>
+                                : <Button type="button" variant="outline" size="icon" aria-label={__('Another code')} onClick={() => setModel({ ...model, code: newCode() })}><RefreshCw /></Button>}
+                        </div>
+                    </div>
+                    <Choice
+                        id="discount_type"
+                        label={__('Type of discount')}
+                        value={model.discount_type}
+                        onValueChange={(discount_type) => setModel({ ...model, discount_type })}
+                        disabled={Boolean(coupon)}
+                        options={[{ value: 'percentage', label: __('Percentage') }, { value: 'fixed', label: __('Fixed amount') }]}
+                    />
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="amount">{__('Amount')} ({model.discount_type === 'percentage' ? '%' : code})</Label>
+                        <input
+                            id="amount"
+                            inputMode="decimal"
+                            required
+                            disabled={Boolean(coupon)}
+                            value={model.amount}
+                            onChange={set('amount')}
+                            className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3 disabled:bg-fill-1 disabled:opacity-60"
+                        />
+                    </div>
+                </div>
+            </Section>
+            <Section title={__('Who can use it')}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Choice
+                        id="plan"
+                        label={__('Plan')}
+                        value={model.plan}
+                        onValueChange={(plan) => setModel({ ...model, plan })}
+                        options={[{ value: NONE, label: __('Every plan') }, ...plans.map((p) => ({ value: p.id, label: `${p.title} · ${billingCycleLabels()[p.billing_cycle] || p.billing_cycle}` }))]}
+                    />
+                    <Choice
+                        id="billing_cycle"
+                        label={__('Billing cycle')}
+                        value={model.plan === NONE ? model.billing_cycle : NONE}
+                        onValueChange={(billing_cycle) => setModel({ ...model, billing_cycle })}
+                        disabled={model.plan !== NONE}
+                        options={[{ value: NONE, label: __('Every cycle') }, ...['monthly', 'yearly'].map((value) => ({ value, label: billingCycleLabels()[value] }))]}
+                        hint={model.plan !== NONE ? __('Set by the chosen plan.') : null}
+                    />
+                </div>
+            </Section>
+            <Section title={__('Settings')}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                        <Toggle label={__('Active')} hint={__('An inactive coupon is refused at payment.')} checked={model.active} onChange={(active) => setModel({ ...model, active })} />
+                    </div>
+                    <Field label={__('Valid from')} name="starts_at" type="date" value={model.starts_at} onChange={set('starts_at')} error={submission.error} hint={__('Empty to start at once.')} />
+                    <Field label={__('Valid until')} name="expires_at" type="date" value={model.expires_at} onChange={set('expires_at')} error={submission.error} hint={__('Empty for no end.')} />
+                    <Field
+                        label={__('Payments discounted')}
+                        name="cycle_count"
+                        type="number"
+                        min={0}
+                        step={1}
+                        disabled={Boolean(coupon)}
+                        value={model.cycle_count}
+                        onChange={set('cycle_count')}
+                        error={submission.error}
+                        placeholder={__('Every payment')}
+                        hint={__('3 discounts the first three payments only. Empty for every payment.')}
+                    />
+                    <Field
+                        label={__('Times it can be used')}
+                        name="redemption_limit"
+                        type="number"
+                        min={coupon?.redemption_count || 0}
+                        step={1}
+                        value={model.redemption_limit}
+                        onChange={set('redemption_limit')}
+                        error={submission.error}
+                        placeholder={__('Unlimited')}
+                        hint={coupon?.redemption_count > 0 ? __('Used :count times already.', { count: coupon.redemption_count }) : __('Empty for unlimited.')}
+                    />
+                </div>
+            </Section>
+            {coupon && <LatestOrders query={`coupon=${coupon.id}`} title={__('Latest uses')} />}
+            <FormError submission={submission} fields={['title', 'starts_at', 'expires_at', 'cycle_count', 'redemption_limit']} />
+            <Actions cancel="/admin/coupons" busy={submission.busy} label={coupon ? __('Save changes') : __('Create the coupon')} />
+        </form>
+    );
+}
+
+export function CouponScreen() {
+    const { id } = useParams();
+    const back = { to: '/admin/coupons', label: __('Coupons') };
+    return (
+        <>
+            <Back {...back} />
+            <Record path={id ? `/coupons/${id}` : null} back={back}>
+                {(coupon) => (
+                    <>
+                        <PageHeader title={coupon ? coupon.title : __('New coupon')} description={coupon && <Id id={coupon.id} />} />
+                        <CouponForm key={coupon?.id || 'new'} coupon={coupon} />
+                    </>
+                )}
+            </Record>
+        </>
+    );
+}

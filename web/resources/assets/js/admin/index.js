@@ -16,14 +16,7 @@ import {
 navSectionView();
 
 const componentLoaders = [
-    { names: ['user'], load: () => import('./user.js').then(({ userView }) => userView()) },
-    { names: ['workspace'], load: () => import('./workspace.js').then(({ workspaceView }) => workspaceView()) },
-    { names: ['plan'], load: () => import('./plan.js').then(({ planView }) => planView()) },
-    { names: ['subscription'], load: () => import('./subscription.js').then(({ subscriptionView }) => subscriptionView()) },
-    { names: ['plansnapshot'], load: () => import('./plan-snapshot.js').then(({ planSnapshowView }) => planSnapshowView()) },
     { names: ['settings', 'models', 'llm', 'colorSchemes'], load: () => import('./settings.js').then(({ settingsView }) => settingsView()) },
-    { names: ['coupon'], load: () => import('./coupon.js').then(({ couponView }) => couponView()) },
-    { names: ['order'], load: () => import('./order.js').then(({ orderView }) => orderView()) },
     { names: ['languages'], load: () => import('./languages.js').then(({ languagesView }) => languagesView()) },
 ];
 

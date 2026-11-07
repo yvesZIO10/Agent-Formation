@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Copy, Download, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -139,7 +139,7 @@ function DataTable({ title, path, filters = [], sorts = [], actions, row, empty,
 const Main = ({ title, href, badges, children }) => (
     <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-            {href ? <a href={href} className="truncate hover:underline">{title}</a> : <span className="truncate">{title}</span>}
+            {href ? <Link to={href} className="truncate hover:underline">{title}</Link> : <span className="truncate">{title}</span>}
             {badges}
         </p>
         {children && <p className="truncate text-sm text-muted-foreground">{children}</p>}
@@ -149,7 +149,7 @@ const Main = ({ title, href, badges, children }) => (
 const Meta = ({ children }) => <span className="text-sm text-muted-foreground tabular-nums sm:w-36 sm:text-right">{children}</span>;
 
 const EditLink = ({ href, label }) => (
-    <Button asChild variant="ghost" size="icon" aria-label={label}><a href={href}><Pencil /></a></Button>
+    <Button asChild variant="ghost" size="icon" aria-label={label}><Link to={href}><Pencil /></Link></Button>
 );
 
 const sortByDate = () => [
@@ -195,7 +195,7 @@ export function UsersList() {
             path="/users"
             exportable
             empty={__('There are no users yet.')}
-            actions={<Button asChild><a href="/admin/users/new"><Plus />{__('Add user')}</a></Button>}
+            actions={<Button asChild><Link to="/admin/users/new"><Plus />{__('Add user')}</Link></Button>}
             filters={[
                 { name: 'role', label: __('Role'), options: choices(__('Every role'), { 0: __('User'), 1: __('Platform administrator') }) },
                 { name: 'status', label: __('Status'), options: choices(__('Every status'), { 1: __('Active'), 0: __('Inactive') }) },
@@ -281,7 +281,7 @@ export function PlansList() {
             title={__('Plans')}
             path="/plans"
             empty={__('There are no plans yet.')}
-            actions={<Button asChild><a href="/admin/plans/new"><Plus />{__('New plan')}</a></Button>}
+            actions={<Button asChild><Link to="/admin/plans/new"><Plus />{__('New plan')}</Link></Button>}
             filters={[
                 { name: 'billing_cycle', label: __('Billing cycle'), options: choices(__('Every cycle'), billingCycleLabels()) },
                 { name: 'status', label: __('Status'), options: choices(__('Every status'), planStatusLabels()) },
@@ -304,7 +304,7 @@ export function PlansList() {
                     <Meta>{price(plan.price)}</Meta>
                     <div className="flex items-center gap-1">
                         <EditLink href={`/admin/plans/${plan.id}`} label={__('Edit')} />
-                        <Button asChild variant="ghost" size="icon" aria-label={__('Duplicate')}><a href={`/admin/plans/duplicate/${plan.id}`}><Copy /></a></Button>
+                        <Button asChild variant="ghost" size="icon" aria-label={__('Duplicate')}><Link to={`/admin/plans/duplicate/${plan.id}`}><Copy /></Link></Button>
                         <ConfirmDialog
                             trigger={<Button variant="ghost" size="icon" aria-label={__('Delete')}><Trash2 /></Button>}
                             title={__('Delete the plan :title?', { title: plan.title })}
@@ -400,7 +400,7 @@ export function CouponsList() {
             title={__('Coupons')}
             path="/coupons"
             empty={__('There are no coupons yet.')}
-            actions={<Button asChild><a href="/admin/coupons/new"><Plus />{__('New coupon')}</a></Button>}
+            actions={<Button asChild><Link to="/admin/coupons/new"><Plus />{__('New coupon')}</Link></Button>}
             filters={[
                 { name: 'status', label: __('Status'), options: choices(__('Every status'), { 1: __('Active'), 0: __('Inactive') }) },
             ]}
