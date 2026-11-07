@@ -8,6 +8,7 @@ use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\AgentRunKind;
 use Agent\Domain\ValueObjects\AgentRunStatus;
+use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use Throwable;
@@ -38,15 +39,21 @@ final class ConversationNotes
         $of = $version === null ? '' : " de la version {$version}";
         $why = $reason === null || trim($reason) === '' ? '' : ' : ' . rtrim(trim($reason), '.');
 
-        $text = match ([$run->getKind(), $run->getStatus()]) {
-            [AgentRunKind::EXPLORATION, AgentRunStatus::FAILED] => "L'agent n'a pas pu préparer le scénario{$why}.",
-            [AgentRunKind::REHEARSAL, AgentRunStatus::SUCCEEDED] => "Répétition réussie{$of} : le scénario peut être validé.",
-            [AgentRunKind::REHEARSAL, AgentRunStatus::FAILED] => "La répétition{$of} a échoué{$why}. Dites ce qu'il faut corriger.",
-            [AgentRunKind::RECORDING, AgentRunStatus::SUCCEEDED] => 'Enregistrement terminé.',
-            [AgentRunKind::RECORDING, AgentRunStatus::FAILED] => "L'enregistrement a échoué{$why}.",
-            [AgentRunKind::EXPLORATION, AgentRunStatus::STOPPED],
-            [AgentRunKind::REHEARSAL, AgentRunStatus::STOPPED],
-            [AgentRunKind::RECORDING, AgentRunStatus::STOPPED] => "L'agent a été arrêté sur le poste (Ctrl+Alt+Q).",
+        $kind = $run->getKind();
+        $status = $run->getStatus();
+        // What the request became says more than the run: an exploration
+        // "succeeded" without a scenario has failed all the same.
+        $failed = $request->getStatus() === TrainingRequestStatus::FAILED;
+
+        $text = match (true) {
+            $status === AgentRunStatus::STOPPED => "L'agent a été arrêté sur le poste (Ctrl+Alt+Q).",
+            $kind === AgentRunKind::EXPLORATION && $failed
+                => "L'agent n'a pas pu préparer le scénario" . ($why ?: " : il n'en a proposé aucun") . '.',
+            $kind === AgentRunKind::REHEARSAL && $status === AgentRunStatus::SUCCEEDED
+                => "Répétition réussie{$of} : le scénario peut être validé.",
+            $kind === AgentRunKind::REHEARSAL => "La répétition{$of} a échoué{$why}. Dites ce qu'il faut corriger.",
+            $kind === AgentRunKind::RECORDING && !$failed => 'Enregistrement terminé.',
+            $kind === AgentRunKind::RECORDING => "L'enregistrement a échoué{$why}.",
             // A finished exploration already said its scenario is ready.
             default => null,
         };

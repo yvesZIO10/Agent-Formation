@@ -254,3 +254,27 @@ Travail du 07/11/2026, en deux PR : #21 (cycle de vie) et la suivante (outils).
   - fermer l'onglet, revenir et retrouver l'avancement.
 - **Le canevas** reste vide : le scénario et ses captures y arrivent à l'étape 4.
 - **La dépense Claude** n'est toujours pas plafonnée, et les répétitions automatiques s'y ajoutent.
+
+**Essai visuel du 07/11**, fait par Claude dans le Chrome du fondateur, avec le vrai Claude dans la conversation.
+- Le poste était simulé par les appels de l'API agent, sans souris : un poste d'essai appairé puis révoqué.
+- Le parcours entier s'affiche, sans erreur dans la console :
+  - demande en une phrase ;
+  - exploration suivie en direct (« étape 2 ») ;
+  - note « Le scénario est prêt : 5 étapes » ;
+  - correction en version 2 (7 étapes), répétée sans clic, avec « Répétition de la version 2 : étape 4 sur 7 » ;
+  - carte « Valider · Version 2 » : le « je valide » écrit ne valide rien, seul le clic le fait ;
+  - carte « Lancer l'enregistrement » : rien n'est filmé avant ce second clic ;
+  - onglet fermé pendant le film, puis rouvert sur « Enregistrement : étape 3 sur 7 » ;
+  - « Enregistrement terminé ».
+
+Défauts trouvés par l'essai, tous corrigés :
+
+| Défaut | Correction |
+| --- | --- |
+| Un outil appelé sans argument repartait vers Claude sous la forme `[]`, et Claude refusait le tour (« Input should be an object ») | `{}` rétabli dans l'historique, et un test sur la requête envoyée |
+| Une exploration « réussie » sans scénario faisait échouer la demande sans rien dire dans le fil | La note suit l'état de la demande : « L'agent n'a pas pu préparer le scénario : il n'en a proposé aucun. » |
+| « ••• » restait affiché au-dessus d'un outil | Le message précédent est clos quand une nouvelle réponse commence |
+| « Régénérer » et les pouces s'affichaient sous une note de la plateforme | Les notes sont marquées comme telles, sans ces boutons |
+| Claude montrait au créateur un statut technique et un identifiant | Interdit dans la consigne |
+
+Restent sur la plateforme d'essai : la demande terminée « tableau des ventes », dans l'entreprise du fondateur, et le poste « Poste simulé (essai visuel) », révoqué.

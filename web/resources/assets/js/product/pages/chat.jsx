@@ -375,7 +375,8 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit }) {
             {chips.length > 0 && <div className="mt-2">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
             {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} />)}
             {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
-            {finished && message.text && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} />}
+            {/* A note of the platform is neither regenerated nor rated: no model wrote it. */}
+            {finished && message.text && !message.note && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} />}
         </div>
     );
 }
@@ -400,9 +401,13 @@ function applyEvent(messages, type, data) {
                 ? messages
                 : [...messages, { id: data.message_id, role: 'user', text: data.text, files: data.files || [], status: 'complete', tool_calls: [] }];
         case 'message':
+            // A new answer after a tool: the one before it is over, even if no event said so.
             return messages.some((m) => m.id === data.message_id)
                 ? messages
-                : [...messages, { id: data.message_id, role: 'assistant', text: '', status: 'streaming', tool_calls: [] }];
+                : [
+                    ...messages.map((m) => (m.role === 'assistant' && m.status === 'streaming' ? { ...m, status: 'complete' } : m)),
+                    { id: data.message_id, role: 'assistant', text: '', status: 'streaming', tool_calls: [] },
+                ];
         case 'text-delta':
             return update(data.message_id, (m) => ({ text: m.text + data.text }));
         case 'tool-call':

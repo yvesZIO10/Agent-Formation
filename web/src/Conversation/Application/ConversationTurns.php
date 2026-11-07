@@ -371,6 +371,13 @@ class ConversationTurns
                 $read = [...$read, ...$this->attachments->blocks($file)];
             }
             $content = [...$read, ...$content];
+            // A tool called without arguments was {}: stored and read back, it is []. Claude wants an object.
+            $content = array_map(
+                static fn(array $block): array => ($block['type'] ?? '') === 'tool_use' && ($block['input'] ?? []) === []
+                    ? ['input' => new \stdClass()] + $block
+                    : $block,
+                $content,
+            );
             // The reasoning of a model is tied to that model: another one does not get it.
             if ($message->getModel() !== null && $message->getModel() !== $model) {
                 $content = array_values(array_filter(

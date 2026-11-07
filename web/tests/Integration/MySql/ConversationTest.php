@@ -244,6 +244,23 @@ final class ConversationTest extends HttpTestCase
         self::assertSame([], $this->calls);
     }
 
+    public function testAToolCalledWithoutArgumentsGoesBackToClaudeAsAnObject(): void
+    {
+        $id = $this->thread();
+        $this->answers([
+            $this->toolUse('toolu_1', 'get_job_status', []),
+            $this->text('Rien en cours.'),
+        ]);
+
+        $this->say($id, 'Où en est-on ?');
+
+        // The real Claude refuses `"input":[]` (seen in the visual test of 07/11).
+        $turns = $this->streamed();
+        $sent = json_decode($turns[array_key_last($turns)]['body']);
+        $use = array_values(array_filter($sent->messages[1]->content, static fn(object $b): bool => $b->type === 'tool_use'))[0];
+        self::assertInstanceOf(\stdClass::class, $use->input);
+    }
+
     public function testAToolWithoutConfirmationRunsAtOnceAndIsJournaled(): void
     {
         $id = $this->thread();

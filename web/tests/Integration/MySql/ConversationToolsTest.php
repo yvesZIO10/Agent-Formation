@@ -102,6 +102,15 @@ final class ConversationToolsTest extends AgentTestCase
         self::assertSame(['proposed', false], [$status['status'], $status['rehearsed']]);
     }
 
+    public function testAnExplorationThatProposedNothingSaysSoInTheThread(): void
+    {
+        $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'excel']);
+        $this->runAndFinish('exploration', 'succeeded');
+
+        self::assertSame("L'agent n'a pas pu préparer le scénario : il n'en a proposé aucun.", $this->lastNote());
+        self::assertSame('failed', $this->thisRequest()['status']);
+    }
+
     public function testAWrongStepListIsRefusedInFrench(): void
     {
         $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'excel']);
@@ -183,6 +192,10 @@ final class ConversationToolsTest extends AgentTestCase
         self::assertSame([], $this->notes($other));
         $usage = $this->connection()->fetchOne('SELECT COALESCE(SUM(input_tokens + output_tokens), 0) FROM conversation_message');
         self::assertSame(0, (int) $usage, 'no token: Claude was not called');
+
+        $messages = $this->json($this->request('GET', $this->path(), $this->c->creator))['messages'];
+        $last = $messages[array_key_last($messages)];
+        self::assertTrue($last['note'], 'shown as a note: neither regenerated nor rated');
     }
 
     /** @return array{0: array<string,mixed>, 1: bool} */
