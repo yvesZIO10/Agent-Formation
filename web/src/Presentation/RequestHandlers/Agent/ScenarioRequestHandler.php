@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Agent;
 
-use Conversation\Application\ConversationNotes;
+use Agent\Application\ScenarioPreviews;
 use Agent\Application\WorkstationAudit;
+use Conversation\Application\ConversationNotes;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -25,6 +26,7 @@ class ScenarioRequestHandler extends WorkstationApi implements RequestHandlerInt
         private EntityManagerInterface $em,
         private WorkstationAudit $audit,
         private ConversationNotes $notes,
+        private ScenarioPreviews $previews,
     ) {
     }
 
@@ -52,6 +54,9 @@ class ScenarioRequestHandler extends WorkstationApi implements RequestHandlerInt
         }
 
         $this->audit->record($this->workstation($request), 'agent.scenario.proposed', 'training_request', (string) $training->getId());
+        if ($training->getCurrentScenario() !== null) {
+            $this->previews->attach($run, $training->getCurrentScenario());
+        }
         $this->notes->proposed($training);
 
         return new JsonResponse(new TrainingRequestResource($training));

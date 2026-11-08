@@ -66,12 +66,12 @@ abstract class HttpTestCase extends MySqlTestCase
         return $this->service(WorkspaceScope::class);
     }
 
-    /** @param array<string,mixed> $body */
+    /** @param array<string,mixed>|string $body An array is sent as JSON, a string as it is. */
     protected function request(
         string $method,
         string $path,
         ?UserEntity $user,
-        array $body = [],
+        array|string $body = [],
         array $headers = [],
         array $files = [],
     ): ResponseInterface {
@@ -97,7 +97,10 @@ abstract class HttpTestCase extends MySqlTestCase
             $request = $request->withHeader($name, $value);
         }
 
-        if ($body !== []) {
+        if (is_string($body)) {
+            // A raw body, an image for instance: its type comes with the headers.
+            $request = $request->withBody((new StreamFactory())->createStream($body));
+        } elseif ($body !== []) {
             $request = $request
                 ->withHeader('Content-Type', 'application/json')
                 ->withBody((new StreamFactory())->createStream(json_encode($body, JSON_THROW_ON_ERROR)));

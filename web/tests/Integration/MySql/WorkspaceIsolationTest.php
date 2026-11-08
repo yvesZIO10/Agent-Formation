@@ -55,6 +55,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/training-requests',
         'PATCH /api/workspaces/[uuid:id]/training-requests/[uuid:rid]',
         'GET /api/workspaces/[uuid:id]/training-requests/[uuid:rid]/journal',
+        'GET /api/workspaces/[uuid:id]/training-requests/[uuid:rid]/previews/[i:version]/[i:step]',
         'GET /api/workspaces/[uuid:id]/forbidden-actions',
         'PUT /api/workspaces/[uuid:id]/forbidden-actions/[a:software]',
         'GET /api/workspaces/[uuid:id]/conversations',
@@ -90,6 +91,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'PUT /api/agent/runs/[uuid:id]/scenario',
         'POST /api/agent/runs/[uuid:id]/events',
         'POST /api/agent/runs/[uuid:id]/claude/messages',
+        'PUT /api/agent/runs/[uuid:id]/previews/[i:step]',
     ];
 
     /** B is named by the X-Workspace-Id header. */
@@ -262,7 +264,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
 
         $response = $this->request(
             $method,
-            str_replace('[uuid:id]', (string) $this->runB->getId(), $path),
+            str_replace(['[uuid:id]', '[i:step]'], [(string) $this->runB->getId(), '1'], $path),
             null,
             [
                 'request_id' => (string) $this->requestB->getId(),
@@ -290,7 +292,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
     {
         [$method, $path] = explode(' ', $route, 2);
 
-        $response = $this->request($method, str_replace('[uuid:id]', (string) $this->runB->getId(), $path), $this->b->owner);
+        $response = $this->request($method, str_replace(['[uuid:id]', '[i:step]'], [(string) $this->runB->getId(), '1'], $path), $this->b->owner);
 
         self::assertSame(401, $response->getStatusCode(), $route);
         $this->assertBIsUntouched($route);
@@ -550,6 +552,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         $path = (string) preg_replace('~/\[[^\]]*\]\?~', '', $path);
         $path = (string) preg_replace('~\[reject:\w+\]~', 'reject', $path);
         $path = (string) preg_replace('~\[a:\w+\]~', 'abc', $path);
+        $path = (string) preg_replace('~\[i:\w+\]~', '1', $path);
         $path = (string) preg_replace_callback(
             '~\[([a-z-]+)(\|[^:\]]*)?(:\w+)?\]~',
             static fn(array $match): string => $match[1],

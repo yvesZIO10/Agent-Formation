@@ -38,6 +38,7 @@ final class PrivacyDatabaseEraser
         'workstation_pairing_code',
         'training_request',
         'training_request_scenario',
+        'scenario_preview',
         'agent_run',
         'agent_forbidden_actions',
         'conversation_folder',

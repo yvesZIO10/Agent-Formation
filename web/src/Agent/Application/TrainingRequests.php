@@ -31,6 +31,7 @@ final class TrainingRequests
     public function __construct(
         private EntityManagerInterface $em,
         private SecurityAuditTrail $audit,
+        private ScenarioPreviews $previews,
     ) {
     }
 
@@ -61,6 +62,13 @@ final class TrainingRequests
             throw new TrainingRequestConflict(TrainingRequestConflict::NOT_PROPOSED, 'This request has no scenario waiting for a decision.');
         }
         $this->journal('agent.scenario.decided', $user, $request, ['decision' => $validated ? 'validated' : 'rejected']);
+        // The temporary store keeps only what can still be filmed.
+        $kept = $request->getCurrentScenario();
+        if ($validated && $kept !== null) {
+            $this->previews->keepOnly($request, $kept);
+        } else {
+            $this->previews->eraseAll($request);
+        }
     }
 
     /** The second click: never the same as validating. */
@@ -146,6 +154,8 @@ final class TrainingRequests
             'rehearsed' => $request->isRehearsed(),
             'reason' => $request->getFailureReason(),
             'steps' => $steps,
+            // The steps of this version that have a preview to show.
+            'previews' => $request->getCurrentScenario() === null ? [] : array_keys($this->previews->of($request->getCurrentScenario())),
             'run' => $current,
         ];
     }

@@ -6,6 +6,7 @@ namespace Cron\Domain\Events;
 
 use Cron\Infrastructure\Listeners\CalculateMRR;
 use Cron\Infrastructure\Listeners\EndCancelledSubscriptions;
+use Cron\Infrastructure\Listeners\ErasePreviews;
 use Cron\Infrastructure\Listeners\PruneCache;
 use Cron\Infrastructure\Listeners\PruneSecurityRateLimits;
 use Cron\Infrastructure\Listeners\ProcessPrivacyErasureRequests;
@@ -21,6 +22,7 @@ use Easy\EventDispatcher\Priority;
 #[Listener(CalculateMRR::class)]
 #[Listener(PruneCache::class)]
 #[Listener(PruneSecurityRateLimits::class)]
+#[Listener(ErasePreviews::class)]
 #[Listener(ProcessPrivacyErasureRequests::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker
 // running after a longer pause must not mark its own recovery as interrupted.

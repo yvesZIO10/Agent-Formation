@@ -19,7 +19,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * What the agent did, gesture by gesture, into the signed ledger (criterion 6):
  * the action, the decision, its duration and the fingerprint of the screen.
- * Never a typed value nor a screenshot: those stay on the workstation.
+ * Never a typed value nor a screenshot: the raw captures stay on the
+ * workstation. The reduced previews of a rehearsal go to PreviewRequestHandler.
  */
 #[Route(path: '/runs/[uuid:id]/events', method: RequestMethod::POST)]
 class RunEventsRequestHandler extends WorkstationApi implements RequestHandlerInterface

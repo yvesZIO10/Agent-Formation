@@ -110,7 +110,7 @@ Plan validé par le fondateur le 02/11/2026. Une Pull Request par étape.
 Sous 9 sur 10 à l'étape 4, je m'arrête et je propose des solutions.
 
 Décisions du 02/11/2026 :
-- L'agent passe par la plateforme, qui garde la clé Claude. Les captures y transitent sans y être stockées.
+- L'agent passe par la plateforme, qui garde la clé Claude. Les captures y transitent sans y être stockées. Seuls les aperçus réduits d'une répétition sont gardés, chiffrés, jusqu'au film (décision du 08/11).
 - Avant le lot 3, une page simple de la plateforme reçoit la demande et la validation du scénario.
 - Machine dédiée : machine virtuelle Hyper-V sur le PC du fondateur.
 - Signature : essai du Microsoft Store d'abord, certificat local pour les tests.

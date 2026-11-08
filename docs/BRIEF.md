@@ -363,7 +363,7 @@ Toutes les tables métier portent l'identifiant de l'entreprise et sont filtrée
 8. Un parcours de 5 vidéos avec quiz peut être créé, attribué à une équipe et suivi par apprenant. Les relances partent avant l'échéance et l'attestation est délivrée à la fin.
 9. Après un changement d'interface simulé sur 2 étapes d'un scénario, l'agent les détecte, ne refait que les chapitres concernés et les soumet en relecture. Le parcours publié reste sur l'ancienne version jusqu'à la validation.
 10. Aucune donnée ni aucune vidéo d'une entreprise n'est accessible depuis une autre (tests d'isolation automatisés).
-11. Les captures brutes ne quittent jamais le poste.
+11. Les captures brutes ne quittent jamais le poste. Seuls des aperçus réduits passent par un dépôt temporaire chiffré, effacé après validation et film.
 12. Un abonnement impayé ne garde pas ses droits : le défaut du renouvellement signalé dans `MODULES.md` d'Avatawork n'est pas reproduit.
 13. Depuis un seul fil de conversation, un créateur peut demander un tuto, corriger le scénario, lancer l'enregistrement, suivre son avancement, corriger le montage, assembler un parcours et l'attribuer à une équipe, sans quitter la conversation.
 14. Aucune publication, attribution ou lancement d'enregistrement n'a lieu sans confirmation explicite du créateur dans la conversation.
