@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Admin\Api;
+
+use Billing\Infrastructure\Currency\RateProviderCollectionInterface;
+use Billing\Infrastructure\Tax\TaxEngineInterface;
+use Easy\Container\Attributes\Inject;
+use Easy\Http\Message\RequestMethod;
+use Easy\Router\Attributes\Route;
+use Option\Application\OptionViewDataSanitizer;
+use Option\Infrastructure\OptionResolver;
+use Presentation\Resources\CurrencyResource;
+use Presentation\Response\JsonResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Domain\ValueObjects\CurrencyCode;
+use Shared\Infrastructure\Collections\ServiceCollectionInterface;
+use Shared\Infrastructure\FileSystem\CdnAdapterCollectionInterface;
+use Shared\Infrastructure\Helpers\LocaleAssetHelper;
+use Shared\Infrastructure\I18n\LocaleSettings;
+use Symfony\Component\Intl\Currencies;
+
+/**
+ * What the settings screens read: the options as the pages of Twig saw them
+ * (every secret replaced by the sentinel, never in clear), and the lists their
+ * selects offer.
+ */
+#[Route(path: '/settings', method: RequestMethod::GET)]
+class SettingsApi extends AdminApi implements RequestHandlerInterface
+{
+    public function __construct(
+        private OptionResolver $options,
+        private OptionViewDataSanitizer $sanitizer,
+        private CdnAdapterCollectionInterface $cdnAdapters,
+        private RateProviderCollectionInterface $rateProviders,
+        private ServiceCollectionInterface $services,
+        private LocaleSettings $localeSettings,
+        private LocaleAssetHelper $localeAssets,
+        #[Inject('config.dirs.webroot')]
+        private string $webroot,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $sanitized = $this->sanitizer->sanitize($this->options->getOptionMap());
+
+        $currencies = array_keys(array_filter(
+            Currencies::getNames(),
+            fn($code) => CurrencyCode::tryFrom($code) !== null,
+            ARRAY_FILTER_USE_KEY
+        ));
+
+        $named = function (iterable $items): array {
+            $list = [];
+            foreach ($items as $key => $item) {
+                $list[] = ['key' => $key, 'name' => method_exists($item, 'getName') ? $item->getName() : $key];
+            }
+            return $list;
+        };
+
+        $manifest = $this->webroot . '/app.webmanifest';
+
+        return new JsonResponse([
+            'options' => $sanitized['option_map']['option'] ?? (object) [],
+            'currencies' => array_map(fn($code) => new CurrencyResource($code), $currencies),
+            'rate_providers' => $named($this->rateProviders),
+            'tax_engines' => $named($this->services->ofType(TaxEngineInterface::class)),
+            'cdn_adapters' => $named($this->cdnAdapters),
+            'pwa' => json_decode(file_exists($manifest) ? (string) file_get_contents($manifest) : '{}'),
+            // What applies when the admin field is left empty.
+            'retention_version' => (string) env('PRIVACY_RETENTION_POLICY_VERSION', ''),
+            'languages' => $this->languages(),
+            'language_default' => $this->localeSettings->default(),
+            'language_source' => LocaleSettings::SOURCE,
+        ]);
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function languages(): array
+    {
+        $stats = $this->localeAssets->stats();
+        $languages = [];
+        foreach ($this->localeSettings->all() as $locale) {
+            $figures = $stats[$locale['code']] ?? null;
+            $languages[] = [
+                ...$locale,
+                // Null, not zero: nobody has measured it yet. Two decimals,
+                // rounded down, so a language a few strings short never reads 100 %.
+                'progress' => $figures && $figures['total'] > 0
+                    ? floor(10000 * $figures['translated'] / $figures['total']) / 100
+                    : null,
+                'complete' => $figures
+                    && $figures['total'] > 0
+                    && $figures['translated'] >= $figures['total'],
+            ];
+        }
+        return $languages;
+    }
+}

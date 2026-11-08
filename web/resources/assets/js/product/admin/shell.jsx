@@ -13,10 +13,7 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 /** The signed-in super-admin, for the pages of the administration. */
 export const useAdmin = () => useOutletContext();
 
-/**
- * The menu of the administration. An entry with `reload` is still drawn by the
- * server: it is reached by a full page load.
- */
+/** The menu of the administration. */
 const sections = () => [
     {
         items: [{ to: '/admin', label: __('Dashboard'), icon: LayoutDashboard, end: true }],
@@ -41,8 +38,8 @@ const sections = () => [
         label: __('Platform'),
         items: [
             { to: '/admin/models', label: __('AI models'), icon: Sparkles },
-            { to: '/admin/settings', label: __('Settings'), icon: Settings, reload: true },
-            { to: '/admin/status', label: __('Status'), icon: Activity, reload: true },
+            { to: '/admin/settings', label: __('Settings'), icon: Settings },
+            { to: '/admin/status', label: __('Status'), icon: Activity },
         ],
     },
 ];
@@ -58,15 +55,11 @@ function AdminSidebar({ user, onNavigate, onCollapse }) {
                 {sections().map((section, index) => (
                     <div key={index} className="grid grid-cols-1 gap-px">
                         {section.label && <p className="flex h-9 items-center px-2 text-sm text-label-3">{section.label}</p>}
-                        {section.items.map(({ to, label, icon: Icon, end, reload }) => (
-                            reload
-                                ? <a key={to} href={to} className={entry(false)}><Icon aria-hidden /><span className="truncate">{label}</span></a>
-                                : (
-                                    <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
-                                        <Icon aria-hidden />
-                                        <span className="truncate">{label}</span>
-                                    </NavLink>
-                                )
+                        {section.items.map(({ to, label, icon: Icon, end }) => (
+                            <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
+                                <Icon aria-hidden />
+                                <span className="truncate">{label}</span>
+                            </NavLink>
                         ))}
                     </div>
                 ))}

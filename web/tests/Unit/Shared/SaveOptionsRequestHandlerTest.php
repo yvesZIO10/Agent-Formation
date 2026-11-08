@@ -58,7 +58,6 @@ final class SaveOptionsRequestHandlerTest extends TestCase
                 new OptionSecretPolicy()
             ),
             sys_get_temp_dir(),
-            $root
         );
 
         try {
@@ -134,7 +133,6 @@ final class SaveOptionsRequestHandlerTest extends TestCase
                 new OptionSecretPolicy()
             ),
             sys_get_temp_dir(),
-            $root
         );
 
         try {
@@ -197,7 +195,6 @@ final class SaveOptionsRequestHandlerTest extends TestCase
                 new OptionSecretPolicy()
             ),
             $uploads,
-            $root,
             new ImageUploadHelper()
         );
 

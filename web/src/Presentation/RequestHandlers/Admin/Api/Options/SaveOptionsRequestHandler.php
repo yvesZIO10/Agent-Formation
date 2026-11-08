@@ -7,7 +7,6 @@ namespace Presentation\RequestHandlers\Admin\Api\Options;
 use Adbar\Dot;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
-use Easy\Menv\Env;
 use JsonException;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
@@ -33,8 +32,6 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         private SmtpOptionSecretPreserver $secretPreserver,
         #[Inject('config.dirs.uploads')]
         private string $uploadDir,
-        #[Inject('config.dirs.root')]
-        private string $rootDir,
         ?ImageUploadHelper $helper = null,
     ) {
         $this->helper = $helper;
@@ -42,6 +39,21 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        // The server settings (debug, cache) are the deployment's, read from .env:
+        // the administration no longer writes them.
+        $body = (array) $request->getParsedBody();
+        if (array_key_exists('env', $body)) {
+            throw new UnprocessableEntityException('The server settings are not changed from the administration.');
+        }
+
+        // Languages and the PWA have their own routes, with their rules (one
+        // language stays enabled, the manifest is the release's): not around them.
+        foreach (['locale' => '/options/locale', 'pwa' => '/options/pwa'] as $key => $route) {
+            if (array_key_exists($key, $body)) {
+                throw new UnprocessableEntityException(sprintf('This setting is saved through %s.', $route));
+            }
+        }
+
         try {
             $payloadValues = $this->secretPreserver->preserve(
                 (array) $request->getParsedBody()
@@ -56,7 +68,6 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         $payload = (object) $payloadValues;
         $this->normalizeBillingOptions($payload);
         $this->normalizeServerSettings($payload);
-        $this->saveEnvOptions($payload);
 
         foreach ((array) $payload as $key => $value) {
             $this->saveOption((string) $key, $value);
@@ -74,38 +85,6 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         }
 
         return new EmptyResponse();
-    }
-
-    private function saveEnvOptions(object $payload): void
-    {
-        if (!isset($payload->env) || (!is_array($payload->env) && !is_object($payload->env))) {
-            return;
-        }
-
-        $envPayload = (array) $payload->env;
-        $updates = [];
-
-        if (array_key_exists('DEBUG', $envPayload)) {
-            $updates['DEBUG'] = $this->normalizeBooleanOption($envPayload['DEBUG']) ? 1 : 0;
-        }
-
-        if (array_key_exists('CACHE', $envPayload)) {
-            $updates['CACHE'] = $this->normalizeBooleanOption($envPayload['CACHE']) ? 1 : 0;
-        }
-
-        if ($updates === []) {
-            return;
-        }
-
-        $path = $this->rootDir . '/.env';
-        $this->stripUtf8Bom($path);
-
-        $menv = new Env($path);
-        foreach ($updates as $key => $value) {
-            $menv->set($key, $value);
-        }
-
-        $menv->save();
     }
 
     private function saveOption(string $key, mixed $value): void
@@ -166,55 +145,6 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
                 $payload->policies = $policies;
             }
         }
-    }
-
-    private function normalizeBooleanOption(mixed $value): bool
-    {
-        if (is_array($value)) {
-            $value = end($value);
-        }
-
-        if (is_bool($value)) {
-            return $value;
-        }
-
-        return in_array((string) $value, ['1', 'true', 'on', 'yes'], true);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function normalizeArrayOption(mixed $value): array
-    {
-        if (!is_array($value)) {
-            $value = [$value];
-        }
-
-        $normalized = [];
-        foreach ($value as $item) {
-            $item = trim((string) $item);
-            if ($item === '' || $item === '__none') {
-                continue;
-            }
-
-            $normalized[$item] = $item;
-        }
-
-        return array_values($normalized);
-    }
-
-    private function stripUtf8Bom(string $path): void
-    {
-        if (!is_file($path) || !is_readable($path) || !is_writable($path)) {
-            return;
-        }
-
-        $contents = file_get_contents($path);
-        if (!is_string($contents) || substr($contents, 0, 3) !== "\xEF\xBB\xBF") {
-            return;
-        }
-
-        file_put_contents($path, substr($contents, 3));
     }
 
     /**

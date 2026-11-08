@@ -2,19 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Presentation\RequestHandlers\Admin;
+namespace Presentation\RequestHandlers\Admin\Api;
 
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
-use Presentation\Response\ViewResponse;
+use Cron\Application\Services\SchedulerHealthProbe;
+use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Cache\CacheItemPoolInterface;
 
 #[Route(path: '/status', method: RequestMethod::GET)]
-class StatusViewRequestHandler extends AbstractAdminViewRequestHandler implements
+class StatusApi extends AdminApi implements
     RequestHandlerInterface
 {
     public function __construct(
@@ -25,6 +26,9 @@ class StatusViewRequestHandler extends AbstractAdminViewRequestHandler implement
         private CacheItemPoolInterface $cachePool,
         #[Inject('config.dirs.webroot')]
         private string $webroot,
+        private SchedulerHealthProbe $scheduler,
+        #[Inject('version')]
+        private string $version,
     ) {
     }
 
@@ -61,10 +65,10 @@ class StatusViewRequestHandler extends AbstractAdminViewRequestHandler implement
                 : $this->getHumanReadableSize((int) $diskTotalSpace),
         ];
 
-        return new ViewResponse(
-            '/templates/admin/status.twig',
-            $data
-        );
+        $data['version'] = $this->version;
+        $data['cron'] = $this->scheduler->status();
+
+        return new JsonResponse($data);
     }
 
     private function cacheItemExists(string $key): bool

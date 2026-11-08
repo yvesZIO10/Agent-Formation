@@ -1,0 +1,898 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+    ArrowLeft, Building2, ChevronRight, Code, Copy, CreditCard, Database, Eye, EyeOff, FileText, Fingerprint, Image,
+    Languages, Mail, Palette, Receipt, RefreshCw, Route, Server, Settings, ShieldCheck, Smartphone, Sparkles, Users,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { __ } from '../../base/translate';
+import { EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
+import { cn, dateTimeOf, upload, useResource, useSubmit } from '../lib';
+import { Button } from '../ui/button';
+import { Input, Label, Textarea } from '../ui/input';
+import { Alert, Badge, Card } from '../ui/misc';
+import { Select } from '../ui/select';
+import { Checkbox, Switch } from '../ui/switch';
+import { adminApi } from './lib';
+import { usePlans } from './lists';
+
+/* ------------------------------------------------------------ Fields */
+
+const SENTINELS = ['__SECRET_CONFIGURED__', 'hidden-in-demo', 'hidden in demo'];
+const NONE = '__none';
+
+const read = (object, key) => key.split('.').reduce((value, part) => (value == null ? undefined : value[part]), object);
+const bracket = (key) => key.split('.').map((part, i) => (i === 0 ? part : `[${part}]`)).join('');
+const truthy = (value) => value === true || value === 1 || ['1', 'true', 'on', 'yes'].includes(String(value));
+const list = (hint) => (Array.isArray(hint) ? hint : [hint]).filter(Boolean);
+
+/** The first value of a field, from the stored options or its default. */
+function initial(field, options) {
+    const stored = read(options, field.key);
+    if (field.type === 'switch') {
+        return stored === undefined || stored === null || stored === '' ? Boolean(field.default) : truthy(stored);
+    }
+    if (field.type === 'secret') {
+        return { text: '', remove: false, configured: SENTINELS.includes(stored), stored };
+    }
+    if (field.type === 'modes') {
+        return Array.isArray(stored) && stored.length ? stored : ['light', 'dark'];
+    }
+    if (field.type === 'file') {
+        return null;
+    }
+    if (field.type === 'select') {
+        const value = stored === undefined || stored === null || stored === '' ? field.default : stored;
+        return value === undefined || value === null || value === '' ? NONE : String(value);
+    }
+    return stored === undefined || stored === null ? (field.default ?? '') : String(stored);
+}
+
+function Hints({ hint }) {
+    const lines = list(hint);
+    if (!lines.length) {
+        return null;
+    }
+    return (
+        <ul className="grid gap-0.5 text-xs text-muted-foreground">
+            {lines.map((line) => <li key={line}>{line}</li>)}
+        </ul>
+    );
+}
+
+function SecretInput({ id, value, onChange, placeholder }) {
+    const [shown, setShown] = useState(false);
+    return (
+        <div className="grid gap-2">
+            <div className="relative">
+                <Input
+                    id={id}
+                    type={shown ? 'text' : 'password'}
+                    autoComplete="off"
+                    value={value.text}
+                    disabled={value.remove}
+                    onChange={(e) => onChange({ ...value, text: e.target.value })}
+                    placeholder={value.configured ? __('A value is saved. Leave empty to keep it.') : placeholder}
+                    className="pr-10"
+                />
+                <button
+                    type="button"
+                    onClick={() => setShown(!shown)}
+                    aria-label={shown ? __('Hide') : __('Show')}
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-label-3 hover:text-label-1"
+                >
+                    {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+            </div>
+            {value.configured && (
+                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Checkbox checked={value.remove} onChange={(e) => onChange({ ...value, remove: e.target.checked, text: '' })} />
+                    {__('Remove this value')}
+                </label>
+            )}
+        </div>
+    );
+}
+
+function CopyBox({ value }) {
+    return (
+        <div className="flex gap-2">
+            <input readOnly value={value} className="h-9 min-w-0 flex-1 rounded-md border border-separator bg-fill-1 px-3 font-mono text-xs" />
+            <Button type="button" variant="outline" size="icon" aria-label={__('Copy')} onClick={() => navigator.clipboard.writeText(value).then(() => toast.success(__('Copied.')))}><Copy /></Button>
+        </div>
+    );
+}
+
+function FieldInput({ field, value, onChange, ctx }) {
+    const id = `f-${field.key}`;
+    const placeholder = typeof field.placeholder === 'function' ? field.placeholder(ctx) : field.placeholder;
+    const common = { id, required: field.required, placeholder };
+
+    if (field.type === 'switch') {
+        return (
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-fill-1 p-3">
+                <div className="grid gap-1">
+                    <p className="text-sm font-medium">{field.label}</p>
+                    <Hints hint={typeof field.hint === 'function' ? field.hint(ctx.values) : field.hint} />
+                </div>
+                <Switch checked={value} onCheckedChange={onChange} aria-label={field.label} />
+            </div>
+        );
+    }
+
+    let input;
+    switch (field.type) {
+        case 'textarea':
+            input = <Textarea {...common} rows={field.rows || 3} maxLength={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
+            break;
+        case 'number':
+            input = <Input {...common} type="number" min={field.min} max={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
+            break;
+        case 'select': {
+            const options = typeof field.options === 'function' ? field.options(ctx) : field.options;
+            input = <Select id={id} value={value} onValueChange={onChange} options={options} />;
+            break;
+        }
+        case 'secret':
+            input = <SecretInput id={id} value={value} onChange={onChange} placeholder={field.placeholder} />;
+            break;
+        case 'color':
+            input = (
+                <div className="flex items-center gap-2">
+                    <input type="color" aria-label={field.label} value={/^#[0-9a-f]{6}$/i.test(value) ? value : (field.placeholder || '#000000')} onChange={(e) => onChange(e.target.value)} className="size-9 shrink-0 cursor-pointer rounded-md border border-separator bg-surface p-1" />
+                    <Input {...common} value={value} onChange={(e) => onChange(e.target.value)} pattern="^#([A-Fa-f0-9]{6})$" maxLength={7} className="font-mono" />
+                </div>
+            );
+            break;
+        case 'copy':
+            input = <CopyBox value={field.value(ctx)} />;
+            break;
+        case 'file': {
+            const current = read(ctx.options, field.key);
+            input = (
+                <div className="flex flex-wrap items-center gap-3">
+                    {current && <img src={current} alt="" className="h-10 max-w-32 rounded border border-stroke bg-fill-1 object-contain p-1" />}
+                    <input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon" onChange={(e) => onChange(e.target.files[0] || null)} className="text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-separator file:bg-surface file:px-3 file:py-1.5 file:text-sm" />
+                </div>
+            );
+            break;
+        }
+        case 'modes':
+            return (
+                <div className="grid gap-2">
+                    {[['light', __('Light mode')], ['dark', __('Dark mode')]].map(([mode, label]) => (
+                        <div key={mode} className="flex items-center justify-between rounded-lg bg-fill-1 p-3">
+                            <p className="text-sm font-medium">{label}</p>
+                            <Switch
+                                checked={value.includes(mode)}
+                                aria-label={label}
+                                // One mode always stays on.
+                                onCheckedChange={(on) => onChange(on ? [...new Set([...value, mode])] : (value.length > 1 ? value.filter((m) => m !== mode) : value))}
+                            />
+                        </div>
+                    ))}
+                </div>
+            );
+        default:
+            input = <Input {...common} type={field.input || 'text'} maxLength={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
+    }
+
+    return (
+        <div className={cn('grid gap-1.5', field.wide && 'sm:col-span-2')}>
+            <Label htmlFor={id}>{field.label}</Label>
+            {input}
+            <Hints hint={typeof field.hint === 'function' ? field.hint(ctx.values) : field.hint} />
+        </div>
+    );
+}
+
+/** Each field as the old forms posted it: brackets, '1'/'0', the sentinel for a secret kept. */
+function formOf(fields, values) {
+    const form = new FormData();
+    for (const field of fields) {
+        const value = values[field.key];
+        const name = bracket(field.key);
+        switch (field.type) {
+            case 'copy':
+                break;
+            case 'switch':
+                form.append(name, value ? '1' : '0');
+                break;
+            case 'secret':
+                form.append(name, value.remove ? '' : (value.text || (value.configured ? value.stored : '')));
+                break;
+            case 'file':
+                if (value) {
+                    form.append(name, value);
+                }
+                break;
+            case 'modes':
+                value.forEach((mode) => form.append(`${name}[]`, mode));
+                break;
+            case 'select':
+                form.append(name, value === NONE ? '' : value);
+                break;
+            default:
+                form.append(name, value);
+        }
+    }
+    return form;
+}
+
+/* ------------------------------------------------------- Declarations */
+
+const sw = (key, label, hint, extra) => ({ key, type: 'switch', label, hint, ...extra });
+const txt = (key, label, extra) => ({ key, type: 'text', label, ...extra });
+const secret = (key, label, extra) => ({ key, type: 'secret', label, ...extra });
+const opts = (pairs) => pairs.map(([value, label]) => ({ value, label }));
+
+const callback = (provider) => ({ key: `${provider}.callback`, type: 'copy', value: () => `${window.location.origin}/auth/${provider}` });
+
+function provider(key, name, { id = 'client_id', idLabel = __('Client ID'), secretKey = 'client_secret', urlLabel }) {
+    const on = (v) => v[`${key}.is_sso_enabled`];
+    return {
+        title: name,
+        group: 'identity-providers',
+        sections: [{
+            fields: [
+                sw(`${key}.is_sso_enabled`, __('Sign in with :name', { name })),
+                txt(`${key}.${id}`, idLabel, { required: true, show: on }),
+                secret(`${key}.${secretKey}`, __('Client secret'), { show: on }),
+                { ...callback(key), label: urlLabel, show: on, wide: true },
+            ],
+        }],
+    };
+}
+
+function tag(key, name, fields) {
+    return { title: name, group: 'script-tags', sections: [{ fields: [sw(`script_tags.${key}.is_enabled`, __('Status')), ...fields] }] };
+}
+
+/** Every settings page that is only fields. The key is its address under /admin/settings. */
+const PAGES = () => ({
+    general: {
+        title: __('General'),
+        sections: [
+            {
+                title: __('Website'),
+                fields: [
+                    txt('site.name', __('Name'), { placeholder: 'Agent-Formation' }),
+                    txt('site.domain', __('Site domain'), { placeholder: 'subdomain.example.com:8080', hint: __('The domain, a subdomain if any and the port if it is not 80 or 443. No protocol, no path.') }),
+                    sw('site.is_secure', __('SSL enabled'), __('Only with a certificate installed on the server. Sign-in with Google and payments need it.')),
+                    sw('site.is_landing_page_enabled', __('Landing page'), __('Off, visitors go straight to the sign-in page.'), { default: true }),
+                    txt('site.default_app_page', __('Default page after sign-in'), { placeholder: '/app', hint: __('The super-admins always land on the administration.') }),
+                ],
+            },
+            {
+                title: 'SEO',
+                fields: [
+                    txt('site.keywords', __('Keywords'), { placeholder: 'Agent-Formation' }),
+                    { key: 'site.description', type: 'textarea', label: __('Description'), wide: true },
+                ],
+            },
+        ],
+    },
+    accounts: {
+        title: __('Accounts'),
+        sections: [{
+            fields: [
+                sw('site.user_accounts_enabled', __('User accounts'), __('Off, nobody but the super-admins can sign in.'), { default: true }),
+                sw('site.allow_account_deletion', __('Account deletion'), __('On, people can delete their own account. The super-admins always can.')),
+                {
+                    key: 'site.email_verification_policy',
+                    type: 'select',
+                    label: __('E-mail verification'),
+                    default: 'none',
+                    show: (v) => v['site.user_accounts_enabled'],
+                    options: opts([['none', __('None')], ['relaxed', __('Relaxed')], ['strict', __('Strict')]]),
+                    hint: (v) => ({
+                        none: __('The address is never checked.'),
+                        relaxed: __('People can sign in at once; a banner asks them to confirm their address.'),
+                        strict: __('Until they confirm their address, people reach only their account pages.'),
+                    }[v['site.email_verification_policy']]),
+                },
+                {
+                    key: 'site.idp_email_status',
+                    type: 'select',
+                    label: __('E-mail from Google, GitHub…'),
+                    default: 'ignore',
+                    show: (v) => v['site.user_accounts_enabled'],
+                    options: opts([['ignore', __('Ignore')], ['auto', __('As the provider says')], ['verified', __('Always confirmed')]]),
+                },
+                sw('site.user_signup_enabled', __('Sign-up form'), __('Off, nobody can register; current accounts still sign in.'), { default: true, show: (v) => v['site.user_accounts_enabled'] }),
+                {
+                    key: 'site.phone_requirement_policy',
+                    type: 'select',
+                    label: __('Phone number at sign-up'),
+                    default: 'none',
+                    show: (v) => v['site.user_accounts_enabled'] && v['site.user_signup_enabled'],
+                    options: opts([['none', __('Not asked')], ['relaxed', __('Optional')], ['strict', __('Mandatory')]]),
+                    hint: __('New registrations only.'),
+                },
+                {
+                    key: 'site.phone_requirement_purpose',
+                    type: 'textarea',
+                    label: __('Why the phone number is asked'),
+                    max: 255,
+                    wide: true,
+                    show: (v) => v['site.user_accounts_enabled'] && v['site.user_signup_enabled'] && v['site.phone_requirement_policy'] !== 'none',
+                    hint: __('Shown at sign-up. Empty to say nothing.'),
+                },
+                sw('site.disposable_emails', __('Disposable e-mail addresses'), __('On, people can register with a throwaway address.'), { show: (v) => v['site.user_accounts_enabled'] && v['site.user_signup_enabled'] }),
+                { key: 'site.workspace_cap', type: 'number', min: 1, label: __('Companies a person can own'), placeholder: __('Unlimited'), hint: __('1 is the personal space only. 2 or more lets people create a shared company. Empty for unlimited.') },
+            ],
+        }],
+    },
+    appearance: {
+        title: __('Appearance'),
+        sections: [{
+            fields: [
+                { key: 'color_scheme.modes', type: 'modes', label: __('Modes'), wide: true },
+                {
+                    key: 'color_scheme.default',
+                    type: 'select',
+                    label: __('Mode by default'),
+                    default: 'system',
+                    show: (v) => v['color_scheme.modes'].length > 1,
+                    options: opts([['system', __('As the device')], ['light', __('Light')], ['dark', __('Dark')]]),
+                },
+                { key: 'color_scheme.accent', type: 'color', label: __('Accent colour'), placeholder: '#d3f36b' },
+                { key: 'color_scheme.accent_content', type: 'color', label: __('Text on the accent'), placeholder: '#3f4246', hint: __('For the administration and the application; the landing page may keep its own.') },
+            ],
+        }],
+    },
+    logo: {
+        title: __('Logo'),
+        sections: [
+            { title: __('Favicon'), fields: [{ key: 'brand.favicon', type: 'file', label: __('Favicon') }] },
+            {
+                title: __('Main logo'),
+                fields: [
+                    { key: 'brand.logo', type: 'file', label: __('Light mode'), hint: __('Header of the site and the e-mails.') },
+                    { key: 'brand.logo_dark', type: 'file', label: __('Dark mode') },
+                ],
+            },
+            {
+                title: __('Second logo'),
+                fields: [
+                    { key: 'brand.alternative_logo', type: 'file', label: __('Light mode'), hint: __('Footer of the site and the e-mails.') },
+                    { key: 'brand.alternative_logo_dark', type: 'file', label: __('Dark mode') },
+                ],
+            },
+        ],
+        note: __('PNG, JPG, WEBP, GIF or ICO, 5 MB at most. SVG is refused.'),
+    },
+    billing: {
+        title: __('Billing'),
+        sections: [
+            {
+                title: __('General'),
+                fields: [
+                    sw('billing.address_enabled', __('Billing address'), __('On, the address is asked at payment.')),
+                    {
+                        key: 'billing.currency',
+                        type: 'select',
+                        label: __('Currency'),
+                        default: 'XOF',
+                        options: ({ catalog }) => catalog.currencies.map((c) => ({ value: c.code, label: `${c.name} (${c.code})` })),
+                        hint: __('Every plan price is in this currency. Changing it converts no price.'),
+                    },
+                    {
+                        key: 'currency.provider',
+                        type: 'select',
+                        label: __('Exchange rates'),
+                        options: ({ catalog }) => [{ value: NONE, label: __('None') }, ...catalog.rate_providers.map((p) => ({ value: p.key, label: p.name }))],
+                        hint: (v) => (v['currency.provider'] === NONE ? __('Everything is charged in the currency above.') : __('Its key is under Settings, Exchange rates.')),
+                    },
+                    txt('billing.pricing_page_url', __('Page of detailed prices'), { placeholder: '/#pricing', hint: __('/#pricing for the landing page, a full address for another site, empty to hide the button.') }),
+                ],
+            },
+            {
+                title: __('Tax'),
+                fields: [
+                    { key: 'billing.tax_engine', type: 'select', label: __('Tax engine'), default: 'none', options: ({ catalog }) => catalog.tax_engines.map((t) => ({ value: t.key, label: t.name })) },
+                    {
+                        key: 'billing.tax_base',
+                        type: 'select',
+                        label: __('Tax base'),
+                        default: 'discounted_line',
+                        options: opts([['discounted_line', __('After the coupon, when there is one')], ['list_price', __('Full list price')]]),
+                    },
+                ],
+            },
+            {
+                title: __('Trial'),
+                fields: [
+                    { key: 'billing.trial_period_days', type: 'number', min: 0, max: 90, required: true, default: '0', label: __('Days of trial'), hint: __('0 for none. A company gets one trial only.') },
+                    sw('billing.trial_without_payment', __('Trial without payment'), __('On, the trial starts without a means of payment; one is asked when it ends.')),
+                ],
+            },
+            {
+                title: __('Plans given automatically'),
+                fields: [
+                    {
+                        key: 'billing.signup_plan',
+                        type: 'select',
+                        label: __('Plan at sign-up'),
+                        options: ({ plans }) => [{ value: NONE, label: __('None') }, ...plans],
+                        hint: __('New companies get it without paying. With a paid plan, turn the trial on.'),
+                    },
+                    {
+                        key: 'billing.fallback_plan',
+                        type: 'select',
+                        label: __('Plan after an end'),
+                        options: ({ plans }) => [{ value: NONE, label: __('None') }, ...plans],
+                        hint: __('Given when a subscription ends or fails to renew.'),
+                    },
+                ],
+            },
+        ],
+    },
+    'payments/paystack': {
+        title: 'Paystack',
+        sections: [{
+            fields: [
+                secret('paystack.secret_key', __('Secret key'), { hint: [__('A key starting with sk_test_ uses the test mode, sk_live_ the live mode.'), __('Empty here: the key of the PAYSTACK_SECRET_KEY environment variable applies.')] }),
+                { key: 'paystack.webhook', type: 'copy', label: __('Webhook URL to give to Paystack:'), value: () => `${window.location.origin}/webhooks/paystack`, wide: true },
+            ],
+        }],
+    },
+    'rate-providers/currencyapi': {
+        title: 'CurrencyAPI',
+        sections: [{ fields: [secret('currencyapi.api_key', __('API key'), { hint: __('In your CurrencyAPI account, under API keys.') })] }],
+    },
+    mail: {
+        title: __('E-mail'),
+        sections: [{
+            fields: [
+                { key: 'mail.transport', type: 'select', label: __('Sending'), default: 'null', options: opts([['null', __('Nothing is sent')], ['smtp', 'SMTP']]) },
+                txt('mail.from.address', __('Sender address'), { input: 'email', placeholder: 'example@agent-formation.test' }),
+                txt('mail.from.name', __('Sender name')),
+            ],
+        }],
+    },
+    smtp: {
+        title: 'SMTP',
+        path: '/options/smtp',
+        note: __('Saving opens a connection to the server: the settings are kept only if it answers.'),
+        sections: [{
+            fields: [
+                txt('smtp.host', __('Host'), { required: true }),
+                { key: 'smtp.port', type: 'number', label: __('Port'), required: true, hint: __('Common ports: 25, 465, 587 or 2525') },
+                txt('smtp.username', __('Username'), { required: true }),
+                secret('smtp.password', __('Password')),
+            ],
+        }],
+    },
+    policies: {
+        title: __('Policies'),
+        sections: [
+            ...[['tos', __('Terms of service')], ['privacy', __('Privacy policy')], ['refund', __('Refund policy')]].map(([key, title]) => ({
+                title,
+                fields: [{ key: `policies.${key}`, type: 'textarea', rows: 12, label: __('Content'), wide: true, hint: __('Markdown is supported. A full address alone sends to an outside page.') }],
+            })),
+            {
+                title: __('Data retention'),
+                fields: [txt('policies.retention_version', __('Retention policy version'), {
+                    max: 64,
+                    placeholder: ({ catalog }) => catalog.retention_version || 'immediate-v1',
+                    hint: __('Recorded with every erasure request. Empty, the value of the server applies, shown in grey.'),
+                })],
+            },
+        ],
+    },
+    'public-details': {
+        title: __('Public details'),
+        sections: [
+            {
+                title: __('Business'),
+                fields: [
+                    txt('business.name', __('Business name'), { placeholder: 'Acme, Inc.' }),
+                    { key: 'business.address', type: 'textarea', label: __('Business address'), wide: true },
+                ],
+            },
+            {
+                title: __('Social networks'),
+                fields: [['x', 'X'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['discord', 'Discord'], ['linkedin', 'LinkedIn'], ['youtube', 'YouTube'], ['github', 'GitHub'], ['telegram', 'Telegram'], ['vk', 'VK']]
+                    .map(([key, label]) => txt(`links.${key}`, label, { input: 'url', placeholder: 'https://' })),
+            },
+        ],
+    },
+    recaptcha: {
+        title: 'reCAPTCHA',
+        sections: [{
+            fields: [
+                sw('recaptcha.is_enabled', __('Protect the public forms with Google reCAPTCHA')),
+                txt('recaptcha.site_key', __('Site key'), { required: true, show: (v) => v['recaptcha.is_enabled'] }),
+                secret('recaptcha.secret_key', __('Secret key'), { show: (v) => v['recaptcha.is_enabled'] }),
+            ],
+        }],
+    },
+    storage: {
+        title: __('Storage'),
+        sections: [{
+            fields: [
+                { key: 'cdn.adapter', type: 'select', label: __('Where the files go'), default: 'local', options: ({ catalog }) => catalog.cdn_adapters.map((a) => ({ value: a.key, label: a.name })), hint: __('Changing it moves no file already stored.') },
+                {
+                    key: 'cdn.group_by',
+                    type: 'select',
+                    label: __('Folders'),
+                    default: 'none',
+                    options: opts([['none', __('None')], ['workspace', __('By company')], ['user', __('By person')], ['workspace_user', __('By company, then person')]]),
+                    hint: __('New files only.'),
+                },
+                sw('cdn.sign_urls', __('Signed links'), __('Private files are reached through links that expire.')),
+            ],
+        }],
+    },
+    claude: {
+        title: 'Claude',
+        sections: [{ fields: [secret('anthropic.api_key', __('Anthropic API key'), { hint: __('The desktop agents reach Claude through the platform: this key stays here and never reaches them.') })] }],
+    },
+    openrouter: {
+        title: 'OpenRouter',
+        sections: [{ fields: [secret('openrouter.api_key', __('OpenRouter API key'), { hint: [__('The models of the catalog, other than Claude, go through OpenRouter with this key. It stays on the server.'), __('Every call refuses the providers that store the data or train on it.')] })] }],
+    },
+    'identity-providers/google': provider('google', 'Google', { urlLabel: __('Authorized redirect URI') }),
+    'identity-providers/github': provider('github', 'GitHub', { urlLabel: __('Authorization callback URL') }),
+    'identity-providers/linkedin': provider('linkedin', 'LinkedIn', { urlLabel: __('Authorized redirect URL') }),
+    'identity-providers/facebook': provider('facebook', 'Facebook', { id: 'app_id', idLabel: __('App ID'), secretKey: 'app_secret', urlLabel: __('Valid OAuth Redirect URI') }),
+    'script-tags/google-analytics': tag('ga', 'Google Analytics', [txt('script_tags.ga.measurement_id', __('GA4 measurement ID'), { placeholder: 'G-XXXXXXXXXX', show: (v) => v['script_tags.ga.is_enabled'] })]),
+    'script-tags/google-tag-manager': tag('gtm', 'Google Tag Manager', [txt('script_tags.gtm.container_id', __('GTM container ID'), { placeholder: 'GTM-XXXXXXXX', show: (v) => v['script_tags.gtm.is_enabled'] })]),
+    'script-tags/intercom': tag('intercom', 'Intercom', [
+        sw('script_tags.intercom.verification_is_enabled', __('Identity verification'), __('Needs the secret key.')),
+        txt('script_tags.intercom.app_id', __('Workspace ID'), { required: true, show: (v) => v['script_tags.intercom.is_enabled'] }),
+        secret('script_tags.intercom.secret_key', __('Secret key'), { show: (v) => v['script_tags.intercom.is_enabled'] }),
+    ]),
+    'script-tags/custom': {
+        title: __('Custom tags'),
+        group: 'script-tags',
+        sections: [{
+            fields: [
+                { key: 'script_tags.custom.head', type: 'textarea', rows: 5, wide: true, label: __('In the head'), hint: __('Right after <head>.') },
+                { key: 'script_tags.custom.body', type: 'textarea', rows: 5, wide: true, label: __('At the start of the body'), hint: __('Right after <body>.') },
+                { key: 'script_tags.custom.end', type: 'textarea', rows: 5, wide: true, label: __('At the end of the body'), hint: __('Right before </body>.') },
+            ],
+        }],
+    },
+});
+
+/* ------------------------------------------------------------- Screens */
+
+const useSettings = () => useResource(() => adminApi('GET', '/settings'));
+
+function Back({ to = '/admin/settings', label = __('Settings') }) {
+    return (
+        <Link to={to} className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-label-1">
+            <ArrowLeft className="size-4" aria-hidden />{label}
+        </Link>
+    );
+}
+
+function SettingsForm({ page, data, reload }) {
+    const plans = usePlans()
+        .filter((p) => ['monthly', 'yearly'].includes(p.billing_cycle))
+        .map((p) => ({ value: p.id, label: `${p.title} · ${p.billing_cycle}` }));
+    const fields = page.sections.flatMap((s) => s.fields);
+    const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.key, initial(f, data.options)])));
+    const ctx = { values, options: data.options, catalog: data, plans };
+    const visible = (f) => !f.show || f.show(values);
+
+    const submission = useSubmit(async () => {
+        await upload(`/admin/api${page.path || '/options'}`, formOf(fields.filter(visible), values));
+        toast.success(__('Changes saved.'));
+        await reload();
+    });
+
+    return (
+        <form className="grid gap-4" onSubmit={submission.submit}>
+            {page.note && <Alert>{page.note}</Alert>}
+            {page.sections.map((section, i) => (
+                <Card key={section.title || i} className="p-5 sm:p-6">
+                    {section.title && <h2 className="mb-4 font-semibold">{section.title}</h2>}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {section.fields.filter(visible).map((field) => (
+                            <div key={field.key} className={cn((field.type === 'switch' || field.wide) && 'sm:col-span-2')}>
+                                <FieldInput field={field} value={values[field.key]} ctx={ctx} onChange={(value) => setValues((now) => ({ ...now, [field.key]: value }))} />
+                            </div>
+                        ))}
+                    </div>
+                </Card>
+            ))}
+            <FormError submission={submission} />
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button asChild variant="outline"><Link to="/admin/settings">{__('Cancel')}</Link></Button>
+                <Button type="submit" busy={submission.busy}>{__('Save changes')}</Button>
+            </div>
+        </form>
+    );
+}
+
+const GROUPS = () => [
+    {
+        title: __('Platform'),
+        items: [
+            ['general', Settings, __('General'), __('Name, domain and SEO')],
+            ['languages', Languages, __('Languages'), __('The languages people can choose')],
+            ['public-details', Building2, __('Public details'), __('Legal name and contact details')],
+            ['policies', FileText, __('Policies'), __('Terms, privacy and refunds')],
+            ['logo', Image, __('Logo'), __('Logo and favicon')],
+            ['appearance', Palette, __('Appearance'), __('Modes and colours')],
+            ['pwa', Smartphone, 'PWA', __('Installable application')],
+        ],
+    },
+    {
+        title: __('Billing'),
+        items: [
+            ['billing', Receipt, __('Billing'), __('Currency, tax, trial, automatic plans')],
+            ['payments/paystack', CreditCard, 'Paystack', __('Payment gateway')],
+            ['rate-providers/currencyapi', RefreshCw, 'CurrencyAPI', __('Exchange rates')],
+        ],
+    },
+    {
+        title: __('Accounts'),
+        items: [
+            ['accounts', Users, __('Accounts'), __('Sign-up and sign-in rules')],
+            ['identity-providers/google', Fingerprint, 'Google', __('Sign in with Google')],
+            ['identity-providers/github', Fingerprint, 'GitHub', __('Sign in with GitHub')],
+            ['identity-providers/linkedin', Fingerprint, 'LinkedIn', __('Sign in with LinkedIn')],
+            ['identity-providers/facebook', Fingerprint, 'Facebook', __('Sign in with Facebook')],
+            ['recaptcha', ShieldCheck, 'reCAPTCHA', __('Protection of the public forms')],
+        ],
+    },
+    {
+        title: __('Infrastructure'),
+        items: [
+            ['mail', Mail, __('E-mail'), __('Sender of the e-mails')],
+            ['smtp', Server, 'SMTP', __('Mail server')],
+            ['storage', Database, __('Storage'), __('Where the files are stored')],
+            ['claude', Sparkles, 'Claude', __('Key used by the desktop agents')],
+            ['openrouter', Route, 'OpenRouter', __('Key of the models of the catalog')],
+        ],
+    },
+    {
+        title: __('Script tags'),
+        items: [
+            ['script-tags/google-analytics', Code, 'Google Analytics', __('Audience measurement')],
+            ['script-tags/google-tag-manager', Code, 'Google Tag Manager', __('Tag container')],
+            ['script-tags/intercom', Code, 'Intercom', __('Chat with the visitors')],
+            ['script-tags/custom', Code, __('Custom tags'), __('Your own code in the pages')],
+        ],
+    },
+];
+
+/** Whether a page is switched on, for the badge of its card. */
+function enabled(slug, options) {
+    const on = {
+        'identity-providers/google': 'google.is_sso_enabled',
+        'identity-providers/github': 'github.is_sso_enabled',
+        'identity-providers/linkedin': 'linkedin.is_sso_enabled',
+        'identity-providers/facebook': 'facebook.is_sso_enabled',
+        recaptcha: 'recaptcha.is_enabled',
+        'script-tags/google-analytics': 'script_tags.ga.is_enabled',
+        'script-tags/google-tag-manager': 'script_tags.gtm.is_enabled',
+        'script-tags/intercom': 'script_tags.intercom.is_enabled',
+        claude: 'anthropic.api_key',
+        openrouter: 'openrouter.api_key',
+        'payments/paystack': 'paystack.secret_key',
+    }[slug];
+    return on ? truthy(read(options, on)) || SENTINELS.includes(read(options, on)) : null;
+}
+
+export function SettingsIndex() {
+    const { data } = useSettings();
+    return (
+        <>
+            <PageHeader title={__('Settings')} description={__('How the platform works, for every company.')} />
+            <div className="grid gap-6">
+                {GROUPS().map((group) => (
+                    <section key={group.title}>
+                        <h2 className="mb-2 text-sm font-medium text-muted-foreground">{group.title}</h2>
+                        <Card>
+                            <ul className="divide-y divide-border">
+                                {group.items.map(([slug, Icon, title, text]) => {
+                                    const on = data ? enabled(slug, data.options) : null;
+                                    return (
+                                        <li key={slug}>
+                                            <Link to={`/admin/settings/${slug}`} className="flex items-center gap-3 px-4 py-3 hover:bg-fill-1">
+                                                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-fill-2 [&_svg]:size-4"><Icon aria-hidden /></span>
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="block text-sm font-medium">{title}</span>
+                                                    <span className="block truncate text-sm text-muted-foreground">{text}</span>
+                                                </span>
+                                                {on !== null && <Badge variant={on ? 'success' : 'outline'}>{on ? __('On') : __('Off')}</Badge>}
+                                                <ChevronRight className="size-4 text-label-3" aria-hidden />
+                                            </Link>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </Card>
+                    </section>
+                ))}
+            </div>
+        </>
+    );
+}
+
+function LanguagesForm({ data, reload }) {
+    const [enabledCodes, setEnabled] = useState(() => data.languages.filter((l) => l.enabled).map((l) => l.code));
+    const [fallback, setFallback] = useState(data.language_default);
+    const submission = useSubmit(async () => {
+        await adminApi('POST', '/options/locale', { enabled: enabledCodes, default: fallback });
+        toast.success(__('Changes saved.'));
+        await reload();
+    });
+    const summary = (l) => (l.code === data.language_source
+        ? __('Source language')
+        : l.complete ? __('Fully translated') : l.progress === null ? __('Not measured yet') : __(':percent translated', { percent: `${l.progress} %` }));
+
+    return (
+        <form className="grid gap-4" onSubmit={submission.submit}>
+            <Card className="p-5 sm:p-6">
+                <h2 className="mb-1 font-semibold">{__('Available languages')}</h2>
+                <p className="mb-4 text-sm text-muted-foreground">{__('Enabled languages appear in the language switcher and can be chosen by your users.')}</p>
+                <ul className="grid gap-2">
+                    {data.languages.map((l) => (
+                        <li key={l.code} className="flex items-center gap-3 rounded-lg bg-fill-1 p-3">
+                            <div className="min-w-0 flex-1">
+                                <p className="flex items-center gap-2 text-sm font-medium">{l.label} <span className="font-mono text-xs text-label-3">{l.code}</span>{l.code === fallback && <Badge variant="outline">{__('Default')}</Badge>}</p>
+                                <p className="text-xs text-muted-foreground">{summary(l)}</p>
+                            </div>
+                            <Switch
+                                checked={enabledCodes.includes(l.code)}
+                                disabled={l.code === fallback}
+                                aria-label={l.label}
+                                onCheckedChange={(on) => setEnabled(on ? [...enabledCodes, l.code] : enabledCodes.filter((c) => c !== l.code))}
+                            />
+                        </li>
+                    ))}
+                </ul>
+                <p className="mt-3 text-xs text-muted-foreground">{__('Percentages cover the app and admin interface. To fill in what is missing, run the locale translator from the command line.')}</p>
+            </Card>
+            <Card className="p-5 sm:p-6">
+                <h2 className="mb-1 font-semibold">{__('Default language')}</h2>
+                <p className="mb-4 text-sm text-muted-foreground">{__('What a visitor sees before they pick one themselves. Only enabled languages can be the default.')}</p>
+                <Select
+                    aria-label={__('Default language')}
+                    value={fallback}
+                    onValueChange={setFallback}
+                    options={data.languages.filter((l) => enabledCodes.includes(l.code)).map((l) => ({ value: l.code, label: `${l.label} / ${l.code}` }))}
+                />
+            </Card>
+            <FormError submission={submission} />
+            <div className="flex justify-end"><Button type="submit" busy={submission.busy}>{__('Save changes')}</Button></div>
+        </form>
+    );
+}
+
+function Pwa({ data, reload }) {
+    const [on, setOn] = useState(() => truthy(read(data.options, 'pwa.is_enabled')));
+    const submission = useSubmit(async () => {
+        const form = new FormData();
+        form.append('pwa[is_enabled]', on ? '1' : '0');
+        await upload('/admin/api/options/pwa', form);
+        toast.success(__('Changes saved.'));
+        await reload();
+    });
+    const m = data.pwa || {};
+    return (
+        <form className="grid gap-4" onSubmit={submission.submit}>
+            <Card className="grid gap-4 p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-4 rounded-lg bg-fill-1 p-3">
+                    <div>
+                        <p className="text-sm font-medium">{__('Installable application')}</p>
+                        <p className="text-xs text-muted-foreground">{__('People can add the application to their home screen.')}</p>
+                    </div>
+                    <Switch checked={on} onCheckedChange={setOn} aria-label={__('Installable application')} />
+                </div>
+                <p className="text-sm text-muted-foreground">{__('Agent-Formation identity, manifest fields and PWA icons are managed by the release process.')}</p>
+                <dl className="grid gap-4 sm:grid-cols-2">
+                    {[[__('Name'), m.name], [__('Short name'), m.short_name], [__('Display'), m.display], [__('Theme colour'), m.theme_color], [__('Background colour'), m.background_color], [__('Description'), m.description]].map(([label, value]) => (
+                        <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-sm font-medium">{value || '—'}</dd></div>
+                    ))}
+                </dl>
+                {m.icons?.[0]?.src && <img src={m.icons[0].src} alt="" className="size-16 rounded-lg border border-stroke" />}
+            </Card>
+            <FormError submission={submission} />
+            <div className="flex justify-end"><Button type="submit" busy={submission.busy}>{__('Save changes')}</Button></div>
+        </form>
+    );
+}
+
+/** One settings page, from its address. */
+export function SettingsScreen() {
+    const slug = useParams()['*'];
+    const { data, error, loading, reload } = useSettings();
+    const page = PAGES()[slug];
+    const custom = { languages: __('Languages'), pwa: 'PWA' }[slug];
+    const title = page?.title || custom;
+
+    if (!title) {
+        return (
+            <>
+                <Back />
+                <EmptyState title={__('This page does not exist.')} />
+            </>
+        );
+    }
+    return (
+        <>
+            <Back />
+            <PageHeader title={title} />
+            {loading && !data && <Loading />}
+            {error && !data && <LoadError error={error} retry={reload} />}
+            {data && slug === 'languages' && <LanguagesForm data={data} reload={reload} />}
+            {data && slug === 'pwa' && <Pwa data={data} reload={reload} />}
+            {data && page && <SettingsForm key={slug} page={page} data={data} reload={reload} />}
+        </>
+    );
+}
+
+/* -------------------------------------------------------------- Status */
+
+function Check({ label, ok, text, hint }) {
+    return (
+        <li className="flex items-center gap-3 px-4 py-3 text-sm">
+            <span className={cn('size-2 shrink-0 rounded-full', ok === null ? 'bg-fill-4' : ok ? 'bg-success' : 'bg-warning')} aria-hidden />
+            <span className="min-w-0 flex-1">
+                <span className="block font-medium">{label}</span>
+                {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
+            </span>
+            <span className="text-right text-muted-foreground tabular-nums">{text}</span>
+        </li>
+    );
+}
+
+export function StatusScreen() {
+    const { data, error, loading, reload } = useResource(() => adminApi('GET', '/status'));
+    const clear = useSubmit(async () => {
+        await adminApi('DELETE', '/cache');
+        toast.success(__('Cache cleared.'));
+        await reload();
+    });
+    const yes = (on) => (on ? __('On') : __('Off'));
+
+    return (
+        <>
+            <PageHeader title={__('Status')} description={__('The state of the server. The debug and cache switches are set in the configuration of the deployment.')}>
+                <Button variant="outline" busy={clear.busy} onClick={() => clear.submit()}><RefreshCw />{__('Clear the cache')}</Button>
+            </PageHeader>
+            {loading && !data && <Loading />}
+            {error && !data && <LoadError error={error} retry={reload} />}
+            {data && (
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <Card>
+                        <h2 className="px-4 pt-4 pb-1 font-semibold">{__('Application')}</h2>
+                        <ul className="divide-y divide-border">
+                            <Check label={__('Environment')} ok={data.environment === 'prod'} text={data.environment} />
+                            <Check label={__('Debug mode')} ok={!data.debug} text={yes(data.debug)} hint={__('Off in production.')} />
+                            <Check label={__('Cache')} ok={data.cache} text={yes(data.cache)} hint={__('On in production.')} />
+                            <Check label={__('Database')} ok={data.database} text={data.database ? __('Connected') : __('Unreachable')} />
+                            <Check
+                                label={__('Scheduled tasks')}
+                                ok={data.cron.health === 'healthy'}
+                                text={data.cron.last_run_at ? dateTimeOf(Date.parse(data.cron.last_run_at) / 1000) : __('Never')}
+                                hint={{ missing: __('Never run. Ensure the cron job is set up.'), stale: __('Late. Ensure the cron job is set up.') }[data.cron.health]}
+                            />
+                            <Check label={__('Version')} ok={null} text={data.version} />
+                        </ul>
+                    </Card>
+                    <Card>
+                        <h2 className="px-4 pt-4 pb-1 font-semibold">{__('Server')}</h2>
+                        <ul className="divide-y divide-border">
+                            <Check label="OPcache" ok={data.opcache} text={yes(data.opcache)} />
+                            <Check label={__('Route cache')} ok={data.route_cache} text={yes(data.route_cache)} />
+                            <Check label={__('Subscriber cache')} ok={data.subscriber_cache} text={yes(data.subscriber_cache)} />
+                            <Check label={__('Built assets')} ok={data.asset_manifest} text={data.asset_version || '—'} />
+                            <Check label={__('File uploads')} ok={data.file_uploads} text={`${data.upload_max_filesize} · ${data.post_max_size}`} />
+                            <Check label={__('Memory limit')} ok={null} text={data.memory_limit} />
+                            <Check label={__('Free disk space')} ok={null} text={data.disk_free_space ? `${data.disk_free_space} / ${data.disk_total_space}` : '—'} />
+                        </ul>
+                    </Card>
+                </div>
+            )}
+        </>
+    );
+}
+
