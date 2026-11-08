@@ -817,6 +817,8 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
     const [files, setFiles] = useState([]);
     // What the creator writes while Claude answers: sent one after the other.
     const [queued, setQueued] = useState([]);
+    // A tool that ran (a click on a card included) changed the request: the bar reads it at once.
+    const [ran, setRan] = useState(0);
     const cursor = useRef(0);
     const source = useRef(null);
     const bottom = useRef(null);
@@ -854,6 +856,9 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                     onLive?.(null);
                 }
                 // What Claude wrote opens in the canvas once its tool ran.
+                if (type === 'tool-result') {
+                    setRan((n) => n + 1);
+                }
                 if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
                     onOpen?.({ kind: 'document', id: data.result.id });
                 }
@@ -1113,10 +1118,11 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                         </div>
                     </div>
                     <div className={cn(COLUMN, 'pb-3')}>
-                        {!running && messages.at(-1)?.role === 'assistant' && (
+                        {/* No suggestion while a card waits for its click: the card is the answer. */}
+                        {!running && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
                             <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
                         )}
-                        <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick} />
+                        <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
                         {composer}
                         <p className="mt-2 text-center text-xs text-label-3">
                             {running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.')}

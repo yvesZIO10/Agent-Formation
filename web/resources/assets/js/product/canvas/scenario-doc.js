@@ -18,7 +18,9 @@ export const ACTIONS = ['left_click', 'double_click', 'triple_click', 'right_cli
 
 const CLICKS = { left_click: 'Clic sur', double_click: 'Double-clic sur', triple_click: 'Triple-clic sur', right_click: 'Clic droit sur' };
 const KEYBOARD = 'Clavier';
-const STEP = /^##\s+Étape\b/i;
+const STEP = /^#{1,6}\s+Étape\b/i;
+/** A heading that names a step further in: words stuck in front of it, the step must not vanish silently. */
+const BURIED_STEP = /^#{1,6}\s+\S.*?Étape\s*\d*\s*·/i;
 const PREVIEW = /^!\[Aperçu[^\]]*\]\([^)]*\)\s*$/;
 
 /** The editor writes `\_` or `\*` for a plain character: a gesture is read without them. */
@@ -129,6 +131,9 @@ export function fromMarkdown(markdown) {
     lines.forEach((line, index) => {
         if (/^\s*(```|~~~)/.test(line)) {
             fence = !fence;
+        }
+        if (!fence && !STEP.test(line) && BURIED_STEP.test(plain(line))) {
+            throw new ScenarioError(index + 1, line.trim());
         }
         if (!fence && STEP.test(line)) {
             const heard = hear(line);

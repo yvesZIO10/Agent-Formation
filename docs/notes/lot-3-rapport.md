@@ -496,3 +496,22 @@ Défaut trouvé et corrigé : le direct s'arrêtait dès le début de l'appel de
 - `WorkspaceIsolationTest` couvre les 4 nouvelles routes et les 2 tables.
 
 **Pas essayé à l'écran :** l'édition d'un scénario encore modifiable. La seule demande d'essai est terminée, donc en lecture seule. Ce cas est couvert par les tests du texte normé et par `CanvasScenarioTest`. Il reste au test client.
+
+**Test client du 08/11, fait par Claude à la demande du fondateur.** Il a été mené dans le Chrome du fondateur avec le vrai Claude, et un poste simulé appairé par la page Postes qui appelle les mêmes routes que l'agent. Cette session n'a pas le contrôle du bureau : le bac à sable n'a donc pas été piloté.
+- **Le parcours, dans l'ordre :**
+  - la demande en une phrase ;
+  - l'exploration, avec trois aperçus ;
+  - le canevas ouvert seul ;
+  - une correction de texte enregistrée dans la même version, qui reste répétée ;
+  - un geste changé (`ctrl+g` devient `ctrl+b`), qui crée la version 4, répétée seule ;
+  - la validation par la carte, puis l'enregistrement par la carte, onglet fermé pendant le film ;
+  - au retour, le compte rendu : « Enregistrement terminé : la version 4, 3 étapes, filmée en 0 min 10 s… ».
+- **Les aperçus en base :** à la validation, ceux des versions 1 à 3 sont effacés (0) et ceux de la version 4 restent (3). À la fin du film, il en reste 0.
+- **L'historique :** « Repartir de cette version » sur la version 1 a créé la version 3.
+- **Défauts trouvés et corrigés :**
+  - **Un texte collé devant un titre d'étape faisait disparaître l'étape sans le dire.** Une version 2 à deux étapes avait été enregistrée. Un tel titre est maintenant refusé, avec le numéro de sa ligne. Une étape reste aussi reconnue à n'importe quel niveau de titre.
+  - **L'éditeur ne montrait pas les aperçus**, à la différence de la lecture. Ils y sont maintenant, et ils sont ignorés à la relecture.
+  - **Les suggestions restaient visibles pendant qu'une carte attendait son clic.** Elles sont masquées.
+  - **La barre d'avancement mettait jusqu'à 15 s** à voir la validation. Elle relit la demande dès qu'un outil a tourné.
+- **Le poste simulé « Poste simulé (test client) » est révoqué :** son jeton est refusé (401) et effacé.
+- **Reste à faire dans le bac à sable** avec le vrai agent : l'installation, l'appairage et les vrais aperçus d'écran.

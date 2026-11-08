@@ -121,8 +121,8 @@ function DocumentEditor({ content, onChange, assist, scenario }) {
             Placeholder.configure({ placeholder: __('Write, or type / for a block…') }),
             SlashCommand.configure({ scenario }),
         ],
-        // The screenshots show when reading; the editor keeps the words and the gestures.
-        content: md.parse((content || '').replace(PREVIEW_LINE, '')),
+        // The same page as when reading, screenshots included: they are left out when the scenario is read back.
+        content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
         immediatelyRender: true,
         autofocus: 'start',
         editorProps: { attributes: { class: 'prose-thread canvas-doc min-h-full px-8 py-6 outline-none', 'data-testid': 'canvas-editor' } },

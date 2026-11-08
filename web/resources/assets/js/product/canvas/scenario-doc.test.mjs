@@ -42,6 +42,10 @@ test('the creator writes a step by hand, numbers and all', () => {
 
 test('a step the platform cannot read names its line', () => {
     assert.throws(() => fromMarkdown('Intro\n\n## Étape 1 · Cliquer partout'), (e) => e instanceof ScenarioError && e.line === 3);
+    // Words stuck in front of a step heading would lose the step: refused, not read as words.
+    assert.throws(() => fromMarkdown('## Étape 1 · Clic sur « A »\n\n## On clique ici.Étape 2 · Clic sur « B »'), (e) => e instanceof ScenarioError && e.line === 3);
+    // A step turned into another heading level is still a step.
+    assert.equal(fromMarkdown('### Étape 1 · Clic sur « A »').etapes[0].cible, 'A');
     // In a code block, it is only text.
     assert.equal(fromMarkdown('```\n## Étape 1 · n’importe quoi\n```').etapes.length, 0);
 });
@@ -80,4 +84,13 @@ test('a table Claude writes stays a table in the editor', async () => {
     const edited = md.serialize(md.parse(['| Champ | Valeur |', '| --- | --- |', '| HT | 60,00 € |'].join('\n')));
     assert.match(edited, /^\| Champ +\| Valeur +\|$/m);
     assert.match(edited, /^\| HT +\| 60,00 € \|$/m);
+});
+
+test('the screenshots stay in the editor and are left out when read back', async () => {
+    const { markdown } = await import('./extensions.js');
+    const md = markdown();
+    const steps = [{ action: 'left_click', cible: 'Ligne 1', valeur: '', avant: 'A', attendu: 'B', facultative: false, irreversible: false, commentaire: 'Texte.' }];
+    const edited = md.serialize(md.parse(toMarkdown({ etapes: steps }, () => '/api/previews/1/1')));
+    assert.ok(edited.includes("![Aperçu de l'étape 1](/api/previews/1/1)"));
+    assert.ok(sameScenario(fromMarkdown(edited), { etapes: steps }));
 });
