@@ -293,3 +293,53 @@ Restent à ranger :
 - « PC du fondateur », dont l'agent n'est pas à jour.
 
 La vidéo reste dans le bac à sable jusqu'à la chaîne média.
+
+## Étape 4 (A) : les aperçus du scénario
+
+Décisions du fondateur du 08/11 :
+- le canevas est en Tiptap 3, avec des menus faits main ;
+- Claude y écrit en direct ;
+- on y édite le texte et les gestes ;
+- les captures passent par un dépôt temporaire chiffré.
+
+Cette première PR fait arriver les images sur la plateforme.
+
+**Agent**
+- Après chaque étape d'une répétition, l'écran observé est réduit à 1 280 px de large au plus, par moyenne de blocs. C'est un aperçu, pas la capture brute.
+- Il est mis en file d'attente, puis envoyé avec le journal, toutes les 3 s : `PUT /runs/{id}/previews/{step}`.
+- L'exploration répète son guide avant de le proposer. Ses aperçus partent donc juste avant le scénario, et la version 1 les reçoit.
+- Le film n'en envoie pas : la vidéo en tient lieu.
+- Un aperçu refusé manque, sans faire échouer l'exécution.
+
+**Plateforme**
+- Nouvelle table `scenario_preview`.
+- Un aperçu est chiffré en AES-256-GCM, avec un contexte lié à son emplacement, puis rangé dans le stockage privé comme un fichier. Il est lu par `GET …/training-requests/{rid}/previews/{version}/{step}`.
+- Le dépôt n'accepte que :
+  - un PNG, reconnu par sa signature ;
+  - de 2 Mo au plus ;
+  - venant d'une exécution en cours de ce poste ;
+  - pour une étape entre 1 et 100.
+- Effacement :
+  - à la validation, les autres versions ;
+  - à la fin du film, ou au rejet, tout ;
+  - après 30 jours, ce qui reste, par la tâche planifiée.
+- `progress` donne `previews`, les étapes de la version en cours qui ont un aperçu.
+- La purge RGPD couvre la nouvelle table.
+
+**Textes reformulés** (le brief prévoyait déjà ce dépôt pour les aperçus) :
+- le critère 11 : les captures brutes ne quittent jamais le poste, et seuls des aperçus réduits passent par le dépôt chiffré ;
+- `PLAN.md`, `decisions.md` et `api-agent.md`.
+
+**Vérifié**
+- 1 173 tests passent, ainsi que `phpstan`, `phpcs`, `cargo test` (115) et `clippy`.
+- `ScenarioPreviewsTest` couvre :
+  - l'aperçu rattaché à la version 1 et stocké chiffré : ni « PNG » ni le contenu en clair dans le stockage ;
+  - l'apprenant et une autre entreprise refusés ;
+  - le format, la taille, l'étape, l'autre poste et l'exécution finie ;
+  - le remplacement ;
+  - l'effacement à la validation, au film, au rejet et après 30 jours.
+- `WorkspaceIsolationTest` classe les deux nouvelles routes.
+
+**Reste**
+- Le canevas lui-même (PR B) et l'écriture de Claude en direct (PR C).
+- Un nouvel installateur, pour que le poste envoie les aperçus.

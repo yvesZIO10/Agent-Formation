@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Agent;
 
-use Conversation\Application\ConversationNotes;
+use Agent\Application\ScenarioPreviews;
 use Agent\Application\WorkstationAudit;
+use Agent\Domain\ValueObjects\AgentRunKind;
 use Agent\Domain\ValueObjects\AgentRunStatus;
+use Conversation\Application\ConversationNotes;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -28,6 +30,7 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
         private Validator $validator,
         private WorkstationAudit $audit,
         private ConversationNotes $notes,
+        private ScenarioPreviews $previews,
     ) {
     }
 
@@ -58,6 +61,10 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
             metadata: ['status' => $payload['status'], 'duration_seconds' => $run->getDurationSeconds()],
         );
         $this->notes->runEnded($run, $payload['reason'] ?? null);
+        // Filmed, or failed to be: the video takes over, the previews go.
+        if ($run->getKind() === AgentRunKind::RECORDING) {
+            $this->previews->eraseAll($run->getTrainingRequest());
+        }
 
         return new JsonResponse(new AgentRunResource($run));
     }

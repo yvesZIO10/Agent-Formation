@@ -50,6 +50,28 @@ impl Image {
         image
     }
 
+    /// L'aperçu d'un écran : réduit d'un facteur entier, par moyenne de blocs, jusqu'à tenir dans `largeur`.
+    pub fn reduire(&self, largeur: usize) -> Image {
+        let f = self.w.div_ceil(largeur.max(1)).max(1);
+        if f == 1 {
+            return self.clone();
+        }
+        let (w, h) = (self.w / f, self.h / f);
+        let mut rgb = Vec::with_capacity(w * h * 3);
+        for y in 0..h {
+            for x in 0..w {
+                for c in 0..3 {
+                    let somme: usize = (0..f)
+                        .flat_map(|dy| (0..f).map(move |dx| (dx, dy)))
+                        .map(|(dx, dy)| self.rgb[((y * f + dy) * self.w + x * f + dx) * 3 + c] as usize)
+                        .sum();
+                    rgb.push((somme / (f * f)) as u8);
+                }
+            }
+        }
+        Image { w, h, rgb }
+    }
+
     pub fn png(&self) -> R<Vec<u8>> {
         let mut sortie = Vec::new();
         let mut e = png::Encoder::new(&mut sortie, self.w as u32, self.h as u32);
@@ -178,6 +200,16 @@ mod tests {
         assert_eq!((zone.w, zone.h, zone.rgb.len()), (2, 2, 12));
         assert_eq!(zone.gris(0, 0), 0);
         assert_eq!(image.zone((5, 5, 99, 99)).w, 5);
+    }
+
+    #[test]
+    fn apercu_reduit_par_moyenne_jamais_agrandi() {
+        let mut image = blanc(1920, 1040);
+        rectangle(&mut image, (0, 0, 0, 0), [0, 0, 0]);
+        let apercu = image.reduire(1280);
+        assert_eq!((apercu.w, apercu.h), (960, 520), "facteur 2 : 1920 ne tient pas dans 1280");
+        assert_eq!(apercu.rgb[..3], [191, 191, 191], "un pixel noir sur quatre");
+        assert_eq!(blanc(800, 600).reduire(1280).w, 800);
     }
 
     #[test]

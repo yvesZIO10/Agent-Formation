@@ -562,6 +562,7 @@ fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste
     let (id, genre) = (execution["id"].as_str().unwrap_or_default(), execution["kind"].as_str().unwrap_or_default());
     println!("{genre} : {}", execution["request"]["prompt"].as_str().unwrap_or_default());
     journal::vider();
+    journal::apercus();
     // Le journal part au fil de l'eau : la plateforme montre l'avancement pendant que l'agent travaille.
     let fini = AtomicBool::new(false);
     let resultat = std::thread::scope(|s| {
@@ -576,6 +577,7 @@ fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste
                 if let Err(e) = liaison.envoyer_journal(id) {
                     eprintln!("journal en attente : {e}");
                 }
+                liaison.envoyer_apercus(id);
             }
         });
         let r = executer(o, liaison, &execution, arret, poste);
@@ -586,6 +588,7 @@ fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste
     if let Err(e) = liaison.envoyer_journal(id) {
         eprintln!("journal non envoyé : {e}");
     }
+    liaison.envoyer_apercus(id);
     let statut = match &resultat {
         _ if arret.garde().is_err() => "stopped",
         Ok(true) => "succeeded",
@@ -660,6 +663,8 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
             if rejouable {
                 let guide: Value = serde_json::from_str(&fs::read_to_string(&od.guide).map_err(|e| e.to_string())?)
                     .map_err(|e| e.to_string())?;
+                // Les aperçus de la répétition arrivent avant le scénario : la version 1 les a dès sa création.
+                liaison.envoyer_apercus(execution["id"].as_str().unwrap_or_default());
                 liaison.proposer(execution["id"].as_str().unwrap_or_default(), &guide)?;
             }
             Ok(rejouable)

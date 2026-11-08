@@ -353,6 +353,10 @@ fn tourner(
             let png = image.png()?;
             regards += 1;
             fs::write(e.dossier.join(format!("regard-{regards:03}.png")), &png).map_err(banc)?; // Reste sur le poste.
+            // Seule la répétition montre ses écrans au créateur, en aperçu réduit ; le film, lui, devient la vidéo.
+            if fait.is_some() && e.openscreen.is_none() {
+                journal::apercu(numero.get(), image.reduire(journal::LARGEUR_APERCU).png()?);
+            }
             let debut_regard = Instant::now();
             // Une coupure réseau est passagère : la prise repart, comme pour un écran refusé.
             let vue = claude.regarder(&png, fait, suivante, usage).map_err(|e| match e.starts_with(INJOIGNABLE) {

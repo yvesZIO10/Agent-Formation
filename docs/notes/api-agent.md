@@ -155,6 +155,18 @@ Une exécution sert à un seul poste : un autre poste reçoit `404`.
 
 Chaque événement devient une ligne `agent.step` du journal d'audit signé. `phase` vaut `exploration`, `repetition` ou `recording`. `reason` fait 250 octets au plus, et `screenshot_sha256` est l'empreinte de la capture, qui reste sur le poste. Aucune valeur tapée n'est envoyée. L'agent envoie son journal toutes les 3 secondes pendant l'exécution, puis une dernière fois juste avant `PATCH /runs/{id}`. Un envoi raté est repris au suivant.
 
+### Aperçus
+
+`PUT /runs/{id}/previews/{step}`, corps `image/png` brut, 2 Mo au plus, sur une exécution en cours de ce poste.
+
+- **Ce que c'est :** l'écran qui suit l'étape `step` (de 1 à 100) d'une répétition, réduit à 1 280 px de large au plus. C'est un aperçu, jamais la capture brute (critère 11). Le film n'en envoie pas.
+- **Réponse :** `201`. Erreurs : `415 not_png` si le corps n'est pas un PNG, `413` au-delà de la taille, `400` pour une étape hors bornes, `409 run_finished` après la fin, `404` pour l'exécution d'un autre poste.
+- **Remplacement :** un second envoi pour la même étape remplace le premier.
+- **Rattachement :** une exploration envoie ses aperçus avant de proposer son scénario ; la version 1 les reçoit à la proposition. Une répétition les range sur la version qu'elle joue.
+- **Stockage :** chiffré (AES-256-GCM) dans le stockage privé. Les aperçus des autres versions sont effacés à la validation, ceux de la version validée à la fin du film ou au rejet, et ce qui reste après 30 jours par la tâche planifiée.
+- **Lecture :** `GET /api/workspaces/{id}/training-requests/{rid}/previews/{version}/{step}`, pour les membres de l'entreprise qui ont le droit sur les demandes. `progress` liste les étapes de la version en cours qui ont un aperçu (`previews`).
+- **Côté agent :** un aperçu refusé ou perdu manque au canevas, sans faire échouer l'exécution.
+
 ## Relais Claude
 
 `POST /runs/{id}/claude/messages`, sur une exécution en cours.

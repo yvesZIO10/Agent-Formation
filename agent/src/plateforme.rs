@@ -112,6 +112,25 @@ impl Liaison {
         self.journal(execution, &evenements).inspect_err(|_| crate::journal::remettre(evenements))
     }
 
+    /// Les aperçus des étapes répétées, vers le dépôt temporaire chiffré. Un aperçu refusé ou perdu manque au
+    /// canevas, sans plus : il ne fait jamais échouer l'exécution.
+    pub fn envoyer_apercus(&self, execution: &str) {
+        for (etape, png) in crate::journal::apercus() {
+            let url = format!("{}/api/agent/runs/{execution}/previews/{etape}", self.adresse);
+            let envoi = self
+                .http
+                .put(&url)
+                .header("authorization", &format!("Bearer {}", self.jeton))
+                .content_type("image/png")
+                .send(&png[..]);
+            match envoi {
+                Ok(r) if r.status().is_success() => {}
+                Ok(r) => eprintln!("aperçu {etape} refusé : {}", r.status()),
+                Err(e) => eprintln!("aperçu {etape} non envoyé : {e}"),
+            }
+        }
+    }
+
     /// Les appels à Claude de cette exécution, par la plateforme.
     pub fn claude(&self, execution: &str) -> Claude {
         Claude::relais(format!("{}/api/agent/runs/{execution}/claude/messages", self.adresse), &self.jeton)
@@ -333,6 +352,22 @@ mod tests {
         assert_eq!(recues.len(), 2);
         assert!(recues[1].contains("essai-direct"), "le second envoi reprend ce que le premier n'a pas pu livrer");
         assert!(liaison.envoyer_journal("e1").is_ok(), "rien de nouveau, aucun appel");
+    }
+
+    #[test]
+    fn apercus_envoyes_et_un_refus_ne_casse_rien() {
+        let _v = crate::journal::VERROU.lock().unwrap_or_else(|p| p.into_inner());
+        crate::journal::apercus();
+        crate::journal::apercu(2, b"ancien".to_vec());
+        crate::journal::apercu(2, b"PNG-2".to_vec());
+        crate::journal::apercu(3, b"PNG-3".to_vec());
+        let (base, recues) = faux_serveur(vec![(201, "{}".into()), (413, "{}".into())]);
+        Liaison::nouvelle(&base, "jeton".into()).envoyer_apercus("e1");
+        let recues = recues.lock().unwrap();
+        assert_eq!(recues.len(), 2, "un seul aperçu par étape, le dernier");
+        assert!(recues[0].starts_with("PUT /api/agent/runs/e1/previews/2") && recues[0].contains("image/png"));
+        assert!(recues[0].contains("PNG-2") && !recues[0].contains("ancien"));
+        assert!(crate::journal::apercus().is_empty(), "un refus n'est pas renvoyé");
     }
 
     #[test]

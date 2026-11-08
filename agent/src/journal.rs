@@ -1,5 +1,6 @@
 //! Ce que l'agent a fait, geste par geste, pour le journal signé de la plateforme (critère 6). Jamais une valeur
-//! tapée ni une capture : seulement l'action, la décision, sa durée et l'empreinte de l'écran, qui reste sur le poste.
+//! tapée ni une capture brute : seulement l'action, la décision, sa durée et l'empreinte de l'écran, qui reste sur le
+//! poste. À part, un aperçu réduit de l'écran qui suit chaque étape répétée part au dépôt temporaire chiffré.
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
@@ -48,6 +49,24 @@ pub fn remettre(mut anciens: Vec<Value>) {
     let mut tampon = EVENEMENTS.lock().unwrap_or_else(|p| p.into_inner());
     anciens.append(&mut tampon);
     *tampon = anciens;
+}
+
+/// Largeur d'un aperçu : assez pour relire l'étape, trop peu pour être la capture brute (critère 11).
+pub const LARGEUR_APERCU: usize = 1280;
+
+// ponytail: une file pour tout le processus, comme le journal.
+static APERCUS: Mutex<Vec<(usize, Vec<u8>)>> = Mutex::new(Vec::new());
+
+/// L'aperçu de l'écran qui suit une étape répétée, pour le canevas du créateur. Le dernier vu pour l'étape gagne.
+pub fn apercu(etape: usize, png: Vec<u8>) {
+    let mut file = APERCUS.lock().unwrap_or_else(|p| p.into_inner());
+    file.retain(|(e, _)| *e != etape);
+    file.push((etape, png));
+}
+
+/// Les aperçus en attente d'envoi.
+pub fn apercus() -> Vec<(usize, Vec<u8>)> {
+    std::mem::take(&mut *APERCUS.lock().unwrap_or_else(|p| p.into_inner()))
 }
 
 /// SHA-256 par Windows, sans dépendance de plus.
