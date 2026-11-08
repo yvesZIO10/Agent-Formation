@@ -37,7 +37,9 @@ final class ConversationNotes
         $request = $run->getTrainingRequest();
         $version = $request->getCurrentScenario()?->getNumber();
         $of = $version === null ? '' : " de la version {$version}";
-        $why = $reason === null || trim($reason) === '' ? '' : ' : ' . rtrim(trim($reason), '.');
+        // The agent opens its reason with the same words as the note (main.rs, raison()): said once is enough.
+        $reason = preg_replace("/^L'agent n'a pas pu faire la tâche : /u", '', trim((string) $reason));
+        $why = $reason === null || $reason === '' ? '' : ' : ' . rtrim($reason, '.');
 
         $kind = $run->getKind();
         $status = $run->getStatus();

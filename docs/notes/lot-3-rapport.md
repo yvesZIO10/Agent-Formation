@@ -245,13 +245,6 @@ Travail du 07/11/2026, en deux PR : #21 (cycle de vie) et la suivante (outils).
 - La page Conversation s'ouvre sans erreur dans le navigateur.
 
 **Pas encore fait**
-- **Le parcours réel n'a pas été joué.** Il demande la nouvelle version de l'agent sur le poste du bac à sable. Je n'ai pas créé de demande moi-même : l'ancien agent installé l'aurait prise et aurait pris la souris sans prévenir.
-- **Le test client du lot 3** est à faire par le fondateur :
-  - demander un tuto en une phrase ;
-  - corriger le scénario ;
-  - valider ;
-  - lancer l'enregistrement ;
-  - fermer l'onglet, revenir et retrouver l'avancement.
 - **Le canevas** reste vide : le scénario et ses captures y arrivent à l'étape 4.
 - **La dépense Claude** n'est toujours pas plafonnée, et les répétitions automatiques s'y ajoutent.
 
@@ -278,3 +271,25 @@ Défauts trouvés par l'essai, tous corrigés :
 | Claude montrait au créateur un statut technique et un identifiant | Interdit dans la consigne |
 
 Restent sur la plateforme d'essai : la demande terminée « tableau des ventes », dans l'entreprise du fondateur, et le poste « Poste simulé (essai visuel) », révoqué.
+
+**Essai réel du 08/11, aux conditions du client, dans le bac à sable Windows.** Fait par le fondateur, avec le nouvel installateur (2.1.2) et le vrai Claude. L'agent du PC était arrêté.
+1. Installation, appairage par le bouton, et identifiant du site rangé dans le coffre Windows.
+2. Première demande, « afficher le détail d'un poste » : l'exploration échoue, à juste titre, car la page Postes n'a pas de vue détaillée. Le fil le dit.
+3. Seconde demande, « créer un dossier Tutos » :
+   - 09:28, « Le scénario est prêt : 3 étapes » ;
+   - correction dans la conversation, puis version 2 répétée sans clic ;
+   - 09:31, « Répétition réussie de la version 2 » ;
+   - validation au clic, puis enregistrement au second clic ;
+   - onglet fermé pendant le film, et avancement retrouvé à la réouverture ;
+   - 09:35, « Enregistrement terminé ».
+
+Les deux versions sont gardées : la v1 de l'agent et la v2 de la conversation, toutes deux répétées avec succès.
+
+Défaut trouvé, corrigé : la note d'échec répétait le début de la raison (« L'agent n'a pas pu préparer le scénario : L'agent n'a pas pu faire la tâche : … »). Un test le couvre.
+
+Restent à ranger :
+- deux postes « Bac à Sable 2 », créés par un double appairage ;
+- l'ancien « Poste essai », toujours actif ;
+- « PC du fondateur », dont l'agent n'est pas à jour.
+
+La vidéo reste dans le bac à sable jusqu'à la chaîne média.

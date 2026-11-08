@@ -111,6 +111,14 @@ final class ConversationToolsTest extends AgentTestCase
         self::assertSame('failed', $this->thisRequest()['status']);
     }
 
+    public function testTheAgentsReasonIsNotSaidTwice(): void
+    {
+        $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'excel']);
+        $this->runAndFinish('exploration', 'failed', "L'agent n'a pas pu faire la tâche : la page n'a pas de vue détaillée.");
+
+        self::assertSame("L'agent n'a pas pu préparer le scénario : la page n'a pas de vue détaillée.", $this->lastNote());
+    }
+
     public function testAWrongStepListIsRefusedInFrench(): void
     {
         $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'excel']);
