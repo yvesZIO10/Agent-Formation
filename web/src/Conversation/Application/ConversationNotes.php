@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Conversation\Application;
+
+use Agent\Domain\Entities\AgentRunEntity;
+use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\ValueObjects\AgentRunKind;
+use Agent\Domain\ValueObjects\AgentRunStatus;
+use Agent\Domain\ValueObjects\TrainingRequestStatus;
+use Conversation\Domain\Entities\ConversationEntity;
+use Doctrine\ORM\EntityManagerInterface;
+use Throwable;
+
+/**
+ * What the agent did, written by the platform in the thread of the request:
+ * the creator who comes back finds it there. No call to Claude.
+ */
+final class ConversationNotes
+{
+    public function __construct(
+        private EntityManagerInterface $em,
+        private ConversationTurns $turns,
+    ) {
+    }
+
+    public function proposed(TrainingRequestEntity $request): void
+    {
+        $steps = count($request->getScenario()['etapes'] ?? []);
+        $this->write($request, "Le scénario est prêt : {$steps} étape" . ($steps > 1 ? 's' : '')
+            . ". Relisez-le, demandez une correction, ou validez-le quand il vous convient.");
+    }
+
+    public function runEnded(AgentRunEntity $run, ?string $reason): void
+    {
+        $request = $run->getTrainingRequest();
+        $version = $request->getCurrentScenario()?->getNumber();
+        $of = $version === null ? '' : " de la version {$version}";
+        // The agent opens its reason with the same words as the note (main.rs, raison()): said once is enough.
+        $reason = preg_replace("/^L'agent n'a pas pu faire la tâche : /u", '', trim((string) $reason));
+        $why = $reason === null || $reason === '' ? '' : ' : ' . rtrim($reason, '.');
+
+        $kind = $run->getKind();
+        $status = $run->getStatus();
+        // What the request became says more than the run: an exploration
+        // "succeeded" without a scenario has failed all the same.
+        $failed = $request->getStatus() === TrainingRequestStatus::FAILED;
+
+        $text = match (true) {
+            $status === AgentRunStatus::STOPPED => "L'agent a été arrêté sur le poste (Ctrl+Alt+Q).",
+            $kind === AgentRunKind::EXPLORATION && $failed
+                => "L'agent n'a pas pu préparer le scénario" . ($why ?: " : il n'en a proposé aucun") . '.',
+            $kind === AgentRunKind::REHEARSAL && $status === AgentRunStatus::SUCCEEDED
+                => "Répétition réussie{$of} : le scénario peut être validé.",
+            $kind === AgentRunKind::REHEARSAL => "La répétition{$of} a échoué{$why}. Dites ce qu'il faut corriger.",
+            $kind === AgentRunKind::RECORDING && !$failed => 'Enregistrement terminé.',
+            $kind === AgentRunKind::RECORDING => "L'enregistrement a échoué{$why}.",
+            // A finished exploration already said its scenario is ready.
+            default => null,
+        };
+        if ($text !== null) {
+            $this->write($request, $text);
+        }
+    }
+
+    private function write(TrainingRequestEntity $request, string $text): void
+    {
+        try {
+            $thread = $this->em->getRepository(ConversationEntity::class)->findOneBy(['trainingRequest' => $request]);
+            if ($thread instanceof ConversationEntity) {
+                $this->turns->note($thread, $text);
+            }
+        } catch (Throwable) {
+            // The agent's call succeeds even if the thread cannot be written: the request page shows the same.
+        }
+    }
+}

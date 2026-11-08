@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Agent\Application;
 
+use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\ValueObjects\AgentRunKind;
+use Doctrine\DBAL\ArrayParameterType;
 use Agent\Domain\Entities\TrainingScenarioEntity;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
@@ -97,6 +100,54 @@ final class TrainingRequests
             throw new TrainingRequestConflict(TrainingRequestConflict::BUSY, 'There is no scenario to rehearse now.');
         }
         $this->journal('agent.rehearsal.requested', $user, $request, ['version' => $request->getCurrentScenario()?->getNumber()]);
+    }
+
+    /**
+     * Where the request stands, for the conversation and its progress bar:
+     * the last run and its step, read from the journal the agent sends as it goes.
+     *
+     * @return array<string,mixed>
+     */
+    public function progress(TrainingRequestEntity $request): array
+    {
+        $steps = $request->getScenario()['etapes'] ?? [];
+        $run = $this->em->getRepository(AgentRunEntity::class)->findOneBy(['trainingRequest' => $request], ['startedAt' => 'DESC', 'id.value' => 'DESC']);
+
+        $current = null;
+        if ($run instanceof AgentRunEntity) {
+            $last = $this->em->getConnection()->fetchOne(
+                "SELECT metadata FROM security_audit_log WHERE event_type = 'agent.step'"
+                    . ' AND subject_ref IN (:runs) AND workspace_ref IN (:companies) ORDER BY sequence_id DESC LIMIT 1',
+                [
+                    'runs' => array_values($this->audit->pseudonyms('subject', 'agent_run', (string) $run->getId())),
+                    'companies' => array_values($this->audit->pseudonyms('workspace', 'workspace', (string) $request->getWorkspace()->getId())),
+                ],
+                ['runs' => ArrayParameterType::STRING, 'companies' => ArrayParameterType::STRING],
+            );
+            $event = is_string($last) ? (array) json_decode($last, true) : [];
+            // A rehearsal stops before the irreversible step: it is not one of its steps.
+            $total = count($steps) - ($run->getKind() === AgentRunKind::REHEARSAL && (end($steps)['irreversible'] ?? false) ? 1 : 0);
+            $current = [
+                'kind' => $run->getKind()->value,
+                'status' => $run->getStatus()->value,
+                'step' => isset($event['step']) ? (int) $event['step'] : null,
+                'total' => $run->getKind() === AgentRunKind::EXPLORATION ? null : $total,
+                'action' => $event['action'] ?? null,
+                'duration_seconds' => $run->getDurationSeconds(),
+            ];
+        }
+
+        return [
+            'id' => (string) $request->getId(),
+            'status' => $request->getStatus()->value,
+            'prompt' => $request->getPrompt(),
+            'software' => $request->getSoftware()->value,
+            'version' => $request->getCurrentScenario()?->getNumber(),
+            'rehearsed' => $request->isRehearsed(),
+            'reason' => $request->getFailureReason(),
+            'steps' => $steps,
+            'run' => $current,
+        ];
     }
 
     /**

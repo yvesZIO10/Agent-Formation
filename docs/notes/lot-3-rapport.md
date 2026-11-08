@@ -183,3 +183,113 @@ Demandés par le fondateur le 06/11, après avoir vu le design : infobulles, cho
 - **Rien n'a été essayé contre le vrai OpenRouter**, faute de clé. Un modèle non-Claude sur `/api/v1/messages`, avec outils et `provider`, reste à confirmer dès que la clé est saisie.
 - **Seuls les modèles de conversation sont branchés.** Les autres types (image, voix, vidéo) s'ajoutent et se règlent déjà, mais aucun écran ne les utilise encore.
 - **Coût** : il n'y a ni quota ni décompte par modèle. Un forfait qui propose Opus ou un modèle cher n'est limité par rien.
+
+## Étape 3 : les vrais outils de la conversation
+
+Travail du 07/11/2026, en deux PR : #21 (cycle de vie) et la suivante (outils).
+
+**Décisions du fondateur**
+- Valider et enregistrer sont deux clics séparés.
+- Quand l'agent finit, la plateforme écrit elle-même dans le fil, sans appeler Claude.
+- L'avancement est suivi en direct.
+- Les versions du scénario sont gardées.
+
+**Les six outils** (`web/src/Conversation/Application/Tools/`, enregistrés par `ConversationModuleBootstrapper`)
+
+| Outil | Clic | Ce qu'il fait |
+| --- | --- | --- |
+| `create_training_request` | non | crée la demande du fil, une seule en cours par fil |
+| `get_job_status` | non | statut, version en cours et ses étapes, étape où en est l'agent |
+| `update_scenario` | non | nouvelle version, répétée aussitôt |
+| `start_rehearsal` | non | rejoue la version en cours |
+| `validate_scenario` | **oui** | valide la version répétée, dont le numéro est vérifié |
+| `start_recording` | **oui** | lance le film de la version validée |
+
+- Chaque outil n'agit que sur la demande de son fil, dans son entreprise, pour le créateur du fil. Un apprenant est refusé.
+- `validate_scenario` et `start_recording` exigent le numéro de version : on ne valide jamais une ancienne version par erreur.
+- La consigne `createur.md` décrit le déroulé.
+
+**Le cycle de vie**
+- Statuts : `rehearsal_queued`, `rehearsing` et `recording_queued`. Genre d'exécution : `rehearsal`.
+- Une correction crée une version avec `rejouable: false`, répétée sans clic.
+- Une répétition ratée rend le scénario au créateur avec l'étape en cause.
+- Une version non répétée ne se valide pas.
+- Valider ne donne rien à l'agent tant que le second clic n'a pas eu lieu.
+- Les versions vont dans `training_request_scenario`.
+- `Agent\Application\TrainingRequests` sert à la fois la page des demandes et les outils.
+
+**Le retour dans le fil**
+- `ConversationNotes` écrit une phrase quand :
+  - le scénario est proposé ;
+  - une répétition réussit ou échoue ;
+  - l'enregistrement se termine ;
+  - l'agent est arrêté.
+- C'est un message de l'assistant avec l'événement `note`. Aucun jeton n'est consommé. Claude le lit au tour suivant.
+
+**L'avancement**
+- L'agent envoie son journal toutes les 3 s. Un envoi raté est repris au suivant.
+- Sous le fil, une barre lit `GET …/conversations/{cid}/request` toutes les 4 s tant que l'agent travaille, par exemple « Répétition de la version 2 : étape 4 sur 9 ».
+- Quand le statut change, la barre relit les messages, ce qui fait apparaître la note.
+
+**Vérifié**
+- 1 159 tests au vert, plus `phpstan`, `phpcs`, `check-product-locale`, `cargo test` (113) et `cargo clippy`.
+- `ConversationToolsTest` couvre :
+  - le parcours complet dans un fil ;
+  - la répétition ratée ;
+  - une liste d'étapes refusée ;
+  - l'avancement en cours d'exécution ;
+  - l'isolation : un fil qui pointerait vers la demande d'une autre entreprise, et le fil d'un autre créateur ;
+  - le créateur seul, jamais un apprenant ;
+  - la note écrite dans le seul fil de la demande, sans appel à un modèle.
+- `TrainingLifecycleTest` couvre le cycle de vie et la vérification des étapes.
+- La page Conversation s'ouvre sans erreur dans le navigateur.
+
+**Pas encore fait**
+- **Le canevas** reste vide : le scénario et ses captures y arrivent à l'étape 4.
+- **La dépense Claude** n'est toujours pas plafonnée, et les répétitions automatiques s'y ajoutent.
+
+**Essai visuel du 07/11**, fait par Claude dans le Chrome du fondateur, avec le vrai Claude dans la conversation.
+- Le poste était simulé par les appels de l'API agent, sans souris : un poste d'essai appairé puis révoqué.
+- Le parcours entier s'affiche, sans erreur dans la console :
+  - demande en une phrase ;
+  - exploration suivie en direct (« étape 2 ») ;
+  - note « Le scénario est prêt : 5 étapes » ;
+  - correction en version 2 (7 étapes), répétée sans clic, avec « Répétition de la version 2 : étape 4 sur 7 » ;
+  - carte « Valider · Version 2 » : le « je valide » écrit ne valide rien, seul le clic le fait ;
+  - carte « Lancer l'enregistrement » : rien n'est filmé avant ce second clic ;
+  - onglet fermé pendant le film, puis rouvert sur « Enregistrement : étape 3 sur 7 » ;
+  - « Enregistrement terminé ».
+
+Défauts trouvés par l'essai, tous corrigés :
+
+| Défaut | Correction |
+| --- | --- |
+| Un outil appelé sans argument repartait vers Claude sous la forme `[]`, et Claude refusait le tour (« Input should be an object ») | `{}` rétabli dans l'historique, et un test sur la requête envoyée |
+| Une exploration « réussie » sans scénario faisait échouer la demande sans rien dire dans le fil | La note suit l'état de la demande : « L'agent n'a pas pu préparer le scénario : il n'en a proposé aucun. » |
+| « ••• » restait affiché au-dessus d'un outil | Le message précédent est clos quand une nouvelle réponse commence |
+| « Régénérer » et les pouces s'affichaient sous une note de la plateforme | Les notes sont marquées comme telles, sans ces boutons |
+| Claude montrait au créateur un statut technique et un identifiant | Interdit dans la consigne |
+
+Restent sur la plateforme d'essai : la demande terminée « tableau des ventes », dans l'entreprise du fondateur, et le poste « Poste simulé (essai visuel) », révoqué.
+
+**Essai réel du 08/11, aux conditions du client, dans le bac à sable Windows.** Fait par le fondateur, avec le nouvel installateur (2.1.2) et le vrai Claude. L'agent du PC était arrêté.
+1. Installation, appairage par le bouton, et identifiant du site rangé dans le coffre Windows.
+2. Première demande, « afficher le détail d'un poste » : l'exploration échoue, à juste titre, car la page Postes n'a pas de vue détaillée. Le fil le dit.
+3. Seconde demande, « créer un dossier Tutos » :
+   - 09:28, « Le scénario est prêt : 3 étapes » ;
+   - correction dans la conversation, puis version 2 répétée sans clic ;
+   - 09:31, « Répétition réussie de la version 2 » ;
+   - validation au clic, puis enregistrement au second clic ;
+   - onglet fermé pendant le film, et avancement retrouvé à la réouverture ;
+   - 09:35, « Enregistrement terminé ».
+
+Les deux versions sont gardées : la v1 de l'agent et la v2 de la conversation, toutes deux répétées avec succès.
+
+Défaut trouvé, corrigé : la note d'échec répétait le début de la raison (« L'agent n'a pas pu préparer le scénario : L'agent n'a pas pu faire la tâche : … »). Un test le couvre.
+
+Restent à ranger :
+- deux postes « Bac à Sable 2 », créés par un double appairage ;
+- l'ancien « Poste essai », toujours actif ;
+- « PC du fondateur », dont l'agent n'est pas à jour.
+
+La vidéo reste dans le bac à sable jusqu'à la chaîne média.

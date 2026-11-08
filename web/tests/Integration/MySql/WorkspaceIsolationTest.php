@@ -62,6 +62,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]',
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/messages',
         'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]/events',
+        'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]/request',
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/tool-calls/[uuid:call]',
         'PATCH /api/workspaces/[uuid:id]/conversations/[uuid:cid]',
         'GET /api/workspaces/[uuid:id]/conversation-folders',

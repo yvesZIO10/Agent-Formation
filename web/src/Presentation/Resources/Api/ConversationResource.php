@@ -8,6 +8,7 @@ use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationFolderEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
+use Conversation\Domain\ValueObjects\MessageRole;
 use Conversation\Domain\ValueObjects\MessageStatus;
 use DateTimeInterface;
 
@@ -84,6 +85,8 @@ final class ConversationResource
                 'tool_calls' => $byMessage[(string) $m->getId()] ?? [],
                 'files' => $files[(string) $m->getId()] ?? [],
                 'feedback' => $m->getFeedback(),
+                // Written by the platform when the agent finishes (ConversationTurns::note): no model wrote it.
+                'note' => $m->getRole() === MessageRole::ASSISTANT && $m->getModel() === null && $m->getStatus() === MessageStatus::COMPLETE,
                 'created_at' => $m->getCreatedAt()->format(DateTimeInterface::ATOM),
             ], $visible),
         ];

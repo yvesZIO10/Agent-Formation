@@ -371,6 +371,13 @@ class ConversationTurns
                 $read = [...$read, ...$this->attachments->blocks($file)];
             }
             $content = [...$read, ...$content];
+            // A tool called without arguments was {}: stored and read back, it is []. Claude wants an object.
+            $content = array_map(
+                static fn(array $block): array => ($block['type'] ?? '') === 'tool_use' && ($block['input'] ?? []) === []
+                    ? ['input' => new \stdClass()] + $block
+                    : $block,
+                $content,
+            );
             // The reasoning of a model is tied to that model: another one does not get it.
             if ($message->getModel() !== null && $message->getModel() !== $model) {
                 $content = array_values(array_filter(
@@ -481,6 +488,21 @@ class ConversationTurns
         $conversation->touch();
         $this->em->flush();
         $this->events->append($conversation, 'finish', ['status' => $status]);
+    }
+
+    /**
+     * A message the platform writes in the thread when the agent finishes,
+     * without asking Claude: nothing is billed. Claude reads it with the
+     * rest of the thread on the next turn.
+     */
+    public function note(ConversationEntity $conversation, string $text): ConversationMessageEntity
+    {
+        $message = $this->message($conversation, MessageRole::ASSISTANT, [['type' => 'text', 'text' => $text]]);
+        $conversation->touch();
+        $this->em->flush();
+        $this->events->append($conversation, 'note', ['message_id' => (string) $message->getId(), 'text' => $text]);
+
+        return $message;
     }
 
     /** @param list<array<string,mixed>> $content */

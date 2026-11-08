@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Conversation\Application\Tools;
+
+use Agent\Application\TrainingRequestConflict;
+use Agent\Application\TrainingRequests;
+use Agent\Domain\Entities\TrainingRequestEntity;
+use Conversation\Application\ConversationTool;
+use Conversation\Domain\Entities\ConversationEntity;
+use RuntimeException;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
+
+/**
+ * A tool on the request of its thread, and only that one: in the company of
+ * the thread, by its creator, never by a learner. A refusal is a French
+ * sentence Claude reads back.
+ */
+abstract class TrainingTool implements ConversationTool
+{
+    public function __construct(
+        protected TrainingRequests $requests,
+        private WorkspaceMembershipRepositoryInterface $memberships,
+    ) {
+    }
+
+    /** @param array<string,mixed> $input */
+    abstract protected function run(ConversationEntity $conversation, UserEntity $user, array $input): array;
+
+    public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
+    {
+        $role = $this->memberships->roleOf($conversation->getWorkspace(), $user);
+        if (!$conversation->isOwnedBy($user) || $role === null || $role === WorkspaceMembershipRole::LEARNER) {
+            throw new RuntimeException('Seul le créateur de ce fil peut agir sur sa demande.');
+        }
+
+        try {
+            return $this->run($conversation, $user, $input);
+        } catch (TrainingRequestConflict $conflict) {
+            throw new RuntimeException(match ($conflict->reason) {
+                TrainingRequestConflict::NOT_PROPOSED => "Il n'y a pas de scénario en attente de validation.",
+                TrainingRequestConflict::NOT_REHEARSED => "Cette version n'a pas été répétée avec succès : corrigez-la ou relancez la répétition.",
+                TrainingRequestConflict::NOT_VALIDATED => "Le scénario doit d'abord être validé.",
+                default => "L'agent travaille sur cette demande : attendez qu'il ait fini.",
+            }, previous: $conflict);
+        }
+    }
+
+    protected function request(ConversationEntity $conversation): TrainingRequestEntity
+    {
+        $request = $conversation->getTrainingRequest();
+        if ($request === null || !$request->getWorkspace()->getId()->equals($conversation->getWorkspace()->getId())) {
+            throw new RuntimeException("Ce fil n'a pas encore de demande de tuto : créez-la d'abord avec create_training_request.");
+        }
+
+        return $request;
+    }
+
+    /** The version Claude names is the one shown: never validate or film an older one by mistake. */
+    protected function sameVersion(TrainingRequestEntity $request, mixed $version): void
+    {
+        $current = $request->getCurrentScenario()?->getNumber();
+        if ($current !== null && (int) $version !== $current) {
+            throw new RuntimeException("La version en cours est la {$current}, pas la {$version} : relisez-la avec get_job_status.");
+        }
+    }
+
+    /** @return array<string,mixed> */
+    protected function schema(array $properties = [], array $required = []): array
+    {
+        return ['type' => 'object', 'properties' => (object) $properties, 'required' => $required];
+    }
+}

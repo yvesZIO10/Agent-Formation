@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Billing\Infrastructure\BillingModuleBootstrapper;
+use Conversation\Infrastructure\ConversationModuleBootstrapper;
 use File\Infrastructure\FileModuleBootstrapper;
 use Option\Infrastructure\OptionModuleBootstrapper;
 use Shared\Infrastructure\Bootstrappers\ConsoleBootstrapper;
@@ -22,6 +23,7 @@ return [
     OptionModuleBootstrapper::class,
     UserModuleBootstrapper::class,
     BillingModuleBootstrapper::class,
+    ConversationModuleBootstrapper::class,
     FileModuleBootstrapper::class,
 
     ConsoleBootstrapper::class,
