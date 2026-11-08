@@ -1,273 +1,466 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EditorContent, ReactNodeViewRenderer, useEditor } from '@tiptap/react';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { FileText, History, Loader2, Play, X } from 'lucide-react';
+import { Check, Code, Copy, Download, Eye, FileText, Loader2, Maximize2, Minimize2, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
+import { getCsrfToken } from '../../helpers';
 import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
-import { etapeNode, markdown, wordExtensions } from './extensions.js';
-import { EtapeView, StepsContext } from './EtapeView.jsx';
+import { markdown, wordExtensions } from './extensions.js';
 import { BlockHandle, BubbleBar, SlashCommand } from './menus.jsx';
-import { fromDoc, sameDocument, sameGestures, toDoc } from './scenario-doc.js';
+import { fromMarkdown, sameGestures, ScenarioError, toMarkdown } from './scenario-doc.js';
 
 /** The statuses where the creator may change the scenario: the agent is not on it. */
 const CORRECTABLE = ['proposed', 'validated'];
-const SAVE_DELAY = 1000;
 const FINISHED = ['completed', 'rejected', 'failed'];
+const PREVIEW_LINE = /^!\[Aperçu[^\]]*\]\([^)]*\)\s*$/gm;
+const MIN_WIDTH = 360;
+const MIN_CHAT = 420;
+const WIDTH_KEY = 'canvas-width';
 
 const md = markdown();
 
 function sourceLabel(source) {
-    return { agent: __('by the agent'), conversation: __('from the conversation'), editor: __('edited by hand') }[source] || source;
+    return {
+        agent: __('by the agent'),
+        conversation: __('from the conversation'),
+        assistant: __('by Claude'),
+        editor: __('edited by hand'),
+    }[source] || source;
 }
 
 function rehearsalLabel(rehearsal) {
     return { succeeded: __('rehearsed'), failed: __('rehearsal failed'), pending: __('not rehearsed yet') }[rehearsal] || '';
 }
 
+/** An image of a text is shown only from this site: a document cannot make the page call out (no tracking). */
+const OUTSIDE_IMAGE = /!\[[^\]]*\]\((?!\/)[^)]*\)/g;
+
 /**
- * The editor of one version. Its content is set once: the page gives it a new
- * key when the server has a newer version, so nothing typed is overwritten.
+ * The page of a document: the block editor itself, read only, so that what
+ * is read is laid out exactly as what is edited (the founder, 08/11).
  */
-function VersionEditor({ version, editable, onChange }) {
-    // The editor keeps the callback it was made with: this one is always the page's latest.
+function Page({ content, onZoom }) {
+    const editor = useEditor({
+        extensions: wordExtensions(),
+        content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
+        editable: false,
+        immediatelyRender: true,
+        editorProps: { attributes: { class: 'prose-thread canvas-doc px-8 py-6 outline-none', 'data-testid': 'canvas-page' } },
+    });
+    useEffect(() => {
+        if (editor && !editor.isDestroyed) {
+            editor.commands.setContent(md.parse((content || '').replace(OUTSIDE_IMAGE, '')), { emitUpdate: false });
+        }
+    }, [editor, content]);
+
+    return (
+        <div onClick={(e) => e.target.tagName === 'IMG' && onZoom?.(e.target.getAttribute('src'))}>
+            {editor && <EditorContent editor={editor} />}
+        </div>
+    );
+}
+
+/** « Ask the AI »: the passage rewritten by Claude, read as it comes. */
+function useAssist(workspace, thread) {
+    return useCallback(async (body, onText, signal) => {
+        const csrf = getCsrfToken();
+        const response = await fetch(`/api/workspaces/${workspace.id}/conversations/${thread}/assist`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            signal,
+            headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', ...(csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf) } : {}) },
+            body: JSON.stringify(body),
+        });
+        if (!response.ok || !response.body) {
+            let message = __('The AI could not answer.');
+            try {
+                const data = await response.json();
+                message = data?.code === 'subscription_required' ? __('This company has no active subscription.') : message;
+            } catch {
+                // An empty or HTML answer: the plain message.
+            }
+            throw new Error(message);
+        }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) {
+                return;
+            }
+            buffer += decoder.decode(value, { stream: true });
+            let end;
+            while ((end = buffer.indexOf('\n\n')) !== -1) {
+                const frame = buffer.slice(0, end);
+                buffer = buffer.slice(end + 2);
+                const event = frame.match(/^event: (.*)$/m)?.[1];
+                const data = JSON.parse(frame.match(/^data: (.*)$/m)?.[1] || '{}');
+                if (event === 'delta') {
+                    onText(data.text || '');
+                } else if (event === 'error') {
+                    throw new Error(data.message || __('The AI could not answer.'));
+                } else if (event === 'done') {
+                    return;
+                }
+            }
+        }
+    }, [workspace.id, thread]);
+}
+
+/** The block editor on a Markdown document, as « Modify » opens it in Avatawork's canvas. */
+function DocumentEditor({ content, onChange, assist, scenario }) {
     const change = useRef(onChange);
     change.current = onChange;
     const editor = useEditor({
         extensions: [
             ...wordExtensions(),
-            etapeNode(ReactNodeViewRenderer(EtapeView)),
-            Placeholder.configure({
-                includeChildren: true,
-                placeholder: ({ editor: e, node, pos }) => {
-                    if (node.type.name !== 'paragraph') {
-                        return '';
-                    }
-                    const inStep = e.state.doc.resolve(pos).parent.type.name === 'etape';
-                    return inStep ? __('What the tutorial says at this step…') : __('Write, or type / for a block…');
-                },
-            }),
-            SlashCommand,
+            Placeholder.configure({ placeholder: __('Write, or type / for a block…') }),
+            SlashCommand.configure({ scenario }),
         ],
-        content: toDoc(version, md),
-        editable,
+        // The screenshots show when reading; the editor keeps the words and the gestures.
+        content: md.parse((content || '').replace(PREVIEW_LINE, '')),
         immediatelyRender: true,
-        editorProps: { attributes: { class: 'prose-thread min-h-full px-6 py-4 outline-none', 'data-testid': 'canvas-editor' } },
-        onUpdate: ({ editor: e }) => change.current(fromDoc(e.getJSON(), md)),
+        autofocus: 'start',
+        editorProps: { attributes: { class: 'prose-thread canvas-doc min-h-full px-8 py-6 outline-none', 'data-testid': 'canvas-editor' } },
+        onUpdate: ({ editor: e }) => change.current(md.serialize(e.getJSON())),
     });
-
-    useEffect(() => {
-        editor?.setEditable(editable);
-    }, [editor, editable]);
+    const history = useEditorState({
+        editor,
+        selector: ({ editor: e }) => ({ undo: e?.can().undo() ?? false, redo: e?.can().redo() ?? false }),
+    });
 
     if (!editor) {
         return null;
     }
     return (
-        <div className="relative">
-            {editable && <BubbleBar editor={editor} />}
-            {editable && <BlockHandle editor={editor} />}
-            <EditorContent editor={editor} />
-        </div>
+        <>
+            <div className="flex h-10 shrink-0 items-center gap-1 border-b border-hairline px-4">
+                <IconButton size="sm" label={__('Undo')} disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></IconButton>
+                <IconButton size="sm" label={__('Redo')} disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()}><Redo2 /></IconButton>
+                <span className="ml-2 text-xs text-label-3">{__('Type / for a block, select text to ask the AI.')}</span>
+            </div>
+            <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+                <BubbleBar editor={editor} assist={assist} />
+                <BlockHandle editor={editor} />
+                <EditorContent editor={editor} />
+            </div>
+        </>
     );
 }
 
-/** What Claude has written of the new version so far, read only, refreshed as it comes. */
-function LiveEditor({ input }) {
-    const draft = useMemo(() => ({
-        introduction: typeof input?.introduction === 'string' ? input.introduction : '',
-        conclusion: typeof input?.conclusion === 'string' ? input.conclusion : '',
-        // A step is shown once its gesture is named.
-        etapes: (Array.isArray(input?.steps) ? input.steps : []).filter((s) => s && typeof s.action === 'string'),
-    }), [input]);
-    const editor = useEditor({
-        extensions: [...wordExtensions(), etapeNode(ReactNodeViewRenderer(EtapeView))],
-        content: toDoc(draft, md),
-        editable: false,
-        immediatelyRender: true,
-        editorProps: { attributes: { class: 'prose-thread min-h-full px-6 py-4 outline-none', 'data-testid': 'canvas-live' } },
-    });
-
-    useEffect(() => {
-        if (editor && !editor.isDestroyed) {
-            editor.commands.setContent(toDoc(draft, md), { emitUpdate: false });
-        }
-    }, [editor, draft]);
-
-    return editor ? <EditorContent editor={editor} /> : null;
-}
-
 /**
- * On the right of the thread: the scenario of its request, as a document to
- * edit. Words are saved as they are typed; a gesture changed waits for
- * "Save and rehearse", which makes a new version and rehearses it. Nothing
- * here validates nor films: those stay the cards of the conversation.
+ * On the right of the thread, as in Avatawork: the document Claude wrote, read
+ * first, then « Modify » opens the block editor, « Save » makes a new version.
+ * `target` is `{ kind: 'document', id }` or `{ kind: 'scenario' }`, whose page
+ * is read from the scenario and whose gestures are read back at the save.
+ * Nothing here validates nor films: those stay the cards of the conversation.
  */
-export function Canvas({ workspace, thread, request, live, onSaved, onClose }) {
-    const path = `/api/workspaces/${workspace.id}/conversations/${thread}/request`;
-    const [versions, setVersions] = useState(null);
+export function Canvas({ workspace, thread, target, request, live, onSaved, onClose }) {
+    const base = `/api/workspaces/${workspace.id}/conversations/${thread}`;
+    const scenario = target?.kind === 'scenario';
+    const [data, setData] = useState(null);
     const [shown, setShown] = useState(null);
+    const [mode, setMode] = useState('read');
     const [draft, setDraft] = useState(null);
     const [saving, setSaving] = useState(false);
-    const [stamp, setStamp] = useState(0);
-    const timer = useRef(null);
+    const [zoom, setZoom] = useState(null);
+    const [wide, setWide] = useState(false);
+    const [width, setWidth] = useState(() => {
+        try {
+            return Number(localStorage.getItem(WIDTH_KEY)) || 600;
+        } catch {
+            return 600;
+        }
+    });
+    const assist = useAssist(workspace, thread);
 
     const load = useCallback(async () => {
         try {
-            const { data } = await api('GET', `${path}/versions`);
-            setVersions(data);
-            setDraft(null);
-            setStamp((s) => s + 1);
+            if (scenario) {
+                const { data: versions } = await api('GET', `${base}/request/versions`);
+                setData({ scenario: versions });
+            } else if (target?.id) {
+                const { data: doc } = await api('GET', `${base}/documents/${target.id}${shown ? `?version=${shown}` : ''}`);
+                setData({ document: doc });
+            }
         } catch (e) {
             toast.error(humanError(e));
         }
-    }, [path]);
+    }, [base, scenario, target?.id, shown]);
 
-    // A new version (Claude, the agent, another tab) or a new state: read again.
+    // Another document, a new version (Claude, the agent, another tab), or a new state: read again.
     useEffect(() => {
-        if (request?.version) {
+        setMode('read');
+        setDraft(null);
+    }, [target?.kind, target?.id]);
+    useEffect(() => {
+        setShown(null);
+    }, [target?.kind, target?.id]);
+    useEffect(() => {
+        if (mode !== 'edit') {
             load();
         }
-    }, [request?.version, request?.status, load]);
+    }, [load, request?.version, request?.status, target?.stamp]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    useEffect(() => () => clearTimeout(timer.current), []);
-
-    const current = versions?.find((v) => v.current) || null;
-    const version = versions?.find((v) => v.number === shown) || current;
-    const isCurrent = version && current && version.number === current.number;
-    const editable = Boolean(isCurrent && request && CORRECTABLE.includes(request.status));
-    const gesturesChanged = Boolean(draft && version && !sameGestures(draft.etapes, version.etapes));
-
-    const save = useCallback(async (document, { rehearse = false } = {}) => {
-        if (!current) {
-            return;
+    // One shape for both kinds: what the page shows, which version, what can be done.
+    const view = useMemo(() => {
+        if (scenario) {
+            const versions = data?.scenario || [];
+            const current = versions.find((v) => v.current) || null;
+            const version = versions.find((v) => v.number === shown) || current;
+            if (!version) {
+                return null;
+            }
+            const previewUrl = (n) => (version.previews?.includes(n) && request
+                ? `/api/workspaces/${workspace.id}/training-requests/${request.id}/previews/${version.number}/${n}`
+                : null);
+            const latest = version.number === current?.number;
+            return {
+                title: __('Scenario of the tutorial'),
+                number: version.number,
+                latest,
+                content: toMarkdown(version, previewUrl),
+                version,
+                versions: versions.map((v) => ({ number: v.number, label: `${__('Version :n', { n: v.number })} · ${sourceLabel(v.source)} · ${rehearsalLabel(v.rehearsal)}` })),
+                editable: latest && Boolean(request && CORRECTABLE.includes(request.status)),
+                note: latest && request && !CORRECTABLE.includes(request.status)
+                    ? (FINISHED.includes(request.status)
+                        ? __('This request is over: its scenario stays to read.')
+                        : __('The agent is working on the request: the scenario can be changed again once it is done.'))
+                    : null,
+            };
         }
+        const doc = data?.document;
+        if (!doc || doc.id !== target?.id) {
+            return null;
+        }
+        return {
+            title: doc.title,
+            number: doc.version,
+            latest: doc.version === doc.latest,
+            content: doc.content,
+            versions: doc.versions.map((v) => ({ number: v.number, label: `${__('Version :n', { n: v.number })} · ${sourceLabel(v.source)}` })),
+            editable: doc.version === doc.latest,
+            latestNumber: doc.latest,
+            note: null,
+        };
+    }, [scenario, data, shown, request, workspace.id, target?.id]);
+
+    // What Claude is writing, as it comes: the page fills while it writes.
+    const writing = useMemo(() => {
+        if (!live?.input) {
+            return null;
+        }
+        if (live.name === 'update_scenario') {
+            const input = live.input;
+            return {
+                title: __('Scenario of the tutorial'),
+                content: toMarkdown({
+                    introduction: typeof input.introduction === 'string' ? input.introduction : '',
+                    conclusion: typeof input.conclusion === 'string' ? input.conclusion : '',
+                    // A step is shown once its gesture is named.
+                    etapes: (Array.isArray(input.steps) ? input.steps : []).filter((s) => s && typeof s.action === 'string'),
+                }),
+            };
+        }
+        return { title: typeof live.input.title === 'string' ? live.input.title : '', content: typeof live.input.content === 'string' ? live.input.content : '' };
+    }, [live]);
+
+    // For the scenario, the button says when the save also rehearses.
+    const gesturesChanged = useMemo(() => {
+        if (!scenario || draft === null || !view?.version) {
+            return false;
+        }
+        try {
+            return !sameGestures(fromMarkdown(draft).etapes, view.version.etapes);
+        } catch {
+            return true;
+        }
+    }, [scenario, draft, view]);
+
+    const save = async (content) => {
         setSaving(true);
         try {
-            const { data } = await api('PUT', `${path}/scenario`, { ...document, base: current.number });
-            if (data.rehearsed) {
-                toast.success(__('Version :n saved: the agent rehearses it.', { n: data.request.version }));
-            }
-            onSaved?.(data.request);
-            if (rehearse || data.rehearsed) {
-                setShown(null);
-                await load();
+            if (scenario) {
+                let parsed;
+                try {
+                    parsed = fromMarkdown(content);
+                } catch (e) {
+                    if (e instanceof ScenarioError) {
+                        toast.error(e.message);
+                        return false;
+                    }
+                    throw e;
+                }
+                const current = data.scenario.find((v) => v.current);
+                const { data: saved } = await api('PUT', `${base}/request/scenario`, { ...parsed, base: current.number });
+                toast.success(saved.rehearsed
+                    ? __('Version :n saved: the agent rehearses it.', { n: saved.request.version })
+                    : __('Saved.'));
+                onSaved?.(saved.request);
             } else {
-                // The words are saved; the version on screen is the one just sent.
-                setVersions((list) => list.map((v) => (v.number === current.number ? { ...v, ...document } : v)));
-                setDraft(null);
+                const { data: saved } = await api('PUT', `${base}/documents/${target.id}`, { content, base: view.latestNumber });
+                toast.success(__('Version :n saved.', { n: saved.version }));
             }
+            setShown(null);
+            setDraft(null);
+            setMode('read');
+            await load();
+            return true;
         } catch (e) {
-            if (e.code === 'scenario_changed') {
-                toast.error(__('The scenario changed meanwhile: here is the latest version.'));
+            if (e.code === 'scenario_changed' || e.code === 'document_changed') {
+                toast.error(__('The document changed meanwhile: here is the latest version.'));
                 await load();
             } else {
                 toast.error(humanError(e));
             }
+            return false;
         } finally {
             setSaving(false);
         }
-    }, [current, path, load, onSaved]);
+    };
 
-    const onChange = useCallback((document) => {
-        clearTimeout(timer.current);
-        // A version read only sends nothing, and neither does the editor settling what it was given.
-        if (!editable || !version || sameDocument(document, version)) {
-            setDraft(null);
-            return;
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText((view?.content || '').replace(PREVIEW_LINE, '').replace(/\n{3,}/g, '\n\n'));
+            toast.success(__('Copied'));
+        } catch {
+            toast.error(__('The text could not be copied.'));
         }
-        setDraft(document);
-        if (sameGestures(document.etapes, version.etapes)) {
-            timer.current = setTimeout(() => save(document), SAVE_DELAY);
-        }
-    }, [editable, version, save]);
+    };
+    const download = () => {
+        const blob = new Blob([(view?.content || '').replace(PREVIEW_LINE, '')], { type: 'text/markdown;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${(view?.title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.md`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
 
-    const steps = useMemo(() => ({
-        previewUrl: (n) => (version?.previews?.includes(n) && request
-            ? `/api/workspaces/${workspace.id}/training-requests/${request.id}/previews/${version.number}/${n}`
-            : null),
-        rehearsal: version?.rehearsal ?? null,
-        failedStep: isCurrent && version?.rehearsal === 'failed' && request?.run?.kind === 'rehearsal' ? request.run.step : null,
-    }), [version, request, workspace.id, isCurrent]);
+    // The panel is as wide as the creator drags it, the thread keeps room to read.
+    const resize = (event) => {
+        event.preventDefault();
+        const move = (e) => setWidth(Math.max(MIN_WIDTH, Math.min(window.innerWidth - MIN_CHAT, window.innerWidth - e.clientX)));
+        const up = () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            setWidth((w) => {
+                try {
+                    localStorage.setItem(WIDTH_KEY, String(w));
+                } catch {
+                    // A private window: the width is for this visit only.
+                }
+                return w;
+            });
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+    };
+
+    const editing = mode === 'edit' && view;
+    const title = writing?.title || view?.title || '';
 
     return (
-        <aside className="flex w-full flex-col border-l border-hairline bg-surface md:w-[min(46vw,640px)]" aria-label={__('Canvas')} data-testid="canvas">
-            <div className="flex h-[52px] shrink-0 items-center gap-2 px-4">
-                <FileText className="size-[18px] text-label-2" />
-                <p className="text-base text-label-1">{__('Scenario')}</p>
-                {versions?.length > 0 && (
-                    <label className="ml-2 flex items-center gap-1 text-sm text-label-2">
-                        <History className="size-4" aria-hidden />
-                        <select
-                            value={version?.number ?? ''}
-                            onChange={(e) => {
-                                setShown(Number(e.target.value));
-                                setDraft(null);
-                                setStamp((s) => s + 1);
-                            }}
-                            aria-label={__('Version')}
-                            className="h-8 rounded-md border border-stroke bg-surface px-2 text-sm text-label-1"
-                            data-testid="canvas-version"
-                        >
-                            {versions.slice().reverse().map((v) => (
-                                <option key={v.number} value={v.number}>
-                                    {__('Version :n', { n: v.number })} · {sourceLabel(v.source)} · {rehearsalLabel(v.rehearsal)}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+        <aside
+            className={cn('relative flex w-full flex-col border-l border-hairline bg-surface', wide ? 'md:w-[min(72vw,1200px)]' : 'md:w-[var(--canvas-width)]')}
+            style={{ '--canvas-width': `${width}px` }}
+            aria-label={__('Canvas')}
+            data-testid="canvas"
+        >
+            <div role="separator" aria-orientation="vertical" aria-label={__('Resize the canvas')} onPointerDown={resize} className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize md:block" />
+
+            <div className="flex h-[52px] shrink-0 items-center gap-1.5 border-b border-hairline px-3">
+                <IconButton size="sm" label={__('Close the canvas')} onClick={onClose}><X /></IconButton>
+                {!editing && !writing && view && (
+                    <div className="flex items-center rounded-full bg-fill-1 p-0.5">
+                        <IconButton size="sm" label={__('Source')} aria-pressed={mode === 'source'} className={cn('rounded-full', mode === 'source' && 'bg-surface')} onClick={() => setMode('source')}><Code /></IconButton>
+                        <IconButton size="sm" label={__('Preview')} aria-pressed={mode === 'read'} className={cn('rounded-full', mode === 'read' && 'bg-surface')} onClick={() => setMode('read')}><Eye /></IconButton>
+                    </div>
                 )}
-                {saving && <Loader2 className="size-4 animate-spin text-label-3" aria-label={__('Saving')} />}
-                <IconButton className="ml-auto" label={__('Close the canvas')} onClick={onClose}><X /></IconButton>
+                <FileText className="size-4 shrink-0 text-label-3" />
+                <p className="min-w-0 truncate text-sm font-medium text-label-1" title={title}>{title}</p>
+                <span className="shrink-0 text-[11px] uppercase tracking-wide text-label-3">Markdown</span>
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                    {editing ? (
+                        <>
+                            <Button size="sm" variant="outline" disabled={saving} onClick={() => { setMode('read'); setDraft(null); }}>{__('Cancel')}</Button>
+                            <Button size="sm" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
+                                {gesturesChanged ? <><Play />{__('Save and rehearse')}</> : <><Check />{__('Save')}</>}
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            {view && !writing && (
+                                <Button size="sm" variant="outline" disabled={!view.editable} onClick={() => setMode('edit')} data-testid="canvas-edit">
+                                    <Pencil />{__('Modify')}
+                                </Button>
+                            )}
+                            {view && !writing && <IconButton size="sm" label={__('Copy')} onClick={copy}><Copy /></IconButton>}
+                            {view && !writing && <IconButton size="sm" label={__('Download (.md)')} onClick={download}><Download /></IconButton>}
+                        </>
+                    )}
+                    <IconButton size="sm" className="hidden md:inline-flex" label={wide ? __('Narrow the canvas') : __('Widen the canvas')} onClick={() => setWide((w) => !w)}>
+                        {wide ? <Minimize2 /> : <Maximize2 />}
+                    </IconButton>
+                </div>
             </div>
 
-            {live ? (
+            {writing ? (
                 <>
-                    <p className="mx-4 mb-2 flex items-center gap-2 rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-2" role="status" data-testid="canvas-writing">
+                    <p className="mx-4 mt-3 flex items-center gap-2 rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-2" role="status" data-testid="canvas-writing">
                         <Loader2 className="size-4 animate-spin" />
-                        {__('Claude is writing the new version of the scenario…')}
+                        {__('Claude is writing…')}
                     </p>
-                    <div className="min-h-0 flex-1 overflow-y-auto">
-                        <LiveEditor input={live.input} />
-                    </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"><Page content={writing.content} /></div>
                 </>
-            ) : !request?.version || !version ? (
+            ) : !view ? (
                 <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-label-3">
-                    {versions === null && request?.version ? <Loader2 className="size-5 animate-spin" /> : __('The scenario of the request will show here, step by step, with its screenshots.')}
+                    {data === null && (scenario || target?.id) ? <Loader2 className="size-5 animate-spin" /> : __('The documents Claude writes show here.')}
                 </div>
+            ) : editing ? (
+                <DocumentEditor key={`${target.kind}-${target.id}-${view.number}`} content={view.content} onChange={setDraft} assist={assist} scenario={scenario} />
             ) : (
                 <>
-                    {!isCurrent && (
-                        <div className="mx-4 mb-2 flex items-center gap-3 rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-2">
-                            <span className="flex-1">{__('An earlier version, read only.')}</span>
-                            <Button size="sm" variant="secondary" disabled={!request || !CORRECTABLE.includes(request.status) || saving} onClick={() => save({ introduction: version.introduction, conclusion: version.conclusion, etapes: version.etapes }, { rehearse: true })}>
-                                {__('Start again from this version')}
-                            </Button>
+                    {(view.versions.length > 1 || !view.latest || view.note) && (
+                        <div className="mx-4 mt-3 flex flex-wrap items-center gap-2 text-sm text-label-2">
+                            {view.versions.length > 1 && (
+                                <select
+                                    value={view.number}
+                                    onChange={(e) => setShown(Number(e.target.value))}
+                                    aria-label={__('Version')}
+                                    className="h-8 rounded-md border border-stroke bg-surface px-2 text-sm text-label-1"
+                                    data-testid="canvas-version"
+                                >
+                                    {view.versions.slice().reverse().map((v) => <option key={v.number} value={v.number}>{v.label}</option>)}
+                                </select>
+                            )}
+                            {!view.latest && (
+                                <>
+                                    <span>{__('An earlier version, read only.')}</span>
+                                    <Button size="sm" variant="secondary" disabled={saving || (scenario && !(request && CORRECTABLE.includes(request.status)))} onClick={() => save(view.content)}>
+                                        {__('Start again from this version')}
+                                    </Button>
+                                </>
+                            )}
+                            {view.note && <span>{view.note}</span>}
                         </div>
                     )}
-                    {isCurrent && !editable && (
-                        <p className="mx-4 mb-2 rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-2">
-                            {FINISHED.includes(request?.status)
-                                ? __('This request is over: its scenario stays to read.')
-                                : __('The agent is working on the request: the scenario can be changed again once it is done.')}
-                        </p>
-                    )}
-                    {gesturesChanged && editable && (
-                        <div className="mx-4 mb-2 flex items-center gap-3 rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-2" data-testid="gestures-changed">
-                            <span className="flex-1">{__('A gesture changed: saving makes a new version, rehearsed at once.')}</span>
-                            <Button size="sm" disabled={saving} onClick={() => save(draft, { rehearse: true })}>
-                                <Play className="size-4" />{__('Save and rehearse')}
-                            </Button>
-                        </div>
-                    )}
-                    <div className={cn('min-h-0 flex-1 overflow-y-auto')}>
-                        <StepsContext.Provider value={steps}>
-                            <VersionEditor key={`${version.number}-${stamp}`} version={version} editable={editable} onChange={onChange} />
-                        </StepsContext.Provider>
+                    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+                        {mode === 'source'
+                            ? <pre className="whitespace-pre-wrap break-words px-8 py-6 font-mono text-[13px] leading-6 text-label-1" data-testid="canvas-source">{view.content}</pre>
+                            : <Page content={view.content} onZoom={setZoom} />}
                     </div>
                 </>
+            )}
+
+            {zoom && (
+                <button type="button" className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6" onClick={() => setZoom(null)} aria-label={__('Close')}>
+                    <img src={zoom} alt="" className="max-h-full max-w-full rounded-lg" />
+                </button>
             )}
         </aside>
     );

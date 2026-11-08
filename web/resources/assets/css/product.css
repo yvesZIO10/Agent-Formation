@@ -200,3 +200,25 @@
 .prose-thread pre { background: var(--surface-2); border-radius: 12px; padding: 12px 16px; overflow-x: auto; margin: 0 0 12px; }
 .prose-thread pre code { background: none; padding: 0; }
 .prose-thread blockquote { border-left: 3px solid var(--separator); padding-left: 12px; color: var(--label-2); margin: 0 0 12px; }
+
+/* A document of the canvas, read or edited: the page of Avatawork's canvas, serif headings. */
+.canvas-doc h1, .canvas-doc h2, .canvas-doc h3 { font-family: var(--font-serif); letter-spacing: -0.01em; }
+.canvas-doc h1 { font-size: 30px; line-height: 38px; margin: 8px 0 12px; }
+.canvas-doc h2 { font-size: 23px; line-height: 32px; margin: 28px 0 10px; }
+.canvas-doc h3 { font-size: 19px; line-height: 28px; margin: 20px 0 8px; }
+.canvas-doc hr { border: 0; border-top: 1px solid var(--hairline, var(--separator)); margin: 24px 0; }
+.canvas-doc img { max-width: 100%; border-radius: 10px; border: 1px solid var(--separator); margin: 8px 0 12px; cursor: zoom-in; }
+.canvas-doc ul[data-type=taskList] { list-style: none; padding-left: 0.25em; }
+.canvas-doc ul[data-type=taskList] li { display: flex; gap: 8px; }
+.canvas-doc .ProseMirror-selectednode { outline: 2px solid var(--accent); }
+.canvas-doc { overflow-wrap: anywhere; }
+/* A wide table scrolls by itself, the document does not (the founder, 08/11). */
+.canvas-doc .tableWrapper { max-width: 100%; overflow-x: auto; margin: 0 0 16px; }
+.canvas-doc table { border-collapse: collapse; font-size: 14px; line-height: 22px; overflow-wrap: normal; }
+.canvas-doc .tableWrapper table { margin: 0; }
+.canvas-doc pre { max-width: 100%; }
+.canvas-doc ul[data-type=taskList] li > label { margin-top: 3px; }
+.canvas-doc ul[data-type=taskList] li > div { flex: 1; min-width: 0; }
+.canvas-doc th, .canvas-doc td { border: 1px solid var(--separator); padding: 6px 10px; text-align: left; vertical-align: top; min-width: 60px; }
+.canvas-doc th { background: var(--fill-1); font-weight: 600; }
+.canvas-doc th p, .canvas-doc td p { margin: 0; }

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, Check, ChevronDown, CircleAlert, Clock, Copy, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, Wrench, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, Clock, Copy, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -30,6 +30,8 @@ const toolLabels = () => ({
     create_training_request: __('Tutorial request'),
     get_job_status: __('State of the request'),
     update_scenario: __('Scenario corrected'),
+    write_document: __('Document written'),
+    read_document: __('Document read'),
     start_rehearsal: __('Rehearsal'),
     validate_scenario: __('Validate the scenario'),
     start_recording: __('Start the recording'),
@@ -306,8 +308,47 @@ function ToolChip({ call }) {
     );
 }
 
+/** The tools whose work opens in the canvas: a card in the thread, as « File created » in Avatawork. */
+const CANVAS_TOOLS = ['write_document', 'update_scenario'];
+
+function DocumentCard({ call, onOpen }) {
+    const scenario = call.name === 'update_scenario';
+    const done = call.status === 'done';
+    const title = scenario ? __('Scenario of the tutorial') : (call.result?.title || call.input?.title || __('Document'));
+    const size = call.result?.size;
+    const open = () => {
+        if (scenario) {
+            onOpen?.({ kind: 'scenario' });
+        } else if (call.result?.id) {
+            onOpen?.({ kind: 'document', id: call.result.id });
+        }
+    };
+    return (
+        <button
+            type="button"
+            onClick={open}
+            disabled={!done}
+            className="mt-2 flex w-full max-w-[380px] items-center gap-3 rounded-xl border border-stroke bg-surface px-3 py-2.5 text-left transition-colors duration-150 hover:bg-fill-1 disabled:cursor-default"
+            data-testid="document-card"
+        >
+            {call.status === 'running' ? <Loader2 className="size-5 shrink-0 animate-spin text-label-3" /> : <FileText className="size-5 shrink-0 text-label-2" />}
+            <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-label-1">{title}</span>
+                <span className="block text-xs text-label-3">
+                    {call.status === 'failed'
+                        ? <span className="text-destructive">{call.result?.error || __('failed')}</span>
+                        : call.status === 'running'
+                            ? __('Being written…')
+                            : <>MARKDOWN{call.result?.version ? ` · ${__('Version :n', { n: call.result.version })}` : ''}{size ? ` · ${(size / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} ko` : ''}</>}
+                </span>
+            </span>
+            {done && <PanelRight className="size-4 shrink-0 text-label-3" />}
+        </button>
+    );
+}
+
 /** Under a finished answer: copy, regenerate (the last answer), thumbs up and down. */
-function Actions({ message, last, onRegenerate, onRate }) {
+function Actions({ message, last, onRegenerate, onRate, onOpenAnswer }) {
     const copy = async () => {
         try {
             await navigator.clipboard.writeText(message.text);
@@ -320,6 +361,7 @@ function Actions({ message, last, onRegenerate, onRate }) {
         <div className="-ml-1.5 mt-1 flex h-7 items-center gap-0.5">
             <IconButton size="sm" tooltip="top" label={__('Copy')} onClick={copy}><Copy /></IconButton>
             {last && <IconButton size="sm" tooltip="top" label={__('Regenerate')} onClick={onRegenerate}><RotateCcw /></IconButton>}
+            {onOpenAnswer && <IconButton size="sm" tooltip="top" label={__('Open in the canvas')} onClick={() => onOpenAnswer(message)}><FilePen /></IconButton>}
             <IconButton size="sm" tooltip="top" label={__('Good answer')} aria-pressed={message.feedback === 'up'} onClick={() => onRate(message, message.feedback === 'up' ? null : 'up')}>
                 <ThumbsUp className={cn(message.feedback === 'up' && 'fill-current text-primary')} />
             </IconButton>
@@ -349,7 +391,7 @@ function UserActions({ message, onEdit }) {
     );
 }
 
-function Message({ message, onDecide, last, onRegenerate, onRate, onEdit }) {
+function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen, onOpenAnswer }) {
     if (message.role === 'user') {
         return (
             <div className="motion-message group/user grid justify-items-end gap-1.5">
@@ -362,7 +404,8 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit }) {
         );
     }
     const cards = message.tool_calls.filter((call) => call.confirm);
-    const chips = message.tool_calls.filter((call) => !call.confirm);
+    const chips = message.tool_calls.filter((call) => !call.confirm && !CANVAS_TOOLS.includes(call.name));
+    const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name));
     const finished = message.status === 'complete' || message.status === 'waiting';
 
     return (
@@ -376,10 +419,11 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit }) {
                 </span>
             )}
             {chips.length > 0 && <div className="mt-2">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
+            {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
             {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} />)}
             {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
             {/* A note of the platform is neither regenerated nor rated: no model wrote it. */}
-            {finished && message.text && !message.note && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} />}
+            {finished && message.text && !message.note && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={message.note ? null : onOpenAnswer} />}
         </div>
     );
 }
@@ -756,7 +800,7 @@ const fromServer = (thread) => thread.messages.map((m) => ({
     tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: CONFIRMED.has(call.name) })),
 }));
 
-function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tick, request, onLive }) {
+function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tick, request, onLive, onOpen }) {
     const { reload } = useConversations();
     const location = useLocation();
     const navigate = useNavigate();
@@ -782,6 +826,15 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
         source.current = null;
     };
 
+    const openAnswer = async (message) => {
+        try {
+            const { data } = await api('POST', `${path}/documents`, { message_id: message.id });
+            onOpen?.({ kind: 'document', id: data.id });
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+
     /** Reads the events from the last one seen; the browser reconnects by itself with Last-Event-ID. */
     const listen = useCallback(() => {
         close();
@@ -793,12 +846,16 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                 const data = JSON.parse(event.data);
                 // What Claude writes in a tool goes to the canvas, not to the thread.
                 if (type === 'tool-input-delta') {
-                    onLive?.({ id: data.tool_use_id, input: parsePartial(data.partial) });
+                    onLive?.({ id: data.tool_use_id, name: data.name, input: parsePartial(data.partial) });
                     return;
                 }
                 // The draft stays until the tool has run: the canvas then reads the version it made.
                 if (type === 'tool-result' || type === 'finish' || type === 'error') {
                     onLive?.(null);
+                }
+                // What Claude wrote opens in the canvas once its tool ran.
+                if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
+                    onOpen?.({ kind: 'document', id: data.result.id });
                 }
                 setMessages((current) => applyEvent(current || [], type, data));
                 if (type === 'title') {
@@ -811,7 +868,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                 }
             });
         }
-    }, [path, reload, onLive]);
+    }, [path, reload, onLive, onOpen]);
 
     useEffect(() => {
         let alive = true;
@@ -1004,7 +1061,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                         )}
                     />
                 ) : <p className="min-w-0 truncate px-2 text-base text-label-1">{title || __('New conversation')}</p>}
-                <IconButton className="ml-auto" label={canvas ? __('Close the canvas') : __('Show the scenario')} onClick={onCanvas} aria-pressed={canvas}>
+                <IconButton className="ml-auto" label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
                     <PanelRight />
                 </IconButton>
             </header>
@@ -1048,6 +1105,8 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                                     onRegenerate={regenerate}
                                     onRate={rate}
                                     onEdit={(said) => setText(said)}
+                                    onOpen={onOpen}
+                                    onOpenAnswer={openAnswer}
                                 />
                             ))}
                             <div ref={bottom} />
@@ -1069,12 +1128,21 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
     );
 }
 
+/** The canvas while Claude writes a document: the one it corrects once its id is written whole, else a new page. */
+function documentWritten(target, id) {
+    const whole = typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+    if (target?.kind === 'document' && (whole === null || target.id === whole)) {
+        return target;
+    }
+    return { kind: 'document', id: whole, stamp: Date.now() };
+}
+
 export function Chat() {
     const { role, workspace } = useSession();
     const { threads, loaded, create, creating } = useConversations();
     const { id } = useParams();
     const navigate = useNavigate();
-    const [canvas, setCanvas] = useState(false);
+    const [target, setTarget] = useState(null);
     const [request, setRequest] = useState(null);
     // A save in the canvas: the progress bar reads the request again at once.
     const [tick, setTick] = useState(0);
@@ -1086,12 +1154,18 @@ export function Chat() {
     useEffect(() => {
         setRequest(null);
         setLive(null);
+        setTarget(null);
     }, [id]);
+
+    // A new version of the same document reads again: `stamp` changes.
+    const open = useCallback((next) => setTarget({ ...next, stamp: Date.now() }), []);
 
     const writing = useRef(null);
     const onLive = useCallback((draft) => {
         if (draft) {
-            setCanvas(true);
+            setTarget((t) => (draft.name === 'update_scenario'
+                ? (t?.kind === 'scenario' ? t : { kind: 'scenario', stamp: Date.now() })
+                : documentWritten(t, draft.input?.document_id)));
         } else if (writing.current) {
             // Its tool ran: the new version is read at once.
             setTick((t) => t + 1);
@@ -1105,7 +1179,7 @@ export function Chat() {
         setRequest(data);
         if (data?.version && opened.current !== id) {
             opened.current = id;
-            setCanvas(true);
+            setTarget((t) => t || { kind: 'scenario', stamp: Date.now() });
         }
     }, [id]);
 
@@ -1137,26 +1211,28 @@ export function Chat() {
                     id={id}
                     thread={threads.find((t) => t.id === id)}
                     title={threads.find((t) => t.id === id)?.title}
-                    canvas={canvas}
-                    onCanvas={() => setCanvas((open) => !open)}
+                    canvas={target !== null}
+                    onCanvas={() => setTarget((t) => (t ? null : { kind: request?.version ? 'scenario' : 'document', id: null, stamp: Date.now() }))}
+                    onOpen={open}
                     onRequest={onRequest}
                     tick={tick}
                     request={request}
                     onLive={onLive}
                 />
             </section>
-            {canvas && (
+            {target && (
                 <Suspense fallback={<aside className="w-full border-l border-hairline bg-surface md:w-[min(46vw,640px)]" />}>
                     <Canvas
                         workspace={workspace}
                         thread={id}
+                        target={target}
                         request={request}
                         live={live}
                         onSaved={(data) => {
                             setRequest(data);
                             setTick((t) => t + 1);
                         }}
-                        onClose={() => setCanvas(false)}
+                        onClose={() => setTarget(null)}
                     />
                 </Suspense>
             )}

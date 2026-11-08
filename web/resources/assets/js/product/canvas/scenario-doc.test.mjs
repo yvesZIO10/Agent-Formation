@@ -1,56 +1,56 @@
-// node --test resources/assets/js/product/canvas/scenario-doc.test.mjs (Vite resolves the same imports in the page).
+// node --test resources/assets/js/product/canvas/scenario-doc.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromDoc, parsePartial, sameDocument, sameGestures, toDoc } from './scenario-doc.js';
-import { markdown } from './extensions.js';
+import { fromMarkdown, parsePartial, sameGestures, sameScenario, ScenarioError, toMarkdown } from './scenario-doc.js';
 
-const md = markdown();
+const version = {
+    introduction: '# Saisir une facture\n\nEn **deux** gestes.',
+    conclusion: '- vérifier le total\n- enregistrer',
+    etapes: [
+        { action: 'left_click', cible: 'Nouvelle facture', valeur: '', avant: '', attendu: 'Le formulaire', facultative: false, irreversible: false, commentaire: 'On ouvre une *nouvelle* facture.\n\n## Un titre dans le texte' },
+        { action: 'type', cible: 'Client', valeur: 'Diallo « SARL »', avant: 'Le formulaire vide', attendu: '', facultative: true, irreversible: false },
+        { action: 'double_click', cible: 'Ligne 1', valeur: '', avant: '', attendu: '', facultative: false, irreversible: false },
+        { action: 'triple_click', cible: 'Paragraphe', valeur: '', avant: '', attendu: '', facultative: false, irreversible: false },
+        { action: 'right_click', cible: 'Cellule A1', valeur: '', avant: '', attendu: '', facultative: false, irreversible: false },
+        { action: 'key', cible: 'Clavier', valeur: 'ctrl+s', avant: '', attendu: 'Enregistré', facultative: false, irreversible: true, commentaire: 'On enregistre.' },
+    ],
+};
 
 test('a version goes into the document and comes back the same', () => {
-    const version = {
-        introduction: '# Saisir une facture\n\nEn **deux** gestes.',
-        conclusion: '- vérifier le total\n- enregistrer',
-        etapes: [
-            { action: 'left_click', cible: 'Nouvelle facture', valeur: '', avant: '', attendu: 'Le formulaire', facultative: false, irreversible: false, commentaire: 'On ouvre une *nouvelle* facture.' },
-            { action: 'type', cible: 'Client', valeur: 'Diallo SARL', avant: '', attendu: '', facultative: true, irreversible: false },
-        ],
-    };
-    const back = fromDoc(toDoc(version, md), md);
+    const md = toMarkdown(version, (n) => (n === 1 ? '/previews/1/1' : null));
+    assert.match(md, /^## Étape 1 · Clic sur « Nouvelle facture »$/m);
+    assert.match(md, /^## Étape 2 · Saisir « Diallo « SARL » » dans « Client » \(facultative\)$/m);
+    assert.match(md, /^## Étape 6 · Touche « ctrl\+s » \(irréversible\)$/m);
+    assert.match(md, /^!\[Aperçu de l'étape 1\]\(\/previews\/1\/1\)$/m);
 
+    const back = fromMarkdown(md);
     assert.equal(back.introduction, version.introduction);
     assert.equal(back.conclusion, version.conclusion);
-    assert.equal(back.etapes[0].commentaire, 'On ouvre une *nouvelle* facture.');
+    assert.ok(sameGestures(back.etapes, version.etapes), JSON.stringify(back.etapes, null, 1));
+    assert.equal(back.etapes[0].commentaire, version.etapes[0].commentaire, 'a heading that is not a step stays words');
     assert.equal(back.etapes[1].commentaire, undefined, 'no empty commentaire');
-    assert.ok(sameGestures(back.etapes, version.etapes));
+    assert.ok(sameScenario(back, version));
 });
 
-test('a block between two steps belongs to the step above it', () => {
-    const doc = {
-        type: 'doc',
-        content: [
-            { type: 'etape', attrs: { action: 'key', cible: 'Clavier', valeur: 'ctrl+s' }, content: [] },
-            { type: 'paragraph', content: [{ type: 'text', text: 'Puis on enregistre.' }] },
-            { type: 'etape', attrs: { action: 'left_click', cible: 'OK' }, content: [] },
-        ],
-    };
-    const back = fromDoc(doc, md);
-    assert.equal(back.etapes[0].commentaire, 'Puis on enregistre.');
-    assert.equal(back.introduction, '');
-    assert.equal(back.etapes.length, 2);
+test('the creator writes a step by hand, numbers and all', () => {
+    const back = fromMarkdown('Intro\n\n## Étape · clic droit sur «Fichier»\n\n## étape 9 - Touche « Entrée » sur « Champ total »\nAttendu : la somme');
+    assert.deepEqual(back.etapes.map((s) => [s.action, s.cible, s.valeur, s.attendu]), [
+        ['right_click', 'Fichier', '', ''],
+        ['key', 'Champ total', 'Entrée', 'la somme'],
+    ]);
 });
 
-test('a gesture changed is seen, a word changed is not', () => {
-    const steps = [{ action: 'type', cible: 'Client', valeur: 'A', commentaire: 'x' }];
-    assert.ok(sameGestures(steps, [{ ...steps[0], commentaire: 'y' }]));
-    assert.ok(!sameGestures(steps, [{ ...steps[0], valeur: 'B' }]));
-    assert.ok(!sameGestures(steps, [...steps, steps[0]]));
+test('a step the platform cannot read names its line', () => {
+    assert.throws(() => fromMarkdown('Intro\n\n## Étape 1 · Cliquer partout'), (e) => e instanceof ScenarioError && e.line === 3);
+    // In a code block, it is only text.
+    assert.equal(fromMarkdown('```\n## Étape 1 · n’importe quoi\n```').etapes.length, 0);
 });
 
-test('a document read back unchanged is not a change to save', () => {
-    const version = { introduction: 'Intro', conclusion: '', etapes: [{ action: 'key', cible: 'Clavier', valeur: 'ctrl+s', avant: '', attendu: '', facultative: false, irreversible: false }] };
-    assert.ok(sameDocument(fromDoc(toDoc(version, md), md), version));
-    assert.ok(!sameDocument({ ...version, introduction: 'Autre' }, version));
-    assert.ok(!sameDocument({ ...version, etapes: [{ ...version.etapes[0], commentaire: 'Mot' }] }, version));
+test('a word changed keeps the gestures, a gesture changed does not', () => {
+    const md = toMarkdown(version);
+    assert.ok(sameGestures(fromMarkdown(md.replace('On enregistre.', 'On sauvegarde.')).etapes, version.etapes));
+    assert.ok(!sameGestures(fromMarkdown(md.replace('« ctrl+s »', '« ctrl+shift+s »')).etapes, version.etapes));
+    assert.ok(!sameScenario(fromMarkdown(md.replace('On enregistre.', 'On sauvegarde.')), version));
 });
 
 test('Claude input cut anywhere still shows what is written', () => {
@@ -61,7 +61,23 @@ test('Claude input cut anywhere still shows what is written', () => {
     }
     assert.deepEqual(parsePartial(full), JSON.parse(full));
     assert.deepEqual(parsePartial('{"steps":[{"action":"left_click","cible":"Nouv'), { steps: [{ action: 'left_click', cible: 'Nouv' }] });
-    assert.deepEqual(parsePartial('{"steps":[{"action":"left_click"},{"act'), { steps: [{ action: 'left_click' }, {}] });
-    assert.deepEqual(parsePartial('{"steps":[{"facultative":tr'), { steps: [{}] });
+    assert.deepEqual(parsePartial('{"title":"Plan","content":"# Pl'), { title: 'Plan', content: '# Pl' });
     assert.equal(parsePartial(''), null);
+});
+
+test('the gestures survive the editor, which escapes some characters', async () => {
+    const { markdown } = await import('./extensions.js');
+    const md = markdown();
+    const steps = [{ action: 'type', cible: 'Client_1', valeur: 'A*B [x] ctrl+s', avant: 'Vide', attendu: 'Rempli', facultative: true, irreversible: false }];
+    const edited = md.serialize(md.parse(toMarkdown({ etapes: steps })));
+    assert.match(edited, /\_/, 'the editor did escape');
+    assert.ok(sameGestures(fromMarkdown(edited).etapes, steps));
+});
+
+test('a table Claude writes stays a table in the editor', async () => {
+    const { markdown } = await import('./extensions.js');
+    const md = markdown();
+    const edited = md.serialize(md.parse(['| Champ | Valeur |', '| --- | --- |', '| HT | 60,00 € |'].join('\n')));
+    assert.match(edited, /^\| Champ +\| Valeur +\|$/m);
+    assert.match(edited, /^\| HT +\| 60,00 € \|$/m);
 });

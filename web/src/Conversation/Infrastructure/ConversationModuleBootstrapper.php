@@ -7,10 +7,12 @@ namespace Conversation\Infrastructure;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\GetJobStatusTool;
+use Conversation\Application\Tools\ReadDocumentTool;
 use Conversation\Application\Tools\StartRecordingTool;
 use Conversation\Application\Tools\StartRehearsalTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
+use Conversation\Application\Tools\WriteDocumentTool;
 use Override;
 use Psr\Container\ContainerInterface;
 use Shared\Infrastructure\BootstrapperInterface;
@@ -25,6 +27,8 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         StartRehearsalTool::class,
         ValidateScenarioTool::class,
         StartRecordingTool::class,
+        WriteDocumentTool::class,
+        ReadDocumentTool::class,
     ];
 
     public function __construct(

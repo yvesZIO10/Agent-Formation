@@ -46,7 +46,7 @@ class ConversationTurns
     private const DELTA_BYTES = 200;
     private const DELTA_SECONDS = 0.15;
     /** The tools whose input the canvas shows while Claude writes it. */
-    private const STREAMED_TOOLS = ['update_scenario'];
+    private const STREAMED_TOOLS = ['update_scenario', 'write_document'];
     private const TOOL_INPUT_SECONDS = 0.3;
 
     private string $pending = '';
