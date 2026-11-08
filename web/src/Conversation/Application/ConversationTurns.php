@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Conversation\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Application\AiModels;
+use Ai\Domain\Entities\AiModelEntity;
+use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
@@ -45,6 +48,13 @@ class ConversationTurns
 
     private string $pending = '';
     private float $lastDelta = 0.0;
+    private float $lastStopCheck = 0.0;
+
+    /** How often the turn looks at the stop button while Claude writes. */
+    private const STOP_SECONDS = 0.5;
+
+    /** The few words of a title, written by the fast model after the first answer. */
+    private const TITLE_MODEL = 'claude-haiku-5-5';
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -52,6 +62,8 @@ class ConversationTurns
         private ConversationToolbox $toolbox,
         private ConversationEvents $events,
         private SecurityAuditTrail $audit,
+        private ConversationAttachments $attachments,
+        private AiModels $models,
         #[Inject('config.dirs.root')]
         private string $root,
         #[Inject('option.conversation.model')]
@@ -63,11 +75,64 @@ class ConversationTurns
     public function claim(ConversationEntity $conversation): bool
     {
         return $this->em->getConnection()->executeStatement(
-            'UPDATE conversation SET turn_started_at = NOW()'
+            'UPDATE conversation SET turn_started_at = NOW(), stop_requested_at = NULL'
                 . ' WHERE id = ? AND (turn_started_at IS NULL OR turn_started_at < NOW() - INTERVAL ' . self::STALE_SECONDS . ' SECOND)',
             [$conversation->getId()->getValue()->getBytes()],
             [ParameterType::BINARY],
         ) === 1;
+    }
+
+    /** The stop button: the turn sees it within half a second. */
+    public function requestStop(ConversationEntity $conversation): void
+    {
+        $this->em->getConnection()->executeStatement(
+            'UPDATE conversation SET stop_requested_at = NOW() WHERE id = ? AND turn_started_at IS NOT NULL',
+            [$conversation->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+    }
+
+    /**
+     * Regenerate: what came after the last words of the creator goes, and
+     * Claude answers them again. The turn is claimed by the caller.
+     *
+     * @return bool Whether there was something to answer again.
+     */
+    public function forgetLastAnswer(ConversationEntity $conversation): bool
+    {
+        $messages = $this->messages($conversation);
+        $last = null;
+        foreach ($messages as $message) {
+            if ($message->getRole() === MessageRole::USER && !$message->isToolResults()) {
+                $last = $message;
+            }
+        }
+        if ($last === null) {
+            return false;
+        }
+        foreach ($messages as $message) {
+            if ($message->getPosition() > $last->getPosition()) {
+                $this->em->remove($message);
+            }
+        }
+        $this->em->flush();
+        $this->events->append($conversation, 'regenerate', ['after_message_id' => (string) $last->getId()]);
+
+        return true;
+    }
+
+    private function stopRequested(ConversationEntity $conversation): bool
+    {
+        if (microtime(true) - $this->lastStopCheck < self::STOP_SECONDS) {
+            return false;
+        }
+        $this->lastStopCheck = microtime(true);
+
+        return $this->em->getConnection()->fetchOne(
+            'SELECT stop_requested_at IS NOT NULL FROM conversation WHERE id = ?',
+            [$conversation->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        ) == 1;
     }
 
     public function release(ConversationEntity $conversation): void
@@ -79,8 +144,13 @@ class ConversationTurns
         );
     }
 
-    /** What the creator wrote. A call still waiting is refused first: they wrote instead of clicking. */
-    public function say(ConversationEntity $conversation, UserEntity $user, string $text): ConversationMessageEntity
+    /**
+     * What the creator wrote, with the files dropped in the composer. A call
+     * still waiting is refused first: they wrote instead of clicking.
+     *
+     * @param list<ConversationAttachmentEntity> $files Of this thread, not sent yet: the caller checked.
+     */
+    public function say(ConversationEntity $conversation, UserEntity $user, string $text, array $files = []): ConversationMessageEntity
     {
         $answers = [];
         foreach ($this->pendingCalls($conversation) as $call) {
@@ -95,10 +165,14 @@ class ConversationTurns
         $conversation->nameAfter($text);
         $conversation->touch();
         $message = $this->message($conversation, MessageRole::USER, [['type' => 'text', 'text' => $text]]);
+        foreach ($files as $file) {
+            $file->attachTo($message);
+        }
         $this->em->flush();
         $this->events->append($conversation, 'user-message', [
             'message_id' => (string) $message->getId(),
             'text' => $text,
+            'files' => array_map(static fn(ConversationAttachmentEntity $f): array => self::fileView($f), $files),
         ]);
 
         return $message;
@@ -160,10 +234,15 @@ class ConversationTurns
                 $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId()]);
 
                 $reader = $this->answer($conversation, $message);
-                $message->finish($reader->blocks(), MessageStatus::COMPLETE, $this->model(), $reader->inputTokens(), $reader->outputTokens());
+                $message->finish($reader->blocks(), MessageStatus::COMPLETE, $this->model($conversation)->getModelKey(), $reader->inputTokens(), $reader->outputTokens());
                 $this->em->flush();
 
+                if ($reader->stopReason() === 'stopped') {
+                    $this->finish($conversation, 'stopped');
+                    return;
+                }
                 if ($reader->stopReason() !== 'tool_use') {
+                    $this->entitleAfterFirstAnswer($conversation);
                     $this->finish($conversation, 'complete');
                     return;
                 }
@@ -193,22 +272,35 @@ class ConversationTurns
         $id = (string) $message->getId();
         $this->pending = '';
         $this->lastDelta = microtime(true);
+        // The first piece of text looks at the stop button at once.
+        $this->lastStopCheck = 0.0;
         $reader = new ClaudeStreamReader(function (string $text) use ($conversation, $id): void {
             $this->pending .= $text;
             if (strlen($this->pending) >= self::DELTA_BYTES || microtime(true) - $this->lastDelta >= self::DELTA_SECONDS) {
                 $this->delta($conversation, $id);
             }
+            if ($this->stopRequested($conversation)) {
+                throw new StopRequested();
+            }
         });
 
-        if (!$this->relay->isConfigured()) {
-            throw new RuntimeException("Claude n'est pas configuré sur cette plateforme.");
+        $model = $this->model($conversation);
+        $openRouter = $model->getProvider() === 'openrouter';
+        if (!$this->relay->isConfigured($openRouter)) {
+            throw new RuntimeException($openRouter ? "OpenRouter n'est pas configuré sur cette plateforme." : "Claude n'est pas configuré sur cette plateforme.");
         }
-        $response = $this->relay->stream(json_encode($this->body($conversation), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $response = $this->relay->stream(json_encode($this->body($conversation), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $openRouter);
         if ($response->getStatusCode() !== 200) {
             $error = json_decode($response->body(), true)['error']['message'] ?? '';
-            throw new RuntimeException('Claude a répondu ' . $response->getStatusCode() . ($error !== '' ? " : {$error}" : '.'));
+            throw new RuntimeException($model->getLabel() . ' a répondu ' . $response->getStatusCode() . ($error !== '' ? " : {$error}" : '.'));
         }
-        $reader->read($response->chunks());
+        try {
+            $reader->read($response->chunks());
+        } catch (StopRequested) {
+            // What was written stays; a tool call half written does not.
+            $response->cancel();
+            $reader->stop();
+        }
         $this->delta($conversation, $id);
 
         return $reader;
@@ -226,13 +318,23 @@ class ConversationTurns
     /** @return array<string,mixed> */
     private function body(ConversationEntity $conversation): array
     {
+        $model = $this->model($conversation);
         $body = [
-            'model' => $this->model(),
+            'model' => $model->getModelKey(),
             'max_tokens' => 8000,
             'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md'),
             'messages' => $this->history($conversation),
             'stream' => true,
         ];
+        // The same field at Anthropic and on the Messages API of OpenRouter.
+        $effort = $this->effort($conversation, $model);
+        if ($effort !== null) {
+            $body['output_config'] = ['effort' => $effort];
+        }
+        if ($model->getProvider() === 'openrouter') {
+            // Only the providers that neither keep nor train on what is sent.
+            $body['provider'] = ['data_collection' => 'deny'];
+        }
         $tools = $this->toolbox->definitions();
         if ($tools !== []) {
             $body['tools'] = $tools;
@@ -250,17 +352,38 @@ class ConversationTurns
     private function history(ConversationEntity $conversation): array
     {
         $history = [];
+        $model = $this->model($conversation)->getModelKey();
+        $files = [];
+        foreach ($this->filesOf($conversation) as $file) {
+            if ($file->getMessage() !== null) {
+                $files[(string) $file->getMessage()->getId()][] = $file;
+            }
+        }
         foreach ($this->messages($conversation) as $message) {
             if ($message->getRole() === MessageRole::ASSISTANT && !in_array($message->getStatus(), [MessageStatus::COMPLETE, MessageStatus::WAITING], true)) {
                 continue;
             }
             $role = $message->getRole()->value;
+            $content = $message->getContent();
+            // The files first, then the words of the creator about them.
+            $read = [];
+            foreach ($files[(string) $message->getId()] ?? [] as $file) {
+                $read = [...$read, ...$this->attachments->blocks($file)];
+            }
+            $content = [...$read, ...$content];
+            // The reasoning of a model is tied to that model: another one does not get it.
+            if ($message->getModel() !== null && $message->getModel() !== $model) {
+                $content = array_values(array_filter(
+                    $content,
+                    static fn(array $block): bool => !in_array($block['type'] ?? '', ['thinking', 'redacted_thinking'], true),
+                ));
+            }
             $last = array_key_last($history);
             if ($last !== null && $history[$last]['role'] === $role) {
-                $history[$last]['content'] = [...$history[$last]['content'], ...$message->getContent()];
+                $history[$last]['content'] = [...$history[$last]['content'], ...$content];
                 continue;
             }
-            $history[] = ['role' => $role, 'content' => $message->getContent()];
+            $history[] = ['role' => $role, 'content' => $content];
         }
 
         return $history;
@@ -318,6 +441,41 @@ class ConversationTurns
         $this->message($answer->getConversation(), MessageRole::USER, $content);
     }
 
+    /** After the first answer of a thread, a title of a few words, by the fast model. Best effort. */
+    private function entitleAfterFirstAnswer(ConversationEntity $conversation): void
+    {
+        $answers = array_filter($this->messages($conversation), static fn(ConversationMessageEntity $m): bool => $m->getRole() === MessageRole::ASSISTANT);
+        if (count($answers) !== 1) {
+            return;
+        }
+        $first = array_values(array_filter($this->messages($conversation), static fn(ConversationMessageEntity $m): bool => $m->getRole() === MessageRole::USER))[0] ?? null;
+        $words = $first === null ? '' : implode(' ', array_column(array_filter($first->getContent(), static fn(array $b): bool => ($b['type'] ?? '') === 'text'), 'text'));
+        if (trim($words) === '') {
+            return;
+        }
+        try {
+            $answer = $this->relay->send(json_encode([
+                'model' => self::TITLE_MODEL,
+                'max_tokens' => 60,
+                // A title needs no reasoning: without it the answer is a text block, and fast.
+                'thinking' => ['type' => 'disabled'],
+                'system' => 'Donne un titre de 2 à 5 mots, dans la langue de la demande, sans guillemets ni point final. Réponds par le titre seul.',
+                'messages' => [['role' => 'user', 'content' => mb_substr($words, 0, 2000)]],
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+            if ($answer->getStatusCode() !== 200) {
+                return;
+            }
+            $blocks = json_decode((string) $answer->getBody(), true)['content'] ?? [];
+            $title = (string) (array_values(array_filter($blocks, static fn(array $b): bool => ($b['type'] ?? '') === 'text'))[0]['text'] ?? '');
+            if ($conversation->entitle($title)) {
+                $this->em->flush();
+                $this->events->append($conversation, 'title', ['title' => $conversation->getTitle()]);
+            }
+        } catch (Throwable) {
+            // The first words stay the title.
+        }
+    }
+
     private function finish(ConversationEntity $conversation, string $status): void
     {
         $conversation->touch();
@@ -354,6 +512,24 @@ class ConversationTurns
     {
         return $this->em->getRepository(ConversationMessageEntity::class)
             ->findBy(['conversation' => $conversation], ['position' => 'ASC']);
+    }
+
+    /** @return list<ConversationAttachmentEntity> */
+    public function filesOf(ConversationEntity $conversation): array
+    {
+        return $this->em->getRepository(ConversationAttachmentEntity::class)
+            ->findBy(['conversation' => $conversation], ['createdAt' => 'ASC']);
+    }
+
+    /** @return array<string,mixed> */
+    public static function fileView(ConversationAttachmentEntity $file): array
+    {
+        return [
+            'id' => (string) $file->getId(),
+            'name' => $file->getName(),
+            'kind' => $file->getKind(),
+            'size' => $file->getSize(),
+        ];
     }
 
     /** @return list<ConversationToolCallEntity> */
@@ -400,9 +576,37 @@ class ConversationTurns
         );
     }
 
-    private function model(): string
+    /**
+     * The model of the thread if the plan still offers it, else the default
+     * of the platform, else the first the plan offers.
+     */
+    private function model(ConversationEntity $conversation): AiModelEntity
     {
-        return trim((string) $this->model) !== '' ? (string) $this->model : self::DEFAULT_MODEL;
+        $workspace = $conversation->getWorkspace();
+        $default = trim((string) $this->model) !== '' ? (string) $this->model : self::DEFAULT_MODEL;
+        foreach ([(string) $conversation->getModel(), $default] as $key) {
+            if ($key !== '' && ($model = $this->models->forConversation($workspace, $key)) !== null) {
+                return $model;
+            }
+        }
+        foreach ($this->models->offeredTo($workspace, 'llm') as $model) {
+            if ($model->canConverse()) {
+                return $model;
+            }
+        }
+
+        throw new RuntimeException("Aucun modèle n'est proposé à votre forfait.");
+    }
+
+    /** The effort chosen, if the model offers it, else its default. */
+    private function effort(ConversationEntity $conversation, AiModelEntity $model): ?string
+    {
+        $efforts = $model->getEfforts();
+        if (in_array($conversation->getEffort(), $efforts, true)) {
+            return $conversation->getEffort();
+        }
+
+        return in_array($model->getDefaultEffort(), $efforts, true) ? $model->getDefaultEffort() : null;
     }
 
     /** What the creator reads: our own messages, never a trace. */

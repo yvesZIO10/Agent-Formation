@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Ai\Application\AiModels;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
+use Conversation\Domain\Entities\ConversationAttachmentEntity;
+use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Infrastructure\AfterResponse;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
@@ -13,7 +16,9 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Response\JsonResponse;
+use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
+use Shared\Domain\ValueObjects\Id;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -33,6 +38,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         private ConversationTurns $turns,
         private ConversationEvents $events,
         private AfterResponse $after,
+        private AiModels $models,
     ) {
     }
 
@@ -41,8 +47,26 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         $workspace = $this->workspace($this->ac, $request);
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->ensureSubscribed($workspace);
-        $this->validator->validateRequest($request, ['text' => 'required|string|max:20000']);
+        $this->validator->validateRequest($request, [
+            'text' => 'required|string|max:20000',
+            'model' => 'nullable|string|max:191',
+            'effort' => 'nullable|string|max:16',
+            'files' => 'nullable|array|max:10',
+            'files.*' => 'string|uuid',
+        ]);
         $text = trim((string) $request->getParsedBody()->text);
+        $model = $request->getParsedBody()->model ?? null;
+        $effort = $request->getParsedBody()->effort ?? null;
+        if ($model !== null) {
+            $offered = $this->models->forConversation($workspace, (string) $model);
+            if ($offered === null) {
+                throw new ValidationException("Ce modèle n'est pas proposé à votre forfait.", 'model');
+            }
+            if ($effort !== null && !in_array($effort, $offered->getEfforts(), true)) {
+                throw new ValidationException("Ce modèle ne propose pas cet effort.", 'effort');
+            }
+        }
+        $files = $this->files($conversation, (array) ($request->getParsedBody()->files ?? []));
 
         $since = $this->events->last($conversation);
         if (!$this->turns->claim($conversation)) {
@@ -50,7 +74,11 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         }
         $user = $this->user($request);
         try {
-            $message = $this->turns->say($conversation, $user, $text);
+            if ($model !== null) {
+                $conversation->useModel((string) $model);
+                $conversation->useEffort($effort === null ? null : (string) $effort);
+            }
+            $message = $this->turns->say($conversation, $user, $text, $files);
         } catch (\Throwable $e) {
             $this->turns->release($conversation);
             throw $e;
@@ -62,5 +90,26 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             // The events of this turn come after this one.
             'after' => $since,
         ], StatusCode::ACCEPTED);
+    }
+
+    /**
+     * Files dropped in this thread and not sent yet: a file of another thread,
+     * company or person, or one already sent, is refused.
+     *
+     * @param list<mixed> $ids
+     * @return list<ConversationAttachmentEntity>
+     */
+    private function files(ConversationEntity $conversation, array $ids): array
+    {
+        $files = [];
+        foreach (array_unique(array_map('strval', $ids)) as $id) {
+            $file = $this->em->find(ConversationAttachmentEntity::class, new Id($id));
+            if (!$file instanceof ConversationAttachmentEntity || $file->getConversation() !== $conversation || $file->getMessage() !== null) {
+                throw new ValidationException('This file cannot be sent in this conversation.', 'files');
+            }
+            $files[] = $file;
+        }
+
+        return $files;
     }
 }

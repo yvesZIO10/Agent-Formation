@@ -36,7 +36,7 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
 
         if ($request->getMethod() === RequestMethod::GET->value) {
             $threads = $this->em->getRepository(ConversationEntity::class)
-                ->findBy(['workspace' => $workspace, 'owner' => $user], ['updatedAt' => 'DESC'], 50);
+                ->findBy(['workspace' => $workspace, 'owner' => $user], ['pinnedAt' => 'DESC', 'updatedAt' => 'DESC'], 100);
 
             return new JsonResponse(['data' => array_map(
                 static fn(ConversationEntity $c): array => ConversationResource::summary($c),

@@ -59,3 +59,127 @@ Essai réel sur la plateforme locale, à travers nginx et PHP-FPM, avec le vrai 
 - **Les tokens sont comptés par message, mais rien ne plafonne la dépense d'une entreprise.** Il faudra un quota ou les crédits.
 - Un processus par tour en cours : une file et des workers quand beaucoup de créateurs parleront en même temps.
 - Pour l'essai réel, j'ai donné un abonnement à l'entreprise d'essai locale « Essai Appairage », en base, en copiant celui de l'entreprise du fondateur.
+
+## Étape 2 : l'interface du fil
+
+La page est `web/resources/assets/js/product/pages/chat.jsx`, en React et shadcn comme le reste de la plateforme. Elle s'ouvre par l'entrée « Conversation » du menu, pour tous les rôles sauf l'apprenant.
+
+**La disposition reprend celle d'Avatawork**
+- À gauche, les fils, du plus récent au plus ancien, et le bouton « Nouvelle conversation ».
+- Au milieu, la conversation. Le texte s'affiche en Markdown avec le rendu d'Avatawork (`base/markdown.js`), qui désactive le HTML et nettoie ce qu'il affiche.
+- À droite, le canevas, qu'on ouvre ou ferme. Il reste vide jusqu'à l'étape 4, qui y mettra le scénario.
+
+**Le comportement**
+- Les outils en cours s'affichent comme de petites étiquettes.
+- Une action à confirmer devient une carte avec Annuler et Confirmer, et la carte rappelle qu'écrire « oui » ne suffit pas.
+- La page lit les événements du fil en SSE seulement pendant qu'une réponse s'écrit. Elle ferme la connexion à la fin, pour ne pas garder un processus par onglet ouvert.
+- Entrée envoie le message, Maj+Entrée passe à la ligne. Pendant une réponse, un rappel indique qu'on peut fermer la page.
+
+**Corrigé pendant l'essai**
+Un onglet rouvert en pleine réponse ne réaffichait pas le texte déjà écrit. Le serveur le rend désormais, recomposé à partir des événements. Les messages sont lus avant le dernier événement, pour que rien ne s'affiche deux fois. Un test couvre ce cas.
+
+**Vérifié**
+- 1 041 tests au vert, plus `phpstan` et `phpcs`.
+- Essai réel dans le navigateur intégré, avec le compte d'essai local et le vrai Claude :
+  - la réponse s'affiche au fil de l'écriture, listes et gras compris ;
+  - page rechargée quand 70 mots étaient affichés, elle en montrait 200 aussitôt rouverte, puis la réponse est allée à son terme, 303 mots, sans doublon ;
+  - une carte de confirmation, créée à la main en base puis supprimée, s'affiche avec ses deux boutons.
+
+**Reste à faire ou ouvert**
+- Le clic sur une vraie carte n'a pas été joué en réel : aucun outil réel n'existe avant l'étape 3. Il est couvert par les tests du serveur.
+- Sur mobile, la liste des fils est cachée : on n'y a que le dernier fil et le bouton « Nouveau ».
+- Claude a mis une fois 14 s avant son premier mot. La page affiche un indicateur d'attente pendant ce temps, sans autre explication.
+
+## Design de la plateforme
+
+À la demande du fondateur, l'interface reprend le langage de Kimi : sa structure, ses mesures et ses interactions, relevées dans le navigateur du fondateur sur sa page connectée. L'identité de Kimi n'est pas reprise : ni son logo, ni sa mascotte, ni son nom, ni son bleu. L'accent reste le vert d'Agent-Formation.
+
+La source de vérité est `docs/DESIGN.md` : primitives, tokens sémantiques, typographie, formes, mise en page, interactions. Les valeurs vivent dans `web/resources/assets/css/product.css`, et toutes les pages en héritent.
+
+**Ce qui change**
+- La barre latérale est sur le fond blanc cassé, et le contenu est une feuille blanche aux coins de 12 px.
+- La barre latérale se replie, et elle s'ouvre sur un bouton « Nouveau chat » qui affiche son raccourci Ctrl+K. Les conversations y sont listées.
+- La page Conversation a perdu sa colonne de gauche. Sans message, la zone de saisie est centrée ; ensuite, elle se cale en bas. Le bouton d'envoi devient vert dès qu'il y a du texte. Un bouton « Copier » apparaît sous chaque réponse.
+- La police système remplace IBM Plex. La serif ne reste que dans le logo.
+
+**Vérifié dans le navigateur intégré**, en clair et en sombre : la conversation, le raccourci Ctrl+K, la barre latérale repliée puis dépliée, la zone de saisie sans contour parasite, et la page Postes.
+
+**Pas revu** : la mise en page des autres pages, pièce par pièce. Elles prennent les tokens, mais leur disposition date du lot 1.
+
+## Ajouts demandés avant l'étape 3
+
+Demandés par le fondateur le 06/11, après avoir vu le design : infobulles, choix du modèle, dossiers, inspiration, fichiers et dictée.
+
+- **Infobulles** : elles sont dessinées au-dessus de la page et restent dans l'écran. Tous les boutons qui n'ont qu'une icône en ont une.
+- **Choix du modèle**, dans la zone de saisie :
+  - Haiku 5.5 Rapide ;
+  - Sonnet 5.5 Standard, par défaut ;
+  - Opus 5.5 Approfondi.
+
+  Le fil garde son modèle. Quand on change de modèle, le raisonnement interne de l'ancien n'est pas renvoyé au nouveau : ces modèles le refusent.
+- **Dossiers** : propres au créateur. On les crée, renomme, supprime et déplie dans le menu, et on choisit celui d'un fil dans le bandeau sous la zone de saisie. Supprimer un dossier garde ses fils.
+- **Inspiration** : une page avec trois onglets, des modèles de demandes par logiciel, vos tutos terminés et des exemples.
+  - On y entre par le bouton « Explorer l'inspiration » ou par le menu.
+  - Un modèle ouvre un fil avec la demande déjà écrite, et cinq modèles apparaissent en pastilles sous une zone de saisie vide.
+  - Modèles et exemples sont écrits dans le code pour l'instant.
+- **Fichiers de tout format**, par « + », glisser-déposer ou collage, jusqu'à 95 Mo chacun et 10 par message. Ils sont rangés dans le stockage privé de l'entreprise, donc effacés avec elle.
+
+  Ce que Claude en reçoit :
+
+  | Format | Ce que Claude reçoit | Limite |
+  | --- | --- | --- |
+  | Image | L'image elle-même | 5 Mo |
+  | PDF | Le document lui-même | 20 Mo |
+  | Texte | Son texte | |
+  | Word, Excel, PowerPoint, OpenDocument | Leur texte, lu dans l'archive, sans nouvelle bibliothèque | |
+  | Audio, vidéo | Leur transcription par Whisper | |
+  | Autre | Le nom du fichier, et Claude dit qu'il ne peut pas l'ouvrir | |
+
+  Un texte lu ou transcrit l'est une seule fois, puis il est gardé.
+- **Dictée** : le micro enregistre dans le navigateur, et Whisper transcrit sur notre serveur. La voix ne quitte pas la plateforme.
+
+**Whisper.** On utilise whisper.cpp v1.7.6, compilé dans l'image, avec le modèle `ggml-small.bin` (488 Mo, téléchargé avec l'accord du fondateur) et ffmpeg.
+
+**Vérifié**
+- 1 062 tests au vert, plus `phpstan` et `phpcs`.
+- Essai réel : une phrase française produite par la synthèse vocale de Windows est transcrite mot pour mot, en 15 s pour 5 s de parole.
+- Un fichier audio envoyé dans un fil arrive à Claude transcrit, et Claude répond sur son contenu.
+- Le choix du modèle, les dossiers et l'inspiration ont été essayés dans le navigateur intégré.
+
+**Ouvert**
+- La transcription tourne sur le processeur et prend environ 3 fois la durée de l'audio. Une vidéo d'une heure bloquerait un tour : il faudra un worker dédié.
+- L'image de l'application grossit d'environ 600 Mo, entre le modèle et ffmpeg.
+- La dictée au micro n'a pas été essayée avec un vrai micro, puisque le navigateur intégré n'en a pas. Seul l'envoi d'un enregistrement l'a été.
+
+## Catalogue de modèles avec OpenRouter
+
+**Fait**
+- **Page Modèles de l'administration**, avec deux onglets :
+  - les modèles ajoutés ;
+  - le catalogue entier d'OpenRouter, avec recherche par mot et par type (texte, image, vidéo, voix, transcription, embeddings…). Il est relu une fois par jour, ou à la demande.
+- **Claude reste en direct chez Anthropic** (Haiku, Sonnet, Opus 5.5), toujours présent. On peut le désactiver, pas le supprimer.
+- **Réglages par modèle** :
+  - libellé, description, ordre ;
+  - efforts proposés, parmi ceux que le modèle accepte, et effort par défaut ;
+  - forfaits qui le proposent, ou tous les forfaits.
+- **Clé OpenRouter** : saisie dans Paramètres > OpenRouter. Comme les autres clés, elle n'est jamais réaffichée après enregistrement.
+- **Côté créateur**, le sélecteur de la zone de saisie montre :
+  - les trois Claude ;
+  - les autres modèles du forfait, sous « Plus de modèles » ;
+  - l'effort du modèle, sous « Effort de réflexion ».
+- **Contrôles du serveur** : il refuse un modèle hors forfait, désactivé ou incapable de converser (outils et API Messages requis), et un effort que le modèle ne propose pas.
+- **Appels** :
+  - les modèles d'OpenRouter passent par son API Messages au format Anthropic, avec `provider.data_collection: deny`, pour exclure les fournisseurs qui gardent les données ou entraînent dessus ;
+  - l'effort part dans `output_config.effort`, chez Anthropic comme chez OpenRouter.
+
+**Vérifié**
+- 1 095 tests au vert, plus `phpstan` et `phpcs`.
+- Les tests vérifient :
+  - qu'un modèle d'OpenRouter part avec la clé d'OpenRouter et jamais celle d'Anthropic ;
+  - l'effort envoyé ;
+  - le refus d'un modèle hors forfait et d'un modèle désactivé.
+
+**Ouvert**
+- **Rien n'a été essayé contre le vrai OpenRouter**, faute de clé. Un modèle non-Claude sur `/api/v1/messages`, avec outils et `provider`, reste à confirmer dès que la clé est saisie.
+- **Seuls les modèles de conversation sont branchés.** Les autres types (image, voix, vidéo) s'ajoutent et se règlent déjà, mais aucun écran ne les utilise encore.
+- **Coût** : il n'y a ni quota ni décompte par modèle. Un forfait qui propose Opus ou un modèle cher n'est limité par rien.

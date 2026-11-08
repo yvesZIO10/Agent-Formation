@@ -15,6 +15,28 @@ COPY . .
 RUN npm run build
 
 # ==============================================================================
+# Stage 1b: Whisper, speech to text on our own server (lot 3: dictation,
+# audio and video files; lot 5: subtitles). The voice never leaves the platform.
+# A static binary, without OpenMP or CPU-specific code, so it runs on any host.
+# ==============================================================================
+FROM debian:bookworm-slim AS whisper-builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential cmake git ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN git clone --depth 1 --branch v1.7.6 https://github.com/ggml-org/whisper.cpp /src \
+    && cmake -S /src -B /src/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+        -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON \
+    && cmake --build /src/build --config Release -j"$(nproc)" --target whisper-cli \
+    && install -m 0755 /src/build/bin/whisper-cli /usr/local/bin/whisper-cli
+
+# The small model: clearly better in French than base, 466 MB.
+RUN mkdir -p /opt/whisper \
+    && curl -fL --retry 3 -o /opt/whisper/ggml-small.bin \
+        https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin
+
+# ==============================================================================
 # Stage 2: PHP runtime shared by the application and the test image
 # ==============================================================================
 FROM php:8.5.12-fpm-bookworm AS php-base
@@ -83,6 +105,12 @@ CMD ["vendor/bin/phpunit"]
 FROM php-base AS app
 
 RUN rm -rf tests
+
+# Whisper and ffmpeg (which turns any audio or video into the 16 kHz mono WAV Whisper reads).
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=whisper-builder /usr/local/bin/whisper-cli /usr/local/bin/whisper-cli
+COPY --from=whisper-builder /opt/whisper /opt/whisper
 
 # Copy built frontend assets from frontend-builder stage
 COPY --from=frontend-builder /app/public /var/www/html/public

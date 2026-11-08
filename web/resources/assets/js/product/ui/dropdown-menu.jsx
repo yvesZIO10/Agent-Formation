@@ -1,4 +1,5 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '../lib';
 
 export const DropdownMenu = Menu.Root;
@@ -8,7 +9,30 @@ export const DropdownMenuContent = ({ className, ...props }) => (
     <Menu.Portal>
         <Menu.Content
             sideOffset={4}
-            className={cn('z-50 min-w-48 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md', className)}
+            className={cn('motion-menu z-50 min-w-48 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float', className)}
+            {...props}
+        />
+    </Menu.Portal>
+);
+
+/** A row that opens a menu beside it, on hover, as in the reference design. */
+export const DropdownMenuSub = Menu.Sub;
+
+export const DropdownMenuSubTrigger = ({ className, children, hint, ...props }) => (
+    <Menu.SubTrigger
+        className={cn('flex cursor-pointer select-none items-center gap-2 rounded-md px-2 h-9 text-sm outline-none data-[highlighted]:bg-fill-1 data-[state=open]:bg-fill-1 [&_svg]:size-4', className)}
+        {...props}
+    >
+        {children}
+        <span className="ml-auto flex items-center gap-1 text-label-3">{hint}<ChevronRight /></span>
+    </Menu.SubTrigger>
+);
+
+export const DropdownMenuSubContent = ({ className, ...props }) => (
+    <Menu.Portal>
+        <Menu.SubContent
+            sideOffset={6}
+            className={cn('motion-menu z-50 min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float', className)}
             {...props}
         />
     </Menu.Portal>
@@ -16,7 +40,7 @@ export const DropdownMenuContent = ({ className, ...props }) => (
 
 export const DropdownMenuItem = ({ className, destructive, ...props }) => (
     <Menu.Item
-        className={cn('flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-2 text-sm outline-none data-[highlighted]:bg-accent [&_svg]:size-4', destructive && 'text-destructive', className)}
+        className={cn('flex cursor-pointer select-none items-center gap-2 rounded-md px-2 h-9 text-sm outline-none data-[highlighted]:bg-fill-1 [&_svg]:size-4', destructive && 'text-destructive', className)}
         {...props}
     />
 );

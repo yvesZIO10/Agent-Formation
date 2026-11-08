@@ -1,0 +1,962 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowUp, Check, ChevronDown, CircleAlert, Clock, Copy, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, Wrench, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { __ } from '../../base/translate';
+import { markdownToHtml } from '../../base/markdown';
+import { Forbidden, LoadError, Loading } from '../common';
+import { api, cn, humanError, upload } from '../lib';
+import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
+import { Button } from '../ui/button';
+import { IconButton } from '../ui/icon-button';
+import { Badge } from '../ui/misc';
+import { InspirationButton } from './inspiration';
+import { templates } from '../templates';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
+
+/**
+ * The thread of the creator. Design and interactions: docs/DESIGN.md. The page
+ * only reads the events of the thread: Claude answers on the server, a closed
+ * tab stops nothing, and coming back reads on from the last event.
+ */
+
+/** The actions that wait for a click, as the server lists them (ConversationToolbox::CONFIRMED). */
+const toolLabels = () => ({
+    validate_scenario: __('Validate the scenario'),
+    start_recording: __('Start the recording'),
+    publish_content: __('Publish'),
+    assign_course: __('Assign the course'),
+    send_to_learners: __('Send to the employees'),
+});
+
+const toolLabel = (name) => toolLabels()[name] || name;
+
+/** What Claude, direct, is for: the three are always on top of the picker. */
+const claudeModes = () => ({
+    'claude-haiku-5-5': [__('Fast'), __('Short answers, at the lowest cost')],
+    'claude-sonnet-5-5': [__('Standard'), __('The balance, by default')],
+    'claude-opus-5-5': [__('Deep'), __('For complex software and long scenarios')],
+});
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
+
+const effortLabels = () => ({
+    none: __('None'),
+    minimal: __('Minimal'),
+    low: __('Low'),
+    medium: __('Medium'),
+    high: __('High'),
+    xhigh: __('Very high'),
+    max: __('Maximum'),
+});
+
+/** The models the plan offers (GET conversation-models); null while they load. */
+function useModels(workspace) {
+    const [models, setModels] = useState(null);
+    useEffect(() => {
+        api('GET', `/api/workspaces/${workspace.id}/conversation-models`)
+            .then((r) => setModels(r.data))
+            .catch(() => setModels([]));
+    }, [workspace.id]);
+    return models;
+}
+
+function ModelItem({ model, current, onSelect }) {
+    const [mode, hint] = claudeModes()[model.key] || [null, model.description];
+    return (
+        <DropdownMenuItem onSelect={onSelect} className="h-auto items-start py-2">
+            <span className="grid min-w-0 flex-1 gap-0.5">
+                <span><span className="text-label-1">{model.name}</span> {mode && <span className="text-label-3">{mode}</span>}</span>
+                {hint && <span className="line-clamp-2 text-xs text-label-3">{hint}</span>}
+            </span>
+            {model.key === current && <Check className="mt-0.5 text-primary" />}
+        </DropdownMenuItem>
+    );
+}
+
+/**
+ * Claude first, the other models of the plan under "More models", and the
+ * effort of the current model under its own submenu, as at Kimi.
+ */
+function ModelPicker({ models, value, effort, onChange }) {
+    if (!models || models.length === 0) {
+        return null;
+    }
+    const current = models.find((m) => m.key === value) || models.find((m) => m.key === DEFAULT_MODEL) || models[0];
+    const chosenEffort = current.efforts.includes(effort) ? effort : current.default_effort;
+    const claude = models.filter((m) => claudeModes()[m.key]);
+    const others = models.filter((m) => !claudeModes()[m.key]);
+    const pick = (m) => onChange(m.key, m.efforts.includes(chosenEffort) ? chosenEffort : m.default_effort);
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                className="flex h-9 min-w-0 items-center gap-1 rounded-md px-2 text-sm transition-colors duration-150 hover:bg-fill-1"
+                aria-label={__('Choose the model')}
+            >
+                <span className="truncate text-label-1">{current.name}</span>
+                {chosenEffort && <span className="text-label-3">{effortLabels()[chosenEffort] || chosenEffort}</span>}
+                <ChevronDown className="size-4 shrink-0 text-label-3" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side="top" className="w-72">
+                {claude.map((m) => <ModelItem key={m.key} model={m} current={current.key} onSelect={() => pick(m)} />)}
+                {others.length > 0 && (
+                    <DropdownMenuSub>
+                        <DropdownMenuSubTrigger hint={!claudeModes()[current.key] ? current.name : null}>{__('More models')}</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="max-h-80 w-72 overflow-y-auto">
+                            {others.map((m) => <ModelItem key={m.key} model={m} current={current.key} onSelect={() => pick(m)} />)}
+                        </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                )}
+                {current.efforts.length > 1 && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuSub>
+                            <DropdownMenuSubTrigger hint={effortLabels()[chosenEffort] || chosenEffort}>{__('Thinking effort')}</DropdownMenuSubTrigger>
+                            <DropdownMenuSubContent>
+                                {current.efforts.map((e) => (
+                                    <DropdownMenuItem key={e} onSelect={() => onChange(current.key, e)}>
+                                        <span className="flex-1">{effortLabels()[e] || e}</span>
+                                        {e === chosenEffort && <Check className="text-primary" />}
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                    </>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/** Under the composer, in its tray: the folder the thread is sorted in. */
+function FolderPicker({ workspace, thread }) {
+    const { folders, reload } = useConversations();
+    const current = folders.find((f) => f.id === thread?.folder_id);
+    const move = async (folderId) => {
+        try {
+            await api('PATCH', `/api/workspaces/${workspace.id}/conversations/${thread.id}`, { folder_id: folderId });
+            await reload();
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-2 [&_svg]:size-4">
+                <Folder />{current ? current.name : __('Choose a folder')}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-60">
+                {folders.map((f) => (
+                    <DropdownMenuItem key={f.id} onSelect={() => move(f.id)}>
+                        <Folder />
+                        <span className="flex-1 truncate">{f.name}</span>
+                        {f.id === current?.id && <Check className="text-primary" />}
+                    </DropdownMenuItem>
+                ))}
+                {folders.length === 0 && <p className="px-2 py-2 text-sm text-label-3">{__('Create a folder in the sidebar.')}</p>}
+                <DropdownMenuItem onSelect={() => move(null)}>
+                    <X />
+                    <span className="flex-1">{__('No folder')}</span>
+                    {!current && <Check className="text-primary" />}
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/** The composer with its tray below, slightly narrower, as in the reference design. */
+function ComposerWithTray({ composer, workspace, thread }) {
+    return (
+        <div>
+            <div className="relative z-10">{composer}</div>
+            <div className="mx-5 -mt-3 flex items-center gap-1 rounded-b-2xl bg-surface-2 px-2 pt-4 pb-1.5">
+                <FolderPicker workspace={workspace} thread={thread} />
+            </div>
+        </div>
+    );
+}
+
+const fileIcons = { image: FileImage, pdf: FileText, text: FileText, office: FileText, audio: FileAudio, video: FileVideo, other: File };
+
+/** A file shown in a message or waiting in the composer. */
+function FileChip({ file, onRemove }) {
+    const Icon = fileIcons[file.kind] || File;
+    return (
+        <span className="inline-flex h-8 max-w-60 items-center gap-1.5 rounded-md border border-stroke bg-surface px-2 text-xs text-label-2">
+            {file.uploading ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <Icon className="size-4 shrink-0" />}
+            <span className="truncate text-label-1">{file.name}</span>
+            {onRemove && (
+                <button type="button" onClick={onRemove} aria-label={__('Remove the file')} className="grid size-5 place-items-center rounded-sm hover:bg-fill-1">
+                    <X className="size-3.5" />
+                </button>
+            )}
+        </span>
+    );
+}
+
+/** The dictation: the browser records, Whisper on our server writes. */
+function Dictation({ workspace, onText }) {
+    const [state, setState] = useState('idle');
+    const recorder = useRef(null);
+
+    const start = async () => {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const chunks = [];
+            const media = new MediaRecorder(stream);
+            media.ondataavailable = (e) => chunks.push(e.data);
+            media.onstop = async () => {
+                stream.getTracks().forEach((t) => t.stop());
+                setState('writing');
+                try {
+                    const form = new FormData();
+                    form.append('audio', new Blob(chunks, { type: media.mimeType || 'audio/webm' }), 'dictee.webm');
+                    const { text } = await upload(`/api/workspaces/${workspace.id}/conversations/transcriptions`, form);
+                    if (text) {
+                        onText(text);
+                    }
+                } catch (e) {
+                    toast.error(e.code === 'transcription_unavailable' ? __('Dictation is not available on this server.') : humanError(e));
+                } finally {
+                    setState('idle');
+                }
+            };
+            recorder.current = media;
+            media.start();
+            setState('recording');
+        } catch {
+            toast.error(__('The microphone could not be opened. Check the permission of the browser.'));
+        }
+    };
+
+    if (state === 'writing') {
+        return <IconButton label={__('Writing what you said…')} disabled><Loader2 className="animate-spin" /></IconButton>;
+    }
+    return state === 'recording'
+        ? <IconButton label={__('Stop and write')} onClick={() => recorder.current?.stop()} className="text-destructive"><Square className="fill-current" /></IconButton>
+        : <IconButton label={__('Dictate')} onClick={start}><Mic /></IconButton>;
+}
+
+/** The width of the thread and of its composer. */
+const COLUMN = 'mx-auto w-full max-w-[768px] px-4';
+
+function Markdown({ text }) {
+    const html = useMemo(() => markdownToHtml(text || ''), [text]);
+    // markdownToHtml renders without raw HTML and sanitizes what it renders.
+    return <div className="prose-thread break-words" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+/** The click of the creator: the only way an action that waits runs. */
+function ConfirmationCard({ call, onDecide }) {
+    const [busy, setBusy] = useState(null);
+    const decide = async (decision) => {
+        setBusy(decision);
+        try {
+            await onDecide(call, decision);
+        } finally {
+            setBusy(null);
+        }
+    };
+    const pending = call.status === 'pending';
+
+    return (
+        <div className="mt-3 grid gap-3 rounded-lg border border-stroke bg-surface p-4" data-testid="confirmation">
+            <div className="flex items-center gap-2 text-sm">
+                <CircleAlert className="size-[18px] text-primary" />
+                <p className="font-semibold">{toolLabel(call.name)}</p>
+                {!pending && (
+                    <Badge variant={call.status === 'done' ? 'success' : 'outline'} className="ml-auto">
+                        {call.status === 'done' ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
+                    </Badge>
+                )}
+            </div>
+            {pending && (
+                <>
+                    <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
+                    <div className="flex justify-end gap-2">
+                        <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>
+                            <X />{__('Cancel')}
+                        </Button>
+                        <Button size="sm" busy={busy === 'confirm'} disabled={busy !== null} onClick={() => decide('confirm')}>
+                            <Check />{__('Confirm')}
+                        </Button>
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
+
+function ToolChip({ call }) {
+    return (
+        <span className="mr-2 inline-flex h-7 items-center gap-1.5 rounded-full bg-fill-1 px-2.5 text-xs text-label-2">
+            {call.status === 'running' ? <Loader2 className="size-3.5 animate-spin" /> : <Wrench className="size-3.5" />}
+            {toolLabel(call.name)}
+            {call.status === 'failed' && <span className="text-destructive">· {__('failed')}</span>}
+        </span>
+    );
+}
+
+/** Under a finished answer: copy, regenerate (the last answer), thumbs up and down. */
+function Actions({ message, last, onRegenerate, onRate }) {
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(message.text);
+            toast.success(__('Copied'));
+        } catch {
+            toast.error(__('The text could not be copied.'));
+        }
+    };
+    return (
+        <div className="-ml-1.5 mt-1 flex h-7 items-center gap-0.5">
+            <IconButton size="sm" tooltip="top" label={__('Copy')} onClick={copy}><Copy /></IconButton>
+            {last && <IconButton size="sm" tooltip="top" label={__('Regenerate')} onClick={onRegenerate}><RotateCcw /></IconButton>}
+            <IconButton size="sm" tooltip="top" label={__('Good answer')} aria-pressed={message.feedback === 'up'} onClick={() => onRate(message, message.feedback === 'up' ? null : 'up')}>
+                <ThumbsUp className={cn(message.feedback === 'up' && 'fill-current text-primary')} />
+            </IconButton>
+            <IconButton size="sm" tooltip="top" label={__('Bad answer')} aria-pressed={message.feedback === 'down'} onClick={() => onRate(message, message.feedback === 'down' ? null : 'down')}>
+                <ThumbsDown className={cn(message.feedback === 'down' && 'fill-current text-destructive')} />
+            </IconButton>
+        </div>
+    );
+}
+
+/** Under a message of the creator, on hover: edit it again, or copy it. */
+function UserActions({ message, onEdit }) {
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(message.text);
+            toast.success(__('Copied'));
+        } catch {
+            toast.error(__('The text could not be copied.'));
+        }
+    };
+    const link = 'inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-label-3 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-3.5';
+    return (
+        <div className="flex gap-1 opacity-0 transition-opacity duration-200 group-hover/user:opacity-100 focus-within:opacity-100">
+            <button type="button" className={link} onClick={() => onEdit(message.text)}><Pencil />{__('Edit')}</button>
+            <button type="button" className={link} onClick={copy}><Copy />{__('Copy')}</button>
+        </div>
+    );
+}
+
+function Message({ message, onDecide, last, onRegenerate, onRate, onEdit }) {
+    if (message.role === 'user') {
+        return (
+            <div className="motion-message group/user grid justify-items-end gap-1.5">
+                {message.files?.length > 0 && (
+                    <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{message.files.map((f) => <FileChip key={f.id} file={f} />)}</div>
+                )}
+                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-bubble px-3 py-2.5 text-message text-label-1">{message.text}</div>
+                <UserActions message={message} onEdit={onEdit} />
+            </div>
+        );
+    }
+    const cards = message.tool_calls.filter((call) => call.confirm);
+    const chips = message.tool_calls.filter((call) => !call.confirm);
+    const finished = message.status === 'complete' || message.status === 'waiting';
+
+    return (
+        <div className="motion-message" data-testid="assistant-message">
+            {message.text && <Markdown text={message.text} />}
+            {message.status === 'streaming' && !message.text && (
+                <span className="inline-flex gap-1 py-2" aria-label={__('Claude is answering')}>
+                    {[0, 1, 2].map((i) => (
+                        <span key={i} className="size-1.5 animate-pulse rounded-full bg-label-3" style={{ animationDelay: `${i * 150}ms` }} />
+                    ))}
+                </span>
+            )}
+            {chips.length > 0 && <div className="mt-2">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
+            {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} />)}
+            {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
+            {finished && message.text && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} />}
+        </div>
+    );
+}
+
+/** Folds an event of the thread into the messages shown, as the server ordered them. */
+function applyEvent(messages, type, data) {
+    const update = (id, change) => messages.map((m) => (m.id === id ? { ...m, ...change(m) } : m));
+    const withCall = (call, confirm) => messages.map((m) => {
+        const known = m.tool_calls.some((c) => c.tool_use_id === call.tool_use_id);
+        if (!known && !(m.role === 'assistant' && m === messages.findLast((x) => x.role === 'assistant'))) {
+            return m;
+        }
+        const calls = known
+            ? m.tool_calls.map((c) => (c.tool_use_id === call.tool_use_id ? { ...c, ...call } : c))
+            : [...m.tool_calls, { ...call, confirm }];
+        return { ...m, tool_calls: calls };
+    });
+
+    switch (type) {
+        case 'user-message':
+            return messages.some((m) => m.id === data.message_id)
+                ? messages
+                : [...messages, { id: data.message_id, role: 'user', text: data.text, files: data.files || [], status: 'complete', tool_calls: [] }];
+        case 'message':
+            return messages.some((m) => m.id === data.message_id)
+                ? messages
+                : [...messages, { id: data.message_id, role: 'assistant', text: '', status: 'streaming', tool_calls: [] }];
+        case 'text-delta':
+            return update(data.message_id, (m) => ({ text: m.text + data.text }));
+        case 'tool-call':
+            return withCall({ ...data, status: 'running' }, false);
+        case 'confirmation':
+            return withCall(data, true);
+        case 'tool-result':
+            return withCall(data, data.status !== 'done' && data.status !== 'failed' ? true : undefined);
+        case 'error': {
+            const last = messages.findLast((m) => m.role === 'assistant');
+            return last ? update(last.id, () => ({ status: 'failed', error: data.message })) : messages;
+        }
+        case 'finish': {
+            const last = messages.findLast((m) => m.role === 'assistant');
+            return last && last.status === 'streaming' ? update(last.id, () => ({ status: data.status === 'failed' ? 'failed' : 'complete' })) : messages;
+        }
+        case 'regenerate': {
+            const at = messages.findIndex((m) => m.id === data.after_message_id);
+            return at >= 0 ? messages.slice(0, at + 1) : messages;
+        }
+        default:
+            return messages;
+    }
+}
+
+const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title'];
+
+/** The composer: 24 px corners, a soft shadow, the send button that turns green once there is text. */
+/**
+ * The panel under the composer: what the "+" offers, or the templates that
+ * match what follows a "/" (docs/DESIGN.md, Interactions).
+ */
+function ComposerPanel({ items, active, onChoose, onHover }) {
+    return (
+        <div className="motion-menu absolute inset-x-0 top-full z-20 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-stroke bg-surface p-1.5 shadow-float" data-state="open" role="listbox">
+            {items.map((item, index) => (item.section ? (
+                <p key={`s-${item.section}`} className="px-2.5 pt-2 pb-1 text-xs text-label-3">{item.section}</p>
+            ) : (
+                <button
+                    key={item.key}
+                    type="button"
+                    role="option"
+                    aria-selected={index === active}
+                    onMouseEnter={() => onHover(index)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => onChoose(item)}
+                    className={cn('flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors duration-150 [&_svg]:size-[18px] [&_svg]:shrink-0', index === active && 'bg-fill-1')}
+                >
+                    {item.icon && <item.icon className="text-label-2" />}
+                    <span className="shrink-0 text-label-1">{item.label}</span>
+                    <span className="truncate text-label-3">{item.hint}</span>
+                </button>
+            )))}
+        </div>
+    );
+}
+
+function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, queued }) {
+    const area = useRef(null);
+    const picker = useRef(null);
+    const navigate = useNavigate();
+    const [over, setOver] = useState(false);
+    const [plus, setPlus] = useState(false);
+    const [active, setActive] = useState(-1);
+
+    // The field grows with what is typed, up to a third of the screen.
+    useEffect(() => {
+        const el = area.current;
+        if (el) {
+            el.style.height = 'auto';
+            el.style.height = `${Math.min(el.scrollHeight, window.innerHeight / 3)}px`;
+        }
+    }, [text]);
+
+    // A "/" at the start lists the templates that match what follows it.
+    const slash = text.startsWith('/') ? text.slice(1).toLowerCase() : null;
+    const templateItems = (list) => list.map((t) => ({ key: t.title, label: t.title, hint: t.software, icon: FileText, prompt: t.prompt }));
+    const items = slash !== null
+        ? [{ section: __('Request templates') }, ...templateItems(templates().filter((t) => `${t.software} ${t.title} ${t.prompt}`.toLowerCase().includes(slash)))]
+        : plus
+            ? [
+                { key: 'files', label: __('Add files and images'), hint: __('PDF, Office, images, audio, video…'), icon: Paperclip, action: 'files' },
+                { key: 'inspiration', label: __('Explore inspiration'), hint: __('Templates, your tutorials, examples'), icon: Lightbulb, action: 'inspiration' },
+                { section: __('Request templates') },
+                ...templateItems(templates().slice(0, 5)),
+            ]
+            : [];
+    const choosable = items.map((item, index) => (item.section ? -1 : index)).filter((i) => i >= 0);
+    const open = items.length > 1;
+
+    useEffect(() => {
+        setActive(open ? choosable[0] ?? -1 : -1);
+    }, [open, slash, plus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const choose = (item) => {
+        setPlus(false);
+        if (item.action === 'files') {
+            picker.current?.click();
+        } else if (item.action === 'inspiration') {
+            navigate('/app/inspiration');
+        } else if (item.prompt) {
+            setText(item.prompt);
+            area.current?.focus();
+        }
+    };
+
+    const uploading = files.some((f) => f.uploading);
+    const ready = text.trim() !== '' && !slash && !sending && !uploading;
+
+    return (
+        <div className="relative">
+            <form
+                onSubmit={onSend}
+                onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+                onDragLeave={() => setOver(false)}
+                onDrop={(e) => { e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]); }}
+                className={cn(
+                    'rounded-2xl border bg-surface shadow-float transition-[border-color,box-shadow] duration-300 focus-within:border-separator',
+                    over ? 'border-primary' : 'border-stroke',
+                )}
+            >
+                {(files.length > 0 || queued.length > 0) && (
+                    <div className="flex flex-wrap gap-1.5 px-3 pt-3">
+                        {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} />)}
+                        {queued.map((q, i) => (
+                            <span key={i} className="inline-flex h-8 max-w-72 items-center gap-1.5 rounded-md bg-fill-1 px-2 text-xs text-label-2">
+                                <Clock className="size-3.5 shrink-0" /><span className="truncate">{q.text}</span>
+                            </span>
+                        ))}
+                    </div>
+                )}
+                <textarea
+                    ref={area}
+                    aria-label={__('Your message')}
+                    autoFocus
+                    rows={2}
+                    value={text}
+                    placeholder={running ? __('Keep going: your messages are sent one after the other…') : __('Ask for a tutorial, or type / for a template…')}
+                    className="block w-full resize-none bg-transparent px-4 pt-3.5 text-base leading-6 text-label-1 placeholder:text-label-4 focus:outline-none focus-visible:outline-none"
+                    onChange={(e) => { setText(e.target.value); setPlus(false); }}
+                    onBlur={() => setTimeout(() => setPlus(false), 150)}
+                    onPaste={(e) => {
+                        if (e.clipboardData.files.length > 0) {
+                            e.preventDefault();
+                            onFiles([...e.clipboardData.files]);
+                        }
+                    }}
+                    onKeyDown={(e) => {
+                        if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                            e.preventDefault();
+                            const at = choosable.indexOf(active);
+                            const next = e.key === 'ArrowDown' ? (at + 1) % choosable.length : (at - 1 + choosable.length) % choosable.length;
+                            setActive(choosable[next]);
+                            return;
+                        }
+                        if (open && e.key === 'Escape') {
+                            e.preventDefault();
+                            setPlus(false);
+                            if (slash !== null) {
+                                setText('');
+                            }
+                            return;
+                        }
+                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                            e.preventDefault();
+                            if (open && items[active]) {
+                                choose(items[active]);
+                            } else {
+                                onSend(e);
+                            }
+                        }
+                    }}
+                />
+                <div className="flex items-center justify-end gap-1 px-3 pb-3">
+                    <input ref={picker} type="file" multiple hidden onChange={(e) => { onFiles([...e.target.files]); e.target.value = ''; }} />
+                    <IconButton
+                        label={plus ? __('Close') : __('Add')}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => { setPlus((now) => !now); area.current?.focus(); }}
+                        className="mr-auto"
+                        aria-expanded={plus}
+                    >
+                        <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
+                    </IconButton>
+                    <ModelPicker models={models} value={model} effort={effort} onChange={setModel} />
+                    <Dictation workspace={workspace} onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))} />
+                    {running ? (
+                        <IconButton label={__('Stop the answer')} tooltip="top" onClick={onStop} className="rounded-full bg-label-1 text-surface hover:bg-label-1 hover:text-surface">
+                            <Square className="!size-3.5 fill-current" />
+                        </IconButton>
+                    ) : (
+                        <button
+                            type="submit"
+                            aria-label={__('Send')}
+                            disabled={!ready}
+                            className={cn(
+                                'grid size-9 place-items-center rounded-full transition-colors duration-150 [&_svg]:size-[18px]',
+                                ready ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-fill-3 text-white',
+                            )}
+                        >
+                            {sending ? <Loader2 className="animate-spin" /> : <ArrowUp />}
+                        </button>
+                    )}
+                </div>
+            </form>
+            {open && <ComposerPanel items={items} active={active} onChoose={choose} onHover={setActive} />}
+        </div>
+    );
+}
+
+/** One thread: what it showed, then its events, live while Claude answers. */
+function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
+    const { reload } = useConversations();
+    const location = useLocation();
+    const navigate = useNavigate();
+    const path = `/api/workspaces/${workspace.id}/conversations/${id}`;
+    const [messages, setMessages] = useState(null);
+    const [running, setRunning] = useState(false);
+    const [error, setError] = useState(null);
+    // A template or a former request arrives written in the composer.
+    const [text, setText] = useState(() => location.state?.draft || '');
+    const [sending, setSending] = useState(false);
+    const models = useModels(workspace);
+    const [model, setModel] = useState(DEFAULT_MODEL);
+    const [effort, setEffort] = useState(null);
+    const [files, setFiles] = useState([]);
+    // What the creator writes while Claude answers: sent one after the other.
+    const [queued, setQueued] = useState([]);
+    const cursor = useRef(0);
+    const source = useRef(null);
+    const bottom = useRef(null);
+
+    const close = () => {
+        source.current?.close();
+        source.current = null;
+    };
+
+    /** Reads the events from the last one seen; the browser reconnects by itself with Last-Event-ID. */
+    const listen = useCallback(() => {
+        close();
+        const events = new EventSource(`${path}/events?after=${cursor.current}`);
+        source.current = events;
+        for (const type of TYPES) {
+            events.addEventListener(type, (event) => {
+                cursor.current = Math.max(cursor.current, Number(event.lastEventId) || 0);
+                const data = JSON.parse(event.data);
+                setMessages((current) => applyEvent(current || [], type, data));
+                if (type === 'title') {
+                    reload();
+                }
+                if (type === 'finish') {
+                    setRunning(false);
+                    close();
+                    reload();
+                }
+            });
+        }
+    }, [path, reload]);
+
+    useEffect(() => {
+        let alive = true;
+        setMessages(null);
+        setError(null);
+        api('GET', path).then((thread) => {
+            if (!alive) {
+                return;
+            }
+            const confirmed = new Set(Object.keys(toolLabels()));
+            setMessages(thread.messages.map((m) => ({
+                ...m,
+                tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: confirmed.has(call.name) })),
+            })));
+            cursor.current = thread.last_event;
+            setModel(thread.model || DEFAULT_MODEL);
+            setEffort(thread.effort || null);
+            setRunning(thread.running);
+            if (thread.running) {
+                listen();
+            }
+        }).catch((e) => alive && setError(e));
+
+        return () => {
+            alive = false;
+            close();
+        };
+    }, [path, listen]);
+
+    useEffect(() => {
+        bottom.current?.scrollIntoView({ block: 'end' });
+    }, [messages]);
+
+    const post = async (value, attached) => {
+        setSending(true);
+        try {
+            // The model sent is one the plan offers: the picker shows no other.
+            const offered = models?.find((m) => m.key === model) || models?.find((m) => m.key === DEFAULT_MODEL) || models?.[0];
+            const chosen = offered && (offered.efforts.includes(effort) ? effort : offered.default_effort);
+            const sent = await api('POST', `${path}/messages`, { text: value, model: offered?.key, effort: chosen || undefined, files: attached.map((f) => f.id) });
+            cursor.current = Math.max(cursor.current, sent.after);
+            if (attached === files) {
+                setText('');
+                setFiles([]);
+            }
+            setRunning(true);
+            listen();
+        } catch (e) {
+            toast.error(e.code === 'turn_running' ? __('Claude is still answering. Wait for the end of the answer.') : humanError(e));
+        } finally {
+            setSending(false);
+        }
+    };
+
+    const send = (event) => {
+        event?.preventDefault();
+        const value = text.trim();
+        if (!value || sending || files.some((f) => f.uploading)) {
+            return;
+        }
+        if (running) {
+            setQueued((now) => [...now, { text: value, files }]);
+            setText('');
+            setFiles([]);
+            return;
+        }
+        post(value, files);
+    };
+
+    // The answer is over: the next message of the queue goes.
+    useEffect(() => {
+        if (!running && !sending && queued.length > 0) {
+            const [next, ...rest] = queued;
+            setQueued(rest);
+            post(next.text, next.files);
+        }
+    }, [running, sending, queued]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const stop = async () => {
+        try {
+            await api('POST', `${path}/stop`);
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+
+    const regenerate = async () => {
+        try {
+            const again = await api('POST', `${path}/regenerate`);
+            cursor.current = Math.max(cursor.current, again.after);
+            setRunning(true);
+            listen();
+        } catch (e) {
+            toast.error(e.code === 'turn_running' ? __('Claude is still answering. Wait for the end of the answer.') : humanError(e));
+        }
+    };
+
+    const rate = async (message, feedback) => {
+        setMessages((now) => now.map((m) => (m.id === message.id ? { ...m, feedback } : m)));
+        try {
+            await api('PATCH', `${path}/messages/${message.id}`, { feedback });
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+
+    /** Each file goes up at once; the message sends their ids. 95 MB at most each. */
+    const addFiles = (list) => {
+        for (const file of list.slice(0, 10)) {
+            const key = `${file.name}-${file.size}-${Math.random()}`;
+            if (file.size > 95 * 1024 * 1024) {
+                toast.error(__(':name is too large: 95 MB at most.', { name: file.name }));
+                continue;
+            }
+            setFiles((now) => [...now, { key, name: file.name, kind: 'other', uploading: true }]);
+            const form = new FormData();
+            form.append('file', file, file.name);
+            upload(`${path}/files`, form)
+                .then((stored) => setFiles((now) => now.map((f) => (f.key === key ? { ...stored, key } : f))))
+                .catch((e) => {
+                    setFiles((now) => now.filter((f) => f.key !== key));
+                    toast.error(humanError(e));
+                });
+        }
+    };
+
+    const decide = async (call, decision) => {
+        try {
+            const answer = await api('POST', `${path}/tool-calls/${call.tool_call_id}`, { decision });
+            cursor.current = Math.max(cursor.current, answer.after);
+            setRunning(true);
+            listen();
+        } catch (e) {
+            toast.error(e.code === 'tool_call_decided' ? __('This action was already decided.') : humanError(e));
+        }
+    };
+
+    if (error) {
+        return <div className="p-6"><LoadError error={error} retry={() => window.location.reload()} /></div>;
+    }
+    if (!messages) {
+        return <div className="p-6"><Loading /></div>;
+    }
+
+    const composer = (
+        <ComposerWithTray
+            workspace={workspace}
+            thread={thread}
+            composer={(
+                <Composer
+                    text={text}
+                    setText={setText}
+                    onSend={send}
+                    onStop={stop}
+                    queued={queued}
+                    running={running}
+                    sending={sending}
+                    models={models}
+                    model={model}
+                    effort={effort}
+                    setModel={(key, e) => { setModel(key); setEffort(e || null); }}
+                    workspace={workspace}
+                    files={files}
+                    onFiles={addFiles}
+                    onRemoveFile={(key) => setFiles((now) => now.filter((f) => f.key !== key))}
+                />
+            )}
+        />
+    );
+
+    return (
+        <div className="flex min-h-0 flex-1 flex-col">
+            <header className="flex h-[52px] shrink-0 items-center gap-1 px-3">
+                <UnfoldSidebar />
+                {thread ? (
+                    <ThreadMenu
+                        thread={thread}
+                        trigger={(
+                            <DropdownMenuTrigger className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-base text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1">
+                                <span className="truncate">{title || __('New conversation')}</span>
+                                <ChevronDown className="size-4 shrink-0 text-label-3" />
+                            </DropdownMenuTrigger>
+                        )}
+                    />
+                ) : <p className="min-w-0 truncate px-2 text-base text-label-1">{title || __('New conversation')}</p>}
+                <IconButton className="ml-auto" label={canvas ? __('Close the canvas') : __('Show the scenario')} onClick={onCanvas} aria-pressed={canvas}>
+                    <PanelRight />
+                </IconButton>
+            </header>
+
+            {messages.length === 0 ? (
+                // An empty thread: the composer waits in the middle of the page.
+                <div className="flex flex-1 flex-col justify-center pt-[12vh] pb-6">
+                    <div className={COLUMN}>
+                        <h1 className="mb-6 text-center text-[22px] leading-9 font-semibold text-label-1">{__('What tutorial do you need?')}</h1>
+                        {composer}
+                        <p className="mt-3 text-center text-sm text-label-3">
+                            {__('Describe it in one sentence: the software, and what the video should show.')}
+                        </p>
+                        <div className="mt-6 flex flex-wrap justify-center gap-2">
+                            {templates().slice(0, 5).map((t) => (
+                                <button
+                                    key={t.title}
+                                    type="button"
+                                    onClick={() => setText(t.prompt)}
+                                    className="h-9 rounded-full border border-stroke px-4 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1"
+                                >
+                                    {t.software} · {t.title}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="mt-auto pt-8">
+                        <InspirationButton onClick={() => navigate('/app/inspiration')} />
+                    </div>
+                </div>
+            ) : (
+                <>
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                        <div className={cn(COLUMN, 'grid gap-6 pt-4 pb-8')} data-testid="thread">
+                            {messages.map((message) => (
+                                <Message
+                                    key={message.id}
+                                    message={message}
+                                    onDecide={decide}
+                                    last={!running && message === messages.findLast((m) => m.role === 'assistant')}
+                                    onRegenerate={regenerate}
+                                    onRate={rate}
+                                    onEdit={(said) => setText(said)}
+                                />
+                            ))}
+                            <div ref={bottom} />
+                        </div>
+                    </div>
+                    <div className={cn(COLUMN, 'pb-3')}>
+                        {composer}
+                        <p className="mt-2 text-center text-xs text-label-3">
+                            {running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.')}
+                        </p>
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
+
+/** On the right: the scenario of the request (step 4 of lot 3). */
+function Canvas({ onClose }) {
+    return (
+        <aside className="flex w-full flex-col border-l border-hairline bg-surface md:w-[400px]" aria-label={__('Canvas')} data-testid="canvas">
+            <div className="flex h-[52px] items-center gap-2 px-4">
+                <FileText className="size-[18px] text-label-2" />
+                <p className="text-base text-label-1">{__('Scenario')}</p>
+                <IconButton className="ml-auto" label={__('Close the canvas')} onClick={onClose}><X /></IconButton>
+            </div>
+            <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-label-3">
+                {__('The scenario of the request will show here, step by step, with its screenshots.')}
+            </div>
+        </aside>
+    );
+}
+
+export function Chat() {
+    const { role, workspace } = useSession();
+    const { threads, loaded, create, creating } = useConversations();
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const [canvas, setCanvas] = useState(false);
+    const allowed = role !== 'learner';
+
+    // Without a thread in the address: the latest one, or a new one.
+    useEffect(() => {
+        if (!allowed || id || !loaded) {
+            return;
+        }
+        if (threads.length > 0) {
+            navigate(`/app/chat/${threads[0].id}`, { replace: true });
+        } else if (!creating) {
+            create();
+        }
+    }, [allowed, id, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    if (!allowed) {
+        return <div className="p-6"><Forbidden /></div>;
+    }
+    if (!id) {
+        return <div className="p-6"><Loading /></div>;
+    }
+
+    return (
+        <div className="flex h-full min-h-0">
+            <section className="flex min-w-0 flex-1 flex-col">
+                <Thread
+                    key={id}
+                    workspace={workspace}
+                    id={id}
+                    thread={threads.find((t) => t.id === id)}
+                    title={threads.find((t) => t.id === id)?.title}
+                    canvas={canvas}
+                    onCanvas={() => setCanvas((open) => !open)}
+                />
+            </section>
+            {canvas && <Canvas onClose={() => setCanvas(false)} />}
+        </div>
+    );
+}

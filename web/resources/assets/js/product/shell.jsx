@@ -1,20 +1,41 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
-    Building2, ChevronsUpDown, CreditCard, FileVideo, House, LogOut, Mail, Menu, MonitorSmartphone, Moon, Sun, UserRound, Users, UsersRound,
+    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
-import { api, boot, canManage, canSeeTeams, cn, roleLabels, useResource } from './lib';
+import { api, boot, canManage, canSeeTeams, cn, humanError, roleLabels, useResource } from './lib';
+import { Dialog, DialogContent, SheetContent } from './ui/dialog';
 import { Button } from './ui/button';
-import { Dialog, SheetContent } from './ui/dialog';
+import { Input } from './ui/input';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from './ui/dropdown-menu';
+import { IconButton } from './ui/icon-button';
 import { Alert } from './ui/misc';
 
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
+
+/** The threads of the creator, shown in the sidebar and opened by the conversation page. */
+const Conversations = createContext({ threads: [], folders: [], reload: () => {}, create: () => {}, creating: false, loaded: false });
+export const useConversations = () => useContext(Conversations);
+
+/** Whether the sidebar is folded away, remembered on this browser. */
+const Sidebar = createContext({ collapsed: false, toggle: () => {} });
+export const useSidebar = () => useContext(Sidebar);
+
+const remembered = (key, fallback) => {
+    try {
+        return localStorage.getItem(key) ?? fallback;
+    } catch {
+        return fallback;
+    }
+};
+
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 export const logout = async () => {
     await api('POST', '/logout').catch(() => {});
@@ -47,9 +68,9 @@ export function ThemeToggle() {
     };
 
     return (
-        <Button variant="ghost" size="icon" onClick={toggle} aria-label={mode === 'dark' ? __('Light theme') : __('Dark theme')}>
+        <IconButton onClick={toggle} label={mode === 'dark' ? __('Light theme') : __('Dark theme')} tooltip="top">
             {mode === 'dark' ? <Sun /> : <Moon />}
-        </Button>
+        </IconButton>
     );
 }
 
@@ -58,6 +79,7 @@ function navigation(role) {
         { to: '/app', label: __('Home'), icon: House, end: true },
         canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },
         canManage(role) && { to: '/app/invitations', label: __('Invitations'), icon: Mail },
+        canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
         canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
         canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
         canManage(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
@@ -67,25 +89,234 @@ function navigation(role) {
     ].filter(Boolean);
 }
 
+/** An entry of the sidebar: 36 px, fill-1 on hover, fill-2 when it is the page shown. */
+const entry = (active) => cn(
+    'flex h-9 min-w-0 items-center gap-2 rounded-md px-2 text-sm text-label-1 transition-colors duration-150 [&_svg]:size-[18px] [&_svg]:shrink-0',
+    active ? 'bg-fill-2' : 'hover:bg-fill-1',
+);
+
 function Navigation({ role, onNavigate }) {
     return (
-        <nav className="grid gap-0.5" aria-label={__('Main menu')}>
+        <nav className="grid grid-cols-1 gap-px" aria-label={__('Main menu')}>
             {navigation(role).map(({ to, label, icon: Icon, end }) => (
-                <NavLink
-                    key={to}
-                    to={to}
-                    end={end}
-                    onClick={onNavigate}
-                    className={({ isActive }) => cn(
-                        'flex h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors [&_svg]:size-4',
-                        isActive ? 'bg-card font-medium text-primary shadow-xs' : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
-                    )}
-                >
+                <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
                     <Icon aria-hidden />
-                    {label}
+                    <span className="truncate">{label}</span>
                 </NavLink>
             ))}
         </nav>
+    );
+}
+
+function NewConversation({ onNavigate }) {
+    const { create, creating } = useConversations();
+    return (
+        <button
+            type="button"
+            onClick={() => {
+                create();
+                onNavigate?.();
+            }}
+            disabled={creating}
+            className="flex h-[42px] w-full items-center gap-2 rounded-lg border border-separator bg-surface px-3 text-sm text-label-1 transition-[box-shadow,background-color] duration-150 hover:shadow-float disabled:opacity-60 [&_svg]:size-[18px]"
+        >
+            <MessageSquarePlus aria-hidden />
+            <span className="truncate whitespace-nowrap">{__('New chat')}</span>
+            <span className="ml-auto flex shrink-0 gap-1 text-xs text-label-3" aria-hidden>
+                <kbd className="rounded-sm bg-fill-2 px-1.5 font-sans">{isMac ? '⌘' : 'Ctrl'}</kbd>
+                <kbd className="rounded-sm bg-fill-2 px-1.5 font-sans">K</kbd>
+            </span>
+        </button>
+    );
+}
+
+/** Names a new folder, or renames one. */
+function FolderDialog({ open, onOpenChange, folder }) {
+    const { workspace } = useSession();
+    const { reload } = useConversations();
+    const [name, setName] = useState('');
+    const [busy, setBusy] = useState(false);
+    useEffect(() => setName(folder?.name || ''), [folder, open]);
+
+    const save = async (event) => {
+        event.preventDefault();
+        if (!name.trim()) {
+            return;
+        }
+        setBusy(true);
+        try {
+            const base = `/api/workspaces/${workspace.id}/conversation-folders`;
+            await (folder ? api('PATCH', `${base}/${folder.id}`, { name }) : api('POST', base, { name }));
+            await reload();
+            onOpenChange(false);
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent title={folder ? __('Rename the folder') : __('New folder')}>
+                <form className="grid gap-4" onSubmit={save}>
+                    <Input autoFocus aria-label={__('Name of the folder')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+                    <Button type="submit" busy={busy} disabled={!name.trim()} className="justify-self-end">{folder ? __('Rename') : __('Create')}</Button>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function FolderActions({ folder, onRename }) {
+    const { workspace } = useSession();
+    const { reload } = useConversations();
+    const remove = async () => {
+        try {
+            await api('DELETE', `/api/workspaces/${workspace.id}/conversation-folders/${folder.id}`);
+            await reload();
+            toast.success(__('Folder deleted: its conversations are kept.'));
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                className="ml-auto grid size-7 place-items-center rounded-md text-label-3 opacity-0 transition-opacity group-hover/folder:opacity-100 hover:bg-fill-1 data-[state=open]:opacity-100 [&_svg]:size-4"
+                aria-label={__('Folder actions')}
+                onClick={(e) => e.stopPropagation()}
+            >
+                <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+                <DropdownMenuItem onSelect={onRename}>{__('Rename')}</DropdownMenuItem>
+                <DropdownMenuItem destructive onSelect={remove}>{__('Delete the folder')}</DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/** Pin, rename, delete: the menu of a thread, in the sidebar and on its title. */
+export function ThreadMenu({ thread, trigger, align = 'start' }) {
+    const { workspace } = useSession();
+    const { reload } = useConversations();
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const [renaming, setRenaming] = useState(false);
+    const [title, setTitle] = useState('');
+    const path = `/api/workspaces/${workspace.id}/conversations/${thread.id}`;
+
+    const patch = async (body) => {
+        try {
+            await api('PATCH', path, body);
+            await reload();
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+    const remove = async () => {
+        if (!window.confirm(__('Delete this conversation? Its messages and files go with it.'))) {
+            return;
+        }
+        try {
+            await api('DELETE', path);
+            await reload();
+            if (pathname.endsWith(thread.id)) {
+                navigate('/app/chat');
+            }
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+
+    return (
+        <>
+            <DropdownMenu>
+                {trigger}
+                <DropdownMenuContent align={align} className="w-48" onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenuItem onSelect={() => patch({ pinned: !thread.pinned })}>
+                        {thread.pinned ? <PinOff /> : <Pin />}{thread.pinned ? __('Unpin') : __('Pin to the top')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => { setTitle(thread.title || ''); setRenaming(true); }}>
+                        <Pencil />{__('Rename')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem destructive onSelect={remove}><Trash2 />{__('Delete')}</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <Dialog open={renaming} onOpenChange={setRenaming}>
+                <DialogContent title={__('Rename the conversation')}>
+                    <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); await patch({ title }); setRenaming(false); }}>
+                        <Input autoFocus aria-label={__('Title')} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+                        <Button type="submit" disabled={!title.trim()} className="justify-self-end">{__('Rename')}</Button>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+function ThreadLink({ thread, onNavigate, inset }) {
+    return (
+        <div className="group/thread relative min-w-0">
+            <NavLink to={`/app/chat/${thread.id}`} onClick={onNavigate} className={({ isActive }) => cn(entry(isActive), 'rounded-lg pr-8', inset && 'pl-8')}>
+                {thread.pinned && <Pin aria-hidden className="!size-3.5 text-label-3" />}
+                <span className="truncate">{thread.title || __('New conversation')}</span>
+            </NavLink>
+            <ThreadMenu
+                thread={thread}
+                trigger={(
+                    <DropdownMenuTrigger
+                        aria-label={__('Conversation actions')}
+                        className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-md text-label-3 opacity-0 transition-opacity duration-150 group-hover/thread:opacity-100 hover:bg-fill-1 data-[state=open]:opacity-100 [&_svg]:size-4"
+                    >
+                        <MoreHorizontal />
+                    </DropdownMenuTrigger>
+                )}
+            />
+        </div>
+    );
+}
+
+/** The folders, open or closed, with their threads; then the threads sorted in no folder. */
+function Threads({ onNavigate }) {
+    const { threads, folders } = useConversations();
+    const [open, setOpen] = useState({});
+    const [dialog, setDialog] = useState(null);
+    const loose = threads.filter((t) => !t.folder_id);
+
+    return (
+        <>
+            <section className="grid grid-cols-1 gap-px" aria-label={__('Folders')}>
+                <p className="flex h-9 items-center px-2 text-sm text-label-3">{__('Folders')}</p>
+                <button type="button" className={entry(false)} onClick={() => setDialog({ folder: null })}>
+                    <FolderPlus aria-hidden />{__('New folder')}
+                </button>
+                {folders.map((folder) => {
+                    const inside = threads.filter((t) => t.folder_id === folder.id);
+                    const shown = open[folder.id];
+                    return (
+                        <div key={folder.id} className="grid grid-cols-1 gap-px">
+                            <div className={cn(entry(false), 'group/folder cursor-pointer pr-1')} onClick={() => setOpen({ ...open, [folder.id]: !shown })}>
+                                <ChevronRight aria-hidden className={cn('!size-4 text-label-3 transition-transform duration-150', shown && 'rotate-90')} />
+                                <Folder aria-hidden />
+                                <span className="truncate">{folder.name}</span>
+                                {inside.length > 0 && <span className="text-xs text-label-3">{inside.length}</span>}
+                                <FolderActions folder={folder} onRename={() => setDialog({ folder })} />
+                            </div>
+                            {shown && inside.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} inset />)}
+                        </div>
+                    );
+                })}
+            </section>
+            {loose.length > 0 && (
+                <section className="grid grid-cols-1 gap-px" aria-label={__('Conversations')}>
+                    <p className="flex h-9 items-center px-2 text-sm text-label-3">{__('Conversations')}</p>
+                    {loose.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} />)}
+                </section>
+            )}
+            <FolderDialog open={dialog !== null} onOpenChange={(next) => !next && setDialog(null)} folder={dialog?.folder} />
+        </>
     );
 }
 
@@ -96,7 +327,7 @@ function CompanySwitcher({ user, reload }) {
     const current = user.workspace;
 
     if (companies.length < 2) {
-        return <p className="truncate px-3 text-sm font-medium" title={current?.name}>{current?.is_personal ? __('No company') : current?.name}</p>;
+        return <p className="truncate px-2 text-sm text-label-3" title={current?.name}>{current?.is_personal ? __('No company') : current?.name}</p>;
     }
 
     const choose = async (id) => {
@@ -106,9 +337,9 @@ function CompanySwitcher({ user, reload }) {
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-medium hover:bg-card/60">
+            <DropdownMenuTrigger className={cn(entry(false), 'w-full justify-between')}>
                 <span className="truncate">{current?.name}</span>
-                <ChevronsUpDown className="size-4 shrink-0 opacity-60" />
+                <ChevronsUpDown className="text-label-3" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
                 <DropdownMenuLabel>{__('Your companies')}</DropdownMenuLabel>
@@ -123,13 +354,13 @@ function CompanySwitcher({ user, reload }) {
 function UserMenu({ user, role }) {
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-card/60">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+            <DropdownMenuTrigger className={cn(entry(false), 'h-11 flex-1 text-left')}>
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                     {`${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase()}
                 </span>
                 <span className="min-w-0">
-                    <span className="block truncate font-medium">{user.name}</span>
-                    {role && <span className="block truncate text-xs text-muted-foreground">{roleLabels()[role]}</span>}
+                    <span className="block truncate">{user.name}</span>
+                    {role && <span className="block truncate text-xs text-label-3">{roleLabels()[role]}</span>}
                 </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" side="top">
@@ -142,29 +373,119 @@ function UserMenu({ user, role }) {
     );
 }
 
-function SidebarContent({ session, onNavigate }) {
+function SidebarContent({ session, onNavigate, onCollapse }) {
     const { user, role, reload } = session;
     return (
-        <div className="flex h-full flex-col gap-5 p-3">
-            <Link to="/app" onClick={onNavigate} className="px-3 pt-2"><Logo /></Link>
-            <CompanySwitcher user={user} reload={reload} />
-            <Navigation role={role} onNavigate={onNavigate} />
-            <div className="mt-auto flex items-center gap-1 border-t border-border pt-3">
-                <UserMenu user={user} role={role} />
-                <ThemeToggle />
+        <div className="flex h-full flex-col gap-3 px-2 py-3">
+            <div className="flex h-9 items-center justify-between pl-2">
+                <Link to="/app" onClick={onNavigate}><Logo className="text-base" /></Link>
+                {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={onCollapse}><PanelLeft /></IconButton>}
+            </div>
+            {canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
+            <div className="-mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-2 [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:var(--fill-3)_transparent]">
+                <Navigation role={role} onNavigate={onNavigate} />
+                <Threads onNavigate={onNavigate} />
+            </div>
+            <div className="grid gap-1">
+                <CompanySwitcher user={user} reload={reload} />
+                <div className="flex items-center gap-1">
+                    <UserMenu user={user} role={role} />
+                    <ThemeToggle />
+                </div>
             </div>
         </div>
     );
 }
 
+/** Shown in the page when the sidebar is folded: what brings it back. */
+export function UnfoldSidebar({ className }) {
+    const { collapsed, toggle } = useSidebar();
+    if (!collapsed) {
+        return null;
+    }
+    return (
+        <IconButton label={__('Unfold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={toggle} className={cn('hidden lg:inline-flex', className)}>
+            <PanelLeft />
+        </IconButton>
+    );
+}
+
+function useThreads(session) {
+    const allowed = Boolean(session) && canSeeTeams(session.role);
+    const base = session ? `/api/workspaces/${session.workspace.id}/conversations` : '';
+    const { data, reload: reloadThreads } = useResource(() => (allowed ? api('GET', base) : null), base);
+    const folders = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/conversation-folders`) : null), base);
+    const reload = useCallback(() => Promise.all([reloadThreads(), folders.reload()]), [reloadThreads, folders.reload]);
+    const navigate = useNavigate();
+    const [creating, setCreating] = useState(false);
+
+    /** A new thread; `draft` is written in its composer, to adapt before sending. */
+    const create = useCallback(async (draft = '') => {
+        if (!allowed || creating) {
+            return;
+        }
+        setCreating(true);
+        try {
+            const thread = await api('POST', base, {});
+            await reload();
+            navigate(`/app/chat/${thread.id}`, { state: { draft: typeof draft === 'string' ? draft : '' } });
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setCreating(false);
+        }
+    }, [allowed, base, creating, navigate, reload]);
+
+    // Ctrl+K, or Cmd+K on a Mac: a new conversation, from anywhere.
+    useEffect(() => {
+        if (!allowed) {
+            return undefined;
+        }
+        const onKey = (event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                create();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [allowed, create]);
+
+    return { threads: data?.data || [], folders: folders.data?.data || [], reload, create, creating, loaded: Boolean(data) || !allowed };
+}
+
 export function AppShell() {
     const { data: user, error, loading, reload } = useResource(() => api('GET', '/api/account'));
     const [menu, setMenu] = useState(false);
+    const [collapsed, setCollapsed] = useState(() => remembered('sidebar_collapsed', '0') === '1');
     const { pathname } = useLocation();
+    const session = user ? { user, role: user.workspace_role, workspace: user.workspace, reload } : null;
+    const conversations = useThreads(session);
 
     useEffect(() => {
         document.getElementById('content')?.scrollTo(0, 0);
     }, [pathname]);
+
+    // Ctrl+B, or Cmd+B on a Mac: fold or unfold the sidebar.
+    useEffect(() => {
+        const onKey = (event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !event.target.closest?.('textarea, input, [contenteditable]')) {
+                event.preventDefault();
+                toggle();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
+
+    const toggle = () => setCollapsed((now) => {
+        try {
+            localStorage.setItem('sidebar_collapsed', now ? '0' : '1');
+        } catch {
+            // Folded for this page only.
+        }
+        return !now;
+    });
 
     if (!user) {
         return (
@@ -174,40 +495,62 @@ export function AppShell() {
         );
     }
 
-    const session = { user, role: user.workspace_role, workspace: user.workspace, reload };
+    const chat = pathname.startsWith('/app/chat');
 
     return (
         <Session.Provider value={session}>
-            <div className="flex h-dvh">
-                <aside className="hidden w-60 shrink-0 border-r border-border bg-sidebar lg:block">
-                    <SidebarContent session={session} />
-                </aside>
-                <div className="flex min-w-0 flex-1 flex-col">
-                    <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-sidebar px-2 lg:hidden">
-                        <Dialog open={menu} onOpenChange={setMenu}>
-                            <Button variant="ghost" size="icon" onClick={() => setMenu(true)} aria-label={__('Open the menu')}><Menu /></Button>
-                            <SheetContent title={__('Main menu')} className="bg-sidebar">
-                                <SidebarContent session={session} onNavigate={() => setMenu(false)} />
-                            </SheetContent>
-                        </Dialog>
-                        <Link to="/app"><Logo className="text-base" /></Link>
-                    </div>
-                    <main id="content" className="flex-1 overflow-y-auto">
-                        <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:py-10">
-                            {user.is_email_verified === false && pathname !== '/app/account' && (
-                                <Alert variant="warning" className="mb-6">
-                                    <Mail />
-                                    <span>
-                                        {__('Your e-mail address is not confirmed yet.')}{' '}
-                                        <Link className="underline" to="/app/account">{__('Confirm it')}</Link>
-                                    </span>
-                                </Alert>
+            <Conversations.Provider value={conversations}>
+                <Sidebar.Provider value={{ collapsed, toggle }}>
+                    <div className="flex h-dvh bg-ground">
+                        <aside
+                            className={cn(
+                                'hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out lg:block',
+                                collapsed ? 'w-0' : 'w-60',
                             )}
-                            <Outlet />
+                            aria-hidden={collapsed}
+                        >
+                            <div className="h-full w-60">
+                                <SidebarContent session={session} onCollapse={toggle} />
+                            </div>
+                        </aside>
+                        <div className={cn('flex min-w-0 flex-1 flex-col lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
+                            <div className="flex h-14 shrink-0 items-center gap-2 px-2 lg:hidden">
+                                <Dialog open={menu} onOpenChange={setMenu}>
+                                    <IconButton label={__('Open the menu')} onClick={() => setMenu(true)}><Menu /></IconButton>
+                                    <SheetContent title={__('Main menu')} className="w-72 max-w-[85vw] bg-ground">
+                                        <SidebarContent session={session} onNavigate={() => setMenu(false)} />
+                                    </SheetContent>
+                                </Dialog>
+                                <Link to="/app"><Logo className="text-base" /></Link>
+                            </div>
+                            {/* The sheet of content: white, 12 px corners, a hairline. */}
+                            <main
+                                id="content"
+                                className={cn(
+                                    'flex min-h-0 flex-1 flex-col bg-surface lg:rounded-lg lg:border lg:border-hairline',
+                                    chat ? 'overflow-hidden' : 'overflow-y-auto',
+                                )}
+                            >
+                                {chat ? <Outlet /> : (
+                                    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:py-10">
+                                        <UnfoldSidebar className="-mt-4 mb-4" />
+                                        {user.is_email_verified === false && pathname !== '/app/account' && (
+                                            <Alert variant="warning" className="mb-6">
+                                                <Mail />
+                                                <span>
+                                                    {__('Your e-mail address is not confirmed yet.')}{' '}
+                                                    <Link className="underline" to="/app/account">{__('Confirm it')}</Link>
+                                                </span>
+                                            </Alert>
+                                        )}
+                                        <Outlet />
+                                    </div>
+                                )}
+                            </main>
                         </div>
-                    </main>
-                </div>
-            </div>
+                    </div>
+                </Sidebar.Provider>
+            </Conversations.Provider>
         </Session.Provider>
     );
 }

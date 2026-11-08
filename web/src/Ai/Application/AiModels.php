@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ai\Application;
+
+use Ai\Domain\Entities\AiModelEntity;
+use Ai\Infrastructure\OpenRouterCatalog;
+use Doctrine\ORM\EntityManagerInterface;
+use InvalidArgumentException;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * The models of the platform. Claude is always there, reached at Anthropic;
+ * the rest comes from the catalog of OpenRouter, added by the administrator.
+ */
+class AiModels
+{
+    /** Claude, direct: what the conversation used before the catalog. */
+    private const CLAUDE = [
+        ['claude-haiku-5-5', 'Claude Haiku 5.5', 10],
+        ['claude-sonnet-5-5', 'Claude Sonnet 5.5', 20],
+        ['claude-opus-5-5', 'Claude Opus 5.5', 30],
+    ];
+
+    public function __construct(
+        private EntityManagerInterface $em,
+        private OpenRouterCatalog $catalog,
+    ) {
+    }
+
+    /** @return list<AiModelEntity> Every model added, Claude first. */
+    public function all(): array
+    {
+        $this->ensureClaude();
+
+        return $this->em->getRepository(AiModelEntity::class)->findBy([], ['position' => 'ASC', 'name' => 'ASC']);
+    }
+
+    public function find(string $provider, string $key): ?AiModelEntity
+    {
+        $this->ensureClaude();
+
+        return $this->em->getRepository(AiModelEntity::class)->findOneBy(['provider' => $provider, 'modelKey' => $key]);
+    }
+
+    /**
+     * What a company sees: the models offered, enabled, offered by its plan.
+     * No subscription, no model: the server and the picker say the same.
+     *
+     * @return list<AiModelEntity>
+     */
+    public function offeredTo(WorkspaceEntity $workspace, ?string $type = null): array
+    {
+        $plan = $workspace->getEntitledSubscription()?->getPlan()->getPlan();
+        $planId = $plan === null ? null : (string) $plan->getId();
+
+        return array_values(array_filter(
+            $this->all(),
+            static fn(AiModelEntity $m): bool => $m->isOfferedTo($planId) && ($type === null || $m->getType() === $type),
+        ));
+    }
+
+    /** A model a company may use in its conversation, by its key: offered, and able to converse. */
+    public function forConversation(WorkspaceEntity $workspace, string $key): ?AiModelEntity
+    {
+        foreach ($this->offeredTo($workspace, 'llm') as $model) {
+            if ($model->getModelKey() === $key && $model->canConverse()) {
+                return $model;
+            }
+        }
+
+        return null;
+    }
+
+    /** Adds a model of the OpenRouter catalog; adding it twice returns the first. */
+    public function addFromCatalog(string $id): AiModelEntity
+    {
+        $existing = $this->find('openrouter', $id);
+        if ($existing !== null) {
+            return $existing;
+        }
+        $facts = $this->catalog->find($id);
+        if ($facts === null) {
+            throw new InvalidArgumentException("Ce modèle n'est pas dans le catalogue d'OpenRouter.");
+        }
+        $model = new AiModelEntity('openrouter', $id, $facts['type'], $facts['name'], $facts);
+        $model->configure(null, $facts['description'] ?: null, true, null, null, 100);
+        $this->em->persist($model);
+        $this->em->flush();
+
+        return $model;
+    }
+
+    /** The facts of the models added, read again from a fresh catalog. */
+    public function refreshFromCatalog(): int
+    {
+        $count = 0;
+        foreach ($this->all() as $model) {
+            if ($model->getProvider() === 'openrouter' && ($facts = $this->catalog->find($model->getModelKey())) !== null) {
+                $model->refresh($facts);
+                $count++;
+            }
+        }
+        $this->em->flush();
+
+        return $count;
+    }
+
+    private function ensureClaude(): void
+    {
+        $repository = $this->em->getRepository(AiModelEntity::class);
+        $added = false;
+        foreach (self::CLAUDE as [$key, $name, $position]) {
+            if ($repository->findOneBy(['provider' => 'anthropic', 'modelKey' => $key]) !== null) {
+                continue;
+            }
+            $model = new AiModelEntity('anthropic', $key, 'llm', $name, [
+                'id' => $key,
+                'name' => $name,
+                'provider' => 'anthropic',
+                'type' => 'llm',
+                'input' => ['text', 'image', 'file'],
+                'output' => ['text'],
+                'tools' => true,
+                'messages_api' => true,
+                // Claude takes `output_config.effort`; low, medium and high on all three.
+                'reasoning' => ['supported_efforts' => ['low', 'medium', 'high'], 'default_effort' => 'medium'],
+                'zdr' => false,
+            ]);
+            $model->configure(null, null, true, null, null, $position);
+            $this->em->persist($model);
+            $added = true;
+        }
+        if ($added) {
+            $this->em->flush();
+        }
+    }
+}

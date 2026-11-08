@@ -1,0 +1,51 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/settings' %}
+
+{% set xdata = 'settings' %}
+{% block title 'OpenRouter' %}
+
+{% block template %}
+	<div class="flex flex-col items-start gap-2">
+		<a href="admin/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('heading', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>OpenRouter</h1>
+	</div>
+
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form">
+			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+				<div>
+					<label for="openrouter[api_key]">
+						{{ __('OpenRouter API key') }}
+					</label>
+
+					{% include "/snippets/secret-field.twig" with {
+						name: 'openrouter[api_key]',
+						current: option.openrouter.api_key ?? '',
+						id: 'openrouter[api_key]',
+					} only %}
+
+					<ul class="info mt-2">
+						<li>{{ __('The models of the catalog, other than Claude, go through OpenRouter with this key. It stays on the server.') }}</li>
+						<li>{{ __('Every call refuses the providers that store the data or train on it.') }}</li>
+					</ul>
+				</div>
+			</section>
+
+			<div class="flex justify-end gap-4">
+				<a href="admin/settings" class="button button-outline">
+					{{ p__('button', 'Cancel') }}
+				</a>
+
+				<button type="submit" class="button button-accent" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Save changes') }}
+				</button>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/models' %}
+{% set xdata = 'aiModels' %}
+
+{% block title __('AI models') %}
+
+{% block template %}
+	<div class="flex flex-col gap-1">
+		<h1>{{ __('AI models') }}</h1>
+		<p class="text-sm text-content-dimmed">{{ __('Claude, reached directly, and the models of OpenRouter you add. The plans then say which ones their companies see.') }}</p>
+	</div>
+
+	<div class="flex gap-2">
+		<button type="button" class="button button-sm" :class="tab === 'added' ? 'button-accent' : 'button-outline'" @click="tab = 'added'">{{ __('Added models') }} (<span x-text="models.length"></span>)</button>
+		<button type="button" class="button button-sm" :class="tab === 'catalog' ? 'button-accent' : 'button-outline'" @click="tab = 'catalog'; if (!catalog.length) search()">{{ __('Catalog of OpenRouter') }}</button>
+	</div>
+
+	{# The models added #}
+	<section x-show="tab === 'added'" class="box flex flex-col divide-y divide-line" data-density="comfortable">
+		<template x-for="model in models" :key="model.id">
+			<div class="flex flex-wrap items-center gap-3 py-3">
+				<div class="min-w-0 flex-1">
+					<div class="flex flex-wrap items-center gap-2">
+						<span class="font-semibold" x-text="model.label"></span>
+						<span class="badge" x-text="model.provider === 'anthropic' ? 'Anthropic' : 'OpenRouter'"></span>
+						<span class="badge" x-text="typeLabel(model.type)"></span>
+						<template x-if="model.facts.zdr"><span class="badge badge-success">{{ __('Zero retention') }}</span></template>
+						<template x-if="model.type === 'llm' && !model.can_converse"><span class="badge badge-warning">{{ __('Not for the conversation') }}</span></template>
+					</div>
+					<div class="text-xs text-content-dimmed">
+						<span x-text="model.key"></span>
+						<template x-if="model.efforts.length"><span> · {{ __('Efforts') }} : <span x-text="model.efforts.join(', ')"></span></span></template>
+						<span> · {{ __('Plans') }} : <span x-text="planNames(model)"></span></span>
+					</div>
+				</div>
+				<label class="flex items-center gap-2 text-sm">
+					<input type="checkbox" :checked="model.enabled" @change="toggle(model)">
+					{{ __('Offered') }}
+				</label>
+				<button type="button" class="button button-outline button-sm" @click="edit(model)">{{ __('Edit') }}</button>
+			</div>
+		</template>
+	</section>
+
+	{# The catalog #}
+	<section x-show="tab === 'catalog'" class="flex flex-col gap-4" x-cloak>
+		<form class="flex flex-wrap gap-2" @submit.prevent="search(0)">
+			<input type="search" class="input flex-1 min-w-48" x-model="query" placeholder="{{ __('Search: gpt, gemini, mistral, image, embedding…') }}">
+			<select class="input w-auto" x-model="type" @change="search(0)">
+				<option value="">{{ __('Every type') }}</option>
+				<option value="llm">{{ __('Text') }}</option>
+				<option value="image">{{ __('Image') }}</option>
+				<option value="embedding">Embedding</option>
+				<option value="speech">{{ __('Voice') }}</option>
+				<option value="transcription">{{ __('Transcription') }}</option>
+				<option value="video">{{ __('Video') }}</option>
+				<option value="rerank">Rerank</option>
+			</select>
+			<button type="submit" class="button button-accent button-sm">{{ __('Search') }}</button>
+			<button type="button" class="button button-outline button-sm" @click="refresh()" :processing="refreshing">{{ __('Read again from OpenRouter') }}</button>
+		</form>
+
+		<p class="text-xs text-content-dimmed">
+			<span x-text="total"></span> {{ __('models') }}
+			<template x-if="fetchedAt"><span> · {{ __('catalog read on') }} <span x-text="new Date(fetchedAt * 1000).toLocaleString()"></span></span></template>
+		</p>
+
+		<div class="box flex flex-col divide-y divide-line" data-density="comfortable">
+			<template x-for="entry in catalog" :key="entry.id">
+				<div class="flex flex-wrap items-center gap-3 py-3">
+					<div class="min-w-0 flex-1">
+						<div class="flex flex-wrap items-center gap-2">
+							<span class="font-semibold" x-text="entry.name"></span>
+							<span class="badge" x-text="typeLabel(entry.type)"></span>
+							<template x-if="entry.zdr"><span class="badge badge-success">{{ __('Zero retention') }}</span></template>
+							<template x-if="entry.type === 'llm' && entry.tools && entry.messages_api"><span class="badge">{{ __('Conversation') }}</span></template>
+							<template x-if="entry.reasoning && entry.reasoning.supported_efforts"><span class="badge">{{ __('Efforts') }} : <span x-text="ordered(entry.reasoning.supported_efforts).join(', ')"></span></span></template>
+						</div>
+						<div class="text-xs text-content-dimmed">
+							<span x-text="entry.id"></span>
+							· <span x-text="(entry.context || 0).toLocaleString()"></span> {{ __('tokens') }}
+							· {{ __('in') }} <span x-text="price(entry.prices.prompt)"></span> · {{ __('out') }} <span x-text="price(entry.prices.completion)"></span> {{ __('per million tokens') }}
+						</div>
+					</div>
+					<template x-if="entry.added"><span class="text-sm text-content-dimmed">{{ __('Added') }}</span></template>
+					<template x-if="!entry.added"><button type="button" class="button button-accent button-sm" @click="add(entry)">{{ __('Add') }}</button></template>
+				</div>
+			</template>
+			<template x-if="!loading && catalog.length === 0"><p class="py-6 text-center text-sm text-content-dimmed">{{ __('No model matches.') }}</p></template>
+		</div>
+
+		<div class="flex justify-between">
+			<button type="button" class="button button-outline button-sm" :disabled="offset === 0" @click="search(Math.max(0, offset - 50))">{{ __('Previous') }}</button>
+			<button type="button" class="button button-outline button-sm" :disabled="offset + 50 >= total" @click="search(offset + 50)">{{ __('Next') }}</button>
+		</div>
+	</section>
+
+	{# Editing a model #}
+	<template x-if="editing">
+		<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="editing = null" @keydown.escape.window="editing = null">
+			<form class="box flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto bg-main shadow-xl" data-density="comfortable" @submit.prevent="save()">
+				<h2 class="font-semibold" x-text="editing.name"></h2>
+				<div>
+					<label>{{ __('Name shown to the creators') }}</label>
+					<input class="input" x-model="editing.label" maxlength="200">
+				</div>
+				<div>
+					<label>{{ __('Description, one line') }}</label>
+					<textarea class="input" rows="2" x-model="editing.description" maxlength="2000"></textarea>
+				</div>
+				<template x-if="editing.supported_efforts.length">
+					<div>
+						<label>{{ __('Efforts offered to the creators') }}</label>
+						<div class="flex flex-wrap gap-3 text-sm">
+							<template x-for="e in editing.supported_efforts" :key="e">
+								<label class="flex items-center gap-1"><input type="checkbox" :value="e" x-model="editing.efforts"> <span x-text="e"></span></label>
+							</template>
+						</div>
+						<label class="mt-2">{{ __('Effort by default') }}</label>
+						<select class="input" x-model="editing.default_effort">
+							<template x-for="e in editing.efforts" :key="e"><option :value="e" x-text="e" :selected="e === editing.default_effort"></option></template>
+						</select>
+					</div>
+				</template>
+				<div>
+					<label>{{ __('Order in the lists') }}</label>
+					<input class="input" type="number" x-model="editing.position">
+				</div>
+				<label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="editing.enabled"> {{ __('Offered') }}</label>
+				<div>
+					<label>{{ __('Plans that offer it') }}</label>
+					<label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="editing.everyPlan"> {{ __('Every plan') }}</label>
+					<div class="mt-2 flex flex-wrap gap-3 text-sm" x-show="!editing.everyPlan">
+						<template x-for="p in plans" :key="p.id">
+							<label class="flex items-center gap-1"><input type="checkbox" :value="p.id" x-model="editing.plans"> <span x-text="p.title"></span></label>
+						</template>
+					</div>
+				</div>
+				<div class="flex justify-between gap-2">
+					<template x-if="editing.provider === 'openrouter'"><button type="button" class="button button-outline button-sm text-failure" @click="remove(editing)">{{ __('Remove') }}</button></template>
+					<span></span>
+					<div class="flex gap-2">
+						<button type="button" class="button button-outline button-sm" @click="editing = null">{{ p__('button', 'Cancel') }}</button>
+						<button type="submit" class="button button-accent button-sm">{{ p__('button', 'Save changes') }}</button>
+					</div>
+				</div>
+			</form>
+		</div>
+	</template>
+{% endblock %}

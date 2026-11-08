@@ -12,7 +12,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 #[Route(
-    path: '/[users|workspaces|plans|subscriptions|orders|coupons:view]',
+    path: '/[users|workspaces|plans|subscriptions|orders|coupons|models:view]',
     method: RequestMethod::GET
 )]
 class AdminViewRequestHandler extends AbstractAdminViewRequestHandler implements

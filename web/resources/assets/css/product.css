@@ -1,80 +1,202 @@
-/* The screens of the product (resources/assets/js/product). The super-admin keeps index.css. */
+/* The screens of the product (resources/assets/js/product). The super-admin keeps index.css.
+ * The meaning of every token is in docs/DESIGN.md. */
 @import "tailwindcss" source("../js/product");
-@import "@fontsource-variable/ibm-plex-sans/wght.css";
+@plugin "@tailwindcss/typography";
+/* The serif is the logo's, and only the logo's. */
 @import "@fontsource-variable/source-serif-4/wght.css";
 
 @custom-variant dark (&:is([data-mode="dark"] *));
 
 @theme inline {
-  --font-sans: "IBM Plex Sans Variable", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Noto Sans", Ubuntu, sans-serif;
   --font-serif: "Source Serif 4 Variable", Georgia, serif;
 
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--secondary);
-  --color-accent-foreground: var(--foreground);
-  --color-destructive: var(--destructive);
+  /* Semantic names, as shadcn uses them. */
+  --color-background: var(--ground);
+  --color-foreground: var(--label-1);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--label-1);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--label-1);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--fill-2);
+  --color-secondary-foreground: var(--label-1);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--label-2);
+  --color-accent: var(--fill-1);
+  --color-accent-foreground: var(--label-1);
+  --color-destructive: var(--danger);
   --color-success: var(--success);
   --color-warning: var(--warning);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--primary);
-  --color-sidebar: var(--sidebar);
+  --color-border: var(--stroke);
+  --color-input: var(--separator);
+  --color-ring: var(--label-1);
+  --color-sidebar: var(--ground);
+
+  /* The primitives, for what the semantic names do not cover. */
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-hover: var(--surface-hover);
+  --color-bubble: var(--surface-2);
+  --color-label-1: var(--label-1);
+  --color-label-2: var(--label-2);
+  --color-label-3: var(--label-3);
+  --color-label-4: var(--label-4);
+  --color-fill-1: var(--fill-1);
+  --color-fill-1-hover: var(--fill-1-hover);
+  --color-fill-2: var(--fill-2);
+  --color-fill-2-hover: var(--fill-2-hover);
+  --color-fill-3: var(--fill-3);
+  --color-fill-4: var(--fill-4);
+  --color-hairline: var(--hairline);
+  --color-stroke: var(--stroke);
+  --color-separator: var(--separator);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+
+  --shadow-float: 0 4px 12px 0 rgb(0 0 0 / 0.03), 0 5px 16px -4px rgb(0 0 0 / 0.07);
+
+  --text-message: 16px;
+  --text-message--line-height: 26px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-xs: 12px;
+  --text-xs--line-height: 18px;
+
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Paper, ink and a deep green: a register, not a dashboard. */
+/* One ink at four strengths, fills that darken on hover, and the green of Agent-Formation as the only colour. */
 :root {
-  --background: #f7f5f0;
-  --foreground: #1e1d1a;
-  --card: #fffefb;
-  --popover: #fffefb;
-  --primary: #1d4b3e;
-  --primary-foreground: #f7f5f0;
-  --secondary: #ece8df;
-  --muted: #ece8df;
-  --muted-foreground: #66625a;
-  --destructive: #a63a2b;
-  --success: #24704f;
-  --warning: #96640f;
-  --border: #e0dbd0;
-  --input: #cbc5b8;
-  --sidebar: #efece4;
+  --ground: #fbfaf9;
+  --surface: #ffffff;
+  --surface-2: #f5f5f5;
+  --surface-hover: #f7f7f7;
+  --label-1: rgb(0 0 0 / 0.9);
+  --label-2: rgb(0 0 0 / 0.6);
+  --label-3: rgb(0 0 0 / 0.45);
+  --label-4: rgb(0 0 0 / 0.3);
+  --fill-1: rgb(0 0 0 / 0.03);
+  --fill-1-hover: rgb(0 0 0 / 0.06);
+  --fill-2: rgb(0 0 0 / 0.05);
+  --fill-2-hover: rgb(0 0 0 / 0.08);
+  --fill-3: rgb(0 0 0 / 0.15);
+  --fill-4: rgb(0 0 0 / 0.25);
+  --hairline: rgb(0 0 0 / 0.05);
+  --stroke: rgb(0 0 0 / 0.09);
+  --separator: rgb(0 0 0 / 0.13);
+  --accent: #1d4b3e;
+  --on-accent: #ffffff;
+  --danger: #c0392b;
+  --success: #16a34a;
+  --warning: #b45309;
   color-scheme: light;
 }
 
 [data-mode="dark"] {
-  --background: #171714;
-  --foreground: #ece9e2;
-  --card: #1f1f1b;
-  --popover: #24241f;
-  --primary: #9fd0b9;
-  --primary-foreground: #14241e;
-  --secondary: #2d2d27;
-  --muted: #2d2d27;
-  --muted-foreground: #a3a095;
-  --destructive: #ec8a78;
+  --ground: #181817;
+  --surface: #121212;
+  --surface-2: #1f1f1f;
+  --surface-hover: #1a1a1a;
+  --label-1: rgb(255 255 255 / 0.84);
+  --label-2: rgb(255 255 255 / 0.56);
+  --label-3: rgb(255 255 255 / 0.42);
+  --label-4: rgb(255 255 255 / 0.26);
+  --fill-1: rgb(255 255 255 / 0.05);
+  --fill-1-hover: rgb(255 255 255 / 0.08);
+  --fill-2: rgb(255 255 255 / 0.1);
+  --fill-2-hover: rgb(255 255 255 / 0.13);
+  --fill-3: rgb(255 255 255 / 0.18);
+  --fill-4: rgb(255 255 255 / 0.25);
+  --hairline: rgb(255 255 255 / 0.08);
+  --stroke: rgb(255 255 255 / 0.12);
+  --separator: rgb(255 255 255 / 0.16);
+  --accent: #9fd0b9;
+  --on-accent: #10231b;
+  --danger: #ec8a78;
   --success: #86cfa9;
   --warning: #e0b35a;
-  --border: #33332c;
-  --input: #47473e;
-  --sidebar: #1b1b18;
   color-scheme: dark;
 }
 
-body {
-  @apply bg-background text-foreground font-sans antialiased;
+/* In the base layer: a utility of a component (outline-none) still wins. */
+@layer base {
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  h1, h2, h3 {
+    @apply font-semibold tracking-tight;
+  }
+
+  /* Tailwind 4 gives buttons the arrow: everything that reacts to a click shows the hand. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* The focus of the keyboard: a sharp outline, never a glow. */
+  :focus-visible {
+    outline: 1.5px solid var(--label-1);
+    outline-offset: 1px;
+  }
 }
 
-h1, h2, h3 {
-  @apply font-serif;
+/* Menus and popovers grow from their button in 150 ms; new messages slide in (docs/DESIGN.md). */
+@keyframes menu-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+@keyframes menu-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.85); } }
+@keyframes message-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.motion-menu[data-state="open"] { animation: menu-in 150ms cubic-bezier(0, 0, 0.2, 1); }
+.motion-menu[data-state="closed"] { animation: menu-out 150ms cubic-bezier(0.4, 0, 1, 1); }
+.motion-message { animation: message-in 300ms ease-in-out; }
+.motion-fade { animation: fade-in 150ms cubic-bezier(0, 0, 0.2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-menu[data-state], .motion-message, .motion-fade { animation: none; }
 }
+
+/* Markdown of the thread: the sizes of docs/DESIGN.md. */
+.prose-thread {
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--label-1);
+}
+.prose-thread p { margin: 0 0 12px; }
+.prose-thread p:last-child { margin-bottom: 0; }
+.prose-thread h1 { font-size: 22px; line-height: 36px; font-weight: 600; margin: 16px 0 8px; }
+.prose-thread h2 { font-size: 20px; line-height: 32px; font-weight: 600; margin: 16px 0 8px; }
+.prose-thread h3 { font-size: 18px; line-height: 28px; font-weight: 600; margin: 12px 0 6px; }
+.prose-thread ul, .prose-thread ol { margin: 0 0 12px; padding-left: 1.5em; }
+.prose-thread ul { list-style: disc; }
+.prose-thread ol { list-style: decimal; }
+.prose-thread li { margin: 4px 0; }
+.prose-thread strong { font-weight: 600; }
+.prose-thread a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.prose-thread code { font-size: 14px; background: var(--fill-2); border-radius: 6px; padding: 1px 5px; }
+.prose-thread pre { background: var(--surface-2); border-radius: 12px; padding: 12px 16px; overflow-x: auto; margin: 0 0 12px; }
+.prose-thread pre code { background: none; padding: 0; }
+.prose-thread blockquote { border-left: 3px solid var(--separator); padding-left: 12px; color: var(--label-2); margin: 0 0 12px; }

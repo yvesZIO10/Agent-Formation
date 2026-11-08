@@ -5,11 +5,11 @@ import { cn } from '../lib';
 const badge = cva('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium whitespace-nowrap', {
     variants: {
         variant: {
-            default: 'bg-secondary text-secondary-foreground',
+            default: 'bg-fill-2 text-label-2',
             success: 'bg-success/15 text-success',
             warning: 'bg-warning/15 text-warning',
             destructive: 'bg-destructive/15 text-destructive',
-            outline: 'border border-border text-muted-foreground',
+            outline: 'border border-stroke text-label-2',
         },
     },
     defaultVariants: { variant: 'default' },
@@ -20,7 +20,7 @@ export const Badge = ({ className, variant, ...props }) => (
 );
 
 export const Card = ({ className, ...props }) => (
-    <section className={cn('rounded-lg border border-border bg-card text-card-foreground', className)} {...props} />
+    <section className={cn('rounded-lg border border-stroke bg-surface text-label-1', className)} {...props} />
 );
 
 export const Skeleton = ({ className, ...props }) => (

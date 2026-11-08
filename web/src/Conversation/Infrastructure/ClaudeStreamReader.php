@@ -54,6 +54,14 @@ final class ClaudeStreamReader
         }
     }
 
+    /** The creator stopped the answer: what was written stays, a tool call half written goes. */
+    public function stop(): void
+    {
+        $this->blocks = array_values(array_filter($this->blocks, static fn(array $b): bool => ($b['type'] ?? '') === 'text'));
+        $this->partialJson = [];
+        $this->stopReason = 'stopped';
+    }
+
     /** @return list<array<string,mixed>> In the order of their index. */
     public function blocks(): array
     {

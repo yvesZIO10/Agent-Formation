@@ -34,12 +34,15 @@ class ClaudeRelay
         #[Inject('option.anthropic.api_key')]
         private ?string $apiKey = null,
         private string $baseUrl = 'https://api.anthropic.com',
+        #[Inject('option.openrouter.api_key')]
+        private ?string $openRouterKey = null,
+        private string $openRouterUrl = 'https://openrouter.ai/api',
     ) {
     }
 
-    public function isConfigured(): bool
+    public function isConfigured(bool $openRouter = false): bool
     {
-        return trim((string) $this->apiKey) !== '';
+        return trim((string) ($openRouter ? $this->openRouterKey : $this->apiKey)) !== '';
     }
 
     /** @throws ClientExceptionInterface */
@@ -52,14 +55,15 @@ class ClaudeRelay
      * The same call, read as it comes: the conversation of the creator shows
      * the answer while Claude writes it. The body asks for `stream: true`.
      */
-    public function stream(string $body): StreamedResponse
+    public function stream(string $body, bool $openRouter = false): StreamedResponse
     {
-        return $this->client()->sendStreaming($this->request($body));
+        return $this->client($openRouter)->sendStreaming($this->request($body, $openRouter));
     }
 
-    private function client(): GuardedClientInterface
+    private function client(bool $openRouter = false): GuardedClientInterface
     {
-        $http = str_starts_with($this->baseUrl, 'https://') ? $this->http->withHttpsOnly() : $this->http;
+        $url = $openRouter ? $this->openRouterUrl : $this->baseUrl;
+        $http = str_starts_with($url, 'https://') ? $this->http->withHttpsOnly() : $this->http;
 
         return $http
             ->withMaxBytes(self::MAX_ANSWER_BYTES)
@@ -67,8 +71,16 @@ class ClaudeRelay
             ->withIdleTimeout(self::MAX_SECONDS);
     }
 
-    private function request(string $body): RequestInterface
+    private function request(string $body, bool $openRouter = false): RequestInterface
     {
+        if ($openRouter) {
+            return $this->requests->createRequest('POST', $this->openRouterUrl . '/v1/messages')
+                ->withHeader('Authorization', 'Bearer ' . trim((string) $this->openRouterKey))
+                ->withHeader('anthropic-version', self::API_VERSION)
+                ->withHeader('Content-Type', 'application/json')
+                ->withBody($this->streams->createStream($body));
+        }
+
         return $this->requests->createRequest('POST', $this->baseUrl . '/v1/messages')
             ->withHeader('x-api-key', trim((string) $this->apiKey))
             ->withHeader('anthropic-version', self::API_VERSION)

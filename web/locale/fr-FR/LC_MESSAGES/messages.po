@@ -48484,3 +48484,472 @@ msgstr "Adresse du site"
 
 msgid "Store the sign-in on this computer"
 msgstr "Ranger l'identifiant sur cet ordinateur"
+
+msgid "Ask for a tutorial, correct a scenario…"
+msgstr "Demandez un tuto, corrigez un scénario…"
+
+msgid "Assign the course"
+msgstr "Attribuer le parcours"
+
+msgid "Claude is answering. You can close this page: the answer goes on."
+msgstr "Claude répond. Vous pouvez fermer cette page : la réponse continue."
+
+msgid "Claude is still answering. Wait for the end of the answer."
+msgstr "Claude répond encore. Attendez la fin de sa réponse."
+
+msgid "Close the canvas"
+msgstr "Fermer le canevas"
+
+msgid "Confirm"
+msgstr "Confirmer"
+
+msgid "Describe it in one sentence: the software, and what the video should show."
+msgstr "Décrivez-le en une phrase : le logiciel, et ce que la vidéo doit montrer."
+
+msgid "Enter sends, Shift+Enter goes to a new line."
+msgstr "Entrée envoie, Maj+Entrée passe à la ligne."
+
+msgid "New conversation"
+msgstr "Nouvelle conversation"
+
+msgid "Nothing happens until you confirm. Typing yes is not enough: use the buttons."
+msgstr "Rien ne se passe tant que vous ne confirmez pas. Écrire oui ne suffit pas : utilisez les boutons."
+
+msgid "Publish"
+msgstr "Publier"
+
+msgid "Scenario"
+msgstr "Scénario"
+
+msgid "Send to the employees"
+msgstr "Envoyer aux salariés"
+
+msgid "Show the scenario"
+msgstr "Afficher le scénario"
+
+msgid "Start the recording"
+msgstr "Lancer l'enregistrement"
+
+msgid "The answer could not be finished."
+msgstr "La réponse n'a pas pu aller au bout."
+
+msgid "The scenario of the request will show here, step by step, with its screenshots."
+msgstr "Le scénario de la demande s'affichera ici, étape par étape, avec ses captures."
+
+msgid "This action was already decided."
+msgstr "Cette action a déjà été décidée."
+
+msgid "What tutorial do you need?"
+msgstr "De quel tuto avez-vous besoin ?"
+
+msgid "Your message"
+msgstr "Votre message"
+
+msgid "Copied"
+msgstr "Copié"
+
+msgid "The text could not be copied."
+msgstr "Le texte n'a pas pu être copié."
+
+msgid "Claude is answering"
+msgstr "Claude répond"
+
+msgid "Fold the sidebar"
+msgstr "Replier le menu"
+
+msgid "Unfold the sidebar"
+msgstr "Déplier le menu"
+
+msgid "New chat"
+msgstr "Nouveau chat"
+
+msgid "Standard"
+msgstr "Standard"
+
+msgid "Deep"
+msgstr "Approfondi"
+
+msgid "Short answers, at the lowest cost"
+msgstr "Réponses courtes, au plus bas coût"
+
+msgid "The balance, by default"
+msgstr "L'équilibre, par défaut"
+
+msgid "For complex software and long scenarios"
+msgstr "Pour les logiciels complexes et les longs scénarios"
+
+msgid "Choose the model"
+msgstr "Choisir le modèle"
+
+msgid "Choose a folder"
+msgstr "Choisir un dossier"
+
+msgid "Create a folder in the sidebar."
+msgstr "Créez un dossier dans le menu."
+
+msgid "Folders"
+msgstr "Dossiers"
+
+msgid "New folder"
+msgstr "Nouveau dossier"
+
+msgid "Rename the folder"
+msgstr "Renommer le dossier"
+
+msgid "Name of the folder"
+msgstr "Nom du dossier"
+
+msgid "Folder actions"
+msgstr "Actions du dossier"
+
+msgid "Delete the folder"
+msgstr "Supprimer le dossier"
+
+msgid "Folder deleted: its conversations are kept."
+msgstr "Dossier supprimé : ses conversations sont gardées."
+
+msgid "Inspiration"
+msgstr "Inspiration"
+
+msgid "Your tutorials, requests ready to use, and what the agent knows how to do."
+msgstr "Vos tutos, des demandes prêtes à l'emploi, et ce que l'agent sait faire."
+
+msgid "Templates"
+msgstr "Modèles"
+
+msgid "Your tutorials"
+msgstr "Vos tutos"
+
+msgid "Examples"
+msgstr "Exemples"
+
+msgid "Example"
+msgstr "Exemple"
+
+msgid "Use this template"
+msgstr "Utiliser ce modèle"
+
+msgid "Start a request from it"
+msgstr "Repartir de cette demande"
+
+msgid "No tutorial yet"
+msgstr "Aucun tuto pour le moment"
+
+msgid "Your finished tutorials will show here, to watch again or to start a new request from them."
+msgstr "Vos tutos terminés apparaîtront ici, pour les revoir ou repartir de leur demande."
+
+msgid "Explore inspiration"
+msgstr "Explorer l'inspiration"
+
+msgid "Mail merge"
+msgstr "Publipostage"
+
+msgid "Make a tutorial in Word: create a mail merge from an Excel list of customers, with the name and address in the letter."
+msgstr "Fais un tuto sur Word : crée un publipostage à partir d'une liste de clients Excel, avec le nom et l'adresse dans la lettre."
+
+msgid "Table of contents"
+msgstr "Table des matières"
+
+msgid "Make a tutorial in Word: apply heading styles to a report, then insert an automatic table of contents."
+msgstr "Fais un tuto sur Word : applique les styles de titre à un rapport, puis insère une table des matières automatique."
+
+msgid "Pivot table"
+msgstr "Tableau croisé dynamique"
+
+msgid "Make a tutorial in Excel: build a pivot table of sales by month and by salesperson from a sales list."
+msgstr "Fais un tuto sur Excel : construis un tableau croisé dynamique des ventes par mois et par commercial à partir d'une liste de ventes."
+
+msgid "Conditional formatting"
+msgstr "Mise en forme conditionnelle"
+
+msgid "Make a tutorial in Excel: highlight in red the invoices overdue by more than 30 days with conditional formatting."
+msgstr "Fais un tuto sur Excel : surligne en rouge les factures en retard de plus de 30 jours avec une mise en forme conditionnelle."
+
+msgid "Slide master"
+msgstr "Masque des diapositives"
+
+msgid "Make a tutorial in PowerPoint: put the company logo and colours in the slide master so every slide uses them."
+msgstr "Fais un tuto sur PowerPoint : mets le logo et les couleurs de l'entreprise dans le masque des diapositives, pour que toutes les diapositives les reprennent."
+
+msgid "Simple query"
+msgstr "Requête simple"
+
+msgid "Make a tutorial in Access: create a query that lists the customers of one city, sorted by name."
+msgstr "Fais un tuto sur Access : crée une requête qui liste les clients d'une ville, triés par nom."
+
+msgid "Enter a supplier invoice"
+msgstr "Saisir une facture fournisseur"
+
+msgid "Make a tutorial on our accounting website: enter a supplier invoice, with its date, amount and VAT, then save it."
+msgstr "Fais un tuto sur notre site de comptabilité : saisis une facture fournisseur, avec sa date, son montant et sa TVA, puis enregistre-la."
+
+msgid "Create a user"
+msgstr "Créer un utilisateur"
+
+msgid "Make a tutorial on our website: create a new user account and give it the right role."
+msgstr "Fais un tuto sur notre site : crée un nouveau compte utilisateur et donne-lui le bon rôle."
+
+msgid "Onboarding of a new accountant"
+msgstr "L'arrivée d'un nouveau comptable"
+
+msgid "Five short tutorials on the accounting software: sign in, enter an invoice, find a supplier, export the ledger, close the month."
+msgstr "Cinq tutos courts sur le logiciel de comptabilité : se connecter, saisir une facture, retrouver un fournisseur, exporter le grand livre, clôturer le mois."
+
+msgid "A new version of the ERP"
+msgstr "Une nouvelle version de l'ERP"
+
+msgid "The agent replays the tutorials on the new version, shows the screens that changed, and records again only those steps."
+msgstr "L'agent rejoue les tutos sur la nouvelle version, montre les écrans qui ont changé, et ne refilme que ces étapes."
+
+msgid "A procedure for the help desk"
+msgstr "Une procédure pour le support"
+
+msgid "A step-by-step guide with its screenshots, to send to an employee who asks how to reset a password."
+msgstr "Un guide pas à pas avec ses captures, à envoyer au salarié qui demande comment réinitialiser son mot de passe."
+
+msgid "Remove the file"
+msgstr "Retirer le fichier"
+
+msgid "Dictation is not available on this server."
+msgstr "La dictée n'est pas disponible sur ce serveur."
+
+msgid "The microphone could not be opened. Check the permission of the browser."
+msgstr "Le micro n'a pas pu s'ouvrir. Vérifiez l'autorisation du navigateur."
+
+msgid "Writing what you said…"
+msgstr "Transcription en cours…"
+
+msgid "Stop and write"
+msgstr "Arrêter et transcrire"
+
+msgid "Dictate"
+msgstr "Dicter"
+
+msgid "Add files"
+msgstr "Ajouter des fichiers"
+
+msgid ":name is too large: 95 MB at most."
+msgstr ":name est trop lourd : 95 Mo au plus."
+
+msgid "Request templates"
+msgstr "Modèles de demandes"
+
+msgid "Add files and images"
+msgstr "Ajouter des fichiers et des images"
+
+msgid "PDF, Office, images, audio, video…"
+msgstr "PDF, Office, images, audio, vidéo…"
+
+msgid "Templates, your tutorials, examples"
+msgstr "Modèles, vos tutos, exemples"
+
+msgid "Keep going: your messages are sent one after the other…"
+msgstr "Continuez : vos messages seront envoyés à la suite…"
+
+msgid "Ask for a tutorial, or type / for a template…"
+msgstr "Demandez un tuto, ou tapez / pour un modèle…"
+
+msgid "Stop the answer"
+msgstr "Arrêter la réponse"
+
+msgid "Regenerate"
+msgstr "Régénérer"
+
+msgid "Good answer"
+msgstr "Bonne réponse"
+
+msgid "Bad answer"
+msgstr "Mauvaise réponse"
+
+msgid "Enter sends, Shift+Enter goes to a new line, / opens the templates."
+msgstr "Entrée envoie, Maj+Entrée passe à la ligne, / ouvre les modèles."
+
+msgid "Unpin"
+msgstr "Désépingler"
+
+msgid "Pin to the top"
+msgstr "Épingler en haut"
+
+msgid "Rename the conversation"
+msgstr "Renommer la conversation"
+
+msgid "Conversation actions"
+msgstr "Actions de la conversation"
+
+msgid "Delete this conversation? Its messages and files go with it."
+msgstr "Supprimer cette conversation ? Ses messages et ses fichiers partent avec elle."
+
+msgid "Plans that offer it"
+msgstr "Forfaits qui le proposent"
+
+msgid "Every plan"
+msgstr "Tous les forfaits"
+
+msgid "Claude, reached directly, and the models of OpenRouter you add. The plans then say which ones their companies see."
+msgstr "Claude, appelé en direct, et les modèles d'OpenRouter que vous ajoutez. Chaque forfait dit ensuite lesquels ses entreprises voient."
+
+msgid "Added models"
+msgstr "Modèles ajoutés"
+
+msgid "Catalog of OpenRouter"
+msgstr "Catalogue d'OpenRouter"
+
+msgid "Zero retention"
+msgstr "Aucune conservation"
+
+msgid "Not for the conversation"
+msgstr "Pas pour la conversation"
+
+msgid "Efforts"
+msgstr "Efforts"
+
+msgid "Search: gpt, gemini, mistral, image, embedding…"
+msgstr "Rechercher : gpt, gemini, mistral, image, embedding…"
+
+msgid "Every type"
+msgstr "Tous les types"
+
+msgid "Read again from OpenRouter"
+msgstr "Relire depuis OpenRouter"
+
+msgid "models"
+msgstr "modèles"
+
+msgid "catalog read on"
+msgstr "catalogue lu le"
+
+msgid "in"
+msgstr "entrée"
+
+msgid "out"
+msgstr "sortie"
+
+msgid "per million tokens"
+msgstr "par million de jetons"
+
+msgid "tokens"
+msgstr "jetons"
+
+msgid "No model matches."
+msgstr "Aucun modèle ne correspond."
+
+msgid "Name shown to the creators"
+msgstr "Nom montré aux créateurs"
+
+msgid "Description, one line"
+msgstr "Description, une ligne"
+
+msgid "Efforts offered to the creators"
+msgstr "Efforts proposés aux créateurs"
+
+msgid "Effort by default"
+msgstr "Effort par défaut"
+
+msgid "Order in the lists"
+msgstr "Ordre dans les listes"
+
+msgid "OpenRouter API key"
+msgstr "Clé d'API OpenRouter"
+
+msgid "The models of the catalog, other than Claude, go through OpenRouter with this key. It stays on the server."
+msgstr "Les modèles du catalogue, hors Claude, passent par OpenRouter avec cette clé. Elle reste sur le serveur."
+
+msgid "Every call refuses the providers that store the data or train on it."
+msgstr "Chaque appel refuse les fournisseurs qui conservent les données ou s'entraînent dessus."
+
+msgid "Languages available in the application"
+msgstr "Langues proposées dans l'application"
+
+msgid "Legal name and contact details"
+msgstr "Raison sociale et coordonnées"
+
+msgid "Terms of service and privacy policy"
+msgstr "Conditions d'utilisation et politique de confidentialité"
+
+msgid "Colors and typography"
+msgstr "Couleurs et typographie"
+
+msgid "Web application manifest"
+msgstr "Manifeste de l'application web"
+
+msgid "Currency and billing rules"
+msgstr "Devise et règles de facturation"
+
+msgid "Payment gateways"
+msgstr "Passerelles de paiement"
+
+msgid "Currency exchange rates"
+msgstr "Taux de change"
+
+msgid "Tax calculation"
+msgstr "Calcul des taxes"
+
+msgid "Sign-up and sign-in rules"
+msgstr "Règles d'inscription et de connexion"
+
+msgid "Google, GitHub, LinkedIn, Facebook"
+msgstr "Google, GitHub, LinkedIn, Facebook"
+
+msgid "Protection of the public forms"
+msgstr "Protection des formulaires publics"
+
+msgid "Sender of the emails"
+msgstr "Expéditeur des e-mails"
+
+msgid "Mail server"
+msgstr "Serveur d'envoi"
+
+msgid "Where the files are stored"
+msgstr "Où les fichiers sont rangés"
+
+msgid "Public file delivery"
+msgstr "Diffusion des fichiers publics"
+
+msgid "Key of the models of the catalog"
+msgstr "Clé des modèles du catalogue"
+
+msgid "The catalog of OpenRouter cannot be reached."
+msgstr "Le catalogue d'OpenRouter est injoignable."
+
+msgid "Catalog read again from OpenRouter."
+msgstr "Catalogue relu depuis OpenRouter."
+
+msgid "Model added."
+msgstr "Modèle ajouté."
+
+msgid "The model could not be added."
+msgstr "Le modèle n'a pas pu être ajouté."
+
+msgid "Model saved."
+msgstr "Modèle enregistré."
+
+msgid "The model could not be saved."
+msgstr "Le modèle n'a pas pu être enregistré."
+
+msgid "Remove this model? The plans that offer it stop offering it."
+msgstr "Retirer ce modèle ? Les forfaits qui le proposent cessent de le proposer."
+
+msgctxt "heading"
+msgid "Rate providers"
+msgstr "Fournisseurs de taux"
+
+msgctxt "heading"
+msgid "Infrastructure"
+msgstr "Infrastructure"
+
+msgctxt "nav"
+msgid "Company name, owner and removal"
+msgstr "Nom de l'entreprise, propriétaire et suppression"
+
+msgctxt "nav"
+msgid "Plan and invoices"
+msgstr "Forfait et factures"
+
+msgid "Offered"
+msgstr "Proposé"
+
+msgid "Added"
+msgstr "Ajouté"
+
+msgid "Plans"
+msgstr "Forfaits"

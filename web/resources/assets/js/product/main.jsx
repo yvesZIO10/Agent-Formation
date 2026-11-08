@@ -16,6 +16,8 @@ import { Teams } from './pages/teams';
 import { Billing, Plans, Receipt } from './pages/billing';
 import { Workstations } from './pages/workstations';
 import { Training } from './pages/training';
+import { Chat } from './pages/chat';
+import { Inspiration } from './pages/inspiration';
 
 const NotFound = () => (
     <div className="mx-auto max-w-lg p-6">
@@ -44,6 +46,9 @@ function App() {
                     <Route path="teams" element={<Teams />} />
                     <Route path="workstations" element={<Workstations />} />
                     <Route path="training" element={<Training />} />
+                    <Route path="inspiration" element={<Inspiration />} />
+                    <Route path="chat" element={<Chat />} />
+                    <Route path="chat/:id" element={<Chat />} />
                     <Route path="company" element={<Company />} />
                     <Route path="billing" element={<Billing />} />
                     <Route path="billing/plans" element={<Plans />} />

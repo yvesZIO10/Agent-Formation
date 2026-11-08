@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Presentation\Resources\Api;
 
 use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Domain\Entities\ConversationFolderEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
+use Conversation\Domain\ValueObjects\MessageStatus;
 use DateTimeInterface;
 
 /**
@@ -21,19 +23,42 @@ final class ConversationResource
         return [
             'id' => (string) $conversation->getId(),
             'title' => $conversation->getTitle(),
+            'model' => $conversation->getModel(),
+            'effort' => $conversation->getEffort(),
+            'folder_id' => $conversation->getFolder() === null ? null : (string) $conversation->getFolder()->getId(),
+            'pinned' => $conversation->getPinnedAt() !== null,
             'created_at' => $conversation->getCreatedAt()->format(DateTimeInterface::ATOM),
             'updated_at' => $conversation->getUpdatedAt()->format(DateTimeInterface::ATOM),
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    public static function folder(ConversationFolderEntity $folder): array
+    {
+        return [
+            'id' => (string) $folder->getId(),
+            'name' => $folder->getName(),
+            'created_at' => $folder->getCreatedAt()->format(DateTimeInterface::ATOM),
         ];
     }
 
     /**
      * @param list<ConversationMessageEntity> $messages
      * @param list<ConversationToolCallEntity> $calls
-     * @param array<string,mixed> $callView
+     * @param callable(ConversationToolCallEntity):array<string,mixed> $callView
+     * @param callable(string):string $textSoFar The text written so far of an answer still streaming.
+     * @param array<string,list<array<string,mixed>>> $files The files of each message, by its id.
      * @return array<string,mixed>
      */
-    public static function thread(ConversationEntity $conversation, array $messages, array $calls, int $lastEvent, callable $callView): array
-    {
+    public static function thread(
+        ConversationEntity $conversation,
+        array $messages,
+        array $calls,
+        int $lastEvent,
+        callable $callView,
+        callable $textSoFar,
+        array $files = [],
+    ): array {
         $byMessage = [];
         foreach ($calls as $call) {
             $byMessage[(string) $call->getMessage()->getId()][] = $callView($call);
@@ -50,11 +75,15 @@ final class ConversationResource
                 'id' => (string) $m->getId(),
                 'role' => $m->getRole()->value,
                 'status' => $m->getStatus()->value,
-                'text' => implode('', array_map(
-                    static fn(array $block): string => ($block['type'] ?? '') === 'text' ? (string) ($block['text'] ?? '') : '',
-                    $m->getContent(),
-                )),
+                'text' => $m->getStatus() === MessageStatus::STREAMING
+                    ? $textSoFar((string) $m->getId())
+                    : implode('', array_map(
+                        static fn(array $block): string => ($block['type'] ?? '') === 'text' ? (string) ($block['text'] ?? '') : '',
+                        $m->getContent(),
+                    )),
                 'tool_calls' => $byMessage[(string) $m->getId()] ?? [],
+                'files' => $files[(string) $m->getId()] ?? [],
+                'feedback' => $m->getFeedback(),
                 'created_at' => $m->getCreatedAt()->format(DateTimeInterface::ATOM),
             ], $visible),
         ];

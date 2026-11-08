@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Workspaces;
+
+use Conversation\Application\ConversationEvents;
+use Conversation\Application\ConversationTurns;
+use Conversation\Infrastructure\AfterResponse;
+use Doctrine\ORM\EntityManagerInterface;
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
+use Presentation\Response\JsonResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+/** Regenerate: the last answer goes, Claude answers the last words of the creator again. */
+#[Route(path: '/[uuid:id]/conversations/[uuid:cid]/regenerate', method: RequestMethod::POST)]
+class ConversationRegenerateRequestHandler extends ConversationApi implements RequestHandlerInterface
+{
+    public function __construct(
+        private WorkspaceAccessControl $ac,
+        private EntityManagerInterface $em,
+        private ConversationTurns $turns,
+        private ConversationEvents $events,
+        private AfterResponse $after,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $workspace = $this->workspace($this->ac, $request);
+        $conversation = $this->conversation($this->em, $request, $workspace);
+        $this->ensureSubscribed($workspace);
+
+        $since = $this->events->last($conversation);
+        if (!$this->turns->claim($conversation)) {
+            throw $this->busy();
+        }
+        if (!$this->turns->forgetLastAnswer($conversation)) {
+            $this->turns->release($conversation);
+            throw new HttpException(
+                message: 'There is nothing to answer again.',
+                statusCode: StatusCode::CONFLICT,
+                errorCode: 'nothing_to_regenerate',
+            );
+        }
+        $this->after->later($this->turns->later($conversation, $this->user($request)));
+
+        return new JsonResponse(['after' => $since], StatusCode::ACCEPTED);
+    }
+}

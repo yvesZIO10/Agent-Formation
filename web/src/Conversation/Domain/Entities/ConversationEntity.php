@@ -44,11 +44,36 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 200)]
     private string $title;
 
+    /** The folder of the creator the thread is sorted in, if any. */
+    #[ORM\ManyToOne(targetEntity: ConversationFolderEntity::class)]
+    #[ORM\JoinColumn(name: 'folder_id', nullable: true, onDelete: 'SET NULL')]
+    private ?ConversationFolderEntity $folder = null;
+
+    /** The key of the model the creator chose, among those of his plan (AiModels). Empty: the default. */
+    #[ORM\Column(type: Types::STRING, length: 191, nullable: true)]
+    private ?string $model = null;
+
+    /** The effort the creator chose for that model. Empty: the default of the model. */
+    #[ORM\Column(type: Types::STRING, length: 16, nullable: true)]
+    private ?string $effort = null;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
     #[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $updatedAt;
+
+    /** Pinned threads come first in the sidebar. */
+    #[ORM\Column(name: 'pinned_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $pinnedAt = null;
+
+    /** A title given by the creator is kept: the generated one only replaces the first words. */
+    #[ORM\Column(name: 'title_by_user', type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $titleByUser = false;
+
+    /** The stop button of the composer: the turn reads it while Claude writes. Written by SQL only. */
+    #[ORM\Column(name: 'stop_requested_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $stopRequestedAt = null;
 
     /** Set while Claude answers: one turn at a time. Written by SQL only, see ConversationTurns. */
     #[ORM\Column(name: 'turn_started_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
@@ -101,6 +126,70 @@ class ConversationEntity implements WorkspaceScoped
         if ($this->title === '') {
             $this->title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $text)), 0, 80);
         }
+    }
+
+    public function getFolder(): ?ConversationFolderEntity
+    {
+        return $this->folder;
+    }
+
+    public function moveTo(?ConversationFolderEntity $folder): void
+    {
+        $this->folder = $folder;
+    }
+
+    /** A title the creator gives: it replaces the first words, and no generated title replaces it. */
+    public function rename(string $title): void
+    {
+        $this->title = mb_substr(trim($title), 0, 200);
+        $this->titleByUser = true;
+    }
+
+    /** The few words Claude found, unless the creator named the thread. */
+    public function entitle(string $title): bool
+    {
+        $title = trim(mb_substr((string) preg_replace('/^[\s"«».]+|[\s"«».]+$/u', '', $title), 0, 80));
+        if ($this->titleByUser || $title === '') {
+            return false;
+        }
+        $this->title = $title;
+
+        return true;
+    }
+
+    public function pin(bool $pinned): void
+    {
+        $this->pinnedAt = $pinned ? new DateTimeImmutable() : null;
+    }
+
+    public function getPinnedAt(): ?DateTimeInterface
+    {
+        return $this->pinnedAt;
+    }
+
+    public function getStopRequestedAt(): ?DateTimeInterface
+    {
+        return $this->stopRequestedAt;
+    }
+
+    public function getModel(): ?string
+    {
+        return $this->model;
+    }
+
+    public function useModel(?string $model): void
+    {
+        $this->model = $model;
+    }
+
+    public function getEffort(): ?string
+    {
+        return $this->effort;
+    }
+
+    public function useEffort(?string $effort): void
+    {
+        $this->effort = $effort;
     }
 
     public function touch(): void
