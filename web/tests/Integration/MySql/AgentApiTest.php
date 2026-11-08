@@ -191,8 +191,14 @@ final class AgentApiTest extends AgentTestCase
         $decided = $this->request('PATCH', "$requests/$id", $this->c->creator, ['decision' => 'validated']);
         self::assertSame(200, $decided->getStatusCode(), (string) $decided->getBody());
 
+        // Validating films nothing: the recording waits for its own click.
+        self::assertSame(204, $this->agent('GET', '/api/agent/requests/next', $token)->getStatusCode());
+        self::assertSame(409, $this->agent('POST', '/api/agent/runs', $token, ['request_id' => $id])->getStatusCode());
+        $started = $this->request('PATCH', "$requests/$id", $this->c->creator, ['decision' => 'recording']);
+        self::assertSame(200, $started->getStatusCode(), (string) $started->getBody());
+
         $next = $this->json($this->agent('GET', '/api/agent/requests/next', $token));
-        self::assertSame('validated', $next['status']);
+        self::assertSame('recording_queued', $next['status']);
         self::assertEquals($scenario, $next['scenario'], 'MySQL does not keep the order of the keys.');
 
         $recording = $this->json($this->agent('POST', '/api/agent/runs', $token, ['request_id' => $id]));
@@ -209,6 +215,7 @@ final class AgentApiTest extends AgentTestCase
         self::assertSame(['success', 'success'], $this->audited('agent.run.finished'));
         self::assertSame(['success'], $this->audited('agent.scenario.proposed'));
         self::assertSame(['success'], $this->audited('agent.scenario.decided'));
+        self::assertSame(['success'], $this->audited('agent.recording.requested'));
     }
 
     public function testARejectedScenarioIsNeverRecorded(): void

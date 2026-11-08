@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Agent\Domain\Entities;
 
 use Agent\Domain\ValueObjects\AgentRunStatus;
+use Agent\Domain\ValueObjects\ScenarioRehearsal;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use DateTimeImmutable;
@@ -52,6 +53,11 @@ class TrainingRequestEntity implements WorkspaceScoped
     /** @var array<mixed>|null */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $scenario = null;
+
+    /** The version `scenario` holds, the one the agent plays. Null for a request older than versions. */
+    #[ORM\ManyToOne(targetEntity: TrainingScenarioEntity::class, cascade: ['persist'])]
+    #[ORM\JoinColumn(name: 'current_scenario_id', onDelete: 'SET NULL')]
+    private ?TrainingScenarioEntity $currentScenario = null;
 
     /** Why the agent gave up, in its own words, for the person who asked. */
     #[ORM\Column(name: 'failure_reason', type: Types::STRING, length: 500, nullable: true)]
@@ -112,6 +118,27 @@ class TrainingRequestEntity implements WorkspaceScoped
         return $this->scenario;
     }
 
+    public function getCurrentScenario(): ?TrainingScenarioEntity
+    {
+        return $this->currentScenario;
+    }
+
+    public function getRequestedBy(): ?UserEntity
+    {
+        return $this->requestedBy;
+    }
+
+    /** Whether the current scenario was played through once: only then can it be validated or filmed. */
+    public function isRehearsed(): bool
+    {
+        if ($this->currentScenario !== null) {
+            return $this->currentScenario->getRehearsal() === ScenarioRehearsal::SUCCEEDED;
+        }
+
+        // Older than versions: the agent proposed it only after a rehearsal.
+        return $this->scenario !== null && ($this->scenario['rejouable'] ?? true) !== false;
+    }
+
     public function getFailureReason(): ?string
     {
         return $this->failureReason;
@@ -129,16 +156,51 @@ class TrainingRequestEntity implements WorkspaceScoped
             return false;
         }
 
-        $this->scenario = $scenario;
+        // The agent proposes only a scenario it rehearsed during the exploration.
+        $this->version($scenario, TrainingScenarioEntity::SOURCE_AGENT, null, ScenarioRehearsal::SUCCEEDED);
         $this->status = TrainingRequestStatus::PROPOSED;
 
         return true;
     }
 
-    /** A person's decision. */
+    /**
+     * A correction from the conversation: a new version, never filmed before
+     * it is rehearsed. It undoes a validation.
+     *
+     * @param array<mixed> $scenario
+     */
+    public function correct(array $scenario, UserEntity $author): ?TrainingScenarioEntity
+    {
+        if (!$this->status->isCorrectable()) {
+            return null;
+        }
+
+        $scenario['rejouable'] = false;
+        $this->version($scenario, TrainingScenarioEntity::SOURCE_CONVERSATION, $author, ScenarioRehearsal::PENDING);
+        $this->status = TrainingRequestStatus::REHEARSAL_QUEUED;
+        $this->failureReason = null;
+
+        return $this->currentScenario;
+    }
+
+    /** The current version played again, as it is. */
+    public function rehearse(): bool
+    {
+        if (!$this->status->isCorrectable() || $this->scenario === null) {
+            return false;
+        }
+
+        $this->currentScenario?->replay();
+        $this->status = TrainingRequestStatus::REHEARSAL_QUEUED;
+        $this->failureReason = null;
+
+        return true;
+    }
+
+    /** A person's decision. Only a rehearsed scenario is validated. */
     public function decide(bool $validated): bool
     {
-        if ($this->status !== TrainingRequestStatus::PROPOSED) {
+        if ($this->status !== TrainingRequestStatus::PROPOSED || ($validated && !$this->isRehearsed())) {
             return false;
         }
 
@@ -147,8 +209,41 @@ class TrainingRequestEntity implements WorkspaceScoped
         return true;
     }
 
+    /** The second click: the validated scenario goes to a workstation to be filmed. */
+    public function record(): bool
+    {
+        if ($this->status !== TrainingRequestStatus::VALIDATED || !$this->isRehearsed()) {
+            return false;
+        }
+
+        $this->status = TrainingRequestStatus::RECORDING_QUEUED;
+
+        return true;
+    }
+
+    /** @param array<mixed> $scenario */
+    private function version(array $scenario, string $source, ?UserEntity $author, ScenarioRehearsal $rehearsal): void
+    {
+        $number = $this->currentScenario?->getNumber() ?? ($this->scenario === null ? 0 : 1);
+        $this->currentScenario = new TrainingScenarioEntity($this, $number + 1, $scenario, $source, $author, $rehearsal);
+        $this->scenario = $scenario;
+    }
+
     public function runEnded(AgentRunStatus $status, ?string $reason = null): void
     {
+        // A rehearsal hands the scenario back to the person, rehearsed or not: they correct it again.
+        if ($this->status === TrainingRequestStatus::REHEARSING) {
+            $succeeded = $status === AgentRunStatus::SUCCEEDED;
+            $this->currentScenario?->rehearsed($succeeded);
+            if ($succeeded && $this->scenario !== null) {
+                $this->scenario['rejouable'] = true;
+            }
+            $this->status = TrainingRequestStatus::PROPOSED;
+            $this->failureReason = $succeeded ? null : $reason;
+
+            return;
+        }
+
         $this->status = match (true) {
             $this->status === TrainingRequestStatus::RECORDING && $status === AgentRunStatus::SUCCEEDED
                 => TrainingRequestStatus::COMPLETED,

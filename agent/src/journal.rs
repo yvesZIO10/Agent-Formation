@@ -43,6 +43,13 @@ pub fn vider() -> Vec<Value> {
     std::mem::take(&mut *EVENEMENTS.lock().unwrap_or_else(|p| p.into_inner()))
 }
 
+/// Des événements dont l'envoi a échoué, remis devant ceux notés depuis : l'ordre du journal ne change pas.
+pub fn remettre(mut anciens: Vec<Value>) {
+    let mut tampon = EVENEMENTS.lock().unwrap_or_else(|p| p.into_inner());
+    anciens.append(&mut tampon);
+    *tampon = anciens;
+}
+
 /// SHA-256 par Windows, sans dépendance de plus.
 pub fn empreinte(octets: &[u8]) -> String {
     let mut sortie = [0u8; 32];
@@ -54,12 +61,27 @@ pub fn empreinte(octets: &[u8]) -> String {
     sortie.iter().map(|o| format!("{o:02x}")).collect()
 }
 
+/// Les tests qui vident le tampon passent l'un après l'autre : sinon l'un emporte les lignes de l'autre.
+#[cfg(test)]
+pub static VERROU: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    fn remis_devant_ce_qui_a_ete_note_depuis() {
+        let _v = VERROU.lock().unwrap_or_else(|p| p.into_inner());
+        remettre(vec![json!({"phase": "essai-remis", "step": 1}), json!({"phase": "essai-remis", "step": 2})]);
+        noter(Evenement { phase: "essai-remis", etape: 3, action: "key", decision: "fait", raison: "", duree_ms: 1, ecran: None });
+        let etapes: Vec<u64> =
+            vider().into_iter().filter(|l| l["phase"] == "essai-remis").filter_map(|l| l["step"].as_u64()).collect();
+        assert_eq!(etapes, [1, 2, 3]);
+    }
+
+    #[test]
     fn sha256_connu_et_raison_bornee() {
+        let _v = VERROU.lock().unwrap_or_else(|p| p.into_inner());
         assert_eq!(empreinte(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         let longue = "é".repeat(400);
         noter(Evenement {

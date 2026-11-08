@@ -7,6 +7,8 @@ namespace Agent\Domain\ValueObjects;
 enum AgentRunKind: string
 {
     case EXPLORATION = 'exploration';
+    /** The corrected scenario played once, never filmed, stopping before an irreversible step. */
+    case REHEARSAL = 'rehearsal';
     case RECORDING = 'recording';
 
     /** The status of the request while such a run works on it. */
@@ -14,6 +16,7 @@ enum AgentRunKind: string
     {
         return match ($this) {
             self::EXPLORATION => TrainingRequestStatus::EXPLORING,
+            self::REHEARSAL => TrainingRequestStatus::REHEARSING,
             self::RECORDING => TrainingRequestStatus::RECORDING,
         };
     }

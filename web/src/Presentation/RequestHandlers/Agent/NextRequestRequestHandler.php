@@ -27,7 +27,8 @@ class NextRequestRequestHandler extends WorkstationApi implements RequestHandler
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $next = $this->em->getRepository(TrainingRequestEntity::class)->findOneBy(
-            ['status' => [TrainingRequestStatus::SUBMITTED, TrainingRequestStatus::VALIDATED]],
+            // A validated request waits for the second click: only `recording_queued` is filmed.
+            ['status' => TrainingRequestStatus::waitingForARun()],
             ['createdAt' => 'ASC', 'id.value' => 'ASC'],
         );
 

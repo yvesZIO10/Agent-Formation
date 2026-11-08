@@ -25,6 +25,8 @@ class TrainingRequestResource implements JsonSerializable
             'status' => $this->request->getStatus(),
             'failure_reason' => $this->request->getFailureReason(),
             'scenario' => $this->request->getScenario(),
+            'scenario_version' => $this->request->getCurrentScenario()?->getNumber(),
+            'is_rehearsed' => $this->request->isRehearsed(),
             'created_at' => new DateTimeResource($this->request->getCreatedAt()),
         ];
     }
