@@ -27,6 +27,8 @@ class PlanSnapshotResource implements JsonSerializable
             'price' => $plan->getPrice(),
             'billing_cycle' => $plan->getBillingCycle(),
             'member_cap' => $plan->getMemberCap(),
+            'storage_cap_bytes' => $plan->getStorageCapBytes(),
+            'video_minutes_cap' => $plan->getVideoMinutesCap(),
             'created_at' => new DateTimeResource($plan->getCreatedAt()),
             'updated_at' => new DateTimeResource($plan->getUpdatedAt()),
             'plan' => $plan->getPlan() ? new PlanResource($plan->getPlan()) : null,

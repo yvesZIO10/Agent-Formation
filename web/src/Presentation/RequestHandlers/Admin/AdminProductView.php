@@ -17,6 +17,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 #[Route(path: '/[dashboard]?', method: RequestMethod::GET)]
 #[Route(path: '/[users|workspaces|plans|subscriptions|orders|coupons|models:view]', method: RequestMethod::GET)]
+#[Route(path: '/[users|plans|coupons:view]/new', method: RequestMethod::GET)]
+#[Route(path: '/[users|workspaces|plans|subscriptions|orders|coupons|plan-snapshots:view]/[uuid:id]', method: RequestMethod::GET)]
+#[Route(path: '/plans/duplicate/[uuid:id]', method: RequestMethod::GET)]
 class AdminProductView extends AbstractAdminViewRequestHandler implements
     RequestHandlerInterface
 {

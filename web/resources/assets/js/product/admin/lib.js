@@ -7,7 +7,7 @@ export const adminApi = (method, path, body) => api(method, `/admin/api${path}`,
 
 /** The currency of the platform, and how many decimals its prices carry. */
 export const currencyCode = () => boot.currency || 'XOF';
-const decimals = (code) => new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits;
+export const decimals = (code) => new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits;
 
 /** A price stored in minor units (cents, or francs for XOF). */
 export const price = (amount, code = currencyCode()) => new Intl.NumberFormat(document.documentElement.lang, {

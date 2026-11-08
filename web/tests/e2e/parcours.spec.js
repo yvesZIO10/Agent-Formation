@@ -67,17 +67,49 @@ async function configureBackOffice(browser, project) {
 
     // Stockage du plan Équipe, saisi en Go.
     await page.goto('/admin/plans/11111111-0000-4000-8000-000000000002');
-    await expect(page.locator('#storage-cap')).not.toHaveValue('');
-    const storage = String(Number(await page.locator('#storage-cap').inputValue()) + 1);
+    await expect(page.locator('#storage_cap_gb')).not.toHaveValue('');
+    const storage = String(Number(await page.locator('#storage_cap_gb').inputValue()) + 1);
     expect(Number(storage)).toBeLessThan(1000);
-    await page.locator('#storage-cap').fill(storage);
+    await page.locator('#storage_cap_gb').fill(storage);
     await shot(page, project, 'admin-plan');
     const saved = page.waitForResponse((answer) => answer.url().includes('/admin/api/plans') && answer.request().method() !== 'GET');
     await page.getByRole('button', { name: /Enregistrer|Mettre à jour/ }).first().click();
     expect((await saved).ok()).toBe(true);
     await page.reload();
-    await expect(page.locator('#storage-cap')).toHaveValue(storage);
+    await expect(page.locator('#storage_cap_gb')).toHaveValue(storage);
     await shot(page, project, 'admin-accueil');
+    await context.close();
+}
+
+/** The super-admin deletes an account, gives a plan to the company and cancels it, each after a confirmation. */
+async function adminActions(browser, project, company, email) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await signIn(page, process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+    await page.waitForURL('**/admin**');
+
+    await page.goto(`/admin/users?query=${encodeURIComponent(email)}`);
+    await expect(page.getByText(email)).toBeVisible();
+    await page.getByRole('button', { name: 'Supprimer' }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await shot(page, project, 'admin-suppression');
+    await page.getByRole('dialog').getByRole('button', { name: 'Supprimer' }).click();
+    await expect(page.getByText(/Utilisateur supprimé|suppression du compte est en cours/)).toBeVisible();
+
+    await page.goto(`/admin/workspaces?query=${encodeURIComponent(company)}`);
+    await page.getByRole('link', { name: company }).first().click();
+    await page.getByRole('button', { name: /Changer de forfait|Créer un abonnement/ }).click();
+    await page.getByRole('dialog').getByRole('combobox').click();
+    await page.getByRole('option').first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Attribuer ce forfait' }).click();
+    await expect(page.getByText('Abonnement créé.')).toBeVisible();
+    await shot(page, project, 'admin-entreprise');
+
+    await page.getByRole('link', { name: 'Voir le détail' }).click();
+    await page.getByRole('button', { name: "Résilier l'abonnement" }).click();
+    await page.getByRole('dialog').getByRole('button', { name: "Résilier l'abonnement" }).click();
+    await expect(page.getByText('Abonnement résilié.')).toBeVisible();
+    await shot(page, project, 'admin-abonnement-resilie');
     await context.close();
 }
 
@@ -317,6 +349,8 @@ test('le test client du lot 1', async ({ browser, page, request }, info) => {
     await shot(page, project, 'sombre-abonnement');
     await menu(page, 'Membres');
     await shot(page, project, 'sombre-membres');
+
+    await adminActions(browser, project, company, mail('koffi'));
 
     expect(errors).toEqual([]);
 });

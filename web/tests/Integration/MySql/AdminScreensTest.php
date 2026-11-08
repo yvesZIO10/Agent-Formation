@@ -10,6 +10,8 @@ use User\Domain\ValueObjects\Role;
 /** The screens of the administration drawn by React, and what they read. */
 final class AdminScreensTest extends HttpTestCase
 {
+    private const SOME_ID = '11111111-1111-4111-8111-111111111111';
+
     private UserEntity $admin;
 
     protected function setUp(): void
@@ -24,6 +26,10 @@ final class AdminScreensTest extends HttpTestCase
     public static function screens(): iterable
     {
         $paths = ['', '/dashboard', '/users', '/workspaces', '/plans', '/subscriptions', '/orders', '/coupons', '/models'];
+        $paths = [...$paths, '/users/new', '/plans/new', '/coupons/new', '/plans/duplicate/' . self::SOME_ID];
+        foreach (['users', 'workspaces', 'plans', 'subscriptions', 'orders', 'coupons', 'plan-snapshots'] as $record) {
+            $paths[] = "/{$record}/" . self::SOME_ID;
+        }
         foreach ($paths as $path) {
             yield "/admin{$path}" => ["/admin{$path}"];
         }
@@ -34,7 +40,7 @@ final class AdminScreensTest extends HttpTestCase
     {
         $response = $this->request('GET', $path, $this->admin);
 
-        self::assertSame(200, $response->getStatusCode(), $path);
+        self::assertSame(200, $response->getStatusCode(), $path . ' → ' . $response->getHeaderLine('Location'));
         $html = (string) $response->getBody();
         self::assertStringContainsString('<div id="root"></div>', $html);
         self::assertStringContainsString('<script id="boot"', $html);
@@ -60,6 +66,67 @@ final class AdminScreensTest extends HttpTestCase
         foreach ($setup as $step => $done) {
             self::assertIsBool($done, "{$step} is a yes or a no, never a value of the settings");
         }
+    }
+
+    public function testEachRecordIsReadByItsId(): void
+    {
+        $alpha = $this->company('alpha');
+        $records = [
+            'workspaces' => $alpha->id(),
+            'subscriptions' => (string) $alpha->subscription->getId(),
+            'orders' => (string) $alpha->order->getId(),
+            'plan-snapshots' => (string) $alpha->subscription->getPlan()->getId(),
+            'users' => (string) $alpha->owner->getId(),
+        ];
+
+        foreach ($records as $record => $id) {
+            $response = $this->request('GET', "/admin/api/{$record}/{$id}", $this->admin);
+            self::assertSame(200, $response->getStatusCode(), $record);
+            self::assertSame($id, $this->json($response)['id'], $record);
+        }
+
+        $company = $this->json($this->request('GET', "/admin/api/workspaces/{$alpha->id()}", $this->admin));
+        self::assertSame((string) $alpha->owner->getId(), $company['owner']['id'], 'the screen names the owner');
+        self::assertCount(3, $company['users']);
+        $owner = $this->json($this->request('GET', "/admin/api/users/{$alpha->owner->getId()}", $this->admin));
+        $owned = array_column($owner['owned_workspaces'], 'id');
+        self::assertContains($alpha->id(), $owned, 'the screen lists the companies of the user');
+    }
+
+    public function testAnUnknownRecordIsNotFound(): void
+    {
+        foreach (['workspaces', 'subscriptions', 'orders', 'plan-snapshots'] as $record) {
+            $response = $this->request('GET', "/admin/api/{$record}/" . self::SOME_ID, $this->admin);
+            self::assertSame(404, $response->getStatusCode(), $record);
+        }
+    }
+
+    public function testACustomerReadsNoRecordOfTheAdministration(): void
+    {
+        $alpha = $this->company('alpha');
+        $beta = $this->company('beta');
+        $records = [
+            'workspaces' => $beta->id(),
+            'subscriptions' => (string) $beta->subscription->getId(),
+            'orders' => (string) $beta->order->getId(),
+            'plan-snapshots' => (string) $beta->subscription->getPlan()->getId(),
+        ];
+
+        foreach ([$alpha->owner, $beta->owner] as $customer) {
+            foreach ($records as $record => $id) {
+                $response = $this->request('GET', "/admin/api/{$record}/{$id}", $customer);
+                self::assertSame(401, $response->getStatusCode(), $record);
+            }
+        }
+    }
+
+    public function testAnOrderCannotBeApprovedByHandAnyMore(): void
+    {
+        $order = (string) $this->company('alpha')->order->getId();
+
+        $response = $this->request('DELETE', "/admin/api/orders/{$order}/approve", $this->admin);
+
+        self::assertContains($response->getStatusCode(), [404, 405], 'only « reject » is left');
     }
 
     public function testTheDashboardIsClosedToACustomer(): void

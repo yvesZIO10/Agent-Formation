@@ -94,7 +94,7 @@ export function Dashboard() {
                     to="/admin/users"
                     row={(u) => (
                         <>
-                            <a href={`/admin/users/${u.id}`} className="min-w-0 flex-1 truncate hover:underline">{u.first_name} {u.last_name}</a>
+                            <Link to={`/admin/users/${u.id}`} className="min-w-0 flex-1 truncate hover:underline">{u.first_name} {u.last_name}</Link>
                             <span className="text-muted-foreground">{dateOf(u.created_at)}</span>
                         </>
                     )}
@@ -105,7 +105,7 @@ export function Dashboard() {
                     to="/admin/subscriptions"
                     row={(s) => (
                         <>
-                            <a href={`/admin/subscriptions/${s.id}`} className="min-w-0 flex-1 truncate hover:underline">{s.workspace?.name || s.plan.title}</a>
+                            <Link to={`/admin/subscriptions/${s.id}`} className="min-w-0 flex-1 truncate hover:underline">{s.workspace?.name || s.plan.title}</Link>
                             <Badge variant={statusVariant(s.status)}>{subscriptionStatusLabels()[s.status] || s.status}</Badge>
                         </>
                     )}
@@ -116,7 +116,7 @@ export function Dashboard() {
                     to="/admin/orders"
                     row={(o) => (
                         <>
-                            <a href={`/admin/orders/${o.id}`} className="min-w-0 flex-1 truncate hover:underline">{o.workspace?.name || o.plan.title}</a>
+                            <Link to={`/admin/orders/${o.id}`} className="min-w-0 flex-1 truncate hover:underline">{o.workspace?.name || o.plan.title}</Link>
                             <span className="tabular-nums">{price(o.total, o.currency.code)}</span>
                             <Badge variant={statusVariant(o.status)}>{orderStatusLabels()[o.status] || o.status}</Badge>
                         </>

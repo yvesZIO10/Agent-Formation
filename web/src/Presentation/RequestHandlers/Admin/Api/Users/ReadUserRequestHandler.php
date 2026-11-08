@@ -50,6 +50,6 @@ class ReadUserRequestHandler extends UserApi implements
             );
         }
 
-        return new JsonResponse(new UserResource($user));
+        return new JsonResponse(new UserResource($user, ['workspace']));
     }
 }
