@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Conversation\Application;
+
+use Conversation\Domain\Entities\ConversationEntity;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+
+/**
+ * The tools of the thread. The list of those that wait for a click lives
+ * here, in the code of the server: neither Claude, nor a tool, nor a text
+ * read on a screen can shorten it (criterion 14).
+ */
+class ConversationToolbox
+{
+    /** Validate, record, and later publish, assign, send to employees. */
+    public const CONFIRMED = [
+        'validate_scenario',
+        'start_recording',
+        'publish_content',
+        'assign_course',
+        'send_to_learners',
+    ];
+
+    /** @var array<string,ConversationTool> */
+    private array $tools = [];
+
+    /** @param iterable<ConversationTool> $tools */
+    public function __construct(iterable $tools = [])
+    {
+        foreach ($tools as $tool) {
+            $this->register($tool);
+        }
+    }
+
+    public function register(ConversationTool $tool): void
+    {
+        $this->tools[$tool->name()] = $tool;
+    }
+
+    public function needsConfirmation(string $name): bool
+    {
+        return in_array($name, self::CONFIRMED, true);
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function definitions(): array
+    {
+        return array_values(array_map(static fn(ConversationTool $tool): array => $tool->definition(), $this->tools));
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @return array{0: array<string,mixed>, 1: bool} The result, and whether it failed.
+     */
+    public function call(string $name, ConversationEntity $conversation, UserEntity $user, array $input): array
+    {
+        $tool = $this->tools[$name] ?? null;
+        if ($tool === null) {
+            return [['error' => "L'outil {$name} n'existe pas."], true];
+        }
+        try {
+            return [$tool->call($conversation, $user, $input), false];
+        } catch (Throwable $e) {
+            // What Claude reads: the message, never a trace or a path.
+            return [['error' => $e->getMessage()], true];
+        }
+    }
+}

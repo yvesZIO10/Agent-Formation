@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\Resources\Api;
+
+use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Domain\Entities\ConversationMessageEntity;
+use Conversation\Domain\Entities\ConversationToolCallEntity;
+use DateTimeInterface;
+
+/**
+ * A thread as the page shows it. Tool results go back to Claude, not to the
+ * page: the page gets the calls with their status and result instead.
+ */
+final class ConversationResource
+{
+    /** @return array<string,mixed> */
+    public static function summary(ConversationEntity $conversation): array
+    {
+        return [
+            'id' => (string) $conversation->getId(),
+            'title' => $conversation->getTitle(),
+            'created_at' => $conversation->getCreatedAt()->format(DateTimeInterface::ATOM),
+            'updated_at' => $conversation->getUpdatedAt()->format(DateTimeInterface::ATOM),
+        ];
+    }
+
+    /**
+     * @param list<ConversationMessageEntity> $messages
+     * @param list<ConversationToolCallEntity> $calls
+     * @param array<string,mixed> $callView
+     * @return array<string,mixed>
+     */
+    public static function thread(ConversationEntity $conversation, array $messages, array $calls, int $lastEvent, callable $callView): array
+    {
+        $byMessage = [];
+        foreach ($calls as $call) {
+            $byMessage[(string) $call->getMessage()->getId()][] = $callView($call);
+        }
+
+        $visible = array_values(array_filter($messages, static fn(ConversationMessageEntity $m): bool => !$m->isToolResults()));
+
+        return [
+            ...self::summary($conversation),
+            'running' => $conversation->getTurnStartedAt() !== null,
+            // A tab reads the events after this one: nothing shown twice, nothing missed.
+            'last_event' => $lastEvent,
+            'messages' => array_map(static fn(ConversationMessageEntity $m): array => [
+                'id' => (string) $m->getId(),
+                'role' => $m->getRole()->value,
+                'status' => $m->getStatus()->value,
+                'text' => implode('', array_map(
+                    static fn(array $block): string => ($block['type'] ?? '') === 'text' ? (string) ($block['text'] ?? '') : '',
+                    $m->getContent(),
+                )),
+                'tool_calls' => $byMessage[(string) $m->getId()] ?? [],
+                'created_at' => $m->getCreatedAt()->format(DateTimeInterface::ATOM),
+            ], $visible),
+        ];
+    }
+}

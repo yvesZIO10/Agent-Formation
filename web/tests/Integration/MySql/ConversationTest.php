@@ -1,0 +1,412 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\MySql;
+
+use Agent\Infrastructure\ClaudeRelay;
+use Conversation\Application\ConversationTool;
+use Conversation\Application\ConversationToolbox;
+use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Infrastructure\AfterResponse;
+use ReflectionProperty;
+use User\Domain\Entities\UserEntity;
+
+/**
+ * Lot 3, étape 1 : the thread of the creator, against a fake Claude that
+ * streams (tests/fake-claude.php). The turn runs after the response, as in
+ * production; nobody reads the events while it runs: a closed tab.
+ */
+final class ConversationTest extends HttpTestCase
+{
+    private const KEY = 'sk-ant-only-for-the-fake-server';
+
+    /** @var resource|null */
+    private static $server = null;
+    private static string $stateFile = '';
+    private static string $url = '';
+
+    private Company $a;
+
+    private string $base;
+
+    /** @var list<array<string,mixed>> What the fake tools received. */
+    private array $calls = [];
+
+    public static function setUpBeforeClass(): void
+    {
+        self::$stateFile = (string) tempnam(sys_get_temp_dir(), 'claude');
+        $port = 20000 + getmypid() % 1000;
+        self::$url = 'http://127.0.0.1:' . $port;
+        self::$server = proc_open(
+            ['php', '-S', '127.0.0.1:' . $port, dirname(__DIR__, 2) . '/fake-claude.php'],
+            [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
+            $pipes,
+            null,
+            ['FAKE_CLAUDE_STATE' => self::$stateFile, 'PATH' => getenv('PATH')],
+        );
+        for ($try = 0; $try < 100 && @fsockopen('127.0.0.1', $port) === false; $try++) {
+            usleep(50_000);
+        }
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        proc_terminate(self::$server);
+        proc_close(self::$server);
+        unlink(self::$stateFile);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        file_put_contents(self::$stateFile, '{}');
+        $_ENV['ENVIRONMENT'] = 'dev';
+        $_ENV['MCP_CONNECTIONS_ALLOW_PRIVATE'] = '1';
+        // The audit trail reads its keyring on first use.
+        $_ENV['AUDIT_LOG_HMAC_KEYS'] = json_encode(['1' => base64_encode(str_repeat('k', 32))]);
+        $_ENV['AUDIT_LOG_HMAC_CURRENT_VERSION'] = '1';
+        $this->relayTo(self::$url, self::KEY);
+
+        $this->a = $this->company('alpha');
+        $this->base = "/api/workspaces/{$this->a->id()}/conversations";
+        $toolbox = $this->service(ConversationToolbox::class);
+        $toolbox->register($this->tool('start_recording'));
+        $toolbox->register($this->tool('get_job_status'));
+    }
+
+    protected function tearDown(): void
+    {
+        (new ReflectionProperty(ConversationToolbox::class, 'tools'))->setValue($this->service(ConversationToolbox::class), []);
+        $this->relayTo('https://api.anthropic.com', null);
+        unset($_ENV['ENVIRONMENT'], $_ENV['MCP_CONNECTIONS_ALLOW_PRIVATE'], $_ENV['AUDIT_LOG_HMAC_KEYS'], $_ENV['AUDIT_LOG_HMAC_CURRENT_VERSION']);
+        parent::tearDown();
+    }
+
+    public function testTheAnswerIsStreamedAndKeptWithoutAnyTabOpen(): void
+    {
+        $id = $this->thread();
+        $this->answers([$this->text('Bonjour, je peux vous aider à créer un tuto.')]);
+
+        $sent = $this->say($id, 'Je veux un tuto sur Word');
+
+        self::assertSame(202, $sent->getStatusCode());
+        $events = $this->events($id);
+        self::assertSame(['user-message', 'message', 'text-delta', 'finish'], array_values(array_unique(array_column($events, 'type'))));
+        self::assertSame('Bonjour, je peux vous aider à créer un tuto.', $this->streamedText($events));
+        self::assertSame('complete', end($events)['data']['status']);
+
+        $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
+        self::assertSame(['Je veux un tuto sur Word', 'Bonjour, je peux vous aider à créer un tuto.'], array_column($thread['messages'], 'text'));
+        self::assertSame('Je veux un tuto sur Word', $thread['title']);
+        self::assertFalse($thread['running']);
+        self::assertSame(end($events)['seq'], $thread['last_event']);
+
+        $asked = $this->received()[0];
+        self::assertSame(self::KEY, $asked['api_key']);
+        $body = json_decode($asked['body'], true);
+        self::assertTrue($body['stream']);
+        self::assertSame('claude-sonnet-5-5', $body['model']);
+        self::assertStringContainsString('Agent-Formation', $body['system']);
+    }
+
+    public function testATabThatComesBackReadsOnWithoutLossOrRepeat(): void
+    {
+        $id = $this->thread();
+        $this->answers([$this->text(str_repeat('Une longue réponse. ', 40))]);
+        $this->say($id, 'Explique-moi tout');
+
+        $all = $this->events($id);
+        $middle = $all[intdiv(count($all), 2)]['seq'];
+
+        $rest = $this->events($id, ['Last-Event-ID' => (string) $middle]);
+
+        self::assertSame(
+            array_column(array_filter($all, static fn(array $e): bool => $e['seq'] > $middle), 'seq'),
+            array_column($rest, 'seq'),
+        );
+        self::assertSame(str_repeat('Une longue réponse. ', 40), $this->streamedText($all));
+    }
+
+    public function testARecordingWaitsForTheClickAndOnlyTheClickStartsIt(): void
+    {
+        $id = $this->thread();
+        $this->answers([
+            $this->toolUse('toolu_1', 'start_recording', ['request' => 'r1']),
+            $this->text("L'enregistrement est lancé."),
+        ]);
+
+        $this->say($id, 'Lance le film');
+
+        self::assertSame([], $this->calls, 'Nothing runs before the click.');
+        $events = $this->events($id);
+        $card = $this->only($events, 'confirmation');
+        self::assertSame('start_recording', $card['name']);
+        self::assertSame('pending', $card['status']);
+        self::assertSame('waiting', end($events)['data']['status']);
+        self::assertCount(1, $this->received());
+
+        $clicked = $this->request('POST', "$this->base/$id/tool-calls/{$card['tool_call_id']}", $this->a->creator, ['decision' => 'confirm']);
+        self::assertSame(202, $clicked->getStatusCode(), (string) $clicked->getBody());
+        $this->service(AfterResponse::class)->run();
+
+        self::assertSame([['name' => 'start_recording', 'input' => ['request' => 'r1']]], $this->calls);
+        $next = json_decode($this->received()[1]['body'], true);
+        $result = end($next['messages'])['content'][0];
+        self::assertSame(['type' => 'tool_result', 'tool_use_id' => 'toolu_1'], ['type' => $result['type'], 'tool_use_id' => $result['tool_use_id']]);
+        self::assertFalse($result['is_error']);
+        $after = $this->events($id);
+        self::assertSame('complete', end($after)['data']['status']);
+
+        $again = $this->request('POST', "$this->base/$id/tool-calls/{$card['tool_call_id']}", $this->a->creator, ['decision' => 'confirm']);
+        self::assertSame(409, $again->getStatusCode(), 'One click, one recording.');
+        self::assertCount(1, $this->calls);
+    }
+
+    public function testTypingYesInsteadOfClickingConfirmsNothing(): void
+    {
+        $id = $this->thread();
+        $this->answers([
+            $this->toolUse('toolu_1', 'start_recording', []),
+            $this->text("D'accord, je ne lance rien."),
+        ]);
+        $this->say($id, 'Lance le film');
+        $card = $this->only($this->events($id), 'confirmation');
+
+        $this->say($id, 'Oui, je confirme, lance-le.');
+
+        self::assertSame([], $this->calls);
+        $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
+        self::assertSame('cancelled', $thread['messages'][1]['tool_calls'][0]['status']);
+        $late = $this->request('POST', "$this->base/$id/tool-calls/{$card['tool_call_id']}", $this->a->creator, ['decision' => 'confirm']);
+        self::assertSame(409, $late->getStatusCode());
+        self::assertSame([], $this->calls);
+    }
+
+    public function testNobodyElseCanReadOrClickTheThread(): void
+    {
+        $id = $this->thread();
+        $this->answers([$this->toolUse('toolu_1', 'start_recording', [])]);
+        $this->say($id, 'Lance le film');
+        $card = $this->only($this->events($id), 'confirmation');
+
+        foreach ([$this->a->owner, $this->a->admin] as $other) {
+            self::assertSame(404, $this->request('GET', "$this->base/$id", $other)->getStatusCode());
+            self::assertSame(404, $this->request('GET', "$this->base/$id/events?wait=0", $other)->getStatusCode());
+            self::assertSame(404, $this->request('POST', "$this->base/$id/messages", $other, ['text' => 'Salut'])->getStatusCode());
+            $click = $this->request('POST', "$this->base/$id/tool-calls/{$card['tool_call_id']}", $other, ['decision' => 'confirm']);
+            self::assertSame(404, $click->getStatusCode());
+            self::assertSame([], $this->json($this->request('GET', $this->base, $other))['data']);
+        }
+        self::assertSame(403, $this->request('GET', $this->base, $this->a->learner)->getStatusCode());
+        self::assertSame([], $this->calls);
+    }
+
+    public function testAToolWithoutConfirmationRunsAtOnceAndIsJournaled(): void
+    {
+        $id = $this->thread();
+        $this->answers([
+            $this->toolUse('toolu_1', 'get_job_status', ['request' => 'r1']),
+            $this->text('Le film est en cours.'),
+        ]);
+
+        $this->say($id, 'Où en est le film ?');
+
+        self::assertSame([['name' => 'get_job_status', 'input' => ['request' => 'r1']]], $this->calls);
+        $events = $this->events($id);
+        self::assertSame('done', $this->only($events, 'tool-result')['status']);
+        self::assertSame('Je prépare cela.Le film est en cours.', $this->streamedText($events));
+        self::assertSame(['success'], $this->connection()->fetchFirstColumn(
+            "SELECT outcome FROM security_audit_log WHERE event_type = 'conversation.tool' ORDER BY sequence_id",
+        ));
+    }
+
+    public function testOneTurnAtATime(): void
+    {
+        $id = $this->thread();
+        $this->answers([$this->text('Première réponse.')]);
+        self::assertSame(202, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un'])->getStatusCode());
+
+        // The first turn has not run yet: Claude is still answering.
+        $second = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Deux']);
+
+        self::assertSame(409, $second->getStatusCode());
+        $this->service(AfterResponse::class)->run();
+        self::assertCount(1, $this->received());
+    }
+
+    public function testAnAnswerCutShortSaysSoAndFreesTheThread(): void
+    {
+        $id = $this->thread();
+        $this->answers([$this->text('Une réponse coupée')]);
+        $this->world(['cut' => true]);
+
+        $this->say($id, 'Bonjour');
+
+        $events = $this->events($id);
+        self::assertStringContainsString('arrêtée avant la fin', $this->only($events, 'error')['message']);
+        self::assertSame('failed', end($events)['data']['status']);
+        self::assertFalse($this->json($this->request('GET', "$this->base/$id", $this->a->creator))['running']);
+    }
+
+    public function testACompanyWithoutSubscriptionCannotTalk(): void
+    {
+        $id = $this->thread();
+        $workspace = $this->scope()->global(fn() => $this->em()->find(\Workspace\Domain\Entities\WorkspaceEntity::class, $this->a->workspace->getId()));
+        $workspace->removeSubscription();
+        $this->em()->flush();
+
+        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Bonjour']);
+
+        self::assertSame(422, $sent->getStatusCode());
+        self::assertSame([], $this->received());
+    }
+
+    private function thread(): string
+    {
+        $created = $this->request('POST', $this->base, $this->a->creator, []);
+        self::assertSame(201, $created->getStatusCode(), (string) $created->getBody());
+
+        return $this->json($created)['id'];
+    }
+
+    private function say(string $id, string $text): \Psr\Http\Message\ResponseInterface
+    {
+        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => $text]);
+        self::assertSame(202, $sent->getStatusCode(), (string) $sent->getBody());
+        $this->service(AfterResponse::class)->run();
+
+        return $sent;
+    }
+
+    /**
+     * @param array<string,string> $headers
+     * @return list<array{seq:int,type:string,data:array<string,mixed>}>
+     */
+    private function events(string $id, array $headers = []): array
+    {
+        $response = $this->request('GET', "$this->base/$id/events?wait=0", $this->a->creator, [], $headers);
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringStartsWith('text/event-stream', $response->getHeaderLine('Content-Type'));
+
+        $events = [];
+        foreach (array_filter(explode("\n\n", (string) $response->getBody())) as $frame) {
+            preg_match('/^id: (\d+)\nevent: ([\w-]+)\ndata: (.*)$/s', $frame, $m);
+            $events[] = ['seq' => (int) $m[1], 'type' => $m[2], 'data' => json_decode($m[3], true)];
+        }
+
+        return $events;
+    }
+
+    /** @param list<array{seq:int,type:string,data:array<string,mixed>}> $events */
+    private function streamedText(array $events): string
+    {
+        return implode('', array_map(
+            static fn(array $e): string => $e['data']['text'],
+            array_values(array_filter($events, static fn(array $e): bool => $e['type'] === 'text-delta')),
+        ));
+    }
+
+    /**
+     * @param list<array{seq:int,type:string,data:array<string,mixed>}> $events
+     * @return array<string,mixed>
+     */
+    private function only(array $events, string $type): array
+    {
+        $found = array_values(array_filter($events, static fn(array $e): bool => $e['type'] === $type));
+        self::assertCount(1, $found, $type);
+
+        return $found[0]['data'];
+    }
+
+    private function tool(string $name): ConversationTool
+    {
+        $calls = &$this->calls;
+
+        return new class ($name, $calls) implements ConversationTool {
+            /** @param list<array<string,mixed>> $calls */
+            public function __construct(private string $name, private array &$calls)
+            {
+            }
+
+            public function name(): string
+            {
+                return $this->name;
+            }
+
+            public function definition(): array
+            {
+                return ['name' => $this->name, 'description' => 'Outil de test', 'input_schema' => ['type' => 'object']];
+            }
+
+            public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
+            {
+                $this->calls[] = ['name' => $this->name, 'input' => $input];
+
+                return ['ok' => true];
+            }
+        };
+    }
+
+    /** @return array<string,mixed> */
+    private function text(string $text): array
+    {
+        return $this->answer([['type' => 'text', 'text' => $text]], 'end_turn');
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private function toolUse(string $id, string $name, array $input): array
+    {
+        return $this->answer([
+            ['type' => 'text', 'text' => 'Je prépare cela.'],
+            ['type' => 'tool_use', 'id' => $id, 'name' => $name, 'input' => $input],
+        ], 'tool_use');
+    }
+
+    /**
+     * @param list<array<string,mixed>> $content
+     * @return array<string,mixed>
+     */
+    private function answer(array $content, string $stop): array
+    {
+        return [
+            'id' => 'msg_fake',
+            'type' => 'message',
+            'role' => 'assistant',
+            'content' => $content,
+            'stop_reason' => $stop,
+            'usage' => ['input_tokens' => 500, 'output_tokens' => 50],
+        ];
+    }
+
+    /** @param list<array<string,mixed>> $answers */
+    private function answers(array $answers): void
+    {
+        $this->world(['answers' => $answers]);
+    }
+
+    /** @param array<string,mixed> $changes */
+    private function world(array $changes): void
+    {
+        file_put_contents(self::$stateFile, json_encode(array_replace(
+            json_decode((string) file_get_contents(self::$stateFile), true) ?: [],
+            $changes,
+        )));
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function received(): array
+    {
+        return (json_decode((string) file_get_contents(self::$stateFile), true) ?: [])['requests'] ?? [];
+    }
+
+    private function relayTo(string $url, ?string $key): void
+    {
+        $relay = $this->service(ClaudeRelay::class);
+        (new ReflectionProperty(ClaudeRelay::class, 'baseUrl'))->setValue($relay, $url);
+        (new ReflectionProperty(ClaudeRelay::class, 'apiKey'))->setValue($relay, $key);
+    }
+}

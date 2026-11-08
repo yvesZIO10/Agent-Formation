@@ -104,6 +104,11 @@ RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/cron-runner.sh
 # applies to a root master and would otherwise log a warning at every start.
 RUN sed -i -E 's/^(user|group) = www-data$/;\1 = www-data/' /usr/local/etc/php-fpm.d/www.conf
 
+# A turn of Claude keeps its worker after the response, and an open thread
+# holds one for its events (lot 3): 5 workers would leave the agents waiting.
+# ponytail: a queue and workers when many creators talk at once.
+RUN sed -i -E 's/^pm.max_children = .*/pm.max_children = 24/; s/^pm.start_servers = .*/pm.start_servers = 4/; s/^pm.min_spare_servers = .*/pm.min_spare_servers = 2/; s/^pm.max_spare_servers = .*/pm.max_spare_servers = 6/' /usr/local/etc/php-fpm.d/www.conf
+
 # Ensure storage directories exist with correct permissions, and give the
 # unprivileged web user its Nginx working directories.
 RUN mkdir -p var/cache var/log var/private/uploads public/uploads \

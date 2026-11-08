@@ -7,9 +7,11 @@ namespace Agent\Infrastructure;
 use Easy\Container\Attributes\Inject;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Shared\Infrastructure\Http\GuardedClientInterface;
+use Shared\Infrastructure\Http\StreamedResponse;
 
 /**
  * Sends a Messages request with the key of the platform. The screenshots pass
@@ -43,19 +45,34 @@ class ClaudeRelay
     /** @throws ClientExceptionInterface */
     public function send(string $body): ResponseInterface
     {
-        // Plain http is the fake server of the tests, and only them can set this address.
+        return $this->client()->sendRequest($this->request($body));
+    }
+
+    /**
+     * The same call, read as it comes: the conversation of the creator shows
+     * the answer while Claude writes it. The body asks for `stream: true`.
+     */
+    public function stream(string $body): StreamedResponse
+    {
+        return $this->client()->sendStreaming($this->request($body));
+    }
+
+    private function client(): GuardedClientInterface
+    {
         $http = str_starts_with($this->baseUrl, 'https://') ? $this->http->withHttpsOnly() : $this->http;
 
         return $http
             ->withMaxBytes(self::MAX_ANSWER_BYTES)
             ->withMaxDuration(self::MAX_SECONDS)
-            ->withIdleTimeout(self::MAX_SECONDS)
-            ->sendRequest(
-                $this->requests->createRequest('POST', $this->baseUrl . '/v1/messages')
-                    ->withHeader('x-api-key', trim((string) $this->apiKey))
-                    ->withHeader('anthropic-version', self::API_VERSION)
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withBody($this->streams->createStream($body)),
-            );
+            ->withIdleTimeout(self::MAX_SECONDS);
+    }
+
+    private function request(string $body): RequestInterface
+    {
+        return $this->requests->createRequest('POST', $this->baseUrl . '/v1/messages')
+            ->withHeader('x-api-key', trim((string) $this->apiKey))
+            ->withHeader('anthropic-version', self::API_VERSION)
+            ->withHeader('Content-Type', 'application/json')
+            ->withBody($this->streams->createStream($body));
     }
 }

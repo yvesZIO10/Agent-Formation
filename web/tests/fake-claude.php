@@ -25,7 +25,9 @@ $state['requests'][] = [
 
 $status = $state['status'] ?? 200;
 $location = $state['location'] ?? null;
-$answer = $state['answer'] ?? [
+// A queue of answers, one per request, for a turn that calls tools: then `answer`, then the default.
+$queued = isset($state['answers']) && $state['answers'] !== [] ? array_shift($state['answers']) : null;
+$answer = $queued ?? $state['answer'] ?? [
     'id' => 'msg_fake',
     'type' => 'message',
     'role' => 'assistant',
@@ -47,8 +49,41 @@ fwrite($handle, json_encode($state));
 flock($handle, LOCK_UN);
 
 http_response_code($status);
-header('Content-Type: application/json');
 if ($location !== null) {
     header('Location: ' . $location);
 }
+
+// A streamed request gets its answer as the server-sent events of the API.
+if ($status === 200 && (json_decode($body, true)['stream'] ?? false) === true) {
+    header('Content-Type: text/event-stream');
+    $send = static function (string $type, array $data): void {
+        echo "event: {$type}
+data: " . json_encode(['type' => $type, ...$data]) . "
+
+";
+    };
+    $send('message_start', ['message' => ['id' => $answer['id'], 'role' => 'assistant', 'usage' => ['input_tokens' => $answer['usage']['input_tokens'], 'output_tokens' => 1]]]);
+    foreach ($answer['content'] as $index => $block) {
+        if ($block['type'] === 'text') {
+            $send('content_block_start', ['index' => $index, 'content_block' => ['type' => 'text', 'text' => '']]);
+            foreach (mb_str_split($block['text'], 5) as $piece) {
+                $send('content_block_delta', ['index' => $index, 'delta' => ['type' => 'text_delta', 'text' => $piece]]);
+            }
+        } else {
+            $send('content_block_start', ['index' => $index, 'content_block' => [...$block, 'input' => []]]);
+            $json = json_encode($block['input'] ?? new stdClass());
+            foreach (str_split($json, 7) as $piece) {
+                $send('content_block_delta', ['index' => $index, 'delta' => ['type' => 'input_json_delta', 'partial_json' => $piece]]);
+            }
+        }
+        $send('content_block_stop', ['index' => $index]);
+    }
+    if (!($state['cut'] ?? false)) {
+        $send('message_delta', ['delta' => ['stop_reason' => $answer['stop_reason']], 'usage' => ['output_tokens' => $answer['usage']['output_tokens']]]);
+        $send('message_stop', []);
+    }
+    exit;
+}
+
+header('Content-Type: application/json');
 echo json_encode($answer);

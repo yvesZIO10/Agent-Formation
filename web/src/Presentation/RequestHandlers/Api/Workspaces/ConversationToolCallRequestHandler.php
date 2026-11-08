@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Workspaces;
+
+use Conversation\Application\ConversationEvents;
+use Conversation\Application\ConversationTurns;
+use Conversation\Domain\Entities\ConversationToolCallEntity;
+use Conversation\Infrastructure\AfterResponse;
+use Doctrine\ORM\EntityManagerInterface;
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
+use Presentation\Exceptions\NotFoundException;
+use Presentation\Response\JsonResponse;
+use Presentation\Validation\Validator;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Domain\ValueObjects\Id;
+
+/**
+ * The click on a confirmation card: the only way a call that waits runs
+ * (criterion 14). Only the creator of the thread can click, and only once.
+ */
+#[Route(path: '/[uuid:id]/conversations/[uuid:cid]/tool-calls/[uuid:call]', method: RequestMethod::POST)]
+class ConversationToolCallRequestHandler extends ConversationApi implements RequestHandlerInterface
+{
+    public function __construct(
+        private WorkspaceAccessControl $ac,
+        private Validator $validator,
+        private EntityManagerInterface $em,
+        private ConversationTurns $turns,
+        private ConversationEvents $events,
+        private AfterResponse $after,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $workspace = $this->workspace($this->ac, $request);
+        $conversation = $this->conversation($this->em, $request, $workspace);
+        $this->validator->validateRequest($request, ['decision' => 'required|string|in:confirm,cancel']);
+        $confirmed = $request->getParsedBody()->decision === 'confirm';
+        if ($confirmed) {
+            $this->ensureSubscribed($workspace);
+        }
+
+        $call = $this->em->find(ConversationToolCallEntity::class, new Id($request->getAttribute('call')));
+        if (!$call instanceof ConversationToolCallEntity || $call->getConversation() !== $conversation) {
+            throw new NotFoundException(param: 'call');
+        }
+
+        $since = $this->events->last($conversation);
+        if (!$this->turns->claim($conversation)) {
+            throw $this->busy();
+        }
+        $user = $this->user($request);
+        try {
+            if (!$call->isPending()) {
+                throw new HttpException(
+                    message: 'This action was already decided.',
+                    statusCode: StatusCode::CONFLICT,
+                    errorCode: 'tool_call_decided',
+                );
+            }
+            $answer = $this->turns->decide($call, $user, $confirmed);
+        } catch (HttpException $e) {
+            $this->turns->release($conversation);
+            throw $e;
+        }
+
+        if ($answer) {
+            $this->after->later($this->turns->later($conversation, $user));
+        } else {
+            $this->turns->release($conversation);
+        }
+
+        return new JsonResponse([
+            'status' => $call->getStatus()->value,
+            'after' => $since,
+        ], StatusCode::ACCEPTED);
+    }
+}
