@@ -261,6 +261,30 @@ final class ConversationTest extends HttpTestCase
         self::assertInstanceOf(\stdClass::class, $use->input);
     }
 
+    public function testTheScenarioIsShownAsClaudeWritesItAndRunOnlyOnceComplete(): void
+    {
+        $this->service(ConversationToolbox::class)->register($this->tool('update_scenario'));
+        $id = $this->thread();
+        $steps = ['steps' => [['action' => 'left_click', 'cible' => 'Nouvelle facture', 'commentaire' => 'On ouvre une facture.']]];
+        $this->answers([$this->toolUse('toolu_1', 'update_scenario', $steps), $this->text('Corrigé.')]);
+
+        $this->say($id, 'Corrige le scénario.');
+
+        $events = $this->events($id);
+        $types = array_column($events, 'type');
+        $drafts = array_values(array_filter($events, static fn(array $e): bool => $e['type'] === 'tool-input-delta'));
+        self::assertNotEmpty($drafts, 'the canvas follows Claude');
+        self::assertSame(['toolu_1', 'update_scenario'], [$drafts[0]['data']['tool_use_id'], $drafts[0]['data']['name']]);
+        self::assertStringStartsWith($drafts[0]['data']['partial'], (string) json_encode($steps), 'what is written so far, never more');
+        self::assertLessThan(array_search('tool-call', $types, true), array_search('tool-input-delta', $types, true));
+        self::assertSame([['name' => 'update_scenario', 'input' => $steps]], $this->calls, 'run once, with the whole input');
+
+        $sent = json_decode($this->streamed()[0]['body'], true);
+        $tools = array_column($sent['tools'], null, 'name');
+        self::assertTrue($tools['update_scenario']['eager_input_streaming']);
+        self::assertArrayNotHasKey('eager_input_streaming', $tools['get_job_status']);
+    }
+
     public function testAToolWithoutConfirmationRunsAtOnceAndIsJournaled(): void
     {
         $id = $this->thread();

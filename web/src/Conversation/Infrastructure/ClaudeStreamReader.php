@@ -33,8 +33,10 @@ final class ClaudeStreamReader
 
     /**
      * @param Closure(string):void $onText Each piece of text, as it comes.
+     * @param (Closure(string,string,string):void)|null $onToolInput The input of a tool call written so far
+     *  (its id, its name, the JSON up to here): shown, never run, before the call is complete.
      */
-    public function __construct(private Closure $onText)
+    public function __construct(private Closure $onText, private ?Closure $onToolInput = null)
     {
     }
 
@@ -119,7 +121,7 @@ final class ClaudeStreamReader
                 $delta = (array) ($event['delta'] ?? []);
                 match ($delta['type'] ?? '') {
                     'text_delta' => $this->text($index, (string) ($delta['text'] ?? '')),
-                    'input_json_delta' => $this->partialJson[$index] = ($this->partialJson[$index] ?? '') . ($delta['partial_json'] ?? ''),
+                    'input_json_delta' => $this->toolInput($index, (string) ($delta['partial_json'] ?? '')),
                     'thinking_delta' => $this->blocks[$index]['thinking'] = ($this->blocks[$index]['thinking'] ?? '') . ($delta['thinking'] ?? ''),
                     'signature_delta' => $this->blocks[$index]['signature'] = ($this->blocks[$index]['signature'] ?? '') . ($delta['signature'] ?? ''),
                     default => null,
@@ -138,6 +140,14 @@ final class ClaudeStreamReader
                 break;
             case 'error':
                 throw new RuntimeException('Claude a renvoyé une erreur : ' . ($event['error']['message'] ?? 'inconnue'));
+        }
+    }
+
+    private function toolInput(int $index, string $json): void
+    {
+        $this->partialJson[$index] = ($this->partialJson[$index] ?? '') . $json;
+        if ($this->onToolInput !== null) {
+            ($this->onToolInput)((string) ($this->blocks[$index]['id'] ?? ''), (string) ($this->blocks[$index]['name'] ?? ''), $this->partialJson[$index]);
         }
     }
 

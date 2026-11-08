@@ -12,6 +12,7 @@ import { IconButton } from '../ui/icon-button';
 import { Badge } from '../ui/misc';
 import { InspirationButton } from './inspiration';
 import { templates } from '../templates';
+import { parsePartial } from '../canvas/scenario-doc.js';
 // The editor of the canvas is loaded when the canvas opens, not with the thread.
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
@@ -440,7 +441,7 @@ function applyEvent(messages, type, data) {
     }
 }
 
-const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note'];
+const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta'];
 
 /** While the agent works, the bar asks often; otherwise it only follows what the turns change. */
 const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording'];
@@ -513,6 +514,54 @@ function RequestProgress({ path, onChange, onRequest, tick }) {
                     <span className="block h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${share}%` }} />
                 </span>
             )}
+        </div>
+    );
+}
+
+/**
+ * Two or three things to say next, from where the request is: no call to
+ * Claude. A click only sends the words; validating still needs its card.
+ */
+function suggestionsFor(request) {
+    if (!request) {
+        return [];
+    }
+    const n = request.version;
+    switch (request.status) {
+        case 'proposed':
+            return request.rehearsed
+                ? [__('Show me the scenario'), __('I validate version :n', { n })]
+                : [__('Correct the step that failed'), __('Rehearse the scenario again')];
+        case 'validated':
+            return [__('Start the recording')];
+        case 'completed':
+            return [__('Make another tutorial')];
+        case 'failed':
+        case 'rejected':
+            return [__('Start the request again')];
+        default:
+            return [];
+    }
+}
+
+function Suggestions({ request, onPick, disabled }) {
+    const items = suggestionsFor(request);
+    if (!items.length) {
+        return null;
+    }
+    return (
+        <div className="mb-2 flex flex-wrap gap-2" data-testid="suggestions">
+            {items.map((said) => (
+                <button
+                    key={said}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onPick(said)}
+                    className="h-8 rounded-full border border-stroke px-3 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 disabled:opacity-50"
+                >
+                    {said}
+                </button>
+            ))}
         </div>
     );
 }
@@ -707,7 +756,7 @@ const fromServer = (thread) => thread.messages.map((m) => ({
     tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: CONFIRMED.has(call.name) })),
 }));
 
-function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tick }) {
+function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tick, request, onLive }) {
     const { reload } = useConversations();
     const location = useLocation();
     const navigate = useNavigate();
@@ -742,6 +791,15 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
             events.addEventListener(type, (event) => {
                 cursor.current = Math.max(cursor.current, Number(event.lastEventId) || 0);
                 const data = JSON.parse(event.data);
+                // What Claude writes in a tool goes to the canvas, not to the thread.
+                if (type === 'tool-input-delta') {
+                    onLive?.({ id: data.tool_use_id, input: parsePartial(data.partial) });
+                    return;
+                }
+                // The draft stays until the tool has run: the canvas then reads the version it made.
+                if (type === 'tool-result' || type === 'finish' || type === 'error') {
+                    onLive?.(null);
+                }
                 setMessages((current) => applyEvent(current || [], type, data));
                 if (type === 'title') {
                     reload();
@@ -753,7 +811,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                 }
             });
         }
-    }, [path, reload]);
+    }, [path, reload, onLive]);
 
     useEffect(() => {
         let alive = true;
@@ -996,6 +1054,9 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                         </div>
                     </div>
                     <div className={cn(COLUMN, 'pb-3')}>
+                        {!running && messages.at(-1)?.role === 'assistant' && (
+                            <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
+                        )}
                         <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick} />
                         {composer}
                         <p className="mt-2 text-center text-xs text-label-3">
@@ -1017,12 +1078,27 @@ export function Chat() {
     const [request, setRequest] = useState(null);
     // A save in the canvas: the progress bar reads the request again at once.
     const [tick, setTick] = useState(0);
+    // The scenario Claude is writing, shown in the canvas until its tool runs.
+    const [live, setLive] = useState(null);
     const opened = useRef(null);
     const allowed = role !== 'learner';
 
     useEffect(() => {
         setRequest(null);
+        setLive(null);
     }, [id]);
+
+    const writing = useRef(null);
+    const onLive = useCallback((draft) => {
+        if (draft) {
+            setCanvas(true);
+        } else if (writing.current) {
+            // Its tool ran: the new version is read at once.
+            setTick((t) => t + 1);
+        }
+        writing.current = draft;
+        setLive(draft);
+    }, []);
 
     // The canvas opens by itself the first time the thread's request has a scenario.
     const onRequest = useCallback((data) => {
@@ -1065,6 +1141,8 @@ export function Chat() {
                     onCanvas={() => setCanvas((open) => !open)}
                     onRequest={onRequest}
                     tick={tick}
+                    request={request}
+                    onLive={onLive}
                 />
             </section>
             {canvas && (
@@ -1073,6 +1151,7 @@ export function Chat() {
                         workspace={workspace}
                         thread={id}
                         request={request}
+                        live={live}
                         onSaved={(data) => {
                             setRequest(data);
                             setTick((t) => t + 1);

@@ -63,8 +63,11 @@ final class ConversationToolsTest extends AgentTestCase
         $notes = $this->notes();
         self::assertStringStartsWith('Le scénario est prêt : 1 étape', end($notes), 'written by the platform');
 
-        [$corrected] = $this->call('update_scenario', ['steps' => self::STEPS]);
+        [$corrected] = $this->call('update_scenario', ['steps' => [self::STEPS[0] + ['commentaire' => 'On ouvre une **nouvelle** facture.'], self::STEPS[1]], 'introduction' => 'Saisir une facture en deux gestes.']);
         self::assertSame([2, 'rehearsal_queued'], [$corrected['version'], $corrected['status']]);
+        self::assertSame('On ouvre une **nouvelle** facture.', $corrected['steps'][0]['commentaire'], 'Claude writes the words of the tutorial too');
+        $scenario = json_decode((string) $this->connection()->fetchOne('SELECT scenario FROM training_request_scenario WHERE number = 2'), true);
+        self::assertSame('Saisir une facture en deux gestes.', $scenario['introduction']);
 
         [, $failed] = $this->call('validate_scenario', ['version' => 2]);
         self::assertTrue($failed, 'not before its rehearsal');
@@ -83,7 +86,7 @@ final class ConversationToolsTest extends AgentTestCase
         [$queued] = $this->call('start_recording', ['version' => 2]);
         self::assertSame('recording_queued', $queued['status']);
         $this->runAndFinish('recording', 'succeeded');
-        self::assertSame('Enregistrement terminé.', $this->lastNote());
+        self::assertMatchesRegularExpression('/^Enregistrement terminé : la version 2, 2 étapes, filmée en \d+ min \d{2} s\. La vidéo est sur le poste/u', (string) $this->lastNote(), 'a report, not a word');
         self::assertSame('completed', $this->thisRequest()['status']);
     }
 

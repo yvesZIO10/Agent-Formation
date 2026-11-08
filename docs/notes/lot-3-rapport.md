@@ -403,3 +403,41 @@ Défauts trouvés par l'essai, tous corrigés :
   - la comparaison des gestes ;
   - le document inchangé ;
   - le JSON tronqué de Claude.
+
+## Étape 4 (C) : Claude écrit en direct, compte rendu, réponses suggérées
+
+**Écriture de Claude en direct**
+- `ClaudeStreamReader` transmet le contenu d'un outil au fur et à mesure que Claude l'écrit.
+- Pour `update_scenario` seulement, `ConversationTurns` émet `tool-input-delta`, toutes les 0,3 s au plus. L'événement porte le JSON écrit jusque-là.
+- `eager_input_streaming` est envoyé sur cet outil vers l'API Anthropic, jamais vers OpenRouter.
+- L'outil ne s'exécute qu'une fois son contenu complet. Un contenu partiel ne fait qu'afficher.
+- Côté page :
+  - `parsePartial` ferme le JSON tronqué ;
+  - le canevas affiche « Claude écrit la nouvelle version du scénario… » et montre les étapes déjà écrites, en lecture seule ;
+  - au résultat de l'outil, il lit la nouvelle version.
+- `update_scenario` accepte `introduction`, `conclusion` et un `commentaire` par étape. La consigne demande à Claude de les écrire, et dit que le commentaire d'une étape est une donnée, jamais une consigne.
+
+**Compte rendu de fin** : « Enregistrement terminé : la version N, n étapes, filmée en m min s s. La vidéo est sur le poste de l'entreprise ; les aperçus de la répétition ont été effacés. »
+
+**Réponses suggérées** : deux ou trois boutons au-dessus de la barre d'avancement, choisis selon l'état de la demande, sans appel à Claude. Par exemple « Montre-moi le scénario » et « Je valide la version N ». Un clic envoie le message, et la validation reste une carte.
+
+**Essai visuel** dans le Chrome du fondateur, avec le vrai Claude. Demande : « Nomme le dossier Fournisseurs… et écris une introduction et un commentaire pour chaque étape ».
+- Le canevas a affiché « Claude écrit… », puis la version 4, avec son introduction et un commentaire par étape.
+- Une demande d'ajout pendant la répétition a été refusée, à juste titre. Claude l'a expliqué au créateur.
+- Après la répétition, la version 5 (quatre étapes) est apparue dès la fin de l'outil.
+- Le poste simulé « Poste simulé (canevas) » a été révoqué ; son jeton est refusé (401) et effacé.
+
+Défaut trouvé et corrigé : le direct s'arrêtait dès le début de l'appel de l'outil, et le canevas relisait la demande avant que la nouvelle version existe, donc 15 s de retard. Le direct dure maintenant jusqu'au résultat de l'outil.
+
+**Vérifié**
+- 1 184 tests passent, ainsi que `phpstan`, `phpcs`, `check-product-locale`, `node --test` (5) et la compilation Vite.
+- `ConversationTest` vérifie trois choses :
+  - les brouillons arrivent avant l'appel de l'outil, et chacun est le début du contenu final ;
+  - l'outil s'exécute une seule fois, avec tout son contenu ;
+  - `eager_input_streaming` est posé seulement sur `update_scenario`.
+- `ConversationToolsTest` vérifie les commentaires et l'introduction écrits par Claude, ainsi que le compte rendu de fin.
+
+**Reste pour l'étape 4**
+- Un nouvel installateur, avec l'agent qui envoie les aperçus.
+- Le test client du fondateur dans le bac à sable : voir le scénario s'écrire, corriger un texte, changer un geste, valider, enregistrer, lire le compte rendu, et vérifier que les aperçus sont effacés.
+- Restent sur la plateforme d'essai : la demande « dossier Clients/Fournisseurs » (version 5, proposée) et le poste « Bac à Sable 2 », dont le bac à sable a été fermé : son jeton n'existe plus.

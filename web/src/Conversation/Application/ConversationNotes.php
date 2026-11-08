@@ -54,7 +54,7 @@ final class ConversationNotes
             $kind === AgentRunKind::REHEARSAL && $status === AgentRunStatus::SUCCEEDED
                 => "Répétition réussie{$of} : le scénario peut être validé.",
             $kind === AgentRunKind::REHEARSAL => "La répétition{$of} a échoué{$why}. Dites ce qu'il faut corriger.",
-            $kind === AgentRunKind::RECORDING && !$failed => 'Enregistrement terminé.',
+            $kind === AgentRunKind::RECORDING && !$failed => $this->report($run),
             $kind === AgentRunKind::RECORDING => "L'enregistrement a échoué{$why}.",
             // A finished exploration already said its scenario is ready.
             default => null,
@@ -62,6 +62,24 @@ final class ConversationNotes
         if ($text !== null) {
             $this->write($request, $text);
         }
+    }
+
+    /** The end of a film, in words: what was filmed, how long it lasted, where the video is. */
+    private function report(AgentRunEntity $run): string
+    {
+        $request = $run->getTrainingRequest();
+        $steps = count($request->getScenario()['etapes'] ?? []);
+        $seconds = $run->getDurationSeconds();
+        $text = 'Enregistrement terminé';
+        $version = $request->getCurrentScenario()?->getNumber();
+        if ($version !== null) {
+            $text .= " : la version {$version}, {$steps} étape" . ($steps > 1 ? 's' : '');
+        }
+        if ($seconds !== null) {
+            $text .= sprintf(', filmée en %d min %02d s', intdiv($seconds, 60), $seconds % 60);
+        }
+
+        return $text . ". La vidéo est sur le poste de l'entreprise ; les aperçus de la répétition ont été effacés.";
     }
 
     private function write(TrainingRequestEntity $request, string $text): void

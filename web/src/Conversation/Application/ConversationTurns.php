@@ -45,10 +45,15 @@ class ConversationTurns
     /** Text is written by pieces of this size, or this often, whichever comes first. */
     private const DELTA_BYTES = 200;
     private const DELTA_SECONDS = 0.15;
+    /** The tools whose input the canvas shows while Claude writes it. */
+    private const STREAMED_TOOLS = ['update_scenario'];
+    private const TOOL_INPUT_SECONDS = 0.3;
 
     private string $pending = '';
     private float $lastDelta = 0.0;
     private float $lastStopCheck = 0.0;
+
+    private float $lastToolInput = 0.0;
 
     /** How often the turn looks at the stop button while Claude writes. */
     private const STOP_SECONDS = 0.5;
@@ -282,6 +287,16 @@ class ConversationTurns
             if ($this->stopRequested($conversation)) {
                 throw new StopRequested();
             }
+        }, function (string $toolUseId, string $name, string $partial) use ($conversation, $id): void {
+            // Shown in the canvas as it is written; the tool itself runs only once its input is complete.
+            if (!in_array($name, self::STREAMED_TOOLS, true) || microtime(true) - $this->lastToolInput < self::TOOL_INPUT_SECONDS) {
+                return;
+            }
+            $this->lastToolInput = microtime(true);
+            $this->events->append($conversation, 'tool-input-delta', ['message_id' => $id, 'tool_use_id' => $toolUseId, 'name' => $name, 'partial' => $partial]);
+            if ($this->stopRequested($conversation)) {
+                throw new StopRequested();
+            }
         });
 
         $model = $this->model($conversation);
@@ -336,6 +351,13 @@ class ConversationTurns
             $body['provider'] = ['data_collection' => 'deny'];
         }
         $tools = $this->toolbox->definitions();
+        if ($model->getProvider() !== 'openrouter') {
+            // The input comes as it is written, not in one block at the end: the canvas follows Claude.
+            $tools = array_map(
+                static fn(array $tool): array => in_array($tool['name'] ?? '', self::STREAMED_TOOLS, true) ? $tool + ['eager_input_streaming' => true] : $tool,
+                $tools,
+            );
+        }
         if ($tools !== []) {
             $body['tools'] = $tools;
         }
