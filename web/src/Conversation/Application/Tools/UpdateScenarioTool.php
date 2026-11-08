@@ -38,10 +38,13 @@ final class UpdateScenarioTool extends TrainingTool
                             'attendu' => ['type' => 'string', 'description' => "Ce qu'on doit voir après."],
                             'facultative' => ['type' => 'boolean'],
                             'irreversible' => ['type' => 'boolean', 'description' => 'Seulement la dernière étape, si rien ne la défait.'],
+                            'commentaire' => ['type' => 'string', 'description' => "Ce que le tuto dit à cette étape, en une ou deux phrases (Markdown). L'agent ne le lit pas."],
                         ],
                         'required' => ['action', 'cible'],
                     ],
                 ],
+                'introduction' => ['type' => 'string', 'description' => 'Le début du tuto : ce que la personne va apprendre (Markdown, court).'],
+                'conclusion' => ['type' => 'string', 'description' => 'La fin du tuto : le résultat obtenu (Markdown, court).'],
             ], ['steps']),
         ];
     }
@@ -50,7 +53,12 @@ final class UpdateScenarioTool extends TrainingTool
     {
         $request = $this->request($conversation);
         try {
-            $version = $this->requests->correct($request, $user, is_array($input['steps'] ?? null) ? $input['steps'] : []);
+            $version = $this->requests->correct(
+                $request,
+                $user,
+                is_array($input['steps'] ?? null) ? $input['steps'] : [],
+                text: array_intersect_key($input, ['introduction' => true, 'conclusion' => true]),
+            );
         } catch (InvalidArgumentException $invalid) {
             throw new RuntimeException('Scénario refusé : ' . $invalid->getMessage(), previous: $invalid);
         }

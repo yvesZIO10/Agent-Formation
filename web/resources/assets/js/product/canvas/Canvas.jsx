@@ -74,13 +74,38 @@ function VersionEditor({ version, editable, onChange }) {
     );
 }
 
+/** What Claude has written of the new version so far, read only, refreshed as it comes. */
+function LiveEditor({ input }) {
+    const draft = useMemo(() => ({
+        introduction: typeof input?.introduction === 'string' ? input.introduction : '',
+        conclusion: typeof input?.conclusion === 'string' ? input.conclusion : '',
+        // A step is shown once its gesture is named.
+        etapes: (Array.isArray(input?.steps) ? input.steps : []).filter((s) => s && typeof s.action === 'string'),
+    }), [input]);
+    const editor = useEditor({
+        extensions: [...wordExtensions(), etapeNode(ReactNodeViewRenderer(EtapeView))],
+        content: toDoc(draft, md),
+        editable: false,
+        immediatelyRender: true,
+        editorProps: { attributes: { class: 'prose-thread min-h-full px-6 py-4 outline-none', 'data-testid': 'canvas-live' } },
+    });
+
+    useEffect(() => {
+        if (editor && !editor.isDestroyed) {
+            editor.commands.setContent(toDoc(draft, md), { emitUpdate: false });
+        }
+    }, [editor, draft]);
+
+    return editor ? <EditorContent editor={editor} /> : null;
+}
+
 /**
  * On the right of the thread: the scenario of its request, as a document to
  * edit. Words are saved as they are typed; a gesture changed waits for
  * "Save and rehearse", which makes a new version and rehearses it. Nothing
  * here validates nor films: those stay the cards of the conversation.
  */
-export function Canvas({ workspace, thread, request, onSaved, onClose }) {
+export function Canvas({ workspace, thread, request, live, onSaved, onClose }) {
     const path = `/api/workspaces/${workspace.id}/conversations/${thread}/request`;
     const [versions, setVersions] = useState(null);
     const [shown, setShown] = useState(null);
@@ -198,7 +223,17 @@ export function Canvas({ workspace, thread, request, onSaved, onClose }) {
                 <IconButton className="ml-auto" label={__('Close the canvas')} onClick={onClose}><X /></IconButton>
             </div>
 
-            {!request?.version || !version ? (
+            {live ? (
+                <>
+                    <p className="mx-4 mb-2 flex items-center gap-2 rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-2" role="status" data-testid="canvas-writing">
+                        <Loader2 className="size-4 animate-spin" />
+                        {__('Claude is writing the new version of the scenario…')}
+                    </p>
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                        <LiveEditor input={live.input} />
+                    </div>
+                </>
+            ) : !request?.version || !version ? (
                 <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-label-3">
                     {versions === null && request?.version ? <Loader2 className="size-5 animate-spin" /> : __('The scenario of the request will show here, step by step, with its screenshots.')}
                 </div>
