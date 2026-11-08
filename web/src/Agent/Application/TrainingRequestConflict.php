@@ -13,6 +13,8 @@ final class TrainingRequestConflict extends RuntimeException
     public const NOT_REHEARSED = 'scenario_not_rehearsed';
     public const NOT_VALIDATED = 'request_not_validated';
     public const BUSY = 'request_busy';
+    /** The scenario changed since the page read it: Claude or another tab wrote a version. */
+    public const STALE = 'scenario_changed';
 
     public function __construct(public readonly string $reason, string $message)
     {

@@ -27,6 +27,11 @@ final class TrainingRequests
     public const ACTIONS = ['left_click', 'double_click', 'triple_click', 'right_click', 'type', 'key'];
     public const MAX_STEPS = 100;
     private const TEXT = ['cible' => 500, 'valeur' => 2000, 'avant' => 500, 'attendu' => 500];
+    /** The words of the tutorial around the gestures (Markdown): the agent never reads them. */
+    private const COMMENT_MAX = 4000;
+    private const DOCUMENT_TEXT = ['introduction' => 8000, 'conclusion' => 8000];
+    /** What the agent plays: two versions with the same are the same film. */
+    private const GESTURE = ['action', 'cible', 'valeur', 'avant', 'attendu', 'facultative', 'irreversible'];
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -85,21 +90,64 @@ final class TrainingRequests
      *
      * @param array<mixed> $steps
      */
-    public function correct(TrainingRequestEntity $request, UserEntity $user, array $steps): TrainingScenarioEntity
-    {
+    public function correct(
+        TrainingRequestEntity $request,
+        UserEntity $user,
+        array $steps,
+        string $source = TrainingScenarioEntity::SOURCE_CONVERSATION,
+        array $text = [],
+    ): TrainingScenarioEntity {
         $scenario = [
+            ...$this->text($text),
             'etapes' => $this->steps($steps),
             // The checks of the file are the agent's: a correction keeps them.
             'controle' => $request->getScenario()['controle'] ?? [],
         ];
 
-        $version = $request->correct($scenario, $user);
+        $version = $request->correct($scenario, $user, $source);
         if ($version === null) {
             throw new TrainingRequestConflict(TrainingRequestConflict::BUSY, 'The agent is working on this request: wait for it to finish.');
         }
         $this->journal('agent.scenario.corrected', $user, $request, ['version' => $version->getNumber(), 'steps' => count($scenario['etapes'])]);
 
         return $version;
+    }
+
+    /**
+     * What the canvas sends: the whole document of the version it shows.
+     * Only words changed, the version is rewritten and stays rehearsed; a
+     * gesture changed, it is a new version, rehearsed at once like a
+     * correction from the conversation. `$base` is the version the page
+     * edited: a newer one (Claude, another tab) refuses the save.
+     *
+     * @param array<mixed> $document introduction, conclusion, etapes (with their commentaire).
+     * @return bool Whether a new version was made, and rehearsed.
+     */
+    public function save(TrainingRequestEntity $request, UserEntity $user, array $document, int $base): bool
+    {
+        $current = $request->getCurrentScenario();
+        if ($current === null || $current->getNumber() !== $base) {
+            throw new TrainingRequestConflict(TrainingRequestConflict::STALE, 'The scenario changed since this page read it.');
+        }
+
+        $steps = $this->steps(is_array($document['etapes'] ?? null) ? $document['etapes'] : []);
+        $text = $this->text($document);
+        if ($this->gestures($steps) !== $this->gestures($request->getScenario()['etapes'] ?? [])) {
+            $this->correct($request, $user, $steps, TrainingScenarioEntity::SOURCE_EDITOR, $text);
+
+            return true;
+        }
+
+        $scenario = $request->getScenario() ?? [];
+        unset($scenario['introduction'], $scenario['conclusion']);
+        $request->rewriteText([...$scenario, ...$text, 'etapes' => array_map(
+            static fn(array $kept, array $edited): array => array_diff_key($kept, ['commentaire' => true]) + array_intersect_key($edited, ['commentaire' => true]),
+            $scenario['etapes'],
+            $steps,
+        )]);
+        $this->journal('agent.scenario.text_edited', $user, $request, ['version' => $current->getNumber()]);
+
+        return false;
     }
 
     public function rehearse(TrainingRequestEntity $request, UserEntity $user): void
@@ -190,6 +238,13 @@ final class TrainingRequests
             if (trim($line['cible']) === '') {
                 throw new InvalidArgumentException("Step {$n}: say what the gesture aims at (cible).");
             }
+            $comment = $step['commentaire'] ?? '';
+            if (!is_string($comment) || mb_strlen($comment) > self::COMMENT_MAX) {
+                throw new InvalidArgumentException("Step {$n}: commentaire is a text of " . self::COMMENT_MAX . ' characters at most.');
+            }
+            if (trim($comment) !== '') {
+                $line['commentaire'] = $comment;
+            }
             $line['facultative'] = ($step['facultative'] ?? false) === true;
             $line['irreversible'] = ($step['irreversible'] ?? false) === true;
             if ($line['irreversible'] && $n !== count($steps)) {
@@ -199,6 +254,47 @@ final class TrainingRequests
         }
 
         return $clean;
+    }
+
+    /**
+     * The introduction and the conclusion, when there are some.
+     *
+     * @param array<mixed> $document
+     * @return array<string,string>
+     */
+    private function text(array $document): array
+    {
+        $text = [];
+        foreach (self::DOCUMENT_TEXT as $field => $max) {
+            $value = $document[$field] ?? '';
+            if (!is_string($value) || mb_strlen($value) > $max) {
+                throw new InvalidArgumentException("The {$field} is a text of {$max} characters at most.");
+            }
+            if (trim($value) !== '') {
+                $text[$field] = $value;
+            }
+        }
+
+        return $text;
+    }
+
+    /**
+     * @param array<mixed> $steps
+     * @return list<array<string,mixed>>
+     */
+    private function gestures(array $steps): array
+    {
+        return array_values(array_map(static function (mixed $step): array {
+            $step = is_array($step) ? $step : [];
+            $line = [];
+            foreach (self::GESTURE as $field) {
+                $line[$field] = in_array($field, ['facultative', 'irreversible'], true)
+                    ? ($step[$field] ?? false) === true
+                    : (string) ($step[$field] ?? '');
+            }
+
+            return $line;
+        }, $steps));
     }
 
     /** @param array<string,mixed> $metadata */

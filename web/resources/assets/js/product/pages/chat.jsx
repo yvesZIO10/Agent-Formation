@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowUp, Check, ChevronDown, CircleAlert, Clock, Copy, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,6 +12,8 @@ import { IconButton } from '../ui/icon-button';
 import { Badge } from '../ui/misc';
 import { InspirationButton } from './inspiration';
 import { templates } from '../templates';
+// The editor of the canvas is loaded when the canvas opens, not with the thread.
+const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 /**
@@ -465,7 +467,7 @@ function requestLine(request) {
 }
 
 /** Under the thread: where its request is, and the step the agent is at, read every few seconds while it works. */
-function RequestProgress({ path, onChange }) {
+function RequestProgress({ path, onChange, onRequest, tick }) {
     const [request, setRequest] = useState(null);
     const last = useRef(null);
 
@@ -479,6 +481,7 @@ function RequestProgress({ path, onChange }) {
                     return;
                 }
                 setRequest(data);
+                onRequest?.(data);
                 const key = data ? `${data.status}:${data.version}:${data.run?.status}` : null;
                 if (last.current !== null && key !== last.current) {
                     onChange();
@@ -494,7 +497,7 @@ function RequestProgress({ path, onChange }) {
             alive = false;
             clearTimeout(timer);
         };
-    }, [path, onChange]);
+    }, [path, onChange, onRequest, tick]);
 
     if (!request) {
         return null;
@@ -704,7 +707,7 @@ const fromServer = (thread) => thread.messages.map((m) => ({
     tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: CONFIRMED.has(call.name) })),
 }));
 
-function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
+function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tick }) {
     const { reload } = useConversations();
     const location = useLocation();
     const navigate = useNavigate();
@@ -993,7 +996,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
                         </div>
                     </div>
                     <div className={cn(COLUMN, 'pb-3')}>
-                        <RequestProgress path={path} onChange={refresh} />
+                        <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick} />
                         {composer}
                         <p className="mt-2 text-center text-xs text-label-3">
                             {running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.')}
@@ -1005,29 +1008,30 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas }) {
     );
 }
 
-/** On the right: the scenario of the request (step 4 of lot 3). */
-function Canvas({ onClose }) {
-    return (
-        <aside className="flex w-full flex-col border-l border-hairline bg-surface md:w-[400px]" aria-label={__('Canvas')} data-testid="canvas">
-            <div className="flex h-[52px] items-center gap-2 px-4">
-                <FileText className="size-[18px] text-label-2" />
-                <p className="text-base text-label-1">{__('Scenario')}</p>
-                <IconButton className="ml-auto" label={__('Close the canvas')} onClick={onClose}><X /></IconButton>
-            </div>
-            <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-label-3">
-                {__('The scenario of the request will show here, step by step, with its screenshots.')}
-            </div>
-        </aside>
-    );
-}
-
 export function Chat() {
     const { role, workspace } = useSession();
     const { threads, loaded, create, creating } = useConversations();
     const { id } = useParams();
     const navigate = useNavigate();
     const [canvas, setCanvas] = useState(false);
+    const [request, setRequest] = useState(null);
+    // A save in the canvas: the progress bar reads the request again at once.
+    const [tick, setTick] = useState(0);
+    const opened = useRef(null);
     const allowed = role !== 'learner';
+
+    useEffect(() => {
+        setRequest(null);
+    }, [id]);
+
+    // The canvas opens by itself the first time the thread's request has a scenario.
+    const onRequest = useCallback((data) => {
+        setRequest(data);
+        if (data?.version && opened.current !== id) {
+            opened.current = id;
+            setCanvas(true);
+        }
+    }, [id]);
 
     // Without a thread in the address: the latest one, or a new one.
     useEffect(() => {
@@ -1059,9 +1063,24 @@ export function Chat() {
                     title={threads.find((t) => t.id === id)?.title}
                     canvas={canvas}
                     onCanvas={() => setCanvas((open) => !open)}
+                    onRequest={onRequest}
+                    tick={tick}
                 />
             </section>
-            {canvas && <Canvas onClose={() => setCanvas(false)} />}
+            {canvas && (
+                <Suspense fallback={<aside className="w-full border-l border-hairline bg-surface md:w-[min(46vw,640px)]" />}>
+                    <Canvas
+                        workspace={workspace}
+                        thread={id}
+                        request={request}
+                        onSaved={(data) => {
+                            setRequest(data);
+                            setTick((t) => t + 1);
+                        }}
+                        onClose={() => setCanvas(false)}
+                    />
+                </Suspense>
+            )}
         </div>
     );
 }

@@ -169,18 +169,30 @@ class TrainingRequestEntity implements WorkspaceScoped
      *
      * @param array<mixed> $scenario
      */
-    public function correct(array $scenario, UserEntity $author): ?TrainingScenarioEntity
+    public function correct(array $scenario, UserEntity $author, string $source = TrainingScenarioEntity::SOURCE_CONVERSATION): ?TrainingScenarioEntity
     {
         if (!$this->status->isCorrectable()) {
             return null;
         }
 
         $scenario['rejouable'] = false;
-        $this->version($scenario, TrainingScenarioEntity::SOURCE_CONVERSATION, $author, ScenarioRehearsal::PENDING);
+        $this->version($scenario, $source, $author, ScenarioRehearsal::PENDING);
         $this->status = TrainingRequestStatus::REHEARSAL_QUEUED;
         $this->failureReason = null;
 
         return $this->currentScenario;
+    }
+
+    /**
+     * The words of the current version, its gestures untouched: no new
+     * version, no rehearsal. The agent reads only the gestures.
+     *
+     * @param array<mixed> $scenario
+     */
+    public function rewriteText(array $scenario): void
+    {
+        $this->scenario = $scenario;
+        $this->currentScenario?->rewrite($scenario);
     }
 
     /** The current version played again, as it is. */
