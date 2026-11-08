@@ -441,3 +441,86 @@ Défaut trouvé et corrigé : le direct s'arrêtait dès le début de l'appel de
 - Un nouvel installateur, avec l'agent qui envoie les aperçus.
 - Le test client du fondateur dans le bac à sable : voir le scénario s'écrire, corriger un texte, changer un geste, valider, enregistrer, lire le compte rendu, et vérifier que les aperçus sont effacés.
 - Restent sur la plateforme d'essai : la demande « dossier Clients/Fournisseurs » (version 5, proposée) et le poste « Bac à Sable 2 », dont le bac à sable a été fermé : son jeton n'existe plus.
+
+## Étape 4 (D) : le canevas des documents, comme dans Avatawork
+
+**Pourquoi.** Le 08/11, le fondateur a rejeté le canevas de (B), fait de fiches d'étape à champs de formulaire : « rien à voir avec Avatawork ». Il a montré le canevas de recette.avatawork.com.
+
+**Les décisions du fondateur :**
+- le canevas montre tout document produit dans le fil, et le scénario n'en est qu'un parmi d'autres ;
+- les gestes du scénario s'écrivent en texte normé, que la plateforme relit à l'enregistrement.
+
+**Ce qui change**
+- **Le document.** C'est du Markdown : on le lit d'abord, puis « Modifier » ouvre l'éditeur en blocs, avec « Annuler » ou « Enregistrer ». Chaque enregistrement est une nouvelle version, et une version périmée est refusée (409). Il n'y a plus d'enregistrement automatique ni de nœud d'étape.
+- **La lecture** se fait avec le même éditeur, en lecture seule : la mise en forme est identique à celle de l'édition. Les titres sont à empattement.
+- **Les menus**, comme dans Avatawork :
+  - le menu « / », avec les tableaux, et « Étape » pour le scénario seulement ;
+  - la poignée de bloc, dont le menu s'ouvre à côté d'elle ;
+  - la barre de sélection, avec « Demander à l'IA » et ses 7 actions ou une consigne libre. La réponse arrive en direct et on choisit « Remplacer » ou « Insérer en dessous ». La barre offre aussi les marques de texte et « Transformer en ». Ces menus se ferment sur un clic ailleurs.
+- **Le canevas** se redimensionne à la souris et peut s'agrandir. Il ne défile jamais en largeur : un tableau large défile seul. Il offre « Copier » et « Télécharger (.md) », et la bascule entre le code et l'aperçu.
+- **Une carte « document » dans le fil** porte le titre, MARKDOWN, la version et le poids, et ouvre le canevas. On la voit pour `write_document` et pour `update_scenario`. Le bouton « Ouvrir dans le canevas » sur une réponse en fait un document.
+- **Claude** a deux outils, `write_document` (création ou nouvelle version) et `read_document` (lire la dernière version, que le créateur a pu modifier). Il écrit en direct dans le canevas (`eager_input_streaming`).
+- **Le scénario** se lit ainsi : `## Étape n · Clic sur « cible »`, `Saisir « valeur » dans « cible »`, `Touche « valeur »`, puis `(facultative)` ou `(irréversible)`. Une ligne `Avant : … · Attendu : …` peut suivre, ainsi que l'aperçu et le commentaire. La conclusion vient après le dernier `---`.
+  - Une étape illisible est refusée avec son numéro de ligne.
+  - Un mot changé garde la version et sa répétition. Un geste changé crée une nouvelle version, répétée seule (« Enregistrer et répéter »). Le serveur décide (`TrainingRequests::save`, livré en B).
+  - La relecture se fait en JS seulement : le serveur revalide les gestes.
+
+**Côté serveur**
+- Deux nouvelles tables, `conversation_document` et `conversation_document_version`. `PrivacyDatabaseEraser` les purge.
+- Les routes, toutes réservées au créateur du fil :
+  - `GET` et `PUT …/documents/{id}` ;
+  - `POST …/documents`, qui crée un document à partir d'une réponse ;
+  - `POST …/assist`, la réécriture par Claude (Haiku 5.5) diffusée en SSE. Le passage y est donné comme une donnée, jamais comme une consigne. La longueur est bornée et un abonnement actif est exigé.
+
+**Dépendances ajoutées** (licence MIT) : `@tiptap/extension-table` et `@tiptap/extension-image`.
+
+**Essai visuel** dans le Chrome du fondateur, avec le vrai Claude :
+- la fiche de procédure demandée s'ouvre seule dans le canevas, avec sa carte ;
+- « Raccourcir » dans « Demander à l'IA », puis « Remplacer » et « Enregistrer », donne la version 2 ;
+- Claude relit la version 2 et écrit la version 3 en direct ;
+- un tableau large défile seul ;
+- le scénario terminé se lit en texte normé.
+
+**Défauts trouvés et corrigés**
+- **Les menus s'affichaient en haut à gauche de l'écran.** La barre de Tiptap se cache dès que le focus quitte l'éditeur. « Transformer en » est maintenant une liste dans la barre elle-même, et la poignée reste en place pendant que son menu est ouvert.
+- **Un 404 pendant l'écriture**, parce que l'identifiant à moitié écrit était lu trop tôt.
+- **Un tableau perdu à l'édition** : l'extension de tableau a été ajoutée.
+- **L'éditeur échappait `_` et `*`** : ces caractères sont retirés à la relecture des gestes.
+
+**Vérifié**
+- `phpunit` passe, ainsi que `phpstan`, `phpcs`, `check-product-locale`, `node --test` (7) et la compilation Vite.
+- `ConversationDocumentsTest` vérifie :
+  - l'outil, les versions, le conflit, la taille et l'ouverture d'une réponse ;
+  - l'isolation : le propriétaire, l'administrateur, l'apprenant et un autre fil n'y ont pas accès ;
+  - les refus de « Demander à l'IA ».
+- `WorkspaceIsolationTest` couvre les 4 nouvelles routes et les 2 tables.
+
+**Pas essayé à l'écran :** l'édition d'un scénario encore modifiable. La seule demande d'essai est terminée, donc en lecture seule. Ce cas est couvert par les tests du texte normé et par `CanvasScenarioTest`. Il reste au test client.
+
+**Test client du 08/11, fait par Claude à la demande du fondateur.** Il a été mené dans le Chrome du fondateur avec le vrai Claude, et un poste simulé appairé par la page Postes qui appelle les mêmes routes que l'agent. Cette session n'a pas le contrôle du bureau : le bac à sable n'a donc pas été piloté.
+- **Le parcours, dans l'ordre :**
+  - la demande en une phrase ;
+  - l'exploration, avec trois aperçus ;
+  - le canevas ouvert seul ;
+  - une correction de texte enregistrée dans la même version, qui reste répétée ;
+  - un geste changé (`ctrl+g` devient `ctrl+b`), qui crée la version 4, répétée seule ;
+  - la validation par la carte, puis l'enregistrement par la carte, onglet fermé pendant le film ;
+  - au retour, le compte rendu : « Enregistrement terminé : la version 4, 3 étapes, filmée en 0 min 10 s… ».
+- **Les aperçus en base :** à la validation, ceux des versions 1 à 3 sont effacés (0) et ceux de la version 4 restent (3). À la fin du film, il en reste 0.
+- **L'historique :** « Repartir de cette version » sur la version 1 a créé la version 3.
+- **Défauts trouvés et corrigés :**
+  - **Un texte collé devant un titre d'étape faisait disparaître l'étape sans le dire.** Une version 2 à deux étapes avait été enregistrée. Un tel titre est maintenant refusé, avec le numéro de sa ligne. Une étape reste aussi reconnue à n'importe quel niveau de titre.
+  - **L'éditeur ne montrait pas les aperçus**, à la différence de la lecture. Ils y sont maintenant, et ils sont ignorés à la relecture.
+  - **Les suggestions restaient visibles pendant qu'une carte attendait son clic.** Elles sont masquées.
+  - **La barre d'avancement mettait jusqu'à 15 s** à voir la validation. Elle relit la demande dès qu'un outil a tourné.
+- **Le poste simulé « Poste simulé (test client) » est révoqué :** son jeton est refusé (401) et effacé.
+- **Reste à faire dans le bac à sable** avec le vrai agent : l'installation, l'appairage et les vrais aperçus d'écran.
+
+**Essai avec le vrai agent dans le bac à sable, le 08/11, sans clic.** Un second bac à sable (`Essai auto.wsb`, gardé hors du dépôt) installe l'agent en silence (`/S`) au démarrage. Il attend le code d'appairage, déposé dans un dossier partagé en lecture seule, puis appaire par la ligne de commande (`agent-formation appairer`) et lance l'agent. Le code a été créé par la plateforme, sans le lien `agent-formation://`, qui aurait ouvert une question sur le PC hôte.
+- **La demande :** sur la page de connexion de la plateforme, ouvrir la page pour créer un compte, sans remplir de champ.
+- **L'exploration :** le vrai agent a proposé une étape, avec un vrai aperçu de l'écran du bac à sable, visible dans la lecture comme dans « Modifier ».
+- **Une correction de texte** a été enregistrée dans la même version, qui reste répétée.
+- **La validation**, faite par la carte, est affichée par la barre en 0,5 s.
+- **Le vrai film** dure 1 min 09 s. Le compte rendu est juste et les aperçus sont effacés (0).
+- **La cible écrite par l'agent contient des « » imbriqués.** Le texte normé la relit sans perte, et un test le vérifie maintenant.
+- **Le poste « Bac à Sable (essai auto) » est resté actif** : son jeton disparaît à la fermeture du bac à sable.

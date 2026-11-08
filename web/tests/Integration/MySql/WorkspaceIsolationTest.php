@@ -66,6 +66,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]/request',
         'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]/request/versions',
         'PUT /api/workspaces/[uuid:id]/conversations/[uuid:cid]/request/scenario',
+        'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]/documents/[uuid:did]',
+        'PUT /api/workspaces/[uuid:id]/conversations/[uuid:cid]/documents/[uuid:did]',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/documents',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/assist',
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/tool-calls/[uuid:call]',
         'PATCH /api/workspaces/[uuid:id]/conversations/[uuid:cid]',
         'GET /api/workspaces/[uuid:id]/conversation-folders',
@@ -632,6 +636,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
+            'conversation_document', 'conversation_document_version',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

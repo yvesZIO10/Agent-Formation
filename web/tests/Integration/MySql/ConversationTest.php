@@ -282,6 +282,7 @@ final class ConversationTest extends HttpTestCase
         $sent = json_decode($this->streamed()[0]['body'], true);
         $tools = array_column($sent['tools'], null, 'name');
         self::assertTrue($tools['update_scenario']['eager_input_streaming']);
+        self::assertTrue($tools['write_document']['eager_input_streaming'], 'a document is shown as it is written too');
         self::assertArrayNotHasKey('eager_input_streaming', $tools['get_job_status']);
     }
 

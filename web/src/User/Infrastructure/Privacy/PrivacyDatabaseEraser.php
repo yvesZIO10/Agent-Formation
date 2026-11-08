@@ -41,6 +41,8 @@ final class PrivacyDatabaseEraser
         'scenario_preview',
         'agent_run',
         'agent_forbidden_actions',
+        'conversation_document_version',
+        'conversation_document',
         'conversation_folder',
         'conversation',
         'conversation_message',
