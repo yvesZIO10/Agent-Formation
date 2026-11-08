@@ -94,3 +94,11 @@ test('the screenshots stay in the editor and are left out when read back', async
     assert.ok(edited.includes("![Aperçu de l'étape 1](/api/previews/1/1)"));
     assert.ok(sameScenario(fromMarkdown(edited), { etapes: steps }));
 });
+
+test('a target with quotes in it, as the agent writes them, comes back whole', () => {
+    const steps = [
+        { action: 'left_click', cible: 'Lien « Inscrivez votre entreprise », à droite du texte « Nouveau ici ? »' },
+        { action: 'type', cible: 'Champ « Nom »', valeur: 'Société « A » dans « B »' },
+    ];
+    assert.ok(sameGestures(fromMarkdown(toMarkdown({ etapes: steps })).etapes, steps));
+});

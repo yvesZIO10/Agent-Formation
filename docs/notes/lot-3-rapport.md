@@ -515,3 +515,12 @@ Défaut trouvé et corrigé : le direct s'arrêtait dès le début de l'appel de
   - **La barre d'avancement mettait jusqu'à 15 s** à voir la validation. Elle relit la demande dès qu'un outil a tourné.
 - **Le poste simulé « Poste simulé (test client) » est révoqué :** son jeton est refusé (401) et effacé.
 - **Reste à faire dans le bac à sable** avec le vrai agent : l'installation, l'appairage et les vrais aperçus d'écran.
+
+**Essai avec le vrai agent dans le bac à sable, le 08/11, sans clic.** Un second bac à sable (`Essai auto.wsb`, gardé hors du dépôt) installe l'agent en silence (`/S`) au démarrage. Il attend le code d'appairage, déposé dans un dossier partagé en lecture seule, puis appaire par la ligne de commande (`agent-formation appairer`) et lance l'agent. Le code a été créé par la plateforme, sans le lien `agent-formation://`, qui aurait ouvert une question sur le PC hôte.
+- **La demande :** sur la page de connexion de la plateforme, ouvrir la page pour créer un compte, sans remplir de champ.
+- **L'exploration :** le vrai agent a proposé une étape, avec un vrai aperçu de l'écran du bac à sable, visible dans la lecture comme dans « Modifier ».
+- **Une correction de texte** a été enregistrée dans la même version, qui reste répétée.
+- **La validation**, faite par la carte, est affichée par la barre en 0,5 s.
+- **Le vrai film** dure 1 min 09 s. Le compte rendu est juste et les aperçus sont effacés (0).
+- **La cible écrite par l'agent contient des « » imbriqués.** Le texte normé la relit sans perte, et un test le vérifie maintenant.
+- **Le poste « Bac à Sable (essai auto) » est resté actif** : son jeton disparaît à la fermeture du bac à sable.
