@@ -343,3 +343,63 @@ Cette première PR fait arriver les images sur la plateforme.
 **Reste**
 - Le canevas lui-même (PR B) et l'écriture de Claude en direct (PR C).
 - Un nouvel installateur, pour que le poste envoie les aperçus.
+
+## Étape 4 (B) : le canevas et son éditeur en blocs
+
+Le canevas est un éditeur Tiptap 3 en licence MIT. Les menus sont faits main, sur le modèle de l'éditeur d'Avatawork (`block-editor-chrome.js`) :
+- le menu « / » : Texte, Titres 1 à 3, Listes, Cases à cocher, Citation, Code, Séparateur et **Étape du scénario** ;
+- la barre de sélection : gras, italique, souligné, barré, surligné, code et lien ;
+- la poignée à gauche de chaque bloc : glisser, Transformer en, Dupliquer, Monter, Descendre et Supprimer.
+
+**Le document**
+- Il se lit dans cet ordre : l'introduction, une étape par geste, puis la conclusion.
+- Une étape montre :
+  - son numéro ;
+  - son geste en champs modifiables : l'action, la cible, la valeur, et sous « Avant et après », l'écran avant, le résultat attendu, facultative et irréversible ;
+  - l'aperçu de la répétition, qui s'agrandit au clic ;
+  - son résultat ;
+  - le commentaire du tuto, en texte riche.
+- Le passage entre le scénario et le document se fait dans `canvas/scenario-doc.js`, en Markdown. L'agent ne lit que les gestes.
+- Le menu en tête du canevas donne l'historique, par exemple « Version 2 · modifiée à la main · répétée ». Une ancienne version s'ouvre en lecture seule, avec « Repartir de cette version ».
+
+**L'enregistrement**
+- Les mots sont enregistrés une seconde après la dernière frappe, dans la version en cours. Celle-ci reste répétée.
+- Un geste changé (champ, ajout, suppression ou ordre) affiche « Enregistrer et répéter ». Ce bouton crée une version avec la source `editor` et lance la répétition, sans carte de confirmation.
+- C'est le serveur qui décide : il compare les gestes (`TrainingRequests::save`). Il refuse un enregistrement fait sur une version périmée (409 `scenario_changed`, quand Claude ou un autre onglet a écrit entre-temps).
+- Pendant que l'agent travaille, le canevas passe en lecture seule.
+- Le canevas s'ouvre tout seul quand la demande du fil a un scénario. Il n'est chargé qu'à son ouverture.
+
+**Essai visuel**, fait dans le Chrome du fondateur avec le vrai Claude et un poste simulé qui déposait des aperçus de test :
+- demande créée dans le fil ;
+- canevas ouvert tout seul, avec les trois aperçus ;
+- commentaire tapé, enregistré dans la version 1, qui reste répétée ;
+- liste à puces par « / » ;
+- gras par la barre ;
+- texte tapé changé, puis « Enregistrer et répéter », ce qui donne la version 2 « modifiée à la main » ;
+- répétition réussie, avec les aperçus de la version 2 ;
+- ancienne version en lecture seule ;
+- « Monter » sur une étape.
+
+Défauts trouvés par l'essai, tous corrigés :
+
+| Défaut | Correction |
+| --- | --- |
+| La barre de mise en forme restait affichée sans sélection, sur une étape sans commentaire | Une étape a toujours une ligne de commentaire, et la barre n'apparaît que sur une vraie sélection de texte |
+| **Ouvrir une ancienne version créait une nouvelle version** : l'éditeur signalait un changement en se chargeant, et l'enregistrement automatique partait | Une version en lecture seule n'envoie rien, et un document identique à sa version n'est pas un changement. Un test le couvre |
+| « Type » non traduit, et « L'agent travaille » sur une demande terminée | « Saisie », et « Cette demande est terminée » |
+
+**Vérifié**
+- 1 183 tests passent, ainsi que `phpstan`, `phpcs`, `check-product-locale` et la compilation Vite.
+- `CanvasScenarioTest` couvre :
+  - des mots sans nouvelle version ;
+  - un geste qui crée une version répétée ;
+  - le canevas qui ne valide ni ne filme ;
+  - la version périmée et l'étape invalide ;
+  - l'agent au travail ;
+  - le propriétaire du fil seul.
+- `node --test …/canvas/scenario-doc.test.mjs` (5 tests) couvre :
+  - l'aller-retour entre le scénario et le document ;
+  - le bloc placé entre deux étapes ;
+  - la comparaison des gestes ;
+  - le document inchangé ;
+  - le JSON tronqué de Claude.

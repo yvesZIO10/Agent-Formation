@@ -25,6 +25,8 @@ class TrainingScenarioEntity implements WorkspaceScoped
 {
     public const SOURCE_AGENT = 'agent';
     public const SOURCE_CONVERSATION = 'conversation';
+    /** Corrected by hand in the canvas. */
+    public const SOURCE_EDITOR = 'editor';
 
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -114,6 +116,17 @@ class TrainingScenarioEntity implements WorkspaceScoped
         if ($succeeded) {
             $this->scenario['rejouable'] = true;
         }
+    }
+
+    /**
+     * The text around the gestures, edited in the canvas: the version keeps
+     * its gestures and its rehearsal, only what it says changes.
+     *
+     * @param array<mixed> $scenario
+     */
+    public function rewrite(array $scenario): void
+    {
+        $this->scenario = $scenario;
     }
 
     public function replay(): void
