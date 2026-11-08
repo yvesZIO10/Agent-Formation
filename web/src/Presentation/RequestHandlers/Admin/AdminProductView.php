@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Admin;
+
+use Easy\Http\Message\RequestMethod;
+use Easy\Router\Attributes\Route;
+use Presentation\Response\ViewResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+/**
+ * The screens of the administration drawn by React, after the same guard as
+ * the rest of /admin: anyone but a super-admin is sent to the application.
+ */
+#[Route(path: '/[dashboard]?', method: RequestMethod::GET)]
+#[Route(path: '/[users|workspaces|plans|subscriptions|orders|coupons|models:view]', method: RequestMethod::GET)]
+class AdminProductView extends AbstractAdminViewRequestHandler implements
+    RequestHandlerInterface
+{
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        return new ViewResponse('/templates/product.twig');
+    }
+}

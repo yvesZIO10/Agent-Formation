@@ -18,6 +18,12 @@ import { Workstations } from './pages/workstations';
 import { Training } from './pages/training';
 import { Chat } from './pages/chat';
 import { Inspiration } from './pages/inspiration';
+import { AdminShell } from './admin/shell';
+import { Dashboard } from './admin/dashboard';
+import {
+    CouponsList, OrdersList, PlansList, SubscriptionsList, UsersList, WorkspacesList,
+} from './admin/lists';
+import { Models } from './admin/models';
 
 const NotFound = () => (
     <div className="mx-auto max-w-lg p-6">
@@ -55,6 +61,18 @@ function App() {
                     <Route path="billing/orders/:id/receipt" element={<Receipt />} />
                     <Route path="billing/orders/:id" element={<Navigate to="receipt" replace />} />
                     <Route path="account/*" element={<Account />} />
+                    <Route path="*" element={<NotFound />} />
+                </Route>
+                <Route path="/admin" element={<AdminShell />}>
+                    <Route index element={<Dashboard />} />
+                    <Route path="dashboard" element={<Navigate to="/admin" replace />} />
+                    <Route path="users" element={<UsersList />} />
+                    <Route path="workspaces" element={<WorkspacesList />} />
+                    <Route path="plans" element={<PlansList />} />
+                    <Route path="subscriptions" element={<SubscriptionsList />} />
+                    <Route path="orders" element={<OrdersList />} />
+                    <Route path="coupons" element={<CouponsList />} />
+                    <Route path="models" element={<Models />} />
                     <Route path="*" element={<NotFound />} />
                 </Route>
                 <Route path="*" element={<NotFound />} />

@@ -16,8 +16,6 @@ import {
 navSectionView();
 
 const componentLoaders = [
-    { names: ['lc', 'list'], load: () => import('./list.js').then(({ listView }) => listView()) },
-    { names: ['dashboard', 'stats'], load: () => import('./dashboard.js').then(({ dashboardView }) => dashboardView()) },
     { names: ['user'], load: () => import('./user.js').then(({ userView }) => userView()) },
     { names: ['workspace'], load: () => import('./workspace.js').then(({ workspaceView }) => workspaceView()) },
     { names: ['plan'], load: () => import('./plan.js').then(({ planView }) => planView()) },
@@ -25,7 +23,6 @@ const componentLoaders = [
     { names: ['plansnapshot'], load: () => import('./plan-snapshot.js').then(({ planSnapshowView }) => planSnapshowView()) },
     { names: ['settings', 'models', 'llm', 'colorSchemes'], load: () => import('./settings.js').then(({ settingsView }) => settingsView()) },
     { names: ['coupon'], load: () => import('./coupon.js').then(({ couponView }) => couponView()) },
-    { names: ['aiModels'], load: () => import('./ai-models.js').then(({ aiModelsView }) => aiModelsView()) },
     { names: ['order'], load: () => import('./order.js').then(({ orderView }) => orderView()) },
     { names: ['languages'], load: () => import('./languages.js').then(({ languagesView }) => languagesView()) },
 ];

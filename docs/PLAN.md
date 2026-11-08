@@ -23,7 +23,7 @@ Proposition du 30/10/2026, à valider avant tout code. Elle suit la section 10 d
 | Composant | Technologie | Remarque |
 | --- | --- | --- |
 | Socle web | PHP 8.5.12, extrait d'Avatawork | Compatibilité des dépendances à vérifier en premier. Repli sur PHP 8.4 si une dépendance bloque |
-| Écrans du produit | React, shadcn/ui, Tailwind 4, Vite | PHP sert d'API. Le super-admin reste en Twig au départ |
+| Écrans du produit | React, shadcn/ui, Tailwind 4, Vite | PHP sert d'API. Le super-admin passe en React à son tour (lots admin-react), sur les mêmes composants |
 | Agent de bureau | Rust, processus séparé | Client MCP avec `rmcp`, le SDK Rust officiel de MCP. Pas de SDK Rust officiel pour Claude : appels HTTP directs |
 | Capture et montage | Fork léger d'OpenScreen, en dépôt séparé | Seulement le nom, le packaging, les mises à jour et la coupure du comptage d'usage |
 | Chaîne média | Rust, conteneur `media-worker` avec ffmpeg | HLS, miniatures, file de traitement |
