@@ -94,10 +94,11 @@ Décisions du fondateur du 09/11 :
   - `click_ms` arrive pour les deux clics (1,75 s et 4,99 s), chacun dans son chapitre ;
   - les zooms d'OpenScreen sont bien là ;
   - l'anneau se dessine sur le premier clic, à la pointe du curseur, à travers le zoom.
-- **Le défaut : rien sur le second clic.** Le rebond du curseur s'y voit, mais l'anneau n'apparaît pas, même image par image à 60 i/s.
-  - La cause est à chercher dans le compositeur d'OpenScreen (`effect_pointer`, `ctx.clicks`).
-  - Mon hypothèse : l'accélération de l'attente posée entre les deux gestes.
-  - Ce n'est pas réglé.
+- **Le défaut, trouvé et corrigé : rien sur le second clic.**
+  - **La cause.** Les secondes d'un effet sont celles de la règle d'OpenScreen, c'est-à-dire la prise brute : une coupe y laisse un trou, une accélération n'y étire rien. L'agent donnait la durée de la vidéo exportée, plus courte, si bien que l'effet s'arrêtait avant le second clic. Un deuxième essai, sur la prise sans ses coupes, était encore trop court.
+  - **La correction.** L'anneau couvre maintenant toute la prise brute.
+  - **La vérification.** Sur ce poste, par `openscreen mcp` avec le vrai rendu d'OpenScreen, sans toucher la souris. J'ai pris une copie d'une prise locale et j'ai fait le même montage que l'agent : coupe au début et à la fin, attente accélérée ×4 entre deux clics, anneau. Résultat : l'anneau se voit sur les deux clics. `getFrames` passe par le même compositeur que l'export.
+  - **À noter** : cet essai a laissé deux projets « Essai anneau (Claude) » dans OpenScreen.
 - **Deux observations en chemin :**
   - Une tâche dont la cible tombe au bord droit de la fenêtre du bac à sable échoue : la garde refuse de cliquer sur une cible coupée.
   - L'agent installé sur le PC du fondateur, appairé à la même entreprise, a pris une demande d'essai et s'est arrêté, parce qu'une autre fenêtre était devant. Aucune demande ne peut viser un poste précis. Point ajouté au backlog.

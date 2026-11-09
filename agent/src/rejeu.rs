@@ -270,7 +270,9 @@ pub fn chapitres(
 
 /// Raccourcit les attentes du regard. Le premier clic cale notre horloge sur celle de la vidéo ;
 /// sans clic, `startedAt` d'OpenScreen sert de repère. Rend le temps retiré et les chapitres de la vidéo montée.
-fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapitre>, u64), String> {
+type Montage = (f64, Vec<Chapitre>, u64, Option<String>);
+
+fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<Montage, String> {
     let (plages, premier_clic) = (&mesures.plages, mesures.premier_clic);
     let decalage = match (premier_clic_video(&prise.video_path), premier_clic) {
         (Some(video), Some(nous)) => video - nous,
@@ -284,9 +286,14 @@ fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapi
     for &vitesse in &vitesses {
         mcp.accelerer(&prise.project_id, vitesse)?;
     }
+    // L'anneau n'est qu'un repère : sans lui, la vidéo part quand même, et le bilan dit pourquoi.
+    // Ses secondes sont celles de la règle d'OpenScreen, la prise brute : une coupe y laisse un
+    // trou, une accélération n'y étire rien (essai réel du 09/11). Il couvre donc toute la prise,
+    // un rien avant sa fin.
+    let anneau = mcp.marquer_clics(&prise.project_id, (prise.duration_sec - 0.05).max(0.0)).err();
     let chapitres = chapitres(&mesures.debuts, decalage, &trims, &vitesses, prise.duration_sec);
     let duree_ms = sur_export(prise.duration_sec, &trims, &vitesses).round() as u64;
-    Ok((attentes.iter().map(|(a, b)| b - a).sum(), chapitres, duree_ms))
+    Ok((attentes.iter().map(|(a, b)| b - a).sum(), chapitres, duree_ms, anneau))
 }
 
 #[derive(Serialize)]
@@ -492,11 +499,8 @@ fn exporter(mcp: &Mcp, prise: &Prise, mesures: &Mesures, sortie: &Path) -> Expor
     let debut = Instant::now();
     let (mut coupe, mut chapitres, mut duree_ms) = (0.0, Vec::new(), 0);
     let mut anneau = None;
-    let resultat = monter(mcp, prise, mesures).and_then(|(c, ch, d)| {
-        (coupe, chapitres, duree_ms) = (c, ch, d);
-        // L'anneau n'est qu'un repère : sans lui, la vidéo part quand même, et le bilan dit pourquoi.
-        // Un rien avant la fin, pour rester dans la ligne de temps qu'OpenScreen a calculée.
-        anneau = mcp.marquer_clics(&prise.project_id, (d.saturating_sub(50)) as f64 / 1000.0).err();
+    let resultat = monter(mcp, prise, mesures).and_then(|(c, ch, d, a)| {
+        (coupe, chapitres, duree_ms, anneau) = (c, ch, d, a);
         mcp.exporter(&prise.project_id, sortie)
     });
     let octets = fs::metadata(sortie).map(|m| m.len()).unwrap_or(0);
@@ -840,6 +844,8 @@ mod tests {
         let anneau = appels.iter().position(|a| a["outil"] == "addEffect").expect("anneau de clic");
         let args = &appels[anneau]["args"];
         assert_eq!((args["projectId"].as_str(), args["startSec"].as_f64(), args["target"].as_str()), (Some("projet"), Some(0.0), Some("image")));
+        // Sur la règle d'OpenScreen, la prise brute de 30 s : pas la vidéo exportée, plus courte.
+        assert_eq!(args["endSec"].as_f64(), Some(29.95));
         assert!(args["effect"]["code"].as_str().unwrap().contains("ctx.clicks"));
         assert!(anneau < appels.len() - 1);
         assert!(!noms(&appels).contains(&"setEditorSettings"), "pas de secousse à chaque clic");
