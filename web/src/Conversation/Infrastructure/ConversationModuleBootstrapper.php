@@ -10,6 +10,7 @@ use Conversation\Application\Tools\GetJobStatusTool;
 use Conversation\Application\Tools\ReadDocumentTool;
 use Conversation\Application\Tools\StartRecordingTool;
 use Conversation\Application\Tools\StartRehearsalTool;
+use Conversation\Application\Tools\EditVideoTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
 use Conversation\Application\Tools\WriteDocumentTool;
@@ -29,6 +30,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         StartRecordingTool::class,
         WriteDocumentTool::class,
         ReadDocumentTool::class,
+        EditVideoTool::class,
     ];
 
     public function __construct(

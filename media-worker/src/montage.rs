@@ -15,13 +15,15 @@ pub enum Partie {
     Conclusion,
 }
 
-/// Un chapitre de la vidéo filmée : son étape, ses bornes et son clic, en ms.
+/// Un chapitre de la vidéo filmée : son étape, ses bornes et son clic, en ms ; et la pause demandée après lui
+/// (une correction, lot 5, E), 0 sans pause.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Chapitre {
     pub etape: u64,
     pub debut: u64,
     pub fin: u64,
     pub clic: Option<u64>,
+    pub pause: u64,
 }
 
 /// La police de l'image du préparateur (Debian, paquet fonts-dejavu-core, venu avec ffmpeg) : rien à télécharger.
@@ -99,8 +101,10 @@ pub fn planifier(chapitres: &[Chapitre], voix: &[(Partie, u64)]) -> Plan {
         t += avant;
         let longueur = c.fin.saturating_sub(c.debut);
         place(&mut debuts, Partie::Etape(c.etape), t);
-        let mut apres =
-            duree_de(Partie::Etape(c.etape)).map_or(0, |d| parle(d).saturating_sub(longueur));
+        // L'image tenue : ce que la voix dépasse du chapitre, puis la pause demandée.
+        let mut apres = duree_de(Partie::Etape(c.etape))
+            .map_or(0, |d| parle(d).saturating_sub(longueur))
+            + c.pause;
         let clic = c.clic.map(|k| t + k.saturating_sub(c.debut).min(longueur));
         t += longueur + apres;
         if i + 1 == chapitres.len()
@@ -121,6 +125,7 @@ pub fn planifier(chapitres: &[Chapitre], voix: &[(Partie, u64)]) -> Plan {
             debut: depart,
             fin: t,
             clic,
+            pause: c.pause,
         });
     }
     Plan {
@@ -241,7 +246,33 @@ mod tests {
             debut,
             fin,
             clic,
+            pause: 0,
         }
+    }
+
+    #[test]
+    fn une_pause_ralentit_son_etape() {
+        // « Ralentis l'étape 1 » : 2 s de plus sur sa dernière image, après sa voix ; l'étape 2 suit d'autant.
+        let chapitres = [
+            Chapitre {
+                pause: 2000,
+                ..ch(1, 0, 3000, Some(1500))
+            },
+            ch(2, 3000, 6000, None),
+        ];
+        let plan = planifier(&chapitres, &[(Partie::Etape(1), 4000)]);
+        // 0,3 + 4 + 0,4 = 4,7 s de parole sur 3 s : 1,7 s tenues, puis la pause.
+        assert_eq!(
+            plan.morceaux[0],
+            Morceau {
+                debut: 0,
+                fin: 3000,
+                avant: 0,
+                apres: 3700
+            }
+        );
+        assert_eq!(plan.chapitres[1].debut, 6700);
+        assert_eq!(plan.duree, 9700);
     }
 
     #[test]

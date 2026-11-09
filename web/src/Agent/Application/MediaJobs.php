@@ -122,7 +122,10 @@ class MediaJobs
             'source_url' => $this->store->getUrl($asset->sourceKey(), self::LINK_SECONDS, inside: true),
             'size' => $asset->getSize(),
             'sha256' => $asset->getSha256(),
-            'chapters' => $this->filmed($asset),
+            // A pause asked after a step (lot 5, E) holds its last image a little longer.
+            'chapters' => array_map(static fn(array $c): array => $c + [
+                'pause_ms' => (int) ($asset->getNarration()['edits']['pauses'][(string) $c['step']] ?? 0),
+            ], $this->filmed($asset)),
             // The title screen, while the introduction is said (lot 5, D).
             'title' => $this->playback->tutorialTitle($asset),
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),

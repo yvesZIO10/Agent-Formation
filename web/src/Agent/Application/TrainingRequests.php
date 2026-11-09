@@ -209,7 +209,7 @@ final class TrainingRequests
             // The video of the recording, from its upload to the player.
             'video' => ($video = $this->playback->ofRequest($request)) === null
                 ? null
-                : ['id' => (string) $video->getId(), 'status' => $video->getStatus(), 'failure_reason' => $video->getFailureReason()],
+                : ['id' => (string) $video->getId(), 'status' => $video->getStatus(), 'failure_reason' => $video->getFailureReason(), 'montage' => $video->getMontage()],
         ];
     }
 

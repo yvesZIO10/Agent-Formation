@@ -15,6 +15,11 @@ use Doctrine\ORM\EntityManagerInterface;
  * the comment of each step, the conclusion. One WAV track each, kept in the
  * bucket under the video; a track whose text and voice did not change is
  * not asked again, so a correction pays only for what it changes.
+ *
+ * The corrections asked in plain words (lot 5, E) are kept with the video,
+ * in `narration.edits`: a text said in place of the filmed one (`texts`, by
+ * `introduction`, `step:N` or `conclusion`; empty: nothing said), the voice
+ * (`voice`), and a pause after a step (`pauses`, ms by step).
  */
 class Narrations
 {
@@ -40,7 +45,8 @@ class Narrations
         if (!$provider->isConfigured()) {
             throw new VoiceUnavailable('Aucune voix off n\'est réglée dans l\'administration.');
         }
-        $voice = $provider->defaultVoice();
+        $chosen = $asset->getNarration()['edits']['voice'] ?? null;
+        $voice = in_array($chosen, array_column($provider->voices(), 'id'), true) ? (string) $chosen : $provider->defaultVoice();
         $spent = (int) ($asset->getNarration()['spent_micro_usd'] ?? 0);
         $known = [];
         foreach ($asset->getNarration()['tracks'] ?? [] as $track) {
@@ -66,8 +72,8 @@ class Narrations
         }
 
         $narration = ['provider' => $provider->key(), 'voice' => $voice, 'spent_micro_usd' => $spent, 'tracks' => $tracks];
-        // The filmed chapters stay: the next montage starts from them. The old placements go with the old voice.
-        $asset->narrate($narration + array_intersect_key($asset->getNarration() ?? [], ['filmed' => true]));
+        // The filmed chapters and the corrections stay: the next montage starts from them. The old placements go with the old voice.
+        $asset->narrate($narration + array_intersect_key($asset->getNarration() ?? [], ['filmed' => true, 'edits' => true]));
         $this->em->flush();
 
         return $narration;
@@ -83,22 +89,51 @@ class Narrations
     {
         $scenario = $asset->getScenario()?->getScenario() ?? [];
         $parts = [];
-        $intro = MediaPlayback::plain((string) ($scenario['introduction'] ?? ''));
+        $intro = self::said($asset, 'introduction', (string) ($scenario['introduction'] ?? ''));
         if ($intro !== '') {
             $parts[] = ['introduction', null, $intro];
         }
         foreach ($asset->getChapters() as $chapter) {
             $step = $scenario['etapes'][$chapter['step'] - 1] ?? [];
-            $text = MediaPlayback::plain(is_array($step) ? (string) ($step['commentaire'] ?? '') : '');
+            $text = self::said($asset, "step:{$chapter['step']}", is_array($step) ? (string) ($step['commentaire'] ?? '') : '');
             if ($text !== '') {
                 $parts[] = ['step', $chapter['step'], $text];
             }
         }
-        $outro = MediaPlayback::plain((string) ($scenario['conclusion'] ?? ''));
+        $outro = self::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? ''));
         if ($outro !== '') {
             $parts[] = ['conclusion', null, $outro];
         }
 
         return $parts;
+    }
+
+    /** What is said for a part, as plain text: the corrected text when there is one, else the filmed one. */
+    public static function said(MediaAssetEntity $asset, string $part, string $filmed): string
+    {
+        $texts = $asset->getNarration()['edits']['texts'] ?? [];
+
+        return MediaPlayback::plain(is_array($texts) && is_string($texts[$part] ?? null) ? $texts[$part] : $filmed);
+    }
+
+    /**
+     * What a correction starts from: what each part says now, the voice, the
+     * voices to choose from, the pauses, and where the montage is.
+     *
+     * @return array<string,mixed>
+     */
+    public function summary(MediaAssetEntity $asset): array
+    {
+        $provider = $this->voices->current();
+        $chosen = $asset->getNarration()['edits']['voice'] ?? null;
+
+        return [
+            'said' => array_map(static fn(array $p): array => ['part' => $p[0], 'step' => $p[1], 'text' => $p[2]], $this->parts($asset)),
+            'steps' => array_column($asset->getChapters(), 'step'),
+            'voice' => is_string($chosen) ? $chosen : $provider->defaultVoice(),
+            'voices' => array_column($provider->voices(), 'id'),
+            'pauses_seconds' => array_map(static fn(int $ms): float => $ms / 1000, $asset->getNarration()['edits']['pauses'] ?? []),
+            'montage' => $asset->getMontage(),
+        ];
     }
 }

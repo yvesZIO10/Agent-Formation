@@ -96,7 +96,7 @@ final class MediaPlaybackTest extends AgentTestCase
 
         $training = $this->em()->find(TrainingRequestEntity::class, new Id($this->requestId));
         self::assertInstanceOf(TrainingRequestEntity::class, $training);
-        self::assertSame(['id' => $this->asset, 'status' => 'ready', 'failure_reason' => null], $this->service(TrainingRequests::class)->progress($training)['video']);
+        self::assertSame(['id' => $this->asset, 'status' => 'ready', 'failure_reason' => null, 'montage' => null], $this->service(TrainingRequests::class)->progress($training)['video']);
     }
 
     public function testOnlyTheCompanysCreatorsPlayIt(): void
