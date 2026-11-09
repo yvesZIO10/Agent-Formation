@@ -37,6 +37,7 @@ final class TrainingRequests
         private EntityManagerInterface $em,
         private SecurityAuditTrail $audit,
         private ScenarioPreviews $previews,
+        private MediaPlayback $playback,
     ) {
     }
 
@@ -205,6 +206,10 @@ final class TrainingRequests
             // The steps of this version that have a preview to show.
             'previews' => $request->getCurrentScenario() === null ? [] : array_keys($this->previews->of($request->getCurrentScenario())),
             'run' => $current,
+            // The video of the recording, from its upload to the player.
+            'video' => ($video = $this->playback->ofRequest($request)) === null
+                ? null
+                : ['id' => (string) $video->getId(), 'status' => $video->getStatus(), 'failure_reason' => $video->getFailureReason()],
         ];
     }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { FileVideo } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -8,6 +8,9 @@ import { Button } from '../ui/button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
+
+// The player and hls.js come with the first video, not with the page.
+const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 
 const statusLabels = () => ({
     submitted: __('Waiting for the agent'),
@@ -235,6 +238,9 @@ export function Training() {
                                 {item.failure_reason && <Alert variant="destructive">{item.failure_reason}</Alert>}
                                 {item.scenario && <Scenario scenario={item.scenario} />}
                                 {['proposed', 'validated'].includes(item.status) && <Decision path={`${path}/${item.id}`} item={item} reload={reload} />}
+                                {item.video && (
+                                    <Suspense fallback={null}><Player workspace={workspace} mediaId={item.video.id} compact /></Suspense>
+                                )}
                                 {item.status !== 'submitted' && <Journal path={`${path}/${item.id}`} />}
                             </Card>
                         </li>

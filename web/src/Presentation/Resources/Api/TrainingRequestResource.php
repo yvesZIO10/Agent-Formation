@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Resources\Api;
 
+use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use JsonSerializable;
 use Presentation\Resources\DateTimeResource;
@@ -12,6 +13,8 @@ class TrainingRequestResource implements JsonSerializable
 {
     public function __construct(
         private TrainingRequestEntity $request,
+        /** For the people of the company only: a workstation is never told about the video. */
+        private ?MediaAssetEntity $video = null,
     ) {
     }
 
@@ -28,6 +31,6 @@ class TrainingRequestResource implements JsonSerializable
             'scenario_version' => $this->request->getCurrentScenario()?->getNumber(),
             'is_rehearsed' => $this->request->isRehearsed(),
             'created_at' => new DateTimeResource($this->request->getCreatedAt()),
-        ];
+        ] + ($this->video === null ? [] : ['video' => ['id' => (string) $this->video->getId(), 'status' => $this->video->getStatus()]]);
     }
 }

@@ -15,6 +15,9 @@ import { templates } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
 // The editor of the canvas is loaded when the canvas opens, not with the thread.
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
+// The player and hls.js come with the first video, not with the thread.
+const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
+const VIDEO_READY = 'La vidéo est prête';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 /**
@@ -391,7 +394,7 @@ function UserActions({ message, onEdit }) {
     );
 }
 
-function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen, onOpenAnswer }) {
+function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen, onOpenAnswer, workspace, video }) {
     if (message.role === 'user') {
         return (
             <div className="motion-message group/user grid justify-items-end gap-1.5">
@@ -420,6 +423,12 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
             )}
             {chips.length > 0 && <div className="mt-2">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
             {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
+            {/* The note of the platform that says the video is ready carries its player. */}
+            {message.note && message.text.startsWith(VIDEO_READY) && video?.id && (
+                <div className="mt-3 max-w-[640px]">
+                    <Suspense fallback={null}><Player workspace={workspace} mediaId={video.id} compact /></Suspense>
+                </div>
+            )}
             {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} />)}
             {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
             {/* A note of the platform is neither regenerated nor rated: no model wrote it. */}
@@ -1112,6 +1121,8 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                                     onEdit={(said) => setText(said)}
                                     onOpen={onOpen}
                                     onOpenAnswer={openAnswer}
+                                    workspace={workspace}
+                                    video={request?.video}
                                 />
                             ))}
                             <div ref={bottom} />
