@@ -17,6 +17,12 @@ Le lot 4 est livré : la vidéo filmée part du poste, devient du HLS chiffré, 
 - **Le PDF** : `SimplePdfGenerator` gère le texte en Windows-1252, mais pas les images.
 - **Le logo** n'existe que pour la plateforme, pas pour chaque entreprise.
 
+**Révision du 09/11, à l'étape B.** **Le floutage est abandonné.**
+- **Pourquoi.** OpenScreen pose déjà ses zooms sur les clics à l'arrêt de la prise, et ces zooms font bouger l'image. Un flou posé après coup par le préparateur ne tomberait donc plus sur la donnée. Le fondateur ne veut rien sacrifier d'OpenScreen. L'utilisateur filme avec des données non sensibles.
+- **Ce qui disparaît du plan** : le repérage des zones sensibles (B), la relecture des flous (C), les flous du guide (D), et les flous de `edit_video` (E).
+- **Le clic du guide** est marqué par l'effet de clic d'OpenScreen (`clickImpact`), dessiné dans la vidéo elle-même, et non par un cercle ajouté après coup.
+- **Une piste pour plus tard** : poser un flou dans OpenScreen avant l'export, dans le cadre de l'enregistrement, pour qu'il suive les zooms.
+
 ## Le partage des rôles
 
 - **Le poste (OpenScreen), au moment du film :**

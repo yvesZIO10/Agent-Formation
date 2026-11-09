@@ -30,6 +30,7 @@ const ATTENTE_EFFET: f64 = 0.0;
 #[cfg(test)]
 const PAUSE_PRISE: f64 = 0.0;
 const AVANT_GESTE: f64 = 0.3;
+const FIN_CLIC: f64 = 0.25; // la pause après le geste et le relâchement du bouton
 const TEMPS_LECTURE: f64 = 0.9; // ce qu'il reste à l'écran après un geste, pour que le spectateur voie son effet
 const DUREE_ATTENTE: f64 = 0.4; // durée d'une attente une fois accélérée
 const VITESSE_MAX: f64 = 16.0; // limite d'OpenScreen
@@ -219,6 +220,9 @@ pub struct Chapitre {
     pub step: usize,
     pub start_ms: u64,
     pub end_ms: u64,
+    /// L'instant du clic de l'étape sur la vidéo montée : l'image du guide. Absent pour une saisie ou une touche.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub click_ms: Option<u64>,
 }
 
 /// Un instant de la prise (en secondes) sur la vidéo exportée (en millisecondes) : les coupes l'avancent,
@@ -239,20 +243,27 @@ pub fn sur_export(t: f64, trims: &[(i64, i64)], vitesses: &[(i64, i64, f64)]) ->
 
 /// Les chapitres de la vidéo exportée, depuis le début de chaque geste sur notre horloge. Le premier part de zéro,
 /// chacun finit où le suivant commence, le dernier à la fin de la vidéo.
-pub fn chapitres(debuts: &[(usize, f64)], decalage: f64, trims: &[(i64, i64)], vitesses: &[(i64, i64, f64)], duree: f64) -> Vec<Chapitre> {
+pub fn chapitres(
+    debuts: &[(usize, f64, Option<f64>)],
+    decalage: f64,
+    trims: &[(i64, i64)],
+    vitesses: &[(i64, i64, f64)],
+    duree: f64,
+) -> Vec<Chapitre> {
     let fin = sur_export(duree, trims, vitesses).round() as u64;
     let departs: Vec<u64> = debuts
         .iter()
         .enumerate()
-        .map(|(i, &(_, t))| if i == 0 { 0 } else { (sur_export((t + decalage - AVANT_GESTE).max(0.0), trims, vitesses).round() as u64).min(fin) })
+        .map(|(i, &(_, t, _))| if i == 0 { 0 } else { (sur_export((t + decalage - AVANT_GESTE).max(0.0), trims, vitesses).round() as u64).min(fin) })
         .collect();
     debuts
         .iter()
         .enumerate()
-        .map(|(i, &(step, _))| Chapitre {
+        .map(|(i, &(step, _, clic))| Chapitre {
             step,
             start_ms: departs[i],
             end_ms: departs.get(i + 1).copied().unwrap_or(fin).max(departs[i]),
+            click_ms: clic.map(|c| (sur_export((c + decalage).max(0.0), trims, vitesses).round() as u64).min(fin)),
         })
         .collect()
 }
@@ -260,6 +271,7 @@ pub fn chapitres(debuts: &[(usize, f64)], decalage: f64, trims: &[(i64, i64)], v
 /// Raccourcit les attentes du regard. Le premier clic cale notre horloge sur celle de la vidéo ;
 /// sans clic, `startedAt` d'OpenScreen sert de repère. Rend le temps retiré et les chapitres de la vidéo montée.
 fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapitre>, u64), String> {
+    mcp.marquer_clics(&prise.project_id)?;
     let (plages, premier_clic) = (&mesures.plages, mesures.premier_clic);
     let decalage = match (premier_clic_video(&prise.video_path), premier_clic) {
         (Some(video), Some(nous)) => video - nous,
@@ -289,6 +301,8 @@ pub struct Export {
     /// Pour la plateforme : la durée de la vidéo montée et ses chapitres, une étape chacun.
     pub duree_ms: u64,
     pub chapitres: Vec<Chapitre>,
+    /// Les zooms posés par OpenScreen sur les clics.
+    pub zooms: u32,
 }
 
 /// Une exécution, mesurée. `usage` et `cout_usd` préparent C12.
@@ -359,7 +373,7 @@ struct Mesures {
     secondes: f64,
     plages: Vec<(f64, f64)>,
     /// Le numéro de l'étape et le début de son geste, sur notre horloge : les chapitres de la vidéo.
-    debuts: Vec<(usize, f64)>,
+    debuts: Vec<(usize, f64, Option<f64>)>,
     premier_clic: Option<f64>,
     vols: usize,
 }
@@ -458,7 +472,10 @@ fn tourner(
         journal::noter(Evenement { phase, etape: numero.get(), action, decision, raison, duree_ms, ecran: None });
         fait?;
         plages.push((debut_geste, horloge()));
-        debuts.push((e.etapes.iter().position(|x| std::ptr::eq(x, etape)).map_or(numero.get(), |i| i + 1), debut_geste));
+        let rang = e.etapes.iter().position(|x| std::ptr::eq(x, etape)).map_or(numero.get(), |i| i + 1);
+        // Le clic part à la fin du geste, avant la courte pause qui le suit.
+        let clic = (!matches!(etape.action, Action::Type | Action::Key)).then(|| (horloge() - FIN_CLIC).max(debut_geste));
+        debuts.push((rang, debut_geste, clic));
         arret.pause(PAUSE_LECTURE)
     };
     let arret_etape = deroule(e.etapes, voir, agir);
@@ -487,6 +504,7 @@ fn exporter(mcp: &Mcp, prise: &Prise, mesures: &Mesures, sortie: &Path) -> Expor
         erreur: resultat.err(),
         duree_ms,
         chapitres,
+        zooms: prise.auto_zooms,
     }
 }
 
@@ -812,8 +830,15 @@ mod tests {
         assert_eq!(noms(&appels)[1], "stopRecording");
         assert_eq!(*noms(&appels).last().unwrap(), "exportVideo");
         assert!(noms(&appels).contains(&"addTrims"));
+        // L'effet de clic d'OpenScreen marque les clics, avant l'export.
+        let reglage = appels.iter().position(|a| a["outil"] == "setEditorSettings").expect("effet de clic");
+        assert_eq!(appels[reglage]["args"], json!({"projectId": "projet", "cursor": {"clickImpact": true}}));
+        assert!(reglage < appels.len() - 1);
         let export = bilan.export.as_ref().unwrap();
         assert!(export.reussi && dossier.join("word.mp4").exists());
+        assert_eq!(export.zooms, 2, "les zooms posés par OpenScreen à l'arrêt");
+        let clics: Vec<bool> = export.chapitres.iter().map(|c| c.click_ms.is_some()).collect();
+        assert_eq!(clics, [true, false], "un instant de clic pour le clic, aucun pour la saisie");
         assert_eq!(bilan.usage.appels, 3);
         assert_eq!(bilan.usage.entree, 3000);
         assert!((bilan.cout_usd - (3000.0 * 0.10 + 600.0 * 0.50) / 1e6).abs() < 1e-12);
@@ -1213,14 +1238,15 @@ mod chapitres_tests {
     #[test]
     fn un_chapitre_par_etape_bout_a_bout_jusqu_a_la_fin() {
         let (trims, vitesses) = (vec![(0, 2000), (28_000, 30_000)], vec![(10_000, 20_000, 4.0)]);
-        // Les gestes commencent à 3 s, 8,3 s et 21,3 s de notre horloge, sans décalage avec la vidéo.
-        let ch = chapitres(&[(1, 3.0), (2, 8.3), (4, 21.3)], 0.0, &trims, &vitesses, 30.0);
+        // Les gestes commencent à 3 s, 8,3 s et 21,3 s de notre horloge, sans décalage avec la vidéo ;
+        // les clics partent à 4 s et 22 s, la saisie de l'étape 2 n'en a pas.
+        let ch = chapitres(&[(1, 3.0, Some(4.0)), (2, 8.3, None), (4, 21.3, Some(22.0))], 0.0, &trims, &vitesses, 30.0);
         assert_eq!(
             ch,
             vec![
-                Chapitre { step: 1, start_ms: 0, end_ms: 6000 },
-                Chapitre { step: 2, start_ms: 6000, end_ms: 11_500 },
-                Chapitre { step: 4, start_ms: 11_500, end_ms: 18_500 },
+                Chapitre { step: 1, start_ms: 0, end_ms: 6000, click_ms: Some(2000) },
+                Chapitre { step: 2, start_ms: 6000, end_ms: 11_500, click_ms: None },
+                Chapitre { step: 4, start_ms: 11_500, end_ms: 18_500, click_ms: Some(12_500) },
             ],
             "une étape facultative sautée garde son numéro"
         );

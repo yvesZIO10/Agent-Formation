@@ -188,7 +188,10 @@ class MediaAssets
      * The chapters as the agent timed them: one per step, in order, inside the
      * video. Anything else is refused rather than shown wrong.
      *
-     * @return list<array{step:int,start_ms:int,end_ms:int}>
+     * The click of a step (`click_ms`, lot 5) is optional: none for typing
+     * or a key, and agents before lot 5 send none.
+     *
+     * @return list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}>
      */
     private function chapters(mixed $chapters, int $durationMs, int $steps): array
     {
@@ -201,12 +204,14 @@ class MediaAssets
             $step = is_array($chapter) ? ($chapter['step'] ?? null) : null;
             $start = is_array($chapter) ? ($chapter['start_ms'] ?? null) : null;
             $end = is_array($chapter) ? ($chapter['end_ms'] ?? null) : null;
+            $click = is_array($chapter) ? ($chapter['click_ms'] ?? null) : null;
             $valid = is_int($step) && is_int($start) && is_int($end) && $step >= 1 && ($steps === 0 || $step <= $steps)
-                && $start >= $previous && $end >= $start && $end <= $durationMs;
+                && $start >= $previous && $end >= $start && $end <= $durationMs
+                && ($click === null || (is_int($click) && $click >= 0 && $click <= $durationMs));
             if (!$valid) {
                 throw new InvalidArgumentException('Un chapitre doit suivre le précédent, dans la durée de la vidéo.');
             }
-            $clean[] = ['step' => $step, 'start_ms' => $start, 'end_ms' => $end];
+            $clean[] = ['step' => $step, 'start_ms' => $start, 'end_ms' => $end] + ($click === null ? [] : ['click_ms' => $click]);
             $previous = $start;
         }
 

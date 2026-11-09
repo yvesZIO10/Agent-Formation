@@ -220,7 +220,7 @@ mod tests {
     fn video(dossier: &Path, contenu: &str) -> Envoi {
         let fichier = dossier.join("tuto.mp4");
         fs::write(&fichier, contenu).unwrap();
-        Envoi { execution: "e1".into(), fichier, duree_ms: 5000, chapitres: vec![Chapitre { step: 1, start_ms: 0, end_ms: 5000 }] }
+        Envoi { execution: "e1".into(), fichier, duree_ms: 5000, chapitres: vec![Chapitre { step: 1, start_ms: 0, end_ms: 5000, click_ms: Some(1200) }] }
     }
 
     #[test]

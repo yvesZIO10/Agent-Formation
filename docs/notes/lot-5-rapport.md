@@ -58,3 +58,33 @@ Décisions du fondateur du 09/11 :
 **Reste pour le fondateur**
 - Saisir la clé OpenAI dans Paramètres › Voix off.
 - Écouter les voix, en choisir une, puis enregistrer.
+
+## B : au film
+
+**Changement de plan (fondateur, 09/11).** **Le floutage est abandonné.**
+- OpenScreen pose déjà ses zooms sur les clics à l'arrêt de la prise (`stopRecording`), et ces zooms font bouger l'image : un flou posé après coup par le préparateur tomberait à côté de la donnée.
+- Le fondateur ne veut rien sacrifier d'OpenScreen. L'utilisateur filme donc avec des données non sensibles.
+- Une piste reste pour plus tard : un flou posé dans OpenScreen avant l'export, qui suivrait les zooms.
+
+**Agent**
+- **Zooms.** Ils sont posés par OpenScreen à l'arrêt de la prise ; l'agent ne les refait pas. Leur nombre (`autoZooms`) est maintenant gardé dans le bilan de l'export.
+- **Effet de clic.** L'agent appelle `setEditorSettings` avec `cursor.clickImpact`, avant l'export. Chaque clic est ainsi marqué dans la vidéo, et l'image du guide le montrera sans cercle ajouté après coup.
+- **Instant du clic.** Chaque chapitre porte `click_ms`, l'instant du clic de l'étape sur la vidéo montée, après les coupes et accélérations. Une saisie ou une touche n'en a pas. Le guide (étape D) tirera son image de cet instant.
+
+**Plateforme**
+- `POST /runs/{id}/video` accepte `click_ms`, facultatif et dans la durée de la vidéo, sinon il refuse avec 422.
+- Les agents d'avant le lot 5 restent acceptés.
+- `api-agent.md` est à jour.
+
+**Tests**
+- Agent :
+  - les chapitres portent l'instant du clic, après coupes et accélérations, et rien pour une saisie ;
+  - le rejeu complet règle l'effet de clic avant l'export et compte les zooms.
+- Plateforme : `MediaUploadTest` vérifie que l'instant du clic est gardé, et qu'un instant hors de la vidéo ou illisible est refusé.
+- **Résultats** :
+  - `cargo test` : 121 tests OK. Un seul test échoue, celui du raccourci Ctrl+Alt+Q : l'agent installé sur ce poste (processus `agent servir`) tient déjà le raccourci. Il échoue de la même façon sans ces changements. La CI le passe.
+  - `clippy` : propre.
+  - `phpunit` sur les médias et l'isolation : 331 tests OK.
+  - `phpstan` et `phpcs` : aucune erreur.
+
+**Reste** : un essai réel avec le vrai OpenScreen, pour voir l'effet de clic dans la vidéo exportée. Il demande un nouvel installateur et le bac à sable.

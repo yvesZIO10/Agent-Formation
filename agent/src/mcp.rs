@@ -34,6 +34,9 @@ pub struct Prise {
     pub video_path: String,
     pub duration_sec: f64,
     pub recording_started_at: f64,
+    /// Les zooms qu'OpenScreen a posés sur les clics à l'arrêt de la prise.
+    #[serde(default)]
+    pub auto_zooms: u32,
 }
 
 pub struct Mcp {
@@ -108,6 +111,12 @@ impl Mcp {
     pub fn accelerer(&self, projet: &str, (a, b, vitesse): (i64, i64, f64)) -> Result<(), String> {
         let args = json!({"projectId": projet, "startSec": s(a), "endSec": s(b), "speed": vitesse});
         self.appeler("addSpeed", args, DELAI_MONTAGE).map(|_| ())
+    }
+
+    /// L'effet de clic d'OpenScreen : il marque chaque clic dans la vidéo, et l'image du guide le montre.
+    pub fn marquer_clics(&self, projet: &str) -> Result<(), String> {
+        let args = json!({"projectId": projet, "cursor": {"clickImpact": true}});
+        self.appeler("setEditorSettings", args, DELAI_MONTAGE).map(|_| ())
     }
 
     pub fn exporter(&self, projet: &str, chemin: &Path) -> Result<(), String> {

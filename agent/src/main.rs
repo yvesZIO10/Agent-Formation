@@ -818,6 +818,7 @@ mod tests {
             erreur: Some("GPU absent".into()),
             duree_ms: 0,
             chapitres: vec![],
+            zooms: 0,
         });
         assert!(cause_film(&b).ends_with("l'export de la vidéo a échoué : GPU absent"));
     }

@@ -75,6 +75,11 @@ final class MediaUploadTest extends AgentTestCase
             ['processing', 2],
             array_values($this->connection()->fetchAssociative('SELECT status, JSON_LENGTH(chapters) FROM media_asset') ?: []),
         );
+        // Lot 5 : the click of a step is kept for the image of the guide; a typing has none.
+        self::assertSame(
+            ['1200', null],
+            array_values($this->connection()->fetchAssociative("SELECT JSON_UNQUOTE(JSON_EXTRACT(chapters, '$[0].click_ms')), JSON_EXTRACT(chapters, '$[1].click_ms') FROM media_asset") ?: []),
+        );
         self::assertSame(
             [MediaAssets::PART_BYTES + 1000, 6],
             array_map('intval', array_values($this->connection()->fetchAssociative('SELECT storage_bytes, video_seconds FROM workspace_usage') ?: [])),
@@ -116,6 +121,8 @@ final class MediaUploadTest extends AgentTestCase
             ['chapters' => [['step' => 2, 'start_ms' => 0, 'end_ms' => 100], ['step' => 1, 'start_ms' => -5, 'end_ms' => 10]]] + $base,
             ['chapters' => [['step' => 9, 'start_ms' => 0, 'end_ms' => 100]]] + $base,
             ['chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 999_999]]] + $base,
+            ['chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 100, 'click_ms' => 999_999]]] + $base,
+            ['chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 100, 'click_ms' => 'là']]] + $base,
         ] as $body) {
             $response = $this->agent('POST', "/api/agent/runs/{$this->recording}/video", $this->token, $body);
             self::assertSame(422, $response->getStatusCode(), json_encode($body) . ' ' . $response->getBody());
@@ -144,7 +151,7 @@ final class MediaUploadTest extends AgentTestCase
             'size' => strlen($video),
             'sha256' => hash('sha256', $video),
             'duration_ms' => 5_500,
-            'chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 2_000], ['step' => 2, 'start_ms' => 2_000, 'end_ms' => 5_500]],
+            'chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 2_000, 'click_ms' => 1_200], ['step' => 2, 'start_ms' => 2_000, 'end_ms' => 5_500]],
         ];
     }
 

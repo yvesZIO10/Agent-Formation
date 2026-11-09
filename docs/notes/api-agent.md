@@ -175,7 +175,7 @@ La vidéo d'un enregistrement part **après** `PATCH /runs/{id}` (`succeeded`) :
 
 ```json
 { "size": 182736455, "sha256": "…", "duration_ms": 94500,
-  "chapters": [ { "step": 1, "start_ms": 0, "end_ms": 6000 }, { "step": 2, "start_ms": 6000, "end_ms": 94500 } ] }
+  "chapters": [ { "step": 1, "start_ms": 0, "end_ms": 6000, "click_ms": 1200 }, { "step": 2, "start_ms": 6000, "end_ms": 94500 } ] }
 ```
 
 `201`, ou `200`-équivalent si le même fichier (taille et empreinte) est annoncé de nouveau : c'est la reprise.
@@ -186,7 +186,7 @@ La vidéo d'un enregistrement part **après** `PATCH /runs/{id}` (`succeeded`) :
 ```
 
 - `PUT` du morceau `[(n-1) × part_size, n × part_size[` du fichier sur `url`. Un lien vit une heure.
-- `chapters` : une entrée par étape filmée, dans l'ordre, sur la ligne de temps de la vidéo **exportée** (après les coupes et accélérations de l'agent). Le titre et le commentaire viennent du scénario.
+- `chapters` : une entrée par étape filmée, dans l'ordre, sur la ligne de temps de la vidéo **exportée** (après les coupes et accélérations de l'agent). Le titre et le commentaire viennent du scénario. `click_ms` (facultatif, lot 5) : l'instant du clic de l'étape, pour l'image du guide ; absent pour une saisie ou une touche.
 - Refus : `409 not_a_recording`, `409 another_file` (un autre fichier déjà annoncé), `409 video_quota_exceeded` (quota vidéo ou espace du plan), `422 invalid_video`, `503 media_unavailable`.
 
 `GET /runs/{id}/video` : la même réponse, avec les parties déjà reçues et un lien neuf pour chacune des autres.
