@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { Check, Code, Copy, Download, Eye, FileText, Loader2, Maximize2, Minimize2, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Code, Copy, Download, FileText, History, Loader2, Maximize2, Minimize2, MoreHorizontal, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
 import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { markdown, wordExtensions } from './extensions.js';
 import { BlockHandle, BubbleBar, SlashCommand } from './menus.jsx';
 import { fromMarkdown, sameGestures, ScenarioError, toMarkdown } from './scenario-doc.js';
@@ -33,6 +34,44 @@ function sourceLabel(source) {
 
 function rehearsalLabel(rehearsal) {
     return { succeeded: __('rehearsed'), failed: __('rehearsal failed'), pending: __('not rehearsed yet') }[rehearsal] || '';
+}
+
+/** The dot of a version: rehearsed, failed, waiting; nothing for a plain document. */
+const STATE_DOT = { succeeded: 'bg-success', failed: 'bg-destructive', pending: 'bg-label-3' };
+
+/** « Version 3 ● » that opens the list of versions: where each comes from, how its rehearsal went. */
+function VersionPicker({ versions, shown, onShow }) {
+    const current = versions.find((v) => v.number === shown) || versions[versions.length - 1];
+    return (
+        <DropdownMenu modal={false}>
+            <DropdownMenuTrigger
+                className="inline-flex h-8 items-center gap-2 rounded-full border border-stroke px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1"
+                data-testid="canvas-version"
+                aria-label={__('Version')}
+            >
+                {current.state && <span className={cn('size-2 rounded-full', STATE_DOT[current.state])} />}
+                {__('Version :n', { n: current.number })}
+                {current.stateLabel && <span className="font-normal text-label-3">{current.stateLabel}</span>}
+                <ChevronDown className="-mr-1 size-3.5 text-label-3" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-72">
+                <DropdownMenuLabel>{__('Versions')}</DropdownMenuLabel>
+                {versions.slice().reverse().map((v) => (
+                    <DropdownMenuItem key={v.number} onSelect={() => onShow(v.number)} className="h-auto py-2">
+                        <span className={cn('size-2 shrink-0 rounded-full', v.state ? STATE_DOT[v.state] : 'bg-fill-3')} />
+                        <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-2 text-label-1">
+                                {__('Version :n', { n: v.number })}
+                                {v.current && <span className="rounded-full bg-fill-2 px-1.5 text-[11px] text-label-2">{__('Current')}</span>}
+                            </span>
+                            <span className="block text-xs text-label-3">{[v.source, v.stateLabel].filter(Boolean).join(' · ')}</span>
+                        </span>
+                        {v.number === current.number && <Check className="text-primary" />}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
 }
 
 /** An image of a text is shown only from this site: a document cannot make the page call out (no tracking). */
@@ -225,7 +264,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
                 latest,
                 content: toMarkdown(version, previewUrl),
                 version,
-                versions: versions.map((v) => ({ number: v.number, label: `${__('Version :n', { n: v.number })} · ${sourceLabel(v.source)} · ${rehearsalLabel(v.rehearsal)}` })),
+                versions: versions.map((v) => ({ number: v.number, source: sourceLabel(v.source), state: v.rehearsal, stateLabel: rehearsalLabel(v.rehearsal), current: v.current })),
                 editable: latest && Boolean(request && CORRECTABLE.includes(request.status)),
                 note: latest && request && !CORRECTABLE.includes(request.status)
                     ? (FINISHED.includes(request.status)
@@ -243,7 +282,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
             number: doc.version,
             latest: doc.version === doc.latest,
             content: doc.content,
-            versions: doc.versions.map((v) => ({ number: v.number, label: `${__('Version :n', { n: v.number })} · ${sourceLabel(v.source)}` })),
+            versions: doc.versions.map((v) => ({ number: v.number, source: sourceLabel(v.source), state: null, stateLabel: '', current: v.number === doc.latest })),
             editable: doc.version === doc.latest,
             latestNumber: doc.latest,
             note: null,
@@ -373,41 +412,62 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
         >
             <div role="separator" aria-orientation="vertical" aria-label={__('Resize the canvas')} onPointerDown={resize} className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize md:block" />
 
-            <div className="flex h-[52px] shrink-0 items-center gap-1.5 border-b border-hairline px-3">
-                <IconButton size="sm" label={__('Close the canvas')} onClick={onClose}><X /></IconButton>
-                {!editing && !writing && view && (
-                    <div className="flex items-center rounded-full bg-fill-1 p-0.5">
-                        <IconButton size="sm" label={__('Source')} aria-pressed={mode === 'source'} className={cn('rounded-full', mode === 'source' && 'bg-surface')} onClick={() => setMode('source')}><Code /></IconButton>
-                        <IconButton size="sm" label={__('Preview')} aria-pressed={mode === 'read'} className={cn('rounded-full', mode === 'read' && 'bg-surface')} onClick={() => setMode('read')}><Eye /></IconButton>
-                    </div>
+            <div className="flex h-[52px] shrink-0 items-center gap-2 px-4">
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2"><FileText className="size-4" /></span>
+                <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-label-1" title={title}>{title}</p>
+                {editing ? (
+                    <>
+                        <Button size="sm" variant="ghost" disabled={saving} onClick={() => { setMode('read'); setDraft(null); }}>{__('Cancel')}</Button>
+                        <Button size="sm" className="rounded-full" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
+                            {gesturesChanged ? <><Play />{__('Save and rehearse')}</> : <><Check />{__('Save')}</>}
+                        </Button>
+                    </>
+                ) : view && !writing && (
+                    <>
+                        <Button size="sm" className="rounded-full" disabled={!view.editable} onClick={() => setMode('edit')} data-testid="canvas-edit" title={view.editable ? undefined : view.note || __('An earlier version, read only.')}>
+                            <Pencil />{__('Modify')}
+                        </Button>
+                        <DropdownMenu modal={false}>
+                            <DropdownMenuTrigger
+                                aria-label={__('More actions')}
+                                className="grid size-8 place-items-center rounded-full text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4"
+                            >
+                                <MoreHorizontal />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuItem onSelect={copy}><Copy />{__('Copy the text')}</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={download}><Download />{__('Download (.md)')}</DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={() => setWide((w) => !w)} className="hidden md:flex">
+                                    {wide ? <Minimize2 /> : <Maximize2 />}{wide ? __('Narrow the canvas') : __('Widen the canvas')}
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </>
                 )}
-                <FileText className="size-4 shrink-0 text-label-3" />
-                <p className="min-w-0 truncate text-sm font-medium text-label-1" title={title}>{title}</p>
-                <span className="shrink-0 text-[11px] uppercase tracking-wide text-label-3">Markdown</span>
-                <div className="ml-auto flex shrink-0 items-center gap-1">
-                    {editing ? (
-                        <>
-                            <Button size="sm" variant="outline" disabled={saving} onClick={() => { setMode('read'); setDraft(null); }}>{__('Cancel')}</Button>
-                            <Button size="sm" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
-                                {gesturesChanged ? <><Play />{__('Save and rehearse')}</> : <><Check />{__('Save')}</>}
-                            </Button>
-                        </>
-                    ) : (
-                        <>
-                            {view && !writing && (
-                                <Button size="sm" variant="outline" disabled={!view.editable} onClick={() => setMode('edit')} data-testid="canvas-edit">
-                                    <Pencil />{__('Modify')}
-                                </Button>
-                            )}
-                            {view && !writing && <IconButton size="sm" label={__('Copy')} onClick={copy}><Copy /></IconButton>}
-                            {view && !writing && <IconButton size="sm" label={__('Download (.md)')} onClick={download}><Download /></IconButton>}
-                        </>
-                    )}
-                    <IconButton size="sm" className="hidden md:inline-flex" label={wide ? __('Narrow the canvas') : __('Widen the canvas')} onClick={() => setWide((w) => !w)}>
-                        {wide ? <Minimize2 /> : <Maximize2 />}
-                    </IconButton>
-                </div>
+                <IconButton size="sm" label={__('Close the canvas')} onClick={onClose}><X /></IconButton>
             </div>
+
+            {/* What is shown: which version, read as a page or as its Markdown. */}
+            {!editing && !writing && view && (
+                <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 pb-3">
+                    <VersionPicker versions={view.versions} shown={view.number} onShow={setShown} />
+                    <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
+                        {[['read', BookOpen, __('Reading')], ['source', Code, 'Markdown']].map(([key, Icon, label]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                aria-pressed={mode === key}
+                                onClick={() => setMode(key)}
+                                className={cn('inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5', mode === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1')}
+                            >
+                                <Icon />{label}
+                            </button>
+                        ))}
+                    </div>
+                    {view.note && <span className="ml-auto text-xs text-label-3">{view.note}</span>}
+                </div>
+            )}
 
             {writing ? (
                 <>
@@ -425,28 +485,13 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
                 <DocumentEditor key={`${target.kind}-${target.id}-${view.number}`} content={view.content} onChange={setDraft} assist={assist} scenario={scenario} />
             ) : (
                 <>
-                    {(view.versions.length > 1 || !view.latest || view.note) && (
-                        <div className="mx-4 mt-3 flex flex-wrap items-center gap-2 text-sm text-label-2">
-                            {view.versions.length > 1 && (
-                                <select
-                                    value={view.number}
-                                    onChange={(e) => setShown(Number(e.target.value))}
-                                    aria-label={__('Version')}
-                                    className="h-8 rounded-md border border-stroke bg-surface px-2 text-sm text-label-1"
-                                    data-testid="canvas-version"
-                                >
-                                    {view.versions.slice().reverse().map((v) => <option key={v.number} value={v.number}>{v.label}</option>)}
-                                </select>
-                            )}
-                            {!view.latest && (
-                                <>
-                                    <span>{__('An earlier version, read only.')}</span>
-                                    <Button size="sm" variant="secondary" disabled={saving || (scenario && !(request && CORRECTABLE.includes(request.status)))} onClick={() => save(view.content)}>
-                                        {__('Start again from this version')}
-                                    </Button>
-                                </>
-                            )}
-                            {view.note && <span>{view.note}</span>}
+                    {!view.latest && (
+                        <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-fill-1/60 px-3.5 py-2.5 text-sm text-label-2">
+                            <History className="size-4 shrink-0 text-label-3" />
+                            <span className="flex-1">{__('You are reading version :n, an earlier one: it cannot be changed.', { n: view.number })}</span>
+                            <Button size="sm" variant="outline" className="rounded-full" disabled={saving || (scenario && !(request && CORRECTABLE.includes(request.status)))} onClick={() => save(view.content)}>
+                                {__('Start again from this version')}
+                            </Button>
                         </div>
                     )}
                     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
