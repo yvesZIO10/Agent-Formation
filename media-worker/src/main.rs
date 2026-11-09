@@ -121,6 +121,7 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
                 debut: c["start_ms"].as_u64()?,
                 fin: c["end_ms"].as_u64()?,
                 clic: c["click_ms"].as_u64(),
+                pause: c["pause_ms"].as_u64().unwrap_or(0).min(10_000),
             })
         })
         .collect();

@@ -568,12 +568,14 @@ function RequestProgress({ path, onChange, onRequest, tick }) {
                 }
                 setRequest(data);
                 onRequest?.(data);
-                const key = data ? `${data.status}:${data.version}:${data.run?.status}` : null;
+                // A video prepared or a voice-over mounted writes in the thread too: it is read as soon as it lands.
+                const key = data ? `${data.status}:${data.version}:${data.run?.status}:${data.video?.status}:${data.video?.montage}` : null;
                 if (last.current !== null && key !== last.current) {
                     onChange();
                 }
                 last.current = key;
-                timer = setTimeout(read, data && ACTIVE.includes(data.status) ? 4000 : 15000);
+                const preparing = data?.video && (data.video.status === 'processing' || data.video.montage === 'pending');
+                timer = setTimeout(read, data && (ACTIVE.includes(data.status) || preparing) ? 4000 : 15000);
             } catch {
                 timer = alive ? setTimeout(read, 15000) : undefined;
             }

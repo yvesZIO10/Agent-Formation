@@ -60,8 +60,8 @@ class MediaPlayback
             // The written guide (lot 5, D): what is said around the steps, and its PDF.
             'guide' => [
                 'title' => $this->tutorialTitle($asset),
-                'introduction' => self::plain((string) ($this->scenario($asset)['introduction'] ?? '')),
-                'conclusion' => self::plain((string) ($this->scenario($asset)['conclusion'] ?? '')),
+                'introduction' => Narrations::said($asset, 'introduction', (string) ($this->scenario($asset)['introduction'] ?? '')),
+                'conclusion' => Narrations::said($asset, 'conclusion', (string) ($this->scenario($asset)['conclusion'] ?? '')),
                 'logo_url' => CompanyLogos::url($asset->getWorkspace()),
                 'pdf_url' => $ready ? "{$base}/guide" : null,
             ],
@@ -92,7 +92,7 @@ class MediaPlayback
     {
         $scenario = $this->scenario($asset);
         $images = [];
-        $lines = [self::plain((string) ($scenario['introduction'] ?? ''))];
+        $lines = [Narrations::said($asset, 'introduction', (string) ($scenario['introduction'] ?? ''))];
         foreach ($this->chapters($asset) as $c) {
             $lines[] = '';
             $lines[] = '## ' . $c['title'];
@@ -104,7 +104,7 @@ class MediaPlayback
             }
         }
         $lines[] = '';
-        $lines[] = self::plain((string) ($scenario['conclusion'] ?? ''));
+        $lines[] = Narrations::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? ''));
 
         return (new SimplePdfGenerator())->generate($this->tutorialTitle($asset), implode("\n", $lines), $images, $logo);
     }
@@ -133,10 +133,11 @@ class MediaPlayback
     {
         $steps = $asset->getScenario()?->getScenario()['etapes'] ?? [];
 
-        return array_map(static function (array $c) use ($steps): array {
+        return array_map(static function (array $c) use ($steps, $asset): array {
             $step = is_array($steps[$c['step'] - 1] ?? null) ? $steps[$c['step'] - 1] : [];
 
-            return $c + ['title' => self::title($c['step'], $step), 'comment' => self::plain((string) ($step['commentaire'] ?? ''))];
+            // The comment is what the voice says, corrected or not (lot 5, E).
+            return $c + ['title' => self::title($c['step'], $step), 'comment' => Narrations::said($asset, "step:{$c['step']}", (string) ($step['commentaire'] ?? ''))];
         }, $asset->getChapters());
     }
 

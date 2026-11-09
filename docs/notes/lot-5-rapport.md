@@ -222,3 +222,45 @@ Décisions du fondateur du 09/11 :
 - **Les caractères hors Windows-1252** (par exemple des emoji) sont remplacés ou retirés dans le PDF : ses polices sont celles que tout lecteur de PDF a déjà.
 - **Le logo d'essai est resté sur l'entreprise locale « Yves Sieni Business »** : on peut le retirer depuis la page Entreprise.
 - **L'anneau orange** sur l'image de l'étape 1 vient de la vidéo d'essai, filmée quand il existait encore.
+
+## E : les corrections en mots simples
+
+**Ce qui est fait** (`feat/lot-5-corrections`)
+- **L'outil de Claude `edit_video`**, sans carte de confirmation : il ne publie ni ne filme rien. Il sait :
+  - réécrire ce que la voix dit, pour l'introduction, une étape ou la conclusion (un texte vide fait taire la partie) ;
+  - changer de voix, parmi celles du fournisseur ;
+  - ajouter une pause après une étape, de 0 à 10 s, pour la ralentir ; 0 retire la pause.
+  - Chaque appel lance un nouveau montage à partir de la vidéo filmée, sans refilmer. Le message « La vidéo est prête avec sa voix off » arrive dans le fil quand il est fait.
+  - Seules les voix qui changent sont redemandées au fournisseur, et payées.
+- **Où vont les corrections** : `narration.edits`, avec la vidéo. Il n'y a pas de migration. Les corrections restent d'un montage à l'autre.
+- **Le guide et les sous-titres suivent la voix** : le commentaire d'une étape est ce que la voix dit, corrigé ou non.
+- **`get_job_status`** donne à Claude, une fois la vidéo prête, ce que la voix dit, la voix choisie, les voix possibles et les pauses (`voice_over`). Il part de là pour raccourcir ou réécrire.
+- **Le préparateur** tient la dernière image d'une étape le temps de sa pause, après sa voix.
+- **`createur.md`** explique ces corrections à Claude. Pour changer les gestes eux-mêmes, il faut corriger le scénario et filmer de nouveau. Les messages qui commencent par « La vidéo » ou « La voix off » viennent de la plateforme.
+- **Refus, dits en mots** :
+  - une étape qui n'existe pas, une voix inconnue, une pause trop longue, un texte de plus de 1000 caractères, une demande vide ;
+  - un montage déjà en cours (jamais deux à la fois) ;
+  - une demande qui n'est pas celle du créateur du fil.
+
+**Tests**
+- `MontageTest` :
+  - la correction complète : texte, voix et pause ;
+  - les voix redemandées avec la voix choisie ;
+  - la pause transmise au préparateur ;
+  - le guide qui suit le nouveau texte ;
+  - tous les refus ;
+  - pas de carte de confirmation.
+- Préparateur : 10 tests sur 10, dont la pause qui ralentit son étape.
+- **Résultats** : `phpunit` 1260 tests OK ; `phpstan` et `phpcs` sans erreur.
+
+**Essai réel (09/11)** dans une vraie conversation avec Claude (Sonnet 5.5), sur la vidéo d'essai, rattachée pour l'occasion à une conversation « Essai corrections (Claude) » :
+- **Première demande** : « la voix de l'étape 2 est trop longue, fais-la en une phrase courte ; ralentis l'étape 1 d'une seconde et demie ; et prends la voix nova ».
+  - Claude a d'abord lu ce que la voix dit, puis appelé `edit_video` une fois, sans carte de confirmation.
+  - Le montage a réussi : voix nova, étape 2 en une phrase, 1,5 s de pause après l'étape 1, 21,7 s au total.
+  - Les quatre voix ont été refaites, puisque la voix a changé : la voix de la vidéo a coûté 0,44 centime en tout.
+- **Deuxième demande** : « retire la pause de l'étape 1 ». La vidéo fait 20,2 s, et aucune voix n'a été redemandée : le coût n'a pas bougé.
+- **Défaut trouvé et corrigé** : le message « La vidéo est prête avec sa voix off » n'arrivait dans le fil qu'en rechargeant la page.
+  - **La cause** : le fil se relit quand l'état de la demande change, et un montage ne change pas cet état.
+  - **La correction** : l'état suivi comprend maintenant celui de la vidéo et de son montage, et il est relu toutes les 4 s tant qu'un montage tourne.
+  - **Vérifié** : au deuxième essai, le message est arrivé en direct, avec le lecteur sous lui.
+- **À noter** : la conversation « Essai corrections (Claude) » est restée dans ton entreprise locale.

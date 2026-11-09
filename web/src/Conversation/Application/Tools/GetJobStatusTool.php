@@ -4,12 +4,29 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Agent\Application\MediaPlayback;
+use Agent\Application\Narrations;
+use Agent\Application\TrainingRequests;
+use Agent\Domain\Entities\MediaAssetEntity;
 use Conversation\Domain\Entities\ConversationEntity;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
-/** Where the request of the thread stands: status, current version and its steps, the step the agent is at. */
+/**
+ * Where the request of the thread stands: status, current version and its
+ * steps, the step the agent is at; once filmed, what its voice says (lot 5, E).
+ */
 final class GetJobStatusTool extends TrainingTool
 {
+    public function __construct(
+        TrainingRequests $requests,
+        WorkspaceMembershipRepositoryInterface $memberships,
+        private MediaPlayback $playback,
+        private Narrations $narrations,
+    ) {
+        parent::__construct($requests, $memberships);
+    }
+
     public function name(): string
     {
         return 'get_job_status';
@@ -20,7 +37,8 @@ final class GetJobStatusTool extends TrainingTool
         return [
             'name' => $this->name(),
             'description' => "Lit l'état de la demande de ce fil : statut, version en cours du scénario et ses étapes, si elle a été répétée, "
-                . "l'étape où en est l'agent, et la raison du dernier échec. Appelle-le avant de présenter ou de corriger le scénario.",
+                . "l'étape où en est l'agent, et la raison du dernier échec ; une fois la vidéo prête, ce que sa voix dit (voice_over). "
+                . 'Appelle-le avant de présenter ou de corriger le scénario ou la vidéo.',
             'input_schema' => $this->schema(),
         ];
     }
@@ -31,6 +49,10 @@ final class GetJobStatusTool extends TrainingTool
             return ['status' => 'none', 'next' => 'Aucune demande dans ce fil : crée-la avec create_training_request.'];
         }
 
-        return $this->requests->progress($this->request($conversation));
+        $request = $this->request($conversation);
+        $asset = $this->playback->ofRequest($request);
+
+        return $this->requests->progress($request)
+            + ($asset?->getStatus() === MediaAssetEntity::READY ? ['voice_over' => $this->narrations->summary($asset)] : []);
     }
 }
