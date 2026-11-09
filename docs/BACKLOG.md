@@ -30,11 +30,11 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | --- | --- | --- | --- |
 | ☑ | Voix par défaut : OpenAI ; ElevenLabs et Piper au choix dans l'administration | Fondateur | Décidé le 09/11 ; la voix se choisit à l'écoute |
 | ☑ | ~~Floutage~~ : abandonné | Fondateur | Révisé le 09/11 à l'étape B : les zooms d'OpenScreen déplacent l'image, rien ne doit sacrifier OpenScreen ; l'utilisateur filme avec des données non sensibles |
-| ☑ | Guide : pas à pas, PDF, logo de l'entreprise, écran entier avec le clic marqué | Fondateur | Décidé le 09/11 ; le clic est marqué par l'effet de clic d'OpenScreen |
+| ☑ | Guide : pas à pas, PDF, logo de l'entreprise, écran entier avec le curseur sur la cible | Fondateur | Décidé le 09/11 ; ni cercle ni anneau, révisé après l'essai réel |
 | ☑ | **A. Voix off** : adaptateurs OpenAI, ElevenLabs et Piper, écran « Voix » avec « Écouter », pistes par étape | Claude | Fait le 09/11 (`feat/lot-5-voix`) ; pistes en WAV, coût par appel reporté à C, image Piper à construire avec accord |
 | ☐ | Saisir la clé OpenAI dans l'administration | Fondateur | Avant l'écoute des voix |
 | ☐ | Choisir la voix à l'écoute | Fondateur | Après l'étape A |
-| ☑ | **B. Au film** : zooms d'OpenScreen comptés, anneau de clic OpenScreen, instant du clic de chaque étape | Claude | Essai réel du 09/11 ; l'anneau couvre toute la prise brute (règle d'OpenScreen), vérifié sur deux clics |
+| ☑ | **B. Au film** : zooms d'OpenScreen comptés, instant du clic de chaque étape | Claude | Essai réel du 09/11 ; anneau essayé puis écarté par le fondateur |
 | ☐ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Vu à l'essai réel du 09/11 ; à décider (lot 6 ?) |
 | ☐ | **C. Montage** : voix calée étape par étape, sous-titres tirés de la voix, coût par appel de voix | Claude | |
 | ☐ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic, guide dans la page et PDF | Claude | |

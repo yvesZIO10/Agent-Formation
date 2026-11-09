@@ -25,7 +25,6 @@ const DELAI_ARRET: Duration = Duration::from_secs(120);
 const DELAI_ARRET: Duration = Duration::from_secs(1);
 const DELAI_MONTAGE: Duration = Duration::from_secs(30);
 const DELAI_EXPORT: Duration = Duration::from_secs(600);
-const ANNEAU: &str = include_str!("anneau.wgsl");
 
 /// Une prise arrêtée, telle que `stopRecording` la rend.
 #[derive(Debug, Deserialize)]
@@ -112,14 +111,6 @@ impl Mcp {
     pub fn accelerer(&self, projet: &str, (a, b, vitesse): (i64, i64, f64)) -> Result<(), String> {
         let args = json!({"projectId": projet, "startSec": s(a), "endSec": s(b), "speed": vitesse});
         self.appeler("addSpeed", args, DELAI_MONTAGE).map(|_| ())
-    }
-
-    /// L'anneau de clic (`anneau.wgsl`), posé par OpenScreen sur toute la vidéo montée : il marque
-    /// chaque clic au bon endroit, zooms compris, et l'image du guide le montre.
-    pub fn marquer_clics(&self, projet: &str, fin_s: f64) -> Result<(), String> {
-        let effet = json!({"name": "Anneau de clic", "description": "Un anneau sous chaque clic.", "code": ANNEAU});
-        let args = json!({"projectId": projet, "startSec": 0.0, "endSec": fin_s, "effect": effet, "target": "image"});
-        self.appeler("addEffect", args, DELAI_MONTAGE).map(|_| ())
     }
 
     pub fn exporter(&self, projet: &str, chemin: &Path) -> Result<(), String> {

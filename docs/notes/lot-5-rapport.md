@@ -3,7 +3,7 @@
 Décisions du fondateur du 09/11 :
 - **Voix off** : OpenAI par défaut, ElevenLabs et Piper au choix. La voix se choisit à l'écoute.
 - **Floutage** : tout le sensible, et rien sans confirmation.
-- **Guide** : pas à pas, en PDF, avec le logo de l'entreprise et une capture de l'écran entier avec le clic marqué.
+- **Guide** : pas à pas, en PDF, avec le logo de l'entreprise et une capture de l'écran entier, le curseur sur la cible.
 
 ## A : la voix off
 
@@ -68,8 +68,10 @@ Décisions du fondateur du 09/11 :
 
 **Agent**
 - **Zooms.** Ils sont posés par OpenScreen à l'arrêt de la prise ; l'agent ne les refait pas. Leur nombre (`autoZooms`) est maintenant gardé dans le bilan de l'export.
-- **Anneau de clic.** L'agent pose sur toute la vidéo montée un effet OpenScreen (`addEffect`, `src/anneau.wgsl`). Il dessine un anneau orange sous chaque clic, au bon endroit malgré les zooms, puisqu'il lit `ctx.clicks`, déjà placé. L'anneau reste net 0,4 s, puis il s'élargit et s'efface. Si OpenScreen le refuse, la vidéo part quand même, et le bilan dit pourquoi (`anneau`).
-- **`clickImpact` est retiré.** L'essai réel a montré qu'il ne marque rien : il fait seulement bouger l'écran à chaque clic. Le fondateur l'a refusé.
+- **Aucune marque sur le clic.** OpenScreen garde son rendu, et le curseur posé sur la cible montre le clic.
+  - `clickImpact` a été essayé puis retiré : il ne marque rien, il fait seulement bouger l'écran à chaque clic.
+  - Un anneau dessiné par OpenScreen a ensuite été essayé et a marché (voir l'essai réel ci-dessous).
+  - Le fondateur l'a écarté : il n'en voit pas la valeur ajoutée.
 - **Instant du clic.** Chaque chapitre porte `click_ms`, l'instant du clic de l'étape sur la vidéo montée, après les coupes et accélérations. Une saisie ou une touche n'en a pas. Le guide (étape D) tirera son image de cet instant.
 
 **Plateforme**
@@ -99,6 +101,7 @@ Décisions du fondateur du 09/11 :
   - **La correction.** L'anneau couvre maintenant toute la prise brute.
   - **La vérification.** Sur ce poste, par `openscreen mcp` avec le vrai rendu d'OpenScreen, sans toucher la souris. J'ai pris une copie d'une prise locale et j'ai fait le même montage que l'agent : coupe au début et à la fin, attente accélérée ×4 entre deux clics, anneau. Résultat : l'anneau se voit sur les deux clics. `getFrames` passe par le même compositeur que l'export.
   - **À noter** : cet essai a laissé deux projets « Essai anneau (Claude) » dans OpenScreen.
+  - **Décision du fondateur, ensuite : pas d'anneau.** Le code est retiré. Si l'anneau revenait, il suffirait de le poser par `addEffect` sur toute la prise brute.
 - **Deux observations en chemin :**
   - Une tâche dont la cible tombe au bord droit de la fenêtre du bac à sable échoue : la garde refuse de cliquer sur une cible coupée.
   - L'agent installé sur le PC du fondateur, appairé à la même entreprise, a pris une demande d'essai et s'est arrêté, parce qu'une autre fenêtre était devant. Aucune demande ne peut viser un poste précis. Point ajouté au backlog.

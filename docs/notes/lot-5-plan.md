@@ -20,7 +20,7 @@ Le lot 4 est livré : la vidéo filmée part du poste, devient du HLS chiffré, 
 **Révision du 09/11, à l'étape B.** **Le floutage est abandonné.**
 - **Pourquoi.** OpenScreen pose déjà ses zooms sur les clics à l'arrêt de la prise, et ces zooms font bouger l'image. Un flou posé après coup par le préparateur ne tomberait donc plus sur la donnée. Le fondateur ne veut rien sacrifier d'OpenScreen. L'utilisateur filme avec des données non sensibles.
 - **Ce qui disparaît du plan** : le repérage des zones sensibles (B), la relecture des flous (C), les flous du guide (D), et les flous de `edit_video` (E).
-- **Le clic du guide** est marqué par l'effet de clic d'OpenScreen (`clickImpact`), dessiné dans la vidéo elle-même, et non par un cercle ajouté après coup.
+- **Ni cercle ni anneau sur le clic** (fondateur, après l'essai réel) : le curseur posé sur la cible suffit, dans la vidéo comme dans l'image du guide. `clickImpact` non plus, car il fait seulement bouger l'écran.
 - **Une piste pour plus tard** : poser un flou dans OpenScreen avant l'export, dans le cadre de l'enregistrement, pour qu'il suive les zooms.
 
 ## Le partage des rôles
@@ -63,7 +63,7 @@ Le lot 4 est livré : la vidéo filmée part du poste, devient du HLS chiffré, 
 ## B. Zooms et zones sensibles au moment du film (`feat/lot-5-film`)
 
 **Agent (`rejeu.rs` `monter()`, `mcp.rs`)**
-- La prise utilise le curseur `editable-overlay`, puis on appelle `addAutoZooms` et `setEditorSettings` (`clickImpact`), avant `exportVideo`.
+- La prise utilise le curseur `editable-overlay`. OpenScreen pose lui-même ses zooms sur les clics à l'arrêt de la prise ; rien d'autre n'est ajouté avant `exportVideo`.
 - Les règles de zoom d'OpenScreen sont déjà réglées : rien dans les 2,5 premières secondes, des clics groupés, entre 1,25× et 1,8×.
 - **Le repérage des zones sensibles :**
   - à la fin de chaque étape, l'agent montre l'écran réduit à Claude Haiku, qu'il appelle déjà pour la garde, par le relais de la plateforme ;
