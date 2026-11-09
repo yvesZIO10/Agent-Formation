@@ -155,3 +155,14 @@ Il a été mené avec le vrai agent dans le bac à sable, installé et appairé 
 - Le test client du fondateur.
 - **La fusion**, dans l'ordre #27, #28, puis la Pull Request C.
 - **La production** : régler la CORS chez le fournisseur S3, donner l'adresse publique du stockage (`MEDIA_S3_PUBLIC_ENDPOINT`) en HTTPS, et ajouter éventuellement un CDN plus tard.
+
+## Test client du 09/11, fait par Claude à la demande du fondateur
+
+Les trois points du plan :
+1. **Couper le réseau pendant un envoi, puis vérifier la reprise.** C'est fait avec le vrai agent dans le bac à sable. Le stockage a été coupé pendant le film, l'envoi a échoué et la vidéo est restée en attente sur le poste. L'agent a repris seul l'envoi environ une minute après le retour du stockage (voir l'essai réel ci-dessus).
+2. **Regarder la vidéo moins de 5 minutes après le film.** Elle était prête 2 min 30 s après la fin du film, la minute de coupure comprise, puis lue dans Chrome.
+3. **Vérifier qu'un membre d'une autre entreprise n'y a pas accès.** C'est vérifié avec une vraie inscription : l'« Entreprise B (test lot 4) », créée sur la plateforme d'essai, dont les identifiants sont générés et rangés hors du dépôt.
+   - Sa session est reconnue : la plateforme lui répond 404, pas 401.
+   - La fiche, la liste principale, le rendu 1080p, la clé et les sous-titres de la vidéo de l'entreprise A répondent tous 404, que la demande passe par l'espace de A ou par celui de B.
+
+**Le lot 4 est livré.**
