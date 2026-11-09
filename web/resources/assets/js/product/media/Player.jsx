@@ -1,14 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Captions, CaptionsOff, Loader2, TriangleAlert } from 'lucide-react';
+import { Captions, CaptionsOff, Check, ChevronDown, Gauge, Loader2, Settings2, TriangleAlert } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
-import { IconButton } from '../ui/icon-button';
-import { Select } from '../ui/select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 const SPEEDS = ['0.5', '0.75', '1', '1.25', '1.5', '2'];
 const WAITING = ['uploading', 'processing'];
 /** The links of a playlist live five minutes: the player reads it again a little before. */
 const RELOAD_MS = 4 * 60 * 1000;
+
+/** The look of every control under the video: one pill, the same height, the same type. */
+const PILL = 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-fill-1 px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-2 data-[state=open]:bg-fill-2 [&_svg]:size-3.5 [&_svg]:text-label-2';
+
+/** A pill that opens its choices, the one in use ticked. */
+function Choice({ icon: Icon, label, value, options, onChange }) {
+    const chosen = options.find((o) => o.value === value) || options[0];
+    return (
+        <DropdownMenu modal={false}>
+            <DropdownMenuTrigger className={PILL} aria-label={`${label} : ${chosen.label}`}>
+                <Icon />{chosen.short || chosen.label}<ChevronDown className="-mr-1" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" side="top" className="min-w-36">
+                <DropdownMenuLabel>{label}</DropdownMenuLabel>
+                {options.map((o) => (
+                    <DropdownMenuItem key={o.value} onSelect={() => onChange(o.value)}>
+                        <span className="flex-1">{o.label}</span>
+                        {o.value === chosen.value && <Check className="text-primary" />}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
 
 const clock = (ms) => {
     const s = Math.floor(ms / 1000);
@@ -162,27 +185,39 @@ export function Player({ workspace, mediaId, compact = false }) {
             </div>
 
             {/* The chapters on a bar of their own: a click goes to the step. */}
-            <div className="relative h-2 w-full rounded-full bg-fill-2" aria-hidden>
+            {media.chapters.length > 1 && <div className="relative h-1.5 w-full rounded-full bg-fill-2" aria-hidden>
                 <div className="absolute inset-y-0 left-0 rounded-full bg-primary/60" style={{ width: `${Math.min(100, (100 * time) / duration)}%` }} />
                 {media.chapters.slice(1).map((c) => (
                     <span key={c.step} className="absolute inset-y-0 w-0.5 bg-surface" style={{ left: `${(100 * c.start_ms) / duration}%` }} />
                 ))}
-            </div>
+            </div>}
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="video-controls">
                 {levels.length > 1 && (
-                    <Select
-                        aria-label={__('Quality')}
-                        className="h-8 w-28"
+                    <Choice
+                        icon={Settings2}
+                        label={__('Quality')}
                         value={level}
-                        onValueChange={setLevel}
-                        options={[{ value: '-1', label: __('Automatic') }, ...levels.slice().reverse()]}
+                        onChange={setLevel}
+                        options={[{ value: '-1', label: __('Automatic'), short: __('Auto') }, ...levels.slice().reverse()]}
                     />
                 )}
-                <Select aria-label={__('Speed')} className="h-8 w-24" value={speed} onValueChange={setSpeed} options={SPEEDS.map((s) => ({ value: s, label: `${s.replace('.', ',')}×` }))} />
-                <IconButton size="sm" label={subtitles ? __('Hide the subtitles') : __('Show the subtitles')} aria-pressed={subtitles} onClick={() => setSubtitles((s) => !s)}>
+                <Choice
+                    icon={Gauge}
+                    label={__('Speed')}
+                    value={speed}
+                    onChange={setSpeed}
+                    options={SPEEDS.map((s) => ({ value: s, label: `${s.replace('.', ',')}×` }))}
+                />
+                <button
+                    type="button"
+                    aria-pressed={subtitles}
+                    onClick={() => setSubtitles((on) => !on)}
+                    className={cn(PILL, subtitles && 'bg-primary/10 text-primary hover:bg-primary/15')}
+                >
                     {subtitles ? <Captions /> : <CaptionsOff />}
-                </IconButton>
+                    {__('Subtitles')}
+                </button>
             </div>
 
             {media.chapters.length > 0 && (

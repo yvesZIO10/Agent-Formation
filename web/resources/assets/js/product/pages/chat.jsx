@@ -1,6 +1,6 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, Check, ChevronDown, CircleAlert, Clock, Copy, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, Wrench, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -155,8 +155,11 @@ function FolderPicker({ workspace, thread }) {
     };
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-2 [&_svg]:size-4">
-                <Folder />{current ? current.name : __('Choose a folder')}
+            <DropdownMenuTrigger
+                className="flex h-9 min-w-0 max-w-44 items-center gap-1.5 rounded-lg px-2 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4 [&_svg]:shrink-0"
+                aria-label={__('Choose a folder')}
+            >
+                <Folder /><span className="truncate">{current ? current.name : __('Folder')}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-60">
                 {folders.map((f) => (
@@ -178,16 +181,6 @@ function FolderPicker({ workspace, thread }) {
 }
 
 /** The composer with its tray below, slightly narrower, as in the reference design. */
-function ComposerWithTray({ composer, workspace, thread }) {
-    return (
-        <div>
-            <div className="relative z-10">{composer}</div>
-            <div className="mx-5 -mt-3 flex items-center gap-1 rounded-b-2xl bg-surface-2 px-2 pt-4 pb-1.5">
-                <FolderPicker workspace={workspace} thread={thread} />
-            </div>
-        </div>
-    );
-}
 
 const fileIcons = { image: FileImage, pdf: FileText, text: FileText, office: FileText, audio: FileAudio, video: FileVideo, other: File };
 
@@ -272,8 +265,22 @@ function ConfirmationCard({ call, onDecide }) {
     };
     const pending = call.status === 'pending';
 
+    if (!pending) {
+        const done = call.status === 'done';
+        return (
+            <div className="mt-2 flex h-10 items-center gap-2 rounded-xl bg-fill-1/60 px-3 text-sm" data-testid="confirmation">
+                {done ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-label-3" />}
+                <span className="font-medium text-label-1">{toolLabel(call.name)}</span>
+                {call.input?.version && <span className="text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
+                <span className={cn('ml-auto text-xs', done ? 'text-label-3' : 'text-destructive')}>
+                    {done ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
+                </span>
+            </div>
+        );
+    }
+
     return (
-        <div className="mt-3 grid gap-3 rounded-lg border border-stroke bg-surface p-4" data-testid="confirmation">
+        <div className="mt-3 grid gap-3 rounded-xl border border-primary/25 bg-surface p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]" data-testid="confirmation">
             <div className="flex items-center gap-2 text-sm">
                 <CircleAlert className="size-[18px] text-primary" />
                 <p className="font-semibold">{toolLabel(call.name)}</p>
@@ -303,8 +310,10 @@ function ConfirmationCard({ call, onDecide }) {
 
 function ToolChip({ call }) {
     return (
-        <span className="mr-2 inline-flex h-7 items-center gap-1.5 rounded-full bg-fill-1 px-2.5 text-xs text-label-2">
-            {call.status === 'running' ? <Loader2 className="size-3.5 animate-spin" /> : <Wrench className="size-3.5" />}
+        <span className="mr-3 inline-flex h-6 items-center gap-1.5 text-xs text-label-3">
+            {call.status === 'running'
+                ? <Loader2 className="size-3.5 animate-spin" />
+                : call.status === 'failed' ? <CircleAlert className="size-3.5 text-destructive" /> : <CircleCheck className="size-3.5 text-success" />}
             {toolLabel(call.name)}
             {call.status === 'failed' && <span className="text-destructive">· {__('failed')}</span>}
         </span>
@@ -352,6 +361,7 @@ function DocumentCard({ call, onOpen }) {
 
 /** Under a finished answer: copy, regenerate (the last answer), thumbs up and down. */
 function Actions({ message, last, onRegenerate, onRate, onOpenAnswer }) {
+    // Quiet until the answer is hovered, except the last one: the thread reads, the tools wait.
     const copy = async () => {
         try {
             await navigator.clipboard.writeText(message.text);
@@ -361,7 +371,7 @@ function Actions({ message, last, onRegenerate, onRate, onOpenAnswer }) {
         }
     };
     return (
-        <div className="-ml-1.5 mt-1 flex h-7 items-center gap-0.5">
+        <div className={cn('-ml-1.5 mt-1 flex h-7 items-center gap-0.5 transition-opacity duration-200', !last && 'opacity-0 group-hover/answer:opacity-100 focus-within:opacity-100')}>
             <IconButton size="sm" tooltip="top" label={__('Copy')} onClick={copy}><Copy /></IconButton>
             {last && <IconButton size="sm" tooltip="top" label={__('Regenerate')} onClick={onRegenerate}><RotateCcw /></IconButton>}
             {onOpenAnswer && <IconButton size="sm" tooltip="top" label={__('Open in the canvas')} onClick={() => onOpenAnswer(message)}><FilePen /></IconButton>}
@@ -387,21 +397,32 @@ function UserActions({ message, onEdit }) {
     };
     const link = 'inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-label-3 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-3.5';
     return (
-        <div className="flex gap-1 opacity-0 transition-opacity duration-200 group-hover/user:opacity-100 focus-within:opacity-100">
+        <div className="absolute top-full right-0 z-10 mt-1 flex gap-1 opacity-0 transition-opacity duration-200 group-hover/user:opacity-100 focus-within:opacity-100">
             <button type="button" className={link} onClick={() => onEdit(message.text)}><Pencil />{__('Edit')}</button>
             <button type="button" className={link} onClick={copy}><Copy />{__('Copy')}</button>
         </div>
     );
 }
 
+/** How a note of the platform looks: done, failed or on its way, by its first words. */
+function noteTone(text) {
+    if (/échou|n'a pas pu|arrêté|refus/i.test(text)) {
+        return { icon: CircleAlert, icon_class: 'text-destructive', box: 'border-destructive/20 bg-destructive/5' };
+    }
+    if (/^(La vidéo est prête|Répétition réussie|Enregistrement terminé|Le scénario est prêt)/.test(text)) {
+        return { icon: CircleCheck, icon_class: 'text-success', box: 'border-hairline bg-fill-1/60' };
+    }
+    return { icon: Info, icon_class: 'text-label-3', box: 'border-hairline bg-fill-1/60' };
+}
+
 function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen, onOpenAnswer, workspace, video }) {
     if (message.role === 'user') {
         return (
-            <div className="motion-message group/user grid justify-items-end gap-1.5">
+            <div className="motion-message group/user relative grid justify-items-end gap-1.5">
                 {message.files?.length > 0 && (
                     <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{message.files.map((f) => <FileChip key={f.id} file={f} />)}</div>
                 )}
-                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-bubble px-3 py-2.5 text-message text-label-1">{message.text}</div>
+                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-message text-label-1">{message.text}</div>
                 <UserActions message={message} onEdit={onEdit} />
             </div>
         );
@@ -411,8 +432,27 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
     const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name));
     const finished = message.status === 'complete' || message.status === 'waiting';
 
+    // What the platform writes when the agent works: a card of its own, not a voice of Claude.
+    if (message.note) {
+        const tone = noteTone(message.text);
+        return (
+            <div className="motion-message" data-testid="assistant-message">
+                <div className={cn('flex items-start gap-3 rounded-xl border px-3.5 py-3 text-sm leading-6', tone.box)} data-testid="platform-note">
+                    <tone.icon className={cn('mt-0.5 size-[18px] shrink-0', tone.icon_class)} />
+                    <p className="min-w-0 text-label-1">{message.text}</p>
+                </div>
+                {message.text.startsWith(VIDEO_READY) && video?.id && (
+                    <div className="mt-3 max-w-[640px]">
+                        <Suspense fallback={null}><Player workspace={workspace} mediaId={video.id} compact /></Suspense>
+                    </div>
+                )}
+            </div>
+        );
+    }
+
     return (
-        <div className="motion-message" data-testid="assistant-message">
+        <div className="motion-message group/answer" data-testid="assistant-message">
+            {chips.length > 0 && <div className="mb-1.5">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
             {message.text && <Markdown text={message.text} />}
             {message.status === 'streaming' && !message.text && (
                 <span className="inline-flex gap-1 py-2" aria-label={__('Claude is answering')}>
@@ -421,18 +461,10 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
                     ))}
                 </span>
             )}
-            {chips.length > 0 && <div className="mt-2">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
             {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
-            {/* The note of the platform that says the video is ready carries its player. */}
-            {message.note && message.text.startsWith(VIDEO_READY) && video?.id && (
-                <div className="mt-3 max-w-[640px]">
-                    <Suspense fallback={null}><Player workspace={workspace} mediaId={video.id} compact /></Suspense>
-                </div>
-            )}
             {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} />)}
             {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
-            {/* A note of the platform is neither regenerated nor rated: no model wrote it. */}
-            {finished && message.text && !message.note && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={message.note ? null : onOpenAnswer} />}
+            {finished && message.text && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} />}
         </div>
     );
 }
@@ -559,11 +591,11 @@ function RequestProgress({ path, onChange, onRequest, tick }) {
     const run = request.run && request.run.status === 'running' ? request.run : null;
     const share = run?.step && run.total ? Math.round((100 * run.step) / run.total) : null;
     return (
-        <div className="mb-2 flex items-center gap-3 rounded-xl bg-fill-1 px-3 py-2 text-sm text-label-2" data-testid="request-progress" role="status">
-            {ACTIVE.includes(request.status) ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <FileVideo className="size-4 shrink-0" />}
+        <div className="flex h-7 min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-full bg-fill-1 px-2.5 text-xs text-label-2" data-testid="request-progress" role="status">
+            {ACTIVE.includes(request.status) ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : <FileVideo className="size-3.5 shrink-0" />}
             <span className="min-w-0 flex-1 truncate">{requestLine(request)}</span>
             {share !== null && (
-                <span className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-fill-3" aria-hidden>
+                <span className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-fill-3" aria-hidden>
                     <span className="block h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${share}%` }} />
                 </span>
             )}
@@ -603,14 +635,14 @@ function Suggestions({ request, onPick, disabled }) {
         return null;
     }
     return (
-        <div className="mb-2 flex flex-wrap gap-2" data-testid="suggestions">
+        <div className="contents" data-testid="suggestions">
             {items.map((said) => (
                 <button
                     key={said}
                     type="button"
                     disabled={disabled}
                     onClick={() => onPick(said)}
-                    className="h-8 rounded-full border border-stroke px-3 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 disabled:opacity-50"
+                    className="h-7 shrink-0 rounded-full border border-stroke px-2.5 text-xs text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 disabled:opacity-50"
                 >
                     {said}
                 </button>
@@ -624,9 +656,37 @@ function Suggestions({ request, onPick, disabled }) {
  * The panel under the composer: what the "+" offers, or the templates that
  * match what follows a "/" (docs/DESIGN.md, Interactions).
  */
+/** The most the panel takes, and the room it always leaves at the edge of the window. */
+const PANEL_MAX = 320;
+const PANEL_MARGIN = 16;
+
 function ComposerPanel({ items, active, onChoose, onHover }) {
+    // Below the box when there is room, above it otherwise, never past the window.
+    const panel = useRef(null);
+    const [place, setPlace] = useState({ above: false, height: PANEL_MAX });
+    useLayoutEffect(() => {
+        const measure = () => {
+            const box = panel.current?.parentElement?.getBoundingClientRect();
+            if (!box) {
+                return;
+            }
+            const below = window.innerHeight - box.bottom - PANEL_MARGIN;
+            const above = box.top - PANEL_MARGIN;
+            const up = below < 200 && above > below;
+            setPlace({ above: up, height: Math.max(120, Math.min(PANEL_MAX, up ? above : below)) });
+        };
+        measure();
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, []);
     return (
-        <div className="motion-menu absolute inset-x-0 top-full z-20 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-stroke bg-surface p-1.5 shadow-float" data-state="open" role="listbox">
+        <div
+            ref={panel}
+            className={cn('motion-menu absolute inset-x-0 z-20 overflow-y-auto rounded-2xl border border-stroke bg-surface p-1.5 shadow-float', place.above ? 'bottom-full mb-2' : 'top-full mt-2')}
+            style={{ maxHeight: place.height }}
+            data-state="open"
+            role="listbox"
+        >
             {items.map((item, index) => (item.section ? (
                 <p key={`s-${item.section}`} className="px-2.5 pt-2 pb-1 text-xs text-label-3">{item.section}</p>
             ) : (
@@ -649,7 +709,7 @@ function ComposerPanel({ items, active, onChoose, onHover }) {
     );
 }
 
-function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, queued }) {
+function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, queued, folder }) {
     const area = useRef(null);
     const picker = useRef(null);
     const navigate = useNavigate();
@@ -771,11 +831,11 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
                         label={plus ? __('Close') : __('Add')}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => { setPlus((now) => !now); area.current?.focus(); }}
-                        className="mr-auto"
                         aria-expanded={plus}
                     >
                         <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
                     </IconButton>
+                    <div className="mr-auto flex min-w-0 items-center">{folder}</div>
                     <ModelPicker models={models} value={model} effort={effort} onChange={setModel} />
                     <Dictation workspace={workspace} onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))} />
                     {running ? (
@@ -1035,11 +1095,8 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
     }
 
     const composer = (
-        <ComposerWithTray
-            workspace={workspace}
-            thread={thread}
-            composer={(
                 <Composer
+                    folder={thread ? <FolderPicker workspace={workspace} thread={thread} /> : null}
                     text={text}
                     setText={setText}
                     onSend={send}
@@ -1056,8 +1113,6 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                     onFiles={addFiles}
                     onRemoveFile={(key) => setFiles((now) => now.filter((f) => f.key !== key))}
                 />
-            )}
-        />
     );
 
     return (
@@ -1109,7 +1164,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
             ) : (
                 <>
                     <div className="min-h-0 flex-1 overflow-y-auto">
-                        <div className={cn(COLUMN, 'grid gap-6 pt-4 pb-8')} data-testid="thread">
+                        <div className={cn(COLUMN, 'grid gap-5 pt-6 pb-10')} data-testid="thread">
                             {messages.map((message) => (
                                 <Message
                                     key={message.id}
@@ -1128,12 +1183,15 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                             <div ref={bottom} />
                         </div>
                     </div>
-                    <div className={cn(COLUMN, 'pb-3')}>
-                        {/* No suggestion while a card waits for its click: the card is the answer. */}
+                    <div className={cn(COLUMN, 'relative pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-8 before:h-8 before:bg-gradient-to-t before:from-surface before:to-transparent')}>
+                        {/* What the request stands at and what to say next, on one line: the thread keeps its height. */}
+                        <div className="mb-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
+                            <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
+                            {/* No suggestion while a card waits for its click: the card is the answer. */}
                         {!running && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
                             <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
                         )}
-                        <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
+                        </div>
                         {composer}
                         <p className="mt-2 text-center text-xs text-label-3">
                             {running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.')}
