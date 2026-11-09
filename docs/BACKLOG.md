@@ -10,6 +10,8 @@ Dernière mise à jour : 09/11/2026.
 
 ## Maintenant : clore le lot 4 (envoi et lecture des vidéos)
 
+Le code est fusionné. Il reste le test client du fondateur ; une fois passé, le lot 4 est livré.
+
 | | Tâche | Qui | Notes |
 | --- | --- | --- | --- |
 | ☑ | Envoi de la vidéo par parties, qui reprend après une coupure | Claude | PR n° 27 |
@@ -18,7 +20,7 @@ Dernière mise à jour : 09/11/2026.
 | ☑ | Nouvel aspect du fil, de la zone de saisie, du lecteur et du canevas | Claude | PR n° 30 |
 | ☑ | Essai réel avec le vrai agent dans le bac à sable : coupure, reprise, lecture | Claude | Compte rendu dans `docs/notes/lot-4-rapport.md` |
 | ☐ | **Test client** : couper le réseau pendant un envoi, regarder la vidéo moins de 5 min après le film, vérifier qu'une autre entreprise n'y a pas accès | Fondateur | Condition pour livrer le lot |
-| ☐ | Fusionner dans l'ordre : n° 27, n° 28, n° 29, puis n° 30 | Claude, sur accord | |
+| ☑ | Fusionner dans l'ordre : n° 27, n° 28, n° 29, puis n° 30 | Claude | Fait le 09/11 |
 
 ## Ensuite : lot 5 (montage automatique)
 
