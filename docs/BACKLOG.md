@@ -6,7 +6,7 @@ On le met à jour à chaque étape livrée, à chaque décision et à chaque poi
 
 **Les états :** ☐ à faire · ◐ en cours · ☑ fait · ⏸ en attente d'une décision du fondateur.
 
-Dernière mise à jour : 09/11/2026, étape A du lot 5.
+Dernière mise à jour : 09/11/2026, étape B du lot 5.
 
 ## Fait : lot 4 (envoi et lecture des vidéos)
 
@@ -29,15 +29,16 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | | Tâche | Qui | Notes |
 | --- | --- | --- | --- |
 | ☑ | Voix par défaut : OpenAI ; ElevenLabs et Piper au choix dans l'administration | Fondateur | Décidé le 09/11 ; la voix se choisit à l'écoute |
-| ☑ | Floutage : tout le sensible (données personnelles, montants, adresses électroniques, identifiants), tout à confirmer | Fondateur | Décidé le 09/11 |
-| ☑ | Guide : pas à pas, PDF, logo de l'entreprise, écran entier avec un cercle sur le clic | Fondateur | Décidé le 09/11 |
+| ☑ | ~~Floutage~~ : abandonné | Fondateur | Révisé le 09/11 à l'étape B : les zooms d'OpenScreen déplacent l'image, rien ne doit sacrifier OpenScreen ; l'utilisateur filme avec des données non sensibles |
+| ☑ | Guide : pas à pas, PDF, logo de l'entreprise, écran entier avec le curseur sur la cible | Fondateur | Décidé le 09/11 ; ni cercle ni anneau, révisé après l'essai réel |
 | ☑ | **A. Voix off** : adaptateurs OpenAI, ElevenLabs et Piper, écran « Voix » avec « Écouter », pistes par étape | Claude | Fait le 09/11 (`feat/lot-5-voix`) ; pistes en WAV, coût par appel reporté à C, image Piper à construire avec accord |
 | ☐ | Saisir la clé OpenAI dans l'administration | Fondateur | Avant l'écoute des voix |
 | ☐ | Choisir la voix à l'écoute | Fondateur | Après l'étape A |
-| ☐ | **B. Au film** : zooms et effet sur les clics dans OpenScreen, zones sensibles proposées, point du clic de chaque étape | Claude | Nouvel installateur |
-| ☐ | **C. Montage** : flous confirmés, voix calée étape par étape, sous-titres tirés de la voix, relecture des flous | Claude | |
-| ☐ | **D. Guide** : logo de l'entreprise, image par étape avec flous et cercle, guide dans la page et PDF | Claude | |
-| ☐ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « floute aussi… ») | Claude | |
+| ☑ | **B. Au film** : zooms d'OpenScreen comptés, instant du clic de chaque étape | Claude | Essai réel du 09/11 ; anneau essayé puis écarté par le fondateur |
+| ☐ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Vu à l'essai réel du 09/11 ; à décider (lot 6 ?) |
+| ☐ | **C. Montage** : voix calée étape par étape, sous-titres tirés de la voix, coût par appel de voix | Claude | |
+| ☐ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic, guide dans la page et PDF | Claude | |
+| ☐ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») | Claude | |
 | ☐ | Essai réel avec le vrai agent dans le bac à sable | Claude | |
 | ☐ | Test client des 10 tutos | Fondateur | Condition pour livrer le lot |
 

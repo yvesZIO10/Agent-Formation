@@ -62,7 +62,7 @@ class MediaAssetEntity implements WorkspaceScoped
     #[ORM\Column(name: 'duration_ms', type: Types::INTEGER)]
     private int $durationMs;
 
-    /** @var list<array{step:int,start_ms:int,end_ms:int}> */
+    /** @var list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}> */
     #[ORM\Column(type: Types::JSON)]
     private array $chapters;
 
@@ -98,7 +98,7 @@ class MediaAssetEntity implements WorkspaceScoped
     #[ORM\Column(name: 'ready_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeInterface $readyAt = null;
 
-    /** @param list<array{step:int,start_ms:int,end_ms:int}> $chapters */
+    /** @param list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}> $chapters */
     public function __construct(AgentRunEntity $run, int $size, string $sha256, int $durationMs, array $chapters)
     {
         $this->id = new Id();
@@ -164,7 +164,7 @@ class MediaAssetEntity implements WorkspaceScoped
         return $this->durationMs;
     }
 
-    /** @return list<array{step:int,start_ms:int,end_ms:int}> */
+    /** @return list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}> */
     public function getChapters(): array
     {
         return $this->chapters;

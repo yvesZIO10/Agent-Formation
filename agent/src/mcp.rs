@@ -34,6 +34,9 @@ pub struct Prise {
     pub video_path: String,
     pub duration_sec: f64,
     pub recording_started_at: f64,
+    /// Les zooms qu'OpenScreen a posés sur les clics à l'arrêt de la prise.
+    #[serde(default)]
+    pub auto_zooms: u32,
 }
 
 pub struct Mcp {
