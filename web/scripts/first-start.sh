@@ -68,6 +68,17 @@ elif [ "$MISSING" -gt 0 ]; then
     exit 2
 fi
 
+# The keys of the video storage and of the media worker, in a file of their own.
+if [ ! -f .env.media ]; then
+    umask 077
+    {
+        printf 'MEDIA_S3_ACCESS_KEY=%s\n' "$(od -An -tx1 -N12 /dev/urandom | tr -d ' \n')"
+        printf 'MEDIA_S3_SECRET_KEY=%s\n' "$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
+        printf 'MEDIA_WORKER_TOKEN=%s\n' "$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')"
+    } > .env.media
+    log "Clés du stockage des vidéos générées dans .env.media."
+fi
+
 if [ -z "$(value ADMIN_EMAIL)" ]; then
     fail "renseignez ADMIN_EMAIL dans .env (premier administrateur), puis relancez."
     exit 2

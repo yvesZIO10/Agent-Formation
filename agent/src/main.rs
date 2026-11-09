@@ -2,6 +2,7 @@
 mod claude;
 mod controle;
 mod ecran;
+mod envoi;
 mod explorer;
 mod gestes;
 mod journal;
@@ -60,6 +61,8 @@ Comme au lot 0, seul le premier essai d'une série est filmé.";
 
 /// Entre deux questions à la plateforme quand rien n'attend.
 const ATTENTE_DEMANDES: f64 = 5.0;
+/// Les tours d'écoute entre deux reprises des vidéos en attente.
+const TOURS_ENVOI: u64 = 12;
 /// Tous les combien la plateforme reçoit les gestes faits pendant une exécution.
 const ENVOI_JOURNAL_MS: u64 = 3000;
 
@@ -535,7 +538,15 @@ fn servir(o: &Options) -> Result<bool, String> {
     let arret = Arret::default();
     let _surveillance = Surveillance::demarrer(arret.clone())?;
     let mut poste = Reel::nouveau(arret.clone());
+    let mut tours = 0u64;
     loop {
+        // Une vidéo coupée en route repart au démarrage, puis toutes les minutes environ.
+        if tours.is_multiple_of(TOURS_ENVOI)
+            && let Some(racine) = o.guide.parent()
+        {
+            envoyer_videos(&liaison, racine);
+        }
+        tours += 1;
         match liaison.suivante() {
             Ok(Some(demande)) => traiter(o, &liaison, &demande, &arret, &mut poste)?,
             Ok(None) => {}
@@ -553,6 +564,14 @@ fn servir(o: &Options) -> Result<bool, String> {
             println!("ARRÊT demandé par Ctrl+Alt+Q");
             return Ok(false);
         }
+    }
+}
+
+/// Les vidéos qui attendent d'être envoyées, après un film ou une coupure : leur journal part avec elles.
+fn envoyer_videos(liaison: &Liaison, racine: &Path) {
+    let arrivees = envoi::reprendre(liaison, racine);
+    if arrivees > 0 {
+        println!("{arrivees} vidéo(s) envoyée(s) à la plateforme.");
     }
 }
 
@@ -606,6 +625,9 @@ fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste
     };
     liaison.finir(id, statut, raison.as_deref())?;
     println!("{genre} : {statut}{}", raison.map(|r| format!(" ({r})")).unwrap_or_default());
+    if let Some(racine) = o.guide.parent() {
+        envoyer_videos(liaison, racine);
+    }
     Ok(())
 }
 
@@ -677,10 +699,41 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
         }
         Some("recording") => {
             fs::write(&od.guide, demande["scenario"].to_string()).map_err(|e| e.to_string())?;
-            serie(&od, &claude, arret, poste, &tache_prete(&od)?, &o.openscreen)
+            let filme = serie(&od, &claude, arret, poste, &tache_prete(&od)?, &o.openscreen)?;
+            // La vidéo part après la fin de l'exécution, et reprend d'elle-même si le réseau tombe.
+            if filme {
+                let envoi = video_filmee(&od.sortie, execution["id"].as_str().unwrap_or_default())?;
+                envoi::ajouter(racine, envoi)?;
+            }
+            Ok(filme)
         }
         autre => Err(format!("exécution inconnue : {autre:?}")),
     }
+}
+
+/// La vidéo du dernier film réussi, d'après le bilan de sa série : le fichier exporté, sa durée et ses chapitres.
+fn video_filmee(sortie: &Path, execution: &str) -> Result<envoi::Envoi, String> {
+    let serie = fs::read_dir(sortie)
+        .map_err(|e| e.to_string())?
+        .filter_map(Result::ok)
+        .filter(|d| d.file_name().to_string_lossy().starts_with("rejeu-"))
+        .max_by_key(|d| d.file_name())
+        .ok_or("aucune série de film")?;
+    let bilans: Value =
+        serde_json::from_str(&fs::read_to_string(serie.path().join("bilan.json")).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let export = bilans
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|b| b.get("export").filter(|x| x["reussi"] == true))
+        .next_back()
+        .ok_or("aucune vidéo exportée")?;
+    Ok(envoi::Envoi {
+        execution: execution.into(),
+        fichier: export["fichier"].as_str().unwrap_or_default().into(),
+        duree_ms: export["duree_ms"].as_u64().unwrap_or(0),
+        chapitres: serde_json::from_value(export["chapitres"].clone()).unwrap_or_default(),
+    })
 }
 
 /// La fenêtre de l'agent, pour que la personne s'y connecte elle-même. Aucune capture, aucune entrée, pas de Claude.
@@ -763,6 +816,8 @@ mod tests {
             octets: 0,
             attentes_raccourcies_s: 0.0,
             erreur: Some("GPU absent".into()),
+            duree_ms: 0,
+            chapitres: vec![],
         });
         assert!(cause_film(&b).ends_with("l'export de la vidéo a échoué : GPU absent"));
     }

@@ -1,0 +1,249 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Agent\Domain\Entities;
+
+use DateTimeImmutable;
+use DateTimeInterface;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use Shared\Domain\ValueObjects\Id;
+use Shared\Domain\WorkspaceScoped;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * The video of a recording: sent by the workstation in parts to the private
+ * bucket, then made into encrypted HLS by the media worker. Its chapters are
+ * the steps of the filmed version, timed by the agent on the exported video.
+ */
+#[ORM\Entity]
+#[ORM\Table(name: 'media_asset')]
+#[ORM\Index(columns: ['status', 'updated_at'])]
+class MediaAssetEntity implements WorkspaceScoped
+{
+    public const UPLOADING = 'uploading';
+    public const PROCESSING = 'processing';
+    public const READY = 'ready';
+    public const FAILED = 'failed';
+
+    #[ORM\Embedded(class: Id::class, columnPrefix: false)]
+    private Id $id;
+
+    #[ORM\ManyToOne(targetEntity: WorkspaceEntity::class)]
+    #[ORM\JoinColumn(name: 'workspace_id', nullable: false, onDelete: 'CASCADE')]
+    private WorkspaceEntity $workspace;
+
+    #[ORM\ManyToOne(targetEntity: TrainingRequestEntity::class)]
+    #[ORM\JoinColumn(name: 'training_request_id', nullable: false, onDelete: 'CASCADE')]
+    private TrainingRequestEntity $trainingRequest;
+
+    #[ORM\OneToOne(targetEntity: AgentRunEntity::class)]
+    #[ORM\JoinColumn(name: 'agent_run_id', nullable: false, unique: true, onDelete: 'CASCADE')]
+    private AgentRunEntity $run;
+
+    /** The version that was filmed: its steps name the chapters. */
+    #[ORM\ManyToOne(targetEntity: TrainingScenarioEntity::class)]
+    #[ORM\JoinColumn(name: 'training_request_scenario_id', nullable: true, onDelete: 'SET NULL')]
+    private ?TrainingScenarioEntity $scenario;
+
+    #[ORM\Column(type: Types::STRING, length: 16)]
+    private string $status = self::UPLOADING;
+
+    #[ORM\Column(name: 'upload_id', type: Types::STRING, length: 255, nullable: true)]
+    private ?string $uploadId = null;
+
+    #[ORM\Column(type: Types::BIGINT)]
+    private string $size;
+
+    #[ORM\Column(type: Types::STRING, length: 64)]
+    private string $sha256;
+
+    #[ORM\Column(name: 'duration_ms', type: Types::INTEGER)]
+    private int $durationMs;
+
+    /** @var list<array{step:int,start_ms:int,end_ms:int}> */
+    #[ORM\Column(type: Types::JSON)]
+    private array $chapters;
+
+    /** @var array<string,mixed> What the worker made: renditions, poster, thumbnails. */
+    #[ORM\Column(type: Types::JSON)]
+    private array $output = [];
+
+    /** The AES-128 key of the segments, encrypted by the platform. */
+    #[ORM\Column(name: 'hls_key', type: Types::TEXT, nullable: true)]
+    private ?string $hlsKey = null;
+
+    #[ORM\Column(type: Types::SMALLINT)]
+    private int $attempts = 0;
+
+    #[ORM\Column(name: 'failure_reason', type: Types::STRING, length: 500, nullable: true)]
+    private ?string $failureReason = null;
+
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeInterface $createdAt;
+
+    #[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeInterface $updatedAt;
+
+    #[ORM\Column(name: 'ready_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $readyAt = null;
+
+    /** @param list<array{step:int,start_ms:int,end_ms:int}> $chapters */
+    public function __construct(AgentRunEntity $run, int $size, string $sha256, int $durationMs, array $chapters)
+    {
+        $this->id = new Id();
+        $this->run = $run;
+        $this->trainingRequest = $run->getTrainingRequest();
+        $this->workspace = $this->trainingRequest->getWorkspace();
+        $this->scenario = $this->trainingRequest->getCurrentScenario();
+        $this->size = (string) $size;
+        $this->sha256 = strtolower($sha256);
+        $this->durationMs = $durationMs;
+        $this->chapters = $chapters;
+        $this->createdAt = new DateTimeImmutable();
+        $this->updatedAt = $this->createdAt;
+    }
+
+    public function getId(): Id
+    {
+        return $this->id;
+    }
+
+    public function getWorkspace(): WorkspaceEntity
+    {
+        return $this->workspace;
+    }
+
+    public function getTrainingRequest(): TrainingRequestEntity
+    {
+        return $this->trainingRequest;
+    }
+
+    public function getRun(): AgentRunEntity
+    {
+        return $this->run;
+    }
+
+    public function getScenario(): ?TrainingScenarioEntity
+    {
+        return $this->scenario;
+    }
+
+    public function getStatus(): string
+    {
+        return $this->status;
+    }
+
+    public function getUploadId(): ?string
+    {
+        return $this->uploadId;
+    }
+
+    public function getSize(): int
+    {
+        return (int) $this->size;
+    }
+
+    public function getSha256(): string
+    {
+        return $this->sha256;
+    }
+
+    public function getDurationMs(): int
+    {
+        return $this->durationMs;
+    }
+
+    /** @return list<array{step:int,start_ms:int,end_ms:int}> */
+    public function getChapters(): array
+    {
+        return $this->chapters;
+    }
+
+    /** @return array<string,mixed> */
+    public function getOutput(): array
+    {
+        return $this->output;
+    }
+
+    public function getHlsKey(): ?string
+    {
+        return $this->hlsKey;
+    }
+
+    public function getAttempts(): int
+    {
+        return $this->attempts;
+    }
+
+    public function getFailureReason(): ?string
+    {
+        return $this->failureReason;
+    }
+
+    public function getCreatedAt(): DateTimeInterface
+    {
+        return $this->createdAt;
+    }
+
+    public function getReadyAt(): ?DateTimeInterface
+    {
+        return $this->readyAt;
+    }
+
+    /** Where everything of this video lives in the bucket. */
+    public function prefix(): string
+    {
+        return "media/{$this->workspace->getId()}/{$this->id}/";
+    }
+
+    public function sourceKey(): string
+    {
+        return $this->prefix() . 'source.mp4';
+    }
+
+    public function startUpload(string $uploadId): void
+    {
+        $this->uploadId = $uploadId;
+        $this->touch();
+    }
+
+    public function uploaded(): void
+    {
+        $this->status = self::PROCESSING;
+        $this->uploadId = null;
+        $this->touch();
+    }
+
+    /** Taken by the worker; counted, so that a video that keeps failing stops. */
+    public function claim(): void
+    {
+        $this->attempts++;
+        $this->touch();
+    }
+
+    /** @param array<string,mixed> $output */
+    public function ready(array $output, string $encryptedKey, int $durationMs): void
+    {
+        $this->status = self::READY;
+        $this->output = $output;
+        $this->hlsKey = $encryptedKey;
+        $this->durationMs = $durationMs;
+        $this->failureReason = null;
+        $this->readyAt = new DateTimeImmutable();
+        $this->touch();
+    }
+
+    public function fail(string $reason): void
+    {
+        $this->status = self::FAILED;
+        $this->failureReason = mb_substr($reason, 0, 500);
+        $this->touch();
+    }
+
+    private function touch(): void
+    {
+        $this->updatedAt = new DateTimeImmutable();
+    }
+}

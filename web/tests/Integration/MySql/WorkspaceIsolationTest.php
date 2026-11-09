@@ -98,6 +98,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/agent/runs/[uuid:id]/events',
         'POST /api/agent/runs/[uuid:id]/claude/messages',
         'PUT /api/agent/runs/[uuid:id]/previews/[i:step]',
+        'POST /api/agent/runs/[uuid:id]/video',
+        'GET /api/agent/runs/[uuid:id]/video',
+        'POST /api/agent/runs/[uuid:id]/video/complete',
     ];
 
     /** B is named by the X-Workspace-Id header. */
@@ -283,7 +286,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         );
 
         if (str_starts_with($method, 'GET')) {
-            self::assertContains($response->getStatusCode(), [200, 204], $route . ': ' . $response->getBody());
+            // A run of B in the path is not found; a route of the workstation itself answers for A only.
+            self::assertContains($response->getStatusCode(), str_contains($path, '[uuid:id]') ? [404] : [200, 204], $route . ': ' . $response->getBody());
             $this->assertNothingOfB($response, $route);
             $this->assertBIsUntouched($route);
 
@@ -636,7 +640,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version',
+            'conversation_document', 'conversation_document_version', 'media_asset',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

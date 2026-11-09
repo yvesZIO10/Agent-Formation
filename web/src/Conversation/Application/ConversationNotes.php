@@ -79,7 +79,7 @@ final class ConversationNotes
             $text .= sprintf(', filmée en %d min %02d s', intdiv($seconds, 60), $seconds % 60);
         }
 
-        return $text . ". La vidéo est sur le poste de l'entreprise ; les aperçus de la répétition ont été effacés.";
+        return $text . ". La vidéo est en cours d'envoi : un message dira quand elle sera prête à regarder. Les aperçus de la répétition ont été effacés.";
     }
 
     private function write(TrainingRequestEntity $request, string $text): void

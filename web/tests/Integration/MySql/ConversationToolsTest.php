@@ -86,7 +86,7 @@ final class ConversationToolsTest extends AgentTestCase
         [$queued] = $this->call('start_recording', ['version' => 2]);
         self::assertSame('recording_queued', $queued['status']);
         $this->runAndFinish('recording', 'succeeded');
-        self::assertMatchesRegularExpression('/^Enregistrement terminé : la version 2, 2 étapes, filmée en \d+ min \d{2} s\. La vidéo est sur le poste/u', (string) $this->lastNote(), 'a report, not a word');
+        self::assertMatchesRegularExpression('/^Enregistrement terminé : la version 2, 2 étapes, filmée en \d+ min \d{2} s\. La vidéo est en cours d.envoi/u', (string) $this->lastNote(), 'a report, not a word');
         self::assertSame('completed', $this->thisRequest()['status']);
     }
 

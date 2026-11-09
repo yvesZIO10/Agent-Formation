@@ -20,6 +20,11 @@ jobs:
         run: |
           cp .env.example .env
           php scripts/generate-env-secrets.php >> .env
+          {
+            printf 'MEDIA_S3_ACCESS_KEY=%s\n' "$(openssl rand -hex 12)"
+            printf 'MEDIA_S3_SECRET_KEY=%s\n' "$(openssl rand -hex 24)"
+            printf 'MEDIA_WORKER_TOKEN=%s\n' "$(openssl rand -hex 32)"
+          } > .env.media
 
       - name: Construction des images
         run: docker compose --profile test build app test
