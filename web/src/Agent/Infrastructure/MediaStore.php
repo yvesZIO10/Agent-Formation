@@ -127,6 +127,15 @@ class MediaStore
         return (string) $client->createPresignedRequest($command, "+{$seconds} seconds")->getUri();
     }
 
+    /** A link to write one object from inside: what the worker made of a video. */
+    public function putUrl(string $key, int $seconds): string
+    {
+        $this->ensureBucket();
+        $command = $this->client()->getCommand('PutObject', ['Bucket' => $this->bucket, 'Key' => $key]);
+
+        return (string) $this->client()->createPresignedRequest($command, "+{$seconds} seconds")->getUri();
+    }
+
     /** Every object under a prefix: a video and what was made of it. */
     public function deletePrefix(string $prefix): void
     {

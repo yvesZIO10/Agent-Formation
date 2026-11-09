@@ -12,6 +12,7 @@ use Cron\Infrastructure\Listeners\PruneSecurityRateLimits;
 use Cron\Infrastructure\Listeners\ProcessPrivacyErasureRequests;
 use Cron\Infrastructure\Listeners\RemindExpiringSubscriptions;
 use Cron\Infrastructure\Listeners\RenewSubscriptions;
+use Cron\Infrastructure\Listeners\RetireMedia;
 use Cron\Infrastructure\Listeners\SaveLastRun;
 use Easy\EventDispatcher\Attributes\Listener;
 use Easy\EventDispatcher\Priority;
@@ -23,6 +24,7 @@ use Easy\EventDispatcher\Priority;
 #[Listener(PruneCache::class)]
 #[Listener(PruneSecurityRateLimits::class)]
 #[Listener(ErasePreviews::class)]
+#[Listener(RetireMedia::class)]
 #[Listener(ProcessPrivacyErasureRequests::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker
 // running after a longer pause must not mark its own recovery as interrupted.

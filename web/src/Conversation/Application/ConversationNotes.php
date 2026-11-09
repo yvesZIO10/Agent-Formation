@@ -82,6 +82,17 @@ final class ConversationNotes
         return $text . ". La vidéo est en cours d'envoi : un message dira quand elle sera prête à regarder. Les aperçus de la répétition ont été effacés.";
     }
 
+    /** The media worker has made the video: the thread shows its player under this note. */
+    public function videoReady(TrainingRequestEntity $request): void
+    {
+        $this->write($request, 'La vidéo est prête : vous pouvez la regarder ici, avec ses chapitres et ses sous-titres.');
+    }
+
+    public function videoFailed(TrainingRequestEntity $request, string $reason): void
+    {
+        $this->write($request, "La vidéo n'a pas pu être préparée : " . rtrim($reason, '.') . ". Relancez l'enregistrement pour la refaire.");
+    }
+
     private function write(TrainingRequestEntity $request, string $text): void
     {
         try {

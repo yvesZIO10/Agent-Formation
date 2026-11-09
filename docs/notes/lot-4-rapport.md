@@ -49,3 +49,48 @@ Décisions du fondateur du 09/11 :
   - le quota dépassé ;
   - un accès sans signature, qui reçoit 403.
 - `WorkspaceIsolationTest` classe les 3 nouvelles routes et compte `media_asset` dans le relevé des lignes de l'autre entreprise.
+
+## B : le préparateur de vidéos (`media-worker`)
+
+**Le crate** `media-worker/` est écrit en Rust et tourne dans son conteneur avec ffmpeg :
+- l'image est construite sur `rust:1.90-slim-bookworm`, puis exécutée sur `debian:bookworm-20251020-slim`, les deux épinglés ;
+- le conteneur tourne sous un utilisateur sans droits ;
+- son dossier de travail est en mémoire (`tmpfs`) et effacé après chaque vidéo, clé comprise.
+
+**Une boucle**
+1. Il demande une tâche avec `POST /api/media-worker/jobs/next`.
+2. Il télécharge la source par un lien signé, et vérifie la taille et le SHA-256 annoncés par le poste.
+3. ffmpeg produit le HLS en 1080p, 720p et 360p, jamais plus grand que la source, en segments de 4 s. Les segments sont chiffrés en AES-128, avec une clé et un vecteur tirés de `/dev/urandom`.
+4. Il produit l'image d'aperçu et une miniature par chapitre.
+5. Il demande des liens d'écriture (`…/uploads`), limités au préfixe de la vidéo, et y envoie les fichiers. La clé n'en fait jamais partie.
+6. Il rend le résultat (`…/complete`), clé comprise, ou l'échec (`…/fail`).
+
+**Côté plateforme**
+- **L'accès.** `MediaWorkerMiddleware` accepte le jeton de `.env.media`, comparé en temps constant, et rien d'autre. Un appel passé par un proxy (`X-Forwarded-For`) est refusé. Tout refus rend 404.
+- **`MediaJobs`** gère les tâches :
+  - une vidéo est prise de façon atomique, avec un essai compté ;
+  - un essai raté est repris aussitôt, trois fois au plus ;
+  - chaque liste de lecture annoncée doit exister dans le stockage ;
+  - la clé est rangée chiffrée par `EncrypterInterface`, avec le contexte `media_key:{id}`.
+- **Les notes du fil :** « La vidéo est prête », ou la raison de l'échec.
+- **`RetireMedia`**, toutes les minutes, retire deux cas : un dernier essai resté muet 30 min, et un envoi abandonné depuis 7 jours. Le quota est rendu, et le fil le dit.
+
+**Vérifié**
+- `media-worker` passe `cargo test` dans son image. Le test sur une mire de 10 s en 1080p, avec du son, vérifie :
+  - les trois rendus ;
+  - la largeur du 720p (1280) ;
+  - la durée ;
+  - l'aperçu et les miniatures ;
+  - la clé absente des fichiers envoyés ;
+  - une liste qui annonce `METHOD=AES-128` ;
+  - un segment qui ne commence pas par l'octet de synchronisation MPEG-TS, et que ffprobe ne lit pas sans la clé.
+- `clippy` passe aussi. La CI construit désormais l'image du préparateur, donc ses tests tournent sur un vrai ffmpeg.
+- `MediaWorkerJobsTest` couvre :
+  - le jeton faux ou absent, et le passage par un proxy, qui rendent 404 sans rien prendre ;
+  - une vidéo prise une seule fois ;
+  - les noms de fichiers piégés ;
+  - la clé de mauvaise taille, et la liste de lecture absente du stockage ;
+  - la clé rangée chiffrée et relue ;
+  - trois échecs, puis l'échec définitif, avec le quota rendu ;
+  - le retrait d'un essai muet.
+- 1 212 tests PHP passent, ainsi que `phpstan` et `phpcs`.
