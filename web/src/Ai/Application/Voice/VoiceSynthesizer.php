@@ -27,4 +27,11 @@ interface VoiceSynthesizer
 
     /** @throws VoiceUnavailable The provider refused or could not be reached. */
     public function synthesize(string $text, ?string $voice = null): Speech;
+
+    /**
+     * What a track made of this text cost, in millionths of a dollar, from
+     * the public price of the provider. Null when its plan, not the call,
+     * is what is paid (ElevenLabs credits).
+     */
+    public function costMicroUsd(string $text, Speech $speech): ?int;
 }

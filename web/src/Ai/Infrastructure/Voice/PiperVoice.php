@@ -57,6 +57,12 @@ final class PiperVoice implements VoiceSynthesizer
         return self::VOICE;
     }
 
+    /** Piper runs here: no call is paid. */
+    public function costMicroUsd(string $text, Speech $speech): int
+    {
+        return 0;
+    }
+
     public function synthesize(string $text, ?string $voice = null): Speech
     {
         if (!$this->isConfigured()) {

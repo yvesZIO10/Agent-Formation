@@ -6,13 +6,17 @@ namespace Tests\Integration\MySql;
 
 use Agent\Application\MediaJobs;
 use Agent\Domain\Entities\MediaAssetEntity;
+use Agent\Domain\Entities\TrainingRequestEntity;
 use Ai\Application\Voice\Speech;
+use Conversation\Domain\Entities\ConversationEntity;
 use GuzzleHttp\Client;
 use Laminas\Diactoros\Response;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use Tests\Support\FakeGuardedClient;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * Lot 5, C : the montage with the voice-over. Once the filmed video is
@@ -26,6 +30,7 @@ final class MontageTest extends AgentTestCase
 {
     private FakeGuardedClient $openAi;
     private string $worker;
+    private string $thread;
 
     protected function setUp(): void
     {
@@ -39,6 +44,7 @@ final class MontageTest extends AgentTestCase
         $this->fakeVoices($this->openAi);
         $asset = $this->ready();
         self::assertSame(MediaAssetEntity::MONTAGE_PENDING, $this->row($asset)['montage'], 'the montage waits once the video is ready');
+        self::assertStringEndsWith('La voix off est en cours de montage : un message dira quand elle sera ajoutée.', $this->notes()[0]);
 
         array_push($this->openAi->answers, self::sound(2000), self::sound(4000), self::sound(1000), self::sound(1500));
         $job = $this->json($this->call('/jobs/next'));
@@ -72,6 +78,15 @@ final class MontageTest extends AgentTestCase
         self::assertSame(404, $this->request('GET', "$base/720p", $this->c->creator)->getStatusCode(), 'the filmed one is gone');
         self::assertSame([0, 9_000], array_column($mounted->getChapters(), 'start_ms'));
         self::assertSame([0, 4000], array_column($mounted->getNarration()['filmed'] ?? [], 'start_ms'), 'the filmed chapters kept for the next montage');
+        self::assertSame(
+            ['La vidéo est prête avec sa voix off : vous pouvez la regarder ici, les sous-titres suivent la voix.'],
+            array_slice($this->notes(), 1),
+            'the thread says when the voice is in',
+        );
+        // What the voice cost (C12): gpt-4o-mini-tts at $0.015 the minute, 8.5 s in all.
+        self::assertSame(2125, $mounted->getNarration()['spent_micro_usd']);
+        self::assertSame([500, 1000, 250, 375], array_column($mounted->getNarration()['tracks'], 'cost_micro_usd'));
+        self::assertSame(mb_strlen('Voici comment saisir une facture.'), $mounted->getNarration()['tracks'][0]['chars']);
 
         $vtt = (string) $this->request('GET', "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}/subtitles", $this->c->creator)->getBody();
         self::assertStringContainsString("1\n00:00:00.300 --> 00:00:02.300\nVoici comment saisir une facture.\n", $vtt);
@@ -79,6 +94,18 @@ final class MontageTest extends AgentTestCase
         self::assertStringContainsString("00:00:03.000 --> 00:00:04.636\nOuvrez la facture.\n", $vtt);
         self::assertStringContainsString("00:00:04.636 --> 00:00:07.000\nPuis cliquez sur Nouvelle.\n", $vtt);
         self::assertStringNotContainsString('Étape 1', $vtt, 'the voice, not the steps');
+
+        // A second montage (a correction, step E) starts from the filmed video, and pays nothing for a voice that did not change.
+        $this->em()->find(MediaAssetEntity::class, $asset->getId())?->queueMontage();
+        $this->em()->flush();
+        $next = $this->call('/jobs/next');
+        self::assertSame(200, $next->getStatusCode(), json_encode($this->row($asset)) . (string) $next->getBody());
+        $again = $this->json($next);
+        self::assertSame(['montage', 'm2_'], [$again['kind'], $again['prefix']]);
+        self::assertSame([0, 4000], array_column($again['chapters'], 'start_ms'), 'the filmed chapters, not the mounted ones');
+        self::assertSame([], $this->openAi->answers, 'no new call');
+        $this->em()->clear();
+        self::assertSame(2125, $this->em()->find(MediaAssetEntity::class, $asset->getId())?->getNarration()['spent_micro_usd']);
     }
 
     public function testAMontageIsCheckedLikeAVideo(): void
@@ -121,6 +148,8 @@ final class MontageTest extends AgentTestCase
         self::assertSame([MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_FAILED], [$row['status'], $row['montage']]);
         $view = $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}", $this->c->creator))['data'];
         self::assertNotNull($view['master_url'], 'still playable');
+        $notes = $this->notes();
+        self::assertSame("La voix off n'a pas pu être ajoutée : OpenAI injoignable. La vidéo reste lisible sans voix.", end($notes));
     }
 
     public function testAnotherCompanyFindsNoMontage(): void
@@ -139,6 +168,15 @@ final class MontageTest extends AgentTestCase
     {
         $agent = $this->paired()['token'];
         $requestId = $this->trainingRequest();
+        // The thread of the request, where the platform writes what happens.
+        $thread = new ConversationEntity(
+            $this->em()->find(WorkspaceEntity::class, $this->c->workspace->getId()) ?? throw new RuntimeException('no workspace'),
+            $this->em()->find(UserEntity::class, $this->c->creator->getId()) ?? throw new RuntimeException('no creator'),
+        );
+        $thread->attach($this->em()->find(TrainingRequestEntity::class, new Id($requestId)));
+        $this->em()->persist($thread);
+        $this->em()->flush();
+        $this->thread = (string) $thread->getId();
         $requests = "/api/workspaces/{$this->c->id()}/training-requests";
         $exploration = $this->json($this->agent('POST', '/api/agent/runs', $agent, ['request_id' => $requestId]))['id'];
         $this->agent('PUT', "/api/agent/runs/$exploration/scenario", $agent, ['scenario' => ['etapes' => [
@@ -204,6 +242,20 @@ final class MontageTest extends AgentTestCase
     private function row(MediaAssetEntity $asset): array
     {
         return $this->connection()->fetchAssociative('SELECT status, montage FROM media_asset WHERE id = ?', [$asset->getId()->getValue()->getBytes()]) ?: [];
+    }
+
+    /** @return list<string> What the platform wrote in the thread about the video and its voice, oldest first. */
+    private function notes(): array
+    {
+        $texts = array_map(
+            fn(string $data): string => json_decode($data, true)['text'],
+            $this->connection()->fetchFirstColumn(
+                "SELECT data FROM conversation_event WHERE type = 'note' AND conversation_id = UNHEX(?) ORDER BY seq",
+                [str_replace('-', '', $this->thread)],
+            ),
+        );
+
+        return array_values(array_filter($texts, static fn(string $t): bool => preg_match('/^La (vidéo|voix)/u', $t) === 1));
     }
 
     private static function sound(int $ms): Response

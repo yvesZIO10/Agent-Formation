@@ -200,7 +200,7 @@ class MediaJobs
             $asset->queueMontage();
         }
         $this->em->flush();
-        $this->notes->videoReady($asset->getTrainingRequest());
+        $this->notes->videoReady($asset->getTrainingRequest(), $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING);
     }
 
     /**
@@ -233,6 +233,7 @@ class MediaJobs
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
         $asset->remount(['montage' => $number] + $output, $encrypted, $duration, $chapters);
         $this->em->flush();
+        $this->notes->montageReady($asset->getTrainingRequest());
     }
 
     /**
@@ -283,6 +284,7 @@ class MediaJobs
             // The montage gives up; the video stays playable, as it was filmed.
             $asset->montageFailed();
             $this->em->flush();
+            $this->notes->montageFailed($asset->getTrainingRequest(), $reason);
 
             return;
         }
@@ -323,6 +325,7 @@ class MediaJobs
         foreach ($assets as $asset) {
             if ($asset->getStatus() === MediaAssetEntity::READY) {
                 $asset->montageFailed();
+                $this->notes->montageFailed($asset->getTrainingRequest(), "le montage n'a pas abouti");
                 $retired++;
                 continue;
             }

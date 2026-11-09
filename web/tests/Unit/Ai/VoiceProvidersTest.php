@@ -141,4 +141,16 @@ final class VoiceProvidersTest extends TestCase
     {
         return new FakeGuardedClient($answers);
     }
+
+    public function testEachVoiceSaysWhatItCost(): void
+    {
+        [$requests, $streams, $http] = [new RequestFactory(), new StreamFactory(), new FakeGuardedClient([])];
+        $minute = Speech::fromPcm(str_repeat("\0\0", 24000 * 60), 24000);
+        $text = str_repeat('é', 1000);
+        self::assertSame(15_000, (new OpenAiVoice($http, $requests, $streams, 'sk'))->costMicroUsd($text, $minute), 'gpt-4o-mini-tts: $0.015 the minute');
+        self::assertSame(15_000, (new OpenAiVoice($http, $requests, $streams, 'sk', model: 'tts-1'))->costMicroUsd($text, $minute), 'tts-1: $15 the million characters');
+        self::assertSame(30_000, (new OpenAiVoice($http, $requests, $streams, 'sk', model: 'tts-1-hd'))->costMicroUsd($text, $minute));
+        self::assertNull((new ElevenLabsVoice($http, $requests, $streams))->costMicroUsd($text, $minute), 'paid by its plan');
+        self::assertSame(0, (new PiperVoice($http, $requests, $streams))->costMicroUsd($text, $minute), 'runs here');
+    }
 }

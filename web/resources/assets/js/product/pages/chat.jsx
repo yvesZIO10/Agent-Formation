@@ -1177,7 +1177,8 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                                     onOpen={onOpen}
                                     onOpenAnswer={openAnswer}
                                     workspace={workspace}
-                                    video={request?.video}
+                                    // One player, under the latest « La vidéo est prête »: the voice-over replaces the filmed video.
+                                    video={message === messages.findLast((m) => m.note && m.text.startsWith(VIDEO_READY)) ? request?.video : null}
                                 />
                             ))}
                             <div ref={bottom} />

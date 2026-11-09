@@ -61,6 +61,19 @@ final class OpenAiVoice implements VoiceSynthesizer
         return in_array($this->voice, self::VOICES, true) ? (string) $this->voice : 'coral';
     }
 
+    /**
+     * OpenAI's prices (11/2026): tts-1 at $15 and tts-1-hd at $30 the million
+     * characters; the gpt-4o models by tokens, about $0.015 the minute of voice.
+     */
+    public function costMicroUsd(string $text, Speech $speech): int
+    {
+        return match (trim((string) $this->model) ?: self::MODEL) {
+            'tts-1' => 15 * mb_strlen($text),
+            'tts-1-hd' => 30 * mb_strlen($text),
+            default => (int) ceil($speech->durationMs * 15_000 / 60_000),
+        };
+    }
+
     public function synthesize(string $text, ?string $voice = null): Speech
     {
         $voice ??= $this->defaultVoice();
