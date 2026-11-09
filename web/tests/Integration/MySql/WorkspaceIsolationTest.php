@@ -165,6 +165,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /policies/[privacy|refund|terms:policy]',
         'GET /verification/email/[uuid:id]/[*:token]',
         'POST /api/agent/pair',
+        // The media worker of the platform: its own token, 404 for anyone else (MediaWorkerJobsTest).
+        'POST /api/media-worker/jobs/next',
+        'POST /api/media-worker/jobs/[uuid:id]/uploads',
+        'POST /api/media-worker/jobs/[uuid:id]/[complete|fail:result]',
         'POST /api/auth/basic',
         'POST /api/auth/invitation',
         'POST /api/auth/invitation/signup',

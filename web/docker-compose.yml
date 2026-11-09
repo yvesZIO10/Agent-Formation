@@ -83,6 +83,24 @@ services:
       - storage_data:/data
       - ./docker/storage-start.sh:/storage-start.sh:ro
 
+  # Makes the encrypted HLS of each video (media-worker/, Rust and ffmpeg). It talks to the
+  # platform only, with the token of .env.media, and reaches the bucket by signed links.
+  media-worker:
+    build:
+      context: ../media-worker
+    container_name: agent_formation_media_worker
+    restart: unless-stopped
+    env_file:
+      - path: .env.media
+        required: false
+    environment:
+      PLATFORM_URL: "http://app:8080"
+    tmpfs:
+      - /work:size=8g,mode=1777
+    depends_on:
+      app:
+        condition: service_healthy
+
   db:
     image: mysql:8.4.10@sha256:ef9038553b7ea407704f16770e407ffd32f5566f125d0d94f63ff736af1d43f8
     container_name: agent_formation_db

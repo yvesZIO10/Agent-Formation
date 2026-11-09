@@ -1,0 +1,15 @@
+[package]
+name = "media-worker"
+version = "0.1.0"
+edition = "2024"
+description = "Prépare les vidéos d'Agent-Formation : HLS chiffré 1080p, 720p, 360p, image d'aperçu et miniatures."
+publish = false
+
+[dependencies]
+base64 = "0.22"
+serde_json = "1"
+sha2 = "0.10"
+ureq = "3"
+
+[profile.release]
+strip = true

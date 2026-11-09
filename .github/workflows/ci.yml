@@ -29,6 +29,9 @@ jobs:
       - name: Construction des images
         run: docker compose --profile test build app test
 
+      - name: Préparateur de vidéos (ses tests tournent sur un vrai ffmpeg pendant la construction)
+        run: docker build ../media-worker
+
       - name: phpunit sur MySQL réel
         run: docker compose --profile test run --rm test
 
