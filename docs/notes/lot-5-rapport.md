@@ -210,7 +210,13 @@ Décisions du fondateur du 09/11 :
 - le PDF fait 2 pages, avec 3 images (le logo et les deux étapes) et tous les textes.
 
 **À noter, ou à trancher par le fondateur**
-- **Le titre des demandes sans conversation est trop long.** La demande d'essai, créée par l'API, n'a pas de conversation : son titre est la phrase de la demande, coupée par « … ». Une demande faite dans la conversation prend le titre court de la conversation. On pourrait aussi demander à Claude un titre court au moment de la demande : à décider.
+- **Titre des demandes sans conversation : décidé et fait.** Le fondateur a choisi un titre court écrit par Claude (09/11).
+  - **Quand :** quand la vidéo est prête, une seule fois, par le modèle rapide (Haiku). C'est le même service que celui qui écrit le titre des conversations : `ShortTitles`.
+  - **Le prompt :** la demande y est présentée comme une donnée, pas comme une consigne.
+  - **Une réponse de plus de 8 mots n'est jamais gardée** : c'est une phrase ou un refus, pas un titre. Dans ce cas, la phrase de la demande reste le titre.
+  - **Pourquoi ce garde-fou :** au premier vrai essai, Haiku avait lu « Ne rien saisir » comme une consigne et refusé de répondre. Ce refus avait été gardé comme titre. Un test reprend ce cas.
+  - **Deuxième essai réel, après correction :** « Première connexion à la plateforme ».
+  - **Le coût de cet appel** (quelques centièmes de centime) n'est pas noté, comme pour le titre des conversations.
 - **L'écran de titre n'apparaît qu'avec une introduction.** Sans introduction, il n'y a pas de temps de parole pour lui.
 - **Le guide est réservé, comme la vidéo**, à ceux qui demandent des tutos. Les apprenants y auront accès avec la publication, au lot 6.
 - **Les caractères hors Windows-1252** (par exemple des emoji) sont remplacés ou retirés dans le PDF : ses polices sont celles que tout lecteur de PDF a déjà.

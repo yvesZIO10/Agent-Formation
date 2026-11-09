@@ -42,7 +42,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Écran de titre au début du tuto, avec le logo de l'entreprise | Claude | Fait à l'étape D |
 | ☐ | Vérifier si OpenAI arrête ses modèles de voix le 06/01/2027 (annoncé par une page tierce) | Claude | Changer de modèle avant, si c'est confirmé |
 | ☑ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic (zoom compris, décision du 09/11), guide dans la page et PDF | Claude | Essai réel du 09/11 |
-| ☐ | Titre court des demandes faites sans conversation (aujourd'hui, la phrase de la demande) | Fondateur | À décider |
+| ☑ | Titre court des demandes faites sans conversation | Claude | Décidé le 09/11 : écrit par Claude (Haiku) ; fait |
 | ☐ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») | Claude | |
 | ☐ | Essai réel avec le vrai agent dans le bac à sable | Claude | |
 | ☐ | Test client des 10 tutos | Fondateur | Condition pour livrer le lot |

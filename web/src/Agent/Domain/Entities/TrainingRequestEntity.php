@@ -40,6 +40,10 @@ class TrainingRequestEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::TEXT)]
     private string $prompt;
 
+    /** A title of a few words by Claude, for a request asked without a conversation (lot 5, D). */
+    #[ORM\Column(type: Types::STRING, length: 80, nullable: true)]
+    private ?string $title = null;
+
     #[ORM\Column(type: Types::STRING, enumType: TrainingSoftware::class, length: 16)]
     private TrainingSoftware $software;
 
@@ -100,6 +104,16 @@ class TrainingRequestEntity implements WorkspaceScoped
     public function getId(): Id
     {
         return $this->id;
+    }
+
+    public function getTitle(): ?string
+    {
+        return $this->title;
+    }
+
+    public function entitle(?string $title): void
+    {
+        $this->title = $title === null ? null : mb_substr($title, 0, 80);
     }
 
     public function getPrompt(): string

@@ -10,7 +10,11 @@ use Agent\Domain\Entities\TrainingRequestEntity;
 use Ai\Application\Voice\Speech;
 use Conversation\Domain\Entities\ConversationEntity;
 use GuzzleHttp\Client;
+use Agent\Infrastructure\ClaudeRelay;
+use Conversation\Application\ShortTitles;
+use Laminas\Diactoros\RequestFactory;
 use Laminas\Diactoros\Response;
+use ReflectionProperty;
 use Laminas\Diactoros\StreamFactory;
 use Laminas\Diactoros\UploadedFile;
 use Psr\Http\Message\ResponseInterface;
@@ -149,6 +153,35 @@ final class MontageTest extends AgentTestCase
 
         self::assertSame(403, $this->request('GET', "$base/guide", $this->c->learner)->getStatusCode(), 'a learner does not, yet (lot 6), as for the video');
         self::assertSame(404, $this->request('GET', "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}/guide", $this->company('autre')->owner)->getStatusCode());
+    }
+
+    /** Asked without a conversation, a tutorial gets a short title from Claude, once: its sentence is too long for a title. */
+    public function testARequestWithoutAConversationGetsAShortTitle(): void
+    {
+        $claude = new FakeGuardedClient([new Response\JsonResponse(['content' => [['type' => 'text', 'text' => '« Saisie de facture. »']]])]);
+        $titles = $this->service(ShortTitles::class);
+        $relay = new ReflectionProperty(ShortTitles::class, 'relay');
+        $real = $relay->getValue($titles);
+        $relay->setValue($titles, new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test'));
+        try {
+            $this->fakeVoices($this->openAi, configured: false);
+            $asset = $this->ready();
+            self::assertCount(1, $claude->requests);
+            $asked = json_decode((string) $claude->requests[0]->getBody(), true);
+            self::assertSame([ShortTitles::MODEL, "Demande du tutoriel :\nSaisir une facture"], [$asked['model'], $asked['messages'][0]['content']]);
+
+            $view = $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}", $this->c->creator))['data'];
+            self::assertSame('Saisie de facture', $view['guide']['title'], 'no quotes, no final point');
+
+            $this->em()->find(MediaAssetEntity::class, $asset->getId())?->queueMontage();
+            $this->em()->flush();
+            $this->fakeVoices($this->openAi);
+            array_push($this->openAi->answers, self::sound(2000), self::sound(4000), self::sound(1000), self::sound(1500));
+            self::assertSame('Saisie de facture', $this->json($this->call('/jobs/next'))['title'], 'on the title screen');
+            self::assertCount(1, $claude->requests, 'asked once');
+        } finally {
+            $relay->setValue($titles, $real);
+        }
     }
 
     public function testAMontageIsCheckedLikeAVideo(): void

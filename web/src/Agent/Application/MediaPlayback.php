@@ -69,14 +69,14 @@ class MediaPlayback
     }
 
     /**
-     * The title of the tutorial: the title of its conversation, or the
-     * first line of what was asked when the request has no conversation.
+     * The title of the tutorial: the title of its conversation; without one,
+     * the short title Claude gave the request, or the first line of what was
+     * asked while there is none.
      */
     public function tutorialTitle(MediaAssetEntity $asset): string
     {
         $request = $asset->getTrainingRequest();
-        $thread = $this->em->getRepository(ConversationEntity::class)->findOneBy(['trainingRequest' => $request]);
-        $title = $thread instanceof ConversationEntity ? trim($thread->getTitle()) : '';
+        $title = $this->conversationTitle($request) ?: (string) $request->getTitle();
         if ($title === '') {
             $title = trim(strtok($request->getPrompt(), "\n") ?: '');
         }
@@ -107,6 +107,14 @@ class MediaPlayback
         $lines[] = self::plain((string) ($scenario['conclusion'] ?? ''));
 
         return (new SimplePdfGenerator())->generate($this->tutorialTitle($asset), implode("\n", $lines), $images, $logo);
+    }
+
+    /** The title of the conversation of a request, or '' when it has none. */
+    public function conversationTitle(TrainingRequestEntity $request): string
+    {
+        $thread = $this->em->getRepository(ConversationEntity::class)->findOneBy(['trainingRequest' => $request]);
+
+        return $thread instanceof ConversationEntity ? trim($thread->getTitle()) : '';
     }
 
     /** @return array<string,mixed> */

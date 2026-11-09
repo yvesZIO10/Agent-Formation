@@ -9,6 +9,7 @@ use Agent\Infrastructure\MediaStore;
 use Ai\Application\Voice\Voices;
 use Ai\Application\Voice\VoiceUnavailable;
 use Conversation\Application\ConversationNotes;
+use Conversation\Application\ShortTitles;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
@@ -41,6 +42,7 @@ class MediaJobs
         private Narrations $narrations,
         private MediaPlayback $playback,
         private CompanyLogos $logos,
+        private ShortTitles $titles,
     ) {
     }
 
@@ -110,6 +112,7 @@ class MediaJobs
             return null;
         }
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
+        $this->entitle($asset);
 
         return [
             'id' => (string) $asset->getId(),
@@ -130,6 +133,19 @@ class MediaJobs
                 'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
             ], $narration['tracks']),
         ];
+    }
+
+    /**
+     * A request asked without a conversation gets a short title from Claude
+     * once, for its title screen and its guide: its sentence is too long.
+     */
+    private function entitle(MediaAssetEntity $asset): void
+    {
+        $request = $asset->getTrainingRequest();
+        if ($request->getTitle() === null && $this->playback->conversationTitle($request) === '') {
+            $request->entitle($this->titles->ofTutorial($request->getPrompt()));
+            $this->em->flush();
+        }
     }
 
     /**
@@ -200,6 +216,7 @@ class MediaJobs
             return;
         }
         $asset->ready($output, $encrypted, $duration);
+        $this->entitle($asset);
         // The voice-over comes next, when one is set and the tutorial has something to say.
         if ($this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== []) {
             $asset->queueMontage();

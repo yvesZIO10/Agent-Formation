@@ -58,9 +58,6 @@ class ConversationTurns
     /** How often the turn looks at the stop button while Claude writes. */
     private const STOP_SECONDS = 0.5;
 
-    /** The few words of a title, written by the fast model after the first answer. */
-    private const TITLE_MODEL = 'claude-haiku-5-5';
-
     public function __construct(
         private EntityManagerInterface $em,
         private ClaudeRelay $relay,
@@ -68,6 +65,7 @@ class ConversationTurns
         private ConversationEvents $events,
         private SecurityAuditTrail $audit,
         private ConversationAttachments $attachments,
+        private ShortTitles $titles,
         private AiModels $models,
         #[Inject('config.dirs.root')]
         private string $root,
@@ -479,29 +477,11 @@ class ConversationTurns
         }
         $first = array_values(array_filter($this->messages($conversation), static fn(ConversationMessageEntity $m): bool => $m->getRole() === MessageRole::USER))[0] ?? null;
         $words = $first === null ? '' : implode(' ', array_column(array_filter($first->getContent(), static fn(array $b): bool => ($b['type'] ?? '') === 'text'), 'text'));
-        if (trim($words) === '') {
-            return;
-        }
-        try {
-            $answer = $this->relay->send(json_encode([
-                'model' => self::TITLE_MODEL,
-                'max_tokens' => 60,
-                // A title needs no reasoning: without it the answer is a text block, and fast.
-                'thinking' => ['type' => 'disabled'],
-                'system' => 'Donne un titre de 2 à 5 mots, dans la langue de la demande, sans guillemets ni point final. Réponds par le titre seul.',
-                'messages' => [['role' => 'user', 'content' => mb_substr($words, 0, 2000)]],
-            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
-            if ($answer->getStatusCode() !== 200) {
-                return;
-            }
-            $blocks = json_decode((string) $answer->getBody(), true)['content'] ?? [];
-            $title = (string) (array_values(array_filter($blocks, static fn(array $b): bool => ($b['type'] ?? '') === 'text'))[0]['text'] ?? '');
-            if ($conversation->entitle($title)) {
-                $this->em->flush();
-                $this->events->append($conversation, 'title', ['title' => $conversation->getTitle()]);
-            }
-        } catch (Throwable) {
-            // The first words stay the title.
+        // Without an answer, the first words stay the title.
+        $title = $this->titles->of($words);
+        if ($title !== null && $conversation->entitle($title)) {
+            $this->em->flush();
+            $this->events->append($conversation, 'title', ['title' => $conversation->getTitle()]);
         }
     }
 
