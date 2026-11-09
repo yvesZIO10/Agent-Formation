@@ -11,6 +11,8 @@ use Ai\Application\Voice\Speech;
 use Conversation\Domain\Entities\ConversationEntity;
 use GuzzleHttp\Client;
 use Laminas\Diactoros\Response;
+use Laminas\Diactoros\StreamFactory;
+use Laminas\Diactoros\UploadedFile;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
@@ -53,6 +55,7 @@ final class MontageTest extends AgentTestCase
         self::assertSame([2000, 4000, 1000, 1500], array_column($job['tracks'], 'duration_ms'));
         self::assertSame(2000, Speech::fromWav((string) (new Client())->get($job['tracks'][0]['url'])->getBody())->durationMs, 'a signed link to the track');
         self::assertSame([0, 4000], array_column($job['chapters'], 'start_ms'), 'the filmed chapters');
+        self::assertSame(['Saisir une facture', null], [$job['title'], $job['logo_url']], 'the title screen: what was asked, no logo yet');
         self::assertSame(204, $this->call('/jobs/next')->getStatusCode(), 'taken once');
 
         $made = $this->made($asset, 'm1_', [
@@ -106,6 +109,46 @@ final class MontageTest extends AgentTestCase
         self::assertSame([], $this->openAi->answers, 'no new call');
         $this->em()->clear();
         self::assertSame(2125, $this->em()->find(MediaAssetEntity::class, $asset->getId())?->getNarration()['spent_micro_usd']);
+    }
+
+    /** Lot 5, D: the written guide, in the page and as a PDF, with the logo of the company. */
+    public function testTheGuideHasAnImagePerStepAndTheLogo(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $logo = new UploadedFile((new StreamFactory())->createStream(CompanyLogoTest::image('png', 400, 100)), null, UPLOAD_ERR_OK, 'logo.png');
+        self::assertSame(200, $this->request('POST', "/api/workspaces/{$this->c->id()}/logo", $this->c->owner, [], [], ['logo' => $logo])->getStatusCode());
+        $asset = $this->ready();
+        $base = "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}";
+
+        $view = $this->json($this->request('GET', $base, $this->c->creator))['data'];
+        self::assertSame([true, true], array_map(static fn(array $c): bool => is_string($c['image_url']), $view['chapters']), 'an image per step');
+        self::assertSame('Saisir une facture', $view['guide']['title']);
+        self::assertSame(['Voici comment saisir une facture.', 'La facture est enregistrée.'], [$view['guide']['introduction'], $view['guide']['conclusion']]);
+        self::assertSame("$base/guide", $view['guide']['pdf_url']);
+        self::assertStringStartsWith("/api/workspaces/{$this->c->id()}/logo?v=", (string) $view['guide']['logo_url']);
+        self::assertArrayNotHasKey('3', $asset->getOutput()['guide'] ?? [], 'a name that points elsewhere is not kept');
+
+        $pdf = $this->request('GET', "$base/guide", $this->c->creator);
+        self::assertSame(200, $pdf->getStatusCode());
+        self::assertSame('application/pdf', $pdf->getHeaderLine('Content-Type'));
+        self::assertStringContainsString('attachment', $pdf->getHeaderLine('Content-Disposition'));
+        $body = (string) $pdf->getBody();
+        self::assertStringStartsWith('%PDF-1.4', $body);
+        self::assertSame(3, substr_count($body, '/DCTDecode'), 'the logo and an image per step');
+        foreach (['(Saisir une facture)', '(Voici comment saisir une facture.)', '(Ouvrez la facture. Puis cliquez sur Nouvelle.)', '(La facture est enregistr'] as $text) {
+            self::assertStringContainsString($text, $body);
+        }
+
+        // The montage that follows puts the logo on its title screen.
+        $this->em()->find(MediaAssetEntity::class, $asset->getId())?->queueMontage();
+        $this->em()->flush();
+        $this->fakeVoices($this->openAi);
+        array_push($this->openAi->answers, self::sound(2000), self::sound(4000), self::sound(1000), self::sound(1500));
+        $job = $this->json($this->call('/jobs/next'));
+        self::assertSame('image/png', (new Client())->get((string) $job['logo_url'])->getHeaderLine('Content-Type'), 'a signed link to the logo');
+
+        self::assertSame(403, $this->request('GET', "$base/guide", $this->c->learner)->getStatusCode(), 'a learner does not, yet (lot 6), as for the video');
+        self::assertSame(404, $this->request('GET', "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}/guide", $this->company('autre')->owner)->getStatusCode());
     }
 
     public function testAMontageIsCheckedLikeAVideo(): void
@@ -216,19 +259,25 @@ final class MontageTest extends AgentTestCase
     }
 
     /**
-     * The worker writes a playlist under its prefix, then gives its result.
+     * The worker writes a playlist and an image of each step for the guide
+     * under its prefix, then gives its result.
      *
      * @param array<string,mixed> $extra
      */
     private function made(MediaAssetEntity $asset, string $prefix, array $extra): ResponseInterface
     {
         $id = (string) $asset->getId();
-        $urls = $this->json($this->call("/jobs/$id/uploads", ['files' => ["{$prefix}720p.m3u8"]]))['urls'];
+        $files = ["{$prefix}720p.m3u8", "{$prefix}guide_1.jpg", "{$prefix}guide_2.jpg"];
+        $urls = $this->json($this->call("/jobs/$id/uploads", ['files' => $files]))['urls'];
         (new Client())->put($urls["{$prefix}720p.m3u8"], ['body' => "#EXTM3U\n#EXT-X-ENDLIST\n"]);
+        foreach ([1, 2] as $step) {
+            (new Client())->put($urls["{$prefix}guide_{$step}.jpg"], ['body' => CompanyLogoTest::image('jpeg', 640, 360)]);
+        }
 
         return $this->call("/jobs/$id/complete", $extra + [
             'renditions' => [['playlist' => "{$prefix}720p.m3u8", 'height' => 720, 'width' => 1280, 'bandwidth' => 800_000]],
             'poster' => null, 'thumbnails' => [], 'key' => base64_encode(random_bytes(16)),
+            'guide' => ['1' => "{$prefix}guide_1.jpg", '2' => "{$prefix}guide_2.jpg", '3' => '../ailleurs.jpg'],
         ]);
     }
 

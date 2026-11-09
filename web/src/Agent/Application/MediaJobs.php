@@ -39,6 +39,8 @@ class MediaJobs
         private ConversationNotes $notes,
         private Voices $voices,
         private Narrations $narrations,
+        private MediaPlayback $playback,
+        private CompanyLogos $logos,
     ) {
     }
 
@@ -118,6 +120,9 @@ class MediaJobs
             'size' => $asset->getSize(),
             'sha256' => $asset->getSha256(),
             'chapters' => $this->filmed($asset),
+            // The title screen, while the introduction is said (lot 5, D).
+            'title' => $this->playback->tutorialTitle($asset),
+            'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'tracks' => array_map(fn(array $t): array => [
                 'part' => $t['part'],
                 'step' => $t['step'],
@@ -267,14 +272,24 @@ class MediaJobs
         }
         usort($renditions, static fn(array $a, array $b): int => $b['height'] <=> $a['height']);
         $file = static fn(mixed $name): ?string => is_string($name) && preg_match(self::FILE_NAME, $name) === 1 ? $name : null;
-        $thumbnails = [];
-        foreach (is_array($made['thumbnails'] ?? null) ? $made['thumbnails'] : [] as $step => $name) {
-            if ($file($name) !== null) {
-                $thumbnails[(string) (int) $step] = $name;
+        // One image per step: a small one for the chapters, a large one for the written guide (lot 5, D).
+        $images = static function (mixed $list) use ($file): array {
+            $kept = [];
+            foreach (is_array($list) ? $list : [] as $step => $name) {
+                if ($file($name) !== null) {
+                    $kept[(string) (int) $step] = $name;
+                }
             }
-        }
 
-        return ['renditions' => $renditions, 'poster' => $file($made['poster'] ?? null), 'thumbnails' => $thumbnails];
+            return $kept;
+        };
+
+        return [
+            'renditions' => $renditions,
+            'poster' => $file($made['poster'] ?? null),
+            'thumbnails' => $images($made['thumbnails'] ?? null),
+            'guide' => $images($made['guide'] ?? null),
+        ];
     }
 
     /** A try that failed: another one later, or the end after the last. */

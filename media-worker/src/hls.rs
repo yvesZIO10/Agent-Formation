@@ -18,6 +18,8 @@ pub struct Fait {
     pub rendus: Vec<Rendu>,
     pub apercu: Option<String>,
     pub miniatures: Vec<(u64, String)>,
+    /// L'image de chaque étape pour le guide écrit (lot 5, D) : la vidéo à l'instant du clic, zoom compris.
+    pub guide: Vec<(u64, String)>,
     pub duree_ms: u64,
     pub fichiers: Vec<String>,
     pub cle: [u8; 16],
@@ -39,7 +41,13 @@ pub fn debit(octets: u64, duree_ms: u64) -> u64 {
 }
 
 /// `prefixe` : devant chaque nom de fichier, pour qu'un montage n'écrase jamais la version qu'on lit encore.
-pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)], prefixe: &str) -> Result<Fait, String> {
+/// `chapitres` : l'étape, son début et l'instant de son image du guide, en ms.
+pub fn preparer(
+    source: &Path,
+    sortie: &Path,
+    chapitres: &[(u64, u64, u64)],
+    prefixe: &str,
+) -> Result<Fait, String> {
     let (largeur, hauteur, duree_ms) = sonder(source)?;
     let cle: [u8; 16] = crate::aleatoire().map_err(|e| e.to_string())?;
     let iv: [u8; 16] = crate::aleatoire().map_err(|e| e.to_string())?;
@@ -100,7 +108,10 @@ pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)], prefixe:
                 "-hls_key_info_file",
                 &info.display().to_string(),
                 "-hls_segment_filename",
-                &sortie.join(format!("{prefixe}{h}p_%04d.ts")).display().to_string(),
+                &sortie
+                    .join(format!("{prefixe}{h}p_%04d.ts"))
+                    .display()
+                    .to_string(),
                 &sortie.join(&playlist).display().to_string(),
             ]
             .map(String::from),
@@ -126,7 +137,7 @@ pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)], prefixe:
         });
     }
 
-    let image = |a_ms: u64, nom: &str, h: u32| -> Option<String> {
+    let image = |a_ms: u64, nom: &str, echelle: &str| -> Option<String> {
         let a = format!("{:.3}", a_ms as f64 / 1000.0);
         let args = [
             "-hide_banner",
@@ -140,7 +151,7 @@ pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)], prefixe:
             "-frames:v",
             "1",
             "-vf",
-            &format!("scale=-2:{h}"),
+            echelle,
             "-q:v",
             "4",
             &sortie.join(nom).display().to_string(),
@@ -151,14 +162,32 @@ pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)], prefixe:
             .filter(|_| sortie.join(nom).exists())
             .map(|_| nom.to_string())
     };
-    let apercu = image((duree_ms / 2).min(1000), &format!("{prefixe}poster.jpg"), 720.min(hauteur));
+    let hauteur_max = |h: u32| format!("scale=-2:{}", h.min(hauteur));
+    let apercu = image(
+        (duree_ms / 2).min(1000),
+        &format!("{prefixe}poster.jpg"),
+        &hauteur_max(720),
+    );
+    let dernier = duree_ms.saturating_sub(100);
     let miniatures: Vec<(u64, String)> = chapitres
         .iter()
-        .filter_map(|&(etape, debut)| {
+        .filter_map(|&(etape, debut, _)| {
             image(
-                (debut + 500).min(duree_ms.saturating_sub(100)),
+                (debut + 500).min(dernier),
                 &format!("{prefixe}thumb_{etape}.jpg"),
-                180.min(hauteur),
+                &hauteur_max(180),
+            )
+            .map(|n| (etape, n))
+        })
+        .collect();
+    // 1280 px de large au plus : assez pour lire l'écran dans le PDF.
+    let guide: Vec<(u64, String)> = chapitres
+        .iter()
+        .filter_map(|&(etape, _, a)| {
+            image(
+                a.min(dernier),
+                &format!("{prefixe}guide_{etape}.jpg"),
+                "scale='min(1280,iw)':-2",
             )
             .map(|n| (etape, n))
         })
@@ -174,6 +203,7 @@ pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)], prefixe:
         rendus,
         apercu,
         miniatures,
+        guide,
         duree_ms,
         fichiers,
         cle,
@@ -311,7 +341,7 @@ mod tests {
         .map(String::from);
         ffmpeg(&args).unwrap();
 
-        let fait = preparer(&source, &sortie, &[(1, 0), (2, 5000)], "").unwrap();
+        let fait = preparer(&source, &sortie, &[(1, 0, 1500), (2, 5000, 9800)], "").unwrap();
         assert_eq!(
             fait.rendus.iter().map(|r| r.hauteur).collect::<Vec<_>>(),
             [1080, 720, 360]
@@ -326,6 +356,18 @@ mod tests {
         assert_eq!(
             fait.miniatures.iter().map(|(e, _)| *e).collect::<Vec<_>>(),
             [1, 2]
+        );
+        assert_eq!(
+            fait.guide,
+            [
+                (1, "guide_1.jpg".to_string()),
+                (2, "guide_2.jpg".to_string())
+            ]
+        );
+        assert_eq!(
+            sonder(&sortie.join("guide_1.jpg")).unwrap().0,
+            1280,
+            "1280 px de large au plus"
         );
         assert!(
             !fait.fichiers.iter().any(|f| f.contains("key")),

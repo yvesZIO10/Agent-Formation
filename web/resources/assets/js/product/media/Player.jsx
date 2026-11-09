@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Captions, CaptionsOff, Check, ChevronDown, Gauge, Loader2, Settings2, TriangleAlert } from 'lucide-react';
+import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Download, Gauge, Loader2, Settings2, TriangleAlert } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../ui/dropdown-menu';
@@ -33,6 +33,30 @@ function Choice({ icon: Icon, label, value, options, onChange }) {
     );
 }
 
+/** The written guide (lot 5, D): the logo, the title, then each step with its gesture, its comment and its image. */
+function Guide({ media }) {
+    const guide = media.guide;
+    return (
+        <article className="grid gap-4 rounded-xl border border-hairline p-4" data-testid="video-guide">
+            <header className="flex items-center gap-3">
+                {guide.logo_url && <img src={guide.logo_url} alt="" className="h-8 w-auto max-w-32 object-contain" />}
+                <h3 className="text-base font-semibold text-label-1">{guide.title}</h3>
+            </header>
+            {guide.introduction && <p className="text-sm text-label-2">{guide.introduction}</p>}
+            <ol className="grid gap-5">
+                {media.chapters.map((c) => (
+                    <li key={c.step} className="grid gap-2">
+                        <p className="text-sm font-medium text-label-1">{c.title}</p>
+                        {c.comment && <p className="text-sm text-label-2">{c.comment}</p>}
+                        {c.image_url && <img src={c.image_url} alt={c.title} loading="lazy" className="w-full rounded-lg border border-hairline" />}
+                    </li>
+                ))}
+            </ol>
+            {guide.conclusion && <p className="text-sm text-label-2">{guide.conclusion}</p>}
+        </article>
+    );
+}
+
 const clock = (ms) => {
     const s = Math.floor(ms / 1000);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -42,7 +66,8 @@ const clock = (ms) => {
  * A video of the company (lot 4): encrypted HLS read by hls.js, its quality
  * chosen automatically or by hand, its speed, its subtitles (the comment of
  * each step until the voice-over), and one chapter per filmed step, on the
- * bar and in the list below.
+ * bar and in the list below. Its written guide (lot 5, D) takes the place of
+ * the list on demand, and downloads as a PDF.
  */
 export function Player({ workspace, mediaId, compact = false }) {
     const base = `/api/workspaces/${workspace.id}/media/${mediaId}`;
@@ -53,6 +78,7 @@ export function Player({ workspace, mediaId, compact = false }) {
     const [speed, setSpeed] = useState('1');
     const [subtitles, setSubtitles] = useState(true);
     const [time, setTime] = useState(0);
+    const [guide, setGuide] = useState(false);
     const video = useRef(null);
     const hls = useRef(null);
 
@@ -218,9 +244,23 @@ export function Player({ workspace, mediaId, compact = false }) {
                     {subtitles ? <Captions /> : <CaptionsOff />}
                     {__('Subtitles')}
                 </button>
+                {media.guide && (
+                    <button
+                        type="button"
+                        aria-pressed={guide}
+                        onClick={() => setGuide((on) => !on)}
+                        className={cn(PILL, guide && 'bg-primary/10 text-primary hover:bg-primary/15')}
+                    >
+                        <BookOpen />{__('Written guide')}
+                    </button>
+                )}
+                {media.guide?.pdf_url && (
+                    <a href={media.guide.pdf_url} download className={PILL}><Download />{__('PDF')}</a>
+                )}
             </div>
 
-            {media.chapters.length > 0 && (
+            {guide && media.guide && <Guide media={media} />}
+            {!guide && media.chapters.length > 0 && (
                 <ol className={cn('grid gap-1', compact && 'max-h-56 overflow-y-auto')} aria-label={__('Chapters')} data-testid="video-chapters">
                     {media.chapters.map((c) => (
                         <li key={c.step}>

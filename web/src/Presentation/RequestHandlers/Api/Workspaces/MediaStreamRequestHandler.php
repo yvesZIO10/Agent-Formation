@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Agent\Application\CompanyLogos;
 use Agent\Application\MediaPlayback;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
@@ -19,17 +20,19 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * What hls.js reads: the master playlist, a rendition's playlist with its
- * segments signed for five minutes, the key of the segments, the subtitles.
+ * segments signed for five minutes, the key of the segments, the subtitles;
+ * and the written guide as a PDF (lot 5, D).
  * Nothing is cached anywhere: the links expire, the key is never stored.
  */
 #[Route(path: '/[uuid:id]/media/[uuid:mid]/hls/[:name]', method: RequestMethod::GET)]
-#[Route(path: '/[uuid:id]/media/[uuid:mid]/[key|subtitles:part]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide:part]', method: RequestMethod::GET)]
 class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterface
 {
     public function __construct(
         private WorkspaceAccessControl $ac,
         private EntityManagerInterface $em,
         private MediaPlayback $playback,
+        private CompanyLogos $logos,
     ) {
     }
 
@@ -40,6 +43,7 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
         [$body, $type] = match ($request->getAttribute('part')) {
             'key' => [$this->playback->key($asset), 'application/octet-stream'],
             'subtitles' => [$this->playback->subtitles($asset), 'text/vtt; charset=utf-8'],
+            'guide' => [$this->playback->guidePdf($asset, $this->logos->jpeg($asset->getWorkspace())), 'application/pdf'],
             default => [
                 $name === 'master'
                     ? $this->playback->master($asset)
@@ -57,6 +61,6 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
             'Cache-Control' => 'no-store, private',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox",
-        ]);
+        ] + ($type === 'application/pdf' ? ['Content-Disposition' => 'attachment; filename="guide.pdf"'] : []));
     }
 }

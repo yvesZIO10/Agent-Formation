@@ -57,6 +57,10 @@ class WorkspaceEntity
     #[ORM\Column(name: 'kind_review_required', type: Types::BOOLEAN, options: ['default' => false])]
     private bool $kindReviewRequired = false;
 
+    /** Where the logo of the company is kept in the media bucket (lot 5, D), or null. */
+    #[ORM\Column(name: 'logo_key', type: Types::STRING, length: 255, nullable: true)]
+    private ?string $logoKey = null;
+
     #[ORM\Column(type: Types::JSON, name: "address", nullable: true)]
     protected null|array|Address $address = null;
 
@@ -206,6 +210,16 @@ class WorkspaceEntity
     {
         $this->address = $address;
         return $this;
+    }
+
+    public function getLogoKey(): ?string
+    {
+        return $this->logoKey;
+    }
+
+    public function setLogoKey(?string $key): void
+    {
+        $this->logoKey = $key;
     }
 
     public function getCreatedAt(): DateTimeInterface
