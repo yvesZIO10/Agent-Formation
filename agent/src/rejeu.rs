@@ -271,7 +271,6 @@ pub fn chapitres(
 /// Raccourcit les attentes du regard. Le premier clic cale notre horloge sur celle de la vidéo ;
 /// sans clic, `startedAt` d'OpenScreen sert de repère. Rend le temps retiré et les chapitres de la vidéo montée.
 fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapitre>, u64), String> {
-    mcp.marquer_clics(&prise.project_id)?;
     let (plages, premier_clic) = (&mesures.plages, mesures.premier_clic);
     let decalage = match (premier_clic_video(&prise.video_path), premier_clic) {
         (Some(video), Some(nous)) => video - nous,
@@ -303,6 +302,8 @@ pub struct Export {
     pub chapitres: Vec<Chapitre>,
     /// Les zooms posés par OpenScreen sur les clics.
     pub zooms: u32,
+    /// Pourquoi l'anneau de clic n'a pas été posé, s'il ne l'a pas été.
+    pub anneau: Option<String>,
 }
 
 /// Une exécution, mesurée. `usage` et `cout_usd` préparent C12.
@@ -490,8 +491,12 @@ fn tourner(
 fn exporter(mcp: &Mcp, prise: &Prise, mesures: &Mesures, sortie: &Path) -> Export {
     let debut = Instant::now();
     let (mut coupe, mut chapitres, mut duree_ms) = (0.0, Vec::new(), 0);
+    let mut anneau = None;
     let resultat = monter(mcp, prise, mesures).and_then(|(c, ch, d)| {
         (coupe, chapitres, duree_ms) = (c, ch, d);
+        // L'anneau n'est qu'un repère : sans lui, la vidéo part quand même, et le bilan dit pourquoi.
+        // Un rien avant la fin, pour rester dans la ligne de temps qu'OpenScreen a calculée.
+        anneau = mcp.marquer_clics(&prise.project_id, (d.saturating_sub(50)) as f64 / 1000.0).err();
         mcp.exporter(&prise.project_id, sortie)
     });
     let octets = fs::metadata(sortie).map(|m| m.len()).unwrap_or(0);
@@ -505,6 +510,7 @@ fn exporter(mcp: &Mcp, prise: &Prise, mesures: &Mesures, sortie: &Path) -> Expor
         duree_ms,
         chapitres,
         zooms: prise.auto_zooms,
+        anneau,
     }
 }
 
@@ -830,13 +836,17 @@ mod tests {
         assert_eq!(noms(&appels)[1], "stopRecording");
         assert_eq!(*noms(&appels).last().unwrap(), "exportVideo");
         assert!(noms(&appels).contains(&"addTrims"));
-        // L'effet de clic d'OpenScreen marque les clics, avant l'export.
-        let reglage = appels.iter().position(|a| a["outil"] == "setEditorSettings").expect("effet de clic");
-        assert_eq!(appels[reglage]["args"], json!({"projectId": "projet", "cursor": {"clickImpact": true}}));
-        assert!(reglage < appels.len() - 1);
+        // L'anneau de clic est posé sur toute la vidéo montée, avant l'export.
+        let anneau = appels.iter().position(|a| a["outil"] == "addEffect").expect("anneau de clic");
+        let args = &appels[anneau]["args"];
+        assert_eq!((args["projectId"].as_str(), args["startSec"].as_f64(), args["target"].as_str()), (Some("projet"), Some(0.0), Some("image")));
+        assert!(args["effect"]["code"].as_str().unwrap().contains("ctx.clicks"));
+        assert!(anneau < appels.len() - 1);
+        assert!(!noms(&appels).contains(&"setEditorSettings"), "pas de secousse à chaque clic");
         let export = bilan.export.as_ref().unwrap();
         assert!(export.reussi && dossier.join("word.mp4").exists());
         assert_eq!(export.zooms, 2, "les zooms posés par OpenScreen à l'arrêt");
+        assert_eq!(export.anneau, None);
         let clics: Vec<bool> = export.chapitres.iter().map(|c| c.click_ms.is_some()).collect();
         assert_eq!(clics, [true, false], "un instant de clic pour le clic, aucun pour la saisie");
         assert_eq!(bilan.usage.appels, 3);

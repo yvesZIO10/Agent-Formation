@@ -34,7 +34,8 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | **A. Voix off** : adaptateurs OpenAI, ElevenLabs et Piper, écran « Voix » avec « Écouter », pistes par étape | Claude | Fait le 09/11 (`feat/lot-5-voix`) ; pistes en WAV, coût par appel reporté à C, image Piper à construire avec accord |
 | ☐ | Saisir la clé OpenAI dans l'administration | Fondateur | Avant l'écoute des voix |
 | ☐ | Choisir la voix à l'écoute | Fondateur | Après l'étape A |
-| ☑ | **B. Au film** : zooms d'OpenScreen comptés, effet de clic, instant du clic de chaque étape | Claude | Fait le 09/11 (`feat/lot-5-film`) ; nouvel installateur à l'essai réel |
+| ◐ | **B. Au film** : zooms d'OpenScreen comptés, anneau de clic OpenScreen, instant du clic de chaque étape | Claude | Essai réel du 09/11 : anneau vu sur le 1er clic, absent sur le 2e (compositeur d'OpenScreen, à creuser) |
+| ☐ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Vu à l'essai réel du 09/11 ; à décider (lot 6 ?) |
 | ☐ | **C. Montage** : voix calée étape par étape, sous-titres tirés de la voix, coût par appel de voix | Claude | |
 | ☐ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic, guide dans la page et PDF | Claude | |
 | ☐ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») | Claude | |

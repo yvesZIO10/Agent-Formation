@@ -68,7 +68,8 @@ Décisions du fondateur du 09/11 :
 
 **Agent**
 - **Zooms.** Ils sont posés par OpenScreen à l'arrêt de la prise ; l'agent ne les refait pas. Leur nombre (`autoZooms`) est maintenant gardé dans le bilan de l'export.
-- **Effet de clic.** L'agent appelle `setEditorSettings` avec `cursor.clickImpact`, avant l'export. Chaque clic est ainsi marqué dans la vidéo, et l'image du guide le montrera sans cercle ajouté après coup.
+- **Anneau de clic.** L'agent pose sur toute la vidéo montée un effet OpenScreen (`addEffect`, `src/anneau.wgsl`). Il dessine un anneau orange sous chaque clic, au bon endroit malgré les zooms, puisqu'il lit `ctx.clicks`, déjà placé. L'anneau reste net 0,4 s, puis il s'élargit et s'efface. Si OpenScreen le refuse, la vidéo part quand même, et le bilan dit pourquoi (`anneau`).
+- **`clickImpact` est retiré.** L'essai réel a montré qu'il ne marque rien : il fait seulement bouger l'écran à chaque clic. Le fondateur l'a refusé.
 - **Instant du clic.** Chaque chapitre porte `click_ms`, l'instant du clic de l'étape sur la vidéo montée, après les coupes et accélérations. Une saisie ou une touche n'en a pas. Le guide (étape D) tirera son image de cet instant.
 
 **Plateforme**
@@ -87,4 +88,16 @@ Décisions du fondateur du 09/11 :
   - `phpunit` sur les médias et l'isolation : 331 tests OK.
   - `phpstan` et `phpcs` : aucune erreur.
 
-**Reste** : un essai réel avec le vrai OpenScreen, pour voir l'effet de clic dans la vidéo exportée. Il demande un nouvel installateur et le bac à sable.
+**Essai réel (09/11)**, avec un nouvel installateur, dans le bac à sable sans clic et avec le vrai agent :
+- **Ce qui marche :**
+  - le film part, s'envoie et devient du HLS ;
+  - `click_ms` arrive pour les deux clics (1,75 s et 4,99 s), chacun dans son chapitre ;
+  - les zooms d'OpenScreen sont bien là ;
+  - l'anneau se dessine sur le premier clic, à la pointe du curseur, à travers le zoom.
+- **Le défaut : rien sur le second clic.** Le rebond du curseur s'y voit, mais l'anneau n'apparaît pas, même image par image à 60 i/s.
+  - La cause est à chercher dans le compositeur d'OpenScreen (`effect_pointer`, `ctx.clicks`).
+  - Mon hypothèse : l'accélération de l'attente posée entre les deux gestes.
+  - Ce n'est pas réglé.
+- **Deux observations en chemin :**
+  - Une tâche dont la cible tombe au bord droit de la fenêtre du bac à sable échoue : la garde refuse de cliquer sur une cible coupée.
+  - L'agent installé sur le PC du fondateur, appairé à la même entreprise, a pris une demande d'essai et s'est arrêté, parce qu'une autre fenêtre était devant. Aucune demande ne peut viser un poste précis. Point ajouté au backlog.
