@@ -125,7 +125,10 @@ Relevées le 06/11/2026 en manipulant l'interface de référence : menus, sous-m
 | Envoi | La page passe au fil aussitôt. Pendant la réponse, le bouton d'envoi devient un carré noir pour arrêter la réponse, et l'indication dit « Continuez, vos messages seront envoyés à la suite ». |
 | Titre | Il est généré en quelques mots après la première réponse. Un clic dessus ouvre un menu : Épingler, Renommer, Supprimer. |
 | Message du créateur | Au survol, apparaît sous la bulle une rangée de textes discrets : Modifier, Copier. |
-| Réponse | Une rangée d'actions sous chaque réponse terminée, avec infobulle au-dessus : Copier, Régénérer, J'aime, Je n'aime pas. La lecture à voix haute et le partage viendront plus tard. |
+| Réponse | Une rangée d'actions sous chaque réponse terminée, avec infobulle au-dessus : Copier, Régénérer, Ouvrir dans le canevas, J'aime, Je n'aime pas. Depuis le 09/11, elle n'apparaît qu'au survol, sauf sur la dernière réponse, qui la garde visible. La lecture à voix haute et le partage viendront plus tard. |
+| Note de la plateforme | Ce que la plateforme écrit quand l'agent travaille est une carte à part, avec filet et icône : coche verte (prêt, réussi, terminé), alerte rouge (échec), info sinon. Ce n'est jamais la voix de Claude. Le lecteur vidéo suit la note « La vidéo est prête ». |
+| Outil utilisé | Une ligne discrète au-dessus de la réponse : coche verte, ou roue pendant l'appel, avec le nom de l'outil en petit texte. Une carte à confirmer reste encadrée ; une fois décidée, elle se replie en une ligne. |
+| Sous la zone de saisie | L'avancement de la demande et les réponses suggérées tiennent sur une seule ligne de pastilles. Le choix du dossier est dans la zone, à côté du « + ». |
 | Conversation dans le menu | Au survol, « ⋯ » apparaît à droite, avec le même menu que le titre. La conversation épinglée passe en tête. |
 | Nouveau message | Il entre en glissant de 8 px vers le haut, avec un fondu de 300 ms. |
 | Raccourcis | Ctrl+K pour une nouvelle conversation, Ctrl+B pour replier le menu. |

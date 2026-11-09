@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, Check, ChevronDown, CircleAlert, Clock, Copy, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, Wrench, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -265,8 +265,22 @@ function ConfirmationCard({ call, onDecide }) {
     };
     const pending = call.status === 'pending';
 
+    if (!pending) {
+        const done = call.status === 'done';
+        return (
+            <div className="mt-2 flex h-10 items-center gap-2 rounded-xl bg-fill-1/60 px-3 text-sm" data-testid="confirmation">
+                {done ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-label-3" />}
+                <span className="font-medium text-label-1">{toolLabel(call.name)}</span>
+                {call.input?.version && <span className="text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
+                <span className={cn('ml-auto text-xs', done ? 'text-label-3' : 'text-destructive')}>
+                    {done ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
+                </span>
+            </div>
+        );
+    }
+
     return (
-        <div className="mt-3 grid gap-3 rounded-lg border border-stroke bg-surface p-4" data-testid="confirmation">
+        <div className="mt-3 grid gap-3 rounded-xl border border-primary/25 bg-surface p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]" data-testid="confirmation">
             <div className="flex items-center gap-2 text-sm">
                 <CircleAlert className="size-[18px] text-primary" />
                 <p className="font-semibold">{toolLabel(call.name)}</p>
@@ -296,8 +310,10 @@ function ConfirmationCard({ call, onDecide }) {
 
 function ToolChip({ call }) {
     return (
-        <span className="mr-2 inline-flex h-7 items-center gap-1.5 rounded-full bg-fill-1 px-2.5 text-xs text-label-2">
-            {call.status === 'running' ? <Loader2 className="size-3.5 animate-spin" /> : <Wrench className="size-3.5" />}
+        <span className="mr-3 inline-flex h-6 items-center gap-1.5 text-xs text-label-3">
+            {call.status === 'running'
+                ? <Loader2 className="size-3.5 animate-spin" />
+                : call.status === 'failed' ? <CircleAlert className="size-3.5 text-destructive" /> : <CircleCheck className="size-3.5 text-success" />}
             {toolLabel(call.name)}
             {call.status === 'failed' && <span className="text-destructive">· {__('failed')}</span>}
         </span>
@@ -345,6 +361,7 @@ function DocumentCard({ call, onOpen }) {
 
 /** Under a finished answer: copy, regenerate (the last answer), thumbs up and down. */
 function Actions({ message, last, onRegenerate, onRate, onOpenAnswer }) {
+    // Quiet until the answer is hovered, except the last one: the thread reads, the tools wait.
     const copy = async () => {
         try {
             await navigator.clipboard.writeText(message.text);
@@ -354,7 +371,7 @@ function Actions({ message, last, onRegenerate, onRate, onOpenAnswer }) {
         }
     };
     return (
-        <div className="-ml-1.5 mt-1 flex h-7 items-center gap-0.5">
+        <div className={cn('-ml-1.5 mt-1 flex h-7 items-center gap-0.5 transition-opacity duration-200', !last && 'opacity-0 group-hover/answer:opacity-100 focus-within:opacity-100')}>
             <IconButton size="sm" tooltip="top" label={__('Copy')} onClick={copy}><Copy /></IconButton>
             {last && <IconButton size="sm" tooltip="top" label={__('Regenerate')} onClick={onRegenerate}><RotateCcw /></IconButton>}
             {onOpenAnswer && <IconButton size="sm" tooltip="top" label={__('Open in the canvas')} onClick={() => onOpenAnswer(message)}><FilePen /></IconButton>}
@@ -380,21 +397,32 @@ function UserActions({ message, onEdit }) {
     };
     const link = 'inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-label-3 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-3.5';
     return (
-        <div className="flex gap-1 opacity-0 transition-opacity duration-200 group-hover/user:opacity-100 focus-within:opacity-100">
+        <div className="absolute top-full right-0 z-10 mt-1 flex gap-1 opacity-0 transition-opacity duration-200 group-hover/user:opacity-100 focus-within:opacity-100">
             <button type="button" className={link} onClick={() => onEdit(message.text)}><Pencil />{__('Edit')}</button>
             <button type="button" className={link} onClick={copy}><Copy />{__('Copy')}</button>
         </div>
     );
 }
 
+/** How a note of the platform looks: done, failed or on its way, by its first words. */
+function noteTone(text) {
+    if (/échou|n'a pas pu|arrêté|refus/i.test(text)) {
+        return { icon: CircleAlert, icon_class: 'text-destructive', box: 'border-destructive/20 bg-destructive/5' };
+    }
+    if (/^(La vidéo est prête|Répétition réussie|Enregistrement terminé|Le scénario est prêt)/.test(text)) {
+        return { icon: CircleCheck, icon_class: 'text-success', box: 'border-hairline bg-fill-1/60' };
+    }
+    return { icon: Info, icon_class: 'text-label-3', box: 'border-hairline bg-fill-1/60' };
+}
+
 function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen, onOpenAnswer, workspace, video }) {
     if (message.role === 'user') {
         return (
-            <div className="motion-message group/user grid justify-items-end gap-1.5">
+            <div className="motion-message group/user relative grid justify-items-end gap-1.5">
                 {message.files?.length > 0 && (
                     <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{message.files.map((f) => <FileChip key={f.id} file={f} />)}</div>
                 )}
-                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-bubble px-3 py-2.5 text-message text-label-1">{message.text}</div>
+                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-message text-label-1">{message.text}</div>
                 <UserActions message={message} onEdit={onEdit} />
             </div>
         );
@@ -404,8 +432,27 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
     const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name));
     const finished = message.status === 'complete' || message.status === 'waiting';
 
+    // What the platform writes when the agent works: a card of its own, not a voice of Claude.
+    if (message.note) {
+        const tone = noteTone(message.text);
+        return (
+            <div className="motion-message" data-testid="assistant-message">
+                <div className={cn('flex items-start gap-3 rounded-xl border px-3.5 py-3 text-sm leading-6', tone.box)} data-testid="platform-note">
+                    <tone.icon className={cn('mt-0.5 size-[18px] shrink-0', tone.icon_class)} />
+                    <p className="min-w-0 text-label-1">{message.text}</p>
+                </div>
+                {message.text.startsWith(VIDEO_READY) && video?.id && (
+                    <div className="mt-3 max-w-[640px]">
+                        <Suspense fallback={null}><Player workspace={workspace} mediaId={video.id} compact /></Suspense>
+                    </div>
+                )}
+            </div>
+        );
+    }
+
     return (
-        <div className="motion-message" data-testid="assistant-message">
+        <div className="motion-message group/answer" data-testid="assistant-message">
+            {chips.length > 0 && <div className="mb-1.5">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
             {message.text && <Markdown text={message.text} />}
             {message.status === 'streaming' && !message.text && (
                 <span className="inline-flex gap-1 py-2" aria-label={__('Claude is answering')}>
@@ -414,18 +461,10 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
                     ))}
                 </span>
             )}
-            {chips.length > 0 && <div className="mt-2">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
             {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
-            {/* The note of the platform that says the video is ready carries its player. */}
-            {message.note && message.text.startsWith(VIDEO_READY) && video?.id && (
-                <div className="mt-3 max-w-[640px]">
-                    <Suspense fallback={null}><Player workspace={workspace} mediaId={video.id} compact /></Suspense>
-                </div>
-            )}
             {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} />)}
             {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
-            {/* A note of the platform is neither regenerated nor rated: no model wrote it. */}
-            {finished && message.text && !message.note && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={message.note ? null : onOpenAnswer} />}
+            {finished && message.text && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} />}
         </div>
     );
 }
@@ -1125,7 +1164,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
             ) : (
                 <>
                     <div className="min-h-0 flex-1 overflow-y-auto">
-                        <div className={cn(COLUMN, 'grid gap-6 pt-4 pb-8')} data-testid="thread">
+                        <div className={cn(COLUMN, 'grid gap-5 pt-6 pb-10')} data-testid="thread">
                             {messages.map((message) => (
                                 <Message
                                     key={message.id}
@@ -1144,7 +1183,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                             <div ref={bottom} />
                         </div>
                     </div>
-                    <div className={cn(COLUMN, 'pb-3')}>
+                    <div className={cn(COLUMN, 'relative pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-8 before:h-8 before:bg-gradient-to-t before:from-surface before:to-transparent')}>
                         {/* What the request stands at and what to say next, on one line: the thread keeps its height. */}
                         <div className="mb-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
                             <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
