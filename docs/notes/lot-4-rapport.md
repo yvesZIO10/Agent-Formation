@@ -129,3 +129,29 @@ Décisions du fondateur du 09/11 :
   - le texte brut tiré du Markdown.
 - `WorkspaceIsolationTest` classe les 3 nouvelles routes.
 - 1 222 tests PHP passent, ainsi que `phpstan` et `phpcs`, la compilation Vite et les traductions.
+
+## Essai réel du 09/11, fait par Claude à la demande du fondateur
+
+Il a été mené avec le vrai agent dans le bac à sable, installé et appairé sans clic par `Essai auto.wsb`, avec le nouvel installateur, et avec le vrai Claude dans le Chrome du fondateur.
+1. **La demande**, sur la page de connexion : ouvrir la page de création de compte, avec un commentaire par étape.
+2. **L'exploration.** Le vrai agent propose une étape. Claude ajoute le commentaire, l'introduction et la conclusion, ce qui donne la version 2. Sa répétition échoue, parce que l'attendu exigeait un bouton coupé en bas du petit écran. Une correction dans le fil donne la version 3, répétée avec succès.
+3. **La validation, puis l'enregistrement**, par les cartes.
+4. **La coupure.** Le stockage est arrêté pendant le film. À la fin, l'annonce de la vidéo reçoit un 500, et la vidéo reste dans `envois.json`.
+5. **La reprise.** Le stockage revient à 08:13:31. L'agent reprend seul l'envoi : deux refus, puis l'annonce, les parties et l'assemblage, à 08:14:47.
+6. **La préparation.** Le préparateur fait le 1080p, le 720p et le 360p, l'image d'aperçu et la miniature, et la vidéo est prête à 08:15:07. Entre la fin du film et la vidéo prête, il s'est écoulé **2 min 30 s, la minute de coupure comprise**.
+7. **La lecture dans Chrome**, dans le fil, sous « La vidéo est prête » :
+   - la vidéo est lue en 1080p ;
+   - le sous-titre affiche le commentaire de l'étape ;
+   - le chapitre est listé, avec sa miniature ;
+   - la qualité automatique et la vitesse sont proposées.
+8. **Ce que montre le réseau**, comme prévu :
+   - les listes de lecture et la clé viennent de la plateforme ;
+   - les segments, l'image d'aperçu et la miniature viennent du stockage, par des liens signés.
+9. **Sans session**, chaque route de la vidéo répond 401. Un segment demandé sans signature est refusé par le stockage (403). Le refus pour une autre entreprise et pour un apprenant est vérifié par `MediaPlaybackTest`.
+
+**Observation, sans lien avec le lot 4** : cette fois, l'exploration n'a envoyé aucun aperçu, alors que les répétitions en ont envoyé. À regarder à part.
+
+**Reste**
+- Le test client du fondateur.
+- **La fusion**, dans l'ordre #27, #28, puis la Pull Request C.
+- **La production** : régler la CORS chez le fournisseur S3, donner l'adresse publique du stockage (`MEDIA_S3_PUBLIC_ENDPOINT`) en HTTPS, et ajouter éventuellement un CDN plus tard.
