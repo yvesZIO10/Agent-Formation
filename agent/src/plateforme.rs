@@ -131,6 +131,16 @@ impl Liaison {
         }
     }
 
+    /// La vidéo d'un enregistrement : l'annoncer (POST), savoir où en est l'envoi (GET), ou l'assembler (complete).
+    /// Rend le statut et la réponse : c'est l'envoi qui décide d'attendre ou d'abandonner.
+    pub fn video(&self, execution: &str, quoi: &str, corps: Option<Value>) -> Result<(u16, Value), String> {
+        match quoi {
+            "annoncer" => self.appel("POST", &format!("/runs/{execution}/video"), corps),
+            "assembler" => self.appel("POST", &format!("/runs/{execution}/video/complete"), None),
+            _ => self.appel("GET", &format!("/runs/{execution}/video"), None),
+        }
+    }
+
     /// Les appels à Claude de cette exécution, par la plateforme.
     pub fn claude(&self, execution: &str) -> Claude {
         Claude::relais(format!("{}/api/agent/runs/{execution}/claude/messages", self.adresse), &self.jeton)

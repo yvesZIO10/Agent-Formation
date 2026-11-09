@@ -167,6 +167,34 @@ Chaque événement devient une ligne `agent.step` du journal d'audit signé. `ph
 - **Lecture :** `GET /api/workspaces/{id}/training-requests/{rid}/previews/{version}/{step}`, pour les membres de l'entreprise qui ont le droit sur les demandes. `progress` liste les étapes de la version en cours qui ont un aperçu (`previews`).
 - **Côté agent :** un aperçu refusé ou perdu manque au canevas, sans faire échouer l'exécution.
 
+## Vidéo
+
+La vidéo d'un enregistrement part **après** `PATCH /runs/{id}` (`succeeded`) : le film est fini, l'envoi peut prendre du temps et reprendre plus tard. Elle part en parties de 16 Mo, sur des liens signés du stockage (S3, SeaweedFS en recette), **sans le jeton du poste**.
+
+`POST /runs/{id}/video`, sur un enregistrement de ce poste, en cours ou réussi :
+
+```json
+{ "size": 182736455, "sha256": "…", "duration_ms": 94500,
+  "chapters": [ { "step": 1, "start_ms": 0, "end_ms": 6000 }, { "step": 2, "start_ms": 6000, "end_ms": 94500 } ] }
+```
+
+`201`, ou `200`-équivalent si le même fichier (taille et empreinte) est annoncé de nouveau : c'est la reprise.
+
+```json
+{ "asset_id": "…", "status": "uploading", "part_size": 16777216, "received": [1, 2],
+  "parts": [ { "n": 3, "url": "https://stockage/…?X-Amz-Signature=…" } ] }
+```
+
+- `PUT` du morceau `[(n-1) × part_size, n × part_size[` du fichier sur `url`. Un lien vit une heure.
+- `chapters` : une entrée par étape filmée, dans l'ordre, sur la ligne de temps de la vidéo **exportée** (après les coupes et accélérations de l'agent). Le titre et le commentaire viennent du scénario.
+- Refus : `409 not_a_recording`, `409 another_file` (un autre fichier déjà annoncé), `409 video_quota_exceeded` (quota vidéo ou espace du plan), `422 invalid_video`, `503 media_unavailable`.
+
+`GET /runs/{id}/video` : la même réponse, avec les parties déjà reçues et un lien neuf pour chacune des autres.
+
+`POST /runs/{id}/video/complete` : la plateforme relit les parties dans le stockage, les assemble et vérifie la taille. `200 {"status": "processing"}`, ou `409 parts_missing` : l'agent relit `GET` et renvoie ce qui manque. Le demander deux fois ne change rien.
+
+L'agent note ce qui reste à envoyer dans `envois.json`, à côté des demandes : il le reprend au démarrage, après chaque exécution et toutes les minutes environ. Un refus de la plateforme (`404`, `409`, `422`) retire la vidéo de la liste ; une coupure la garde.
+
 ## Relais Claude
 
 `POST /runs/{id}/claude/messages`, sur une exécution en cours.

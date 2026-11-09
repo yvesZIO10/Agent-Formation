@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Agent\Infrastructure\AgentModuleBootstrapper;
 use Billing\Infrastructure\BillingModuleBootstrapper;
 use Conversation\Infrastructure\ConversationModuleBootstrapper;
 use File\Infrastructure\FileModuleBootstrapper;
@@ -24,6 +25,7 @@ return [
     UserModuleBootstrapper::class,
     BillingModuleBootstrapper::class,
     ConversationModuleBootstrapper::class,
+    AgentModuleBootstrapper::class,
     FileModuleBootstrapper::class,
 
     ConsoleBootstrapper::class,

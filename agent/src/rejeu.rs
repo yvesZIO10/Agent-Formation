@@ -213,9 +213,54 @@ fn premier_clic_video(video: &str) -> Option<f64> {
     Some(clic["timeMs"].as_f64()? / 1000.0)
 }
 
+/// Un chapitre de la vidéo exportée : une étape du scénario, de son geste au geste suivant.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Chapitre {
+    pub step: usize,
+    pub start_ms: u64,
+    pub end_ms: u64,
+}
+
+/// Un instant de la prise (en secondes) sur la vidéo exportée (en millisecondes) : les coupes l'avancent,
+/// les accélérations le resserrent.
+pub fn sur_export(t: f64, trims: &[(i64, i64)], vitesses: &[(i64, i64, f64)]) -> f64 {
+    let t = t * 1000.0;
+    let mut retire = 0.0;
+    for &(a, b) in trims {
+        let (a, b) = (a as f64, b as f64);
+        retire += (t.min(b) - a).max(0.0);
+    }
+    for &(a, b, v) in vitesses {
+        let (a, b) = (a as f64, b as f64);
+        retire += (t.min(b) - a).max(0.0) * (1.0 - 1.0 / v);
+    }
+    (t - retire).max(0.0)
+}
+
+/// Les chapitres de la vidéo exportée, depuis le début de chaque geste sur notre horloge. Le premier part de zéro,
+/// chacun finit où le suivant commence, le dernier à la fin de la vidéo.
+pub fn chapitres(debuts: &[(usize, f64)], decalage: f64, trims: &[(i64, i64)], vitesses: &[(i64, i64, f64)], duree: f64) -> Vec<Chapitre> {
+    let fin = sur_export(duree, trims, vitesses).round() as u64;
+    let departs: Vec<u64> = debuts
+        .iter()
+        .enumerate()
+        .map(|(i, &(_, t))| if i == 0 { 0 } else { (sur_export((t + decalage - AVANT_GESTE).max(0.0), trims, vitesses).round() as u64).min(fin) })
+        .collect();
+    debuts
+        .iter()
+        .enumerate()
+        .map(|(i, &(step, _))| Chapitre {
+            step,
+            start_ms: departs[i],
+            end_ms: departs.get(i + 1).copied().unwrap_or(fin).max(departs[i]),
+        })
+        .collect()
+}
+
 /// Raccourcit les attentes du regard. Le premier clic cale notre horloge sur celle de la vidéo ;
-/// sans clic, `startedAt` d'OpenScreen sert de repère.
-fn monter(mcp: &Mcp, prise: &Prise, plages: &[(f64, f64)], premier_clic: Option<f64>) -> Result<f64, String> {
+/// sans clic, `startedAt` d'OpenScreen sert de repère. Rend le temps retiré et les chapitres de la vidéo montée.
+fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapitre>, u64), String> {
+    let (plages, premier_clic) = (&mesures.plages, mesures.premier_clic);
     let decalage = match (premier_clic_video(&prise.video_path), premier_clic) {
         (Some(video), Some(nous)) => video - nous,
         _ => -prise.recording_started_at / 1000.0,
@@ -225,10 +270,12 @@ fn monter(mcp: &Mcp, prise: &Prise, plages: &[(f64, f64)], premier_clic: Option<
     if !trims.is_empty() {
         mcp.couper(&prise.project_id, &trims)?;
     }
-    for vitesse in vitesses {
+    for &vitesse in &vitesses {
         mcp.accelerer(&prise.project_id, vitesse)?;
     }
-    Ok(attentes.iter().map(|(a, b)| b - a).sum())
+    let chapitres = chapitres(&mesures.debuts, decalage, &trims, &vitesses, prise.duration_sec);
+    let duree_ms = sur_export(prise.duration_sec, &trims, &vitesses).round() as u64;
+    Ok((attentes.iter().map(|(a, b)| b - a).sum(), chapitres, duree_ms))
 }
 
 #[derive(Serialize)]
@@ -239,6 +286,9 @@ pub struct Export {
     pub octets: u64,
     pub attentes_raccourcies_s: f64,
     pub erreur: Option<String>,
+    /// Pour la plateforme : la durée de la vidéo montée et ses chapitres, une étape chacun.
+    pub duree_ms: u64,
+    pub chapitres: Vec<Chapitre>,
 }
 
 /// Une exécution, mesurée. `usage` et `cout_usd` préparent C12.
@@ -308,6 +358,8 @@ struct Mesures {
     regard: f64,
     secondes: f64,
     plages: Vec<(f64, f64)>,
+    /// Le numéro de l'étape et le début de son geste, sur notre horloge : les chapitres de la vidéo.
+    debuts: Vec<(usize, f64)>,
     premier_clic: Option<f64>,
     vols: usize,
 }
@@ -330,7 +382,7 @@ fn tourner(
     let debut = Instant::now();
     let mut journal = File::create(e.dossier.join("journal.jsonl")).map_err(banc)?;
     let mut regards = 0;
-    let Mesures { usage, regard, secondes, plages, premier_clic, vols } = mesures;
+    let Mesures { usage, regard, secondes, plages, debuts, premier_clic, vols } = mesures;
     let vus = Cell::new(0);
     let phase = if e.openscreen.is_some() { "recording" } else { "repetition" };
     let numero = Cell::new(0);
@@ -406,6 +458,7 @@ fn tourner(
         journal::noter(Evenement { phase, etape: numero.get(), action, decision, raison, duree_ms, ecran: None });
         fait?;
         plages.push((debut_geste, horloge()));
+        debuts.push((e.etapes.iter().position(|x| std::ptr::eq(x, etape)).map_or(numero.get(), |i| i + 1), debut_geste));
         arret.pause(PAUSE_LECTURE)
     };
     let arret_etape = deroule(e.etapes, voir, agir);
@@ -419,9 +472,9 @@ fn tourner(
 
 fn exporter(mcp: &Mcp, prise: &Prise, mesures: &Mesures, sortie: &Path) -> Export {
     let debut = Instant::now();
-    let mut coupe = 0.0;
-    let resultat = monter(mcp, prise, &mesures.plages, mesures.premier_clic).and_then(|c| {
-        coupe = c;
+    let (mut coupe, mut chapitres, mut duree_ms) = (0.0, Vec::new(), 0);
+    let resultat = monter(mcp, prise, mesures).and_then(|(c, ch, d)| {
+        (coupe, chapitres, duree_ms) = (c, ch, d);
         mcp.exporter(&prise.project_id, sortie)
     });
     let octets = fs::metadata(sortie).map(|m| m.len()).unwrap_or(0);
@@ -432,6 +485,8 @@ fn exporter(mcp: &Mcp, prise: &Prise, mesures: &Mesures, sortie: &Path) -> Expor
         octets,
         attentes_raccourcies_s: coupe,
         erreur: resultat.err(),
+        duree_ms,
+        chapitres,
     }
 }
 
@@ -1138,5 +1193,41 @@ mod tests {
         fs::write(format!("{video}.cursor.json"), samples.to_string()).unwrap();
         assert_eq!(premier_clic_video(&video), Some(2.5));
         assert_eq!(premier_clic_video("absent.mp4"), None);
+    }
+}
+
+#[cfg(test)]
+mod chapitres_tests {
+    use super::*;
+
+    #[test]
+    fn un_instant_suit_les_coupes_et_les_accelerations() {
+        // 0-2 s coupées, 10-20 s accélérées ×4, le reste tel quel.
+        let (trims, vitesses) = (vec![(0, 2000)], vec![(10_000, 20_000, 4.0)]);
+        assert_eq!(sur_export(1.0, &trims, &vitesses), 0.0, "dans la coupe du début");
+        assert_eq!(sur_export(5.0, &trims, &vitesses), 3000.0);
+        assert_eq!(sur_export(14.0, &trims, &vitesses), 9000.0, "8 s puis 4 s vues en 1 s");
+        assert_eq!(sur_export(30.0, &trims, &vitesses), 20_500.0, "8 + 2,5 + 10");
+    }
+
+    #[test]
+    fn un_chapitre_par_etape_bout_a_bout_jusqu_a_la_fin() {
+        let (trims, vitesses) = (vec![(0, 2000), (28_000, 30_000)], vec![(10_000, 20_000, 4.0)]);
+        // Les gestes commencent à 3 s, 8,3 s et 21,3 s de notre horloge, sans décalage avec la vidéo.
+        let ch = chapitres(&[(1, 3.0), (2, 8.3), (4, 21.3)], 0.0, &trims, &vitesses, 30.0);
+        assert_eq!(
+            ch,
+            vec![
+                Chapitre { step: 1, start_ms: 0, end_ms: 6000 },
+                Chapitre { step: 2, start_ms: 6000, end_ms: 11_500 },
+                Chapitre { step: 4, start_ms: 11_500, end_ms: 18_500 },
+            ],
+            "une étape facultative sautée garde son numéro"
+        );
+    }
+
+    #[test]
+    fn aucun_geste_aucun_chapitre() {
+        assert!(chapitres(&[], 0.0, &[], &[], 12.0).is_empty());
     }
 }

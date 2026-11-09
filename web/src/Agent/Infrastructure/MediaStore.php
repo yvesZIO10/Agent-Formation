@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Agent\Infrastructure;
+
+use Aws\S3\Exception\S3Exception;
+use Aws\S3\S3Client;
+use RuntimeException;
+
+/**
+ * The videos, in a private S3 bucket (SeaweedFS in recette). Two addresses:
+ * the platform and the worker talk to the inside one; the links signed for a
+ * workstation or a browser carry the public one. Nothing here is ever public:
+ * every link is signed and short.
+ */
+class MediaStore
+{
+    private ?S3Client $inside = null;
+    private ?S3Client $outside = null;
+    private bool $bucketChecked = false;
+
+    public function __construct(
+        private ?string $endpoint = null,
+        private ?string $publicEndpoint = null,
+        private ?string $bucket = null,
+        private ?string $accessKey = null,
+        private ?string $secretKey = null,
+        private string $region = 'us-east-1',
+    ) {
+        $this->endpoint ??= self::env('MEDIA_S3_ENDPOINT');
+        $this->publicEndpoint ??= self::env('MEDIA_S3_PUBLIC_ENDPOINT') ?: $this->endpoint;
+        $this->bucket ??= self::env('MEDIA_S3_BUCKET') ?: 'agent-formation';
+        $this->accessKey ??= self::env('MEDIA_S3_ACCESS_KEY');
+        $this->secretKey ??= self::env('MEDIA_S3_SECRET_KEY');
+    }
+
+    public function isConfigured(): bool
+    {
+        return $this->endpoint !== '' && $this->accessKey !== '' && $this->secretKey !== '';
+    }
+
+    public function bucket(): string
+    {
+        return (string) $this->bucket;
+    }
+
+    public function createUpload(string $key): string
+    {
+        $this->ensureBucket();
+
+        return (string) $this->client()->createMultipartUpload([
+            'Bucket' => $this->bucket, 'Key' => $key, 'ContentType' => 'video/mp4',
+        ])['UploadId'];
+    }
+
+    /** A link the workstation PUTs one part to, without its token. */
+    public function partUrl(string $key, string $uploadId, int $part, int $seconds): string
+    {
+        $command = $this->publicClient()->getCommand('UploadPart', [
+            'Bucket' => $this->bucket, 'Key' => $key, 'UploadId' => $uploadId, 'PartNumber' => $part,
+        ]);
+
+        return (string) $this->publicClient()->createPresignedRequest($command, "+{$seconds} seconds")->getUri();
+    }
+
+    /** @return array<int,array{etag:string,size:int}> The parts the storage holds, by number. */
+    public function parts(string $key, string $uploadId): array
+    {
+        $parts = [];
+        $marker = 0;
+        do {
+            $page = $this->client()->listParts(['Bucket' => $this->bucket, 'Key' => $key, 'UploadId' => $uploadId, 'PartNumberMarker' => $marker]);
+            foreach ($page['Parts'] ?? [] as $part) {
+                $parts[(int) $part['PartNumber']] = ['etag' => trim((string) $part['ETag'], '"'), 'size' => (int) $part['Size']];
+            }
+            $marker = (int) ($page['NextPartNumberMarker'] ?? 0);
+        } while (!empty($page['IsTruncated']));
+
+        return $parts;
+    }
+
+    /** @param array<int,string> $etags by part number */
+    public function complete(string $key, string $uploadId, array $etags): void
+    {
+        ksort($etags);
+        $this->client()->completeMultipartUpload([
+            'Bucket' => $this->bucket, 'Key' => $key, 'UploadId' => $uploadId,
+            'MultipartUpload' => ['Parts' => array_map(
+                static fn(int $n, string $etag): array => ['PartNumber' => $n, 'ETag' => '"' . trim($etag, '"') . '"'],
+                array_keys($etags),
+                array_values($etags),
+            )],
+        ]);
+    }
+
+    public function abort(string $key, string $uploadId): void
+    {
+        try {
+            $this->client()->abortMultipartUpload(['Bucket' => $this->bucket, 'Key' => $key, 'UploadId' => $uploadId]);
+        } catch (S3Exception) {
+            // Already gone.
+        }
+    }
+
+    /** The size of an object, or null when there is none. */
+    public function size(string $key): ?int
+    {
+        try {
+            return (int) $this->client()->headObject(['Bucket' => $this->bucket, 'Key' => $key])['ContentLength'];
+        } catch (S3Exception) {
+            return null;
+        }
+    }
+
+    public function read(string $key): string
+    {
+        return (string) $this->client()->getObject(['Bucket' => $this->bucket, 'Key' => $key])['Body'];
+    }
+
+    /** A short link to read an object: from the public address, or the inside one for the worker. */
+    public function getUrl(string $key, int $seconds, bool $inside = false): string
+    {
+        $client = $inside ? $this->client() : $this->publicClient();
+        $command = $client->getCommand('GetObject', ['Bucket' => $this->bucket, 'Key' => $key]);
+
+        return (string) $client->createPresignedRequest($command, "+{$seconds} seconds")->getUri();
+    }
+
+    /** Every object under a prefix: a video and what was made of it. */
+    public function deletePrefix(string $prefix): void
+    {
+        if (!str_ends_with($prefix, '/')) {
+            throw new RuntimeException('A prefix ends with a slash.');
+        }
+        $token = null;
+        do {
+            $page = $this->client()->listObjectsV2(array_filter(['Bucket' => $this->bucket, 'Prefix' => $prefix, 'ContinuationToken' => $token]));
+            $keys = array_map(static fn(array $o): array => ['Key' => $o['Key']], $page['Contents'] ?? []);
+            if ($keys !== []) {
+                $this->client()->deleteObjects(['Bucket' => $this->bucket, 'Delete' => ['Objects' => $keys, 'Quiet' => true]]);
+            }
+            $token = $page['NextContinuationToken'] ?? null;
+        } while ($token !== null);
+    }
+
+    private function ensureBucket(): void
+    {
+        if ($this->bucketChecked) {
+            return;
+        }
+        if (!$this->client()->doesBucketExistV2((string) $this->bucket)) {
+            $this->client()->createBucket(['Bucket' => $this->bucket]);
+        }
+        $this->bucketChecked = true;
+    }
+
+    private function client(): S3Client
+    {
+        return $this->inside ??= $this->make((string) $this->endpoint);
+    }
+
+    private function publicClient(): S3Client
+    {
+        return $this->outside ??= $this->make((string) $this->publicEndpoint);
+    }
+
+    private function make(string $endpoint): S3Client
+    {
+        if (!$this->isConfigured()) {
+            throw new RuntimeException('The video storage is not configured.');
+        }
+        self::checkEndpoint($endpoint);
+
+        return new S3Client([
+            'version' => 'latest',
+            'region' => $this->region,
+            'endpoint' => $endpoint,
+            'use_path_style_endpoint' => true,
+            'credentials' => ['key' => $this->accessKey, 'secret' => $this->secretKey],
+        ]);
+    }
+
+    /**
+     * HTTPS, except for a host of the Docker network (no dot), the machine itself
+     * or a private address: the recette and the sandbox, never the Internet.
+     */
+    public static function checkEndpoint(string $endpoint): void
+    {
+        $scheme = parse_url($endpoint, PHP_URL_SCHEME);
+        $host = (string) parse_url($endpoint, PHP_URL_HOST);
+        if ($scheme === 'https') {
+            return;
+        }
+        $private = filter_var($host, FILTER_VALIDATE_IP) !== false
+            && filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+        if ($scheme === 'http' && ($private || ($host !== '' && !str_contains($host, '.')))) {
+            return;
+        }
+        throw new RuntimeException('The video storage requires HTTPS.');
+    }
+
+    private static function env(string $name): string
+    {
+        $value = $_ENV[$name] ?? getenv($name);
+
+        return is_string($value) ? trim($value) : '';
+    }
+}

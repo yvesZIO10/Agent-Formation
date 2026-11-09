@@ -21,6 +21,9 @@ services:
       - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8000}:8080"
     env_file:
       - .env
+      # The keys of the video storage and of the media worker, made by scripts/first-start.sh.
+      - path: .env.media
+        required: false
     environment:
       ENVIRONMENT: "${ENVIRONMENT:-prod}"
       DEBUG: "false"
@@ -45,6 +48,11 @@ services:
       SMTP_HOST: "${SMTP_HOST:-mailpit}"
       SMTP_PORT: "${SMTP_PORT:-1025}"
       MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-noreply@agent-formation.test}"
+      # The video storage below, unless .env says otherwise. The public address is the one
+      # the signed links given to a workstation carry: set it where workstations reach it.
+      MEDIA_S3_ENDPOINT: "${MEDIA_S3_ENDPOINT:-http://storage:8333}"
+      MEDIA_S3_PUBLIC_ENDPOINT: "${MEDIA_S3_PUBLIC_ENDPOINT:-http://127.0.0.1:8333}"
+      MEDIA_S3_BUCKET: "${MEDIA_S3_BUCKET:-agent-formation}"
     # PHP moves a request body over 16 KB to a temporary file. In memory, the
     # screenshots of the Claude relay never reach a disk (docker/nginx.conf).
     tmpfs:
@@ -55,6 +63,25 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      storage:
+        condition: service_started
+
+  # The videos, in a private bucket (brief: SeaweedFS in recette, any S3 in production).
+  # Its keys come from .env.media; nothing publishes it but the loopback, and the
+  # sandbox override for the workstations of a trial.
+  storage:
+    image: chrislusf/seaweedfs:3.85@sha256:49312939c00c01e5ee6afbd7d728b18027821d3764c35a797a72acd4fdf3296a
+    container_name: agent_formation_storage
+    restart: unless-stopped
+    env_file:
+      - path: .env.media
+        required: false
+    entrypoint: ["/bin/sh", "/storage-start.sh"]
+    ports:
+      - "127.0.0.1:${STORAGE_PORT:-8333}:8333"
+    volumes:
+      - storage_data:/data
+      - ./docker/storage-start.sh:/storage-start.sh:ro
 
   db:
     image: mysql:8.4.10@sha256:ef9038553b7ea407704f16770e407ffd32f5566f125d0d94f63ff736af1d43f8
@@ -102,9 +129,18 @@ services:
       DB_NAME: "${DB_NAME:-agent_formation}_test"
       DB_USER: "${DB_USER:-agent_formation}"
       DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD must be set in .env}"
+      # The same storage, another bucket: the tests never touch the videos of the stack.
+      MEDIA_S3_ENDPOINT: "http://storage:8333"
+      MEDIA_S3_PUBLIC_ENDPOINT: "http://storage:8333"
+      MEDIA_S3_BUCKET: "agent-formation-test"
+    env_file:
+      - path: .env.media
+        required: false
     depends_on:
       db:
         condition: service_healthy
+      storage:
+        condition: service_started
 
   # Answers like Paystack and shows a checkout page. Never in the normal stack:
   # it only exists in this profile, and nothing publishes its port.
@@ -146,3 +182,4 @@ volumes:
   app_var:
   app_uploads:
   mysql_data:
+  storage_data:
