@@ -105,3 +105,42 @@ Décisions du fondateur du 09/11 :
 - **Deux observations en chemin :**
   - Une tâche dont la cible tombe au bord droit de la fenêtre du bac à sable échoue : la garde refuse de cliquer sur une cible coupée.
   - L'agent installé sur le PC du fondateur, appairé à la même entreprise, a pris une demande d'essai et s'est arrêté, parce qu'une autre fenêtre était devant. Aucune demande ne peut viser un poste précis. Point ajouté au backlog.
+
+## C : le montage avec la voix
+
+**Ce qui est fait** (`feat/lot-5-montage`)
+- **Un nouveau travail du préparateur, `montage`.** Quand la vidéo filmée est prête et qu'une voix est réglée, la plateforme met un montage en attente. `jobs/next` le donne au préparateur avec la vidéo filmée, ses chapitres et les pistes de voix (liens signés, durées).
+- **Le montage (`media-worker/src/montage.rs`, ffmpeg) :**
+  - chaque voix commence 0,3 s après le début de son étape ;
+  - si la voix dure plus que l'étape, la dernière image de l'étape reste à l'écran le temps qu'elle finisse, plus 0,4 s ;
+  - l'introduction se dit sur la première image, la conclusion sur la dernière ;
+  - les étapes et l'instant du clic sont recalés sur la vidéo montée ;
+  - le HLS chiffré est refait sous un préfixe `m1_`, `m2_`… : la vidéo filmée reste la source, et un montage suivant (étape E) repart d'elle.
+- **Les sous-titres** sont le texte de la voix, coupé en phrases, chaque phrase gardant sa part de la durée de la piste. Sans voix, ils restent ceux du lot 4.
+- **Sans voix réglée**, rien ne change : la vidéo reste telle que filmée. **Si la voix échoue** trois fois, la vidéo filmée reste lisible et le montage est marqué en échec.
+- Migration : la colonne `media_asset.montage` (en attente, prêt, en échec).
+
+**Tests**
+- `MontageTest` :
+  - le montage est donné une seule fois, avec ses pistes ;
+  - le résultat est contrôlé comme une vidéo, avec 422 sur une étape inconnue ou une durée hors de la vidéo ;
+  - les sous-titres reprennent la voix ;
+  - le lecteur lit la playlist montée, l'ancienne n'est plus servie ;
+  - sans voix, aucun appel à OpenAI ;
+  - une voix en panne laisse la vidéo lisible ;
+  - une autre entreprise reçoit 404 sur la vidéo, les sous-titres, les playlists et la clé.
+- Préparateur : trois tests du calage, et un vrai montage ffmpeg sur une mire avec une voix (image et son présents, durée allongée).
+- **Résultats** : `phpunit` 1242 tests OK ; `phpstan` et `phpcs` sans erreur ; tests du préparateur 7/7 dans son image.
+
+**Essai réel (09/11)**, avec la voix OpenAI « coral » choisie par le fondateur :
+- Sur la dernière vidéo filmée (la page de connexion, deux clics), les quatre pistes ont été lues par OpenAI et le montage a réussi du premier coup : 22,5 s au lieu de 9 s.
+- Dans le vrai lecteur : la voix se lit, le sous-titre affiché est la phrase dite, les étapes sont recalées (0:00 et 0:11) et le zoom d'OpenScreen tombe sur le champ.
+- **Le défaut, trouvé et corrigé.** Le lecteur restait bloqué : la route des playlists n'acceptait que des lettres et des chiffres, donc pas `m1_720p`. Elle accepte maintenant tout nom sans `/` ni `.`, et le nom reste vérifié contre les playlists connues de la vidéo. Un test couvre ce cas.
+- **À noter** : la demande d'essai, créée par l'API, n'avait pas de conversation ni de canevas. Les textes de la voix ont donc été écrits directement dans la base locale.
+
+**Ce qui reste, ou diverge du plan (à trancher par le fondateur)**
+- **L'introduction se dit sur la première image**, et non sur une image de titre : une image de titre demande des polices dans le préparateur. Je propose de garder ainsi, sauf avis contraire.
+- **Les flous et leur relecture** ne sont pas faits : ils ont été abandonnés à l'étape B.
+- **Le coût par appel de voix** (préparation de C12) n'est pas encore noté.
+- **Aucune notification** quand le montage est prêt : la vidéo change simplement dans le lecteur.
+- L'image Piper attend toujours l'accord pour son téléchargement (environ 60 Mo).

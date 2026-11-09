@@ -66,6 +66,10 @@ final class MontageTest extends AgentTestCase
         self::assertNotNull($mounted);
         self::assertSame([MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_READY, 16_000, 1], [$mounted->getStatus(), $mounted->getMontage(), $mounted->getDurationMs(), $mounted->getOutput()['montage']]);
         self::assertSame(['m1_720p.m3u8'], array_column($mounted->getOutput()['renditions'], 'playlist'));
+        $base = "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}/hls";
+        self::assertStringContainsString("\nm1_720p\n", (string) $this->request('GET', "$base/master", $this->c->creator)->getBody());
+        self::assertSame(200, $this->request('GET', "$base/m1_720p", $this->c->creator)->getStatusCode(), 'the player reads the mounted playlist');
+        self::assertSame(404, $this->request('GET', "$base/720p", $this->c->creator)->getStatusCode(), 'the filmed one is gone');
         self::assertSame([0, 9_000], array_column($mounted->getChapters(), 'start_ms'));
         self::assertSame([0, 4000], array_column($mounted->getNarration()['filmed'] ?? [], 'start_ms'), 'the filmed chapters kept for the next montage');
 
