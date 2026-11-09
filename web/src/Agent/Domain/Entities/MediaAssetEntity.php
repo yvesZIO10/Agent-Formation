@@ -70,6 +70,15 @@ class MediaAssetEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::JSON)]
     private array $output = [];
 
+    /**
+     * The voice-over: the provider, the voice, and one WAV track per part
+     * (introduction, each step with a comment, conclusion) with its length.
+     *
+     * @var array<string,mixed>|null
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $narration = null;
+
     /** The AES-128 key of the segments, encrypted by the platform. */
     #[ORM\Column(name: 'hls_key', type: Types::TEXT, nullable: true)]
     private ?string $hlsKey = null;
@@ -165,6 +174,19 @@ class MediaAssetEntity implements WorkspaceScoped
     public function getOutput(): array
     {
         return $this->output;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function getNarration(): ?array
+    {
+        return $this->narration;
+    }
+
+    /** @param array<string,mixed> $narration */
+    public function narrate(array $narration): void
+    {
+        $this->narration = $narration;
+        $this->touch();
     }
 
     public function getHlsKey(): ?string

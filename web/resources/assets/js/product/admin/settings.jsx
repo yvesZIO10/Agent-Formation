@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-    ArrowLeft, Building2, ChevronRight, Code, Copy, CreditCard, Database, Eye, EyeOff, FileText, Fingerprint, Image,
-    Languages, Mail, Palette, Receipt, RefreshCw, Route, Server, Settings, ShieldCheck, Smartphone, Sparkles, Users,
+    ArrowLeft, AudioLines, Building2, ChevronRight, Code, Copy, CreditCard, Database, Eye, EyeOff, FileText, Fingerprint, Image,
+    Languages, Loader2, Mail, Palette, Play, Receipt, RefreshCw, Route, Server, Settings, ShieldCheck, Smartphone, Sparkles, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
-import { cn, dateTimeOf, upload, useResource, useSubmit } from '../lib';
+import { getCsrfToken } from '../../helpers';
+import { api, cn, dateTimeOf, upload, useResource, useSubmit } from '../lib';
+import { IconButton } from '../ui/icon-button';
 import { Button } from '../ui/button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
@@ -68,7 +70,9 @@ function SecretInput({ id, value, onChange, placeholder }) {
                 <Input
                     id={id}
                     type={shown ? 'text' : 'password'}
-                    autoComplete="off"
+                    autoComplete="new-password"
+                    data-1p-ignore
+                    data-lpignore="true"
                     value={value.text}
                     disabled={value.remove}
                     onChange={(e) => onChange({ ...value, text: e.target.value })}
@@ -106,7 +110,8 @@ function CopyBox({ value }) {
 function FieldInput({ field, value, onChange, ctx }) {
     const id = `f-${field.key}`;
     const placeholder = typeof field.placeholder === 'function' ? field.placeholder(ctx) : field.placeholder;
-    const common = { id, required: field.required, placeholder };
+    // No browser fills these from a saved sign-in: a password would be saved as a setting.
+    const common = { id, required: field.required, placeholder, autoComplete: 'off', 'data-1p-ignore': true, 'data-lpignore': 'true' };
 
     if (field.type === 'switch') {
         return (
@@ -217,6 +222,92 @@ function formOf(fields, values) {
         }
     }
     return form;
+}
+
+/* ------------------------------------------------------- Voice-over */
+
+const OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'];
+const VOICE_FIELD = { openai: 'openai.voice', elevenlabs: 'elevenlabs.voice_id' };
+
+/**
+ * The same lines read by each voice of the providers that have a key: a
+ * click to listen, another to keep that voice. Saved with the page.
+ */
+function VoiceListen({ values, set }) {
+    const { data, error, loading } = useResource(() => api('GET', '/admin/api/voices'));
+    const [playing, setPlaying] = useState(null);
+    const audio = useRef(null);
+    useEffect(() => () => audio.current?.pause(), []);
+
+    const listen = async (provider, voice) => {
+        audio.current?.pause();
+        setPlaying(`${provider}:${voice}`);
+        try {
+            const csrf = getCsrfToken();
+            const response = await fetch('/admin/api/voices/sample', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf) } : {}) },
+                body: JSON.stringify({ provider, voice }),
+            });
+            if (!response.ok) {
+                const body = await response.json().catch(() => ({}));
+                throw new Error(body.message || __('The voice could not be read.'));
+            }
+            const url = URL.createObjectURL(await response.blob());
+            audio.current = new Audio(url);
+            audio.current.onended = () => { setPlaying(null); URL.revokeObjectURL(url); };
+            await audio.current.play();
+        } catch (e) {
+            toast.error(e.message);
+            setPlaying(null);
+        }
+    };
+
+    if (loading) {
+        return <Loading />;
+    }
+    if (error || !data) {
+        return <Alert variant="destructive">{__('The voices could not be read.')}</Alert>;
+    }
+    const ready = data.data.filter((p) => p.configured);
+    if (!ready.length) {
+        return <p className="text-sm text-muted-foreground">{__('Save a key (or the address of Piper) to listen to the voices.')}</p>;
+    }
+    return (
+        <div className="grid gap-4">
+            <p className="text-sm text-muted-foreground">« {data.sample} »</p>
+            {ready.map((p) => {
+                const field = VOICE_FIELD[p.key];
+                const chosen = field ? values[field] || p.default_voice : p.default_voice;
+                return (
+                    <div key={p.key} className="grid gap-2">
+                        <p className="text-sm font-medium">{p.name}{values['voice.provider'] === p.key && <span className="ml-2 text-xs text-muted-foreground">{__('in use')}</span>}</p>
+                        <div className="flex flex-wrap gap-2">
+                            {p.voices.map((v) => {
+                                const id = `${p.key}:${v.id}`;
+                                const kept = chosen === v.id;
+                                return (
+                                    <div key={v.id} className={cn('inline-flex h-9 items-center gap-1 rounded-full border pr-1 pl-3 text-sm', kept ? 'border-primary bg-primary/10' : 'border-stroke')}>
+                                        <span>{v.label}</span>
+                                        <IconButton size="sm" label={__('Listen')} onClick={() => listen(p.key, v.id)}>
+                                            {playing === id ? <Loader2 className="animate-spin" /> : <Play />}
+                                        </IconButton>
+                                        {field && !kept && (
+                                            <Button type="button" size="sm" variant="ghost" className="h-7 rounded-full px-2" onClick={() => { set(field, v.id); set('voice.provider', p.key); }}>
+                                                {__('Choose')}
+                                            </Button>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                );
+            })}
+            <p className="text-xs text-muted-foreground">{__('Your choice is kept when you save the page.')}</p>
+        </div>
+    );
 }
 
 /* ------------------------------------------------------- Declarations */
@@ -529,6 +620,51 @@ const PAGES = () => ({
         title: 'Claude',
         sections: [{ fields: [secret('anthropic.api_key', __('Anthropic API key'), { hint: __('The desktop agents reach Claude through the platform: this key stays here and never reaches them.') })] }],
     },
+    voice: {
+        title: __('Voice-over'),
+        note: __('The voice-over of the tutorials is read from the comments of the steps. The keys stay on the server: the workstations never see them.'),
+        sections: [
+            {
+                title: __('Provider'),
+                fields: [
+                    {
+                        key: 'voice.provider',
+                        type: 'select',
+                        label: __('Provider used'),
+                        default: 'openai',
+                        options: opts([['openai', 'OpenAI'], ['elevenlabs', 'ElevenLabs'], ['piper', __('Piper (local, on the platform)')]]),
+                        wide: true,
+                    },
+                ],
+            },
+            {
+                title: 'OpenAI',
+                fields: [
+                    secret('openai.api_key', __('OpenAI API key')),
+                    txt('openai.tts_model', __('Model'), { placeholder: 'gpt-4o-mini-tts' }),
+                    { key: 'openai.voice', type: 'select', label: __('Voice'), default: 'coral', options: opts(OPENAI_VOICES.map((v) => [v, v.charAt(0).toUpperCase() + v.slice(1)])) },
+                ],
+            },
+            {
+                title: 'ElevenLabs',
+                fields: [
+                    secret('elevenlabs.api_key', __('ElevenLabs API key')),
+                    txt('elevenlabs.voice_id', __('Voice'), { hint: __('Its identifier, chosen below once the key is saved.') }),
+                ],
+            },
+            {
+                title: 'Piper',
+                fields: [
+                    txt('piper.url', __('Address of the Piper server'), { placeholder: 'http://piper:5000', hint: __('In the private network of the platform: nothing leaves it.') }),
+                ],
+            },
+            {
+                title: __('Listen and choose'),
+                fields: [],
+                render: ({ values, set }) => <VoiceListen values={values} set={set} />,
+            },
+        ],
+    },
     openrouter: {
         title: 'OpenRouter',
         sections: [{ fields: [secret('openrouter.api_key', __('OpenRouter API key'), { hint: [__('The models of the catalog, other than Claude, go through OpenRouter with this key. It stays on the server.'), __('Every call refuses the providers that store the data or train on it.')] })] }],
@@ -591,6 +727,7 @@ function SettingsForm({ page, data, reload }) {
                 <Card key={section.title || i} className="p-5 sm:p-6">
                     {section.title && <h2 className="mb-4 font-semibold">{section.title}</h2>}
                     <div className="grid gap-4 sm:grid-cols-2">
+                        {section.render && <div className="sm:col-span-2">{section.render({ values, set: (key, value) => setValues((now) => ({ ...now, [key]: value })) })}</div>}
                         {section.fields.filter(visible).map((field) => (
                             <div key={field.key} className={cn((field.type === 'switch' || field.wide) && 'sm:col-span-2')}>
                                 <FieldInput field={field} value={values[field.key]} ctx={ctx} onChange={(value) => setValues((now) => ({ ...now, [field.key]: value }))} />
@@ -648,6 +785,7 @@ const GROUPS = () => [
             ['storage', Database, __('Storage'), __('Where the files are stored')],
             ['claude', Sparkles, 'Claude', __('Key used by the desktop agents')],
             ['openrouter', Route, 'OpenRouter', __('Key of the models of the catalog')],
+            ['voice', AudioLines, __('Voice-over'), __('OpenAI, ElevenLabs or Piper')],
         ],
     },
     {
@@ -674,6 +812,7 @@ function enabled(slug, options) {
         'script-tags/intercom': 'script_tags.intercom.is_enabled',
         claude: 'anthropic.api_key',
         openrouter: 'openrouter.api_key',
+        voice: 'voice.provider',
         'payments/paystack': 'paystack.secret_key',
     }[slug];
     return on ? truthy(read(options, on)) || SENTINELS.includes(read(options, on)) : null;

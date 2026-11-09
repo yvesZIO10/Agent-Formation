@@ -101,6 +101,15 @@ services:
       app:
         condition: service_healthy
 
+  # Piper, the local voice-over, only with `--profile piper`. Its address for the
+  # back office: http://piper:5000. Nothing published outside the network.
+  piper:
+    profiles: [piper]
+    build:
+      context: docker/piper
+    container_name: agent_formation_piper
+    restart: unless-stopped
+
   db:
     image: mysql:8.4.10@sha256:ef9038553b7ea407704f16770e407ffd32f5566f125d0d94f63ff736af1d43f8
     container_name: agent_formation_db

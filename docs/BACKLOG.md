@@ -6,7 +6,7 @@ On le met à jour à chaque étape livrée, à chaque décision et à chaque poi
 
 **Les états :** ☐ à faire · ◐ en cours · ☑ fait · ⏸ en attente d'une décision du fondateur.
 
-Dernière mise à jour : 09/11/2026, plan du lot 5.
+Dernière mise à jour : 09/11/2026, étape A du lot 5.
 
 ## Fait : lot 4 (envoi et lecture des vidéos)
 
@@ -31,7 +31,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Voix par défaut : OpenAI ; ElevenLabs et Piper au choix dans l'administration | Fondateur | Décidé le 09/11 ; la voix se choisit à l'écoute |
 | ☑ | Floutage : tout le sensible (données personnelles, montants, adresses électroniques, identifiants), tout à confirmer | Fondateur | Décidé le 09/11 |
 | ☑ | Guide : pas à pas, PDF, logo de l'entreprise, écran entier avec un cercle sur le clic | Fondateur | Décidé le 09/11 |
-| ☐ | **A. Voix off** : adaptateurs OpenAI, ElevenLabs et Piper, écran « Voix » avec « Écouter », pistes par étape | Claude | |
+| ☑ | **A. Voix off** : adaptateurs OpenAI, ElevenLabs et Piper, écran « Voix » avec « Écouter », pistes par étape | Claude | Fait le 09/11 (`feat/lot-5-voix`) ; pistes en WAV, coût par appel reporté à C, image Piper à construire avec accord |
 | ☐ | Saisir la clé OpenAI dans l'administration | Fondateur | Avant l'écoute des voix |
 | ☐ | Choisir la voix à l'écoute | Fondateur | Après l'étape A |
 | ☐ | **B. Au film** : zooms et effet sur les clics dans OpenScreen, zones sensibles proposées, point du clic de chaque étape | Claude | Nouvel installateur |

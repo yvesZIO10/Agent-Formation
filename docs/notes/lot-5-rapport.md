@@ -1,0 +1,60 @@
+# Lot 5 : montage automatique
+
+Décisions du fondateur du 09/11 :
+- **Voix off** : OpenAI par défaut, ElevenLabs et Piper au choix. La voix se choisit à l'écoute.
+- **Floutage** : tout le sensible, et rien sans confirmation.
+- **Guide** : pas à pas, en PDF, avec le logo de l'entreprise et une capture de l'écran entier avec le clic marqué.
+
+## A : la voix off
+
+**Fournisseurs** (`src/Ai/Application/Voice`, `src/Ai/Infrastructure/Voice`)
+- Une interface `VoiceSynthesizer` et trois adaptateurs :
+  - `OpenAiVoice` : `/v1/audio/speech`, modèle `gpt-4o-mini-tts` par défaut (réglable), 11 voix, avec la consigne « formateur calme et clair, en français ». Sa voix par défaut est Coral.
+  - `ElevenLabsVoice` : la liste des voix du compte et le modèle `eleven_multilingual_v2`.
+  - `PiperVoice` : le serveur Piper local, avec la voix française `fr_FR-siwis-medium`. Rien ne sort de la plateforme.
+- OpenAI et ElevenLabs passent par le client HTTP gardé, en HTTPS seulement, avec une taille et une durée bornées.
+- Les clés `openai.api_key` et `elevenlabs.api_key` sont chiffrées et masquées d'office.
+- **Une clé n'apparaît jamais dans un message d'erreur.** Le test a trouvé qu'OpenAI recopie la clé refusée dans sa réponse : elle est maintenant masquée.
+- `Speech` lit la durée d'un WAV, même quand le WAV est envoyé en continu sans taille annoncée, et construit un WAV à partir de PCM.
+
+**Administration** : Paramètres › Voix off
+- Le fournisseur utilisé, les clés, le modèle et la voix OpenAI, la voix ElevenLabs et l'adresse de Piper.
+- **« Écouter et choisir »** : le même extrait de tuto, lu par chaque voix des fournisseurs réglés. Un clic écoute, « Choisir » retient la voix et le fournisseur, et « Enregistrer » garde le choix.
+- Deux routes, réservées aux administrateurs : `GET /admin/api/voices` et `POST /admin/api/voices/sample`.
+- **Correction trouvée au contrôle dans Chrome** : Chrome remplissait l'adresse de Piper avec l'identifiant de connexion enregistré, et la clé OpenAI avec le mot de passe. Un clic sur « Enregistrer » aurait gardé le mot de passe comme clé. Les champs des paramètres refusent désormais le remplissage automatique.
+
+**Pistes de la vidéo** : `Narrations`
+- Il y a une piste pour l'introduction, une pour chaque étape qui a un commentaire, et une pour la conclusion. Le texte est lu en clair, sans Markdown.
+- Chaque piste est rangée dans le bucket, sous le préfixe de la vidéo. Sa durée est notée dans la nouvelle colonne `media_asset.narration`, ajoutée par la migration `Version20261109150000`.
+- L'empreinte du fournisseur, de la voix et du texte évite de refaire une piste qui n'a pas changé : corriger un commentaire ne paie que cette piste.
+- Le montage (étape C) appellera `prepare()`. Aucune route ne sert encore les pistes.
+
+**Piper local** : un service `piper` dans `docker-compose.yml`, sous le profil `piper`, sans port publié. Son adresse est `http://piper:5000`.
+
+**Tests**
+- `VoiceProvidersTest` :
+  - les requêtes envoyées aux trois fournisseurs (adresse, en-têtes, corps) ;
+  - le refus d'une voix inconnue ou d'un identifiant douteux, sans aucun appel ;
+  - la clé absente des erreurs ;
+  - la durée des WAV et du PCM.
+- `VoiceOverTest` :
+  - la liste des voix et l'extrait ;
+  - les refus 422 et 502 ;
+  - pour un propriétaire, un créateur ou un anonyme : refus, et aucun appel payé ;
+  - les pistes faites une seule fois, puis seule la piste corrigée est refaite ;
+  - aucune voix sans clé.
+- **Résultats** :
+  - `phpunit` : 1237 tests OK ;
+  - `phpstan` : aucune erreur ;
+  - `phpcs` : aucune erreur ;
+  - traductions complètes ;
+  - Vite compile.
+
+**Écarts avec le plan, à valider**
+- **Format des pistes.** Elles sont en WAV, pas en MP3. Le WAV donne sa durée exacte sans ffmpeg, et le préparateur les compressera au montage. La place prise est d'environ 2,9 Mo par minute.
+- **Coût par appel.** Il n'est pas encore noté, alors que le plan le prévoyait pour C12. Je propose de l'ajouter à l'étape C, quand le montage appellera les voix.
+- **Image Piper.** Elle n'est pas encore construite : sa construction télécharge le paquet `piper-tts` et la voix française, d'environ 60 Mo, depuis Hugging Face. J'attends ton accord pour ce téléchargement.
+
+**Reste pour le fondateur**
+- Saisir la clé OpenAI dans Paramètres › Voix off.
+- Écouter les voix, en choisir une, puis enregistrer.
