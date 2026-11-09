@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
-import { api, canManage, useResource, useSubmit } from '../lib';
+import { api, canManage, upload, useResource, useSubmit } from '../lib';
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Label } from '../ui/input';
@@ -48,6 +48,62 @@ function Transfer({ company, reload }) {
     );
 }
 
+/** The logo of the company (lot 5, D): on its written guides and the title screen of its tutorials. */
+function Logo({ company, reload }) {
+    const [busy, setBusy] = useState(false);
+    const input = useRef(null);
+    const run = async (work, done) => {
+        setBusy(true);
+        try {
+            await work();
+            await reload();
+            toast.success(done);
+        } catch (e) {
+            toast.error(e?.data?.message || __('The logo could not be saved.'));
+        } finally {
+            setBusy(false);
+        }
+    };
+    const send = (file) => run(async () => {
+        const form = new FormData();
+        form.append('logo', file);
+        await upload(`/api/workspaces/${company.id}/logo`, form);
+    }, __('Logo saved.'));
+
+    return (
+        <Card className="p-5 sm:p-6" data-testid="company-logo">
+            <h2 className="text-lg font-semibold">{__('Logo')}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{__('On the written guides and the title screen of your tutorials. PNG or JPEG, 1 MB at most.')}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+                {company.logo_url && (
+                    <img src={company.logo_url} alt={__('Logo of :company', { company: company.name })} className="h-12 w-auto max-w-48 rounded border border-hairline bg-white object-contain p-1" />
+                )}
+                <input
+                    ref={input}
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    className="hidden"
+                    onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) {
+                            send(file);
+                        }
+                    }}
+                />
+                <Button variant="outline" busy={busy} onClick={() => input.current?.click()}>
+                    {company.logo_url ? __('Change the logo') : __('Add a logo')}
+                </Button>
+                {company.logo_url && (
+                    <Button variant="ghost" disabled={busy} onClick={() => run(() => api('DELETE', `/api/workspaces/${company.id}/logo`), __('Logo removed.'))}>
+                        {__('Remove')}
+                    </Button>
+                )}
+            </div>
+        </Card>
+    );
+}
+
 export function Company() {
     const { role, workspace, reload: reloadSession } = useSession();
     const { data: company, error, loading, reload } = useResource(
@@ -79,6 +135,7 @@ export function Company() {
                             <Button type="submit" busy={submission.busy} className="justify-self-start">{__('Save')}</Button>
                         </form>
                     </Card>
+                    <Logo company={company} reload={reload} />
                     {role === 'owner' && <Transfer company={company} reload={async () => { await reloadSession(); await reload(); }} />}
                     <Card className="p-5 sm:p-6">
                         <h2 className="text-lg font-semibold text-destructive">{role === 'owner' ? __('Delete the company') : __('Leave the company')}</h2>

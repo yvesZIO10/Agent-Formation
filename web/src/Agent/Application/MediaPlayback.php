@@ -7,8 +7,10 @@ namespace Agent\Application;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Infrastructure\MediaStore;
+use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use Shared\Infrastructure\Crypto\EncrypterInterface;
+use Shared\Infrastructure\Pdf\SimplePdfGenerator;
 
 /**
  * What the player of a video reads: its chapters (the steps of the filmed
@@ -53,8 +55,72 @@ class MediaPlayback
             'subtitles_url' => $ready ? "{$base}/subtitles" : null,
             'chapters' => array_map(fn(array $c): array => $c + [
                 'thumbnail_url' => $image($output['thumbnails'][(string) $c['step']] ?? null),
+                'image_url' => $image($output['guide'][(string) $c['step']] ?? null),
             ], $this->chapters($asset)),
+            // The written guide (lot 5, D): what is said around the steps, and its PDF.
+            'guide' => [
+                'title' => $this->tutorialTitle($asset),
+                'introduction' => self::plain((string) ($this->scenario($asset)['introduction'] ?? '')),
+                'conclusion' => self::plain((string) ($this->scenario($asset)['conclusion'] ?? '')),
+                'logo_url' => CompanyLogos::url($asset->getWorkspace()),
+                'pdf_url' => $ready ? "{$base}/guide" : null,
+            ],
         ];
+    }
+
+    /**
+     * The title of the tutorial: the title of its conversation; without one,
+     * the short title Claude gave the request, or the first line of what was
+     * asked while there is none.
+     */
+    public function tutorialTitle(MediaAssetEntity $asset): string
+    {
+        $request = $asset->getTrainingRequest();
+        $title = $this->conversationTitle($request) ?: (string) $request->getTitle();
+        if ($title === '') {
+            $title = trim(strtok($request->getPrompt(), "\n") ?: '');
+        }
+
+        return mb_strlen($title) > 120 ? rtrim(mb_substr($title, 0, 119)) . '…' : $title;
+    }
+
+    /**
+     * The guide as a PDF: the logo, the title, the introduction, each step
+     * with its gesture, its comment and its image, then the conclusion.
+     */
+    public function guidePdf(MediaAssetEntity $asset, ?string $logo): string
+    {
+        $scenario = $this->scenario($asset);
+        $images = [];
+        $lines = [self::plain((string) ($scenario['introduction'] ?? ''))];
+        foreach ($this->chapters($asset) as $c) {
+            $lines[] = '';
+            $lines[] = '## ' . $c['title'];
+            $lines[] = $c['comment'];
+            $name = $asset->getOutput()['guide'][(string) $c['step']] ?? null;
+            if (is_string($name) && preg_match(MediaJobs::FILE_NAME, $name) === 1) {
+                $images[] = $this->store->read($asset->prefix() . 'hls/' . $name);
+                $lines[] = '![](image:' . (count($images) - 1) . ')';
+            }
+        }
+        $lines[] = '';
+        $lines[] = self::plain((string) ($scenario['conclusion'] ?? ''));
+
+        return (new SimplePdfGenerator())->generate($this->tutorialTitle($asset), implode("\n", $lines), $images, $logo);
+    }
+
+    /** The title of the conversation of a request, or '' when it has none. */
+    public function conversationTitle(TrainingRequestEntity $request): string
+    {
+        $thread = $this->em->getRepository(ConversationEntity::class)->findOneBy(['trainingRequest' => $request]);
+
+        return $thread instanceof ConversationEntity ? trim($thread->getTitle()) : '';
+    }
+
+    /** @return array<string,mixed> */
+    private function scenario(MediaAssetEntity $asset): array
+    {
+        return $asset->getScenario()?->getScenario() ?? [];
     }
 
     /**

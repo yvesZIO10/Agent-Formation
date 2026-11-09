@@ -159,3 +159,66 @@ Décisions du fondateur du 09/11 :
 - L'image Piper attend toujours l'accord pour son téléchargement (environ 60 Mo).
 - **À vérifier** : une page tierce (developersdigest.tech, octobre 2026) annonce l'arrêt de tts-1, tts-1-hd et gpt-4o-mini-tts le 6 janvier 2027, remplacés par gpt-realtime-2.1-mini. Ce n'est pas confirmé par OpenAI. Si c'est vrai, il faudra changer de modèle de voix avant cette date.
 - Le message du fil n'a pas été vu en vrai : la demande de l'essai, créée par l'API, n'a pas de fil. Il est couvert par les tests.
+
+## D : le guide écrit
+
+**Décision du fondateur (09/11)** : l'image de chaque étape est celle de la vidéo à l'instant du clic, **zoom d'OpenScreen compris**. Elle ne montre donc pas l'écran entier : à cet instant, OpenScreen a zoomé sur la cible. L'écran entier aurait demandé de changer l'agent ; cette option a été écartée.
+
+**Ce qui est fait** (`feat/lot-5-guide`, partie de `feat/lot-5-montage`)
+- **Le logo de l'entreprise** :
+  - sur la page Entreprise, on peut l'ajouter, le changer ou le retirer ;
+  - PNG ou JPEG, 1 Mo au plus ;
+  - l'image est décodée puis redessinée, si bien qu'il n'en reste que les pixels, et réduite à 800 × 400 au plus ;
+  - elle est gardée dans le stockage privé de l'entreprise ;
+  - seuls ceux qui gèrent l'entreprise peuvent la changer, et ses membres la voient ;
+  - colonne `workspace.logo_key`.
+- **Les images du guide.** À chaque préparation, le préparateur tire une image par étape (`guide_{étape}.jpg`, 1280 px de large au plus) : à l'instant du clic, ou à la fin de l'étape pour une saisie.
+- **L'écran de titre** (décidé à l'étape C).
+  - Pendant l'introduction, l'écran montre le logo et le titre du tuto, sur un fond clair.
+  - Le texte est écrit par ffmpeg avec la police DejaVu, déjà dans l'image du préparateur : rien n'a été téléchargé.
+  - Le titre est celui de la conversation de la demande, ou à défaut la première ligne de la demande. Il tient en trois lignes au plus.
+- **Le guide dans la page** : le bouton « Guide écrit » du lecteur remplace la liste des chapitres. Il affiche le logo, le titre, l'introduction, puis chaque étape (son geste, son commentaire, son image), et enfin la conclusion.
+- **Le PDF** se télécharge par le bouton « PDF » (`GET …/media/{id}/guide`) :
+  - même contenu que le guide dans la page, sur des pages A4 ;
+  - `SimplePdfGenerator` sait maintenant placer des images JPEG telles quelles (`/DCTDecode`), toujours sans bibliothèque ;
+  - le logo est mis sur fond blanc pour le PDF.
+
+**Tests**
+- `CompanyLogoTest` :
+  - le logo est redessiné et réduit ;
+  - GIF, SVG, PHP ou fichier trop lourd sont refusés ;
+  - seuls ceux qui gèrent l'entreprise le posent ;
+  - une autre entreprise reçoit 404.
+- `MontageTest` :
+  - une image par étape, et un nom qui pointe ailleurs est écarté ;
+  - le PDF contient le logo, une image par étape et les textes ;
+  - le montage reçoit le titre et un lien signé vers le logo ;
+  - un apprenant reçoit 403, comme pour la vidéo ;
+  - une autre entreprise reçoit 404.
+- `SimplePdfGeneratorTest` : les images sont placées là où on les nomme, et ce qui n'est pas un JPEG est écarté. Une image qui ne tient pas passe à la page suivante.
+- `WorkspaceIsolationTest` : les routes du logo et du guide y sont classées.
+- Préparateur, 9 tests sur 9, dont :
+  - le titre est coupé entre les mots ;
+  - un vrai rendu ffmpeg de l'écran de titre avec un logo (fond clair, logo présent, durée du plan) ;
+  - les images du guide à 1280 px.
+- **Résultats** : `phpunit` 1256 tests OK ; `phpstan` et `phpcs` sans erreur ; les traductions sont complètes et le front compile.
+
+**Essai réel (09/11)** sur la vidéo d'essai de l'étape C :
+- un logo d'essai a été envoyé depuis la page Entreprise, par le vrai champ de fichier ;
+- le montage a été relancé : il a réussi du premier coup, avec les voix reprises sans nouvel appel à OpenAI ;
+- dans le vrai lecteur, on voit l'écran de titre avec le logo et le titre, puis la vue « Guide écrit » avec ses images ;
+- le PDF fait 2 pages, avec 3 images (le logo et les deux étapes) et tous les textes.
+
+**À noter, ou à trancher par le fondateur**
+- **Titre des demandes sans conversation : décidé et fait.** Le fondateur a choisi un titre court écrit par Claude (09/11).
+  - **Quand :** quand la vidéo est prête, une seule fois, par le modèle rapide (Haiku). C'est le même service que celui qui écrit le titre des conversations : `ShortTitles`.
+  - **Le prompt :** la demande y est présentée comme une donnée, pas comme une consigne.
+  - **Une réponse de plus de 8 mots n'est jamais gardée** : c'est une phrase ou un refus, pas un titre. Dans ce cas, la phrase de la demande reste le titre.
+  - **Pourquoi ce garde-fou :** au premier vrai essai, Haiku avait lu « Ne rien saisir » comme une consigne et refusé de répondre. Ce refus avait été gardé comme titre. Un test reprend ce cas.
+  - **Deuxième essai réel, après correction :** « Première connexion à la plateforme ».
+  - **Le coût de cet appel** (quelques centièmes de centime) n'est pas noté, comme pour le titre des conversations.
+- **L'écran de titre n'apparaît qu'avec une introduction.** Sans introduction, il n'y a pas de temps de parole pour lui.
+- **Le guide est réservé, comme la vidéo**, à ceux qui demandent des tutos. Les apprenants y auront accès avec la publication, au lot 6.
+- **Les caractères hors Windows-1252** (par exemple des emoji) sont remplacés ou retirés dans le PDF : ses polices sont celles que tout lecteur de PDF a déjà.
+- **Le logo d'essai est resté sur l'entreprise locale « Yves Sieni Business »** : on peut le retirer depuis la page Entreprise.
+- **L'anneau orange** sur l'image de l'étape 1 vient de la vidéo d'essai, filmée quand il existait encore.

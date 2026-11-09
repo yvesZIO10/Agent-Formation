@@ -6,7 +6,7 @@ On le met à jour à chaque étape livrée, à chaque décision et à chaque poi
 
 **Les états :** ☐ à faire · ◐ en cours · ☑ fait · ⏸ en attente d'une décision du fondateur.
 
-Dernière mise à jour : 09/11/2026, étape C du lot 5.
+Dernière mise à jour : 09/11/2026, étape D du lot 5.
 
 ## Fait : lot 4 (envoi et lecture des vidéos)
 
@@ -39,9 +39,10 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | **C. Montage** : voix calée étape par étape, sous-titres tirés de la voix | Claude | Essai réel du 09/11 ; introduction sur la première image, sans image de titre |
 | ☑ | Noter le coût de chaque appel de voix (prépare C12) | Claude | Fait le 09/11 : coût par piste et total par vidéo |
 | ☑ | Prévenir quand le montage est prêt | Fondateur | Décidé le 09/11 : un message dans le fil, sans courriel ; fait |
-| ☐ | Écran de titre au début du tuto, avec le logo de l'entreprise | Claude | Décidé le 09/11 ; à l'étape D |
+| ☑ | Écran de titre au début du tuto, avec le logo de l'entreprise | Claude | Fait à l'étape D |
 | ☐ | Vérifier si OpenAI arrête ses modèles de voix le 06/01/2027 (annoncé par une page tierce) | Claude | Changer de modèle avant, si c'est confirmé |
-| ☐ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic, guide dans la page et PDF | Claude | |
+| ☑ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic (zoom compris, décision du 09/11), guide dans la page et PDF | Claude | Essai réel du 09/11 |
+| ☑ | Titre court des demandes faites sans conversation | Claude | Décidé le 09/11 : écrit par Claude (Haiku) ; fait |
 | ☐ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») | Claude | |
 | ☐ | Essai réel avec le vrai agent dans le bac à sable | Claude | |
 | ☐ | Test client des 10 tutos | Fondateur | Condition pour livrer le lot |

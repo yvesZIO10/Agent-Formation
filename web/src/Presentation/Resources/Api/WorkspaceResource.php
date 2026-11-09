@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Resources\Api;
 
+use Agent\Application\CompanyLogos;
 use Application;
 use Exception;
 use JsonSerializable;
@@ -43,6 +44,7 @@ class WorkspaceResource implements JsonSerializable
             $data += [
                 'kind_review_required' => $ws->requiresKindReview(),
                 'address' => $ws->getAddress(),
+                'logo_url' => CompanyLogos::url($ws),
                 'is_eligible_for_trial' => $ws->isEligibleForTrial(),
                 'is_eligible_for_free_plan' => $ws->isEligibleForFreePlan(),
                 'subscription' => $sub

@@ -131,7 +131,17 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
     } else {
         (source.clone(), filmes, None)
     };
-    let debuts: Vec<(u64, u64)> = chapitres.iter().map(|c| (c.etape, c.debut)).collect();
+    // L'image du guide : l'instant du clic, ou la fin de l'étape (une saisie faite) quand elle n'a pas de clic.
+    let debuts: Vec<(u64, u64, u64)> = chapitres
+        .iter()
+        .map(|c| {
+            (
+                c.etape,
+                c.debut,
+                c.clic.unwrap_or(c.fin.saturating_sub(150).max(c.debut)),
+            )
+        })
+        .collect();
     let prefixe = tache["prefix"].as_str().unwrap_or_default();
     let fait = hls::preparer(&video, &dossier.join("hls"), &debuts, prefixe)?;
 
@@ -164,6 +174,7 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
         "renditions": rendus,
         "poster": fait.apercu,
         "thumbnails": fait.miniatures.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
+        "guide": fait.guide.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
         "key": base64::engine::general_purpose::STANDARD.encode(fait.cle),
     });
     if let Some((plan, placements)) = montage {
@@ -203,14 +214,37 @@ fn monter(
             _ => return Err(format!("piste de voix illisible : {piste}")),
         };
         let fichier = dossier.join(format!("voix_{i}.wav"));
-        recuperer(&plateforme.http, piste["url"].as_str().unwrap_or_default(), &fichier)?;
+        recuperer(
+            &plateforme.http,
+            piste["url"].as_str().unwrap_or_default(),
+            &fichier,
+        )?;
         fichiers.push(fichier);
         voix.push((partie, piste["duration_ms"].as_u64().unwrap_or(0)));
         parties.push(piste.clone());
     }
     let plan = montage::planifier(filmes, &voix);
+    // L'écran de titre, pendant l'introduction : le titre du tuto, et le logo de l'entreprise s'il y en a un.
+    let mut carton = None;
+    if let Some(titre) = tache["title"].as_str().filter(|t| !t.trim().is_empty()) {
+        let mut lignes = Vec::new();
+        for (i, ligne) in montage::couper(titre).into_iter().enumerate() {
+            let fichier = dossier.join(format!("titre_{i}.txt"));
+            fs::write(&fichier, ligne).map_err(|e| e.to_string())?;
+            lignes.push(fichier);
+        }
+        let logo = match tache["logo_url"].as_str() {
+            Some(url) => {
+                let fichier = dossier.join("logo.png");
+                recuperer(&plateforme.http, url, &fichier)?;
+                Some(fichier)
+            }
+            None => None,
+        };
+        carton = Some(montage::Carton { lignes, logo });
+    }
     let video = dossier.join("montage.mp4");
-    montage::monter(source, &fichiers, &plan, &video)?;
+    montage::monter(source, &fichiers, carton.as_ref(), &plan, &video)?;
     let placements = parties
         .iter()
         .zip(&plan.voix)
@@ -222,7 +256,10 @@ fn monter(
 
 /// Une piste de voix, par un lien signé : quelques Mo au plus.
 fn recuperer(http: &Agent, url: &str, fichier: &Path) -> Result<(), String> {
-    let mut reponse = http.get(url).call().map_err(|e| format!("voix injoignable : {e}"))?;
+    let mut reponse = http
+        .get(url)
+        .call()
+        .map_err(|e| format!("voix injoignable : {e}"))?;
     if !reponse.status().is_success() {
         return Err(format!("voix refusée : {}", reponse.status()));
     }
