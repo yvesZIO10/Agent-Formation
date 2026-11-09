@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\MySql;
+
+use Agent\Application\MediaJobs;
+use Agent\Domain\Entities\MediaAssetEntity;
+use Ai\Application\Voice\Speech;
+use GuzzleHttp\Client;
+use Laminas\Diactoros\Response;
+use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
+use Shared\Domain\ValueObjects\Id;
+use Tests\Support\FakeGuardedClient;
+
+/**
+ * Lot 5, C : the montage with the voice-over. Once the filmed video is
+ * ready and a voice is set, the worker gets a montage: the voice tracks of
+ * the platform, the filmed chapters. What it makes replaces the playlists
+ * and chapters; the subtitles become what the voice says. Without a voice,
+ * or after the last failed try, the video stays as filmed. No test reaches
+ * OpenAI: a fake server.
+ */
+final class MontageTest extends AgentTestCase
+{
+    private FakeGuardedClient $openAi;
+    private string $worker;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->worker = trim((string) ($_ENV['MEDIA_WORKER_TOKEN'] ?? getenv('MEDIA_WORKER_TOKEN')));
+        $this->openAi = new FakeGuardedClient([]);
+    }
+
+    public function testTheVoiceIsMountedThenSubtitled(): void
+    {
+        $this->fakeVoices($this->openAi);
+        $asset = $this->ready();
+        self::assertSame(MediaAssetEntity::MONTAGE_PENDING, $this->row($asset)['montage'], 'the montage waits once the video is ready');
+
+        array_push($this->openAi->answers, self::sound(2000), self::sound(4000), self::sound(1000), self::sound(1500));
+        $job = $this->json($this->call('/jobs/next'));
+        self::assertSame(['montage', 'm1_', 2], [$job['kind'], $job['prefix'], $job['attempt'] + 1]);
+        self::assertSame(['introduction', 'step', 'step', 'conclusion'], array_column($job['tracks'], 'part'));
+        self::assertSame([2000, 4000, 1000, 1500], array_column($job['tracks'], 'duration_ms'));
+        self::assertSame(2000, Speech::fromWav((string) (new Client())->get($job['tracks'][0]['url'])->getBody())->durationMs, 'a signed link to the track');
+        self::assertSame([0, 4000], array_column($job['chapters'], 'start_ms'), 'the filmed chapters');
+        self::assertSame(204, $this->call('/jobs/next')->getStatusCode(), 'taken once');
+
+        $made = $this->made($asset, 'm1_', [
+            'duration_ms' => 16_000,
+            'chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 9_000, 'click_ms' => 4_100], ['step' => 2, 'start_ms' => 9_000, 'end_ms' => 16_000]],
+            'placements' => [
+                ['part' => 'introduction', 'step' => null, 'start_ms' => 300, 'duration_ms' => 2000],
+                ['part' => 'step', 'step' => 1, 'start_ms' => 3000, 'duration_ms' => 4000],
+                ['part' => 'step', 'step' => 2, 'start_ms' => 9_300, 'duration_ms' => 1000],
+                ['part' => 'conclusion', 'step' => null, 'start_ms' => 13_300, 'duration_ms' => 1500],
+            ],
+        ]);
+        self::assertSame(200, $made->getStatusCode(), (string) $made->getBody());
+
+        $this->em()->clear();
+        $mounted = $this->em()->find(MediaAssetEntity::class, $asset->getId());
+        self::assertNotNull($mounted);
+        self::assertSame([MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_READY, 16_000, 1], [$mounted->getStatus(), $mounted->getMontage(), $mounted->getDurationMs(), $mounted->getOutput()['montage']]);
+        self::assertSame(['m1_720p.m3u8'], array_column($mounted->getOutput()['renditions'], 'playlist'));
+        self::assertSame([0, 9_000], array_column($mounted->getChapters(), 'start_ms'));
+        self::assertSame([0, 4000], array_column($mounted->getNarration()['filmed'] ?? [], 'start_ms'), 'the filmed chapters kept for the next montage');
+
+        $vtt = (string) $this->request('GET', "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}/subtitles", $this->c->creator)->getBody();
+        self::assertStringContainsString("1\n00:00:00.300 --> 00:00:02.300\nVoici comment saisir une facture.\n", $vtt);
+        // Two sentences share the 4 s of step 1 by their length.
+        self::assertStringContainsString("00:00:03.000 --> 00:00:04.636\nOuvrez la facture.\n", $vtt);
+        self::assertStringContainsString("00:00:04.636 --> 00:00:07.000\nPuis cliquez sur Nouvelle.\n", $vtt);
+        self::assertStringNotContainsString('Étape 1', $vtt, 'the voice, not the steps');
+    }
+
+    public function testAMontageIsCheckedLikeAVideo(): void
+    {
+        $this->fakeVoices($this->openAi);
+        $asset = $this->ready();
+        array_push($this->openAi->answers, self::sound(2000), self::sound(4000), self::sound(1000), self::sound(1500));
+        $this->call('/jobs/next');
+        foreach ([
+            ['chapters' => [['step' => 9, 'start_ms' => 0, 'end_ms' => 100]]],
+            ['chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 99_999]]],
+            ['placements' => [['part' => 'chanson', 'start_ms' => 0, 'duration_ms' => 100]]],
+            ['placements' => [['part' => 'step', 'step' => 1, 'start_ms' => 0, 'duration_ms' => 99_999]]],
+        ] as $wrong) {
+            $response = $this->made($asset, 'm1_', $wrong + ['duration_ms' => 16_000, 'chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 16_000]], 'placements' => []]);
+            self::assertSame(422, $response->getStatusCode(), json_encode($wrong));
+        }
+        self::assertSame(MediaAssetEntity::MONTAGE_PENDING, $this->row($asset)['montage']);
+    }
+
+    public function testWithoutAVoiceTheVideoStaysAsFilmed(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $asset = $this->ready();
+        self::assertNull($this->row($asset)['montage']);
+        self::assertSame(204, $this->call('/jobs/next')->getStatusCode());
+        self::assertSame([], $this->openAi->requests);
+    }
+
+    public function testAVoiceThatKeepsFailingLeavesTheVideoPlayable(): void
+    {
+        $this->fakeVoices($this->openAi);
+        $asset = $this->ready();
+        for ($try = 1; $try <= MediaJobs::MAX_ATTEMPTS; $try++) {
+            $this->openAi->answers[] = new RuntimeException('OpenAI down');
+            self::assertSame(204, $this->call('/jobs/next')->getStatusCode(), "try $try: nothing to mount without the voice");
+            // Retried at once, as a failed try is.
+        }
+        $row = $this->row($asset);
+        self::assertSame([MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_FAILED], [$row['status'], $row['montage']]);
+        $view = $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}", $this->c->creator))['data'];
+        self::assertNotNull($view['master_url'], 'still playable');
+    }
+
+    public function testAnotherCompanyFindsNoMontage(): void
+    {
+        $this->fakeVoices($this->openAi);
+        $asset = $this->ready();
+        $other = $this->company('autre');
+        foreach (['', '/subtitles', '/hls/master', '/key'] as $part) {
+            $status = $this->request('GET', "/api/workspaces/{$other->id()}/media/{$asset->getId()}$part", $other->owner)->getStatusCode();
+            self::assertSame(404, $status, $part);
+        }
+    }
+
+    /** A filmed video of two steps, sent, then prepared by the worker as in lot 4. */
+    private function ready(): MediaAssetEntity
+    {
+        $agent = $this->paired()['token'];
+        $requestId = $this->trainingRequest();
+        $requests = "/api/workspaces/{$this->c->id()}/training-requests";
+        $exploration = $this->json($this->agent('POST', '/api/agent/runs', $agent, ['request_id' => $requestId]))['id'];
+        $this->agent('PUT', "/api/agent/runs/$exploration/scenario", $agent, ['scenario' => ['etapes' => [
+            ['action' => 'left_click', 'cible' => 'Nouvelle facture'],
+            ['action' => 'type', 'cible' => 'Client', 'valeur' => 'Diallo'],
+        ]]]);
+        $this->agent('PATCH', "/api/agent/runs/$exploration", $agent, ['status' => 'succeeded']);
+        $this->request('PATCH', "$requests/$requestId", $this->c->creator, ['decision' => 'validated']);
+        $this->request('PATCH', "$requests/$requestId", $this->c->creator, ['decision' => 'recording']);
+        $recording = $this->json($this->agent('POST', '/api/agent/runs', $agent, ['request_id' => $requestId]))['id'];
+        $upload = $this->json($this->agent('POST', "/api/agent/runs/$recording/video", $agent, [
+            'size' => 6, 'sha256' => hash('sha256', 'source'), 'duration_ms' => 9000,
+            'chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 4000, 'click_ms' => 1500], ['step' => 2, 'start_ms' => 4000, 'end_ms' => 9000]],
+        ]));
+        (new Client())->put($upload['parts'][0]['url'], ['body' => 'source']);
+        $this->agent('POST', "/api/agent/runs/$recording/video/complete", $agent);
+
+        $asset = $this->em()->find(MediaAssetEntity::class, new Id($upload['asset_id']));
+        self::assertNotNull($asset);
+        $scenario = $asset->getScenario();
+        self::assertNotNull($scenario);
+        $text = $scenario->getScenario();
+        $text['introduction'] = 'Voici comment **saisir** une facture.';
+        $text['conclusion'] = 'La facture est enregistrée.';
+        $text['etapes'][0]['commentaire'] = 'Ouvrez la facture. Puis cliquez sur Nouvelle.';
+        $text['etapes'][1]['commentaire'] = 'Saisissez le client.';
+        $scenario->rewrite($text);
+        $this->em()->flush();
+
+        $job = $this->json($this->call('/jobs/next'));
+        self::assertArrayNotHasKey('kind', $job, 'first the filmed video, as in lot 4');
+        $done = $this->made($asset, '', ['duration_ms' => 9000]);
+        self::assertSame(200, $done->getStatusCode(), (string) $done->getBody());
+        $this->em()->clear();
+
+        return $this->em()->find(MediaAssetEntity::class, $asset->getId()) ?? throw new RuntimeException('no asset');
+    }
+
+    /**
+     * The worker writes a playlist under its prefix, then gives its result.
+     *
+     * @param array<string,mixed> $extra
+     */
+    private function made(MediaAssetEntity $asset, string $prefix, array $extra): ResponseInterface
+    {
+        $id = (string) $asset->getId();
+        $urls = $this->json($this->call("/jobs/$id/uploads", ['files' => ["{$prefix}720p.m3u8"]]))['urls'];
+        (new Client())->put($urls["{$prefix}720p.m3u8"], ['body' => "#EXTM3U\n#EXT-X-ENDLIST\n"]);
+
+        return $this->call("/jobs/$id/complete", $extra + [
+            'renditions' => [['playlist' => "{$prefix}720p.m3u8", 'height' => 720, 'width' => 1280, 'bandwidth' => 800_000]],
+            'poster' => null, 'thumbnails' => [], 'key' => base64_encode(random_bytes(16)),
+        ]);
+    }
+
+    /** @param array<string,mixed> $body */
+    private function call(string $path, array $body = []): ResponseInterface
+    {
+        return $this->request('POST', "/api/media-worker$path", null, $body === [] ? '{}' : $body, ['Authorization' => "Bearer {$this->worker}"]);
+    }
+
+    /** @return array<string,mixed> */
+    private function row(MediaAssetEntity $asset): array
+    {
+        return $this->connection()->fetchAssociative('SELECT status, montage FROM media_asset WHERE id = ?', [$asset->getId()->getValue()->getBytes()]) ?: [];
+    }
+
+    private static function sound(int $ms): Response
+    {
+        return new Response\TextResponse(Speech::fromPcm(str_repeat("\0\0", 24 * $ms), 24000)->wav, 200);
+    }
+}

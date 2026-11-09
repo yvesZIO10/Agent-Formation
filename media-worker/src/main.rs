@@ -3,6 +3,7 @@
 //! miniature par chapitre, puis rend la clé à la plateforme, qui la garde chiffrée. Il ne parle qu'à la plateforme, par
 //! son jeton ; le stockage, il ne le voit que par des liens signés.
 mod hls;
+mod montage;
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -110,13 +111,29 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
         tache,
     )?;
 
-    let chapitres: Vec<(u64, u64)> = tache["chapters"]
+    let filmes: Vec<montage::Chapitre> = tache["chapters"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|c| Some((c["step"].as_u64()?, c["start_ms"].as_u64()?)))
+        .filter_map(|c| {
+            Some(montage::Chapitre {
+                etape: c["step"].as_u64()?,
+                debut: c["start_ms"].as_u64()?,
+                fin: c["end_ms"].as_u64()?,
+                clic: c["click_ms"].as_u64(),
+            })
+        })
         .collect();
-    let fait = hls::preparer(&source, &dossier.join("hls"), &chapitres)?;
+    // Un montage (lot 5) : la vidéo filmée et sa voix off deviennent une vidéo de plus, préparée comme la première.
+    let (video, chapitres, montage) = if tache["kind"] == "montage" {
+        let (video, plan, placements) = monter(plateforme, dossier, &source, &filmes, tache)?;
+        (video, plan.chapitres.clone(), Some((plan, placements)))
+    } else {
+        (source.clone(), filmes, None)
+    };
+    let debuts: Vec<(u64, u64)> = chapitres.iter().map(|c| (c.etape, c.debut)).collect();
+    let prefixe = tache["prefix"].as_str().unwrap_or_default();
+    let fait = hls::preparer(&video, &dossier.join("hls"), &debuts, prefixe)?;
 
     // Les fichiers à écrire dans le stockage : tout ce que ffmpeg a fait, jamais la clé.
     let noms = fait.fichiers.clone();
@@ -142,17 +159,80 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
         .iter()
         .map(|r| json!({"playlist": r.playlist, "height": r.hauteur, "width": r.largeur, "bandwidth": r.debit}))
         .collect();
-    let corps = json!({
+    let mut corps = json!({
         "duration_ms": fait.duree_ms,
         "renditions": rendus,
         "poster": fait.apercu,
         "thumbnails": fait.miniatures.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
         "key": base64::engine::general_purpose::STANDARD.encode(fait.cle),
     });
+    if let Some((plan, placements)) = montage {
+        corps["chapters"] = json!(plan
+            .chapitres
+            .iter()
+            .map(|c| {
+                let mut ch = json!({"step": c.etape, "start_ms": c.debut, "end_ms": c.fin.min(fait.duree_ms)});
+                if let Some(k) = c.clic {
+                    ch["click_ms"] = json!(k.min(fait.duree_ms));
+                }
+                ch
+            })
+            .collect::<Vec<_>>());
+        corps["placements"] = json!(placements);
+    }
     match plateforme.appel(&format!("/jobs/{id}/complete"), corps)? {
         (200, _) => Ok(()),
         (statut, corps) => Err(format!("résultat refusé ({statut}) : {}", corps["message"])),
     }
+}
+
+/// Les pistes de voix, le plan et la vidéo montée. Rend aussi où chaque voix commence, pour les sous-titres.
+fn monter(
+    plateforme: &Plateforme,
+    dossier: &Path,
+    source: &Path,
+    filmes: &[montage::Chapitre],
+    tache: &Value,
+) -> Result<(PathBuf, montage::Plan, Vec<Value>), String> {
+    let (mut fichiers, mut voix, mut parties) = (Vec::new(), Vec::new(), Vec::new());
+    for (i, piste) in tache["tracks"].as_array().into_iter().flatten().enumerate() {
+        let partie = match (piste["part"].as_str(), piste["step"].as_u64()) {
+            (Some("introduction"), _) => montage::Partie::Introduction,
+            (Some("conclusion"), _) => montage::Partie::Conclusion,
+            (Some("step"), Some(etape)) => montage::Partie::Etape(etape),
+            _ => return Err(format!("piste de voix illisible : {piste}")),
+        };
+        let fichier = dossier.join(format!("voix_{i}.wav"));
+        recuperer(&plateforme.http, piste["url"].as_str().unwrap_or_default(), &fichier)?;
+        fichiers.push(fichier);
+        voix.push((partie, piste["duration_ms"].as_u64().unwrap_or(0)));
+        parties.push(piste.clone());
+    }
+    let plan = montage::planifier(filmes, &voix);
+    let video = dossier.join("montage.mp4");
+    montage::monter(source, &fichiers, &plan, &video)?;
+    let placements = parties
+        .iter()
+        .zip(&plan.voix)
+        .zip(&voix)
+        .map(|((p, debut), (_, duree))| json!({"part": p["part"], "step": p["step"], "start_ms": debut, "duration_ms": duree}))
+        .collect();
+    Ok((video, plan, placements))
+}
+
+/// Une piste de voix, par un lien signé : quelques Mo au plus.
+fn recuperer(http: &Agent, url: &str, fichier: &Path) -> Result<(), String> {
+    let mut reponse = http.get(url).call().map_err(|e| format!("voix injoignable : {e}"))?;
+    if !reponse.status().is_success() {
+        return Err(format!("voix refusée : {}", reponse.status()));
+    }
+    let octets = reponse
+        .body_mut()
+        .with_config()
+        .limit(64 << 20)
+        .read_to_vec()
+        .map_err(|e| format!("voix coupée : {e}"))?;
+    fs::write(fichier, octets).map_err(|e| e.to_string())
 }
 
 /// La source, par un lien signé, vérifiée : la taille et l'empreinte que le poste a annoncées.

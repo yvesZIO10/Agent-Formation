@@ -26,6 +26,10 @@ class MediaAssetEntity implements WorkspaceScoped
     public const PROCESSING = 'processing';
     public const READY = 'ready';
     public const FAILED = 'failed';
+    /** The montage with the voice-over (lot 5): waited for, done, or given up (the video stays as filmed). */
+    public const MONTAGE_PENDING = 'pending';
+    public const MONTAGE_READY = 'ready';
+    public const MONTAGE_FAILED = 'failed';
 
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -80,6 +84,9 @@ class MediaAssetEntity implements WorkspaceScoped
     private ?array $narration = null;
 
     /** The AES-128 key of the segments, encrypted by the platform. */
+    #[ORM\Column(type: Types::STRING, length: 16, nullable: true)]
+    private ?string $montage = null;
+
     #[ORM\Column(name: 'hls_key', type: Types::TEXT, nullable: true)]
     private ?string $hlsKey = null;
 
@@ -186,6 +193,43 @@ class MediaAssetEntity implements WorkspaceScoped
     public function narrate(array $narration): void
     {
         $this->narration = $narration;
+        $this->touch();
+    }
+
+    public function getMontage(): ?string
+    {
+        return $this->montage;
+    }
+
+    /** A ready video waits for its montage: new tries, counted from zero. */
+    public function queueMontage(): void
+    {
+        $this->montage = self::MONTAGE_PENDING;
+        $this->attempts = 0;
+        $this->touch();
+    }
+
+    /**
+     * The montage made: its playlists, key, length and chapters replace the
+     * filmed ones; the source stays, for the next montage.
+     *
+     * @param array<string,mixed> $output
+     * @param list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}> $chapters
+     */
+    public function remount(array $output, string $encryptedKey, int $durationMs, array $chapters): void
+    {
+        $this->output = $output;
+        $this->hlsKey = $encryptedKey;
+        $this->durationMs = $durationMs;
+        $this->chapters = $chapters;
+        $this->montage = self::MONTAGE_READY;
+        $this->touch();
+    }
+
+    /** No montage after the last try: the video stays as it was filmed, without voice. */
+    public function montageFailed(): void
+    {
+        $this->montage = self::MONTAGE_FAILED;
         $this->touch();
     }
 

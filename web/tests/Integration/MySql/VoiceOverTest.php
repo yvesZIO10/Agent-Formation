@@ -5,19 +5,12 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Application\Narrations;
-use Application;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Infrastructure\MediaStore;
 use Ai\Application\Voice\Speech;
 use Ai\Application\Voice\Voices;
 use Ai\Application\Voice\VoiceUnavailable;
-use Ai\Infrastructure\Voice\ElevenLabsVoice;
-use Ai\Infrastructure\Voice\OpenAiVoice;
-use Ai\Infrastructure\Voice\PiperVoice;
-use Laminas\Diactoros\RequestFactory;
 use Laminas\Diactoros\Response;
-use Laminas\Diactoros\StreamFactory;
-use Psr\Http\Client\ClientInterface;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use Tests\Support\FakeGuardedClient;
@@ -37,7 +30,7 @@ final class VoiceOverTest extends AgentTestCase
     {
         parent::setUp();
         $this->openAi = new FakeGuardedClient([]);
-        $this->voices($this->openAi);
+        $this->fakeVoices($this->openAi);
     }
 
     public function testTheBackOfficeListsTheVoicesAndReadsASample(): void
@@ -110,25 +103,9 @@ final class VoiceOverTest extends AgentTestCase
 
     public function testNoVoiceWithoutAKey(): void
     {
-        $this->voices(null);
+        $this->fakeVoices(new FakeGuardedClient([]), configured: false);
         $this->expectException(VoiceUnavailable::class);
         $this->service(Narrations::class)->prepare($this->filmed());
-    }
-
-    /** OpenAI with a fake server (or no key), the others without settings. */
-    private function voices(?FakeGuardedClient $openAi): void
-    {
-        $requests = new RequestFactory();
-        $streams = new StreamFactory();
-        $voices = new Voices(
-            new OpenAiVoice($openAi ?? new FakeGuardedClient([]), $requests, $streams, $openAi ? 'sk-test-voice' : null),
-            new ElevenLabsVoice(new FakeGuardedClient([]), $requests, $streams),
-            new PiperVoice($this->service(ClientInterface::class), $requests, $streams),
-            'openai',
-        );
-        $app = $this->service(Application::class);
-        $app->set(Voices::class, $voices);
-        $app->set(Narrations::class, new Narrations($this->em(), $this->service(MediaStore::class), $voices));
     }
 
     /** A filmed video of two steps with an introduction, comments and a conclusion. */

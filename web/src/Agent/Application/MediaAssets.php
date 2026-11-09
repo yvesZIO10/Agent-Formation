@@ -70,7 +70,7 @@ class MediaAssets
         if ($durationMs < 1 || $durationMs > self::MAX_DURATION_MS) {
             throw new InvalidArgumentException('Une vidéo dure entre une milliseconde et quatre heures.');
         }
-        $chapters = $this->chapters($chapters, $durationMs, count($run->getTrainingRequest()->getCurrentScenario()?->getScenario()['etapes'] ?? []));
+        $chapters = self::chapters($chapters, $durationMs, count($run->getTrainingRequest()->getCurrentScenario()?->getScenario()['etapes'] ?? []));
 
         $asset = $this->ofRun($run);
         if ($asset !== null) {
@@ -193,7 +193,7 @@ class MediaAssets
      *
      * @return list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}>
      */
-    private function chapters(mixed $chapters, int $durationMs, int $steps): array
+    public static function chapters(mixed $chapters, int $durationMs, int $steps): array
     {
         if (!is_array($chapters) || !array_is_list($chapters) || count($chapters) > max($steps, 1) * 2) {
             throw new InvalidArgumentException('Les chapitres sont une liste, une entrée par étape.');

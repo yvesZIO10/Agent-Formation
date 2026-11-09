@@ -6,6 +6,8 @@ namespace Agent\Application;
 
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Infrastructure\MediaStore;
+use Ai\Application\Voice\Voices;
+use Ai\Application\Voice\VoiceUnavailable;
 use Conversation\Application\ConversationNotes;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -35,12 +37,14 @@ class MediaJobs
         private MediaAssets $media,
         private EncrypterInterface $encrypter,
         private ConversationNotes $notes,
+        private Voices $voices,
+        private Narrations $narrations,
     ) {
     }
 
     /**
-     * The next video to prepare, taken: a try is counted at once, so two
-     * workers never take the same one.
+     * The next video to prepare, or to mount with its voice-over (lot 5),
+     * taken: a try is counted at once, so two workers never take the same one.
      *
      * @return array<string,mixed>|null
      */
@@ -48,14 +52,13 @@ class MediaJobs
     {
         $stale = (new DateTimeImmutable())->modify('-' . self::STALE_MINUTES . ' minutes');
         $connection = $this->em->getConnection();
-        $candidates = $connection->fetchFirstColumn(
-            'SELECT id FROM media_asset WHERE status = ? AND attempts < ? AND (attempts = 0 OR updated_at < ?) ORDER BY updated_at LIMIT 5',
-            [MediaAssetEntity::PROCESSING, self::MAX_ATTEMPTS, $stale->format('Y-m-d H:i:s')],
-        );
+        $waiting = '(status = ? OR (status = ? AND montage = ?)) AND attempts < ? AND (attempts = 0 OR updated_at < ?)';
+        $params = [MediaAssetEntity::PROCESSING, MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, self::MAX_ATTEMPTS, $stale->format('Y-m-d H:i:s')];
+        $candidates = $connection->fetchFirstColumn("SELECT id FROM media_asset WHERE {$waiting} ORDER BY updated_at LIMIT 5", $params);
         foreach ($candidates as $id) {
             $taken = $connection->executeStatement(
-                'UPDATE media_asset SET attempts = attempts + 1, updated_at = ? WHERE id = ? AND status = ? AND attempts < ? AND (attempts = 0 OR updated_at < ?)',
-                [(new DateTimeImmutable())->format('Y-m-d H:i:s'), $id, MediaAssetEntity::PROCESSING, self::MAX_ATTEMPTS, $stale->format('Y-m-d H:i:s')],
+                "UPDATE media_asset SET attempts = attempts + 1, updated_at = ? WHERE id = ? AND {$waiting}",
+                [(new DateTimeImmutable())->format('Y-m-d H:i:s'), $id, ...$params],
             );
             if ($taken !== 1) {
                 continue;
@@ -65,6 +68,14 @@ class MediaJobs
                 continue;
             }
             $this->em->refresh($asset);
+            if ($asset->getStatus() === MediaAssetEntity::READY) {
+                $montage = $this->montage($asset);
+                if ($montage === null) {
+                    continue;
+                }
+
+                return $montage;
+            }
 
             return [
                 'id' => (string) $asset->getId(),
@@ -80,14 +91,65 @@ class MediaJobs
         return null;
     }
 
+    /**
+     * A montage to make: the voice tracks first (made here, by the provider
+     * of the back office, kept when their text did not change), then what
+     * the worker needs. Null when the voice is not there: a try is spent.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function montage(MediaAssetEntity $asset): ?array
+    {
+        try {
+            $narration = $this->narrations->prepare($asset);
+        } catch (VoiceUnavailable $e) {
+            $this->fail($asset, $e->getMessage());
+
+            return null;
+        }
+        $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
+
+        return [
+            'id' => (string) $asset->getId(),
+            'kind' => 'montage',
+            'attempt' => $asset->getAttempts(),
+            'prefix' => "m{$number}_",
+            'source_url' => $this->store->getUrl($asset->sourceKey(), self::LINK_SECONDS, inside: true),
+            'size' => $asset->getSize(),
+            'sha256' => $asset->getSha256(),
+            'chapters' => $this->filmed($asset),
+            'tracks' => array_map(fn(array $t): array => [
+                'part' => $t['part'],
+                'step' => $t['step'],
+                'duration_ms' => $t['duration_ms'],
+                'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
+            ], $narration['tracks']),
+        ];
+    }
+
+    /**
+     * The chapters of the filmed video: a montage always starts from them,
+     * never from a previous montage.
+     *
+     * @return list<array<string,int>>
+     */
+    private function filmed(MediaAssetEntity $asset): array
+    {
+        return $asset->getNarration()['filmed'] ?? $asset->getChapters();
+    }
+
     public function find(string $id): ?MediaAssetEntity
     {
         if (!preg_match('/\A[0-9a-f-]{36}\z/i', $id)) {
             return null;
         }
         $asset = $this->em->find(MediaAssetEntity::class, new Id($id));
+        if (!$asset instanceof MediaAssetEntity) {
+            return null;
+        }
+        $mounting = $asset->getStatus() === MediaAssetEntity::READY && $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING;
 
-        return $asset instanceof MediaAssetEntity && $asset->getStatus() === MediaAssetEntity::PROCESSING ? $asset : null;
+        return $asset->getStatus() === MediaAssetEntity::PROCESSING || $mounting ? $asset : null;
     }
 
     /**
@@ -123,6 +185,65 @@ class MediaJobs
         if ($key === false || strlen($key) !== 16) {
             throw new InvalidArgumentException('The key of the segments is 16 bytes, in base64.');
         }
+        $output = $this->output($asset, $made);
+        $duration = is_int($made['duration_ms'] ?? null) && $made['duration_ms'] > 0 ? $made['duration_ms'] : $asset->getDurationMs();
+        $encrypted = $this->encrypter->encrypt($key, self::keyContext($asset));
+
+        if ($asset->getStatus() === MediaAssetEntity::READY) {
+            $this->completeMontage($asset, $made, $output, $encrypted, $duration);
+
+            return;
+        }
+        $asset->ready($output, $encrypted, $duration);
+        // The voice-over comes next, when one is set and the tutorial has something to say.
+        if ($this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== []) {
+            $asset->queueMontage();
+        }
+        $this->em->flush();
+        $this->notes->videoReady($asset->getTrainingRequest());
+    }
+
+    /**
+     * The montage made: its chapters and where each voice starts (the
+     * subtitles) are checked, then replace the filmed ones. The filmed
+     * chapters are kept aside: the next montage starts from them.
+     *
+     * @param array<string,mixed> $made
+     * @param array<string,mixed> $output
+     */
+    private function completeMontage(MediaAssetEntity $asset, array $made, array $output, string $encrypted, int $duration): void
+    {
+        $steps = count($asset->getScenario()?->getScenario()['etapes'] ?? []);
+        $chapters = MediaAssets::chapters($made['chapters'] ?? null, $duration, $steps);
+        $placements = [];
+        foreach (is_array($made['placements'] ?? null) ? $made['placements'] : [] as $p) {
+            $part = is_array($p) ? ($p['part'] ?? null) : null;
+            $start = is_array($p) ? ($p['start_ms'] ?? null) : null;
+            $length = is_array($p) ? ($p['duration_ms'] ?? null) : null;
+            $step = is_array($p) ? ($p['step'] ?? null) : null;
+            $valid = in_array($part, ['introduction', 'step', 'conclusion'], true) && is_int($start) && is_int($length)
+                && $start >= 0 && $length > 0 && $start + $length <= $duration + 1000 && ($step === null || is_int($step));
+            if (!$valid) {
+                throw new InvalidArgumentException('A voice is placed by its part, its start and its length, inside the video.');
+            }
+            $placements[] = ['part' => $part, 'step' => $step, 'start_ms' => $start, 'duration_ms' => $length];
+        }
+        $narration = $asset->getNarration() ?? [];
+        $asset->narrate(['filmed' => $this->filmed($asset), 'placements' => $placements] + $narration);
+        $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
+        $asset->remount(['montage' => $number] + $output, $encrypted, $duration, $chapters);
+        $this->em->flush();
+    }
+
+    /**
+     * The playlists, poster and thumbnails the worker names: every playlist
+     * must be in the bucket.
+     *
+     * @param array<string,mixed> $made untrusted
+     * @return array<string,mixed>
+     */
+    private function output(MediaAssetEntity $asset, array $made): array
+    {
         $renditions = [];
         foreach (is_array($made['renditions'] ?? null) ? $made['renditions'] : [] as $r) {
             $name = is_array($r) ? ($r['playlist'] ?? null) : null;
@@ -151,20 +272,20 @@ class MediaJobs
                 $thumbnails[(string) (int) $step] = $name;
             }
         }
-        $duration = is_int($made['duration_ms'] ?? null) && $made['duration_ms'] > 0 ? $made['duration_ms'] : $asset->getDurationMs();
 
-        $asset->ready(
-            ['renditions' => $renditions, 'poster' => $file($made['poster'] ?? null), 'thumbnails' => $thumbnails],
-            $this->encrypter->encrypt($key, self::keyContext($asset)),
-            $duration,
-        );
-        $this->em->flush();
-        $this->notes->videoReady($asset->getTrainingRequest());
+        return ['renditions' => $renditions, 'poster' => $file($made['poster'] ?? null), 'thumbnails' => $thumbnails];
     }
 
     /** A try that failed: another one later, or the end after the last. */
     public function fail(MediaAssetEntity $asset, string $reason): void
     {
+        if ($asset->getStatus() === MediaAssetEntity::READY && $asset->getAttempts() >= self::MAX_ATTEMPTS) {
+            // The montage gives up; the video stays playable, as it was filmed.
+            $asset->montageFailed();
+            $this->em->flush();
+
+            return;
+        }
         if ($asset->getAttempts() >= self::MAX_ATTEMPTS) {
             $this->media->fail($asset, $reason);
             $this->notes->videoFailed($asset->getTrainingRequest(), $reason);
@@ -189,14 +310,22 @@ class MediaJobs
         $abandoned = (new DateTimeImmutable())->modify('-7 days');
         $assets = $this->em->createQueryBuilder()
             ->select('a')->from(MediaAssetEntity::class, 'a')
-            ->where('(a.status = :processing AND a.attempts >= :max AND a.updatedAt < :stale) OR (a.status = :uploading AND a.updatedAt < :abandoned)')
+            ->where('(a.status = :processing AND a.attempts >= :max AND a.updatedAt < :stale) OR (a.status = :uploading AND a.updatedAt < :abandoned)'
+                . ' OR (a.status = :ready AND a.montage = :pending AND a.attempts >= :max AND a.updatedAt < :stale)')
             ->setParameter('processing', MediaAssetEntity::PROCESSING)
+            ->setParameter('ready', MediaAssetEntity::READY)
+            ->setParameter('pending', MediaAssetEntity::MONTAGE_PENDING)
             ->setParameter('uploading', MediaAssetEntity::UPLOADING)
             ->setParameter('max', self::MAX_ATTEMPTS)
             ->setParameter('stale', $stale)
             ->setParameter('abandoned', $abandoned)
             ->getQuery()->getResult();
         foreach ($assets as $asset) {
+            if ($asset->getStatus() === MediaAssetEntity::READY) {
+                $asset->montageFailed();
+                $retired++;
+                continue;
+            }
             $reason = $asset->getStatus() === MediaAssetEntity::UPLOADING
                 ? "La vidéo n'est jamais arrivée du poste."
                 : "La préparation de la vidéo n'a pas abouti.";
@@ -204,6 +333,7 @@ class MediaJobs
             $this->notes->videoFailed($asset->getTrainingRequest(), $reason);
             $retired++;
         }
+        $this->em->flush();
 
         return $retired;
     }

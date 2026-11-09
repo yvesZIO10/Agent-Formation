@@ -13,8 +13,8 @@ use Shared\Infrastructure\Crypto\EncrypterInterface;
 /**
  * What the player of a video reads: its chapters (the steps of the filmed
  * version), the HLS playlists rewritten with segment links signed for a few
- * minutes, the key of the segments, and the subtitles (the comment of each
- * step, until the voice-over of lot 5).
+ * minutes, the key of the segments, and the subtitles (what the voice-over
+ * says, or the comment of each step before it).
  */
 class MediaPlayback
 {
@@ -117,24 +117,63 @@ class MediaPlayback
         return $this->encrypter->decrypt((string) $asset->getHlsKey(), MediaJobs::keyContext($asset));
     }
 
-    /** WebVTT: one cue per chapter, the comment of the step, or the step itself without one. */
+    /**
+     * WebVTT. With the voice-over (lot 5): what the voice says, sentence by
+     * sentence, each one given its share of the track's length. Before it:
+     * one cue per chapter, the comment of the step, or the step itself.
+     */
     public function subtitles(MediaAssetEntity $asset): string
     {
+        $spans = $this->spoken($asset);
+        if ($spans === []) {
+            foreach ($this->chapters($asset) as $c) {
+                $spans[] = [$c['start_ms'], $c['end_ms'], $c['comment'] !== '' ? $c['comment'] : $c['title']];
+            }
+        }
         $cues = ['WEBVTT', ''];
-        foreach ($this->chapters($asset) as $c) {
-            $text = $c['comment'] !== '' ? $c['comment'] : $c['title'];
-            if ($c['end_ms'] <= $c['start_ms']) {
+        $number = 0;
+        foreach ($spans as [$start, $end, $text]) {
+            if ($end <= $start) {
                 continue;
             }
             // A cue never holds "-->" nor an empty line: it would end early or break the file.
             $text = trim((string) preg_replace("/\n{2,}/", "\n", str_replace('-->', '→', $text)));
-            $cues[] = (string) $c['step'];
-            $cues[] = self::time($c['start_ms']) . ' --> ' . self::time($c['end_ms']);
+            $cues[] = (string) ++$number;
+            $cues[] = self::time($start) . ' --> ' . self::time($end);
             $cues[] = $text;
             $cues[] = '';
         }
 
         return implode("\n", $cues);
+    }
+
+    /**
+     * The sentences of the voice-over, timed: each placed track is cut into
+     * sentences, and each sentence lasts its share of the track by length.
+     *
+     * @return list<array{0:int,1:int,2:string}>
+     */
+    private function spoken(MediaAssetEntity $asset): array
+    {
+        $narration = $asset->getNarration() ?? [];
+        $texts = [];
+        foreach ($narration['tracks'] ?? [] as $t) {
+            $texts[$t['part'] . ':' . ($t['step'] ?? '')] = (string) $t['text'];
+        }
+        $spans = [];
+        foreach ($narration['placements'] ?? [] as $p) {
+            $text = $texts[$p['part'] . ':' . ($p['step'] ?? '')] ?? '';
+            $sentences = array_values(array_filter(array_map('trim', preg_split('/(?<=[.!?…])\s+/u', $text) ?: [])));
+            $total = array_sum(array_map('mb_strlen', $sentences));
+            $at = (int) $p['start_ms'];
+            foreach ($sentences as $sentence) {
+                $length = (int) round($p['duration_ms'] * mb_strlen($sentence) / max(1, $total));
+                $spans[] = [$at, $at + $length, $sentence];
+                $at += $length;
+            }
+        }
+
+        return $spans;
     }
 
     /** The gesture of a step in the words of the canvas: « Clic sur « Nouvelle facture » ». */
