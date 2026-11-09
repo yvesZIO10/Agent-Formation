@@ -1,0 +1,64 @@
+# Backlog d'Agent-Formation
+
+**Ce fichier sert à suivre ce qui reste à faire.** Le détail de chaque lot est dans `docs/PLAN.md`, et le compte rendu de chaque étape dans `docs/notes/`.
+
+On le met à jour à chaque étape livrée, à chaque décision et à chaque point resté en suspens.
+
+**Les états :** ☐ à faire · ◐ en cours · ☑ fait · ⏸ en attente d'une décision du fondateur.
+
+Dernière mise à jour : 09/11/2026.
+
+## Maintenant : clore le lot 4 (envoi et lecture des vidéos)
+
+| | Tâche | Qui | Notes |
+| --- | --- | --- | --- |
+| ☑ | Envoi de la vidéo par parties, qui reprend après une coupure | Claude | PR n° 27 |
+| ☑ | Préparateur de vidéos : HLS chiffré en 1080p, 720p et 360p, image d'aperçu et miniatures | Claude | PR n° 28 |
+| ☑ | Lecteur : qualité, vitesse, sous-titres, chapitres | Claude | PR n° 29 |
+| ☑ | Nouvel aspect du fil, de la zone de saisie, du lecteur et du canevas | Claude | PR n° 30 |
+| ☑ | Essai réel avec le vrai agent dans le bac à sable : coupure, reprise, lecture | Claude | Compte rendu dans `docs/notes/lot-4-rapport.md` |
+| ☐ | **Test client** : couper le réseau pendant un envoi, regarder la vidéo moins de 5 min après le film, vérifier qu'une autre entreprise n'y a pas accès | Fondateur | Condition pour livrer le lot |
+| ☐ | Fusionner dans l'ordre : n° 27, n° 28, n° 29, puis n° 30 | Claude, sur accord | |
+
+## Ensuite : lot 5 (montage automatique)
+
+Le test client du lot 5 est le premier tuto complet : une phrase, un scénario validé, puis un tuto avec voix, sous-titres et guide. Sur 10 tutos, au moins 8 doivent pouvoir être publiés sans retouche.
+
+| | Tâche | Qui | Notes |
+| --- | --- | --- | --- |
+| ⏸ | Choisir la voix par défaut (ElevenLabs, OpenAI ou Piper) | Fondateur | Avant de commencer |
+| ⏸ | Décider du floutage : quoi flouter, avec ou sans confirmation | Fondateur | Avant de commencer |
+| ⏸ | Décider de la forme du guide écrit | Fondateur | Avant de commencer |
+| ☐ | Voix off tirée des commentaires d'étape, au choix dans l'administration | Claude | |
+| ☐ | Sous-titres et chapitres tirés du scénario, à la place des commentaires d'étape | Claude | |
+| ☐ | Coupes, zooms et floutage automatiques, à confirmer à la relecture | Claude | |
+| ☐ | Guide écrit, à exporter en PDF | Claude | |
+| ☐ | Corrections de montage demandées en mots simples dans la conversation | Claude | |
+| ☐ | Test client des 10 tutos | Fondateur | |
+
+## Plus tard : les lots suivants
+
+| | Lot | Contenu |
+| --- | --- | --- |
+| ☐ | 6 | Catalogue, parcours, quiz, attribution, suivi, relances, attestations, liens de partage |
+| ☐ | 7 | Assistant des apprenants |
+| ☐ | 8 | Mise à jour automatique quand un logiciel change de version |
+| ☐ | 9 | Industrialisation : installation à grande échelle, comme le ferait un service informatique |
+| ☐ | C1 à C13 | Fonctions de la section 13, dans l'ordre que fixera le fondateur |
+
+## En suspens
+
+| | Point | Qui | Notes |
+| --- | --- | --- | --- |
+| ☐ | **Mise en service réelle du stockage des vidéos** : il doit accepter les demandes de la plateforme (CORS) et avoir une adresse sécurisée (HTTPS) | Claude, puis le fondateur pour le choix du fournisseur | Lot 4 |
+| ☐ | Une exploration n'a envoyé aucun aperçu, alors que les répétitions en ont envoyé | Claude | Vu le 09/11 |
+| ☐ | Trois failles signalées dans la bibliothèque de navigation de l'interface (`@remix-run/router`) | Claude | Mise à jour à part |
+| ⏸ | Plafond de dépense de Claude | Fondateur | Toujours ouvert |
+| ☐ | Clés de test Paystack et OpenRouter à saisir de nouveau | Fondateur | |
+| ☐ | Signature de l'installateur et publication sur le Store | Fondateur et Claude | Après le lot 2 |
+| ☐ | Mettre à jour l'agent du « PC du fondateur » | Fondateur | Il a encore l'ancien agent |
+| ☐ | PR n° 1 et n° 2 du dépôt de capture (Agent-Formation-Capture) | Claude, sur accord | Ouvertes |
+| ☐ | Administration : retirer Alpine et l'ancien style d'Avatawork | Claude | Ancienne « PR 4 » de l'administration |
+| ☐ | Administration : vérifier l'affichage à la largeur d'un téléphone | Claude | |
+| ☐ | Test intermittent `AdminScreensTest` (réponse 302) | Claude | |
+| ☐ | Corriger les tests de parcours dans le navigateur (e2e) | Claude | |
