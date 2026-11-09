@@ -27,8 +27,11 @@ class Narrations
 
     /**
      * The tracks of the video with the provider in use, made where missing.
+     * Each new track keeps its length in characters and its cost (null when
+     * the provider's plan is what is paid); `spent_micro_usd` adds up what
+     * the voice of this video has cost, montage after montage (C12).
      *
-     * @return array{provider:string,voice:string,tracks:list<array{part:string,step:?int,text:string,key:string,duration_ms:int,hash:string}>}
+     * @return array{provider:string,voice:string,spent_micro_usd:int,tracks:list<array{part:string,step:?int,text:string,key:string,duration_ms:int,hash:string,chars?:int,cost_micro_usd?:?int}>}
      * @throws VoiceUnavailable
      */
     public function prepare(MediaAssetEntity $asset): array
@@ -38,6 +41,7 @@ class Narrations
             throw new VoiceUnavailable('Aucune voix off n\'est réglée dans l\'administration.');
         }
         $voice = $provider->defaultVoice();
+        $spent = (int) ($asset->getNarration()['spent_micro_usd'] ?? 0);
         $known = [];
         foreach ($asset->getNarration()['tracks'] ?? [] as $track) {
             $known[$track['hash']] = $track;
@@ -53,11 +57,17 @@ class Narrations
             $speech = $provider->synthesize($text, $voice);
             $key = $asset->prefix() . 'voice/' . substr($hash, 0, 32) . '.wav';
             $this->store->put($key, $speech->wav, 'audio/wav');
-            $tracks[] = ['part' => $part, 'step' => $step, 'text' => $text, 'key' => $key, 'duration_ms' => $speech->durationMs, 'hash' => $hash];
+            $cost = $provider->costMicroUsd($text, $speech);
+            $spent += $cost ?? 0;
+            $tracks[] = [
+                'part' => $part, 'step' => $step, 'text' => $text, 'key' => $key, 'duration_ms' => $speech->durationMs, 'hash' => $hash,
+                'chars' => mb_strlen($text), 'cost_micro_usd' => $cost,
+            ];
         }
 
-        $narration = ['provider' => $provider->key(), 'voice' => $voice, 'tracks' => $tracks];
-        $asset->narrate($narration);
+        $narration = ['provider' => $provider->key(), 'voice' => $voice, 'spent_micro_usd' => $spent, 'tracks' => $tracks];
+        // The filmed chapters stay: the next montage starts from them. The old placements go with the old voice.
+        $asset->narrate($narration + array_intersect_key($asset->getNarration() ?? [], ['filmed' => true]));
         $this->em->flush();
 
         return $narration;

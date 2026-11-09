@@ -4,13 +4,25 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MySql;
 
+use Ai\Application\Voice\Voices;
+use Ai\Infrastructure\Voice\ElevenLabsVoice;
+use Ai\Infrastructure\Voice\OpenAiVoice;
+use Ai\Infrastructure\Voice\PiperVoice;
 use Doctrine\DBAL\ParameterType;
+use Laminas\Diactoros\RequestFactory;
+use Laminas\Diactoros\StreamFactory;
+use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\ResponseInterface;
+use ReflectionProperty;
+use Tests\Support\FakeGuardedClient;
 
 /** A company, a paired workstation, requests through the real routes. */
 abstract class AgentTestCase extends HttpTestCase
 {
     protected Company $c;
+
+    /** @var array{0:array<string,mixed>,1:?string}|null The voices of the platform, put back after a test. */
+    private ?array $realVoices = null;
 
     protected function setUp(): void
     {
@@ -24,8 +36,34 @@ abstract class AgentTestCase extends HttpTestCase
 
     protected function tearDown(): void
     {
+        if ($this->realVoices !== null) {
+            $voices = $this->service(Voices::class);
+            (new ReflectionProperty(Voices::class, 'providers'))->setValue($voices, $this->realVoices[0]);
+            (new ReflectionProperty(Voices::class, 'provider'))->setValue($voices, $this->realVoices[1]);
+            $this->realVoices = null;
+        }
         unset($_ENV['AUDIT_LOG_HMAC_KEYS'], $_ENV['AUDIT_LOG_HMAC_CURRENT_VERSION']);
         parent::tearDown();
+    }
+
+    /**
+     * The voices of the whole platform for one test: OpenAI behind a fake
+     * server (with a key, or none), the others without settings. Changed in
+     * place, so every service that holds the voices sees the same ones.
+     */
+    protected function fakeVoices(FakeGuardedClient $openAi, bool $configured = true): void
+    {
+        $voices = $this->service(Voices::class);
+        $providers = new ReflectionProperty(Voices::class, 'providers');
+        $provider = new ReflectionProperty(Voices::class, 'provider');
+        $this->realVoices ??= [$providers->getValue($voices), $provider->getValue($voices)];
+        [$requests, $streams] = [new RequestFactory(), new StreamFactory()];
+        $providers->setValue($voices, [
+            'openai' => new OpenAiVoice($openAi, $requests, $streams, $configured ? 'sk-test-voice' : null),
+            'elevenlabs' => new ElevenLabsVoice(new FakeGuardedClient([]), $requests, $streams),
+            'piper' => new PiperVoice($this->service(ClientInterface::class), $requests, $streams),
+        ]);
+        $provider->setValue($voices, 'openai');
     }
 
     protected function pairingCode(?Company $company = null, string $name = 'Poste compta'): string

@@ -73,6 +73,12 @@ final class ElevenLabsVoice implements VoiceSynthesizer
         return trim((string) $this->voice);
     }
 
+    /** ElevenLabs takes credits from its plan, about one a character: the characters are kept, not a price. */
+    public function costMicroUsd(string $text, Speech $speech): ?int
+    {
+        return null;
+    }
+
     public function synthesize(string $text, ?string $voice = null): Speech
     {
         $voice = trim((string) ($voice ?? $this->defaultVoice()));

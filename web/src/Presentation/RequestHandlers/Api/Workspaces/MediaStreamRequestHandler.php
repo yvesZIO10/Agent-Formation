@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * segments signed for five minutes, the key of the segments, the subtitles.
  * Nothing is cached anywhere: the links expire, the key is never stored.
  */
-#[Route(path: '/[uuid:id]/media/[uuid:mid]/hls/[a:name]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/media/[uuid:mid]/hls/[:name]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/media/[uuid:mid]/[key|subtitles:part]', method: RequestMethod::GET)]
 class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterface
 {

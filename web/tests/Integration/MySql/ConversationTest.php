@@ -439,7 +439,8 @@ final class ConversationTest extends HttpTestCase
             $this->drop($id, 'ecran.png', $png),
             $this->drop($id, 'procedure.docx', $this->docx('Ouvrir le module Achats.')),
             $this->drop($id, 'consigne.wav', $wav),
-            $this->drop($id, 'archive.bin', random_bytes(64)),
+            // Fixed bytes: random ones sometimes read as text (seen in CI on 09/11).
+            $this->drop($id, 'archive.bin', str_repeat("\x00\xFF\x10\x9C", 16)),
         ];
         $this->answers([$this->text('Bien reçu.')]);
 

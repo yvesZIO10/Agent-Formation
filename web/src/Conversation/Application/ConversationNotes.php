@@ -83,9 +83,21 @@ final class ConversationNotes
     }
 
     /** The media worker has made the video: the thread shows its player under this note. */
-    public function videoReady(TrainingRequestEntity $request): void
+    public function videoReady(TrainingRequestEntity $request, bool $voiceComing = false): void
     {
-        $this->write($request, 'La vidéo est prête : vous pouvez la regarder ici, avec ses chapitres et ses sous-titres.');
+        $this->write($request, 'La vidéo est prête : vous pouvez la regarder ici, avec ses chapitres et ses sous-titres.'
+            . ($voiceComing ? ' La voix off est en cours de montage : un message dira quand elle sera ajoutée.' : ''));
+    }
+
+    /** The voice-over is in the video. Same opening words as above: the thread shows the player under it too. */
+    public function montageReady(TrainingRequestEntity $request): void
+    {
+        $this->write($request, 'La vidéo est prête avec sa voix off : vous pouvez la regarder ici, les sous-titres suivent la voix.');
+    }
+
+    public function montageFailed(TrainingRequestEntity $request, string $reason): void
+    {
+        $this->write($request, "La voix off n'a pas pu être ajoutée : " . rtrim($reason, '.') . '. La vidéo reste lisible sans voix.');
     }
 
     public function videoFailed(TrainingRequestEntity $request, string $reason): void

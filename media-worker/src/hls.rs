@@ -38,7 +38,8 @@ pub fn debit(octets: u64, duree_ms: u64) -> u64 {
     (octets * 8 * 1000).checked_div(duree_ms).unwrap_or(0)
 }
 
-pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)]) -> Result<Fait, String> {
+/// `prefixe` : devant chaque nom de fichier, pour qu'un montage n'écrase jamais la version qu'on lit encore.
+pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)], prefixe: &str) -> Result<Fait, String> {
     let (largeur, hauteur, duree_ms) = sonder(source)?;
     let cle: [u8; 16] = crate::aleatoire().map_err(|e| e.to_string())?;
     let iv: [u8; 16] = crate::aleatoire().map_err(|e| e.to_string())?;
@@ -54,7 +55,7 @@ pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)]) -> Resul
 
     let mut rendus = Vec::new();
     for h in hauteurs(hauteur) {
-        let playlist = format!("{h}p.m3u8");
+        let playlist = format!("{prefixe}{h}p.m3u8");
         let mut args: Vec<String> = vec![
             "-hide_banner".into(),
             "-loglevel".into(),
@@ -99,7 +100,7 @@ pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)]) -> Resul
                 "-hls_key_info_file",
                 &info.display().to_string(),
                 "-hls_segment_filename",
-                &sortie.join(format!("{h}p_%04d.ts")).display().to_string(),
+                &sortie.join(format!("{prefixe}{h}p_%04d.ts")).display().to_string(),
                 &sortie.join(&playlist).display().to_string(),
             ]
             .map(String::from),
@@ -111,7 +112,7 @@ pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)]) -> Resul
             .filter(|f| {
                 f.file_name()
                     .to_string_lossy()
-                    .starts_with(&format!("{h}p_"))
+                    .starts_with(&format!("{prefixe}{h}p_"))
             })
             .filter_map(|f| f.metadata().ok().map(|m| m.len()))
             .sum();
@@ -150,13 +151,13 @@ pub fn preparer(source: &Path, sortie: &Path, chapitres: &[(u64, u64)]) -> Resul
             .filter(|_| sortie.join(nom).exists())
             .map(|_| nom.to_string())
     };
-    let apercu = image((duree_ms / 2).min(1000), "poster.jpg", 720.min(hauteur));
+    let apercu = image((duree_ms / 2).min(1000), &format!("{prefixe}poster.jpg"), 720.min(hauteur));
     let miniatures: Vec<(u64, String)> = chapitres
         .iter()
         .filter_map(|&(etape, debut)| {
             image(
                 (debut + 500).min(duree_ms.saturating_sub(100)),
-                &format!("thumb_{etape}.jpg"),
+                &format!("{prefixe}thumb_{etape}.jpg"),
                 180.min(hauteur),
             )
             .map(|n| (etape, n))
@@ -228,7 +229,7 @@ fn a_du_son(source: &Path) -> bool {
         .is_ok_and(|s| !s.stdout.is_empty())
 }
 
-fn ffmpeg(args: &[String]) -> Result<(), String> {
+pub fn ffmpeg(args: &[String]) -> Result<(), String> {
     let sortie = Command::new("ffmpeg")
         .args(args)
         .output()
@@ -310,7 +311,7 @@ mod tests {
         .map(String::from);
         ffmpeg(&args).unwrap();
 
-        let fait = preparer(&source, &sortie, &[(1, 0), (2, 5000)]).unwrap();
+        let fait = preparer(&source, &sortie, &[(1, 0), (2, 5000)], "").unwrap();
         assert_eq!(
             fait.rendus.iter().map(|r| r.hauteur).collect::<Vec<_>>(),
             [1080, 720, 360]
