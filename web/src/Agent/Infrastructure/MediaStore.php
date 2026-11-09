@@ -127,6 +127,13 @@ class MediaStore
         return (string) $client->createPresignedRequest($command, "+{$seconds} seconds")->getUri();
     }
 
+    /** One object written by the platform itself: a track of the voice-over. */
+    public function put(string $key, string $bytes, string $type): void
+    {
+        $this->ensureBucket();
+        $this->client()->putObject(['Bucket' => $this->bucket, 'Key' => $key, 'Body' => $bytes, 'ContentType' => $type]);
+    }
+
     /** A link to write one object from inside: what the worker made of a video. */
     public function putUrl(string $key, int $seconds): string
     {
