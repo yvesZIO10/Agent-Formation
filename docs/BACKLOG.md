@@ -6,7 +6,7 @@ On le met à jour à chaque étape livrée, à chaque décision et à chaque poi
 
 **Les états :** ☐ à faire · ◐ en cours · ☑ fait · ⏸ en attente d'une décision du fondateur.
 
-Dernière mise à jour : 09/11/2026.
+Dernière mise à jour : 09/11/2026, plan du lot 5.
 
 ## Fait : lot 4 (envoi et lecture des vidéos)
 
@@ -24,19 +24,22 @@ Dernière mise à jour : 09/11/2026.
 
 ## Maintenant : lot 5 (montage automatique)
 
-Le test client du lot 5 est le premier tuto complet : une phrase, un scénario validé, puis un tuto avec voix, sous-titres et guide. Sur 10 tutos, au moins 8 doivent pouvoir être publiés sans retouche.
+Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client est le premier tuto complet : une phrase, un scénario validé, puis un tuto avec voix, sous-titres et guide. Sur 10 tutos, au moins 8 doivent pouvoir être publiés sans retouche.
 
 | | Tâche | Qui | Notes |
 | --- | --- | --- | --- |
-| ⏸ | Choisir la voix par défaut (ElevenLabs, OpenAI ou Piper) | Fondateur | Avant de commencer |
-| ⏸ | Décider du floutage : quoi flouter, avec ou sans confirmation | Fondateur | Avant de commencer |
-| ⏸ | Décider de la forme du guide écrit | Fondateur | Avant de commencer |
-| ☐ | Voix off tirée des commentaires d'étape, au choix dans l'administration | Claude | |
-| ☐ | Sous-titres et chapitres tirés du scénario, à la place des commentaires d'étape | Claude | |
-| ☐ | Coupes, zooms et floutage automatiques, à confirmer à la relecture | Claude | |
-| ☐ | Guide écrit, à exporter en PDF | Claude | |
-| ☐ | Corrections de montage demandées en mots simples dans la conversation | Claude | |
-| ☐ | Test client des 10 tutos | Fondateur | |
+| ☑ | Voix par défaut : OpenAI ; ElevenLabs et Piper au choix dans l'administration | Fondateur | Décidé le 09/11 ; la voix se choisit à l'écoute |
+| ☑ | Floutage : tout le sensible (données personnelles, montants, adresses électroniques, identifiants), tout à confirmer | Fondateur | Décidé le 09/11 |
+| ☑ | Guide : pas à pas, PDF, logo de l'entreprise, écran entier avec un cercle sur le clic | Fondateur | Décidé le 09/11 |
+| ☐ | **A. Voix off** : adaptateurs OpenAI, ElevenLabs et Piper, écran « Voix » avec « Écouter », pistes par étape | Claude | |
+| ☐ | Saisir la clé OpenAI dans l'administration | Fondateur | Avant l'écoute des voix |
+| ☐ | Choisir la voix à l'écoute | Fondateur | Après l'étape A |
+| ☐ | **B. Au film** : zooms et effet sur les clics dans OpenScreen, zones sensibles proposées, point du clic de chaque étape | Claude | Nouvel installateur |
+| ☐ | **C. Montage** : flous confirmés, voix calée étape par étape, sous-titres tirés de la voix, relecture des flous | Claude | |
+| ☐ | **D. Guide** : logo de l'entreprise, image par étape avec flous et cercle, guide dans la page et PDF | Claude | |
+| ☐ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « floute aussi… ») | Claude | |
+| ☐ | Essai réel avec le vrai agent dans le bac à sable | Claude | |
+| ☐ | Test client des 10 tutos | Fondateur | Condition pour livrer le lot |
 
 ## Plus tard : les lots suivants
 
