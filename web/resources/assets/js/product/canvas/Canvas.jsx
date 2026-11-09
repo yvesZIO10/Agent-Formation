@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { BookOpen, Check, ChevronDown, Code, Copy, Download, FileText, History, Loader2, Maximize2, Minimize2, MoreHorizontal, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Copy, Download, FileText, History, Loader2, Maximize2, Minimize2, MoreHorizontal, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
@@ -363,6 +363,17 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
         }
     };
 
+    const leave = () => {
+        if (mode !== 'edit') {
+            return;
+        }
+        if (draft !== null && !window.confirm(__('Leave without saving your changes?'))) {
+            return;
+        }
+        setMode('read');
+        setDraft(null);
+    };
+
     const copy = async () => {
         try {
             await navigator.clipboard.writeText((view?.content || '').replace(PREVIEW_LINE, '').replace(/\n{3,}/g, '\n\n'));
@@ -415,57 +426,61 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
             <div className="flex h-[52px] shrink-0 items-center gap-2 px-4">
                 <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2"><FileText className="size-4" /></span>
                 <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-label-1" title={title}>{title}</p>
-                {editing ? (
-                    <>
-                        <Button size="sm" variant="ghost" disabled={saving} onClick={() => { setMode('read'); setDraft(null); }}>{__('Cancel')}</Button>
-                        <Button size="sm" className="rounded-full" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
-                            {gesturesChanged ? <><Play />{__('Save and rehearse')}</> : <><Check />{__('Save')}</>}
-                        </Button>
-                    </>
-                ) : view && !writing && (
-                    <>
-                        <Button size="sm" className="rounded-full" disabled={!view.editable} onClick={() => setMode('edit')} data-testid="canvas-edit" title={view.editable ? undefined : view.note || __('An earlier version, read only.')}>
-                            <Pencil />{__('Modify')}
-                        </Button>
-                        <DropdownMenu modal={false}>
-                            <DropdownMenuTrigger
-                                aria-label={__('More actions')}
-                                className="grid size-8 place-items-center rounded-full text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4"
-                            >
-                                <MoreHorizontal />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56">
-                                <DropdownMenuItem onSelect={copy}><Copy />{__('Copy the text')}</DropdownMenuItem>
-                                <DropdownMenuItem onSelect={download}><Download />{__('Download (.md)')}</DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem onSelect={() => setWide((w) => !w)} className="hidden md:flex">
-                                    {wide ? <Minimize2 /> : <Maximize2 />}{wide ? __('Narrow the canvas') : __('Widen the canvas')}
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </>
+                {editing && (
+                    <Button size="sm" className="rounded-full" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
+                        {gesturesChanged ? <><Play />{__('Save and rehearse')}</> : <><Check />{__('Save')}</>}
+                    </Button>
+                )}
+                {view && !writing && (
+                    <DropdownMenu modal={false}>
+                        <DropdownMenuTrigger
+                            aria-label={__('More actions')}
+                            className="grid size-8 place-items-center rounded-full text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4"
+                        >
+                            <MoreHorizontal />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-56">
+                            <DropdownMenuItem onSelect={copy}><Copy />{__('Copy the text')}</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={download}><Download />{__('Download (.md)')}</DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => setWide((w) => !w)} className="hidden md:flex">
+                                {wide ? <Minimize2 /> : <Maximize2 />}{wide ? __('Narrow the canvas') : __('Widen the canvas')}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 )}
                 <IconButton size="sm" label={__('Close the canvas')} onClick={onClose}><X /></IconButton>
             </div>
 
-            {/* What is shown: which version, read as a page or as its Markdown. */}
-            {!editing && !writing && view && (
+            {/* What is shown, and what is done with it: read the version, or modify it. */}
+            {!writing && view && (
                 <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 pb-3">
-                    <VersionPicker versions={view.versions} shown={view.number} onShow={setShown} />
+                    {!editing && <VersionPicker versions={view.versions} shown={view.number} onShow={setShown} />}
                     <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
-                        {[['read', BookOpen, __('Reading')], ['source', Code, 'Markdown']].map(([key, Icon, label]) => (
-                            <button
-                                key={key}
-                                type="button"
-                                aria-pressed={mode === key}
-                                onClick={() => setMode(key)}
-                                className={cn('inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5', mode === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1')}
-                            >
-                                <Icon />{label}
-                            </button>
-                        ))}
+                        {[['read', BookOpen, __('Reading')], ['edit', Pencil, __('Modify')]].map(([key, Icon, label]) => {
+                            const locked = key === 'edit' && !view.editable;
+                            return (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    aria-pressed={mode === key}
+                                    disabled={locked}
+                                    title={locked ? (view.note || __('An earlier version, read only.')) : undefined}
+                                    onClick={() => (key === 'edit' ? setMode('edit') : leave())}
+                                    data-testid={key === 'edit' ? 'canvas-edit' : 'canvas-read'}
+                                    className={cn(
+                                        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
+                                        mode === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'enabled:hover:text-label-1',
+                                    )}
+                                >
+                                    <Icon />{label}
+                                </button>
+                            );
+                        })}
                     </div>
-                    {view.note && <span className="ml-auto text-xs text-label-3">{view.note}</span>}
+                    {editing
+                        ? <span className="ml-auto text-xs text-label-3">{draft === null ? __('No change yet.') : __('Changes not saved.')}</span>
+                        : view.note && <span className="ml-auto text-xs text-label-3">{view.note}</span>}
                 </div>
             )}
 
@@ -495,9 +510,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
                         </div>
                     )}
                     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-                        {mode === 'source'
-                            ? <pre className="whitespace-pre-wrap break-words px-8 py-6 font-mono text-[13px] leading-6 text-label-1" data-testid="canvas-source">{view.content}</pre>
-                            : <Page content={view.content} onZoom={setZoom} />}
+                        <Page content={view.content} onZoom={setZoom} />
                     </div>
                 </>
             )}
