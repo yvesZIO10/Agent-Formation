@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Agent\Application\MediaPlayback;
 use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\TrainingSoftware;
@@ -34,6 +35,7 @@ class TrainingRequestsRequestHandler extends WorkspaceApi implements
         private Validator $validator,
         private EntityManagerInterface $em,
         private TrainingRequests $requests,
+        private MediaPlayback $playback,
     ) {
     }
 
@@ -52,7 +54,7 @@ class TrainingRequestsRequestHandler extends WorkspaceApi implements
             $list = new ListResource();
             $requests = $this->em->getRepository(TrainingRequestEntity::class)->findBy([], ['createdAt' => 'DESC'], 50);
             foreach ($requests as $training) {
-                $list->pushData(new TrainingRequestResource($training));
+                $list->pushData(new TrainingRequestResource($training, $this->playback->ofRequest($training)));
             }
 
             return new JsonResponse($list);

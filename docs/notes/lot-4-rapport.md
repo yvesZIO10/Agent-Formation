@@ -94,3 +94,64 @@ Décisions du fondateur du 09/11 :
   - trois échecs, puis l'échec définitif, avec le quota rendu ;
   - le retrait d'un essai muet.
 - 1 212 tests PHP passent, ainsi que `phpstan` et `phpcs`.
+
+## C : la lecture
+
+**Les routes** sont réservées aux personnes qui ont la permission de demander des tutos : créateur, propriétaire, admin. Un apprenant ou une autre entreprise reçoit 404.
+- `GET …/media/{id}` donne l'état de la vidéo, sa durée, ses chapitres (avec la miniature signée de chacun), l'image d'aperçu signée et ses adresses.
+- `GET …/media/{id}/hls/master`, puis `…/hls/{rendu}`, donnent les listes de lecture réécrites à la volée :
+  - chaque segment pointe vers une URL S3 signée valable 5 minutes ;
+  - la clé pointe vers la plateforme ;
+  - une ligne qui ne nomme pas un fichier de la vidéo est retirée.
+- `GET …/media/{id}/key` donne les 16 octets de la clé, en `no-store`.
+- `GET …/media/{id}/subtitles` donne un WebVTT, avec une réplique par chapitre : le commentaire de l'étape en texte brut, ou à défaut l'étape écrite en clair. Un `-->` ou une balise ne peut pas casser le fichier.
+- Le titre d'un chapitre reprend les mots du canevas, par exemple « Étape 1 · Clic sur « Nouvelle facture » ».
+- Le suivi de la demande (`progress`) et la liste des demandes donnent la vidéo et son état. L'API agent, elle, n'en dit rien.
+
+**Le lecteur** (`product/media/Player.jsx`)
+- hls.js est en 1.6.19, sous licence Apache-2.0, et chargé seulement avec la première vidéo.
+- La qualité est automatique ou choisie parmi les rendus, et la vitesse va de 0,5× à 2×.
+- Les sous-titres s'affichent ou se masquent.
+- Les chapitres sont marqués sur une barre et listés sous la vidéo. Un clic sur un chapitre fait aller à son temps, et le chapitre en cours est surligné.
+- Les listes de lecture sont relues toutes les 4 minutes, avant que les liens expirent.
+- Pendant l'envoi et la préparation, le lecteur montre l'état et le relit toutes les 5 s. En cas d'échec, il montre la raison.
+- Il s'affiche dans le fil, sous la note « La vidéo est prête », et sur la page des demandes de tuto.
+- SeaweedFS répond aux requêtes CORS (`*`), et les objets restent protégés par leur signature. **En production, le fournisseur S3 devra autoriser l'origine de la plateforme.**
+
+**Vérifié**
+- `MediaPlaybackTest` prépare une vidéo jusqu'à « prête » par les routes du worker, puis vérifie :
+  - les chapitres et leurs titres, et l'image d'aperçu signée qu'on peut lire ;
+  - la liste principale ;
+  - la liste du rendu : clé de la plateforme, segment signé pour 300 s qu'on peut lire, ligne étrangère retirée ;
+  - la clé elle-même, et les sous-titres ;
+  - l'accès refusé à l'apprenant et à une autre entreprise, et un rendu inconnu ;
+  - une vidéo pas encore prête, qui n'a rien à lire ;
+  - le texte brut tiré du Markdown.
+- `WorkspaceIsolationTest` classe les 3 nouvelles routes.
+- 1 222 tests PHP passent, ainsi que `phpstan` et `phpcs`, la compilation Vite et les traductions.
+
+## Essai réel du 09/11, fait par Claude à la demande du fondateur
+
+Il a été mené avec le vrai agent dans le bac à sable, installé et appairé sans clic par `Essai auto.wsb`, avec le nouvel installateur, et avec le vrai Claude dans le Chrome du fondateur.
+1. **La demande**, sur la page de connexion : ouvrir la page de création de compte, avec un commentaire par étape.
+2. **L'exploration.** Le vrai agent propose une étape. Claude ajoute le commentaire, l'introduction et la conclusion, ce qui donne la version 2. Sa répétition échoue, parce que l'attendu exigeait un bouton coupé en bas du petit écran. Une correction dans le fil donne la version 3, répétée avec succès.
+3. **La validation, puis l'enregistrement**, par les cartes.
+4. **La coupure.** Le stockage est arrêté pendant le film. À la fin, l'annonce de la vidéo reçoit un 500, et la vidéo reste dans `envois.json`.
+5. **La reprise.** Le stockage revient à 08:13:31. L'agent reprend seul l'envoi : deux refus, puis l'annonce, les parties et l'assemblage, à 08:14:47.
+6. **La préparation.** Le préparateur fait le 1080p, le 720p et le 360p, l'image d'aperçu et la miniature, et la vidéo est prête à 08:15:07. Entre la fin du film et la vidéo prête, il s'est écoulé **2 min 30 s, la minute de coupure comprise**.
+7. **La lecture dans Chrome**, dans le fil, sous « La vidéo est prête » :
+   - la vidéo est lue en 1080p ;
+   - le sous-titre affiche le commentaire de l'étape ;
+   - le chapitre est listé, avec sa miniature ;
+   - la qualité automatique et la vitesse sont proposées.
+8. **Ce que montre le réseau**, comme prévu :
+   - les listes de lecture et la clé viennent de la plateforme ;
+   - les segments, l'image d'aperçu et la miniature viennent du stockage, par des liens signés.
+9. **Sans session**, chaque route de la vidéo répond 401. Un segment demandé sans signature est refusé par le stockage (403). Le refus pour une autre entreprise et pour un apprenant est vérifié par `MediaPlaybackTest`.
+
+**Observation, sans lien avec le lot 4** : cette fois, l'exploration n'a envoyé aucun aperçu, alors que les répétitions en ont envoyé. À regarder à part.
+
+**Reste**
+- Le test client du fondateur.
+- **La fusion**, dans l'ordre #27, #28, puis la Pull Request C.
+- **La production** : régler la CORS chez le fournisseur S3, donner l'adresse publique du stockage (`MEDIA_S3_PUBLIC_ENDPOINT`) en HTTPS, et ajouter éventuellement un CDN plus tard.

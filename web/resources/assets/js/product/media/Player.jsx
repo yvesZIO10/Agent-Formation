@@ -1,0 +1,211 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Captions, CaptionsOff, Loader2, TriangleAlert } from 'lucide-react';
+import { __ } from '../../base/translate';
+import { api, cn } from '../lib';
+import { IconButton } from '../ui/icon-button';
+import { Select } from '../ui/select';
+
+const SPEEDS = ['0.5', '0.75', '1', '1.25', '1.5', '2'];
+const WAITING = ['uploading', 'processing'];
+/** The links of a playlist live five minutes: the player reads it again a little before. */
+const RELOAD_MS = 4 * 60 * 1000;
+
+const clock = (ms) => {
+    const s = Math.floor(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/**
+ * A video of the company (lot 4): encrypted HLS read by hls.js, its quality
+ * chosen automatically or by hand, its speed, its subtitles (the comment of
+ * each step until the voice-over), and one chapter per filmed step, on the
+ * bar and in the list below.
+ */
+export function Player({ workspace, mediaId, compact = false }) {
+    const base = `/api/workspaces/${workspace.id}/media/${mediaId}`;
+    const [media, setMedia] = useState(null);
+    const [error, setError] = useState(null);
+    const [levels, setLevels] = useState([]);
+    const [level, setLevel] = useState('-1');
+    const [speed, setSpeed] = useState('1');
+    const [subtitles, setSubtitles] = useState(true);
+    const [time, setTime] = useState(0);
+    const video = useRef(null);
+    const hls = useRef(null);
+
+    const load = useCallback(async () => {
+        try {
+            const { data } = await api('GET', base);
+            setMedia(data);
+            setError(null);
+            return data;
+        } catch (e) {
+            setError(e);
+            return null;
+        }
+    }, [base]);
+
+    // While the video is on its way, its state is read again every few seconds.
+    useEffect(() => {
+        let alive = true;
+        let timer;
+        const tick = async () => {
+            const data = await load();
+            if (alive && data && WAITING.includes(data.status)) {
+                timer = setTimeout(tick, 5000);
+            }
+        };
+        tick();
+        return () => {
+            alive = false;
+            clearTimeout(timer);
+        };
+    }, [load]);
+
+    const ready = media?.status === 'ready';
+    useEffect(() => {
+        const element = video.current;
+        if (!ready || !element) {
+            return undefined;
+        }
+        let alive = true;
+        let reload;
+        (async () => {
+            const { default: Hls } = await import('hls.js');
+            if (!alive) {
+                return;
+            }
+            if (Hls.isSupported()) {
+                const player = new Hls({ enableWorker: true });
+                hls.current = player;
+                player.on(Hls.Events.MANIFEST_PARSED, (_, d) => setLevels(d.levels.map((l, i) => ({ value: String(i), label: `${l.height}p` }))));
+                player.on(Hls.Events.ERROR, (_, d) => d.fatal && setError(new Error(d.details)));
+                player.loadSource(media.master_url);
+                player.attachMedia(element);
+                // Fresh links before the old ones expire: the playlists are read again, the position kept.
+                reload = setInterval(() => player.loadSource(media.master_url), RELOAD_MS);
+            } else if (element.canPlayType('application/vnd.apple.mpegurl')) {
+                element.src = media.master_url;
+            }
+        })();
+        return () => {
+            alive = false;
+            clearInterval(reload);
+            hls.current?.destroy();
+            hls.current = null;
+        };
+    }, [ready, media?.master_url]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (video.current) {
+            video.current.playbackRate = Number(speed);
+        }
+    }, [speed]);
+
+    useEffect(() => {
+        if (hls.current) {
+            hls.current.currentLevel = Number(level);
+        }
+    }, [level]);
+
+    useEffect(() => {
+        const track = video.current?.textTracks?.[0];
+        if (track) {
+            track.mode = subtitles ? 'showing' : 'hidden';
+        }
+    }, [subtitles, ready]);
+
+    const seek = (ms) => {
+        if (video.current) {
+            video.current.currentTime = ms / 1000;
+            video.current.play().catch(() => {});
+        }
+    };
+
+    if (!media) {
+        return error
+            ? <p className="text-sm text-destructive">{__('The video could not be read.')}</p>
+            : <div className="grid h-40 place-items-center rounded-xl bg-fill-1"><Loader2 className="size-5 animate-spin text-label-3" /></div>;
+    }
+    if (media.status === 'failed') {
+        return (
+            <p className="flex items-center gap-2 rounded-xl bg-fill-1 px-3 py-2 text-sm text-destructive" data-testid="video-failed">
+                <TriangleAlert className="size-4" />{media.failure_reason || __('The video could not be prepared.')}
+            </p>
+        );
+    }
+    if (!ready) {
+        return (
+            <p className="flex items-center gap-2 rounded-xl bg-fill-1 px-3 py-2 text-sm text-label-2" role="status" data-testid="video-waiting">
+                <Loader2 className="size-4 animate-spin" />
+                {media.status === 'uploading' ? __('The video is on its way from the workstation…') : __('The video is being prepared for streaming…')}
+            </p>
+        );
+    }
+
+    const duration = media.duration_ms || 1;
+    const current = media.chapters.findLast((c) => time >= c.start_ms) || media.chapters[0];
+
+    return (
+        <div className="grid gap-2" data-testid="video-player">
+            <div className="overflow-hidden rounded-xl bg-black">
+                <video
+                    ref={video}
+                    controls
+                    playsInline
+                    poster={media.poster_url || undefined}
+                    className="aspect-video w-full"
+                    onTimeUpdate={(e) => setTime(e.currentTarget.currentTime * 1000)}
+                >
+                    <track kind="subtitles" src={media.subtitles_url} srcLang="fr" label={__('Comments of the steps')} default />
+                </video>
+            </div>
+
+            {/* The chapters on a bar of their own: a click goes to the step. */}
+            <div className="relative h-2 w-full rounded-full bg-fill-2" aria-hidden>
+                <div className="absolute inset-y-0 left-0 rounded-full bg-primary/60" style={{ width: `${Math.min(100, (100 * time) / duration)}%` }} />
+                {media.chapters.slice(1).map((c) => (
+                    <span key={c.step} className="absolute inset-y-0 w-0.5 bg-surface" style={{ left: `${(100 * c.start_ms) / duration}%` }} />
+                ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+                {levels.length > 1 && (
+                    <Select
+                        aria-label={__('Quality')}
+                        className="h-8 w-28"
+                        value={level}
+                        onValueChange={setLevel}
+                        options={[{ value: '-1', label: __('Automatic') }, ...levels.slice().reverse()]}
+                    />
+                )}
+                <Select aria-label={__('Speed')} className="h-8 w-24" value={speed} onValueChange={setSpeed} options={SPEEDS.map((s) => ({ value: s, label: `${s.replace('.', ',')}×` }))} />
+                <IconButton size="sm" label={subtitles ? __('Hide the subtitles') : __('Show the subtitles')} aria-pressed={subtitles} onClick={() => setSubtitles((s) => !s)}>
+                    {subtitles ? <Captions /> : <CaptionsOff />}
+                </IconButton>
+            </div>
+
+            {media.chapters.length > 0 && (
+                <ol className={cn('grid gap-1', compact && 'max-h-56 overflow-y-auto')} aria-label={__('Chapters')} data-testid="video-chapters">
+                    {media.chapters.map((c) => (
+                        <li key={c.step}>
+                            <button
+                                type="button"
+                                onClick={() => seek(c.start_ms)}
+                                className={cn('flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-fill-1', current?.step === c.step && 'bg-fill-1')}
+                                aria-current={current?.step === c.step ? 'step' : undefined}
+                            >
+                                {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="hidden h-10 w-[72px] shrink-0 rounded object-cover sm:block" />}
+                                <span className="w-10 shrink-0 tabular-nums text-label-3">{clock(c.start_ms)}</span>
+                                <span className="min-w-0">
+                                    <span className="block text-label-1">{c.title}</span>
+                                    {c.comment && <span className="block text-xs text-label-3">{c.comment}</span>}
+                                </span>
+                            </button>
+                        </li>
+                    ))}
+                </ol>
+            )}
+        </div>
+    );
+}

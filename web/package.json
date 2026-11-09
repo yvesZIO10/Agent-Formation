@@ -70,6 +70,7 @@
     "fast-blurhash": "^1.1.4",
     "filesize": "^10.1.6",
     "highlight.js": "^11.11.1",
+    "hls.js": "1.6.19",
     "katex": "^0.18.11",
     "lexical": "0.50.0",
     "libphonenumber-js": "^1.12.6",
