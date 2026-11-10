@@ -36,7 +36,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Choisir la voix à l'écoute | Fondateur | « coral » d'OpenAI, le 09/11 |
 | ☑ | **B. Au film** : zooms d'OpenScreen comptés, instant du clic de chaque étape | Claude | Essai réel du 09/11 ; anneau essayé puis écarté par le fondateur |
 | ☑ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Décidé le 09/11 : le créateur choisit le poste ; **révisé le 10/11** : pas de choix du PC, des PC indépendants et un forfait par créateur |
-| ☐ | Des PC indépendants et un forfait par créateur, réglable par l'administrateur de l'équipe, comme Claude Team | Claude | À faire avant le test client ; quatre points de facturation à trancher |
+| ◐ | Des PC indépendants et la facturation par sièges, comme Claude Team (siège Créateur, siège Apprenant à petit prix) | Claude | Plan approuvé le 10/11 : PR A, B et C (détail plus bas) ; à faire avant le test client |
 | ☐ | Image Piper (voix locale de secours, environ 60 Mo à télécharger) | Fondateur | Pas maintenant (décision du 09/11) |
 | ☑ | **C. Montage** : voix calée étape par étape, sous-titres tirés de la voix | Claude | Essai réel du 09/11 ; introduction sur la première image, sans image de titre |
 | ☑ | Noter le coût de chaque appel de voix (prépare C12) | Claude | Fait le 09/11 : coût par piste et total par vidéo |
@@ -68,7 +68,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 
 **Ordre proposé le 10/11, à confirmer :**
 1. ~~Fusionner les PR 42 à 47~~ : fait le 10/11.
-2. Des PC indépendants et un forfait par créateur.
+2. Des PC indépendants et la facturation par sièges, comme Claude Team.
 3. Reprendre le guide PDF, quand le fondateur aura dit ce qui ne va pas.
 4. Les essais réels des PR 43 et 44, sur le bureau (le design de marque est déjà fait).
 5. Les cas restants du navigateur en arrière-plan.
@@ -132,39 +132,78 @@ Pour chaque lot : en quoi il consiste, ce que je fais, et ce que tu testes toi-m
 - **Ce que je ferai** : cinq chantiers, dans l'ordre proposé, détaillés ci-dessous.
 - **Ton test.** 10 tutos, dont au moins 8 publiables sans retouche.
 
-#### 1. Des PC indépendants et un forfait par créateur, comme Claude en équipe
+#### 1. Des PC indépendants et la facturation par sièges, comme Claude Team
 
-**Décidé par le fondateur le 10/11.** Le choix du PC est abandonné : on fait le tuto sur un PC, puis on le publie pour son entreprise. En revanche, chaque PC est indépendant. L'abonnement est celui de l'entreprise, avec **un forfait par créateur, réglable par l'administrateur de l'équipe**, comme dans Claude Team.
+**Décidé par le fondateur le 10/11.**
+- **Pas de choix du PC.** On fait le tuto sur un PC, puis on le publie pour son entreprise. Chaque PC est indépendant.
+- **La facturation suit exactement Claude Team, sans rien réinventer.** Un siège par personne, payé par l'entreprise. Il y a deux types de siège : **Créateur** et **Apprenant**, à petit prix.
 
-- **Aujourd'hui.**
-  - Tout PC appairé de l'entreprise prend la demande la plus ancienne en attente (`/requests/next`). Le PC d'un collègue peut donc prendre ma demande, comme à l'essai du 09/11.
-  - La plateforme ne sait pas qui a appairé un PC.
-  - Les quotas (membres, stockage, minutes de vidéo par période de 30 jours) sont comptés pour toute l'entreprise (`workspace_usage`). Un créateur peut épuiser les minutes de ses collègues.
-- **Ce que je ferai, côté PC.**
-  - **Un PC appartient à la personne qui l'a appairé.** Le code d'appairage est créé par cette personne, et le PC lui reste rattaché.
-  - **Une demande n'est prise que par le PC de son créateur.** L'exploration, la répétition et le film se font donc sur son PC. Le créateur ne voit rien de plus à l'écran.
-  - **Le tuto publié est visible de toute l'entreprise**, comme un document partagé dans Cowork.
-  - **Un créateur sans PC appairé** : la demande attend, et le fil le dit, avec le lien pour installer l'app.
-  - **« Reporter »** : la demande attend le PC de son créateur. Cela remplace la règle du 10/11 qui la passait à un autre PC libre.
-  - **Un créateur qui quitte l'entreprise** : son PC est révoqué avec lui.
-- **Ce que je ferai, côté forfait.**
-  - **Chaque créateur a ses minutes de vidéo**, par période de 30 jours. Un créateur qui atteint sa limite ne gêne pas les autres.
-  - **L'administrateur de l'équipe règle le forfait de chaque créateur**, dans l'écran Équipe : il donne ou retire un forfait de créateur, et baisse ou relève sa limite dans ce que permet le plan.
-  - **Le stockage reste commun à l'entreprise**, puisque les tutos sont publiés pour elle.
-  - **Le compte est tenu par personne**, de façon atomique comme aujourd'hui, et la page Abonnement montre la consommation de chacun.
-- **Les tests.**
-  - Le PC d'un collègue ne prend jamais ma demande.
-  - Un PC révoqué, ou celui d'une autre entreprise, ne prend rien.
-  - Le forfait d'un créateur est indépendant des autres.
-  - Un créateur à sa limite est arrêté sans rien consommer, avec un message clair.
-  - Seuls l'administrateur et le propriétaire règlent les forfaits.
-- **⏸ À trancher avant de coder.**
-  - **Prix.** Paie-t-on au créateur, comme les sièges de Claude Team (prix du plan × nombre de créateurs, par Paystack) ? Ou le plan reste-t-il à prix fixe, avec un nombre de créateurs inclus ?
-  - **Apprenants.** Je propose que seuls les créateurs prennent un forfait, et que les apprenants restent comptés comme membres, sans forfait.
-  - **À la limite.** Le créateur est-il bloqué jusqu'à la période suivante, ou peut-il acheter des minutes en plus, comme les crédits de Claude ?
-  - **Un forfait ajouté en cours de mois.** Est-il facturé au prorata, ou à la prochaine échéance ?
-  - **Un créateur avec deux PC** (le sien et une machine dédiée) : je propose que le premier libre des deux prenne la demande.
-- **Ton test.** Deux créateurs, chacun avec son PC : chacun ne fait que ses tutos, et chacun consomme son forfait sans toucher à celui de l'autre.
+Plan approuvé le 10/11 : trois PR, dans l'ordre.
+
+**Aujourd'hui.**
+- Un PC ne sait pas qui l'a appairé, et tout PC de l'entreprise prend n'importe quelle demande.
+- Seuls l'admin et le propriétaire peuvent appairer un PC.
+- L'abonnement a un prix fixe, et les membres, le stockage et les minutes de vidéo sont comptés pour toute l'entreprise.
+- Le renouvellement débite le montant de la première commande, sans quantité ni prorata.
+
+| | PR | Contenu |
+| --- | --- | --- |
+| ☐ | **A. PC indépendants** | Voir le détail ci-dessous |
+| ☐ | **B. Sièges** | Voir le détail ci-dessous |
+| ☐ | **C. Minutes par créateur et minutes en plus** | Voir le détail ci-dessous |
+
+**A. PC indépendants**
+- Le code d'appairage et le PC gardent leur auteur, grâce à une colonne `user_id` sur `workstation` et sur `workstation_pairing_code`.
+- Un créateur appaire son propre PC : le droit TRAINING_REQUEST suffit.
+- Une demande n'est prise que par le PC de son auteur (`/requests/next` et `POST /runs`). « Reporter » la fait attendre son PC.
+- Un PC appairé avant ce changement ne prend plus rien. La page Postes dit « Appairez de nouveau ce PC ».
+- Le départ d'une personne révoque ses PC.
+- Le fil prévient le créateur : « Appairez votre PC », ou « Votre PC est hors ligne ».
+- La page Postes montre à un créateur ses PC. L'admin et le propriétaire voient tous les PC, avec la colonne « Appartient à ».
+
+**B. Sièges**
+- **Les règles de Claude Team** :
+  - le propriétaire, les admins et les créateurs occupent un siège Créateur, les apprenants un siège Apprenant ;
+  - une invitation en attente réserve le siège de son rôle.
+- **S'abonner** coûte (sièges Créateur × prix) + (sièges Apprenant × prix Apprenant), au mois ou à l'année.
+- **Ajouter des sièges** se paie au prorata, débité tout de suite. Une carte enregistrée est débitée par `charge_authorization` ; sinon, la page de paiement Paystack s'ouvre, ce qui couvre le mobile money. Les sièges ne s'ajoutent qu'après le paiement vérifié.
+- **Baisser le nombre de sièges** prend effet au renouvellement, jamais sous l'occupation, sans remboursement.
+- **Retirer une personne** libère son siège, qui reste payé jusqu'au renouvellement.
+- **Changer de rôle** demande un siège libre du nouveau type.
+- **Seul le propriétaire** achète, baisse ou paie. L'admin gère les membres.
+- **Le plan** porte :
+  - le prix du siège Créateur et celui du siège Apprenant ;
+  - les minutes et le stockage par siège Créateur ;
+  - au plus 150 sièges ;
+  - le prix de la minute en plus.
+- **Les plans `PROVISOIRE`** sont remplacés par « Équipe mensuel » et « Équipe annuel ». Leurs prix restent à fixer par le fondateur dans le super-admin.
+- **Les écrans** :
+  - Abonnement : sièges achetés, occupés et libres ; ajout de sièges avec le prorata affiché ; baisse au renouvellement ;
+  - Plans ;
+  - Membres : le type de siège de chacun ;
+  - super-admin.
+
+**C. Minutes par créateur et minutes en plus**
+- **Chaque créateur a ses minutes de vidéo** par période de 30 jours, débitées à l'auteur de la demande. Un créateur à sa limite ne gêne pas les autres.
+- **Le stockage reste commun.** Sa limite est le stockage par siège Créateur × le nombre de sièges Créateur.
+- **Les minutes en plus**, comme les crédits d'usage de Claude : le propriétaire les active et les achète d'avance. Elles valent 12 mois, ne sont pas remboursables, et ne servent qu'une fois les minutes incluses épuisées.
+- **Les plafonds de dépense** : un plafond mensuel pour l'entreprise et un par membre, fixés par le propriétaire.
+- **L'écran Usage** montre la consommation de chacun, le solde et les plafonds.
+
+**Les tests**
+- Isolation entre entreprises.
+- Le PC d'un collègue ne prend jamais ma demande.
+- Le prorata, la baisse au renouvellement, et un siège qui n'est ajouté qu'après le paiement.
+- Une invitation ou un changement de rôle refusé sans siège libre.
+- Un admin ne peut pas acheter.
+- Deux créateurs ont des compteurs indépendants.
+- Les minutes en plus s'arrêtent au plafond.
+- Le compte reste juste quand deux envois arrivent en même temps.
+
+**Ton test.**
+- Deux créateurs, chacun avec son PC : chacun ne fait que ses tutos et consomme ses propres minutes.
+- Un abonnement de 2 sièges Créateur et 5 sièges Apprenant, puis un siège ajouté au prorata, puis une baisse à l'échéance.
+- Le vrai mode test de Paystack attend les clés de test, qui sont à ressaisir.
 
 #### 2. Reprendre le guide PDF
 
