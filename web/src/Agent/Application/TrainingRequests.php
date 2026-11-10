@@ -25,8 +25,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 final class TrainingRequests
 {
-    /** The gestures the agent plays (agent/src/rejeu.rs, `Action`). */
-    public const ACTIONS = ['left_click', 'double_click', 'triple_click', 'right_click', 'type', 'key'];
+    /** The gestures the agent plays (agent/src/rejeu.rs, `Action`). A drag goes from cible to valeur (essai Paint du 10/11). */
+    public const ACTIONS = ['left_click', 'double_click', 'triple_click', 'right_click', 'type', 'key', 'left_click_drag'];
     public const MAX_STEPS = 100;
     private const TEXT = ['cible' => 500, 'valeur' => 2000, 'avant' => 500, 'attendu' => 500];
     /** The words of the tutorial around the gestures (Markdown): the agent never reads them. */
@@ -274,6 +274,9 @@ final class TrainingRequests
             }
             if (trim($line['cible']) === '') {
                 throw new InvalidArgumentException("Step {$n}: say what the gesture aims at (cible).");
+            }
+            if ($line['action'] === 'left_click_drag' && trim($line['valeur']) === '') {
+                throw new InvalidArgumentException("Step {$n}: say where the drag ends (valeur).");
             }
             $comment = $step['commentaire'] ?? '';
             if (!is_string($comment) || mb_strlen($comment) > self::COMMENT_MAX) {

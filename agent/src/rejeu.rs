@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::claude::{Claude, INJOIGNABLE, MODELE, Usage, Vue};
 use crate::ecran::{Image, ecart, ecran_stable};
-use crate::gestes::{Arret, Echec, Fenetre, Poste, R, banc, executer, horloge, ramener};
+use crate::gestes::{Arret, Echec, Fenetre, Poste, R, banc, executer, glisser, horloge, ramener};
 use crate::journal::{self, Evenement};
 use crate::jpeg::jpeg;
 use crate::mcp::{Mcp, Prise};
@@ -44,6 +44,8 @@ pub enum Action {
     RightClick,
     Type,
     Key,
+    /// Glisser, de la cible jusqu'à ce que décrit `valeur` : dessiner, déplacer, régler un curseur (essai Paint du 10/11).
+    LeftClickDrag,
 }
 
 impl Action {
@@ -55,6 +57,7 @@ impl Action {
             Action::RightClick => "right_click",
             Action::Type => "type",
             Action::Key => "key",
+            Action::LeftClickDrag => "left_click_drag",
         }
     }
 }
@@ -505,7 +508,10 @@ fn tourner(
     let agir = |etape: &Etape, vue: &Vue| -> R<()> {
         vus.set(vus.get() + ramener(*poste.borrow_mut(), arret, fenetre)? as usize);
         let debut_geste = horloge();
-        let fait = executer(*poste.borrow_mut(), arret, etape, (vue.x, vue.y), premier_clic);
+        let fait = match etape.action {
+            Action::LeftClickDrag => glisser(*poste.borrow_mut(), arret, (vue.x, vue.y), (vue.x2, vue.y2), premier_clic),
+            _ => executer(*poste.borrow_mut(), arret, etape, (vue.x, vue.y), premier_clic),
+        };
         let duree_ms = ((horloge() - debut_geste) * 1000.0) as u128;
         numero.set(numero.get() + 1);
         let (decision, raison) = match &fait {
@@ -909,6 +915,20 @@ mod tests {
         assert!(dossier.join("fin.png").exists());
         let tout = serde_json::to_string(&bilan).unwrap() + &lignes;
         assert!(!tout.contains(CLE), "la clé ne s'écrit nulle part");
+    }
+
+    /// Essai Paint du 10/11 : un glissé part du point de départ, bouton enfoncé, et s'arrête au point d'arrivée.
+    #[test]
+    fn un_glisse_va_du_depart_a_l_arrivee_lus_par_le_regard() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        let mut glisse = etape(Action::LeftClickDrag);
+        glisse.valeur = "le coin en bas à droite de la toile".into();
+        let vues = vec![json!({"conforme": true, "pret": true, "x": 40, "y": 50, "x2": 300, "y2": 200, "raison": "ok"}), BONNE()];
+        let (bilan, _, _) = lancer_avec("glisser", &[glisse], vues, &mut poste, &arret);
+        assert!(bilan.reussi, "{:?} {:?}", bilan.panne, bilan.arret);
+        assert_eq!(poste.evs(), [Ev::Bas(Bouton::Gauche), Ev::Haut(Bouton::Gauche)]);
+        assert_eq!(poste.souris, (300, 200), "relâché à l'arrivée");
+        assert!(poste.trace.contains(&(40, 50)), "enfoncé au départ");
     }
 
     #[test]

@@ -27,5 +27,10 @@ final class StepTitleTest extends TestCase
         self::assertSame('Étape 1 · Saisir « Diallo » dans zone « Client »', $title('type', 'Zone « Client »', 'Diallo'));
         self::assertSame('Étape 1 · Clic sur URL « /factures »', $title('left_click', 'URL « /factures » de la barre'), 'an acronym stays');
         self::assertSame('Étape 1 · Clic sur « Enregistrer »', $title('left_click', '« Enregistrer » en bas'));
+        self::assertSame(
+            'Étape 1 · Glisser de « Coin haut gauche de la toile » vers « Coin bas droit »',
+            $title('left_click_drag', 'Coin haut gauche de la toile', 'Coin bas droit'),
+            'a drag says where it starts and where it ends (essai Paint du 10/11)',
+        );
     }
 }

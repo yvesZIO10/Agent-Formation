@@ -12,6 +12,7 @@ const version = {
         { action: 'double_click', cible: 'Ligne 1', valeur: '', avant: '', attendu: '', facultative: false, irreversible: false },
         { action: 'triple_click', cible: 'Paragraphe', valeur: '', avant: '', attendu: '', facultative: false, irreversible: false },
         { action: 'right_click', cible: 'Cellule A1', valeur: '', avant: '', attendu: '', facultative: false, irreversible: false },
+        { action: 'left_click_drag', cible: 'Coin haut gauche de la toile', valeur: 'Coin bas droit de la toile', avant: '', attendu: 'Un rectangle', facultative: false, irreversible: false },
         { action: 'key', cible: 'Clavier', valeur: 'ctrl+s', avant: '', attendu: 'Enregistré', facultative: false, irreversible: true, commentaire: 'On enregistre.' },
     ],
 };
@@ -20,7 +21,8 @@ test('a version goes into the document and comes back the same', () => {
     const md = toMarkdown(version, (n) => (n === 1 ? '/previews/1/1' : null));
     assert.match(md, /^## Étape 1 · Clic sur « Nouvelle facture »$/m);
     assert.match(md, /^## Étape 2 · Saisir « Diallo « SARL » » dans « Client » \(facultative\)$/m);
-    assert.match(md, /^## Étape 6 · Touche « ctrl\+s » \(irréversible\)$/m);
+    assert.match(md, /^## Étape 6 · Glisser de « Coin haut gauche de la toile » vers « Coin bas droit de la toile »$/m);
+    assert.match(md, /^## Étape 7 · Touche « ctrl\+s » \(irréversible\)$/m);
     assert.match(md, /^!\[Aperçu de l'étape 1\]\(\/previews\/1\/1\)$/m);
 
     const back = fromMarkdown(md);

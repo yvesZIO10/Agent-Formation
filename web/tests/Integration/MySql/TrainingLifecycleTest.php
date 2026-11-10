@@ -115,6 +115,15 @@ final class TrainingLifecycleTest extends AgentTestCase
         self::assertSame('rehearsal_queued', $this->json($this->agent('GET', '/api/agent/requests/next', $this->token))['status']);
     }
 
+    /** Essai Paint du 10/11 : a drag goes from its target to its value, and reaches the agent as written. */
+    public function testADragReachesTheAgentWithItsEnd(): void
+    {
+        $this->correct([['action' => 'left_click_drag', 'cible' => 'Coin haut gauche de la toile', 'valeur' => 'Coin bas droit de la toile', 'attendu' => 'Un rectangle']]);
+
+        $step = $this->json($this->agent('GET', '/api/agent/requests/next', $this->token))['scenario']['etapes'][0];
+        self::assertSame(['left_click_drag', 'Coin haut gauche de la toile', 'Coin bas droit de la toile'], [$step['action'], $step['cible'], $step['valeur']]);
+    }
+
     public function testNoCorrectionWhileTheAgentWorks(): void
     {
         $this->correct(self::STEPS);
@@ -130,6 +139,7 @@ final class TrainingLifecycleTest extends AgentTestCase
         yield 'nothing' => [[], 'between 1 and'];
         yield 'an unknown gesture' => [[['action' => 'drag', 'cible' => 'x']], 'the action is one of'];
         yield 'no target' => [[['action' => 'key', 'cible' => ' ']], 'cible'];
+        yield 'a drag without its end' => [[['action' => 'left_click_drag', 'cible' => 'Coin de la toile', 'valeur' => ' ']], 'where the drag ends'];
         yield 'irreversible before the end' => [[['action' => 'left_click', 'cible' => 'Supprimer', 'irreversible' => true], ['action' => 'key', 'cible' => 'Entrée']], 'only the last step'];
         yield 'too many' => [array_fill(0, 101, ['action' => 'key', 'cible' => 'Tab']), 'between 1 and'];
         yield 'a value too long' => [[['action' => 'type', 'cible' => 'Champ', 'valeur' => str_repeat('a', 2001)]], 'valeur'];
