@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, Check, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { ArrowUp, AudioLines, Check, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -13,6 +13,7 @@ import { Badge } from '../ui/misc';
 import { InspirationButton } from './inspiration';
 import { templates } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
+import { VoiceMode } from './VoiceMode.jsx';
 // The editor of the canvas is loaded when the canvas opens, not with the thread.
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
 // The player and hls.js come with the first video, not with the thread.
@@ -494,7 +495,8 @@ function applyEvent(messages, type, data) {
                 ? messages
                 : [
                     ...messages.map((m) => (m.role === 'assistant' && m.status === 'streaming' ? { ...m, status: 'complete' } : m)),
-                    { id: data.message_id, role: 'assistant', text: '', status: 'streaming', tool_calls: [] },
+                    // Said at the voice, the answer comes whole.
+                    { id: data.message_id, role: 'assistant', text: data.text ?? '', status: data.text === undefined ? 'streaming' : 'complete', tool_calls: [] },
                 ];
         case 'text-delta':
             return update(data.message_id, (m) => ({ text: m.text + data.text }));
@@ -711,7 +713,7 @@ function ComposerPanel({ items, active, onChoose, onHover }) {
     );
 }
 
-function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, queued, folder }) {
+function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, queued, folder, onVoice }) {
     const area = useRef(null);
     const picker = useRef(null);
     const navigate = useNavigate();
@@ -840,6 +842,7 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
                     <div className="mr-auto flex min-w-0 items-center">{folder}</div>
                     <ModelPicker models={models} value={model} effort={effort} onChange={setModel} />
                     <Dictation workspace={workspace} onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))} />
+                    <IconButton label={__('Talk')} onClick={onVoice} disabled={running}><AudioLines /></IconButton>
                     {running ? (
                         <IconButton label={__('Stop the answer')} tooltip="top" onClick={onStop} className="rounded-full bg-label-1 text-surface hover:bg-label-1 hover:text-surface">
                             <Square className="!size-3.5 fill-current" />
@@ -890,6 +893,9 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
     const [queued, setQueued] = useState([]);
     // A tool that ran (a click on a card included) changed the request: the bar reads it at once.
     const [ran, setRan] = useState(0);
+    // The voice mode, and what it hears of the cards clicked.
+    const [voice, setVoice] = useState(false);
+    const voiceBus = useRef(null);
     const cursor = useRef(0);
     const source = useRef(null);
     const bottom = useRef(null);
@@ -1082,8 +1088,15 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
         try {
             const answer = await api('POST', `${path}/tool-calls/${call.tool_call_id}`, { decision });
             cursor.current = Math.max(cursor.current, answer.after);
-            setRunning(true);
-            listen();
+            if (answer.answering) {
+                setRunning(true);
+                listen();
+                return;
+            }
+            // No turn of Claude: a card of the voice, or one of several. The voice mode tells GPT.
+            setMessages((now) => applyEvent(now, 'tool-result', answer.tool_call));
+            setRan((n) => n + 1);
+            voiceBus.current?.decided(answer.tool_call);
         } catch (e) {
             toast.error(e.code === 'tool_call_decided' ? __('This action was already decided.') : humanError(e));
         }
@@ -1096,8 +1109,24 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
         return <div className="p-6"><Loading /></div>;
     }
 
-    const composer = (
+    const composer = voice ? (
+        <VoiceMode
+            path={path}
+            bus={voiceBus}
+            onEvent={(type, data) => {
+                setMessages((now) => applyEvent(now, type, data));
+                if (type === 'tool-result') {
+                    setRan((n) => n + 1);
+                }
+                if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
+                    onOpen?.({ kind: 'document', id: data.result.id });
+                }
+            }}
+            onClose={() => setVoice(false)}
+        />
+    ) : (
                 <Composer
+                    onVoice={() => setVoice(true)}
                     folder={thread ? <FolderPicker workspace={workspace} thread={thread} /> : null}
                     text={text}
                     setText={setText}

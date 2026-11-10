@@ -82,6 +82,9 @@ class ConversationToolCallRequestHandler extends ConversationApi implements Requ
         return new JsonResponse([
             'status' => $call->getStatus()->value,
             'after' => $since,
+            // False for a call made at the voice: no turn of Claude, the browser tells GPT.
+            'answering' => $answer,
+            'tool_call' => $this->turns->callView($call),
         ], StatusCode::ACCEPTED);
     }
 }

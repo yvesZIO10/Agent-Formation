@@ -136,6 +136,27 @@ class ConversationMessageEntity implements WorkspaceScoped
         $this->outputTokens = $outputTokens;
     }
 
+    /** @param list<array<string,mixed>> $content */
+    public function rewrite(array $content): void
+    {
+        $this->content = $content;
+    }
+
+    /** Said in the voice mode, by GPT Realtime: not Claude, and not a note. */
+    public function isSpoken(): bool
+    {
+        return str_starts_with((string) $this->model, 'gpt-realtime');
+    }
+
+    /**
+     * The tokens of a spoken answer are declared by the browser, which read
+     * them in `response.done`: the platform never sees that stream.
+     */
+    public function isUsageDeclared(): bool
+    {
+        return $this->isSpoken();
+    }
+
     public function markStatus(MessageStatus $status): void
     {
         $this->status = $status;
