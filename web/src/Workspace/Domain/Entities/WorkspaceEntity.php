@@ -22,6 +22,7 @@ use Workspace\Domain\Exceptions\InvitationEmailMismatchException;
 use Workspace\Domain\Exceptions\InvitationNotFoundException;
 use Workspace\Domain\Exceptions\MemberAlreadyJoinedException;
 use Workspace\Domain\Exceptions\MemberCapExceededException;
+use Workspace\Domain\Exceptions\SeatsExhaustedException;
 use Workspace\Domain\Exceptions\WorkspaceUserNotFoundException;
 use Workspace\Domain\ValueObjects\Address;
 use Workspace\Domain\ValueObjects\Email;
@@ -316,6 +317,10 @@ class WorkspaceEntity
     public function changeRole(Id $userId, WorkspaceMembershipRole $role): self
     {
         $membership = $this->activeMembership($userId) ?? throw new WorkspaceUserNotFoundException($userId);
+        // Another type of seat: one must be free.
+        if ($membership->getRole()->takesCreatorSeat() !== $role->takesCreatorSeat() && !$this->hasSeatFor($role, 1)) {
+            throw new SeatsExhaustedException($role->takesCreatorSeat());
+        }
         $membership->synchronizeRole($role);
 
         return $this;
@@ -458,6 +463,10 @@ class WorkspaceEntity
 
         foreach ($this->invitations as $invitation) {
             if ($invitation->getEmail()->value === $email->value) {
+                $moves = $invitation->isExpired() || $invitation->getRole()->takesCreatorSeat() !== $role->takesCreatorSeat();
+                if ($moves && !$this->hasSeatFor($role, 1)) {
+                    throw new SeatsExhaustedException($role->takesCreatorSeat());
+                }
                 $invitation->renew($role);
                 return $invitation;
             }
@@ -470,6 +479,9 @@ class WorkspaceEntity
 
         if (!$this->hasRoomFor($pending + 1)) {
             throw new MemberCapExceededException();
+        }
+        if (!$this->hasSeatFor($role, 1)) {
+            throw new SeatsExhaustedException($role->takesCreatorSeat());
         }
 
         $invitation = new WorkspaceInvitationEntity($this, $email, $role);
@@ -489,6 +501,31 @@ class WorkspaceEntity
         $cap = $subscription->getPlan()->getMemberCap()->value;
 
         return $cap === null || iterator_count($this->getUsers()) + $newMembers <= $cap;
+    }
+
+    /**
+     * The seats of a type in use: the owner among the creators, the active
+     * members, and the invitations still pending, which keep their seat.
+     */
+    public function seatsTaken(bool $creator): int
+    {
+        $taken = $creator ? 1 : 0;
+        foreach ($this->memberships as $membership) {
+            $taken += $membership->isActive() && $membership->getRole()->takesCreatorSeat() === $creator ? 1 : 0;
+        }
+        foreach ($this->invitations as $invitation) {
+            $taken += !$invitation->isExpired() && $invitation->getRole()->takesCreatorSeat() === $creator ? 1 : 0;
+        }
+
+        return $taken;
+    }
+
+    /** Room for more people of a role among the seats bought. A plan not bought by the seat has no seat limit. */
+    private function hasSeatFor(WorkspaceMembershipRole $role, int $more): bool
+    {
+        $seats = $this->getEntitledSubscription()?->seatsOf($role->takesCreatorSeat());
+
+        return $seats === null || $this->seatsTaken($role->takesCreatorSeat()) + $more <= $seats;
     }
 
     private static function isSameEmail(UserEntity $user, string $email): bool
@@ -535,6 +572,10 @@ class WorkspaceEntity
         if (!$this->hasUser($user)) {
             if (!$this->hasRoomFor(1)) {
                 throw new MemberCapExceededException();
+            }
+            // The invitation already holds its seat: it moves to the member.
+            if (!$this->hasSeatFor($invitation->getRole(), 0)) {
+                throw new SeatsExhaustedException($invitation->getRole()->takesCreatorSeat());
             }
 
             $this->addUser($user, $invitation->getRole());

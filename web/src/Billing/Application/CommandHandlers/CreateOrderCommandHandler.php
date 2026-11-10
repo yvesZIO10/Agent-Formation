@@ -17,6 +17,7 @@ use Billing\Domain\ValueObjects\TrialPeriodDays;
 use Billing\Infrastructure\Tax\NullTaxEngine;
 use Billing\Infrastructure\Tax\TaxEngineInterface;
 use Easy\Container\Attributes\Inject;
+use InvalidArgumentException;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shared\Domain\ValueObjects\CurrencyCode;
 use Shared\Domain\ValueObjects\Id;
@@ -70,12 +71,25 @@ class CreateOrderCommandHandler
                 : $this->crepo->ofUniqueKey($cmd->coupon);
         }
 
+        // As Claude Team: never fewer seats than the company uses, never more than the plan allows.
+        $creators = $cmd->creatorSeats ?? $ws->seatsTaken(true);
+        $learners = $cmd->learnerSeats ?? $ws->seatsTaken(false);
+        if ($creators < $ws->seatsTaken(true) || $learners < $ws->seatsTaken(false)) {
+            throw new InvalidArgumentException('Fewer seats than the people of the company and the invitations pending.');
+        }
+        $cap = $plan->getMemberCap()->value;
+        if ($cap !== null && $creators + $learners - 1 > $cap) {
+            throw new InvalidArgumentException('More seats than the plan allows.');
+        }
+
         $order = new OrderEntity(
             $ws,
             $plan,
             CurrencyCode::tryFrom((string) $this->currency) ?? CurrencyCode::XOF,
             new TrialPeriodDays($this->trialPeriodDays),
-            $coupon
+            $coupon,
+            $creators,
+            $learners,
         );
 
         try {

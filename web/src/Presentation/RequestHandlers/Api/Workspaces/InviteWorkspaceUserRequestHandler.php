@@ -24,6 +24,7 @@ use Workspace\Application\Commands\InviteMemberCommand;
 use Workspace\Domain\Entities\WorkspaceInvitationEntity;
 use Workspace\Domain\Exceptions\MemberAlreadyJoinedException;
 use Workspace\Domain\Exceptions\MemberCapExceededException;
+use Workspace\Domain\Exceptions\SeatsExhaustedException;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
@@ -68,7 +69,7 @@ class InviteWorkspaceUserRequestHandler extends WorkspaceApi implements
                 message: $th->getMessage(),
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 previous: $th,
-                errorCode: 'member_cap_reached',
+                errorCode: $th instanceof SeatsExhaustedException ? 'seats_exhausted' : 'member_cap_reached',
             );
         } catch (EmailDeliveryException $th) {
             throw new HttpException(

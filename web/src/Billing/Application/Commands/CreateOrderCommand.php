@@ -21,6 +21,10 @@ class CreateOrderCommand
     public PlanEntity|PlanSnapshotEntity|Id $plan;
     public null|Id|Code|CouponEntity $coupon = null;
 
+    /** The seats bought. Null: as many as the company uses now, owner and invitations included. */
+    public ?int $creatorSeats = null;
+    public ?int $learnerSeats = null;
+
     public function __construct(
         WorkspaceEntity|Id|string $workspace,
         PlanEntity|PlanSnapshotEntity|Id|string $plan

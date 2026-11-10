@@ -12,6 +12,12 @@ enum WorkspaceMembershipRole: string
     case CREATOR = 'creator';
     case LEARNER = 'learner';
 
+    /** The seat it takes, as Claude Team (décision du 10/11): Creator, or Learner for a learner. */
+    public function takesCreatorSeat(): bool
+    {
+        return $this !== self::LEARNER;
+    }
+
     public function canManage(): bool
     {
         return $this === self::OWNER || $this === self::ADMIN;

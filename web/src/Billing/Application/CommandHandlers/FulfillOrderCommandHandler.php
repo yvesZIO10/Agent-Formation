@@ -53,6 +53,19 @@ class FulfillOrderCommandHandler
 
         $ws = $order->getWorkspace();
         $previous = $ws->getSubscription();
+
+        if ($order->isForSeats()) {
+            // Seats added during the period: they join the subscription, paid, at once.
+            if ($previous === null) {
+                throw new InvalidOrderStateException($order, OrderStatus::COMPLETED);
+            }
+            $previous->addSeats($order->getCreatorSeats(), $order->getLearnerSeats());
+            $order->fulfill();
+            $this->dispatcher->dispatch(new OrderFulfilledEvent($order));
+
+            return $previous;
+        }
+
         $subs = SubscriptionEntity::createFromOrder($order);
         if (
             $previous !== null

@@ -482,6 +482,7 @@ function planModel(plan, duplicate) {
         // A copy flips the cycle and starts hidden: the usual monthly plan becomes its yearly twin.
         billing_cycle: duplicate ? (cycle === 'monthly' ? 'yearly' : 'monthly') : cycle,
         price: plan ? toMajor(plan.price, currencyCode()) : '',
+        learner_seat_price: plan ? toMajor(plan.learner_seat_price, currencyCode()) : '0',
         member_cap: shown(plan?.member_cap),
         storage_cap_gb: plan?.storage_cap_bytes === null || plan?.storage_cap_bytes === undefined ? '' : String(plan.storage_cap_bytes / GIGABYTE),
         video_minutes_cap: shown(plan?.video_minutes_cap),
@@ -507,6 +508,7 @@ function PlanForm({ plan, duplicate }) {
             features: model.features,
             billing_cycle: model.billing_cycle,
             price: toMinor(model.price, code),
+            learner_seat_price: toMinor(model.learner_seat_price || 0, code),
             member_cap: cap(model.member_cap),
             storage_cap_bytes: storage === null ? null : Math.round(storage * GIGABYTE),
             video_minutes_cap: cap(model.video_minutes_cap),
@@ -569,7 +571,7 @@ function PlanForm({ plan, duplicate }) {
                         hint={model.billing_cycle === 'monthly' ? __('Renews every 30 days.') : __('Renews every 365 days.')}
                     />
                     <div className="grid gap-1.5">
-                        <Label htmlFor="price">{__('Price')} ({code})</Label>
+                        <Label htmlFor="price">{__('Price per Creator seat')} ({code})</Label>
                         <input
                             id="price"
                             inputMode="decimal"
@@ -578,11 +580,23 @@ function PlanForm({ plan, duplicate }) {
                             onChange={set('price')}
                             className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3"
                         />
-                        <p className="text-xs text-muted-foreground">{model.price !== '' && price(toMinor(model.price, code), code)}</p>
+                        <p className="text-xs text-muted-foreground">{model.price !== '' && price(toMinor(model.price, code), code)} {__('The owner, the admins and the creators.')}</p>
                     </div>
-                    <Field label={__('Member limit')} name="member_cap" type="number" min={0} step={1} value={model.member_cap} onChange={set('member_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('Members and pending invitations, the owner aside. Empty for unlimited.')} />
-                    <Field label={__('Storage limit (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Empty for unlimited.')} />
-                    <Field label={__('Minutes of video per 30 days')} name="video_minutes_cap" type="number" min={0} step={1} value={model.video_minutes_cap} onChange={set('video_minutes_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('Empty for unlimited.')} />
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="learner_seat_price">{__('Price per Learner seat')} ({code})</Label>
+                        <input
+                            id="learner_seat_price"
+                            inputMode="decimal"
+                            required
+                            value={model.learner_seat_price}
+                            onChange={set('learner_seat_price')}
+                            className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3"
+                        />
+                        <p className="text-xs text-muted-foreground">{model.learner_seat_price !== '' && price(toMinor(model.learner_seat_price, code), code)} {__('The employees who follow the tutorials.')}</p>
+                    </div>
+                    <Field label={__('Member limit')} name="member_cap" type="number" min={0} step={1} value={model.member_cap} onChange={set('member_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('The seats one can buy, the owner aside: 149 for 150 seats. Empty for unlimited.')} />
+                    <Field label={__('Storage per Creator seat (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Pooled for the company. Empty for unlimited.')} />
+                    <Field label={__('Minutes of video per Creator seat, per 30 days')} name="video_minutes_cap" type="number" min={0} step={1} value={model.video_minutes_cap} onChange={set('video_minutes_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('Empty for unlimited.')} />
                 </div>
             </Section>
             {editing && (

@@ -40,7 +40,9 @@ final class PaystackPaymentTest extends PaystackTestCase
         self::assertSame('https://checkout.paystack.com/fake', $this->json($response)['redirect']);
 
         $sent = $this->requestsTo('/transaction/initialize')[0];
-        self::assertSame(2500000, $sent['body']['amount'], 'XOF is multiplied by 100.');
+        // As Claude Team, the seats the company uses: owner, admin and creator take a Creator seat (25 000),
+        // the learner and the pending invitation a Learner seat (2 000). XOF is multiplied by 100.
+        self::assertSame((3 * 25000 + 2 * 2000) * 100, $sent['body']['amount']);
         self::assertSame('XOF', $sent['body']['currency']);
         self::assertSame('Bearer ' . self::SECRET, $sent['authorization']);
         self::assertStringStartsWith('ord-', $sent['body']['reference']);

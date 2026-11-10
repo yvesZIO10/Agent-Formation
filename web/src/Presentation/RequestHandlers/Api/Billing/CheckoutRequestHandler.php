@@ -13,6 +13,7 @@ use Billing\Infrastructure\Payments\PurchaseToken;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
+use InvalidArgumentException;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
@@ -54,9 +55,20 @@ class CheckoutRequestHandler extends BillingApi implements
         if (property_exists($payload, 'coupon') && $payload->coupon) {
             $cmd->setCoupon($payload->coupon);
         }
+        $cmd->creatorSeats = isset($payload->creator_seats) ? (int) $payload->creator_seats : null;
+        $cmd->learnerSeats = isset($payload->learner_seats) ? (int) $payload->learner_seats : null;
 
-        /** @var OrderEntity */
-        $order = $this->dispatcher->dispatch($cmd);
+        try {
+            /** @var OrderEntity */
+            $order = $this->dispatcher->dispatch($cmd);
+        } catch (InvalidArgumentException $th) {
+            throw new HttpException(
+                message: $th->getMessage(),
+                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                previous: $th,
+                errorCode: 'seats_invalid',
+            );
+        }
 
         if ($order->getTotalPrice()->value > 0 && !$order->isPaid()) {
             // Pay for order...
@@ -115,7 +127,9 @@ class CheckoutRequestHandler extends BillingApi implements
         $this->validator->validateRequest($req, [
             'id' => 'required|uuid',
             'gateway' => 'string',
-            'coupon' => 'string|nullable'
+            'coupon' => 'string|nullable',
+            'creator_seats' => 'integer|min:1|max:1000',
+            'learner_seats' => 'integer|min:0|max:100000',
         ]);
 
         /** @var UserEntity */

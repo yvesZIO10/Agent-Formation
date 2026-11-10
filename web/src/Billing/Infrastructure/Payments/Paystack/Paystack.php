@@ -170,9 +170,31 @@ class Paystack implements OffsitePaymentGatewayInterface
         ]);
     }
 
+    /** The seats of the next period at the price of the plan, with the coupon and tax of the first order. */
     public function renewalAmountOf(SubscriptionEntity $subscription): int
     {
-        return $subscription->getOrder()->getTotalPrice()->value * self::SUBUNITS;
+        return OrderEntity::renewalOf($subscription)->getTotalPrice()->value * self::SUBUNITS;
+    }
+
+    /**
+     * Charges seats added during the period on the card kept for the renewals,
+     * at once, as Claude Team. The outcome is read by completePurchase() and
+     * the webhook, by the reference of the order: an answer here settles nothing.
+     *
+     * @throws PaymentException When the outcome is unknown.
+     */
+    public function chargeOrder(OrderEntity $order, SubscriptionEntity $subscription): void
+    {
+        $this->client->send('POST', '/transaction/charge_authorization', [
+            'authorization_code' => $this->encrypter->decrypt(
+                (string) $subscription->getPaymentAuthorization(),
+                self::encryptionContext($subscription->getWorkspace()->getId()),
+            ),
+            'email' => $subscription->getPaymentAuthorizationEmail(),
+            'amount' => $this->amountOf($order),
+            'currency' => CurrencyCode::XOF->value,
+            'reference' => self::orderReference($order),
+        ]);
     }
 
     /** Nothing to cancel at Paystack: dropping the authorization here stops the charges. */

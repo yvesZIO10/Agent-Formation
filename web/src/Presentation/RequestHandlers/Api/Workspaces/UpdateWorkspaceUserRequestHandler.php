@@ -20,6 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Exceptions\SeatsExhaustedException;
 use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 /** Changes the role of a member. */
@@ -61,7 +62,18 @@ class UpdateWorkspaceUserRequestHandler extends WorkspaceApi implements
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
 
-        $ws->changeRole($memberId, $role);
+        try {
+            $ws->changeRole($memberId, $role);
+        } catch (SeatsExhaustedException $th) {
+            throw new HttpException(
+                message: $th->creator
+                    ? 'Every Creator seat is taken: the owner adds seats on the Subscription page.'
+                    : 'Every Learner seat is taken: the owner adds seats on the Subscription page.',
+                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                previous: $th,
+                errorCode: 'seats_exhausted',
+            );
+        }
 
         $this->audit?->recordBestEffort(
             'workspace.membership_role',
