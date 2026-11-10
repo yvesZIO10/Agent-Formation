@@ -65,7 +65,7 @@ class ConversationToolbox
             return [$tool->call($conversation, $user, $input), false];
         } catch (Throwable $e) {
             // What Claude reads: the message, never a trace or a path.
-            return [['error' => $e->getMessage()], true];
+            return [['error' => $e->getMessage()] + ($e instanceof ToolRefusal ? ['shown' => $e->shown] : []), true];
         }
     }
 }

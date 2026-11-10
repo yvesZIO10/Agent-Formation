@@ -348,7 +348,7 @@ function DocumentCard({ call, onOpen }) {
                 <span className="block truncate text-sm font-medium text-label-1">{title}</span>
                 <span className="block text-xs text-label-3">
                     {call.status === 'failed'
-                        ? <span className="text-destructive">{call.result?.error || __('failed')}</span>
+                        ? <span className="text-destructive">{call.result?.shown || call.result?.error || __('failed')}</span>
                         : call.status === 'running'
                             ? __('Being written…')
                             : <>MARKDOWN{call.result?.version ? ` · ${__('Version :n', { n: call.result.version })}` : ''}{size ? ` · ${(size / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} ko` : ''}</>}

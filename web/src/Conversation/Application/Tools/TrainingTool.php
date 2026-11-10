@@ -8,6 +8,7 @@ use Agent\Application\TrainingRequestConflict;
 use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Conversation\Application\ConversationTool;
+use Conversation\Application\ToolRefusal;
 use Conversation\Domain\Entities\ConversationEntity;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
@@ -40,12 +41,14 @@ abstract class TrainingTool implements ConversationTool
         try {
             return $this->run($conversation, $user, $input);
         } catch (TrainingRequestConflict $conflict) {
+            if ($conflict->reason === TrainingRequestConflict::FINISHED) {
+                throw new ToolRefusal('Cette demande est terminée : son scénario ne change plus.', 'Si sa vidéo est prête, corrige-la avec edit_video '
+                    . "(ce que dit la voix, la voix, une pause après une étape). Pour changer les gestes, crée une nouvelle demande avec create_training_request.");
+            }
             throw new RuntimeException(match ($conflict->reason) {
                 TrainingRequestConflict::NOT_PROPOSED => "Il n'y a pas de scénario en attente de validation.",
                 TrainingRequestConflict::NOT_REHEARSED => "Cette version n'a pas été répétée avec succès : corrigez-la ou relancez la répétition.",
                 TrainingRequestConflict::NOT_VALIDATED => "Le scénario doit d'abord être validé.",
-                TrainingRequestConflict::FINISHED => 'Cette demande est terminée : son scénario ne change plus. Si sa vidéo est prête, corrige-la avec edit_video '
-                    . "(ce que dit la voix, la voix, une pause après une étape). Pour changer les gestes, crée une nouvelle demande avec create_training_request.",
                 default => "L'agent travaille sur cette demande : attendez qu'il ait fini.",
             }, previous: $conflict);
         }
@@ -55,7 +58,7 @@ abstract class TrainingTool implements ConversationTool
     {
         $request = $conversation->getTrainingRequest();
         if ($request === null || !$request->getWorkspace()->getId()->equals($conversation->getWorkspace()->getId())) {
-            throw new RuntimeException("Ce fil n'a pas encore de demande de tuto : créez-la d'abord avec create_training_request.");
+            throw new ToolRefusal("Ce fil n'a pas encore de demande de tuto.", "Crée-la d'abord avec create_training_request.");
         }
 
         return $request;
@@ -66,7 +69,7 @@ abstract class TrainingTool implements ConversationTool
     {
         $current = $request->getCurrentScenario()?->getNumber();
         if ($current !== null && (int) $version !== $current) {
-            throw new RuntimeException("La version en cours est la {$current}, pas la {$version} : relisez-la avec get_job_status.");
+            throw new ToolRefusal("La version en cours est la {$current}, pas la {$version}.", 'Relis-la avec get_job_status.');
         }
     }
 

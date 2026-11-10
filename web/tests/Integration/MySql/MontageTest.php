@@ -238,10 +238,13 @@ final class MontageTest extends AgentTestCase
         $asset = $this->ready();
         // Filmed and closed, as the request of the founder's thread.
         $this->connection()->executeStatement("UPDATE training_request SET status = 'completed' WHERE id = ?", [$asset->getTrainingRequest()->getId()->getValue()->getBytes()]);
-        $error = $this->tool('update_scenario', ['steps' => [['action' => 'left_click', 'cible' => 'Nouvelle facture']]], fails: true)['error'];
+        $result = $this->tool('update_scenario', ['steps' => [['action' => 'left_click', 'cible' => 'Nouvelle facture']]], fails: true);
+        $error = $result['error'];
         self::assertStringContainsString('Cette demande est terminée', $error);
         self::assertStringContainsString('edit_video', $error, 'the way to correct the video');
         self::assertStringNotContainsString("L'agent travaille", $error);
+        // The card shows the creator a plain sentence: the names of the tools are for the model only.
+        self::assertSame('Cette demande est terminée : son scénario ne change plus.', $result['shown']);
     }
 
     /**
