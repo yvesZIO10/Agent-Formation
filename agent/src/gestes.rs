@@ -121,6 +121,11 @@ pub trait Poste {
     fn ouvrir(&mut self, tache: &Tache, document: Option<&Path>) -> R<Fenetre>;
     fn titre(&self, fenetre: &Fenetre) -> String;
     fn fermer(&mut self, fenetre: &Fenetre, tache: &Tache) -> R<()>;
+    /// Le chemin du curseur d'une prise pilotée de l'intérieur, que la vraie souris n'a pas suivi : OpenScreen
+    /// le redessine (`setPointerTrack`). Vide avec la vraie souris, qu'OpenScreen enregistre lui-même.
+    fn pointeur(&mut self) -> Vec<serde_json::Value> {
+        Vec::new()
+    }
 }
 
 /// Une autre fenêtre est devant : aucune entrée ne part vers elle. On lui laisse le temps de partir,
@@ -338,6 +343,8 @@ pub mod faux {
         pub consigne: Option<String>,
         /// L'expert clique « J'ai terminé » quand il reste ce nombre de tours.
         pub termine_a: Option<usize>,
+        /// Le curseur d'un navigateur piloté de l'intérieur.
+        pub pointeur: Vec<serde_json::Value>,
     }
 
     impl FauxPoste {
@@ -360,6 +367,7 @@ pub mod faux {
                 clic: None,
                 consigne: None,
                 termine_a: None,
+                pointeur: vec![],
             }
         }
         pub fn evs(&self) -> Vec<Ev> {
@@ -442,6 +450,10 @@ pub mod faux {
         fn fermer(&mut self, _: &Fenetre, _: &Tache) -> R<()> {
             self.fermetures += 1;
             Ok(())
+        }
+
+        fn pointeur(&mut self) -> Vec<serde_json::Value> {
+            std::mem::take(&mut self.pointeur)
         }
     }
 }

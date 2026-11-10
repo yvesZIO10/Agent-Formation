@@ -7,6 +7,7 @@ mod explorer;
 mod gestes;
 mod journal;
 mod mcp;
+mod navigateur;
 mod plateforme;
 mod poste;
 mod rejeu;
@@ -374,7 +375,10 @@ fn creer_avec(o: &Options, claude: &Claude, arret: &Arret, poste: &mut Reel) -> 
     let (consigne, logiciel, interdits, site) = (&o.consigne, &o.logiciel, &o.interdits, site.as_deref());
     let d = Demande { claude, arret, tache: &tache, consigne, logiciel, dossier, interdits, site };
     let montre = o.commande == "montrer";
+    // L'expert montre lui-même la tâche : le navigateur s'ouvre devant lui, avec la vraie souris.
+    poste.arriere_plan = !montre;
     let rapport = if montre { explorer::montrer(poste, &d) } else { explorer::explorer(poste, &d) };
+    poste.arriere_plan = true;
     let rapport = match rapport {
         Ok(rapport) => rapport,
         Err(Echec::Arret) => {

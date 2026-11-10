@@ -22,6 +22,7 @@ fn outil(nom: &str, args: &Value, mode: &str) -> Value {
             .to_string(),
             false,
         ),
+        ("setPointerTrack", _) => texte(r#"{"samples":2,"autoZoomsAdded":1}"#, false),
         ("addTrims", "ok") => texte(r#"{"requested":1,"appliedCount":1,"refusedCount":0,"applied":[]}"#, false),
         ("addTrims", _) => texte(r#"{"requested":1,"appliedCount":0,"refusedCount":1,"refused":[]}"#, false),
         ("exportVideo", "ok") => {
