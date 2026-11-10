@@ -114,6 +114,16 @@ final class ConversationToolsTest extends AgentTestCase
         self::assertSame('failed', $this->thisRequest()['status']);
     }
 
+    public function testAPostponedRunSaysTheRequestWaits(): void
+    {
+        $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'excel']);
+        $this->runAndFinish('exploration', 'postponed', 'Reportée sur le poste.');
+
+        self::assertStringStartsWith('Reportée sur le poste « ', (string) $this->lastNote());
+        self::assertStringContainsString('10 minutes', (string) $this->lastNote());
+        self::assertSame('submitted', $this->thisRequest()['status'], 'it waits, it did not fail');
+    }
+
     public function testTheAgentsReasonIsNotSaidTwice(): void
     {
         $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'excel']);

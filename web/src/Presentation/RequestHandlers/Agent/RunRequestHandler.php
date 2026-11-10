@@ -40,7 +40,7 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
 
         $payload = $this->payload($request);
         $this->validator->validate($payload, [
-            'status' => 'required|in:succeeded,failed,stopped',
+            'status' => 'required|in:succeeded,failed,stopped,postponed',
             'reason' => 'nullable|string|max:500',
         ]);
 
@@ -62,7 +62,7 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
         );
         $this->notes->runEnded($run, $payload['reason'] ?? null);
         // Filmed, or failed to be: the video takes over, the previews go.
-        if ($run->getKind() === AgentRunKind::RECORDING) {
+        if ($run->getKind() === AgentRunKind::RECORDING && $run->getStatus() !== AgentRunStatus::POSTPONED) {
             $this->previews->eraseAll($run->getTrainingRequest());
         }
 

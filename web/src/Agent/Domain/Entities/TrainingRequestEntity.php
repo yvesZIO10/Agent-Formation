@@ -257,6 +257,17 @@ class TrainingRequestEntity implements WorkspaceScoped
 
     public function runEnded(AgentRunStatus $status, ?string $reason = null): void
     {
+        // Postponed on the workstation (10/11): nothing was done, the request waits for a run again.
+        if ($status === AgentRunStatus::POSTPONED) {
+            $this->status = match ($this->status) {
+                TrainingRequestStatus::EXPLORING => TrainingRequestStatus::SUBMITTED,
+                TrainingRequestStatus::REHEARSING => TrainingRequestStatus::REHEARSAL_QUEUED,
+                TrainingRequestStatus::RECORDING => TrainingRequestStatus::RECORDING_QUEUED,
+                default => $this->status,
+            };
+
+            return;
+        }
         // A rehearsal hands the scenario back to the person, rehearsed or not: they correct it again.
         if ($this->status === TrainingRequestStatus::REHEARSING) {
             $succeeded = $status === AgentRunStatus::SUCCEEDED;

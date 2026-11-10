@@ -49,6 +49,8 @@ final class ConversationNotes
 
         $text = match (true) {
             $status === AgentRunStatus::STOPPED => "L'agent a été arrêté sur le poste (Ctrl+Alt+Q).",
+            $status === AgentRunStatus::POSTPONED => "Reportée sur le poste « {$run->getWorkstation()->getName()->value} » : la demande attend. "
+                . 'Ce poste la reprendra dans 10 minutes, ou un autre poste libre la prendra avant.',
             $kind === AgentRunKind::EXPLORATION && $failed
                 => "L'agent n'a pas pu préparer le scénario" . ($why ?: " : il n'en a proposé aucun") . '.',
             $kind === AgentRunKind::REHEARSAL && $status === AgentRunStatus::SUCCEEDED

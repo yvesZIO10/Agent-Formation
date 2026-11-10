@@ -270,6 +270,24 @@ final class AgentApiTest extends AgentTestCase
         self::assertSame('request_not_available', $this->json($response)['code']);
     }
 
+    /** « Reporter » on the workstation (10/11): nothing was done, the request waits again, for any free workstation. */
+    public function testAPostponedRunPutsTheRequestBackInTheQueue(): void
+    {
+        $first = $this->paired(name: 'Un')['token'];
+        $second = $this->paired(name: 'Deux')['token'];
+        $id = $this->trainingRequest();
+        $run = $this->json($this->agent('POST', '/api/agent/runs', $first, ['request_id' => $id]))['id'];
+
+        $response = $this->agent('PATCH', "/api/agent/runs/$run", $first, ['status' => 'postponed', 'reason' => 'Reportée sur le poste.']);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame(['postponed', 'submitted'], [$this->runRow($run)['status'], $this->connection()->fetchOne('SELECT status FROM training_request')]);
+        self::assertNull($this->connection()->fetchOne('SELECT failure_reason FROM training_request'), 'postponed is no failure');
+
+        self::assertSame($id, $this->json($this->agent('GET', '/api/agent/requests/next', $second))['id']);
+        self::assertSame(201, $this->agent('POST', '/api/agent/runs', $second, ['request_id' => $id])->getStatusCode(), 'another workstation takes it');
+        self::assertSame(409, $this->agent('PATCH', "/api/agent/runs/$run", $first, ['status' => 'succeeded'])->getStatusCode(), 'the postponed run is over');
+    }
+
     public function testAWorkstationCannotTouchTheRunOfAnother(): void
     {
         $first = $this->paired(name: 'Un')['token'];

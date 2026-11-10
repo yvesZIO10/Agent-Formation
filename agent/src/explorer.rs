@@ -277,7 +277,7 @@ fn parcourir(
     let debut = Instant::now();
     let interdits = d.interdits.join(" ; ");
     let mut messages =
-        vec![utilisateur(json!(format!("Logiciel : {}. {}\n\nActions interdites : {interdits}.", d.logiciel, d.consigne)))];
+        vec![utilisateur(json!(format!("Logiciel : {}. {}{}\n\nActions interdites : {interdits}.", d.logiciel, d.consigne, enregistrer(d))))];
     for tour in 0..MAX_TOURS {
         if debut.elapsed().as_secs_f64() > MAX_SECONDES {
             return Ok("ÉCHEC : délai dépassé".into());
@@ -537,6 +537,14 @@ fn depart(poste: &mut impl Poste, d: &Demande, fenetre: &Fenetre) -> R<()> {
     fs::write(d.dossier.join("depart.png"), image.png()?).map_err(banc)
 }
 
+/// Le fichier est contrôlé une fois le logiciel fermé : sans Ctrl+S, une tâche faite à l'écran échoue (vu le 10/11).
+fn enregistrer(d: &Demande) -> &'static str {
+    match d.tache.document {
+        Some(_) => "\n\nUn document de travail est ouvert : termine en l'enregistrant avec Ctrl+S, son fichier sera contrôlé.",
+        None => "",
+    }
+}
+
 pub fn explorer(poste: &mut impl Poste, d: &Demande) -> R<Rapport> {
     fs::create_dir_all(d.dossier).map_err(banc)?;
     let document = copier_document(d.tache, d.dossier)?;
@@ -655,6 +663,17 @@ mod tests {
         serde_json::from_str(recue.split_once("\r\n\r\n").unwrap().1).unwrap()
     }
 
+    /// Le premier essai sur Word du 10/11 : le titre en gras à l'écran, mais jamais enregistré, le contrôle échouait.
+    #[test]
+    fn avec_un_document_l_agent_termine_par_ctrl_s() {
+        let (arret, dossier, claude) = (Arret::default(), dossier_temporaire("enregistrer"), client("http://127.0.0.1:9"));
+        let avec = Tache { document: Some("Document.docx".into()), ..tache() };
+        let d = Demande { claude: &claude, arret: &arret, tache: &avec, consigne: "x", logiciel: "Word", dossier: &dossier, interdits: &[], site: None };
+        assert!(enregistrer(&d).contains("Ctrl+S"));
+        let sans = tache();
+        assert_eq!(enregistrer(&Demande { tache: &sans, ..d }), "");
+    }
+
     #[test]
     fn exploration_note_le_parcours_et_produit_un_guide_a_repeter() {
         let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer"));
@@ -704,7 +723,9 @@ mod tests {
         let gardien = corps(&recues[1]);
         assert_eq!(gardien["model"], "claude-haiku-5-5");
         assert!(gardien["messages"][0]["content"][1]["text"].as_str().unwrap().contains("croix rouge"));
-        assert!(corps(&recues[0])["messages"][0]["content"].as_str().unwrap().contains("Actions interdites"));
+        let premier = corps(&recues[0])["messages"][0]["content"].as_str().unwrap().to_string();
+        assert!(premier.contains("Actions interdites"));
+        assert!(!premier.contains("son fichier sera contrôlé"), "sans document, rien à enregistrer");
         let tour2 = corps(&recues[3]);
         let suite = &tour2["messages"][2]["content"];
         assert_eq!(suite[0]["toolset_name"], "computer");
