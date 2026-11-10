@@ -24,8 +24,12 @@
     .overview .frame { width: 100%; }
     .ring { width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; border: 4px solid var(--accent); box-shadow: 0 0 0 6px rgba(255,255,255,.75); }
     .loupe { position: relative; width: 520px; height: 520px; border-radius: 50%; overflow: hidden; background: #0e0e0e; border: 6px solid #fff; box-shadow: var(--shadow), 0 0 0 10px var(--accent); }
-    .loupe img { position: absolute; left: 50%; top: 50%; width: 2150px; max-width: none; height: auto; }
-    .loupe .here { left: 50%; top: 50%; transform: translate(-6px, -4px); filter: drop-shadow(0 4px 8px rgba(0,0,0,.35)); }
+    /* The point at the centre of the lens, unless it is near an edge of the screen: the lens then stops at that edge
+       (never anything outside the capture) and the cursor moves off the centre, with the image. */
+    .loupe .lens { position: absolute; left: 0; top: 0; width: 2150px;
+        transform: translate(clamp(calc(508px - 100%), calc(254px - var(--x) * 100%), 0px), clamp(calc(508px - 100%), calc(254px - var(--y) * 100%), 0px)); }
+    .loupe .lens img { display: block; width: 100%; max-width: none; height: auto; }
+    .loupe .here { transform: translate(-6px, -4px); filter: drop-shadow(0 4px 8px rgba(0,0,0,.35)); }
 
     .pair { display: flex; align-items: center; gap: 36px; }
     .pair figure, .row figure { margin: 0; }

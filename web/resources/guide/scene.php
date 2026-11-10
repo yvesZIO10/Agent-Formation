@@ -24,8 +24,10 @@ $kind = $empty ? 'clip' : $s['layout']['kind'];
         <span class="ring" style="left: <?= round($px * 100, 3) ?>%; top: <?= round($py * 100, 3) ?>%"></span>
     </div>
     <div class="loupe">
-        <img src="<?= $e($s['image']) ?>" alt="" style="transform: translate(-<?= round($px * 100, 3) ?>%, -<?= round($py * 100, 3) ?>%)">
-        <span class="here"><?= $cursor ?></span>
+        <div class="lens" style="--x: <?= round($px, 5) ?>; --y: <?= round($py, 5) ?>">
+            <img src="<?= $e($s['image']) ?>" alt="">
+            <span class="here" style="left: <?= round($px * 100, 3) ?>%; top: <?= round($py * 100, 3) ?>%"><?= $cursor ?></span>
+        </div>
     </div>
 <?php elseif ($kind === 'before_after'): ?>
     <div class="pair">
