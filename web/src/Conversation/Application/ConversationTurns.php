@@ -36,6 +36,9 @@ class ConversationTurns
 {
     public const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
+    /** What GPT reads, at the voice, for a call that waits for the click. */
+    public const WAITING_FOR_CLICK = ['waiting' => 'La carte est affichée : le créateur doit cliquer sur Confirmer. Un « oui » dit à voix haute ne vaut pas confirmation.'];
+
     /** Rounds of tools in one turn, as in Avatawork. */
     private const MAX_ROUNDS = 20;
 
@@ -160,6 +163,10 @@ class ConversationTurns
             $call->decide($user, false);
             $this->audit($call, $user);
             $this->events->append($conversation, 'tool-result', $this->callView($call));
+            if ($call->getMessage()->isSpoken()) {
+                $this->answerSpoken($call);
+                continue;
+            }
             $answers[(string) $call->getMessage()->getId()] = $call->getMessage();
         }
         foreach ($answers as $answer) {
@@ -199,6 +206,13 @@ class ConversationTurns
         $this->audit($call, $user);
         $this->em->flush();
         $this->events->append($conversation, 'tool-result', $this->callView($call));
+        // Called at the voice: GPT hears the result from the browser, Claude is not asked.
+        if ($call->getMessage()->isSpoken()) {
+            $this->answerSpoken($call);
+            $this->em->flush();
+
+            return false;
+        }
         if ($this->pendingCalls($conversation) !== []) {
             return false;
         }
@@ -412,6 +426,10 @@ class ConversationTurns
             }
             $history[] = ['role' => $role, 'content' => $content];
         }
+        // A thread opened at the voice can start with GPT, if the words of the creator were not heard: Claude wants a user first.
+        if (($history[0]['role'] ?? 'user') === 'assistant') {
+            array_unshift($history, ['role' => 'user', 'content' => [['type' => 'text', 'text' => '(conversation orale)']]]);
+        }
 
         return $history;
     }
@@ -453,19 +471,103 @@ class ConversationTurns
     /** The results of every tool of an answer, as the next user message. */
     private function toolResults(ConversationMessageEntity $answer): void
     {
-        $content = [];
-        foreach ($this->callsOf($answer) as $call) {
-            $content[] = [
-                'type' => 'tool_result',
-                'tool_use_id' => $call->getToolUseId(),
-                'content' => json_encode($call->getResult() ?? [], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-                'is_error' => $call->getStatus() !== ToolCallStatus::DONE,
-            ];
-        }
+        $content = array_map($this->resultBlock(...), $this->callsOf($answer));
         if ($answer->getStatus() === MessageStatus::WAITING) {
             $answer->markStatus(MessageStatus::COMPLETE);
         }
         $this->message($answer->getConversation(), MessageRole::USER, $content);
+    }
+
+    /** @return array<string,mixed> */
+    private function resultBlock(ConversationToolCallEntity $call): array
+    {
+        return [
+            'type' => 'tool_result',
+            'tool_use_id' => $call->getToolUseId(),
+            'content' => json_encode($call->getResult() ?? [], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'is_error' => $call->getStatus() !== ToolCallStatus::DONE,
+        ];
+    }
+
+    /**
+     * What was said in the voice mode, as a text message of the thread:
+     * Claude reads it back when the creator writes again. The tokens of an
+     * answer are the ones the browser read in `response.done`.
+     */
+    public function spoken(ConversationEntity $conversation, MessageRole $role, string $text, string $model, int $inputTokens = 0, int $outputTokens = 0): ConversationMessageEntity
+    {
+        $content = [['type' => 'text', 'text' => $text]];
+        $message = $this->message($conversation, $role, $content);
+        if ($role === MessageRole::ASSISTANT) {
+            $message->finish($content, MessageStatus::COMPLETE, $model, $inputTokens, $outputTokens);
+        } else {
+            $conversation->nameAfter($text);
+        }
+        $conversation->touch();
+        $this->em->flush();
+        $this->events->append($conversation, $role === MessageRole::USER ? 'user-message' : 'message', $role === MessageRole::USER
+            ? ['message_id' => (string) $message->getId(), 'text' => $text, 'files' => []]
+            : ['message_id' => (string) $message->getId(), 'text' => $text]);
+
+        return $message;
+    }
+
+    /**
+     * A tool GPT called at the voice, kept as Claude would have called it: a
+     * `tool_use`, then its `tool_result` at once, so the history stays valid.
+     * A call that waits for the click gets a result that says so; the click
+     * writes the real one in its place (answerSpoken).
+     *
+     * @param array<string,mixed> $input
+     */
+    public function spokenTool(
+        ConversationEntity $conversation,
+        UserEntity $user,
+        string $callId,
+        string $name,
+        array $input,
+        string $model,
+        int $inputTokens = 0,
+        int $outputTokens = 0,
+    ): ConversationToolCallEntity {
+        $message = $this->message($conversation, MessageRole::ASSISTANT, []);
+        $message->finish([['type' => 'tool_use', 'id' => $callId, 'name' => $name, 'input' => $input]], MessageStatus::COMPLETE, $model, $inputTokens, $outputTokens);
+        $call = new ConversationToolCallEntity($message, $callId, $name, $input, $this->toolbox->needsConfirmation($name));
+        $this->em->persist($call);
+        $conversation->touch();
+        $this->em->flush();
+        $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId(), 'text' => '']);
+        if ($call->isPending()) {
+            $this->message($conversation, MessageRole::USER, [[
+                'type' => 'tool_result',
+                'tool_use_id' => $callId,
+                'content' => json_encode(self::WAITING_FOR_CLICK, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                'is_error' => false,
+            ]]);
+            $this->em->flush();
+            $this->events->append($conversation, 'confirmation', $this->callView($call));
+
+            return $call;
+        }
+        $this->events->append($conversation, 'tool-call', ['tool_use_id' => $callId, 'name' => $name]);
+        [$result, $failed] = $this->toolbox->call($name, $conversation, $user, $input);
+        $call->complete($result, $failed);
+        $this->audit($call, $user);
+        $this->toolResults($message);
+        $this->em->flush();
+        $this->events->append($conversation, 'tool-result', $this->callView($call));
+
+        return $call;
+    }
+
+    /** The click on a card called at the voice: its real result replaces « waiting for the click ». */
+    private function answerSpoken(ConversationToolCallEntity $call): void
+    {
+        foreach ($this->messages($call->getConversation()) as $message) {
+            if ($message->isToolResults() && in_array($call->getToolUseId(), array_column($message->getContent(), 'tool_use_id'), true)) {
+                $message->rewrite([$this->resultBlock($call)]);
+            }
+        }
     }
 
     /** After the first answer of a thread, a title of a few words, by the fast model. Best effort. */

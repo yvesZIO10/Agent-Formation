@@ -89,6 +89,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/stop',
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/regenerate',
         'PATCH /api/workspaces/[uuid:id]/conversations/[uuid:cid]/messages/[uuid:mid]',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/voice/session',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/voice/items',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/voice/tools',
     ];
 
     /**
