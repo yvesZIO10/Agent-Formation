@@ -101,6 +101,36 @@ function Steps({ chapters, current, onSeek }) {
     );
 }
 
+/** The canvas and the video of the thread talk through the window: the time played, and a step to play. */
+const TIME = 'agent-video-time';
+const SEEK = 'agent-video-seek';
+
+/**
+ * The steps of a video, alone, for the canvas (retours d'essai du 10/11): a click plays the step in the video of
+ * the thread, the step being played is marked as the video goes.
+ */
+export function VideoSteps({ workspace, mediaId }) {
+    const [media, setMedia] = useState(null);
+    const [time, setTime] = useState(0);
+    useEffect(() => {
+        let alive = true;
+        api('GET', `/api/workspaces/${workspace.id}/media/${mediaId}`).then(({ data }) => alive && setMedia(data)).catch(() => {});
+        const follow = (e) => e.detail?.mediaId === mediaId && setTime(e.detail.ms);
+        window.addEventListener(TIME, follow);
+        return () => {
+            alive = false;
+            window.removeEventListener(TIME, follow);
+        };
+    }, [workspace.id, mediaId]);
+    if (!media) {
+        return <Loader2 className="mx-auto size-5 animate-spin text-label-3" />;
+    }
+    const current = media.chapters.findLast((c) => time >= c.start_ms) || media.chapters[0];
+    const play = (ms) => window.dispatchEvent(new CustomEvent(SEEK, { detail: { mediaId, ms } }));
+
+    return <Steps chapters={media.chapters} current={current} onSeek={play} />;
+}
+
 /**
  * A video of the company (lot 4): encrypted HLS read by hls.js, its quality
  * chosen automatically or by hand, its speed, its subtitles (the comment of
@@ -211,6 +241,22 @@ export function Player({ workspace, mediaId, layout = 'canvas', onSteps }) {
         }
     };
 
+    // A step clicked in the canvas plays here, in the video of the thread, brought into view.
+    useEffect(() => {
+        if (layout !== 'thread') {
+            return undefined;
+        }
+        const play = (e) => {
+            if (e.detail?.mediaId === mediaId && video.current) {
+                video.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                video.current.currentTime = e.detail.ms / 1000;
+                video.current.play().catch(() => {});
+            }
+        };
+        window.addEventListener(SEEK, play);
+        return () => window.removeEventListener(SEEK, play);
+    }, [layout, mediaId]);
+
     if (!media) {
         return error
             ? <p className="text-sm text-destructive">{__('The video could not be read.')}</p>
@@ -245,7 +291,11 @@ export function Player({ workspace, mediaId, layout = 'canvas', onSteps }) {
                     playsInline
                     poster={media.poster_url || undefined}
                     className="aspect-video w-full"
-                    onTimeUpdate={(e) => setTime(e.currentTarget.currentTime * 1000)}
+                    onTimeUpdate={(e) => {
+                        const ms = e.currentTarget.currentTime * 1000;
+                        setTime(ms);
+                        window.dispatchEvent(new CustomEvent(TIME, { detail: { mediaId, ms } }));
+                    }}
                 >
                     <track kind="subtitles" src={media.subtitles_url} srcLang="fr" label={__('Comments of the steps')} default />
                 </video>
@@ -287,7 +337,7 @@ export function Player({ workspace, mediaId, layout = 'canvas', onSteps }) {
                 </button>
                 {inThread && onSteps && media.chapters.length > 0 && (
                     <button type="button" onClick={onSteps} className={PILL} data-testid="video-open-steps">
-                        <ListVideo />{__('Steps and guide')}
+                        <ListVideo />{__('Steps')}
                     </button>
                 )}
                 {!inThread && media.guide && (

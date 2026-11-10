@@ -24,7 +24,7 @@ const WIDTH_KEY = 'canvas-width';
 const md = markdown();
 
 // The player and hls.js come with the first video, not with the canvas.
-const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
+const VideoSteps = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.VideoSteps })));
 
 function sourceLabel(source) {
     return {
@@ -219,7 +219,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
         }
     });
     const assist = useAssist(workspace, thread);
-    // The scenario, or its filmed video with the steps on the left (retours d'essai du 10/11): one canvas, two views.
+    // The scenario, or the steps of its video, which play in the video of the thread (retours d'essai du 10/11).
     const video = scenario && request?.video?.id && request.video.status === 'ready' ? request.video : null;
     const [pane, setPane] = useState(target?.view === 'video' ? 'video' : 'scenario');
     useEffect(() => {
@@ -478,7 +478,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
                 <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 pb-3">
                     {video && !editing && (
                         <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
-                            {[['scenario', FileText, __('Scenario')], ['video', ListVideo, __('Video and steps')]].map(([key, Icon, label]) => (
+                            {[['scenario', FileText, __('Scenario')], ['video', ListVideo, __('Steps')]].map(([key, Icon, label]) => (
                                 <button
                                     key={key}
                                     type="button"
@@ -539,7 +539,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
             ) : showVideo ? (
                 <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4" data-testid="canvas-video">
                     <Suspense fallback={<Loader2 className="mx-auto size-5 animate-spin text-label-3" />}>
-                        <Player workspace={workspace} mediaId={video.id} layout="canvas" />
+                        <VideoSteps workspace={workspace} mediaId={video.id} />
                     </Suspense>
                 </div>
             ) : editing ? (
