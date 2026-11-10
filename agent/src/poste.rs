@@ -424,20 +424,6 @@ pub fn large(texte: &str) -> Vec<u16> {
     texte.encode_utf16().chain([0]).collect()
 }
 
-/// Une question Oui / Non de Windows, au premier plan : l'agent installé n'a pas de console.
-pub fn demander(texte: &str) -> bool {
-    let (texte, titre) = (large(texte), large("Agent-Formation"));
-    let style = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND;
-    unsafe { MessageBoxW(null_mut(), texte.as_ptr(), titre.as_ptr(), style) == IDYES }
-}
-
-/// Un message de Windows, pour ce que la personne doit savoir.
-pub fn informer(texte: &str, erreur: bool) {
-    let (texte, titre) = (large(texte), large("Agent-Formation"));
-    let icone = if erreur { MB_ICONERROR } else { MB_ICONINFORMATION };
-    unsafe { MessageBoxW(null_mut(), texte.as_ptr(), titre.as_ptr(), MB_OK | icone | MB_TOPMOST | MB_SETFOREGROUND) };
-}
-
 /// Vrai pour la première instance du nom. Le verrou vit jusqu'à la fin du processus.
 pub fn seule_instance(nom: &str) -> bool {
     let nom = large(nom);

@@ -8,9 +8,10 @@ use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Infrastructure\MediaStore;
 use Conversation\Domain\Entities\ConversationEntity;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Shared\Infrastructure\Crypto\EncrypterInterface;
-use Shared\Infrastructure\Pdf\SimplePdfGenerator;
+use Shared\Infrastructure\Pdf\GuidePdf;
 
 /**
  * What the player of a video reads: its chapters (the steps of the filmed
@@ -91,22 +92,26 @@ class MediaPlayback
     public function guidePdf(MediaAssetEntity $asset, ?string $logo): string
     {
         $scenario = $this->scenario($asset);
-        $images = [];
-        $lines = [Narrations::said($asset, 'introduction', (string) ($scenario['introduction'] ?? ''))];
+        $steps = [];
         foreach ($this->chapters($asset) as $c) {
-            $lines[] = '';
-            $lines[] = '## ' . $c['title'];
-            $lines[] = $c['comment'];
             $name = $asset->getOutput()['guide'][(string) $c['step']] ?? null;
-            if (is_string($name) && preg_match(MediaJobs::FILE_NAME, $name) === 1) {
-                $images[] = $this->store->read($asset->prefix() . 'hls/' . $name);
-                $lines[] = '![](image:' . (count($images) - 1) . ')';
-            }
+            $steps[] = [
+                // « ÉTAPE n » is printed above it: the title keeps only what is done.
+                'title' => (string) preg_replace('/^Étape \d+ · /u', '', $c['title']),
+                'comment' => $c['comment'],
+                'image' => is_string($name) && preg_match(MediaJobs::FILE_NAME, $name) === 1 ? $this->store->read($asset->prefix() . 'hls/' . $name) : null,
+            ];
         }
-        $lines[] = '';
-        $lines[] = Narrations::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? ''));
 
-        return (new SimplePdfGenerator())->generate($this->tutorialTitle($asset), implode("\n", $lines), $images, $logo);
+        return (new GuidePdf())->render(
+            $this->tutorialTitle($asset),
+            $asset->getWorkspace()->getName()->value,
+            Narrations::said($asset, 'introduction', (string) ($scenario['introduction'] ?? '')),
+            $steps,
+            Narrations::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? '')),
+            $logo,
+            (new DateTimeImmutable())->format('d/m/Y'),
+        );
     }
 
     /** The title of the conversation of a request, or '' when it has none. */

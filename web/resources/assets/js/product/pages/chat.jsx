@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, AudioLines, Check, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { ArrowUp, AudioLines, Check, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -444,7 +444,7 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
                 </div>
                 {message.text.startsWith(VIDEO_READY) && video?.id && (
                     <div className="mt-3 max-w-[640px]">
-                        <Suspense fallback={null}><Player workspace={workspace} mediaId={video.id} compact /></Suspense>
+                        <Suspense fallback={null}><Player workspace={workspace} mediaId={video.id} layout="thread" onSteps={() => onOpen?.({ kind: 'scenario', view: 'video' })} /></Suspense>
                     </div>
                 )}
             </div>
@@ -648,25 +648,29 @@ function suggestionsFor(request) {
     }
 }
 
+/** What to say next, under the latest answer, as Perplexity lists its follow-ups: one line each, a ↳, a hairline between. */
 function Suggestions({ request, onPick, disabled }) {
     const items = suggestionsFor(request);
     if (!items.length) {
         return null;
     }
     return (
-        <div className="contents" data-testid="suggestions">
+        <ul className="motion-message divide-y divide-hairline border-t border-hairline" data-testid="suggestions">
             {items.map((said) => (
-                <button
-                    key={said}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => onPick(said)}
-                    className="h-7 shrink-0 rounded-full border border-stroke px-2.5 text-xs text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 disabled:opacity-50"
-                >
-                    {said}
-                </button>
+                <li key={said}>
+                    <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => onPick(said)}
+                        className="group flex w-full items-center gap-3 py-3 text-left text-[15px] text-label-2 transition-colors duration-150 hover:text-label-1 disabled:opacity-50"
+                    >
+                        <CornerDownRight className="size-4 shrink-0 text-label-3 transition-colors duration-150 group-hover:text-primary" />
+                        <span className="min-w-0 flex-1">{said}</span>
+                        <Plus className="size-4 shrink-0 text-label-3 opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+                    </button>
+                </li>
             ))}
-        </div>
+        </ul>
     );
 }
 
@@ -1227,6 +1231,10 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                                     video={message === messages.findLast((m) => m.note && m.text.startsWith(VIDEO_READY)) ? request?.video : null}
                                 />
                             ))}
+                            {/* No suggestion while a card waits for its click: the card is the answer. */}
+                            {!running && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
+                                <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
+                            )}
                             <div ref={bottom} />
                         </div>
                     </div>
@@ -1234,10 +1242,6 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                         {/* What the request stands at and what to say next, on one line: the thread keeps its height. */}
                         <div className="mb-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
                             <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
-                            {/* No suggestion while a card waits for its click: the card is the answer. */}
-                        {!running && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
-                            <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
-                        )}
                         </div>
                         {composer}
                         <p className="mt-2 text-center text-xs text-label-3">

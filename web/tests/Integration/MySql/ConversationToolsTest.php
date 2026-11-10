@@ -125,6 +125,21 @@ final class ConversationToolsTest extends AgentTestCase
         self::assertSame(['application', 'Sage 100 Comptabilité'], [$run['request']['software'], $run['request']['application']]);
     }
 
+    /** Another software keeps what the agent entered: the thread says so, until the agent undoes it (10/11). */
+    public function testWhatTheRehearsalLeftInAnotherSoftwareIsSaid(): void
+    {
+        $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'application', 'application' => 'Sage 100 Comptabilité']);
+        $this->explore();
+        self::assertStringContainsString("ce que l'agent a saisi pendant l'exploration et la répétition reste dans « Sage 100 Comptabilité »", (string) $this->lastNote());
+    }
+
+    public function testAFreshCopyLeavesNothingToSay(): void
+    {
+        $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'excel']);
+        $this->explore();
+        self::assertStringNotContainsString('Attention', (string) $this->lastNote());
+    }
+
     public function testAPostponedRunSaysTheRequestWaits(): void
     {
         $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'excel']);

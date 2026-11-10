@@ -49,12 +49,13 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☐ | Logiciels de bureau : demander la permission avant de prendre le poste, puis encadrer l'écran comme le computer use de Claude | Claude | Codé (PR 43) ; à refaire en design de marque, puis essai réel |
 | ☑ | Aucune fenêtre native de Windows : la permission en fenêtre de marque, chic et moderne | Claude | Fait le 10/11 (PR 43) ; les autres messages de l'agent restent à faire |
 | ☑ | Le cadre copie celui de Claude dans Chrome (halo), au web comme au bureau, avec une pastille qui dit le geste (« Clic ») | Claude | Fait le 10/11 (PR 43), en vert Agent-Formation, validé par le fondateur |
-| ☐ | Le PDF quitte le chat : le scénario dans le canevas se télécharge en PDF, avec captures et mise en forme professionnelle, pensée pour 100 pages | Claude | Retour d'essai du 10/11 |
-| ☐ | Les étapes de la vidéo quittent le chat : dans le canevas, une bascule entre le scénario et les étapes, rangées à gauche comme la table des matières d'un e-learning (design actuel gardé) | Claude | Retour d'essai du 10/11 ; pensé pour 100 étapes |
-| ☐ | Les suggestions de suite, dessinées et placées comme celles de Perplexity (liste, flèche ↳, séparateurs) | Claude | Retour d'essai du 10/11 |
+| ☑ | Le PDF quitte le chat : il se télécharge depuis le canevas, avec couverture, sommaire paginé, pages numérotées, deux étapes par page | Claude | Fait le 10/11 (PR 45) ; un PDF du scénario avant le film reste à faire |
+| ☑ | Les étapes de la vidéo quittent le chat : le canevas bascule entre le scénario et « Vidéo et étapes », les étapes à gauche | Claude | Fait le 10/11 (PR 45) |
+| ☑ | Les suggestions de suite, dessinées et placées comme celles de Perplexity (liste, flèche ↳, séparateurs) | Claude | Fait le 10/11 (PR 45) |
 | ☑ | L'agent ouvre n'importe quel logiciel installé, nommé par le créateur (menu Démarrer, Bureau, emplacement) | Claude | Décidé le 10/11 ; PR 44, essai réel à faire |
-| ☐ | Remise en état entre répétition et film pour un logiciel métier : l'agent annule ce qu'il a fait quand c'est possible, sinon il le signale | Claude | Validé le 10/11 |
-| ☐ | Les messages natifs de l'agent (appairage, identifiant d'un site) en fenêtres de marque | Claude | Retour d'essai du 10/11 |
+| ☑ | Remise en état entre répétition et film pour un logiciel métier | Fondateur | Décidé le 10/11 : l'agent ne supprime rien, il le signale dans le fil (PR 45) |
+| ☐ | Un logiciel à session (Bloc-notes de Windows 11) rouvre les onglets de la personne : ils apparaissent dans la vidéo | Fondateur | Vu à l'essai du 10/11 ; filmer sur un poste ou une session dédiés |
+| ☑ | Les messages de l'agent en carte de marque (la saisie d'un identifiant reste CredUI, pour la sécurité) | Claude | Fait le 10/11 (PR 45) |
 | ☑ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic (zoom compris, décision du 09/11), guide dans la page et PDF | Claude | Essai réel du 09/11 |
 | ☑ | Titre court des demandes faites sans conversation | Claude | Décidé le 09/11 : écrit par Claude (Haiku) ; fait |
 | ☑ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») : textes, voix, pauses | Claude | Fait le 09/11 |
