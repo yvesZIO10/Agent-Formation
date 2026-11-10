@@ -6,7 +6,7 @@ On le met à jour à chaque étape livrée, à chaque décision et à chaque poi
 
 **Les états :** ☐ à faire · ◐ en cours · ☑ fait · ⏸ en attente d'une décision du fondateur.
 
-Dernière mise à jour : 09/11/2026, étape E du lot 5.
+Dernière mise à jour : 10/11/2026, après l'essai réel du guide mis en scène.
 
 ## Fait : lot 4 (envoi et lecture des vidéos)
 
@@ -54,7 +54,9 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Les suggestions de suite, dessinées et placées comme celles de Perplexity (liste, flèche ↳, séparateurs) | Claude | Fait le 10/11 (PR 45) |
 | ☑ | L'agent ouvre n'importe quel logiciel installé, nommé par le créateur (menu Démarrer, Bureau, emplacement) | Claude | Décidé le 10/11 ; PR 44, essai réel à faire |
 | ☑ | Remise en état entre répétition et film pour un logiciel métier | Fondateur | Décidé le 10/11 : l'agent ne supprime rien, il le signale dans le fil (PR 45) |
-| ☑ | Guide mis en scène à la manière de shots.so : capture mise en scène, PDF A4 et diaporama rendus par Chromium, PNG et animations par étape, style par entreprise, mise en page par étape | Claude | Fait le 10/11 (PR 47, captures du poste en PR 46) ; essai réel avec les captures du poste à faire |
+| ☑ | Guide mis en scène à la manière de shots.so : capture mise en scène, PDF A4 et diaporama rendus par Chromium, PNG et animations par étape, style par entreprise, mise en page par étape | Claude | Fait le 10/11 (PR 47, captures du poste en PR 46) ; essai réel avec les captures du poste fait le 10/11 (Wikipédia, 3 étapes), loupe et titres des étapes corrigés |
+| ⏸ | **Le guide PDF ne convient pas au fondateur** : à reprendre | Fondateur, puis Claude | Dit le 10/11 ; on y reviendra, le fondateur dira ce qui ne va pas |
+| ☐ | Fusionner les PR 42 à 47, dans l'ordre | Claude, sur « fusionne » | Ouvertes et empilées ; rien n'est fusionné |
 | ☐ | Image du media-worker : 1,41 Go avec Chromium (768 Mo avant) | Fondateur | À surveiller pour l'hébergement |
 | ☐ | Un logiciel à session (Bloc-notes de Windows 11) rouvre les onglets de la personne : ils apparaissent dans la vidéo | Fondateur | Vu à l'essai du 10/11 ; filmer sur un poste ou une session dédiés |
 | ☑ | Les messages de l'agent en carte de marque (la saisie d'un identifiant reste CredUI, pour la sécurité) | Claude | Fait le 10/11 (PR 45) |
@@ -63,6 +65,15 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») : textes, voix, pauses | Claude | Fait le 09/11 |
 | ☐ | Essai réel avec le vrai agent dans le bac à sable | Claude | |
 | ☐ | Test client des 10 tutos | Fondateur | Condition pour livrer le lot |
+
+**Ordre proposé le 10/11, à confirmer :**
+1. Fusionner les PR 42 à 47.
+2. Le créateur choisit le poste.
+3. Reprendre le guide PDF, quand le fondateur aura dit ce qui ne va pas.
+4. Le bureau en design de marque, puis les essais réels des PR 43 et 44.
+5. Les cas restants du navigateur en arrière-plan.
+6. L'essai réel complet dans le bac à sable.
+7. Le test client des 10 tutos.
 
 ## Plus tard : les lots suivants
 
