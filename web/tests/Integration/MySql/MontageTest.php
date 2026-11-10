@@ -231,6 +231,31 @@ final class MontageTest extends AgentTestCase
         self::assertStringContainsString('Seul le créateur', $this->tool('edit_video', ['voice' => 'coral'], $this->c->learner, fails: true)['error']);
     }
 
+    /** Seen by voice on 10/11: a filmed request said « l'agent travaille » to a correction, and the model waited for nothing. */
+    public function testAFilmedRequestSaysItIsFinishedNotBusy(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $asset = $this->ready();
+        // Filmed and closed, as the request of the founder's thread.
+        $this->connection()->executeStatement("UPDATE training_request SET status = 'completed' WHERE id = ?", [$asset->getTrainingRequest()->getId()->getValue()->getBytes()]);
+        $result = $this->tool('update_scenario', ['steps' => [['action' => 'left_click', 'cible' => 'Nouvelle facture']]], fails: true);
+        $error = $result['error'];
+        self::assertStringContainsString('Cette demande est terminée', $error);
+        self::assertStringContainsString('edit_video', $error, 'the way to correct the video');
+        self::assertStringNotContainsString("L'agent travaille", $error);
+        // The card shows the creator a plain sentence: the names of the tools are for the model only.
+        self::assertSame('Cette demande est terminée : son scénario ne change plus.', $result['shown']);
+    }
+
+    public function testASecondRequestInAThreadIsRefusedPlainly(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $this->ready();
+        $result = $this->tool('create_training_request', ['prompt' => 'Créer une facture', 'software' => 'word'], fails: true);
+        self::assertSame('Ce fil a déjà une demande en cours.', $result['shown']);
+        self::assertStringContainsString('get_job_status', $result['error'], 'the model is told what to do next');
+    }
+
     /**
      * A tool of the conversation, called as Claude would.
      *

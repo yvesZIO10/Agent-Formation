@@ -6,6 +6,7 @@ namespace Conversation\Application\Tools;
 
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
+use Conversation\Application\ToolRefusal;
 use Conversation\Domain\Entities\ConversationEntity;
 use InvalidArgumentException;
 use RuntimeException;
@@ -38,7 +39,7 @@ final class CreateTrainingRequestTool extends TrainingTool
         $current = $conversation->getTrainingRequest();
         $over = [TrainingRequestStatus::COMPLETED, TrainingRequestStatus::REJECTED, TrainingRequestStatus::FAILED];
         if ($current !== null && !in_array($current->getStatus(), $over, true)) {
-            throw new RuntimeException('Ce fil a déjà une demande en cours : suis-la avec get_job_status.');
+            throw new ToolRefusal('Ce fil a déjà une demande en cours.', 'Suis-la avec get_job_status.');
         }
 
         $prompt = trim((string) ($input['prompt'] ?? ''));
