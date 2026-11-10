@@ -694,7 +694,7 @@ fn raison(dossier: &Path, genre: &str) -> String {
 fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, poste: &mut Reel) -> Result<bool, String> {
     let demande = &execution["request"];
     let racine = o.guide.parent().ok_or("dossier invalide")?;
-    let l = plateforme::logiciel(demande, poste::programme)?;
+    let l = plateforme::logiciel(demande, poste::programme, poste::applications)?;
     let document = l.extension.map(|e| plateforme::vierge(&racine.join("vierges"), e)).transpose()?;
     let dossier = racine.join(demande["id"].as_str().unwrap_or("demande"));
     fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
@@ -702,7 +702,7 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
         commande: "explorer".into(),
         guide: dossier.join("guide.json"),
         consigne: demande["prompt"].as_str().unwrap_or_default().into(),
-        logiciel: l.nom.into(),
+        logiciel: l.nom,
         proposer: false,
         ouvrir: l.ouvrir,
         titre: l.titre,

@@ -247,6 +247,16 @@ final class AgentApiTest extends AgentTestCase
         self::assertSame(['web', 'https://erp.example.test/factures'], [$web['software'], $web['url']]);
         $word = $this->json($ask(['software' => 'word', 'url' => 'https://ignoree.example.test']));
         self::assertSame(['word', null], [$word['software'], $word['url']], 'an address only for the web');
+
+        // Any other software, named freely: no closed list (10/11).
+        self::assertSame(400, $ask(['software' => 'application'])->getStatusCode(), 'no name');
+        self::assertSame(400, $ask(['software' => 'application', 'application' => str_repeat('x', 256)])->getStatusCode());
+        $sage = $this->json($ask(['software' => 'application', 'application' => 'Sage 100 Comptabilité']));
+        self::assertSame(['application', 'Sage 100 Comptabilité', null], [$sage['software'], $sage['application'], $sage['url']]);
+        self::assertNull($word['application'], 'a name only for another software');
+
+        $next = $this->json($this->agent('GET', '/api/agent/requests/next', $this->paired()['token']));
+        self::assertSame(['web', null], [$next['software'], $next['application']], 'the oldest first, and the agent reads the field');
     }
 
     public function testALearnerAsksForNothing(): void

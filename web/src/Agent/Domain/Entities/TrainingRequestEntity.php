@@ -51,6 +51,10 @@ class TrainingRequestEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 2048, nullable: true)]
     private ?string $url;
 
+    /** For `TrainingSoftware::APPLICATION` only: its name as the creator says it, or its location on the workstation. */
+    #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
+    private ?string $application = null;
+
     #[ORM\Column(type: Types::STRING, enumType: TrainingRequestStatus::class, length: 16)]
     private TrainingRequestStatus $status = TrainingRequestStatus::SUBMITTED;
 
@@ -76,6 +80,7 @@ class TrainingRequestEntity implements WorkspaceScoped
         string $prompt,
         TrainingSoftware $software = TrainingSoftware::WORD,
         ?string $url = null,
+        ?string $application = null,
     ) {
         $this->id = new Id();
         $this->workspace = $workspace;
@@ -83,6 +88,7 @@ class TrainingRequestEntity implements WorkspaceScoped
         $this->prompt = $prompt;
         $this->software = $software;
         $this->url = $software === TrainingSoftware::WEB ? $url : null;
+        $this->application = $software === TrainingSoftware::APPLICATION ? $application : null;
         $this->createdAt = new DateTimeImmutable();
     }
 
@@ -99,6 +105,11 @@ class TrainingRequestEntity implements WorkspaceScoped
     public function getUrl(): ?string
     {
         return $this->url;
+    }
+
+    public function getApplication(): ?string
+    {
+        return $this->application;
     }
 
     public function getId(): Id

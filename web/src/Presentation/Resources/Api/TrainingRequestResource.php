@@ -25,6 +25,7 @@ class TrainingRequestResource implements JsonSerializable
             'prompt' => $this->request->getPrompt(),
             'software' => $this->request->getSoftware(),
             'url' => $this->request->getUrl(),
+            'application' => $this->request->getApplication(),
             'status' => $this->request->getStatus(),
             'failure_reason' => $this->request->getFailureReason(),
             'scenario' => $this->request->getScenario(),

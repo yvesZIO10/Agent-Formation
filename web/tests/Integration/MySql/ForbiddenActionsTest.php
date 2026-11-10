@@ -35,7 +35,7 @@ class ForbiddenActionsTest extends AgentTestCase
 
         self::assertSame(['Valider la facture', 'Imprimer'], $this->execution($token)['request']['forbidden_actions']);
         $page = $this->json($this->request('GET', $this->path(), $this->c->owner))['data'];
-        self::assertSame(['word', 'excel', 'powerpoint', 'access', 'web'], array_column($page, 'software'));
+        self::assertSame(['word', 'excel', 'powerpoint', 'access', 'web', 'application'], array_column($page, 'software'), 'one list for all the other software');
         self::assertSame([false, true], [$page[0]['customized'], $page[1]['customized']]);
     }
 

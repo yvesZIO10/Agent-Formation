@@ -181,7 +181,7 @@ fn erreur(statut: u16, corps: &Value) -> String {
 /// Ce qu'il faut pour ouvrir le logiciel d'une demande, sans aucun réglage de la personne.
 #[derive(Debug, PartialEq)]
 pub struct Logiciel {
-    pub nom: &'static str,
+    pub nom: String,
     pub ouvrir: Vec<String>,
     pub titre: String,
     /// Le modèle vierge à copier : Office l'ouvre comme un document de la tâche.
@@ -236,16 +236,80 @@ pub fn interdits(demande: &Value) -> Vec<String> {
     if liste.is_empty() { crate::claude::INTERDITS.map(String::from).to_vec() } else { liste }
 }
 
-/// `trouver` donne le chemin d'un exécutable installé, comme `poste::programme`.
-pub fn logiciel(demande: &Value, trouver: impl Fn(&str) -> Option<PathBuf>) -> Result<Logiciel, String> {
-    let office = |nom, exe: &str, extension, attente, processus: bool| -> Result<Logiciel, String> {
+/// Une application installée sur le poste : son nom, et de quoi la lancer par l'Explorateur (`shell:AppsFolder\…`,
+/// un raccourci, ou un programme).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Appli {
+    pub nom: String,
+    pub lancer: String,
+}
+
+/// En minuscules, sans accents ni ponctuation : « Sage 100 Comptabilité » et « sage 100 comptabilite » se valent.
+fn mots(texte: &str) -> Vec<String> {
+    let sans_accent: String = texte
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'à' | 'â' | 'ä' | 'á' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' | 'í' => 'i',
+            'ô' | 'ö' | 'ó' => 'o',
+            'ù' | 'û' | 'ü' | 'ú' => 'u',
+            'ç' => 'c',
+            c if c.is_alphanumeric() => c,
+            _ => ' ',
+        })
+        .collect();
+    sans_accent.split_whitespace().map(String::from).collect()
+}
+
+/// Le logiciel que le créateur a nommé, parmi ceux du poste. Le nom exact d'abord ; sinon celui qui contient tous
+/// les mots demandés ; sinon le plus précis de ceux dont le nom tient dans la demande (« Sage 100 Comptabilité v9 »).
+/// Plusieurs à égalité : on ne devine pas, on demande de préciser.
+pub fn choisir<'a>(demande: &str, applis: &'a [Appli]) -> Result<&'a Appli, String> {
+    let q = mots(demande);
+    if q.is_empty() {
+        return Err("le nom du logiciel est vide".into());
+    }
+    if let Some(a) = applis.iter().find(|a| mots(&a.nom) == q) {
+        return Ok(a);
+    }
+    let contient = |gros: &[String], petit: &[String]| petit.iter().all(|m| gros.iter().any(|g| g == m || g.starts_with(m.as_str())));
+    let mut retenus: Vec<&Appli> = applis.iter().filter(|a| contient(&mots(&a.nom), &q)).collect();
+    if retenus.is_empty() {
+        retenus = applis.iter().filter(|a| !mots(&a.nom).is_empty() && contient(&q, &mots(&a.nom))).collect();
+        let plus_long = retenus.iter().map(|a| mots(&a.nom).len()).max().unwrap_or(0);
+        retenus.retain(|a| mots(&a.nom).len() == plus_long);
+    }
+    retenus.dedup_by(|a, b| mots(&a.nom) == mots(&b.nom));
+    match retenus.as_slice() {
+        [une] => Ok(une),
+        [] => Err(format!(
+            "« {demande} » n'est pas installé sur ce poste : il n'est ni dans le menu Démarrer, ni sur le Bureau. \
+             Donnez son emplacement sur le poste (C:\\…\\logiciel.exe), ou choisissez un poste où il est installé."
+        )),
+        plusieurs => {
+            let noms: Vec<&str> = plusieurs.iter().take(5).map(|a| a.nom.as_str()).collect();
+            Err(format!("Plusieurs logiciels du poste répondent à « {demande} » : {}. Précisez lequel.", noms.join(", ")))
+        }
+    }
+}
+
+/// `trouver` donne le chemin d'un exécutable installé, comme `poste::programme` ; `applications`, la liste de ce qui
+/// est installé, comme `poste::applications`.
+pub fn logiciel(
+    demande: &Value,
+    trouver: impl Fn(&str) -> Option<PathBuf>,
+    applications: impl Fn() -> Vec<Appli>,
+) -> Result<Logiciel, String> {
+    let office = |nom: &str, exe: &str, extension, attente, processus: bool| -> Result<Logiciel, String> {
         let chemin = trouver(exe).ok_or_else(|| format!("{nom} n'est pas installé sur ce poste"))?;
         let mut ouvrir = vec![chemin.display().to_string()];
         if exe == "WINWORD.EXE" {
             ouvrir.push("/q".into());
         }
         Ok(Logiciel {
-            nom,
+            nom: nom.into(),
             ouvrir,
             titre: NOM_DOCUMENT.to_lowercase(),
             extension: Some(extension),
@@ -267,11 +331,36 @@ pub fn logiciel(demande: &Value, trouver: impl Fn(&str) -> Option<PathBuf>) -> R
             let navigateur =
                 ["chrome.exe", "msedge.exe"].into_iter().find_map(&trouver).ok_or("ni Chrome ni Edge sur ce poste")?;
             Ok(Logiciel {
-                nom: "navigateur",
+                nom: "navigateur".into(),
                 ouvrir: vec![navigateur.display().to_string(), "--new-window".into(), url.into()],
                 titre: "google chrome|microsoft edge".into(),
                 extension: None,
                 attente: 6.0,
+                processus: None,
+            })
+        }
+        // Tout autre logiciel, nommé par le créateur ou donné par son emplacement (décidé le 10/11).
+        "application" => {
+            let nom = demande["application"].as_str().unwrap_or_default().trim();
+            let chemin = PathBuf::from(nom);
+            let (affiche, lancer) = if chemin.is_absolute() {
+                let lisible = matches!(chemin.extension().and_then(|e| e.to_str()), Some("exe" | "lnk"));
+                if !lisible || !chemin.is_file() {
+                    return Err(format!("« {nom} » n'existe pas sur ce poste, ou n'est ni un programme ni un raccourci."));
+                }
+                (chemin.file_stem().unwrap_or_default().to_string_lossy().into_owned(), nom.to_string())
+            } else {
+                let applis = applications();
+                let a = choisir(nom, &applis)?;
+                (a.nom.clone(), a.lancer.clone())
+            };
+            // Par l'Explorateur, comme un double clic : il sait lancer une application du menu, un raccourci, un programme.
+            Ok(Logiciel {
+                nom: affiche.clone(),
+                ouvrir: vec!["explorer.exe".into(), lancer],
+                titre: affiche.to_lowercase(),
+                extension: None,
+                attente: 5.0,
                 processus: None,
             })
         }
@@ -322,16 +411,46 @@ mod tests {
         (exe != "chrome.exe").then(|| PathBuf::from(format!(r"C:\Prog\{exe}")))
     }
 
+    fn applis() -> Vec<Appli> {
+        let a = |nom: &str, lancer: &str| Appli { nom: nom.into(), lancer: lancer.into() };
+        vec![
+            a("Calculatrice", r"shell:AppsFolder\Microsoft.WindowsCalculator!App"),
+            a("Sage 100 Comptabilité", r"shell:AppsFolder\Sage.Compta"),
+            a("Sage 100 Gestion commerciale", r"shell:AppsFolder\Sage.Gecom"),
+            a("Paie Silae", r"C:\Users\Public\Desktop\Paie Silae.lnk"),
+        ]
+    }
+
+    #[test]
+    fn n_importe_quel_logiciel_trouve_par_son_nom() {
+        let nom = |q: &str| choisir(q, &applis()).map(|a| a.nom.clone());
+        assert_eq!(nom("calculatrice").unwrap(), "Calculatrice");
+        assert_eq!(nom("Sage 100 comptabilite").unwrap(), "Sage 100 Comptabilité", "sans accent ni majuscule");
+        assert_eq!(nom("Sage gestion").unwrap(), "Sage 100 Gestion commerciale");
+        assert_eq!(nom("la paie Silae").unwrap(), "Paie Silae", "un raccourci du Bureau, nommé dans une phrase");
+        assert!(nom("Sage").unwrap_err().contains("Précisez"), "deux Sage : on ne devine pas");
+        assert!(nom("Cegid").unwrap_err().contains("pas installé"));
+
+        let demande = |q: &str| json!({"software": "application", "application": q});
+        let l = logiciel(&demande("Sage gestion"), installe, applis).unwrap();
+        assert_eq!(l.ouvrir, ["explorer.exe", r"shell:AppsFolder\Sage.Gecom"]);
+        assert_eq!((l.nom.as_str(), l.titre.as_str(), l.extension), ("Sage 100 Gestion commerciale", "sage 100 gestion commerciale", None));
+        assert!(logiciel(&demande(r"C:\absent\logiciel.exe"), installe, applis).unwrap_err().contains("n'existe pas"));
+        let moi = std::env::current_exe().unwrap();
+        let l = logiciel(&demande(&moi.display().to_string()), installe, applis).unwrap();
+        assert_eq!(l.ouvrir[1], moi.display().to_string(), "un emplacement donné par le créateur");
+    }
+
     #[test]
     fn logiciel_de_la_demande_sans_reglage() {
-        let word = logiciel(&json!({"software": "word"}), installe).unwrap();
+        let word = logiciel(&json!({"software": "word"}), installe, Vec::new).unwrap();
         assert_eq!(
             (word.ouvrir.as_slice(), word.titre.as_str(), word.extension),
             (&[r"C:\Prog\WINWORD.EXE".to_string(), "/q".into()][..], "document", Some("docx"))
         );
-        let access = logiciel(&json!({"software": "access"}), installe).unwrap();
+        let access = logiciel(&json!({"software": "access"}), installe, Vec::new).unwrap();
         assert_eq!(access.processus.as_deref(), Some("MSACCESS.EXE"));
-        let web = logiciel(&json!({"software": "web", "url": "https://erp.test/factures"}), installe).unwrap();
+        let web = logiciel(&json!({"software": "web", "url": "https://erp.test/factures"}), installe, Vec::new).unwrap();
         assert_eq!(web.ouvrir, [r"C:\Prog\msedge.exe", "--new-window", "https://erp.test/factures"], "Edge sans Chrome");
         assert!(web.extension.is_none());
     }
@@ -415,10 +534,10 @@ mod tests {
     #[test]
     fn adresse_ou_logiciel_refuses() {
         for url in ["--remote-debugging-port=9222", "file:///C:/Windows", "https://a.test --x", ""] {
-            assert!(logiciel(&json!({"software": "web", "url": url}), installe).is_err(), "{url}");
+            assert!(logiciel(&json!({"software": "web", "url": url}), installe, Vec::new).is_err(), "{url}");
         }
-        assert!(logiciel(&json!({"software": "paint"}), installe).is_err());
-        assert!(logiciel(&json!({"software": "word"}), |_| None).unwrap_err().contains("pas installé"));
+        assert!(logiciel(&json!({"software": "paint"}), installe, Vec::new).is_err());
+        assert!(logiciel(&json!({"software": "word"}), |_| None, Vec::new).unwrap_err().contains("pas installé"));
     }
 
     #[test]

@@ -34,13 +34,15 @@ const softwareOptions = () => [
     { value: 'powerpoint', label: 'PowerPoint' },
     { value: 'access', label: 'Access' },
     { value: 'web', label: __('A website') },
+    { value: 'application', label: __('Another software') },
 ];
 
 function NewRequest({ path, reload }) {
     const form = useRef(null);
     const [software, setSoftware] = useState('word');
-    const submission = useSubmit(async ({ prompt, url }) => {
-        await api('POST', path, software === 'web' ? { prompt, software, url } : { prompt, software });
+    const submission = useSubmit(async ({ prompt, url, application }) => {
+        const extra = software === 'web' ? { url } : software === 'application' ? { application } : {};
+        await api('POST', path, { prompt, software, ...extra });
         form.current?.reset();
         await reload();
     });
@@ -57,6 +59,12 @@ function NewRequest({ path, reload }) {
                     <>
                         <Label htmlFor="url">{__('Address of the page to open')}</Label>
                         <Input id="url" name="url" type="url" required maxLength={2048} placeholder="https://" />
+                    </>
+                )}
+                {software === 'application' && (
+                    <>
+                        <Label htmlFor="application">{__('Name of the software, or its location on the workstation')}</Label>
+                        <Input id="application" name="application" required maxLength={255} placeholder={__('Sage 100 Accounting')} />
                     </>
                 )}
                 <Button type="submit" busy={submission.busy} className="justify-self-end">{__('Send the request')}</Button>

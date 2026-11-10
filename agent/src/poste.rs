@@ -43,6 +43,8 @@ pub struct Reel {
     perdu: Cell<bool>,
     document: Option<PathBuf>,
     panneau: Option<Panneau>,
+    /// La fenêtre pilotée était déjà ouverte avant l'agent : c'est celle de la personne, il ne la ferme jamais.
+    deja_ouverte: bool,
     /// Un tuto web se joue dans le navigateur de l'agent, en arrière-plan : la personne garde son poste.
     /// Faux quand c'est elle qui montre la tâche (C14).
     pub arriere_plan: bool,
@@ -53,7 +55,7 @@ impl Reel {
     pub fn nouveau(arret: Arret) -> Self {
         dpi_reel();
         let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-        Self { arret, w, h, cible: None, perdu: Cell::new(false), document: None, panneau: None, arriere_plan: true, navigateur: None }
+        Self { arret, w, h, cible: None, perdu: Cell::new(false), document: None, panneau: None, deja_ouverte: false, arriere_plan: true, navigateur: None }
     }
 
     /// Dernière barrière : aucune entrée ne part si une autre fenêtre est devant. Seul Ctrl+Alt+Q arrête tout.
@@ -312,14 +314,22 @@ impl Poste for Reel {
         commande.spawn().map_err(banc)?;
         let motifs: Vec<String> = tache.titre.to_lowercase().split('|').map(str::to_string).collect();
         let souche = document.and_then(Path::file_stem).map(|s| s.to_string_lossy().to_lowercase());
+        let application = tache.ouvrir[0].eq_ignore_ascii_case("explorer.exe");
+        let moi = std::process::id();
         for tour in 0..90 {
-            let nouvelle = fenetres().into_iter().find(|(hwnd, titre, _)| {
+            let nouvelle = fenetres().into_iter().find(|(hwnd, titre, pid)| {
                 let titre = titre_lisible(titre);
+                if application {
+                    // Le premier titre venu, hors de l'agent ; au bout de 15 s, une fenêtre déjà ouverte à son nom.
+                    let neuve = !avant.contains(hwnd) && !titre.trim().is_empty() && *pid != moi;
+                    return neuve || (tour >= 30 && motifs.iter().any(|m| !m.is_empty() && titre.contains(m)));
+                }
                 // Un document récupéré d'une autre prise peut s'ouvrir aussi : le nôtre passe d'abord.
                 let le_notre = tour >= 20 || souche.as_ref().is_none_or(|s| titre.contains(s));
                 !avant.contains(hwnd) && le_notre && motifs.iter().any(|m| titre.contains(m))
             });
             if let Some((hwnd, _, pid)) = nouvelle {
+                self.deja_ouverte = avant.contains(&hwnd);
                 unsafe { ShowWindow(hwnd as HWND, SW_MAXIMIZE) };
                 // Windows exige une saisie récente. F24 ne fait rien, alors qu'Alt ouvre les raccourcis du ruban.
                 self.touche(VK_F24_CODE, true);
@@ -359,6 +369,12 @@ impl Poste for Reel {
                 self.touche(VK_ECHAP, false);
             }
             self.arret.pause(0.2)?;
+        }
+        if std::mem::take(&mut self.deja_ouverte) {
+            // Ouverte par la personne avant la prise : elle la garde, avec ce qu'elle contient.
+            self.cible = None;
+            self.perdu.set(false);
+            return Ok(());
         }
         unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) };
         self.attendre_fermeture(hwnd, 2.5)?;
@@ -760,6 +776,31 @@ pub fn coffre_effacer(cible: &str) {
     unsafe { CredDeleteW(large(cible).as_ptr(), CRED_TYPE_GENERIC, 0) };
 }
 
+// Écrit à la main pour ne rien interpoler. Le menu Démarrer d'abord, comme Windows le montre, puis les raccourcis
+// du Bureau, ceux de la personne et ceux de tous, pour un vieux logiciel qui n'est que là.
+const SCRIPT_APPLICATIONS: &str = "[Console]::OutputEncoding = [Text.Encoding]::UTF8;
+$l = @(Get-StartApps | ForEach-Object { [pscustomobject]@{ nom = $_.Name; lancer = 'shell:AppsFolder\\' + $_.AppID } });
+foreach ($d in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory'))) {
+  $l += @(Get-ChildItem -LiteralPath $d -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ nom = $_.BaseName; lancer = $_.FullName } })
+};
+ConvertTo-Json -InputObject $l -Compress";
+
+/// Les applications installées sur le poste, comme Windows les liste : rien à déclarer d'avance (décidé le 10/11).
+pub fn applications() -> Vec<crate::plateforme::Appli> {
+    let sortie = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT_APPLICATIONS])
+        .stderr(Stdio::null())
+        .output();
+    let lu: serde_json::Value = sortie.ok().and_then(|s| serde_json::from_slice(&s.stdout).ok()).unwrap_or_default();
+    lu.as_array()
+        .map(|l| {
+            l.iter()
+                .filter_map(|a| Some(crate::plateforme::Appli { nom: a["nom"].as_str()?.into(), lancer: a["lancer"].as_str()?.into() }))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Où Windows a installé un programme, d'après « App Paths » : c'est là qu'Office et les navigateurs s'inscrivent.
 pub fn programme(exe: &str) -> Option<PathBuf> {
     let cle = large(&format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}"));
@@ -795,6 +836,15 @@ mod tests {
         assert_eq!(coffre_lire(&cible), Some(("http://127.0.0.1:8000".into(), "abc123".into())));
         coffre_effacer(&cible);
         assert_eq!(coffre_lire(&cible), None);
+    }
+
+    /// Le vrai menu Démarrer de ce poste : la Calculatrice y est, et se lance par l'Explorateur.
+    #[test]
+    fn applications_du_poste_listees_sans_rien_declarer() {
+        let applis = applications();
+        assert!(applis.len() > 20, "{} applications", applis.len());
+        let calc = crate::plateforme::choisir("calculatrice", &applis).unwrap();
+        assert!(calc.lancer.starts_with(r"shell:AppsFolder\Microsoft.WindowsCalculator"), "{}", calc.lancer);
     }
 
     #[test]

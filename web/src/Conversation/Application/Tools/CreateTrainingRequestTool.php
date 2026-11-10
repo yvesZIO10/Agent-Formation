@@ -30,6 +30,9 @@ final class CreateTrainingRequestTool extends TrainingTool
                 'prompt' => ['type' => 'string', 'description' => 'La tâche à montrer, en une ou deux phrases, comme le créateur la décrit.'],
                 'software' => ['type' => 'string', 'enum' => array_column(TrainingSoftware::cases(), 'value')],
                 'url' => ['type' => 'string', 'description' => "L'adresse de la page, seulement pour un site web."],
+                'application' => ['type' => 'string', 'description' => "Seulement pour software=application, tout logiciel autre que Word, Excel, PowerPoint, Access ou un site : "
+                    . "son nom tel que le créateur le dit (« Sage 100 Comptabilité »), ou son emplacement sur le poste (C:\\...\\logiciel.exe). "
+                    . "L'agent le cherche parmi les logiciels installés du poste."],
             ], ['prompt', 'software']),
         ];
     }
@@ -52,10 +55,13 @@ final class CreateTrainingRequestTool extends TrainingTool
             throw new RuntimeException("L'adresse du site commence par http:// ou https://.");
         }
 
+        $application = isset($input['application']) ? trim((string) $input['application']) : null;
         try {
-            $request = $this->requests->create($conversation->getWorkspace(), $user, $prompt, $software, $url ?: null);
+            $request = $this->requests->create($conversation->getWorkspace(), $user, $prompt, $software, $url ?: null, $application ?: null);
         } catch (InvalidArgumentException) {
-            throw new RuntimeException("Pour un site web, il faut l'adresse de la page.");
+            throw new RuntimeException($software === TrainingSoftware::APPLICATION
+                ? 'Pour un autre logiciel, il faut son nom (255 caractères au plus) ou son emplacement sur le poste.'
+                : "Pour un site web, il faut l'adresse de la page.");
         }
         $conversation->attach($request);
 
