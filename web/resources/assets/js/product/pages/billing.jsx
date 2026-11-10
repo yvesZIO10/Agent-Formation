@@ -127,6 +127,104 @@ function Seats({ seats, paidUntil, reload }) {
     );
 }
 
+const minutesOf = (seconds) => Math.ceil(seconds / 60);
+const limitText = (value) => (value === '' || value === null || value === undefined ? null : Number(value));
+
+/**
+ * The minutes of each creator, and the minutes in advance, as the usage page
+ * of Claude Team: each Creator seat has its minutes; beyond, the minutes bought
+ * in advance take over, within the caps the owner sets.
+ */
+function Minutes({ minutes, reload }) {
+    const { credits, people } = minutes;
+    const [enabled, setEnabled] = useState(credits.enabled);
+    const [limit, setLimit] = useState(credits.limit_seconds === null ? '' : String(credits.limit_seconds / 60));
+    const [limits, setLimits] = useState(() => Object.fromEntries(people.map((person) => [person.id, person.limit_seconds === null ? '' : String(person.limit_seconds / 60)])));
+    const [buy, setBuy] = useState(60);
+    const save = useSubmit(async () => {
+        await api('PUT', '/api/billing/credits', {
+            enabled,
+            limit_minutes: limitText(limit),
+            members: people.map((person) => ({ id: person.id, limit_minutes: limitText(limits[person.id]) })),
+        });
+        await reload();
+        toast.success(__('Settings saved.'));
+    });
+    const purchase = useSubmit(async () => {
+        const answer = await api('POST', '/api/billing/credits', { minutes: buy });
+        if (answer.redirect) {
+            window.location.href = answer.redirect;
+            return;
+        }
+        await reload();
+        toast.success(__('Minutes added.'));
+    });
+    const included = minutes.per_creator_seconds;
+
+    return (
+        <Card className="grid gap-5 p-5 sm:p-6" data-testid="minutes">
+            <div>
+                <h2 className="text-lg font-semibold">{__('Minutes of video')}</h2>
+                <p className="text-sm text-muted-foreground">
+                    {included === null ? __('Each creator has unlimited minutes.') : __('Each Creator seat comes with :count minutes per 30 days. One who reaches theirs does not hold the others back.', { count: minutesOf(included) })}
+                </p>
+            </div>
+            <ul className="grid gap-3">
+                {people.map((person) => (
+                    <li key={person.id} className="grid gap-1.5">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                            <span className="font-medium">{person.name}</span>
+                            <span className="text-muted-foreground tabular-nums">
+                                {included === null ? __(':count min', { count: minutesOf(person.used_seconds) }) : `${minutesOf(person.used_seconds)} / ${minutesOf(included)} min`}
+                                {person.credit_seconds > 0 && ` · ${__(':count min in advance this month', { count: minutesOf(person.credit_seconds) })}`}
+                            </span>
+                        </div>
+                        {included !== null && <Progress value={(person.used_seconds / included) * 100} aria-label={person.name} />}
+                    </li>
+                ))}
+            </ul>
+            {minutes.extra_minute_price !== null && (
+                <div className="grid gap-4 border-t border-border pt-5">
+                    <div>
+                        <h3 className="font-semibold">{__('Minutes in advance')}</h3>
+                        <p className="text-sm text-muted-foreground">{__('Bought in advance, they take over when a creator has used their minutes. Valid 12 months, not refunded.')}</p>
+                        <p className="mt-2 text-sm tabular-nums">{__('Balance: :count min', { count: Math.floor(credits.balance_seconds / 60) })} · {__('Spent this month: :count min', { count: minutesOf(credits.spent_seconds) })}</p>
+                    </div>
+                    <form className="flex flex-wrap items-end gap-3" onSubmit={purchase.submit}>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="buy_minutes">{__('Minutes to buy')}</Label>
+                            <Input id="buy_minutes" type="number" min={1} max={100000} value={buy} onChange={(event) => setBuy(Number(event.target.value))} className="w-32" />
+                        </div>
+                        <Button type="submit" busy={purchase.busy} disabled={buy < 1}>{__('Pay :amount', { amount: money(buy * minutes.extra_minute_price) })}</Button>
+                        <FormError submission={purchase} />
+                    </form>
+                    <form className="grid gap-3" onSubmit={save.submit}>
+                        <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+                            {__('Use the minutes in advance when a creator has used theirs')}
+                        </label>
+                        <div className="grid gap-1.5 sm:max-w-xs">
+                            <Label htmlFor="credit_limit">{__('Monthly cap for the company (min)')}</Label>
+                            <Input id="credit_limit" type="number" min={0} value={limit} placeholder={__('No cap')} onChange={(event) => setLimit(event.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <p className="text-sm font-medium">{__('Monthly cap per person (min)')}</p>
+                            {people.map((person) => (
+                                <div key={person.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                    <label htmlFor={`limit_${person.id}`}>{person.name}</label>
+                                    <Input id={`limit_${person.id}`} type="number" min={0} className="w-32" value={limits[person.id]} placeholder={__('No cap')} onChange={(event) => setLimits({ ...limits, [person.id]: event.target.value })} />
+                                </div>
+                            ))}
+                        </div>
+                        <FormError submission={save} />
+                        <Button type="submit" variant="outline" busy={save.busy} className="justify-self-end">{__('Save the caps')}</Button>
+                    </form>
+                </div>
+            )}
+        </Card>
+    );
+}
+
 function Orders() {
     const { data, error, loading, reload } = useResource(() => api('GET', '/api/billing/orders?sort=created_at:desc&limit=25'));
 
@@ -231,6 +329,7 @@ export function Billing() {
                             </Card>
                         )}
                     {subscription?.is_entitled && data.seats.by_seat && <Seats key={JSON.stringify(data.seats)} seats={data.seats} paidUntil={subscription.paid_until} reload={reload} />}
+                    {subscription?.is_entitled && <Minutes key={JSON.stringify(data.minutes)} minutes={data.minutes} reload={reload} />}
                     <section>
                         <h2 className="mb-3 text-lg font-semibold">{__('Receipts')}</h2>
                         <Orders />

@@ -95,16 +95,7 @@ class SeatsRequestHandler extends BillingApi implements RequestHandlerInterface
         $this->orders->add($order);
 
         try {
-            if ($order->getTotalPrice()->value === 0) {
-                $order->pay();
-
-                return new JsonResponse(new OrderResource($this->payments->completePaidCheckout($order)), StatusCode::CREATED);
-            }
-            if ($subscription->getPaymentAuthorization() !== null) {
-                return new JsonResponse(new OrderResource($this->payments->chargeKeptCard($order, $this->paystack)), StatusCode::CREATED);
-            }
-
-            $answer = $this->payments->startCheckoutPayment($order, Paystack::LOOKUP_KEY);
+            $answer = $this->payments->payDuringPeriod($order, $this->paystack);
         } catch (GatewayNotFoundException | PaymentException $th) {
             throw new HttpException(
                 message: 'Payment could not be started.',
@@ -116,7 +107,7 @@ class SeatsRequestHandler extends BillingApi implements RequestHandlerInterface
 
         return $answer instanceof UriInterface
             ? new JsonResponse(['redirect' => (string) $answer])
-            : new JsonResponse(new OrderResource($order), StatusCode::CREATED);
+            : new JsonResponse(new OrderResource($answer), StatusCode::CREATED);
     }
 
     private function invalid(string $message): HttpException

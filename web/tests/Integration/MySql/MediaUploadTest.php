@@ -82,7 +82,11 @@ final class MediaUploadTest extends AgentTestCase
         );
         self::assertSame(
             [MediaAssets::PART_BYTES + 1000, 6],
-            array_map('intval', array_values($this->connection()->fetchAssociative('SELECT storage_bytes, video_seconds FROM workspace_usage') ?: [])),
+            array_map('intval', [
+                $this->connection()->fetchOne('SELECT storage_bytes FROM workspace_usage'),
+                // The minutes of the author of the request (décision du 10/11).
+                $this->connection()->fetchOne('SELECT video_seconds FROM member_usage WHERE user_id = ?', [$this->c->creator->getId()->getValue()->getBytes()], [\Doctrine\DBAL\ParameterType::BINARY]),
+            ]),
             'the quota is taken when the upload starts',
         );
     }

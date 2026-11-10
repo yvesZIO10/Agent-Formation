@@ -6,13 +6,16 @@ namespace Agent\Application;
 
 use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Domain\Entities\MediaAssetEntity;
+use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\AgentRunKind;
 use Agent\Domain\ValueObjects\AgentRunStatus;
 use Agent\Infrastructure\MediaStore;
+use Billing\Application\Services\CreatorMinutes;
 use Billing\Application\Services\QuotaService;
 use Billing\Domain\ValueObjects\Quota;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use User\Domain\Entities\UserEntity;
 
 /**
  * The video of a recording, on its way from the workstation to the bucket:
@@ -33,6 +36,7 @@ class MediaAssets
         private EntityManagerInterface $em,
         private MediaStore $store,
         private QuotaService $quotas,
+        private CreatorMinutes $minutes,
     ) {
     }
 
@@ -84,12 +88,14 @@ class MediaAssets
         }
 
         $workspace = $run->getTrainingRequest()->getWorkspace();
+        $author = self::author($run->getTrainingRequest());
         $seconds = (int) ceil($durationMs / 1000);
-        if (!$this->quotas->consume($workspace, Quota::VIDEO_SECONDS, $seconds)) {
+        // The minutes of the author of the request (décision du 10/11), the storage of the company.
+        if (!$this->minutes->consume($workspace, $author, $seconds)) {
             throw new MediaConflict(MediaConflict::QUOTA);
         }
         if (!$this->quotas->consume($workspace, Quota::STORAGE_BYTES, $size)) {
-            $this->quotas->release($workspace, Quota::VIDEO_SECONDS, $seconds);
+            $this->minutes->release($workspace, $author, $seconds);
             throw new MediaConflict(MediaConflict::QUOTA);
         }
 
@@ -243,7 +249,7 @@ class MediaAssets
         }
         $this->store->deletePrefix($asset->prefix());
         $workspace = $asset->getWorkspace();
-        $this->quotas->release($workspace, Quota::VIDEO_SECONDS, max(1, (int) ceil($asset->getDurationMs() / 1000)));
+        $this->minutes->release($workspace, self::author($asset->getTrainingRequest()), max(1, (int) ceil($asset->getDurationMs() / 1000)));
         $this->quotas->release($workspace, Quota::STORAGE_BYTES, $asset->getSize());
         $asset->fail($reason);
         $this->em->flush();
@@ -291,5 +297,11 @@ class MediaAssets
         }
 
         return $clean;
+    }
+
+    /** Whose minutes a video takes: the author of the request, or the owner once the author is gone. */
+    private static function author(TrainingRequestEntity $request): UserEntity
+    {
+        return $request->getRequestedBy() ?? $request->getWorkspace()->getOwner();
     }
 }

@@ -104,8 +104,13 @@ class OrderEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::INTEGER, name: 'subtotal', options: ['default' => 0])]
     private int $subtotal;
 
+    /** Minutes of video bought in advance, for a `credits` order. */
+    #[ORM\Column(type: Types::INTEGER, name: 'minutes', options: ['default' => 0])]
+    private int $minutes = 0;
+
     public const SUBSCRIBE = 'subscribe';
     public const SEATS = 'seats';
+    public const CREDITS = 'credits';
 
     public function __construct(
         WorkspaceEntity $workspace,
@@ -170,6 +175,33 @@ class OrderEntity implements WorkspaceScoped
         }
 
         $plan = $subscription->getPlan();
+        $order = self::during($subscription, $currency, self::SEATS);
+        $order->creatorSeats = $creators;
+        $order->learnerSeats = $learners;
+        $order->subtotal = $creators * $subscription->prorataOf($plan->getPrice()->value)
+            + $learners * $subscription->prorataOf($plan->getLearnerSeatPrice());
+
+        return $order;
+    }
+
+    /** Minutes of video bought in advance, as the usage credits of Claude: at the price of the plan, valid 12 months. */
+    public static function forCredits(SubscriptionEntity $subscription, CurrencyCode $currency, int $minutes): self
+    {
+        $price = $subscription->getPlan()->getExtraMinutePrice();
+        if ($price === null || $minutes < 1) {
+            throw new DomainException('This plan sells no minutes in advance, or none were asked.');
+        }
+
+        $order = self::during($subscription, $currency, self::CREDITS);
+        $order->minutes = $minutes;
+        $order->subtotal = $minutes * $price;
+
+        return $order;
+    }
+
+    /** An order during the period of a subscription, which it completes rather than replaces. */
+    private static function during(SubscriptionEntity $subscription, CurrencyCode $currency, string $kind): self
+    {
         $order = (new \ReflectionClass(self::class))->newInstanceWithoutConstructor();
         $order->id = new Id();
         $order->currencyCode = $currency;
@@ -179,12 +211,10 @@ class OrderEntity implements WorkspaceScoped
         $order->status = OrderStatus::DRAFT;
         $order->createdAt = new DateTimeImmutable();
         $order->workspace = $subscription->getWorkspace();
-        $order->plan = $plan;
-        $order->kind = self::SEATS;
-        $order->creatorSeats = $creators;
-        $order->learnerSeats = $learners;
-        $order->subtotal = $creators * $subscription->prorataOf($plan->getPrice()->value)
-            + $learners * $subscription->prorataOf($plan->getLearnerSeatPrice());
+        $order->plan = $subscription->getPlan();
+        $order->kind = $kind;
+        $order->creatorSeats = 0;
+        $order->learnerSeats = 0;
 
         return $order;
     }
@@ -228,6 +258,16 @@ class OrderEntity implements WorkspaceScoped
     public function isForSeats(): bool
     {
         return $this->kind === self::SEATS;
+    }
+
+    public function isForCredits(): bool
+    {
+        return $this->kind === self::CREDITS;
+    }
+
+    public function getMinutes(): int
+    {
+        return $this->minutes;
     }
 
     public function getCreatorSeats(): int

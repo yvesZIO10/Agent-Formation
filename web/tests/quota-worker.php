@@ -9,6 +9,7 @@ declare(strict_types=1);
  *   php tests/quota-worker.php <workspace id> <quota> <amount>
  */
 
+use Billing\Application\Services\CreatorMinutes;
 use Billing\Application\Services\QuotaService;
 use Billing\Domain\ValueObjects\Quota;
 use Doctrine\ORM\EntityManagerInterface;
@@ -25,4 +26,9 @@ $quotas = $container->get(QuotaService::class);
 echo "ready\n";
 fgets(STDIN);
 
-echo $quotas->consume($workspace, Quota::from($argv[2]), (int) $argv[3]) ? "taken\n" : "refused\n";
+// The minutes of a creator (décision du 10/11): those of the owner here.
+$taken = $argv[2] === 'creator_video'
+    ? $container->get(CreatorMinutes::class)->consume($workspace, $workspace->getOwner(), (int) $argv[3])
+    : $quotas->consume($workspace, Quota::from($argv[2]), (int) $argv[3]);
+
+echo $taken ? "taken\n" : "refused\n";
