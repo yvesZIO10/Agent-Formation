@@ -75,15 +75,139 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 6. L'essai réel complet dans le bac à sable.
 7. Le test client des 10 tutos.
 
-## Plus tard : les lots suivants
+## Les lots en clair
 
-| | Lot | Contenu |
-| --- | --- | --- |
-| ☐ | 6 | Catalogue, parcours, quiz, attribution, suivi, relances, attestations, liens de partage |
-| ☐ | 7 | Assistant des apprenants |
-| ☐ | 8 | Mise à jour automatique quand un logiciel change de version |
-| ☐ | 9 | Industrialisation : installation à grande échelle, comme le ferait un service informatique |
-| ☐ | C1 à C13 | Fonctions de la section 13, dans l'ordre que fixera le fondateur |
+Pour chaque lot : en quoi il consiste, ce que je fais, et ce que tu testes toi-même pour le livrer. Au début de chaque lot à venir, je te soumets un plan détaillé, et je ne code rien avant ton accord.
+
+### ☑ Lot 0 : preuve du rejeu
+
+- **En quoi il consiste.** Prouver, avant tout le reste, que l'agent sait refaire une tâche à l'identique, sans temps morts, et s'arrêter quand l'écran change.
+- **Ce que j'ai fait.** Le rejeu à l'aveugle a échoué : 17 sur 90. Le rejeu guidé l'a remplacé : 58 sur 60. J'ai ajouté un contrôle de chaque étape, séparé de l'agent, contre les faux succès.
+- **Ton test.** Clos le 01/11 : tu as jugé les vidéos montrables à un salarié.
+
+### ☑ Lot 1 : socle SaaS
+
+- **En quoi il consiste.** La plateforme où une entreprise s'inscrit, paie et organise ses équipes.
+- **Ce que j'ai fait.**
+  - Le socle extrait d'Avatawork, nettoyé.
+  - L'abonnement en francs CFA par Paystack, avec des quotas.
+  - Quatre rôles, des équipes et des invitations à usage unique.
+  - Le filtre par entreprise sur toutes les routes, et les écrans React.
+  - Docker et la CI.
+- **Ton test.** Inscrire une entreprise, payer en mode test, créer 3 équipes et inviter 15 membres en moins de 15 minutes.
+
+### ☑ Lot 2 : agent local
+
+- **En quoi il consiste.** Le programme installé sur un poste Windows, qui pilote les logiciels et filme.
+- **Ce que j'ai fait.**
+  - Le fork d'OpenScreen et l'agent en Rust.
+  - Le cycle complet : explorer, répéter, filmer.
+  - L'appairage par code ou par lien, et le coffre Windows pour les identifiants.
+  - Les actions interdites, le journal signé et l'installateur.
+- **Ton test.** Installer l'agent, l'appairer, obtenir une vidéo d'un scénario validé, et tester l'arrêt d'urgence.
+
+### ☑ Lot 3 : conversation du créateur
+
+- **En quoi il consiste.** Le créateur demande un tuto en une phrase et le corrige en conversation.
+- **Ce que j'ai fait.**
+  - Le fil de discussion en flux.
+  - Le canevas du scénario, avec ses versions.
+  - Les confirmations imposées par le serveur, par bouton.
+  - L'avancement en direct, qui continue quand l'onglet est fermé.
+- **Ton test.** Demander, corriger, valider, fermer l'onglet, revenir et retrouver l'avancement.
+
+### ☑ Lot 4 : envoi et lecture
+
+- **En quoi il consiste.** La vidéo filmée part sur la plateforme et se regarde en streaming, sans que les autres entreprises y aient accès.
+- **Ce que j'ai fait.**
+  - L'envoi par parties, qui reprend après une coupure.
+  - Le préparateur en Rust : HLS chiffré en 1080p, 720p et 360p, avec les miniatures.
+  - Le lecteur, avec les chapitres, les sous-titres et la vitesse.
+- **Ton test.** Passé le 09/11.
+
+### ◐ Lot 5 : montage automatique
+
+- **En quoi il consiste.** Le premier tuto complet, sans retouche : à partir d'une phrase, une vidéo avec voix off, sous-titres, chapitres et zooms, plus un guide écrit et un diaporama.
+- **Ce qui est fait.** La voix, les sous-titres, le guide mis en scène, les corrections en conversation, le web en arrière-plan, et la prise du poste au bureau, codée.
+- **Ce que je ferai, dans l'ordre proposé :**
+  1. Le créateur choisit le poste qui tourne sa demande.
+  2. Reprendre le guide PDF, quand tu m'auras dit ce qui ne va pas.
+  3. Refaire en design de marque la prise du poste au bureau, puis faire les essais réels des PR 43 et 44.
+  4. Traiter les cas restants du navigateur en arrière-plan : nouvel onglet, alertes, choix d'un fichier, impression.
+  5. Faire un essai réel complet dans le bac à sable.
+- **Ton test.** 10 tutos, dont au moins 8 publiables sans retouche.
+
+### ☐ Lot 6 : modules e-learning
+
+- **En quoi il consiste.** Transformer les tutos en formations suivies : le créateur les range en parcours et les attribue, le salarié les suit, et l'entreprise voit qui est formé.
+- **Ce que je ferai.**
+  - **Le catalogue** des tutos et des procédures, par logiciel.
+  - **Les parcours** : une suite ordonnée de vidéos, de guides et de quiz.
+  - **Les quiz**, écrits par l'IA à partir du scénario, modifiables, avec un seuil de réussite.
+  - **L'attribution** à des équipes ou à des personnes, avec une échéance et des relances automatiques par e-mail avant cette échéance.
+  - **Le suivi** par équipe et par personne, exportable en CSV.
+  - **L'attestation** de fin de parcours en PDF, qui porte la version du contenu (prépare C8).
+  - **Le lien de partage** d'une vidéo seule, désactivable, avec un mot de passe en option.
+  - **L'espace apprenant**, où le salarié voit ses parcours.
+  - Les outils de la conversation pour tout cela : assembler un parcours, générer un quiz, attribuer.
+  - Les tests : isolation entre entreprises, un apprenant qui ne voit que ce qui lui est attribué, un lien de partage désactivé qui est refusé.
+- **Ton test.** Depuis la conversation, assembler un parcours et l'attribuer. Puis te connecter en salarié, le suivre et obtenir l'attestation.
+
+### ☐ Lot 7 : assistant des apprenants
+
+- **En quoi il consiste.** Un salarié pose sa question (« comment j'annule une facture déjà validée ? »). L'assistant répond seulement à partir des contenus publiés de son entreprise, et il ouvre la vidéo au bon chapitre.
+- **Ce que je ferai.**
+  - **Le choix de l'index de recherche**, proposé au début du lot. La recherche d'Avatawork ne tient pas la charge, il en faut une vraie.
+  - **L'index par entreprise**, construit à chaque publication à partir des guides, des scénarios, des voix off, des sous-titres et des chapitres.
+  - **Des réponses qui citent leurs sources**, avec un lien vers la vidéo au temps exact ou vers le guide à la bonne étape. S'il ne trouve pas, l'assistant le dit.
+  - **Les questions sans réponse**, remontées au créateur comme idées de nouveaux tutos.
+  - **L'assistant dans l'espace apprenant**, dans le lecteur et sur chaque guide.
+  - Les tests de cloisonnement : un salarié n'obtient jamais un contenu d'une autre entreprise, ni un contenu qui ne lui est pas accessible.
+- **Ton test.** En salarié, poser une question couverte, puis une question qui ne l'est pas.
+
+### ☐ Lot 8 : mise à jour automatique
+
+- **En quoi il consiste.** Quand un logiciel change de version, les tutos se remettent à jour presque seuls. C'est la promesse qui distingue le produit.
+- **Ce que je ferai.**
+  - **Déclarer une nouvelle version** d'un logiciel, ou la détecter.
+  - **Rejouer tous ses scénarios.**
+  - **Comparer chaque écran** à sa référence, pour repérer les étapes qui ont changé.
+  - **Refilmer seulement les chapitres touchés** et les soumettre en relecture. Le parcours publié garde l'ancienne version jusqu'à ta validation.
+  - **Le mode « Nouveautés de version »**, qui montre ce qui a changé.
+  - **C16 : la preuve de fraîcheur.** Un badge « rejoué avec succès le JJ/MM sur la version X ».
+  - **C17 : un diagnostic en langage clair** : élément déplacé, libellé changé ou écran nouveau, avec un avant et un après.
+- **Ton test.** Simuler un changement d'interface sur 2 étapes. Seuls ces chapitres doivent être refaits, et le parcours publié ne doit changer qu'après ta validation.
+
+### ☐ Lot 9 : industrialisation
+
+- **En quoi il consiste.** Rendre le produit vendable à des entreprises qui ont un service informatique.
+- **Ce que je ferai.**
+  - **Un installateur signé**, en MSI, déployable sur tout un parc, avec les mises à jour automatiques de l'agent.
+  - **La supervision des postes** : ceux qui sont en ligne, leur version, leurs erreurs.
+  - **Des sauvegardes de la plateforme**, avec une restauration testée.
+  - **L'export d'un parcours en SCORM 1.2 et en xAPI**, pour les entreprises qui ont déjà un LMS.
+  - **La mise en service réelle du stockage des vidéos** (HTTPS, CORS), si ce n'est pas déjà fait.
+- **Ton test.** Installer par MSI comme le ferait un service informatique, puis restaurer une sauvegarde sur un environnement vierge.
+
+### ☐ Fonctions C1 à C13 (section 13 du brief)
+
+Je ne les construis que quand tu les demandes, dans l'ordre que tu fixeras. Le modèle de données les accueille déjà : coût par exécution (C12), langue (C5), zones de clic (C7), version sur l'attestation (C8), compte partenaire (C9).
+
+| Fonction | En quoi elle consiste |
+| --- | --- |
+| C1. Tableau de bord de la valeur | Le gain de temps, les questions résolues, les formations à jour et la complétion. Un PDF chaque mois au propriétaire, et la question possible dans la conversation |
+| C2. Connexion d'entreprise et annuaire | Connexion avec Microsoft Entra ID et Google Workspace. Les arrivées et les départs sont synchronisés, et un départ coupe l'accès en moins de 15 minutes |
+| C3. Onboarding automatique | Une règle par équipe : « qui rejoint la Compta reçoit les parcours Sage et Paie, sous 15 jours » |
+| C4. Diffusion là où sont les salariés | Teams, l'intranet, SharePoint et le mobile, avec un lien direct au bon chapitre |
+| C5. Traduction | La voix, les sous-titres, les guides et les quiz dans d'autres langues, régénérés à chaque mise à jour |
+| C6. Retours et statistiques par étape | Le bouton « fausse, obsolète, pas claire », et le décrochage et le revisionnage par étape |
+| C7. Mode Essai | Le salarié refait la tâche sur une réplique cliquable, en mode guidé ou en évaluation |
+| C8. Traçabilité pour les audits | Le circuit d'approbation, les versions, la liste des personnes formées sur l'ancienne version, et un dossier d'audit |
+| C9. Compte partenaire | Un intégrateur gère plusieurs entreprises clientes, en marque blanche |
+| C10. Bibliothèque prête à l'emploi | Des tutos tout faits sur Excel, Outlook, Sage ou Odoo, dont une vitrine publique |
+| C11. Aide dans le logiciel | Un raccourci sur le poste du salarié, « comment je fais ici ? », avec un guidage à l'écran |
+| C12. Coûts et marge | Le coût réel par tuto et la marge par entreprise, dans le super-admin. Le coût est déjà noté depuis le lot 2 |
+| C13. Essai avec un tuto offert | L'essai gratuit inclut un premier tuto sur le logiciel du prospect |
 
 ## En suspens
 
