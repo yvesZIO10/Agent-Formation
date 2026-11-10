@@ -236,6 +236,8 @@ pub struct Navigateur {
     perdu: Cell<Option<String>>,
     /// Le chemin du curseur pour la vidéo : instant (ms epoch), fractions de la fenêtre, clic.
     pointeur: Vec<Value>,
+    /// Le halo autour de la fenêtre, la pastille du geste et « Arrêter », comme Claude dans Chrome.
+    _habillage: Option<crate::habillage::Habillage>,
 }
 
 impl Navigateur {
@@ -290,6 +292,8 @@ impl Navigateur {
             surrogat: None,
             perdu: Cell::new(None),
             pointeur: Vec::new(),
+            // Sans habillage, le navigateur marche quand même : il est caché, et ne gêne personne.
+            _habillage: crate::habillage::Habillage::montrer(arret.clone(), crate::habillage::Portee::Fenetre(hwnd)).ok(),
         };
         arret.pause(tache.attente)?; // Un écran d'accueil ne doit pas servir de référence.
         n.mesurer()?;
@@ -310,6 +314,16 @@ impl Navigateur {
         if let Err(e) = self.cdp.appeler(methode, params) {
             self.perdu.set(Some(e));
         }
+    }
+
+    /// Un point de la page, à l'écran : pour la pastille du geste, qui suit ce curseur que la souris ne suit pas.
+    fn a_l_ecran(&self, p: (i32, i32)) -> Option<(i32, i32)> {
+        let mut r: RECT = unsafe { std::mem::zeroed() };
+        (unsafe { GetWindowRect(self.hwnd as HWND, &mut r) } != 0).then(|| {
+            let (cx, cy) = self.css(p);
+            let d = self.cadre.dpr;
+            (r.left + ((self.cadre.bord + cx) * d) as i32, r.top + ((self.cadre.haut + cy) * d) as i32)
+        })
     }
 
     fn css(&self, (x, y): (i32, i32)) -> (f64, f64) {
@@ -340,6 +354,9 @@ impl Navigateur {
 
     pub fn deplacer(&mut self, x: i32, y: i32) {
         self.position = (x, y);
+        if let Some(p) = self.a_l_ecran((x, y)) {
+            crate::habillage::pointe(p);
+        }
         let (cx, cy) = self.css((x, y));
         self.envoyer(
             "Input.dispatchMouseEvent",
@@ -358,6 +375,7 @@ impl Navigateur {
         if bas {
             self.appui = Some((maintenant, self.position, nombre));
             self.noter(true);
+            crate::habillage::geste(crate::habillage::nom_clic(bouton == Bouton::Droit, nombre));
         }
         let genre = if bas { "mousePressed" } else { "mouseReleased" };
         let nom = if bouton == Bouton::Droit { "right" } else { "left" };
@@ -386,6 +404,9 @@ impl Navigateur {
             }
             k => k,
         };
+        if bas && bit == 0 {
+            crate::habillage::geste("Touche");
+        }
         let mut params = json!({"type": if bas { "rawKeyDown" } else { "keyUp" }, "windowsVirtualKeyCode": vk, "key": key, "code": code, "modifiers": self.modificateurs});
         self.envoyer("Input.dispatchKeyEvent", params.clone());
         // Entrée valide un formulaire par son caractère, comme au clavier.
@@ -418,6 +439,7 @@ impl Navigateur {
             (Some(h), _) => String::from_utf16_lossy(&[h, unite]),
             (None, _) => String::from_utf16_lossy(&[unite]),
         };
+        crate::habillage::geste("Saisie");
         self.envoyer("Input.insertText", json!({"text": texte}));
     }
 
@@ -425,6 +447,7 @@ impl Navigateur {
         let (cx, cy) = self.css(self.position);
         let (dx, dy) = if horizontale { (crans * 100, 0) } else { (0, -crans * 100) };
         self.noter(false);
+        crate::habillage::geste("Défilement");
         self.envoyer("Input.dispatchMouseEvent", json!({"type": "mouseWheel", "x": cx, "y": cy, "deltaX": dx, "deltaY": dy}));
     }
 

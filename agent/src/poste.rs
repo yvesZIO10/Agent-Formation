@@ -172,6 +172,9 @@ impl Poste for Reel {
         if bas && !self.peut_agir() {
             return;
         }
+        if bas {
+            crate::habillage::geste(crate::habillage::nom_clic(bouton == Bouton::Droit, 1));
+        }
         let drapeau = match (bouton, bas) {
             (Bouton::Gauche, true) => MOUSEEVENTF_LEFTDOWN,
             (Bouton::Gauche, false) => MOUSEEVENTF_LEFTUP,
@@ -188,6 +191,9 @@ impl Poste for Reel {
         if bas && !self.peut_agir() {
             return;
         }
+        if bas && !matches!(vk, 0x10..=0x12) {
+            crate::habillage::geste("Touche");
+        }
         unsafe { keybd_event(vk as u8, 0, if bas { 0 } else { KEYEVENTF_KEYUP }, 0) };
     }
 
@@ -197,6 +203,9 @@ impl Poste for Reel {
         }
         if !haut && !self.peut_agir() {
             return;
+        }
+        if !haut {
+            crate::habillage::geste("Saisie");
         }
         let drapeaux = KEYEVENTF_UNICODE | if haut { KEYEVENTF_KEYUP } else { 0 };
         let saisie = INPUT {
@@ -213,6 +222,7 @@ impl Poste for Reel {
         if !self.peut_agir() {
             return;
         }
+        crate::habillage::geste("Défilement");
         let drapeau = if horizontale { MOUSEEVENTF_HWHEEL } else { MOUSEEVENTF_WHEEL };
         unsafe { mouse_event(drapeau, 0, 0, crans * 120, 0) };
     }

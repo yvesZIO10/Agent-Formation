@@ -1,11 +1,11 @@
 //! Agent de bureau Agent-Formation : explore une consigne, répète le scénario, l'enregistre.
-mod cadre;
 mod claude;
 mod controle;
 mod ecran;
 mod envoi;
 mod explorer;
 mod gestes;
+mod habillage;
 mod journal;
 mod mcp;
 mod navigateur;
@@ -604,7 +604,7 @@ fn traiter(
     // Un tuto web se joue en arrière-plan. Pour un logiciel de bureau, l'agent prend la vraie souris : il demande.
     let bureau = execution["request"]["software"].as_str().filter(|l| *l != "web");
     if let Some(logiciel) = bureau
-        && !cadre::permission(prompt, &majuscule(logiciel), cadre::SECONDES_PERMISSION)
+        && !habillage::permission(prompt, &majuscule(logiciel))
     {
         liaison.finir(id, "postponed", Some("Reportée sur le poste."))?;
         reportees.insert(demande_id.to_string(), std::time::Instant::now());
@@ -631,7 +631,7 @@ fn traiter(
             }
         });
         // Le cadre tient le temps de l'exécution, et se retire même après une panne.
-        let r = match bureau.map(|_| cadre::Cadre::montrer(arret.clone())).transpose() {
+        let r = match bureau.map(|_| habillage::Habillage::montrer(arret.clone(), habillage::Portee::Ecran)).transpose() {
             Ok(_cadre) => executer(o, liaison, &execution, arret, poste),
             Err(e) => Err(e),
         };
@@ -781,6 +781,7 @@ fn connecter(o: &Options) -> Result<bool, String> {
     let arret = Arret::default();
     let _surveillance = Surveillance::demarrer(arret.clone())?;
     let mut poste = Reel::nouveau(arret.clone());
+    poste.arriere_plan = false; // La personne se connecte elle-même : la fenêtre s'ouvre devant elle.
     let fenetre = poste.ouvrir(&tache_prete(o)?, None).map_err(|e| format!("{e:?}"))?;
     println!("Connectez-vous dans cette fenêtre, puis fermez-la. Ctrl+Alt+Q annule.");
     while poste.ouverte(&fenetre) {
@@ -806,6 +807,13 @@ fn main() -> ExitCode {
         [commande, site] if commande == "identifiant" => identifiant(site),
         [commande, url] if commande == "lien" => lien(url),
         [commande] if commande == "servir" => servir_installe(),
+        // L'habillage de l'agent, à voir sans lancer de tuto.
+        [commande] if commande == "apercu" => {
+            let arret = Arret::default();
+            let _surveillance = Surveillance::demarrer(arret.clone());
+            habillage::apercu(arret);
+            Ok(true)
+        }
         _ => lire_options(&args).map_err(|e| format!("{e}\n\n{USAGE}")).and_then(lancer),
     };
     match resultat {
