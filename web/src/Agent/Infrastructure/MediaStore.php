@@ -135,12 +135,14 @@ class MediaStore
     }
 
     /** A link to write one object from inside: what the worker made of a video. */
-    public function putUrl(string $key, int $seconds): string
+    /** A short link to write an object: from inside for the worker, from the public address for a workstation. */
+    public function putUrl(string $key, int $seconds, bool $public = false): string
     {
         $this->ensureBucket();
-        $command = $this->client()->getCommand('PutObject', ['Bucket' => $this->bucket, 'Key' => $key]);
+        $client = $public ? $this->publicClient() : $this->client();
+        $command = $client->getCommand('PutObject', ['Bucket' => $this->bucket, 'Key' => $key]);
 
-        return (string) $this->client()->createPresignedRequest($command, "+{$seconds} seconds")->getUri();
+        return (string) $client->createPresignedRequest($command, "+{$seconds} seconds")->getUri();
     }
 
     /** Every object under a prefix: a video and what was made of it. */

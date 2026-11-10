@@ -55,7 +55,7 @@ class MediaAssets
      * @throws InvalidArgumentException a file or chapters the platform refuses
      * @throws MediaConflict another file for this run, or the quota of the plan
      */
-    public function start(AgentRunEntity $run, int $size, string $sha256, int $durationMs, mixed $chapters): MediaAssetEntity
+    public function start(AgentRunEntity $run, int $size, string $sha256, int $durationMs, mixed $chapters, mixed $captures = null): MediaAssetEntity
     {
         if ($run->getKind() !== AgentRunKind::RECORDING || !in_array($run->getStatus(), [AgentRunStatus::RUNNING, AgentRunStatus::SUCCEEDED], true)) {
             throw new MediaConflict(MediaConflict::NOT_A_RECORDING);
@@ -70,7 +70,9 @@ class MediaAssets
         if ($durationMs < 1 || $durationMs > self::MAX_DURATION_MS) {
             throw new InvalidArgumentException('Une vidéo dure entre une milliseconde et quatre heures.');
         }
+        $raw = $chapters;
         $chapters = self::chapters($chapters, $durationMs, count($run->getTrainingRequest()->getCurrentScenario()?->getScenario()['etapes'] ?? []));
+        $captured = self::captured($raw, $captures);
 
         $asset = $this->ofRun($run);
         if ($asset !== null) {
@@ -92,6 +94,9 @@ class MediaAssets
         }
 
         $asset = new MediaAssetEntity($run, $size, $sha256, $durationMs, $chapters);
+        if ($captured !== []) {
+            $asset->captured($captured);
+        }
         $asset->startUpload($this->store->createUpload($asset->sourceKey()));
         $this->em->persist($asset);
         $this->em->flush();
@@ -126,7 +131,77 @@ class MediaAssets
             'part_size' => self::PART_BYTES,
             'received' => $received,
             'parts' => $parts,
+            'captures' => $this->awaitedCaptures($asset),
         ];
+    }
+
+    /**
+     * The captures of the guide (retours du 10/11) not yet in the storage, with a link to write each one. A missing
+     * one never holds the video back: the guide does without it.
+     *
+     * @return list<array{name:string,url:string}>
+     */
+    private function awaitedCaptures(MediaAssetEntity $asset): array
+    {
+        if ($asset->getStatus() !== MediaAssetEntity::UPLOADING) {
+            return [];
+        }
+        $awaited = [];
+        foreach ($asset->getSteps() ?? [] as $step) {
+            foreach (['before', 'after'] as $side) {
+                $name = $step[$side] ?? null;
+                if (is_string($name) && $this->store->size($asset->prefix() . 'hls/' . $name) === null) {
+                    $awaited[] = ['name' => $name, 'url' => $this->store->putUrl($asset->prefix() . 'hls/' . $name, self::PART_URL_SECONDS, public: true)];
+                }
+            }
+        }
+
+        return $awaited;
+    }
+
+    /**
+     * What the workstation captured at each step (retours du 10/11): the screen before and after (only names it
+     * announced), the point clicked in the screen before (fractions), how much the screen changed.
+     *
+     * @param mixed $chapters untrusted
+     * @param mixed $captures untrusted, the names announced
+     * @return array<string,array{point?:array{0:float,1:float},change?:float,before?:string,after?:string}>
+     */
+    public static function captured(mixed $chapters, mixed $captures): array
+    {
+        $names = is_array($captures) && array_is_list($captures) && count($captures) <= 400 ? $captures : [];
+        foreach ($names as $name) {
+            if (!is_string($name) || preg_match(MediaJobs::FILE_NAME, $name) !== 1 || $name === 'source.mp4') {
+                throw new InvalidArgumentException('Une capture est nommée en minuscules, chiffres, points, tirets et soulignés.');
+            }
+        }
+        $kept = [];
+        foreach (is_array($chapters) ? $chapters : [] as $c) {
+            if (!is_array($c) || !is_int($c['step'] ?? null)) {
+                continue;
+            }
+            $step = [];
+            $point = $c['point'] ?? null;
+            if (is_array($point) && count($point) === 2 && is_numeric($point[0] ?? null) && is_numeric($point[1] ?? null)) {
+                [$x, $y] = [(float) $point[0], (float) $point[1]];
+                if ($x >= 0 && $x <= 1 && $y >= 0 && $y <= 1) {
+                    $step['point'] = [$x, $y];
+                }
+            }
+            if (is_numeric($c['ecart'] ?? null) && (float) $c['ecart'] >= 0 && (float) $c['ecart'] <= 1) {
+                $step['change'] = (float) $c['ecart'];
+            }
+            foreach (['avant' => 'before', 'apres' => 'after'] as $from => $to) {
+                if (is_string($c[$from] ?? null) && in_array($c[$from], $names, true)) {
+                    $step[$to] = $c[$from];
+                }
+            }
+            if ($step !== []) {
+                $kept[(string) $c['step']] = $step;
+            }
+        }
+
+        return $kept;
     }
 
     /**

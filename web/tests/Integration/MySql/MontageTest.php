@@ -438,8 +438,27 @@ final class MontageTest extends AgentTestCase
         self::assertSame(404, $this->request('GET', "/api/workspaces/{$this->c->id()}/guide-theme", $this->company('autre')->owner)->getStatusCode());
     }
 
+    /**
+     * What the workstation captured (PR 46): the screen before and after a step, the point clicked. A capture that
+     * never comes holds nothing back; the guide shows the point with a magnifier.
+     */
+    public function testTheCapturesOfTheWorkstationStageTheGuide(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $asset = $this->ready(captures: true);
+        self::assertEquals(['point' => [0.5, 0.25], 'change' => 0.05, 'before' => 'avant_1.jpg', 'after' => 'apres_1.jpg'], $asset->getSteps()['1'] ?? null);
+        self::assertArrayNotHasKey('point', $asset->getSteps()['2'] ?? [], 'a typing has no point');
+
+        $base = "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}";
+        $view = $this->json($this->request('GET', $base, $this->c->creator))['data']['presentation'];
+        self::assertSame('zoom', $view['layouts']['1']['kind'], 'a click with its point: a magnifier');
+        $html = (string) $this->request('GET', "$base/preview/step-1", $this->c->creator)->getBody();
+        self::assertStringContainsString('class="loupe"', $html);
+        self::assertStringContainsString('avant_1.jpg', $html, 'the clean capture, not the frame of the video');
+    }
+
     /** A filmed video of two steps, sent, then prepared by the worker as in lot 4. */
-    private function ready(): MediaAssetEntity
+    private function ready(bool $captures = false): MediaAssetEntity
     {
         $agent = $this->paired()['token'];
         $requestId = $this->trainingRequest();
@@ -462,11 +481,25 @@ final class MontageTest extends AgentTestCase
         $this->request('PATCH', "$requests/$requestId", $this->c->creator, ['decision' => 'validated']);
         $this->request('PATCH', "$requests/$requestId", $this->c->creator, ['decision' => 'recording']);
         $recording = $this->json($this->agent('POST', '/api/agent/runs', $agent, ['request_id' => $requestId]))['id'];
-        $upload = $this->json($this->agent('POST', "/api/agent/runs/$recording/video", $agent, [
+        $announce = [
             'size' => 6, 'sha256' => hash('sha256', 'source'), 'duration_ms' => 9000,
             'chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 4000, 'click_ms' => 1500], ['step' => 2, 'start_ms' => 4000, 'end_ms' => 9000]],
-        ]));
+        ];
+        if ($captures) {
+            $bad = $this->agent('POST', "/api/agent/runs/$recording/video", $agent, $announce + ['captures' => ['../ailleurs.jpg']]);
+            self::assertSame(422, $bad->getStatusCode(), 'a capture is named as a file of the video');
+            $announce['chapters'][0] += ['point' => [0.5, 0.25], 'ecart' => 0.05, 'avant' => 'avant_1.jpg', 'apres' => 'apres_1.jpg'];
+            $announce['chapters'][1] += ['point' => [7, 7], 'ecart' => 0.6, 'avant' => 'avant_2.jpg', 'apres' => 'pas_annoncee.jpg'];
+            $announce['captures'] = ['avant_1.jpg', 'apres_1.jpg', 'avant_2.jpg'];
+        }
+        $upload = $this->json($this->agent('POST', "/api/agent/runs/$recording/video", $agent, $announce));
         (new Client())->put($upload['parts'][0]['url'], ['body' => 'source']);
+        if ($captures) {
+            self::assertSame(['avant_1.jpg', 'apres_1.jpg', 'avant_2.jpg'], array_column($upload['captures'], 'name'), 'only what was announced');
+            (new Client())->put($upload['captures'][0]['url'], ['body' => CompanyLogoTest::image('jpeg', 640, 360), 'headers' => ['Content-Type' => 'application/octet-stream']]);
+            $again = $this->json($this->agent('GET', "/api/agent/runs/$recording/video", $agent));
+            self::assertSame(['apres_1.jpg', 'avant_2.jpg'], array_column($again['captures'], 'name'), 'only those not received');
+        }
         $this->agent('POST', "/api/agent/runs/$recording/video/complete", $agent);
 
         $asset = $this->em()->find(MediaAssetEntity::class, new Id($upload['asset_id']));
