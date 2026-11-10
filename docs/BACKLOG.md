@@ -47,11 +47,14 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Tutos web joués en arrière-plan : la personne garde son poste | Claude | 10/11, `feat/web-arriere-plan` ; essai réel réussi (Wikipédia, 3 étapes, 2 zooms) |
 | ☐ | Navigateur en arrière-plan : nouvel onglet ouvert par un lien, alertes, choix de fichier, impression | Claude | Pas encore traités |
 | ☐ | Logiciels de bureau : demander la permission avant de prendre le poste, puis encadrer l'écran comme le computer use de Claude | Claude | Codé (PR 43) ; à refaire en design de marque, puis essai réel |
-| ☐ | Aucune fenêtre native de Windows : la permission (et les messages de l'agent) en fenêtres de marque, chic et modernes | Claude | Retour d'essai du 10/11 |
-| ☐ | Le cadre copie celui de Claude dans Chrome (halo orange), au web comme au bureau, avec un curseur personnalisé qui dit son geste (« Clic ») | Claude | Retour d'essai du 10/11 |
+| ☑ | Aucune fenêtre native de Windows : la permission en fenêtre de marque, chic et moderne | Claude | Fait le 10/11 (PR 43) ; les autres messages de l'agent restent à faire |
+| ☑ | Le cadre copie celui de Claude dans Chrome (halo), au web comme au bureau, avec une pastille qui dit le geste (« Clic ») | Claude | Fait le 10/11 (PR 43), en vert Agent-Formation, validé par le fondateur |
 | ☐ | Le PDF quitte le chat : le scénario dans le canevas se télécharge en PDF, avec captures et mise en forme professionnelle, pensée pour 100 pages | Claude | Retour d'essai du 10/11 |
 | ☐ | Les étapes de la vidéo quittent le chat : dans le canevas, une bascule entre le scénario et les étapes, rangées à gauche comme la table des matières d'un e-learning (design actuel gardé) | Claude | Retour d'essai du 10/11 ; pensé pour 100 étapes |
 | ☐ | Les suggestions de suite, dessinées et placées comme celles de Perplexity (liste, flèche ↳, séparateurs) | Claude | Retour d'essai du 10/11 |
+| ☑ | L'agent ouvre n'importe quel logiciel installé, nommé par le créateur (menu Démarrer, Bureau, emplacement) | Claude | Décidé le 10/11 ; PR 44, essai réel à faire |
+| ☐ | Remise en état entre répétition et film pour un logiciel métier : l'agent annule ce qu'il a fait quand c'est possible, sinon il le signale | Claude | Validé le 10/11 |
+| ☐ | Les messages natifs de l'agent (appairage, identifiant d'un site) en fenêtres de marque | Claude | Retour d'essai du 10/11 |
 | ☑ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic (zoom compris, décision du 09/11), guide dans la page et PDF | Claude | Essai réel du 09/11 |
 | ☑ | Titre court des demandes faites sans conversation | Claude | Décidé le 09/11 : écrit par Claude (Haiku) ; fait |
 | ☑ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») : textes, voix, pauses | Claude | Fait le 09/11 |
