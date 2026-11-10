@@ -102,6 +102,52 @@ class CompanyLogos
         return (string) ob_get_clean();
     }
 
+    /**
+     * The colours of the logo, for the background of the guides (retours d'essai du 10/11): the most present colour
+     * that is neither white, black nor grey, and a lighter one beside it. Null without a logo or without colour.
+     *
+     * @return array{0:string,1:string}|null
+     */
+    public function colors(WorkspaceEntity $workspace): ?array
+    {
+        $png = $this->png($workspace);
+        $image = $png === null ? false : @imagecreatefromstring($png);
+
+        return $image === false ? null : self::dominant($image);
+    }
+
+    /** @return array{0:string,1:string}|null */
+    public static function dominant(\GdImage $image): ?array
+    {
+        $small = imagecreatetruecolor(32, 32);
+        imagealphablending($small, false);
+        imagesavealpha($small, true);
+        imagecopyresampled($small, $image, 0, 0, 0, 0, 32, 32, imagesx($image), imagesy($image));
+        $buckets = [];
+        for ($y = 0; $y < 32; $y++) {
+            for ($x = 0; $x < 32; $x++) {
+                $c = imagecolorat($small, $x, $y);
+                [$a, $r, $g, $b] = [($c >> 24) & 0x7F, ($c >> 16) & 0xFF, ($c >> 8) & 0xFF, $c & 0xFF];
+                $spread = max($r, $g, $b) - min($r, $g, $b);
+                if ($a > 60 || $spread < 40 || max($r, $g, $b) < 40) {
+                    continue; // Transparent, grey, white or black: not a brand colour.
+                }
+                $key = ($r >> 5) . '-' . ($g >> 5) . '-' . ($b >> 5);
+                $buckets[$key] ??= [0, 0, 0, 0];
+                $buckets[$key] = [$buckets[$key][0] + 1, $buckets[$key][1] + $r, $buckets[$key][2] + $g, $buckets[$key][3] + $b];
+            }
+        }
+        if ($buckets === []) {
+            return null;
+        }
+        usort($buckets, static fn(array $p, array $q): int => $q[0] <=> $p[0]);
+        [$n, $r, $g, $b] = $buckets[0];
+        $main = [(int) ($r / $n), (int) ($g / $n), (int) ($b / $n)];
+        $light = array_map(static fn(int $v): int => (int) min(255, $v + (255 - $v) * 0.45), $main);
+
+        return [sprintf('#%02x%02x%02x', ...$main), sprintf('#%02x%02x%02x', ...$light)];
+    }
+
     /** A short link for the media worker, from inside. */
     public function workerUrl(WorkspaceEntity $workspace, int $seconds): ?string
     {

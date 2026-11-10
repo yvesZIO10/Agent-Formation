@@ -297,7 +297,8 @@ final class MontageTest extends AgentTestCase
         $this->fakeVoices($this->openAi, configured: false);
         $asset = $this->ready();
         self::assertNull($this->row($asset)['montage']);
-        self::assertSame(204, $this->call('/jobs/next')->getStatusCode());
+        // No montage: the staged guide comes at once, without any voice.
+        self::assertSame('render', $this->json($this->call('/jobs/next'))['kind']);
         self::assertSame([], $this->openAi->requests);
     }
 
@@ -329,8 +330,135 @@ final class MontageTest extends AgentTestCase
         }
     }
 
+    /**
+     * The staged guide (retours d'essai du 10/11): the worker gets signed pages to render with Chromium and the
+     * animations to make; only what it rendered is kept, and served in place of the guide the platform draws.
+     */
+    public function testTheGuideIsRenderedFromSignedPages(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $asset = $this->ready();
+        $id = (string) $asset->getId();
+        $job = $this->json($this->call('/jobs/next'));
+        self::assertSame(['render', 'r1_', 1], [$job['kind'], $job['prefix'], $job['version']]);
+        $names = array_column($job['pages'], 'name');
+        foreach (['r1_guide.pdf', 'r1_slides.pdf', 'r1_mask.png', 'r1_step_1.png', 'r1_background_2.png'] as $name) {
+            self::assertContains($name, $names);
+        }
+        self::assertSame(['r1_clip_1.mp4', 'r1_clip_2.mp4'], array_column($job['clips'], 'name'));
+        self::assertSame([0, 4000], [$job['clips'][0]['start_ms'], $job['clips'][1]['start_ms']], 'from the filmed video');
+        self::assertContains('app', $job['hosts']);
+
+        // A page opens only by its signed link: the guide, its steps, its text.
+        $guide = $job['pages'][0]['path'];
+        $page = $this->request('GET', $guide, null);
+        self::assertSame(200, $page->getStatusCode());
+        $html = (string) $page->getBody();
+        self::assertStringContainsString('Saisir une facture', $html);
+        self::assertStringContainsString('Ouvrez la facture. Puis cliquez sur Nouvelle.', $html);
+        self::assertStringContainsString("default-src 'none'", $page->getHeaderLine('Content-Security-Policy'));
+        self::assertSame(404, $this->request('GET', substr($guide, 0, -4) . '0000', null)->getStatusCode(), 'a signature changed');
+        self::assertSame(404, $this->request('GET', str_replace('/guide?', '/slides?', $guide), null)->getStatusCode(), 'the signature of another page');
+        self::assertSame(404, $this->request('GET', explode('?', $guide)[0], null)->getStatusCode(), 'no signature');
+
+        // Only names of this rendering, in the storage.
+        self::assertSame(422, $this->call("/jobs/$id/complete", ['files' => ['r2_guide.pdf']])->getStatusCode());
+        self::assertSame(422, $this->call("/jobs/$id/complete", ['files' => ['r1_guide.pdf']])->getStatusCode(), 'not in the storage');
+        $files = ['r1_guide.pdf' => '%PDF-1.7 rendu', 'r1_slides.pdf' => '%PDF-1.7 diapos', 'r1_step_1.png' => 'png', 'r1_clip_1.mp4' => 'mp4'];
+        $urls = $this->json($this->call("/jobs/$id/uploads", ['files' => array_keys($files)]))['urls'];
+        foreach ($files as $name => $body) {
+            (new Client())->put($urls[$name], ['body' => $body]);
+        }
+        self::assertSame(200, $this->call("/jobs/$id/complete", ['files' => array_keys($files)])->getStatusCode());
+        self::assertSame('ready', $this->connection()->fetchOne('SELECT render FROM media_asset'));
+
+        $base = "/api/workspaces/{$this->c->id()}/media/{$id}";
+        self::assertSame('%PDF-1.7 rendu', (string) $this->request('GET', "$base/guide", $this->c->creator)->getBody(), 'the rendered guide');
+        self::assertSame('%PDF-1.7 diapos', (string) $this->request('GET', "$base/slides", $this->c->creator)->getBody());
+        $zip = $this->request('GET', "$base/steps", $this->c->creator);
+        self::assertSame(['application/zip', 'attachment; filename="captures.zip"'], [$zip->getHeaderLine('Content-Type'), $zip->getHeaderLine('Content-Disposition')]);
+        $path = (string) tempnam(sys_get_temp_dir(), 'z');
+        file_put_contents($path, (string) $zip->getBody());
+        $archive = new \ZipArchive();
+        $archive->open($path);
+        self::assertSame('png', $archive->getFromName('etape-01.png'));
+        $archive->close();
+        unlink($path);
+        self::assertSame(200, $this->request('GET', "$base/clips", $this->c->creator)->getStatusCode());
+        $view = $this->json($this->request('GET', $base, $this->c->creator))['data']['presentation'];
+        self::assertSame(['ready', "$base/slides", "$base/steps"], [$view['render'], $view['exports']['slides'], $view['exports']['steps']]);
+        self::assertSame(403, $this->request('GET', "$base/slides", $this->c->learner)->getStatusCode(), 'a learner does not, yet (lot 6)');
+        self::assertSame(404, $this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id/slides", $this->company('autre')->owner)->getStatusCode());
+    }
+
+    public function testTheCreatorChangesALayoutAndTheGuideIsRenderedAgain(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $asset = $this->ready();
+        $base = "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}";
+        $this->connection()->executeStatement("UPDATE media_asset SET render = 'ready'");
+
+        $changed = $this->request('PUT', "$base/layouts", $this->c->creator, ['layouts' => ['1' => 'sequence']]);
+        self::assertSame(200, $changed->getStatusCode(), (string) $changed->getBody());
+        self::assertSame(['kind' => 'sequence', 'group' => [1, 2]], $this->json($changed)['layouts']['1'], 'the click, then its typing, together');
+        self::assertSame('pending', $this->connection()->fetchOne('SELECT render FROM media_asset'), 'rendered again');
+        $back = $this->json($this->request('PUT', "$base/layouts", $this->c->creator, ['layouts' => ['1' => 'auto']]));
+        self::assertSame(['kind' => 'full'], $back['layouts']['1']);
+        foreach ([['1' => 'paillettes'], ['9' => 'full'], []] as $wrong) {
+            self::assertSame(400, $this->request('PUT', "$base/layouts", $this->c->creator, ['layouts' => $wrong])->getStatusCode(), json_encode($wrong) ?: '');
+        }
+        self::assertSame(404, $this->request('PUT', "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}/layouts", $this->company('autre')->owner, ['layouts' => ['1' => 'full']])->getStatusCode());
+
+        // The very page the worker renders, for the canvas: inside this application's frames only.
+        $preview = $this->request('GET', "$base/preview/step-1", $this->c->creator);
+        self::assertSame(200, $preview->getStatusCode());
+        self::assertStringContainsString('class="scene', (string) $preview->getBody());
+        self::assertStringContainsString("frame-ancestors 'self'", $preview->getHeaderLine('Content-Security-Policy'));
+        self::assertSame(404, $this->request('GET', "$base/preview/autre-chose", $this->c->creator)->getStatusCode());
+    }
+
+    public function testTheStyleIsTheCompanysAndRendersItsGuidesAgain(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $this->ready();
+        $this->connection()->executeStatement("UPDATE media_asset SET render = 'ready'");
+        $path = "/api/workspaces/{$this->c->id()}/guide-theme";
+
+        self::assertSame('auto', $this->json($this->request('GET', $path, $this->c->creator))['theme']['background']);
+        self::assertSame(403, $this->request('PUT', $path, $this->c->creator, ['theme' => ['background' => 'ocean']])->getStatusCode(), 'a creator does not set the style');
+        self::assertSame(400, $this->request('PUT', $path, $this->c->owner, ['theme' => ['color' => 'rouge']])->getStatusCode());
+        $saved = $this->request('PUT', $path, $this->c->owner, ['theme' => ['background' => 'ocean', 'corners' => 'round', 'shadow' => 'strong']]);
+        self::assertSame(200, $saved->getStatusCode(), (string) $saved->getBody());
+        self::assertSame(['ocean', 'round'], [$this->json($saved)['theme']['background'], $this->json($saved)['theme']['corners']]);
+        self::assertSame('pending', $this->connection()->fetchOne('SELECT render FROM media_asset'), 'its guides follow');
+
+        $preview = $this->request('GET', $path . '/preview?theme=' . rawurlencode('{"background":"aurore"}'), $this->c->owner);
+        self::assertSame(200, $preview->getStatusCode());
+        self::assertStringContainsString('#e0607e', (string) $preview->getBody(), 'the style being chosen, not yet saved');
+        self::assertSame(404, $this->request('GET', "/api/workspaces/{$this->c->id()}/guide-theme", $this->company('autre')->owner)->getStatusCode());
+    }
+
+    /**
+     * What the workstation captured (PR 46): the screen before and after a step, the point clicked. A capture that
+     * never comes holds nothing back; the guide shows the point with a magnifier.
+     */
+    public function testTheCapturesOfTheWorkstationStageTheGuide(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $asset = $this->ready(captures: true);
+        self::assertEquals(['point' => [0.5, 0.25], 'change' => 0.05, 'before' => 'avant_1.jpg', 'after' => 'apres_1.jpg'], $asset->getSteps()['1'] ?? null);
+        self::assertArrayNotHasKey('point', $asset->getSteps()['2'] ?? [], 'a typing has no point');
+
+        $base = "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}";
+        $view = $this->json($this->request('GET', $base, $this->c->creator))['data']['presentation'];
+        self::assertSame('zoom', $view['layouts']['1']['kind'], 'a click with its point: a magnifier');
+        $html = (string) $this->request('GET', "$base/preview/step-1", $this->c->creator)->getBody();
+        self::assertStringContainsString('class="loupe"', $html);
+        self::assertStringContainsString('avant_1.jpg', $html, 'the clean capture, not the frame of the video');
+    }
+
     /** A filmed video of two steps, sent, then prepared by the worker as in lot 4. */
-    private function ready(): MediaAssetEntity
+    private function ready(bool $captures = false): MediaAssetEntity
     {
         $agent = $this->paired()['token'];
         $requestId = $this->trainingRequest();
@@ -353,11 +481,25 @@ final class MontageTest extends AgentTestCase
         $this->request('PATCH', "$requests/$requestId", $this->c->creator, ['decision' => 'validated']);
         $this->request('PATCH', "$requests/$requestId", $this->c->creator, ['decision' => 'recording']);
         $recording = $this->json($this->agent('POST', '/api/agent/runs', $agent, ['request_id' => $requestId]))['id'];
-        $upload = $this->json($this->agent('POST', "/api/agent/runs/$recording/video", $agent, [
+        $announce = [
             'size' => 6, 'sha256' => hash('sha256', 'source'), 'duration_ms' => 9000,
             'chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 4000, 'click_ms' => 1500], ['step' => 2, 'start_ms' => 4000, 'end_ms' => 9000]],
-        ]));
+        ];
+        if ($captures) {
+            $bad = $this->agent('POST', "/api/agent/runs/$recording/video", $agent, $announce + ['captures' => ['../ailleurs.jpg']]);
+            self::assertSame(422, $bad->getStatusCode(), 'a capture is named as a file of the video');
+            $announce['chapters'][0] += ['point' => [0.5, 0.25], 'ecart' => 0.05, 'avant' => 'avant_1.jpg', 'apres' => 'apres_1.jpg'];
+            $announce['chapters'][1] += ['point' => [7, 7], 'ecart' => 0.6, 'avant' => 'avant_2.jpg', 'apres' => 'pas_annoncee.jpg'];
+            $announce['captures'] = ['avant_1.jpg', 'apres_1.jpg', 'avant_2.jpg'];
+        }
+        $upload = $this->json($this->agent('POST', "/api/agent/runs/$recording/video", $agent, $announce));
         (new Client())->put($upload['parts'][0]['url'], ['body' => 'source']);
+        if ($captures) {
+            self::assertSame(['avant_1.jpg', 'apres_1.jpg', 'avant_2.jpg'], array_column($upload['captures'], 'name'), 'only what was announced');
+            (new Client())->put($upload['captures'][0]['url'], ['body' => CompanyLogoTest::image('jpeg', 640, 360), 'headers' => ['Content-Type' => 'application/octet-stream']]);
+            $again = $this->json($this->agent('GET', "/api/agent/runs/$recording/video", $agent));
+            self::assertSame(['apres_1.jpg', 'avant_2.jpg'], array_column($again['captures'], 'name'), 'only those not received');
+        }
         $this->agent('POST', "/api/agent/runs/$recording/video/complete", $agent);
 
         $asset = $this->em()->find(MediaAssetEntity::class, new Id($upload['asset_id']));

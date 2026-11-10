@@ -61,6 +61,10 @@ class WorkspaceEntity
     #[ORM\Column(name: 'logo_key', type: Types::STRING, length: 255, nullable: true)]
     private ?string $logoKey = null;
 
+    /** @var array<string,mixed>|null The style of its guides (retours d'essai du 10/11), or the defaults. */
+    #[ORM\Column(name: 'guide_theme', type: Types::JSON, nullable: true)]
+    private ?array $guideTheme = null;
+
     #[ORM\Column(type: Types::JSON, name: "address", nullable: true)]
     protected null|array|Address $address = null;
 
@@ -220,6 +224,18 @@ class WorkspaceEntity
     public function setLogoKey(?string $key): void
     {
         $this->logoKey = $key;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function getGuideTheme(): ?array
+    {
+        return $this->guideTheme;
+    }
+
+    /** @param array<string,mixed> $theme */
+    public function setGuideTheme(array $theme): void
+    {
+        $this->guideTheme = $theme;
     }
 
     public function getCreatedAt(): DateTimeInterface

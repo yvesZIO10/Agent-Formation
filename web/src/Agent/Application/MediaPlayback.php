@@ -66,6 +66,23 @@ class MediaPlayback
                 'logo_url' => CompanyLogos::url($asset->getWorkspace()),
                 'pdf_url' => $ready ? "{$base}/guide" : null,
             ],
+            // The staged guide (retours du 10/11): the layout of each step, where its rendering is, what it exports.
+            'presentation' => [
+                'layouts' => GuideLayouts::choose(
+                    array_values(array_filter($this->scenario($asset)['etapes'] ?? [], 'is_array')),
+                    $asset->getSteps() ?? [],
+                    $asset->getPresentation()['chosen'] ?? [],
+                ),
+                'chosen' => (object) ($asset->getPresentation()['chosen'] ?? []),
+                'render' => $asset->getRender(),
+                'exports' => [
+                    'guide' => $ready ? "{$base}/guide" : null,
+                    'slides' => isset($asset->getPresentation()['documents']['slides_pdf']) ? "{$base}/slides" : null,
+                    'steps' => ($asset->getPresentation()['documents']['steps_png'] ?? []) !== [] ? "{$base}/steps" : null,
+                    'clips' => ($asset->getPresentation()['documents']['clips_mp4'] ?? []) !== [] ? "{$base}/clips" : null,
+                ],
+                'preview' => "{$base}/preview",
+            ],
         ];
     }
 
@@ -253,13 +270,30 @@ class MediaPlayback
     {
         $target = (string) ($step['cible'] ?? '');
         $value = (string) ($step['valeur'] ?? '');
+        $named = self::named($target);
         $said = match ($step['action'] ?? '') {
-            'type' => "Saisir « {$value} » dans « {$target} »",
-            'key' => $target === '' || $target === 'Clavier' ? "Touche « {$value} »" : "Touche « {$value} » sur « {$target} »",
-            default => (self::CLICKS[$step['action'] ?? ''] ?? self::CLICKS['left_click']) . " « {$target} »",
+            'type' => $target === '' ? 'Saisir « ' . trim($value) . ' »' : 'Saisir « ' . trim($value) . " » dans {$named}",
+            'key' => $target === '' || $target === 'Clavier' ? "Touche « {$value} »" : "Touche « {$value} » sur {$named}",
+            default => (self::CLICKS[$step['action'] ?? ''] ?? self::CLICKS['left_click']) . " {$named}",
         };
 
         return "Étape {$number} · {$said}";
+    }
+
+    /**
+     * A target in a title. The agent often describes it with its label in quotes and where it is (« Champ de recherche
+     * « Rechercher » en haut de la page »): the title keeps the element and its label, never quotes in quotes.
+     */
+    private static function named(string $target): string
+    {
+        if (preg_match('/\A([^«»]*«[^«»]*»)/u', $target, $m) !== 1) {
+            return "« {$target} »";
+        }
+        $named = trim($m[1]);
+        // A word, not a name: lower case (« champ »), unless it is an acronym (« URL »).
+        $second = mb_substr($named, 1, 1);
+
+        return $second !== '' && mb_strtolower($second) === $second ? mb_strtolower(mb_substr($named, 0, 1)) . mb_substr($named, 1) : $named;
     }
 
     /** Markdown as plain text: what a subtitle can show. */

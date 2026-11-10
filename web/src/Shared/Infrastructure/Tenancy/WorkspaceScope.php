@@ -18,7 +18,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * - disable(): cron.php, bin/console, /admin (AuthorizationMiddleware);
  * - global(): payment webhooks and callbacks, reading an invitation by its
  *   token, deleting one's own account, reading a workstation by its token and
- *   a pairing code by its hash.
+ *   a pairing code by its hash, a page of a guide by its signed link (render).
  */
 class WorkspaceScope
 {

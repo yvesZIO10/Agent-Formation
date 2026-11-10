@@ -47,7 +47,8 @@ final class MediaWorkerJobsTest extends AgentTestCase
 
     public function testOnlyTheWorkerOfThePlatformIsAnswered(): void
     {
-        self::assertSame(404, $this->worker('/jobs/next', [], 'a' . substr($this->token, 1))->getStatusCode());
+        $wrong = ($this->token[0] === 'a' ? 'b' : 'a') . substr($this->token, 1);
+        self::assertSame(404, $this->worker('/jobs/next', [], $wrong)->getStatusCode());
         self::assertSame(404, $this->worker('/jobs/next', [], '')->getStatusCode());
         $proxied = $this->request('POST', '/api/media-worker/jobs/next', null, [], ['Authorization' => "Bearer {$this->token}", 'X-Forwarded-For' => '203.0.113.9']);
         self::assertSame(404, $proxied->getStatusCode(), 'never through a proxy: the call came from outside');
@@ -83,7 +84,9 @@ final class MediaWorkerJobsTest extends AgentTestCase
         self::assertSame(['ready', 2960], [$row['status'], (int) $row['duration_ms']]);
         self::assertStringNotContainsString(base64_encode($key), (string) $row['hls_key'], 'the key is kept encrypted');
         self::assertSame($key, $this->service(EncrypterInterface::class)->decrypt((string) $row['hls_key'], 'media_key:' . $this->asset));
-        self::assertSame(404, $this->worker("/jobs/{$this->asset}/complete", $made)->getStatusCode(), 'a ready video is no job any more');
+        // Its staged guide comes next (retours du 10/11): a job of its own, which only takes the files it rendered.
+        self::assertSame('pending', $this->connection()->fetchOne('SELECT render FROM media_asset'));
+        self::assertSame(422, $this->worker("/jobs/{$this->asset}/complete", $made)->getStatusCode(), 'the video is not prepared twice');
     }
 
     public function testAFailedTryComesBackThenTheLastGivesTheQuotaBack(): void

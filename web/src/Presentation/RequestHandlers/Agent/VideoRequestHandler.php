@@ -54,6 +54,7 @@ class VideoRequestHandler extends WorkstationApi implements RequestHandlerInterf
                 is_string($body['sha256'] ?? null) ? $body['sha256'] : '',
                 is_int($body['duration_ms'] ?? null) ? $body['duration_ms'] : 0,
                 $body['chapters'] ?? [],
+                $body['captures'] ?? null,
             );
         } catch (InvalidArgumentException $invalid) {
             throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_video');

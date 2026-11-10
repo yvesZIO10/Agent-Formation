@@ -6,6 +6,8 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Application\CompanyLogos;
 use Agent\Application\MediaPlayback;
+use Agent\Domain\Entities\MediaAssetEntity;
+use Agent\Infrastructure\MediaStore;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -25,7 +27,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Nothing is cached anywhere: the links expire, the key is never stored.
  */
 #[Route(path: '/[uuid:id]/media/[uuid:mid]/hls/[:name]', method: RequestMethod::GET)]
-#[Route(path: '/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide:part]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide|slides|steps|clips:part]', method: RequestMethod::GET)]
 class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -33,6 +35,7 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
         private EntityManagerInterface $em,
         private MediaPlayback $playback,
         private CompanyLogos $logos,
+        private MediaStore $store,
     ) {
     }
 
@@ -40,10 +43,24 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
     {
         $asset = $this->asset($this->ac, $this->em, $request);
         $name = (string) $request->getAttribute('name');
-        [$body, $type] = match ($request->getAttribute('part')) {
+        $documents = $asset->getPresentation()['documents'] ?? [];
+        $part = (string) $request->getAttribute('part');
+        [$body, $type] = match ($part) {
             'key' => [$this->playback->key($asset), 'application/octet-stream'],
             'subtitles' => [$this->playback->subtitles($asset), 'text/vtt; charset=utf-8'],
-            'guide' => [$this->playback->guidePdf($asset, $this->logos->jpeg($asset->getWorkspace())), 'application/pdf'],
+            // The staged guide once rendered (retours du 10/11); until then, the one the platform draws.
+            'guide' => [
+                isset($documents['guide_pdf'])
+                    ? $this->store->read($asset->prefix() . 'hls/' . $documents['guide_pdf'])
+                    : $this->playback->guidePdf($asset, $this->logos->jpeg($asset->getWorkspace())),
+                'application/pdf',
+            ],
+            'slides' => [
+                isset($documents['slides_pdf']) ? $this->store->read($asset->prefix() . 'hls/' . $documents['slides_pdf']) : throw new NotFoundException(param: 'part'),
+                'application/pdf',
+            ],
+            'steps' => [$this->zip($asset, $documents['steps_png'] ?? [], 'png'), 'application/zip'],
+            'clips' => [$this->zip($asset, $documents['clips_mp4'] ?? [], 'mp4'), 'application/zip'],
             default => [
                 $name === 'master'
                     ? $this->playback->master($asset)
@@ -61,6 +78,37 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
             'Cache-Control' => 'no-store, private',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox",
-        ] + ($type === 'application/pdf' ? ['Content-Disposition' => 'attachment; filename="guide.pdf"'] : []));
+        ] + (in_array($type, ['application/pdf', 'application/zip'], true)
+            ? ['Content-Disposition' => 'attachment; filename="' . match ($part) {
+                'slides' => 'diaporama.pdf',
+                'steps' => 'captures.zip',
+                'clips' => 'animations.zip',
+                default => 'guide.pdf',
+            } . '"']
+            : []));
+    }
+
+    /**
+     * The rendered files of a kind, in a zip named by step: « etape-03.png ».
+     *
+     * @param mixed $files by step
+     */
+    private function zip(MediaAssetEntity $asset, mixed $files, string $extension): string
+    {
+        if (!is_array($files) || $files === []) {
+            throw new NotFoundException(param: 'part');
+        }
+        $path = (string) tempnam(sys_get_temp_dir(), 'zip');
+        $zip = new \ZipArchive();
+        $zip->open($path, \ZipArchive::OVERWRITE);
+        ksort($files, SORT_NUMERIC);
+        foreach ($files as $step => $name) {
+            $zip->addFromString(sprintf('etape-%02d.%s', (int) $step, $extension), $this->store->read($asset->prefix() . 'hls/' . $name));
+        }
+        $zip->close();
+        $body = (string) file_get_contents($path);
+        unlink($path);
+
+        return $body;
     }
 }

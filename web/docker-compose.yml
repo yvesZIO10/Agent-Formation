@@ -95,6 +95,8 @@ services:
         required: false
     environment:
       PLATFORM_URL: "http://app:8080"
+    # Chromium (le guide mis en scène) a besoin de mémoire partagée.
+    shm_size: 1gb
     tmpfs:
       - /work:size=8g,mode=1777
     depends_on:

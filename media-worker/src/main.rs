@@ -4,6 +4,7 @@
 //! son jeton ; le stockage, il ne le voit que par des liens signés.
 mod hls;
 mod montage;
+mod rendu;
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -86,7 +87,7 @@ fn traiter(plateforme: &Plateforme, travail: &Path, tache: &Value) {
     let id = tache["id"].as_str().unwrap_or_default().to_string();
     let dossier = travail.join(&id);
     println!("vidéo {id}, essai {}", tache["attempt"]);
-    let resultat = preparer(plateforme, &dossier, tache);
+    let resultat = if tache["kind"] == "render" { rendre(plateforme, &dossier, tache) } else { preparer(plateforme, &dossier, tache) };
     let _ = fs::remove_dir_all(&dossier);
     match resultat {
         Ok(()) => println!("vidéo {id} prête"),
@@ -196,6 +197,82 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
         (200, _) => Ok(()),
         (statut, corps) => Err(format!("résultat refusé ({statut}) : {}", corps["message"])),
     }
+}
+
+/// Le guide mis en scène (retours d'essai du 10/11) : les pages que la plateforme a signées, rendues par Chromium, et
+/// une animation par étape, posée par ffmpeg sur le fond que Chromium a rendu. Tout part dans le stockage, ou rien.
+fn rendre(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), String> {
+    let id = tache["id"].as_str().unwrap_or_default();
+    fs::create_dir_all(dossier).map_err(|e| e.to_string())?;
+    let chromium = std::env::var("CHROMIUM").unwrap_or_else(|_| "chromium".into());
+    let mut hotes: Vec<&str> = tache["hosts"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    // La plateforme sous un nom à Chromium : `app` est une extension que Chrome force en HTTPS (liste HSTS).
+    let (base, alias) = alias_plateforme(&plateforme.adresse);
+    if let Some(regle) = &alias {
+        hotes.push(regle);
+    }
+    let nom_sur = |n: &str| !n.is_empty() && n.len() <= 64 && n.bytes().all(|o| o.is_ascii_lowercase() || o.is_ascii_digit() || b"_.-".contains(&o));
+    let mut noms = Vec::new();
+    for page in tache["pages"].as_array().into_iter().flatten() {
+        let nom = page["name"].as_str().filter(|n| nom_sur(n)).ok_or("page sans nom sûr")?;
+        let sortie = match page["format"].as_str() {
+            Some("png") => rendu::Sortie::Png {
+                largeur: page["width"].as_u64().unwrap_or(1600).min(4000) as u32,
+                hauteur: page["height"].as_u64().unwrap_or(1000).min(4000) as u32,
+            },
+            _ => rendu::Sortie::Pdf,
+        };
+        // La plateforme donne un chemin signé ; le préparateur y met sa propre adresse, la seule qu'il connaisse.
+        let url = format!("{base}{}", page["path"].as_str().filter(|p| p.starts_with("/render/")).ok_or("page sans chemin signé")?);
+        rendu::page(&chromium, &url, &sortie, &dossier.join(nom), &hotes)?;
+        noms.push(nom.to_string());
+    }
+    let clips: Vec<&Value> = tache["clips"].as_array().into_iter().flatten().collect();
+    if !clips.is_empty() {
+        let source = dossier.join("source.mp4");
+        telecharger(&plateforme.http, tache["source_url"].as_str().unwrap_or_default(), &source, tache)?;
+        for clip in clips {
+            let nom = clip["name"].as_str().filter(|n| nom_sur(n)).ok_or("animation sans nom sûr")?;
+            let page = |cle: &str| clip[cle].as_str().filter(|n| noms.iter().any(|x| x == n)).map(|n| dossier.join(n));
+            let (Some(fond), Some(masque)) = (page("background"), page("mask")) else { return Err(format!("{nom} : fond ou masque absent")) };
+            let c = &clip["frame"];
+            let cadre = rendu::Cadre {
+                x: c["x"].as_u64().unwrap_or(0) as u32,
+                y: c["y"].as_u64().unwrap_or(0) as u32,
+                largeur: c["width"].as_u64().unwrap_or(1200).max(2) as u32 & !1,
+                hauteur: c["height"].as_u64().unwrap_or(750).max(2) as u32 & !1,
+            };
+            let plage = (clip["start_ms"].as_u64().unwrap_or(0), clip["end_ms"].as_u64().unwrap_or(0));
+            rendu::animation(&source, plage, &fond, &masque, cadre, &dossier.join(nom))?;
+            noms.push(nom.to_string());
+        }
+    }
+    let mut liens = serde_json::Map::new();
+    for paquet in noms.chunks(PAQUET_LIENS) {
+        match plateforme.appel(&format!("/jobs/{id}/uploads"), json!({"files": paquet}))? {
+            (200, corps) => liens.extend(corps["urls"].as_object().cloned().unwrap_or_default()),
+            (statut, corps) => return Err(format!("liens refusés ({statut}) : {}", corps["message"])),
+        }
+    }
+    for nom in &noms {
+        let url = liens.get(nom).and_then(Value::as_str).ok_or(format!("pas de lien pour {nom}"))?;
+        envoyer(&plateforme.http, url, &dossier.join(nom))?;
+    }
+    match plateforme.appel(&format!("/jobs/{id}/complete"), json!({"files": noms}))? {
+        (200, _) => Ok(()),
+        (statut, corps) => Err(format!("résultat refusé ({statut}) : {}", corps["message"])),
+    }
+}
+
+/// L'adresse de la plateforme pour Chromium, et la règle qui la renvoie vers le vrai hôte : `http://app:8080` devient
+/// `http://plateforme.interne:8080`, avec `plateforme.interne=app`.
+fn alias_plateforme(adresse: &str) -> (String, Option<String>) {
+    let Some((schema, reste)) = adresse.split_once("://") else { return (adresse.into(), None) };
+    let (hote, suite) = reste.split_once(':').or_else(|| reste.split_once('/')).map_or((reste, ""), |(h, _)| (h, &reste[h.len()..]));
+    if hote.contains('.') {
+        return (adresse.into(), None); // Un vrai nom de domaine : rien à renvoyer.
+    }
+    (format!("{schema}://plateforme.interne{suite}"), Some(format!("plateforme.interne={hote}")))
 }
 
 /// Les pistes de voix, le plan et la vidéo montée. Rend aussi où chaque voix commence, pour les sous-titres.
@@ -316,6 +393,9 @@ fn envoyer(http: &Agent, url: &str, fichier: &Path) -> Result<(), String> {
         Some("m3u8") => "application/vnd.apple.mpegurl",
         Some("ts") => "video/mp2t",
         Some("jpg") => "image/jpeg",
+        Some("png") => "image/png",
+        Some("pdf") => "application/pdf",
+        Some("mp4") => "video/mp4",
         _ => "application/octet-stream",
     };
     let octets = fs::read(fichier).map_err(|e| e.to_string())?;
@@ -341,4 +421,15 @@ pub fn aleatoire<const N: usize>() -> io::Result<[u8; N]> {
     let mut octets = [0u8; N];
     File::open("/dev/urandom")?.read_exact(&mut octets)?;
     Ok(octets)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn la_plateforme_sous_un_nom_que_chrome_ne_force_pas_en_https() {
+        assert_eq!(alias_plateforme("http://app:8080"), ("http://plateforme.interne:8080".into(), Some("plateforme.interne=app".into())));
+        assert_eq!(alias_plateforme("https://plateforme.example.com"), ("https://plateforme.example.com".into(), None));
+    }
 }
