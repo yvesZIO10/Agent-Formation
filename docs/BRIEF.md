@@ -225,6 +225,11 @@ Dans tous les cas, l'utilisateur doit pouvoir arrêter l'agent instantanément.
 
 **Décision du 30/10/2026.** Le poste d'enregistrement recommandé est une machine dédiée, physique ou virtuelle, toujours allumée, avec une session ouverte. C'est le mode par défaut : le créateur reste dans la conversation et ne touche jamais à cette machine. L'installation sur le PC de l'utilisateur reste possible pour l'essai (C13) et les petites équipes : l'agent le prévient avant de prendre la main, et la conversation reste identique. Le même agent couvre les deux cas. La capture en machine virtuelle reste à mesurer.
 
+**Révisé le 10/11/2026 par le fondateur.**
+- **Par défaut, le poste est le PC du responsable de formation.** Il installe l'app sur son PC, fait ses tutos et les publie pour son entreprise. La machine dédiée reste une option.
+- **Chaque PC est indépendant.** Il appartient à la personne qui l'a appairé et ne prend que ses demandes à elle.
+- **La facturation suit Claude Team** : des sièges Créateur et Apprenant (voir `docs/BACKLOG.md`, lot 5, chantier 1).
+
 **Voix off.** Une interface de synthèse vocale avec plusieurs fournisseurs interchangeables, dont au moins une option locale. Avatawork intègre déjà ElevenLabs, Google, Azure et Speechify : reprends le modèle de ses adaptateurs. Français par défaut, autres langues prévues.
 
 ### API agent

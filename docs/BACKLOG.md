@@ -35,8 +35,8 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Saisir la clé OpenAI dans l'administration | Fondateur | Fait le 09/11 |
 | ☑ | Choisir la voix à l'écoute | Fondateur | « coral » d'OpenAI, le 09/11 |
 | ☑ | **B. Au film** : zooms d'OpenScreen comptés, instant du clic de chaque étape | Claude | Essai réel du 09/11 ; anneau essayé puis écarté par le fondateur |
-| ☑ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Décidé le 09/11 : le créateur choisit le poste |
-| ☐ | Le créateur choisit le poste qui tourne sa demande | Claude | À faire avant le test client |
+| ☑ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Décidé le 09/11 : le créateur choisit le poste ; **révisé le 10/11** : pas de choix du PC, des PC indépendants et un forfait par créateur |
+| ◐ | Des PC indépendants et la facturation par sièges, comme Claude Team (siège Créateur, siège Apprenant à petit prix) | Claude | Plan approuvé le 10/11 : PR A, B et C (détail plus bas) ; à faire avant le test client |
 | ☐ | Image Piper (voix locale de secours, environ 60 Mo à télécharger) | Fondateur | Pas maintenant (décision du 09/11) |
 | ☑ | **C. Montage** : voix calée étape par étape, sous-titres tirés de la voix | Claude | Essai réel du 09/11 ; introduction sur la première image, sans image de titre |
 | ☑ | Noter le coût de chaque appel de voix (prépare C12) | Claude | Fait le 09/11 : coût par piste et total par vidéo |
@@ -46,7 +46,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Conversation orale en direct dans le chat (gpt-realtime-2.1, comme ChatGPT) | Claude | Fusionnée le 10/11 (PR 40), avec la correction « demande terminée » (PR 41) |
 | ☑ | Tutos web joués en arrière-plan : la personne garde son poste | Claude | 10/11, `feat/web-arriere-plan` ; essai réel réussi (Wikipédia, 3 étapes, 2 zooms) |
 | ☐ | Navigateur en arrière-plan : nouvel onglet ouvert par un lien, alertes, choix de fichier, impression | Claude | Pas encore traités |
-| ☐ | Logiciels de bureau : demander la permission avant de prendre le poste, puis encadrer l'écran comme le computer use de Claude | Claude | Codé (PR 43) ; à refaire en design de marque, puis essai réel |
+| ☐ | Logiciels de bureau : demander la permission avant de prendre le poste, puis encadrer l'écran comme le computer use de Claude | Claude | Codé en design de marque (PR 43, fusionnée) ; essai réel à faire |
 | ☑ | Aucune fenêtre native de Windows : la permission en fenêtre de marque, chic et moderne | Claude | Fait le 10/11 (PR 43) ; les autres messages de l'agent restent à faire |
 | ☑ | Le cadre copie celui de Claude dans Chrome (halo), au web comme au bureau, avec une pastille qui dit le geste (« Clic ») | Claude | Fait le 10/11 (PR 43), en vert Agent-Formation, validé par le fondateur |
 | ☑ | Le PDF quitte le chat : il se télécharge depuis le canevas, avec couverture, sommaire paginé, pages numérotées, deux étapes par page | Claude | Fait le 10/11 (PR 45) ; un PDF du scénario avant le film reste à faire |
@@ -56,7 +56,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Remise en état entre répétition et film pour un logiciel métier | Fondateur | Décidé le 10/11 : l'agent ne supprime rien, il le signale dans le fil (PR 45) |
 | ☑ | Guide mis en scène à la manière de shots.so : capture mise en scène, PDF A4 et diaporama rendus par Chromium, PNG et animations par étape, style par entreprise, mise en page par étape | Claude | Fait le 10/11 (PR 47, captures du poste en PR 46) ; essai réel avec les captures du poste fait le 10/11 (Wikipédia, 3 étapes), loupe et titres des étapes corrigés |
 | ⏸ | **Le guide PDF ne convient pas au fondateur** : à reprendre | Fondateur, puis Claude | Dit le 10/11 ; on y reviendra, le fondateur dira ce qui ne va pas |
-| ☐ | Fusionner les PR 42 à 47, dans l'ordre | Claude, sur « fusionne » | Ouvertes et empilées ; rien n'est fusionné |
+| ☑ | Fusionner les PR 42 à 47, dans l'ordre | Claude, sur « fusionne » | Fait le 10/11, CI verte ; un test du worker qui échouait une fois sur 16 corrigé au passage |
 | ☐ | Image du media-worker : 1,41 Go avec Chromium (768 Mo avant) | Fondateur | À surveiller pour l'hébergement |
 | ☐ | Un logiciel à session (Bloc-notes de Windows 11) rouvre les onglets de la personne : ils apparaissent dans la vidéo | Fondateur | Vu à l'essai du 10/11 ; filmer sur un poste ou une session dédiés |
 | ☑ | Les messages de l'agent en carte de marque (la saisie d'un identifiant reste CredUI, pour la sécurité) | Claude | Fait le 10/11 (PR 45) |
@@ -67,23 +67,285 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☐ | Test client des 10 tutos | Fondateur | Condition pour livrer le lot |
 
 **Ordre proposé le 10/11, à confirmer :**
-1. Fusionner les PR 42 à 47.
-2. Le créateur choisit le poste.
+1. ~~Fusionner les PR 42 à 47~~ : fait le 10/11.
+2. Des PC indépendants et la facturation par sièges, comme Claude Team.
 3. Reprendre le guide PDF, quand le fondateur aura dit ce qui ne va pas.
-4. Le bureau en design de marque, puis les essais réels des PR 43 et 44.
+4. Les essais réels des PR 43 et 44, sur le bureau (le design de marque est déjà fait).
 5. Les cas restants du navigateur en arrière-plan.
 6. L'essai réel complet dans le bac à sable.
 7. Le test client des 10 tutos.
 
-## Plus tard : les lots suivants
+## Les lots en clair
 
-| | Lot | Contenu |
+Pour chaque lot : en quoi il consiste, ce que je fais, et ce que tu testes toi-même pour le livrer. Au début de chaque lot à venir, je te soumets un plan détaillé, et je ne code rien avant ton accord.
+
+### ☑ Lot 0 : preuve du rejeu
+
+- **En quoi il consiste.** Prouver, avant tout le reste, que l'agent sait refaire une tâche à l'identique, sans temps morts, et s'arrêter quand l'écran change.
+- **Ce que j'ai fait.** Le rejeu à l'aveugle a échoué : 17 sur 90. Le rejeu guidé l'a remplacé : 58 sur 60. J'ai ajouté un contrôle de chaque étape, séparé de l'agent, contre les faux succès.
+- **Ton test.** Clos le 01/11 : tu as jugé les vidéos montrables à un salarié.
+
+### ☑ Lot 1 : socle SaaS
+
+- **En quoi il consiste.** La plateforme où une entreprise s'inscrit, paie et organise ses équipes.
+- **Ce que j'ai fait.**
+  - Le socle extrait d'Avatawork, nettoyé.
+  - L'abonnement en francs CFA par Paystack, avec des quotas.
+  - Quatre rôles, des équipes et des invitations à usage unique.
+  - Le filtre par entreprise sur toutes les routes, et les écrans React.
+  - Docker et la CI.
+- **Ton test.** Inscrire une entreprise, payer en mode test, créer 3 équipes et inviter 15 membres en moins de 15 minutes.
+
+### ☑ Lot 2 : agent local
+
+- **En quoi il consiste.** Le programme installé sur un poste Windows, qui pilote les logiciels et filme.
+- **Ce que j'ai fait.**
+  - Le fork d'OpenScreen et l'agent en Rust.
+  - Le cycle complet : explorer, répéter, filmer.
+  - L'appairage par code ou par lien, et le coffre Windows pour les identifiants.
+  - Les actions interdites, le journal signé et l'installateur.
+- **Ton test.** Installer l'agent, l'appairer, obtenir une vidéo d'un scénario validé, et tester l'arrêt d'urgence.
+
+### ☑ Lot 3 : conversation du créateur
+
+- **En quoi il consiste.** Le créateur demande un tuto en une phrase et le corrige en conversation.
+- **Ce que j'ai fait.**
+  - Le fil de discussion en flux.
+  - Le canevas du scénario, avec ses versions.
+  - Les confirmations imposées par le serveur, par bouton.
+  - L'avancement en direct, qui continue quand l'onglet est fermé.
+- **Ton test.** Demander, corriger, valider, fermer l'onglet, revenir et retrouver l'avancement.
+
+### ☑ Lot 4 : envoi et lecture
+
+- **En quoi il consiste.** La vidéo filmée part sur la plateforme et se regarde en streaming, sans que les autres entreprises y aient accès.
+- **Ce que j'ai fait.**
+  - L'envoi par parties, qui reprend après une coupure.
+  - Le préparateur en Rust : HLS chiffré en 1080p, 720p et 360p, avec les miniatures.
+  - Le lecteur, avec les chapitres, les sous-titres et la vitesse.
+- **Ton test.** Passé le 09/11.
+
+### ◐ Lot 5 : montage automatique
+
+- **En quoi il consiste.** Le premier tuto complet, sans retouche : à partir d'une phrase, une vidéo avec voix off, sous-titres, chapitres et zooms, plus un guide écrit et un diaporama.
+- **Ce qui est fait.** La voix, les sous-titres, le guide mis en scène, les corrections en conversation, le web en arrière-plan, et la prise du poste au bureau, codée en design de marque.
+- **Ce que je ferai** : cinq chantiers, dans l'ordre proposé, détaillés ci-dessous.
+- **Ton test.** 10 tutos, dont au moins 8 publiables sans retouche.
+
+#### 1. Des PC indépendants et la facturation par sièges, comme Claude Team
+
+**Décidé par le fondateur le 10/11.**
+- **Pas de choix du PC.** On fait le tuto sur un PC, puis on le publie pour son entreprise. Chaque PC est indépendant.
+- **La facturation suit exactement Claude Team, sans rien réinventer.** Un siège par personne, payé par l'entreprise. Il y a deux types de siège : **Créateur** et **Apprenant**, à petit prix.
+
+Plan approuvé le 10/11 : trois PR, dans l'ordre.
+
+**Aujourd'hui.**
+- Un PC ne sait pas qui l'a appairé, et tout PC de l'entreprise prend n'importe quelle demande.
+- Seuls l'admin et le propriétaire peuvent appairer un PC.
+- L'abonnement a un prix fixe, et les membres, le stockage et les minutes de vidéo sont comptés pour toute l'entreprise.
+- Le renouvellement débite le montant de la première commande, sans quantité ni prorata.
+
+| | PR | Contenu |
 | --- | --- | --- |
-| ☐ | 6 | Catalogue, parcours, quiz, attribution, suivi, relances, attestations, liens de partage |
-| ☐ | 7 | Assistant des apprenants |
-| ☐ | 8 | Mise à jour automatique quand un logiciel change de version |
-| ☐ | 9 | Industrialisation : installation à grande échelle, comme le ferait un service informatique |
-| ☐ | C1 à C13 | Fonctions de la section 13, dans l'ordre que fixera le fondateur |
+| ◐ | **A. PC indépendants** | PR 49 ouverte le 10/11 ; essai réel à faire (appairer de nouveau le PC du fondateur) |
+| ◐ | **B. Sièges** | PR 50 ouverte le 10/11, empilée sur la 49 ; écrans à vérifier, prix à fixer |
+| ◐ | **C. Minutes par créateur et minutes en plus** | PR 51 ouverte le 10/11, empilée sur la 50 ; écrans à vérifier, prix de la minute à fixer |
+
+**A. PC indépendants**
+- Le code d'appairage et le PC gardent leur auteur, grâce à une colonne `user_id` sur `workstation` et sur `workstation_pairing_code`.
+- Un créateur appaire son propre PC : le droit TRAINING_REQUEST suffit.
+- Une demande n'est prise que par le PC de son auteur (`/requests/next` et `POST /runs`). « Reporter » la fait attendre son PC.
+- Un PC appairé avant ce changement ne prend plus rien. La page Postes dit « Appairez de nouveau ce PC ».
+- Le départ d'une personne révoque ses PC.
+- Le fil prévient le créateur : « Appairez votre PC », ou « Votre PC est hors ligne ».
+- La page Postes montre à un créateur ses PC. L'admin et le propriétaire voient tous les PC, avec la colonne « Appartient à ».
+
+**B. Sièges**
+- **Les règles de Claude Team** :
+  - le propriétaire, les admins et les créateurs occupent un siège Créateur, les apprenants un siège Apprenant ;
+  - une invitation en attente réserve le siège de son rôle.
+- **S'abonner** coûte (sièges Créateur × prix) + (sièges Apprenant × prix Apprenant), au mois ou à l'année.
+- **Ajouter des sièges** se paie au prorata, débité tout de suite. Une carte enregistrée est débitée par `charge_authorization` ; sinon, la page de paiement Paystack s'ouvre, ce qui couvre le mobile money. Les sièges ne s'ajoutent qu'après le paiement vérifié.
+- **Baisser le nombre de sièges** prend effet au renouvellement, jamais sous l'occupation, sans remboursement.
+- **Retirer une personne** libère son siège, qui reste payé jusqu'au renouvellement.
+- **Changer de rôle** demande un siège libre du nouveau type.
+- **Seul le propriétaire** achète, baisse ou paie. L'admin gère les membres.
+- **Le plan** porte :
+  - le prix du siège Créateur et celui du siège Apprenant ;
+  - les minutes et le stockage par siège Créateur ;
+  - au plus 150 sièges ;
+  - le prix de la minute en plus.
+- **Les plans `PROVISOIRE`** sont remplacés par « Équipe mensuel » et « Équipe annuel ». Leurs prix restent à fixer par le fondateur dans le super-admin.
+- **Les écrans** :
+  - Abonnement : sièges achetés, occupés et libres ; ajout de sièges avec le prorata affiché ; baisse au renouvellement ;
+  - Plans ;
+  - Membres : le type de siège de chacun ;
+  - super-admin.
+
+**C. Minutes par créateur et minutes en plus**
+- **Chaque créateur a ses minutes de vidéo** par période de 30 jours, débitées à l'auteur de la demande. Un créateur à sa limite ne gêne pas les autres.
+- **Le stockage reste commun.** Sa limite est le stockage par siège Créateur × le nombre de sièges Créateur.
+- **Les minutes en plus**, comme les crédits d'usage de Claude : le propriétaire les active et les achète d'avance. Elles valent 12 mois, ne sont pas remboursables, et ne servent qu'une fois les minutes incluses épuisées.
+- **Les plafonds de dépense** : un plafond mensuel pour l'entreprise et un par membre, fixés par le propriétaire.
+- **L'écran Usage** montre la consommation de chacun, le solde et les plafonds.
+
+**Les tests**
+- Isolation entre entreprises.
+- Le PC d'un collègue ne prend jamais ma demande.
+- Le prorata, la baisse au renouvellement, et un siège qui n'est ajouté qu'après le paiement.
+- Une invitation ou un changement de rôle refusé sans siège libre.
+- Un admin ne peut pas acheter.
+- Deux créateurs ont des compteurs indépendants.
+- Les minutes en plus s'arrêtent au plafond.
+- Le compte reste juste quand deux envois arrivent en même temps.
+
+**Ton test.**
+- Deux créateurs, chacun avec son PC : chacun ne fait que ses tutos et consomme ses propres minutes.
+- Un abonnement de 2 sièges Créateur et 5 sièges Apprenant, puis un siège ajouté au prorata, puis une baisse à l'échéance.
+- Le vrai mode test de Paystack attend les clés de test, qui sont à ressaisir.
+
+#### 2. Reprendre le guide PDF
+
+- **Aujourd'hui.** Un guide A4 rendu par Chromium :
+  - une couverture, un sommaire et deux étapes par page ;
+  - des captures mises en scène : plein cadre, zoom, avant/après ou séquence ;
+  - un style réglé par entreprise ;
+  - en plus, un diaporama 16:9.
+  Il ne te convient pas.
+- **Ce que je ferai.**
+  - **Recueillir ton avis** sur le PDF Wikipédia, page par page : couverture, sommaire, pages d'étapes, captures, typographie et densité. Un modèle de guide qui te plaît, même d'un autre produit, m'aiderait beaucoup.
+  - **Te proposer 2 ou 3 maquettes de pages**, rendues par le même moteur, avant de coder.
+  - **Appliquer celle que tu retiens**, à l'identique dans l'aperçu du canevas et dans le PDF.
+  - **Éprouver la tenue sur un long tuto**, de 100 étapes et 100 pages.
+  - **Le PDF du scénario avant le film**, resté à faire depuis la PR 45, si tu le veux toujours.
+- **Ton test.** Tu valides le PDF d'un vrai tuto.
+
+#### 3. Bureau : les essais réels des PR 43 et 44
+
+- **Correction du backlog.** Le design de marque est déjà fait dans la PR 43 :
+  - la carte de permission avec son compte à rebours ;
+  - le halo vert autour de l'écran ;
+  - la pastille qui dit le geste ;
+  - le bandeau « Arrêter ».
+  Aucune fenêtre n'est native, et rien n'apparaît dans la vidéo. Il reste à l'éprouver en réel.
+- **L'essai de la PR 43, sur Word.**
+  - La carte de permission s'affiche, avec son compte à rebours de 15 s.
+  - « Commencer » lance le film. « Reporter » remet la demande en attente, et l'agent redemande dix minutes plus tard.
+  - Pendant le film, le halo, le bandeau et la pastille s'affichent.
+  - La vidéo ne montre aucun de ces éléments.
+  - « Arrêter » et l'arrêt d'urgence fonctionnent, et le poste est rendu en l'état.
+- **L'essai de la PR 44, sur n'importe quel logiciel.**
+  - Un logiciel du menu Démarrer autre qu'Office.
+  - Un logiciel présent seulement sur le Bureau.
+  - Un logiciel introuvable : l'agent doit demander son emplacement au créateur.
+  - Le signalement, dans le fil, de ce que l'exploration et la répétition ont laissé.
+- **Les conditions.**
+  - Je te préviens avant de prendre la souris.
+  - L'agent de ton PC doit être mis à jour.
+  - Il vaut mieux filmer dans une session dédiée, parce que le Bloc-notes rouvre tes onglets.
+- **Ensuite.** Je corrige ce que l'essai trouve, puis j'écris le rapport.
+- **Ton test.** Tu lances toi-même une demande sur Word, puis une sur un autre logiciel.
+
+#### 4. Les cas restants du navigateur en arrière-plan
+
+- **Aujourd'hui.** L'agent pilote son propre Chrome par CDP, hors de ta vue. Il ne suit qu'un seul onglet, et il ne gère aucune boîte de dialogue.
+- **Ce que je ferai.**
+  - **Un nouvel onglet ou une nouvelle fenêtre ouverts par un lien.** L'agent suit le nouvel onglet, et le film continue dessus. À sa fermeture, il revient à l'onglet d'origine.
+  - **Les alertes** (alerte, confirmation, saisie, « quitter la page ? »).
+    - L'agent les détecte et y répond selon le scénario.
+    - Une confirmation qui mène à une action irréversible passe d'abord par la confirmation du créateur, selon les règles du lot 2.
+  - **Le choix d'un fichier.** L'agent intercepte la boîte de dialogue, et ne prend jamais un fichier du poste au hasard. ⏸ D'où vient le fichier ? Je propose un fichier d'exemple joint par le créateur à sa demande.
+  - **L'impression.** Aucune impression réelle n'a lieu : l'étape est montrée, et l'agent passe à la suite.
+  - **Les téléchargements**, rangés dans un dossier propre à l'agent. Ce cas n'était pas dans la liste : je le signale.
+  - **Les tests.** Des tests par CDP simulé, puis un essai réel sur une page de test.
+- **Ton test.** Un tuto web qui ouvre un lien dans un nouvel onglet et confirme une alerte.
+
+#### 5. L'essai réel complet dans le bac à sable
+
+- **En quoi il consiste.** Le bac à sable Windows est un PC neuf, comme chez un client. J'y refais tout le parcours, sans raccourci.
+- **Ce que je ferai.**
+  - Installer l'agent en silence et l'appairer.
+  - Faire une demande en une phrase.
+  - Dérouler la suite : exploration, scénario, validation, répétition, film, envoi et préparation.
+  - Vérifier le montage : voix, sous-titres, chapitres, guide, diaporama, captures et animations.
+  - Faire un tuto web et un tuto de bureau.
+  - Mesurer le temps entre la demande et le tuto prêt, puis vérifier les fichiers dans le stockage et l'isolation avec une autre entreprise.
+  - Écrire le rapport dans `docs/notes/lot-5-rapport.md`.
+- **Les limites.** Le bac à sable n'a pas Office : le tuto de bureau se fera sur un logiciel présent, comme Paint. Aucun identifiant n'est saisi.
+- **Ensuite.** Ton test client des 10 tutos, qui livre le lot 5.
+
+### ☐ Lot 6 : modules e-learning
+
+- **En quoi il consiste.** Transformer les tutos en formations suivies : le créateur les range en parcours et les attribue, le salarié les suit, et l'entreprise voit qui est formé.
+- **Ce que je ferai.**
+  - **Le catalogue** des tutos et des procédures, par logiciel.
+  - **Les parcours** : une suite ordonnée de vidéos, de guides et de quiz.
+  - **Les quiz**, écrits par l'IA à partir du scénario, modifiables, avec un seuil de réussite.
+  - **L'attribution** à des équipes ou à des personnes, avec une échéance et des relances automatiques par e-mail avant cette échéance.
+  - **Le suivi** par équipe et par personne, exportable en CSV.
+  - **L'attestation** de fin de parcours en PDF, qui porte la version du contenu (prépare C8).
+  - **Le lien de partage** d'une vidéo seule, désactivable, avec un mot de passe en option.
+  - **L'espace apprenant**, où le salarié voit ses parcours.
+  - Les outils de la conversation pour tout cela : assembler un parcours, générer un quiz, attribuer.
+  - Les tests : isolation entre entreprises, un apprenant qui ne voit que ce qui lui est attribué, un lien de partage désactivé qui est refusé.
+- **Ton test.** Depuis la conversation, assembler un parcours et l'attribuer. Puis te connecter en salarié, le suivre et obtenir l'attestation.
+
+### ☐ Lot 7 : assistant des apprenants
+
+- **En quoi il consiste.** Un salarié pose sa question (« comment j'annule une facture déjà validée ? »). L'assistant répond seulement à partir des contenus publiés de son entreprise, et il ouvre la vidéo au bon chapitre.
+- **Ce que je ferai.**
+  - **Le choix de l'index de recherche**, proposé au début du lot. La recherche d'Avatawork ne tient pas la charge, il en faut une vraie.
+  - **L'index par entreprise**, construit à chaque publication à partir des guides, des scénarios, des voix off, des sous-titres et des chapitres.
+  - **Des réponses qui citent leurs sources**, avec un lien vers la vidéo au temps exact ou vers le guide à la bonne étape. S'il ne trouve pas, l'assistant le dit.
+  - **Les questions sans réponse**, remontées au créateur comme idées de nouveaux tutos.
+  - **L'assistant dans l'espace apprenant**, dans le lecteur et sur chaque guide.
+  - Les tests de cloisonnement : un salarié n'obtient jamais un contenu d'une autre entreprise, ni un contenu qui ne lui est pas accessible.
+- **Ton test.** En salarié, poser une question couverte, puis une question qui ne l'est pas.
+
+### ☐ Lot 8 : mise à jour automatique
+
+- **En quoi il consiste.** Quand un logiciel change de version, les tutos se remettent à jour presque seuls. C'est la promesse qui distingue le produit.
+- **Ce que je ferai.**
+  - **Déclarer une nouvelle version** d'un logiciel, ou la détecter.
+  - **Rejouer tous ses scénarios.**
+  - **Comparer chaque écran** à sa référence, pour repérer les étapes qui ont changé.
+  - **Refilmer seulement les chapitres touchés** et les soumettre en relecture. Le parcours publié garde l'ancienne version jusqu'à ta validation.
+  - **Le mode « Nouveautés de version »**, qui montre ce qui a changé.
+  - **C16 : la preuve de fraîcheur.** Un badge « rejoué avec succès le JJ/MM sur la version X ».
+  - **C17 : un diagnostic en langage clair** : élément déplacé, libellé changé ou écran nouveau, avec un avant et un après.
+- **Ton test.** Simuler un changement d'interface sur 2 étapes. Seuls ces chapitres doivent être refaits, et le parcours publié ne doit changer qu'après ta validation.
+
+### ☐ Lot 9 : industrialisation
+
+- **En quoi il consiste.** Rendre le produit vendable à des entreprises qui ont un service informatique.
+- **Ce que je ferai.**
+  - **Un installateur signé**, en MSI, déployable sur tout un parc, avec les mises à jour automatiques de l'agent.
+  - **La supervision des postes** : ceux qui sont en ligne, leur version, leurs erreurs.
+  - **Des sauvegardes de la plateforme**, avec une restauration testée.
+  - **L'export d'un parcours en SCORM 1.2 et en xAPI**, pour les entreprises qui ont déjà un LMS.
+  - **La mise en service réelle du stockage des vidéos** (HTTPS, CORS), si ce n'est pas déjà fait.
+- **Ton test.** Installer par MSI comme le ferait un service informatique, puis restaurer une sauvegarde sur un environnement vierge.
+
+### ☐ Fonctions C1 à C13 (section 13 du brief)
+
+Je ne les construis que quand tu les demandes, dans l'ordre que tu fixeras. Le modèle de données les accueille déjà : coût par exécution (C12), langue (C5), zones de clic (C7), version sur l'attestation (C8), compte partenaire (C9).
+
+| Fonction | En quoi elle consiste |
+| --- | --- |
+| C1. Tableau de bord de la valeur | Le gain de temps, les questions résolues, les formations à jour et la complétion. Un PDF chaque mois au propriétaire, et la question possible dans la conversation |
+| C2. Connexion d'entreprise et annuaire | Connexion avec Microsoft Entra ID et Google Workspace. Les arrivées et les départs sont synchronisés, et un départ coupe l'accès en moins de 15 minutes |
+| C3. Onboarding automatique | Une règle par équipe : « qui rejoint la Compta reçoit les parcours Sage et Paie, sous 15 jours » |
+| C4. Diffusion là où sont les salariés | Teams, l'intranet, SharePoint et le mobile, avec un lien direct au bon chapitre |
+| C5. Traduction | La voix, les sous-titres, les guides et les quiz dans d'autres langues, régénérés à chaque mise à jour |
+| C6. Retours et statistiques par étape | Le bouton « fausse, obsolète, pas claire », et le décrochage et le revisionnage par étape |
+| C7. Mode Essai | Le salarié refait la tâche sur une réplique cliquable, en mode guidé ou en évaluation |
+| C8. Traçabilité pour les audits | Le circuit d'approbation, les versions, la liste des personnes formées sur l'ancienne version, et un dossier d'audit |
+| C9. Compte partenaire | Un intégrateur gère plusieurs entreprises clientes, en marque blanche |
+| C10. Bibliothèque prête à l'emploi | Des tutos tout faits sur Excel, Outlook, Sage ou Odoo, dont une vitrine publique |
+| C11. Aide dans le logiciel | Un raccourci sur le poste du salarié, « comment je fais ici ? », avec un guidage à l'écran |
+| C12. Coûts et marge | Le coût réel par tuto et la marge par entreprise, dans le super-admin. Le coût est déjà noté depuis le lot 2 |
+| C13. Essai avec un tuto offert | L'essai gratuit inclut un premier tuto sur le logiciel du prospect |
 
 ## En suspens
 
