@@ -47,7 +47,8 @@ final class MediaWorkerJobsTest extends AgentTestCase
 
     public function testOnlyTheWorkerOfThePlatformIsAnswered(): void
     {
-        self::assertSame(404, $this->worker('/jobs/next', [], 'a' . substr($this->token, 1))->getStatusCode());
+        $wrong = ($this->token[0] === 'a' ? 'b' : 'a') . substr($this->token, 1);
+        self::assertSame(404, $this->worker('/jobs/next', [], $wrong)->getStatusCode());
         self::assertSame(404, $this->worker('/jobs/next', [], '')->getStatusCode());
         $proxied = $this->request('POST', '/api/media-worker/jobs/next', null, [], ['Authorization' => "Bearer {$this->token}", 'X-Forwarded-For' => '203.0.113.9']);
         self::assertSame(404, $proxied->getStatusCode(), 'never through a proxy: the call came from outside');
