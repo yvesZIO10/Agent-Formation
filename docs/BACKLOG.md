@@ -35,8 +35,8 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Saisir la clé OpenAI dans l'administration | Fondateur | Fait le 09/11 |
 | ☑ | Choisir la voix à l'écoute | Fondateur | « coral » d'OpenAI, le 09/11 |
 | ☑ | **B. Au film** : zooms d'OpenScreen comptés, instant du clic de chaque étape | Claude | Essai réel du 09/11 ; anneau essayé puis écarté par le fondateur |
-| ☑ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Décidé le 09/11 : le créateur choisit le poste |
-| ☐ | Le créateur choisit le poste qui tourne sa demande | Claude | À faire avant le test client |
+| ☑ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Décidé le 09/11 : le créateur choisit le poste ; **révisé le 10/11** : pas de choix du PC, des PC indépendants et un forfait par créateur |
+| ☐ | Des PC indépendants et un forfait par créateur, réglable par l'administrateur de l'équipe, comme Claude Team | Claude | À faire avant le test client ; quatre points de facturation à trancher |
 | ☐ | Image Piper (voix locale de secours, environ 60 Mo à télécharger) | Fondateur | Pas maintenant (décision du 09/11) |
 | ☑ | **C. Montage** : voix calée étape par étape, sous-titres tirés de la voix | Claude | Essai réel du 09/11 ; introduction sur la première image, sans image de titre |
 | ☑ | Noter le coût de chaque appel de voix (prépare C12) | Claude | Fait le 09/11 : coût par piste et total par vidéo |
@@ -68,7 +68,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 
 **Ordre proposé le 10/11, à confirmer :**
 1. ~~Fusionner les PR 42 à 47~~ : fait le 10/11.
-2. Le créateur choisit le poste.
+2. Des PC indépendants et un forfait par créateur.
 3. Reprendre le guide PDF, quand le fondateur aura dit ce qui ne va pas.
 4. Les essais réels des PR 43 et 44, sur le bureau (le design de marque est déjà fait).
 5. Les cas restants du navigateur en arrière-plan.
@@ -132,26 +132,39 @@ Pour chaque lot : en quoi il consiste, ce que je fais, et ce que tu testes toi-m
 - **Ce que je ferai** : cinq chantiers, dans l'ordre proposé, détaillés ci-dessous.
 - **Ton test.** 10 tutos, dont au moins 8 publiables sans retouche.
 
-#### 1. Le créateur choisit le poste qui tourne sa demande
+#### 1. Des PC indépendants et un forfait par créateur, comme Claude en équipe
 
-- **Aujourd'hui.** Tout poste appairé de l'entreprise prend la demande la plus ancienne en attente (`/requests/next`). Un poste d'essai, comme ton PC, peut donc prendre la demande d'un collègue.
-- **Ce que je ferai.**
-  - **La demande porte son poste** : une colonne `training_request.workstation_id`, avec sa migration. Un poste ne reçoit que ses propres demandes.
-  - **Le même poste du début à la fin.** L'exploration, la répétition et le film se font sur le même poste, parce que les captures et les positions du scénario viennent de son écran.
-  - **Le choix dans la zone de saisie.** Un menu liste les postes de l'entreprise avec leur état : en ligne, occupé, hors ligne, avec l'heure du dernier contact.
-    - Par défaut, c'est le dernier poste utilisé par le créateur.
-    - S'il n'y a qu'un poste, il est choisi d'office.
-  - **Dans la conversation.** « Fais-le sur le PC de la compta » change le poste, après une confirmation par bouton.
-  - **Un poste hors ligne.** La demande l'attend, et le fil le dit. Le créateur peut changer de poste.
-  - **Les tests.**
-    - Un poste d'une autre entreprise est refusé.
-    - Un poste ne reçoit jamais la demande d'un autre.
-    - Un poste révoqué ne reçoit plus rien.
+**Décidé par le fondateur le 10/11.** Le choix du PC est abandonné : on fait le tuto sur un PC, puis on le publie pour son entreprise. En revanche, chaque PC est indépendant. L'abonnement est celui de l'entreprise, avec **un forfait par créateur, réglable par l'administrateur de l'équipe**, comme dans Claude Team.
+
+- **Aujourd'hui.**
+  - Tout PC appairé de l'entreprise prend la demande la plus ancienne en attente (`/requests/next`). Le PC d'un collègue peut donc prendre ma demande, comme à l'essai du 09/11.
+  - La plateforme ne sait pas qui a appairé un PC.
+  - Les quotas (membres, stockage, minutes de vidéo par période de 30 jours) sont comptés pour toute l'entreprise (`workspace_usage`). Un créateur peut épuiser les minutes de ses collègues.
+- **Ce que je ferai, côté PC.**
+  - **Un PC appartient à la personne qui l'a appairé.** Le code d'appairage est créé par cette personne, et le PC lui reste rattaché.
+  - **Une demande n'est prise que par le PC de son créateur.** L'exploration, la répétition et le film se font donc sur son PC. Le créateur ne voit rien de plus à l'écran.
+  - **Le tuto publié est visible de toute l'entreprise**, comme un document partagé dans Cowork.
+  - **Un créateur sans PC appairé** : la demande attend, et le fil le dit, avec le lien pour installer l'app.
+  - **« Reporter »** : la demande attend le PC de son créateur. Cela remplace la règle du 10/11 qui la passait à un autre PC libre.
+  - **Un créateur qui quitte l'entreprise** : son PC est révoqué avec lui.
+- **Ce que je ferai, côté forfait.**
+  - **Chaque créateur a ses minutes de vidéo**, par période de 30 jours. Un créateur qui atteint sa limite ne gêne pas les autres.
+  - **L'administrateur de l'équipe règle le forfait de chaque créateur**, dans l'écran Équipe : il donne ou retire un forfait de créateur, et baisse ou relève sa limite dans ce que permet le plan.
+  - **Le stockage reste commun à l'entreprise**, puisque les tutos sont publiés pour elle.
+  - **Le compte est tenu par personne**, de façon atomique comme aujourd'hui, et la page Abonnement montre la consommation de chacun.
+- **Les tests.**
+  - Le PC d'un collègue ne prend jamais ma demande.
+  - Un PC révoqué, ou celui d'une autre entreprise, ne prend rien.
+  - Le forfait d'un créateur est indépendant des autres.
+  - Un créateur à sa limite est arrêté sans rien consommer, avec un message clair.
+  - Seuls l'administrateur et le propriétaire règlent les forfaits.
 - **⏸ À trancher avant de coder.**
-  - Faut-il garder un choix « n'importe quel poste libre » ?
-  - Avec « Reporter », la demande attend-elle son poste, ou peut-elle passer à un autre ? Le 10/11, tu as décidé qu'un autre poste libre pouvait la prendre.
-  - Un créateur voit-il tous les postes de l'entreprise, ou seulement certains ?
-- **Ton test.** Deux postes appairés, ton PC et le bac à sable, avec une demande pour chacun : chaque poste ne prend que la sienne.
+  - **Prix.** Paie-t-on au créateur, comme les sièges de Claude Team (prix du plan × nombre de créateurs, par Paystack) ? Ou le plan reste-t-il à prix fixe, avec un nombre de créateurs inclus ?
+  - **Apprenants.** Je propose que seuls les créateurs prennent un forfait, et que les apprenants restent comptés comme membres, sans forfait.
+  - **À la limite.** Le créateur est-il bloqué jusqu'à la période suivante, ou peut-il acheter des minutes en plus, comme les crédits de Claude ?
+  - **Un forfait ajouté en cours de mois.** Est-il facturé au prorata, ou à la prochaine échéance ?
+  - **Un créateur avec deux PC** (le sien et une machine dédiée) : je propose que le premier libre des deux prenne la demande.
+- **Ton test.** Deux créateurs, chacun avec son PC : chacun ne fait que ses tutos, et chacun consomme son forfait sans toucher à celui de l'autre.
 
 #### 2. Reprendre le guide PDF
 
