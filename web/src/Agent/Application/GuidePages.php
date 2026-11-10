@@ -67,7 +67,8 @@ class GuidePages
             $c2 = $captured[$key] ?? [];
             $steps[$c['step']] = [
                 'number' => $c['step'],
-                'title' => (string) preg_replace('/^Étape \d+ · /u', '', $c['title']),
+                // French typography: a guillemet never ends or starts a line alone.
+                'title' => str_replace(['« ', ' »'], ["«\u{A0}", "\u{A0}»"], (string) preg_replace('/^Étape \d+ · /u', '', $c['title'])),
                 'comment' => $c['comment'],
                 'image' => $url($c2['before'] ?? ($output['guide'][$key] ?? null)),
                 'before' => $url($c2['before'] ?? null),
