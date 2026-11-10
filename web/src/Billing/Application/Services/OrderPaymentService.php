@@ -90,6 +90,30 @@ final class OrderPaymentService
     }
 
     /**
+     * An order during the period (seats or minutes added), paid at once as in
+     * Claude Team: free, on the card kept for the renewals, or else on the
+     * payment page, whose address comes back.
+     */
+    public function payDuringPeriod(OrderEntity $order, Paystack $paystack): OrderEntity|UriInterface
+    {
+        if ($order->getTotalPrice()->value === 0) {
+            $order->pay();
+
+            return $this->completePaidCheckout($order);
+        }
+        if ($order->getWorkspace()->getSubscription()?->getPaymentAuthorization() !== null) {
+            return $this->chargeKeptCard($order, $paystack);
+        }
+
+        $answer = $this->startCheckoutPayment($order, Paystack::LOOKUP_KEY);
+        if (!$answer instanceof UriInterface) {
+            throw new PaymentException('The payment page did not open');
+        }
+
+        return $answer;
+    }
+
+    /**
      * Persist and fulfill an order that CreateOrderCommand already marked as
      * paid (for example, a zero-total or payment-free trial checkout).
      */
@@ -305,8 +329,8 @@ final class OrderPaymentService
         $workspace = $order->getWorkspace();
         $previousSubscription = $workspace->getSubscription();
 
-        // Seats added keep the subscription; a period replaces it.
-        if ($previousSubscription && !$order->isForSeats()) {
+        // Seats or minutes added keep the subscription; a period replaces it.
+        if ($previousSubscription && !$order->isForSeats() && !$order->isForCredits()) {
             $this->dispatcher->dispatch(
                 new CancelSubscriptionCommand($previousSubscription)
             );

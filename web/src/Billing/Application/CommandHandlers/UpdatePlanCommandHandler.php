@@ -78,6 +78,10 @@ class UpdatePlanCommandHandler
             $plan->setLearnerSeatPrice((int) $cmd->caps['learner_seat_price']);
         }
 
+        if (array_key_exists('extra_minute_price', $cmd->caps)) {
+            $plan->setExtraMinutePrice($cmd->caps['extra_minute_price']);
+        }
+
         if ($cmd->updateSnapshots) {
             $plan->resyncSnapshots();
         }

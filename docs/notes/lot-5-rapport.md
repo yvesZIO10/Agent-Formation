@@ -367,3 +367,44 @@ Décisions du fondateur du 09/11 :
 - La vérification des écrans dans le navigateur : la session a été coupée par le redéploiement, et j'attends que le fondateur se reconnecte.
 - Les prix réels.
 
+## Chantier 1, PR C : les minutes par créateur et les minutes en plus (10/11)
+
+**Comme Claude Team** : des limites par siège, puis des crédits d'usage avec des plafonds de dépense.
+
+**Ce qui est fait** (`feat/minutes-createur`, empilée sur la PR B)
+- **Chaque créateur a ses minutes de vidéo.** Chaque siège Créateur donne les minutes du plan par période de 30 jours, comptées dans `member_usage`. Une vidéo prend les minutes de **l'auteur de la demande**, ou du propriétaire si l'auteur est parti. Celui qui atteint sa limite ne gêne pas les autres.
+- **Le stockage reste commun** : celui d'un siège Créateur × le nombre de sièges Créateur.
+- **Les minutes en plus**, comme les crédits d'usage de Claude :
+  - le propriétaire les achète d'avance (`POST /api/billing/credits`), au prix de la minute en plus fixé sur le plan ;
+  - elles sont payées tout de suite, sur la carte enregistrée ou sur la page Paystack, et ne sont disponibles qu'une fois le paiement vérifié ;
+  - elles valent 12 mois, ne sont pas remboursables, et les plus proches de l'expiration partent d'abord (`usage_credit`) ;
+  - elles ne servent qu'une fois les minutes incluses du créateur épuisées.
+- **Les réglages du propriétaire** (`PUT /api/billing/credits`) : activer ou couper les minutes en plus, un plafond mensuel pour l'entreprise et un par personne.
+- **Une vidéo qui échoue de notre côté** rend ses minutes incluses ; la part prise sur les minutes en plus revient en minutes en plus.
+- **Le décompte est fait sous verrous**, dans une transaction : l'entreprise est verrouillée d'abord, puis la personne. Le test de course a trouvé un interblocage dans la première version ; c'est corrigé.
+- **Les écrans.**
+  - Abonnement : les minutes de chaque créateur, le solde, l'achat, l'activation et les plafonds.
+  - Super-admin : le prix de la minute en plus. Les plans d'exemple la fixent à 100 F, provisoire.
+- Les nouvelles tables sont classées pour l'effacement des données personnelles (`PrivacyDatabaseEraser`).
+
+**Tests**
+- `CreatorMinutesTest` :
+  - deux créateurs ont des minutes indépendantes ;
+  - les minutes en plus prennent le relais, seulement si elles sont activées, puis s'arrêtent au plafond de l'entreprise ;
+  - le plafond d'une personne ;
+  - une minute expirée ne compte plus ;
+  - un refus ne prend rien ;
+  - un achat est disponible seulement après le paiement, et l'abonnement reste le même ;
+  - seul le propriétaire achète et règle, et une personne d'une autre entreprise est refusée.
+- `QuotaConcurrencyTest` : six envois en même temps sur les minutes d'un créateur, et deux seulement passent. Lancé trois fois.
+- `MediaUploadTest` : les minutes sont prises à l'auteur de la demande.
+- **Résultats** : `phpunit` 1329 tests OK ; `phpstan` et `phpcs` sans erreur ; traductions complètes ; le front compile.
+
+**Écarts, à valider**
+- Les plafonds mensuels suivent le mois du calendrier, comme Claude. La période des minutes incluses reste de 30 jours, comptés depuis l'abonnement.
+- L'ancien compteur commun des minutes n'est plus utilisé pour les vidéos ; la barre de la page Abonnement montre la somme des créateurs.
+
+**Reste à faire**
+- La vérification des écrans dans le navigateur, quand le fondateur se sera reconnecté.
+- Les prix réels, dont celui de la minute en plus.
+

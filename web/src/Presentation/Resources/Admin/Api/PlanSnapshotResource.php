@@ -26,6 +26,7 @@ class PlanSnapshotResource implements JsonSerializable
             'icon' => $plan->getIcon(),
             'price' => $plan->getPrice(),
             'learner_seat_price' => $plan->getLearnerSeatPrice(),
+            'extra_minute_price' => $plan->getExtraMinutePrice(),
             'billing_cycle' => $plan->getBillingCycle(),
             'member_cap' => $plan->getMemberCap(),
             'storage_cap_bytes' => $plan->getStorageCapBytes(),

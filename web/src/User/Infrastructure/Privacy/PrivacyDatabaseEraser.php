@@ -33,6 +33,8 @@ final class PrivacyDatabaseEraser
         'team',
         'team_membership',
         'workspace_usage',
+        'member_usage',
+        'usage_credit',
         'file',
         'workstation',
         'workstation_pairing_code',

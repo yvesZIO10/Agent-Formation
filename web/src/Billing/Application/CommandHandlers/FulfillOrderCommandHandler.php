@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Billing\Application\CommandHandlers;
 
 use Billing\Application\Commands\FulfillOrderCommand;
+use Billing\Application\Services\CreatorMinutes;
 use Billing\Domain\Entities\SubscriptionEntity;
 use Billing\Domain\Events\OrderFulfilledEvent;
 use Billing\Domain\Events\SubscriptionCreatedEvent;
@@ -23,6 +24,7 @@ class FulfillOrderCommandHandler
     public function __construct(
         private OrderRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher,
+        private CreatorMinutes $minutes,
         #[Inject('option.billing.trial_without_payment')]
         private ?bool $trialWithoutPayment = null,
     ) {
@@ -60,6 +62,18 @@ class FulfillOrderCommandHandler
                 throw new InvalidOrderStateException($order, OrderStatus::COMPLETED);
             }
             $previous->addSeats($order->getCreatorSeats(), $order->getLearnerSeats());
+            $order->fulfill();
+            $this->dispatcher->dispatch(new OrderFulfilledEvent($order));
+
+            return $previous;
+        }
+
+        if ($order->isForCredits()) {
+            // Minutes bought in advance: valid 12 months from now, never refunded.
+            if ($previous === null) {
+                throw new InvalidOrderStateException($order, OrderStatus::COMPLETED);
+            }
+            $this->minutes->grant($ws, $order->getMinutes() * 60, $order->getId());
             $order->fulfill();
             $this->dispatcher->dispatch(new OrderFulfilledEvent($order));
 

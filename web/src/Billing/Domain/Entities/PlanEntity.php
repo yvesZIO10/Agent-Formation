@@ -118,6 +118,17 @@ class PlanEntity extends AbstractPlanSuperclass
         }
     }
 
+    public function setExtraMinutePrice(?int $price): void
+    {
+        if ($price !== null && $price < 0) {
+            throw new \InvalidArgumentException('A price is never negative.');
+        }
+        if ($price !== $this->extraMinutePrice) {
+            $this->extraMinutePrice = $price;
+            $this->pendingSnapshot = new PlanSnapshotEntity($this);
+        }
+    }
+
     public function setBillingCycle(BillingCycle $billingCycle): void
     {
         if ($billingCycle->value != $this->billingCycle->value) {

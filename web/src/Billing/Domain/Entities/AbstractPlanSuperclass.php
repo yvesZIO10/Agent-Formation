@@ -51,6 +51,10 @@ abstract class AbstractPlanSuperclass
     #[ORM\Column(name: 'learner_seat_price', type: Types::INTEGER, options: ['default' => 0])]
     protected int $learnerSeatPrice = 0;
 
+    /** The price of a minute of video bought in advance, as the usage credits of Claude. Null: none sold. */
+    #[ORM\Column(name: 'extra_minute_price', type: Types::INTEGER, nullable: true)]
+    protected ?int $extraMinutePrice = null;
+
     #[ORM\Column(type: Types::STRING, name: 'billing_cycle', enumType: BillingCycle::class, nullable: true)]
     protected BillingCycle $billingCycle;
 
@@ -107,6 +111,11 @@ abstract class AbstractPlanSuperclass
     public function getLearnerSeatPrice(): int
     {
         return $this->learnerSeatPrice;
+    }
+
+    public function getExtraMinutePrice(): ?int
+    {
+        return $this->extraMinutePrice;
     }
 
     /** What the seats cost for one cycle. */

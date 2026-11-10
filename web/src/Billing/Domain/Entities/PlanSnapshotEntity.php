@@ -27,6 +27,7 @@ class PlanSnapshotEntity extends AbstractPlanSuperclass
         $this->featureList = $plan->getFeatureList();
         $this->price = $plan->getPrice();
         $this->learnerSeatPrice = $plan->getLearnerSeatPrice();
+        $this->extraMinutePrice = $plan->getExtraMinutePrice();
         $this->billingCycle = $plan->getBillingCycle();
         $this->memberCap = $plan->getMemberCap();
         $this->storageCapBytes = $plan->getStorageCapBytes();
