@@ -9,6 +9,7 @@ use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\AgentRunKind;
 use Agent\Domain\ValueObjects\AgentRunStatus;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
+use Agent\Domain\ValueObjects\TrainingSoftware;
 use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use Throwable;
@@ -29,7 +30,21 @@ final class ConversationNotes
     {
         $steps = count($request->getScenario()['etapes'] ?? []);
         $this->write($request, "Le scénario est prêt : {$steps} étape" . ($steps > 1 ? 's' : '')
-            . ". Relisez-le, demandez une correction, ou validez-le quand il vous convient.");
+            . ". Relisez-le, demandez une correction, ou validez-le quand il vous convient." . $this->leftBehind($request));
+    }
+
+    /**
+     * Word, Excel, PowerPoint and Access work on a fresh copy, a website on what it shows: only another software
+     * keeps what the exploration and the rehearsal entered (decided on 10/11: say it until the agent undoes it).
+     */
+    private function leftBehind(TrainingRequestEntity $request): string
+    {
+        if ($request->getSoftware() !== TrainingSoftware::APPLICATION) {
+            return '';
+        }
+
+        return " Attention : ce que l'agent a saisi pendant l'exploration et la répétition reste dans « {$request->getApplication()} ». "
+            . 'Vérifiez-le avant le film, et travaillez de préférence dans un environnement de test.';
     }
 
     public function runEnded(AgentRunEntity $run, ?string $reason): void
@@ -54,7 +69,7 @@ final class ConversationNotes
             $kind === AgentRunKind::EXPLORATION && $failed
                 => "L'agent n'a pas pu préparer le scénario" . ($why ?: " : il n'en a proposé aucun") . '.',
             $kind === AgentRunKind::REHEARSAL && $status === AgentRunStatus::SUCCEEDED
-                => "Répétition réussie{$of} : le scénario peut être validé.",
+                => "Répétition réussie{$of} : le scénario peut être validé." . $this->leftBehind($request),
             $kind === AgentRunKind::REHEARSAL => "La répétition{$of} a échoué{$why}. Dites ce qu'il faut corriger.",
             $kind === AgentRunKind::RECORDING && !$failed => $this->report($run),
             $kind === AgentRunKind::RECORDING => "L'enregistrement a échoué{$why}.",
