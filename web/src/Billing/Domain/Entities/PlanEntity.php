@@ -107,6 +107,17 @@ class PlanEntity extends AbstractPlanSuperclass
         }
     }
 
+    public function setLearnerSeatPrice(int $price): void
+    {
+        if ($price < 0) {
+            throw new \InvalidArgumentException('A seat price is never negative.');
+        }
+        if ($price !== $this->learnerSeatPrice) {
+            $this->learnerSeatPrice = $price;
+            $this->pendingSnapshot = new PlanSnapshotEntity($this);
+        }
+    }
+
     public function setBillingCycle(BillingCycle $billingCycle): void
     {
         if ($billingCycle->value != $this->billingCycle->value) {

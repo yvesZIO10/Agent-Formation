@@ -35,6 +35,8 @@ function Member({ member, company, me, role, reload }) {
             <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{member.name}{mine && <span className="text-muted-foreground"> ({__('you')})</span>}</p>
                 <p className="truncate text-sm text-muted-foreground">{member.email}</p>
+                {/* As Claude Team: the role says the seat it takes. */}
+                <p className="text-xs text-muted-foreground">{owner || member.role !== 'learner' ? __('Creator seat') : __('Learner seat')}</p>
             </div>
             <div className="flex items-center gap-2">
                 {editable

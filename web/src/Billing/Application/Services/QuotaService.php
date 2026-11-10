@@ -51,7 +51,7 @@ class QuotaService
         }
 
         $column = $quota->value;
-        $cap = $quota->capOf($subscription->getPlan());
+        $cap = $quota->capOf($subscription);
         $sql = "UPDATE workspace_usage SET $column = $column + ? WHERE workspace_id = ?";
         $params = [$amount, $id];
         $types = [ParameterType::INTEGER, ParameterType::BINARY];

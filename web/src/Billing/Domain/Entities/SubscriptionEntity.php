@@ -99,6 +99,25 @@ class SubscriptionEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'renewal_attempted_at', nullable: true)]
     private ?DateTimeInterface $renewalAttemptedAt = null;
 
+    /**
+     * The seats bought, as Claude Team (décision du 10/11): one Creator seat
+     * for the owner, each admin and creator, one Learner seat per learner.
+     * Null: not bought by the seat (a grant of the back office), bounded by
+     * the plan only.
+     */
+    #[ORM\Column(type: Types::INTEGER, name: 'creator_seats', nullable: true)]
+    private ?int $creatorSeats = null;
+
+    #[ORM\Column(type: Types::INTEGER, name: 'learner_seats', nullable: true)]
+    private ?int $learnerSeats = null;
+
+    /** A decrease waits for the renewal: the seats stay paid until then, nothing is refunded. */
+    #[ORM\Column(type: Types::INTEGER, name: 'next_creator_seats', nullable: true)]
+    private ?int $nextCreatorSeats = null;
+
+    #[ORM\Column(type: Types::INTEGER, name: 'next_learner_seats', nullable: true)]
+    private ?int $nextLearnerSeats = null;
+
     #[ORM\OneToOne(targetEntity: OrderEntity::class, inversedBy: 'subscription')]
     private ?OrderEntity $order = null;
 
@@ -125,6 +144,8 @@ class SubscriptionEntity implements WorkspaceScoped
     public function associateOrder(OrderEntity $order): void
     {
         $this->order = $order;
+        $this->creatorSeats = $order->getCreatorSeats();
+        $this->learnerSeats = $order->getLearnerSeats();
         $this->externalId = $order->getExternalId();
         $this->paymentGateway = $order->getPaymentGateway();
         if ($order->isPaid()) {
@@ -283,6 +304,62 @@ class SubscriptionEntity implements WorkspaceScoped
         return new DateTimeImmutable('@' . ($start + (intdiv($elapsed, $length) + 1) * $length));
     }
 
+    /** The seats of a type bought. Null: not bought by the seat. */
+    public function seatsOf(bool $creator): ?int
+    {
+        return $creator ? $this->creatorSeats : $this->learnerSeats;
+    }
+
+    /** The seats of a type from the next renewal on: a decrease waiting, or the same. */
+    public function nextSeatsOf(bool $creator): ?int
+    {
+        return ($creator ? $this->nextCreatorSeats : $this->nextLearnerSeats) ?? $this->seatsOf($creator);
+    }
+
+    public function isBoughtBySeat(): bool
+    {
+        return $this->creatorSeats !== null;
+    }
+
+    /** Seats paid for the rest of the period: usable at once. */
+    public function addSeats(int $creators, int $learners): void
+    {
+        $this->creatorSeats = (int) $this->creatorSeats + $creators;
+        $this->learnerSeats = (int) $this->learnerSeats + $learners;
+        // Buying back what a decrease was to remove keeps it.
+        $this->nextCreatorSeats = $this->nextCreatorSeats === null ? null : max($this->nextCreatorSeats + $creators, 1);
+        $this->nextLearnerSeats = $this->nextLearnerSeats === null ? null : $this->nextLearnerSeats + $learners;
+    }
+
+    /** A decrease, for the next renewal. Null keeps the seats of that type. */
+    public function scheduleSeats(?int $creators, ?int $learners): void
+    {
+        $this->nextCreatorSeats = $creators === null || $creators === $this->creatorSeats ? null : $creators;
+        $this->nextLearnerSeats = $learners === null || $learners === $this->learnerSeats ? null : $learners;
+    }
+
+    /** At the renewal, the decreases take effect. */
+    public function applyScheduledSeats(): void
+    {
+        $this->creatorSeats = $this->nextSeatsOf(true);
+        $this->learnerSeats = $this->nextSeatsOf(false);
+        $this->nextCreatorSeats = null;
+        $this->nextLearnerSeats = null;
+    }
+
+    /**
+     * What one more seat costs until the end of the paid period, rounded up
+     * to the franc, as Claude Team prorates a seat added during a cycle.
+     */
+    public function prorataOf(int $seatPrice, ?DateTimeInterface $at = null): int
+    {
+        $now = ($at ?? new DateTime())->getTimestamp();
+        $end = $this->paidUntil?->getTimestamp() ?? $now;
+        $left = max(0, $end - $now);
+
+        return (int) ceil($seatPrice * min($left, $this->cycleDays() * 86400) / ($this->cycleDays() * 86400));
+    }
+
     /** One period given by the back office, with no payment behind it. */
     public function grantPeriod(): void
     {
@@ -312,6 +389,11 @@ class SubscriptionEntity implements WorkspaceScoped
     public function continueAfter(self $previous): void
     {
         $this->paidUntil = $previous->paidUntil;
+        // Paying early a period of seats added meanwhile: they stay.
+        if ($previous->creatorSeats !== null && $this->creatorSeats !== null) {
+            $this->creatorSeats = max($this->creatorSeats, $previous->creatorSeats);
+            $this->learnerSeats = max((int) $this->learnerSeats, (int) $previous->learnerSeats);
+        }
         $this->extendPaidPeriod();
     }
 

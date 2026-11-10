@@ -12,6 +12,7 @@ use Billing\Domain\ValueObjects\OrderStatus;
 use Billing\Domain\ValueObjects\PaymentGateway;
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
 use Billing\Infrastructure\Payments\PaymentGatewayFactoryInterface;
+use Billing\Infrastructure\Payments\Paystack\Paystack;
 use Billing\Infrastructure\Payments\PurchaseToken;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Http\Message\UriInterface;
@@ -63,6 +64,29 @@ final class OrderPaymentService
         );
 
         return $gateway->purchase($order);
+    }
+
+    /**
+     * Seats added during the period, charged at once on the card kept for the
+     * renewals, as Claude Team. The order is bound before any money moves; its
+     * outcome is read like any online payment, here or by the webhook later.
+     *
+     * @throws PaymentException When the outcome is unknown: the webhook settles it.
+     */
+    public function chargeKeptCard(OrderEntity $order, Paystack $paystack): OrderEntity
+    {
+        $subscription = $order->getWorkspace()->getSubscription()
+            ?? throw new PaymentException('No subscription to add seats to');
+
+        $this->transaction->commitCheckoutState(
+            $order,
+            static function (OrderEntity $order): void {
+                $order->initiatePayment(new PaymentGateway(Paystack::LOOKUP_KEY));
+            }
+        );
+        $paystack->chargeOrder($order, $subscription);
+
+        return $this->completeOnlinePayment((string) $order->getId()->getValue(), Paystack::LOOKUP_KEY, []);
     }
 
     /**
@@ -281,7 +305,8 @@ final class OrderPaymentService
         $workspace = $order->getWorkspace();
         $previousSubscription = $workspace->getSubscription();
 
-        if ($previousSubscription) {
+        // Seats added keep the subscription; a period replaces it.
+        if ($previousSubscription && !$order->isForSeats()) {
             $this->dispatcher->dispatch(
                 new CancelSubscriptionCommand($previousSubscription)
             );

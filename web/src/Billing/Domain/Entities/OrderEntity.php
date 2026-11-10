@@ -90,13 +90,36 @@ class OrderEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, name: 'payment_authorization_email', nullable: true)]
     private ?string $paymentAuthorizationEmail = null;
 
+    /** `subscribe` (a period of seats) or `seats` (seats added during the period, at the prorata). */
+    #[ORM\Column(type: Types::STRING, name: 'kind', length: 16, options: ['default' => self::SUBSCRIBE])]
+    private string $kind = self::SUBSCRIBE;
+
+    #[ORM\Column(type: Types::INTEGER, name: 'creator_seats', options: ['default' => 1])]
+    private int $creatorSeats;
+
+    #[ORM\Column(type: Types::INTEGER, name: 'learner_seats', options: ['default' => 0])]
+    private int $learnerSeats;
+
+    /** Before discount and tax, computed once: the seats at the price of the plan, or their prorata. */
+    #[ORM\Column(type: Types::INTEGER, name: 'subtotal', options: ['default' => 0])]
+    private int $subtotal;
+
+    public const SUBSCRIBE = 'subscribe';
+    public const SEATS = 'seats';
+
     public function __construct(
         WorkspaceEntity $workspace,
         PlanEntity|PlanSnapshotEntity $plan,
         CurrencyCode $currencyCode,
         ?TrialPeriodDays $trialPeriodDays = null,
-        ?CouponEntity $coupon = null
+        ?CouponEntity $coupon = null,
+        int $creatorSeats = 1,
+        int $learnerSeats = 0,
     ) {
+        if ($creatorSeats < 1 || $learnerSeats < 0) {
+            throw new DomainException('A subscription has at least the Creator seat of its owner.');
+        }
+
         if ($plan->getPrice()->value == 0) {
             $sub = $workspace->getSubscription();
 
@@ -131,18 +154,90 @@ class OrderEntity implements WorkspaceScoped
         $this->plan = $plan instanceof PlanEntity ? $plan->getSnapshot() : $plan;
         $this->coupon = $coupon;
         $coupon?->countRedemption();
+        $this->creatorSeats = $creatorSeats;
+        $this->learnerSeats = $learnerSeats;
+        $this->subtotal = $this->plan->seatsPrice($creatorSeats, $learnerSeats);
     }
 
-    /** The record of a renewal charged on a card: same plan, price, coupon and tax as the first order. */
-    public static function forRenewal(self $first, PaymentGateway $gateway, ExternalId $reference): self
+    /**
+     * Seats added during the paid period, as Claude Team: each at the prorata
+     * of what is left of the period, charged at once. They count once paid.
+     */
+    public static function forSeats(SubscriptionEntity $subscription, CurrencyCode $currency, int $creators, int $learners): self
     {
-        $order = new self($first->workspace, $first->plan, $first->currencyCode);
-        $order->coupon = $first->coupon;
-        $order->taxLines = $first->taxLines;
+        if ($creators < 0 || $learners < 0 || $creators + $learners === 0) {
+            throw new DomainException('Seats are added one at least.');
+        }
+
+        $plan = $subscription->getPlan();
+        $order = (new \ReflectionClass(self::class))->newInstanceWithoutConstructor();
+        $order->id = new Id();
+        $order->currencyCode = $currency;
+        $order->trialPeriodDays = new TrialPeriodDays();
+        $order->paymentGateway = new PaymentGateway();
+        $order->externalId = new ExternalId();
+        $order->status = OrderStatus::DRAFT;
+        $order->createdAt = new DateTimeImmutable();
+        $order->workspace = $subscription->getWorkspace();
+        $order->plan = $plan;
+        $order->kind = self::SEATS;
+        $order->creatorSeats = $creators;
+        $order->learnerSeats = $learners;
+        $order->subtotal = $creators * $subscription->prorataOf($plan->getPrice()->value)
+            + $learners * $subscription->prorataOf($plan->getLearnerSeatPrice());
+
+        return $order;
+    }
+
+    /**
+     * What the next renewal of a card charges: the seats of the next period at
+     * the price of the plan, with the coupon and the tax of the first order.
+     */
+    public static function renewalOf(SubscriptionEntity $subscription): self
+    {
+        $first = $subscription->getOrder();
+        $order = new self(
+            $subscription->getWorkspace(),
+            $subscription->getPlan(),
+            $first?->currencyCode ?? CurrencyCode::XOF,
+            creatorSeats: $subscription->nextSeatsOf(true) ?? 1,
+            learnerSeats: $subscription->nextSeatsOf(false) ?? 0,
+        );
+        $order->coupon = $first?->coupon;
+        // ponytail: the tax lines of the first order are copied, right while the tax engine is the null one; recompute them when a real engine is set.
+        $order->taxLines = $first?->taxLines;
+
+        return $order;
+    }
+
+    /** The record of a renewal charged on a card. */
+    public static function forRenewal(SubscriptionEntity $subscription, PaymentGateway $gateway, ExternalId $reference): self
+    {
+        $order = self::renewalOf($subscription);
         $order->pay($gateway, $reference);
         $order->fulfill();
 
         return $order;
+    }
+
+    public function getKind(): string
+    {
+        return $this->kind;
+    }
+
+    public function isForSeats(): bool
+    {
+        return $this->kind === self::SEATS;
+    }
+
+    public function getCreatorSeats(): int
+    {
+        return $this->creatorSeats;
+    }
+
+    public function getLearnerSeats(): int
+    {
+        return $this->learnerSeats;
     }
 
     public function holdPaymentAuthorization(string $encrypted, string $email): void
@@ -245,7 +340,7 @@ class OrderEntity implements WorkspaceScoped
 
     public function getSubtotal(): Price
     {
-        return $this->plan->getPrice();
+        return new Price($this->subtotal);
     }
 
     public function getDiscount(): Price
@@ -306,7 +401,7 @@ class OrderEntity implements WorkspaceScoped
         $coupon = $this->coupon;
 
         if (!$coupon) {
-            return new Price($this->plan->getPrice()->value + $tax);
+            return new Price($this->subtotal + $tax);
         }
 
         if (!$ignoreCouponCycleCount && $coupon->getCycleCount()->value !== null) {
@@ -317,12 +412,10 @@ class OrderEntity implements WorkspaceScoped
             // that have no native cycle-count support and bake the discounted
             // amount into the plan) bypasses this branch and applies the
             // coupon regardless.
-            return new Price($this->plan->getPrice()->value + $tax);
+            return new Price($this->subtotal + $tax);
         }
 
-        $salePrice = $coupon->calculateDiscountedAmount(
-            $this->plan->getPrice()->value
-        );
+        $salePrice = $coupon->calculateDiscountedAmount($this->subtotal);
 
         return new Price($salePrice + $tax);
     }

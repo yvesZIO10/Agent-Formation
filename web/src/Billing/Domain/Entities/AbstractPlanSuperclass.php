@@ -40,20 +40,29 @@ abstract class AbstractPlanSuperclass
     #[ORM\Embedded(class: FeatureList::class, columnPrefix: false)]
     protected FeatureList $featureList;
 
+    /**
+     * Per seat and per cycle, as Claude Team (décision du 10/11): this is the
+     * price of a Creator seat, the one of the owner, admins and creators.
+     */
     #[ORM\Embedded(class: Price::class, columnPrefix: false)]
     protected Price $price;
+
+    /** The price of a Learner seat per cycle: a small price (décision du 10/11). */
+    #[ORM\Column(name: 'learner_seat_price', type: Types::INTEGER, options: ['default' => 0])]
+    protected int $learnerSeatPrice = 0;
 
     #[ORM\Column(type: Types::STRING, name: 'billing_cycle', enumType: BillingCycle::class, nullable: true)]
     protected BillingCycle $billingCycle;
 
+    /** People in the workspace, owner excluded: the plan bounds the seats one buys. */
     #[ORM\Embedded(class: MemberCap::class, columnPrefix: false)]
     protected MemberCap $memberCap;
 
-    /** Bytes stored by a workspace. Null: unlimited. */
+    /** Bytes per Creator seat, pooled for the workspace. Null: unlimited. */
     #[ORM\Column(name: 'storage_cap_bytes', type: Types::BIGINT, nullable: true)]
     protected ?int $storageCapBytes = null;
 
-    /** Minutes of video per 30-day window. Null: unlimited. */
+    /** Minutes of video per Creator seat and per 30-day window. Null: unlimited. */
     #[ORM\Column(name: 'video_minutes_cap', type: Types::INTEGER, nullable: true)]
     protected ?int $videoMinutesCap = null;
 
@@ -93,6 +102,17 @@ abstract class AbstractPlanSuperclass
     public function getPrice(): Price
     {
         return $this->price;
+    }
+
+    public function getLearnerSeatPrice(): int
+    {
+        return $this->learnerSeatPrice;
+    }
+
+    /** What the seats cost for one cycle. */
+    public function seatsPrice(int $creators, int $learners): int
+    {
+        return $creators * $this->price->value + $learners * $this->learnerSeatPrice;
     }
 
     public function getBillingCycle(): BillingCycle

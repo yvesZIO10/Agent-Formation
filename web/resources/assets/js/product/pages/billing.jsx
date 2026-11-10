@@ -7,6 +7,7 @@ import { ConfirmDialog, EmptyState, ErrorAlert, Forbidden, FormError, LoadError,
 import { api, cn, dateOf, gigabytes, humanError, money, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
+import { Input, Label } from '../ui/input';
 import { Alert, Badge, Card, Progress } from '../ui/misc';
 
 const cycleLabel = (cycle) => ({
@@ -42,6 +43,87 @@ function Quota({ label, used, cap, format = (value) => value }) {
             </div>
             <Progress value={value} aria-label={label} />
         </div>
+    );
+}
+
+/** Two numbers of seats, Creator and Learner: what the owner buys, as in Claude Team. */
+function SeatInputs({ creators, learners, setCreators, setLearners, min }) {
+    return (
+        <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+                <Label htmlFor="creator_seats">{__('Creator seats')}</Label>
+                <Input id="creator_seats" type="number" min={min.creator} max={1000} value={creators} onChange={(event) => setCreators(Number(event.target.value))} />
+                <p className="text-xs text-muted-foreground">{__('The owner, the admins and the creators: they make tutorials.')}</p>
+            </div>
+            <div className="grid gap-1.5">
+                <Label htmlFor="learner_seats">{__('Learner seats')}</Label>
+                <Input id="learner_seats" type="number" min={min.learner} max={100000} value={learners} onChange={(event) => setLearners(Number(event.target.value))} />
+                <p className="text-xs text-muted-foreground">{__('The employees who follow the tutorials.')}</p>
+            </div>
+        </div>
+    );
+}
+
+/**
+ * The seats of the subscription, as Claude Team: more seats are paid at once at
+ * the prorata and usable once paid; fewer seats take effect at the renewal.
+ */
+function Seats({ seats, paidUntil, reload }) {
+    const [creators, setCreators] = useState(seats.creator.next ?? seats.creator.bought);
+    const [learners, setLearners] = useState(seats.learner.next ?? seats.learner.bought);
+    const submission = useSubmit(async () => {
+        const answer = await api('POST', '/api/billing/seats', { creator_seats: creators, learner_seats: learners });
+        if (answer.redirect) {
+            window.location.href = answer.redirect;
+            return;
+        }
+        await reload();
+        toast.success(__('Seats updated.'));
+    });
+    const added = Math.max(0, creators - seats.creator.bought) * seats.creator.prorata
+        + Math.max(0, learners - seats.learner.bought) * seats.learner.prorata;
+    const fewer = creators < seats.creator.bought || learners < seats.learner.bought;
+    const changed = creators !== (seats.creator.next ?? seats.creator.bought) || learners !== (seats.learner.next ?? seats.learner.bought);
+    const row = (label, type) => (
+        <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="tabular-nums">
+                {__(':taken taken out of :bought', { taken: type.taken, bought: type.bought })}
+                {type.next !== type.bought && <span className="text-muted-foreground"> · {__(':count from the renewal', { count: type.next })}</span>}
+            </dd>
+        </div>
+    );
+
+    return (
+        <Card className="grid gap-4 p-5 sm:p-6" data-testid="seats">
+            <div>
+                <h2 className="text-lg font-semibold">{__('Seats')}</h2>
+                <p className="text-sm text-muted-foreground">{__('One seat per person. A seat added is paid now for what is left of the period; fewer seats take effect at the renewal, with no refund.')}</p>
+            </div>
+            <dl className="grid gap-1 text-sm">
+                {row(__('Creator seats'), seats.creator)}
+                {row(__('Learner seats'), seats.learner)}
+                {seats.next_charge !== null && (
+                    <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">{__('Next charge')}</dt>
+                        <dd className="tabular-nums">{money(seats.next_charge)} · {dateOf(paidUntil)}</dd>
+                    </div>
+                )}
+            </dl>
+            <form className="grid gap-3" onSubmit={submission.submit}>
+                <FormError submission={submission} />
+                <SeatInputs creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={{ creator: seats.creator.taken, learner: seats.learner.taken }} />
+                {changed && (
+                    <p className="text-sm" data-testid="seats-summary">
+                        {added > 0 && __('To pay now: :amount.', { amount: money(added) })}{' '}
+                        {fewer && __('The fewer seats take effect on :date.', { date: dateOf(paidUntil) })}
+                    </p>
+                )}
+                <Button type="submit" busy={submission.busy} disabled={!changed} className="justify-self-end">
+                    {added > 0 ? __('Pay and add the seats') : __('Save the seats')}
+                </Button>
+            </form>
+        </Card>
     );
 }
 
@@ -148,6 +230,7 @@ export function Billing() {
                                 </div>
                             </Card>
                         )}
+                    {subscription?.is_entitled && data.seats.by_seat && <Seats key={JSON.stringify(data.seats)} seats={data.seats} paidUntil={subscription.paid_until} reload={reload} />}
                     <section>
                         <h2 className="mb-3 text-lg font-semibold">{__('Receipts')}</h2>
                         <Orders />
@@ -158,11 +241,13 @@ export function Billing() {
     );
 }
 
-function Plan({ plan, current, ready, reloading }) {
+function Plan({ plan, current, ready, reloading, taken }) {
     const navigate = useNavigate();
     const { workspace } = useSession();
+    const [creators, setCreators] = useState(taken.creator);
+    const [learners, setLearners] = useState(taken.learner);
     const submission = useSubmit(async () => {
-        const answer = await api('POST', '/api/billing/checkout', { id: plan.id, gateway: 'paystack' });
+        const answer = await api('POST', '/api/billing/checkout', { id: plan.id, gateway: 'paystack', creator_seats: creators, learner_seats: learners });
         if (answer.redirect) {
             window.location.href = answer.redirect;
             return;
@@ -170,23 +255,27 @@ function Plan({ plan, current, ready, reloading }) {
         navigate(`/app/billing/orders/${answer.id}/receipt`);
     });
     const price = plan.sale_price ?? plan.price;
+    const total = creators * plan.price + learners * plan.learner_seat_price;
 
     return (
         <Card className={cn('flex flex-col p-5', current && 'border-primary')}>
             <h2 className="text-lg font-semibold">{plan.title.replace(/^PROVISOIRE - /, '')}</h2>
             <p className="mt-2">
                 <span className="font-serif text-2xl font-semibold tabular-nums">{money(price)}</span>
-                <span className="text-sm text-muted-foreground"> {cycleLabel(plan.billing_cycle)}</span>
+                <span className="text-sm text-muted-foreground"> {__('per Creator seat')} {cycleLabel(plan.billing_cycle)}</span>
             </p>
+            <p className="text-sm text-muted-foreground">{__(':price per Learner seat', { price: money(plan.learner_seat_price) })} {cycleLabel(plan.billing_cycle)}</p>
             <ul className="mt-4 grid flex-1 content-start gap-1.5 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-primary">
-                <li className="flex gap-2"><Check aria-hidden />{plan.member_cap === null ? __('Unlimited members') : __(':count members', { count: plan.member_cap })}</li>
-                <li className="flex gap-2"><Check aria-hidden />{plan.storage_cap_bytes === null ? __('Unlimited storage') : __(':count GB of storage', { count: gigabytes(plan.storage_cap_bytes) })}</li>
-                <li className="flex gap-2"><Check aria-hidden />{plan.video_minutes_cap === null ? __('Unlimited video minutes') : __(':count minutes of video', { count: plan.video_minutes_cap })}</li>
+                <li className="flex gap-2"><Check aria-hidden />{plan.member_cap === null ? __('Unlimited seats') : __('Up to :count seats', { count: plan.member_cap + 1 })}</li>
+                <li className="flex gap-2"><Check aria-hidden />{plan.storage_cap_bytes === null ? __('Unlimited storage') : __(':count GB of storage per Creator seat', { count: gigabytes(plan.storage_cap_bytes) })}</li>
+                <li className="flex gap-2"><Check aria-hidden />{plan.video_minutes_cap === null ? __('Unlimited video minutes') : __(':count minutes of video per Creator seat', { count: plan.video_minutes_cap })}</li>
                 {plan.feature_list.filter((feature) => feature.is_included).map((feature) => (
                     <li key={feature.title} className="flex gap-2"><Check aria-hidden />{feature.title}</li>
                 ))}
             </ul>
-            <div className="mt-5 grid gap-2">
+            <div className="mt-5 grid gap-3">
+                {!current && <SeatInputs creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={taken} />}
+                {!current && <p className="text-sm font-medium tabular-nums">{__('Total: :amount', { amount: money(total) })} {cycleLabel(plan.billing_cycle)}</p>}
                 <FormError submission={submission} />
                 {current
                     ? <Button variant="outline" disabled>{__('Your current plan')}</Button>
@@ -218,7 +307,7 @@ export function Plans() {
 
     return (
         <>
-            <PageHeader title={__('Plans')} description={__('One price per company, learners included. Payment by card or mobile money, in CFA francs.')} />
+            <PageHeader title={__('Plans')} description={__('A price per seat, as many seats as people. Payment by card or mobile money, in CFA francs.')} />
             {loading && !data && <Loading rows={3} />}
             {error && <LoadError error={error} retry={reload} />}
             {data && !ready && (
@@ -235,12 +324,13 @@ export function Plans() {
             )}
             {data && data.plans.length === 0 && <EmptyState title={__('No plan is available for the moment')} />}
             {data && (
-                <div className="grid gap-4 md:grid-cols-3" data-testid="plans">
+                <div className="grid gap-4 md:grid-cols-2" data-testid="plans">
                     {data.plans.map((plan) => (
                         <Plan
                             key={plan.id}
                             plan={plan}
                             ready={ready}
+                            taken={{ creator: data.overview.seats.creator.taken, learner: data.overview.seats.learner.taken }}
                             current={subscription?.is_entitled && subscription.plan.id === plan.snapshot?.id}
                         />
                     ))}

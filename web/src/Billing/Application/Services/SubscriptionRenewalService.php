@@ -161,12 +161,14 @@ class SubscriptionRenewalService
         }
 
         $this->locked($subscription, $reference, function () use ($subscription, $reference): void {
-            $subscription->extendPaidPeriod();
+            // The seats charged are those of the next period: a decrease takes effect now.
             $this->orders->add(OrderEntity::forRenewal(
-                $subscription->getOrder(),
+                $subscription,
                 new PaymentGateway(Paystack::LOOKUP_KEY),
                 new ExternalId($reference),
             ));
+            $subscription->applyScheduledSeats();
+            $subscription->extendPaidPeriod();
         });
     }
 

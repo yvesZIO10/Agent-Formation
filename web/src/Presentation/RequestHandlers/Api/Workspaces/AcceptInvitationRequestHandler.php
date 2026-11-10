@@ -22,6 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Exceptions\InvitationEmailMismatchException;
 use Workspace\Domain\Exceptions\InvitationNotFoundException;
 use Workspace\Domain\Exceptions\MemberCapExceededException;
+use Workspace\Domain\Exceptions\SeatsExhaustedException;
 
 #[Route(path: '/invitations/accept', method: RequestMethod::POST)]
 class AcceptInvitationRequestHandler extends WorkspaceApi implements
@@ -67,7 +68,7 @@ class AcceptInvitationRequestHandler extends WorkspaceApi implements
                 message: $th->getMessage(),
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 previous: $th,
-                errorCode: 'member_cap_reached',
+                errorCode: $th instanceof SeatsExhaustedException ? 'seats_exhausted' : 'member_cap_reached',
             );
         }
 

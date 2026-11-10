@@ -74,6 +74,10 @@ class UpdatePlanCommandHandler
             $plan->setVideoMinutesCap($cmd->caps['video_minutes_cap']);
         }
 
+        if (array_key_exists('learner_seat_price', $cmd->caps)) {
+            $plan->setLearnerSeatPrice((int) $cmd->caps['learner_seat_price']);
+        }
+
         if ($cmd->updateSnapshots) {
             $plan->resyncSnapshots();
         }

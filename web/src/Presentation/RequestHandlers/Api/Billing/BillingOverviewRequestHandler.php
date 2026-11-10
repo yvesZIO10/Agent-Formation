@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Billing;
 
 use Billing\Application\Services\QuotaService;
+use Billing\Domain\Entities\OrderEntity;
+use Billing\Domain\Entities\SubscriptionEntity;
 use Billing\Domain\ValueObjects\Quota;
 use Billing\Infrastructure\Payments\PaymentGatewayFactoryInterface;
 use Easy\Http\Message\RequestMethod;
@@ -49,26 +51,54 @@ class BillingOverviewRequestHandler extends BillingApi implements
         }
 
         $subscription = $ws->getSubscription();
-        $plan = $ws->getEntitledSubscription()?->getPlan();
+        $entitled = $ws->getEntitledSubscription();
         $usage = $this->quotas->usage($ws);
 
         return new JsonResponse([
             'gateways' => $gateways,
             'subscription' => $subscription ? new SubscriptionResource($subscription) : null,
+            'seats' => $this->seats($ws, $entitled),
             'usage' => [
                 'members' => [
                     'used' => $usage['members'],
-                    'cap' => $plan ? Quota::MEMBERS->capOf($plan) : 0,
+                    'cap' => $entitled ? Quota::MEMBERS->capOf($entitled) : 0,
                 ],
                 'storage_bytes' => [
                     'used' => $usage['storage_bytes'],
-                    'cap' => $plan ? Quota::STORAGE_BYTES->capOf($plan) : 0,
+                    'cap' => $entitled ? Quota::STORAGE_BYTES->capOf($entitled) : 0,
                 ],
                 'video_seconds' => [
                     'used' => $usage['video_seconds'],
-                    'cap' => $plan ? Quota::VIDEO_SECONDS->capOf($plan) : 0,
+                    'cap' => $entitled ? Quota::VIDEO_SECONDS->capOf($entitled) : 0,
                 ],
             ],
         ]);
+    }
+
+    /**
+     * The seats as Claude Team shows them: bought, taken, from the next
+     * renewal on, what one more costs now, and the next charge.
+     *
+     * @return array<string,mixed>
+     */
+    private function seats(WorkspaceEntity $ws, ?SubscriptionEntity $subscription): array
+    {
+        $plan = $subscription?->getPlan();
+        $type = static fn(bool $creator): array => [
+            'bought' => $subscription?->seatsOf($creator),
+            'taken' => $ws->seatsTaken($creator),
+            'next' => $subscription?->nextSeatsOf($creator),
+            'price' => $plan === null ? null : ($creator ? $plan->getPrice()->value : $plan->getLearnerSeatPrice()),
+            'prorata' => $plan === null ? null : $subscription->prorataOf($creator ? $plan->getPrice()->value : $plan->getLearnerSeatPrice()),
+        ];
+
+        return [
+            'by_seat' => $subscription?->isBoughtBySeat() ?? false,
+            'creator' => $type(true),
+            'learner' => $type(false),
+            'next_charge' => $subscription !== null && $subscription->getNextBillingAt() !== null && $subscription->getOrder() !== null
+                ? OrderEntity::renewalOf($subscription)->getTotalPrice()->value
+                : null,
+        ];
     }
 }

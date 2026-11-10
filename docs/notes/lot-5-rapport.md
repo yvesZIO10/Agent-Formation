@@ -322,3 +322,48 @@ Décisions du fondateur du 09/11 :
 - Appairer de nouveau le « PC du fondateur » à son nom : avec ce changement, il ne prend plus rien.
 - Un essai réel avec deux créateurs et deux PC.
 
+## Chantier 1, PR B : les sièges, comme Claude Team (10/11)
+
+**Décision du fondateur.** « Fais exactement comme Claude en équipe, sans réinventer ». Le siège Apprenant est à petit prix.
+
+**Ce qui est fait** (`feat/sieges`, empilée sur la PR A)
+- **Le plan donne un prix par siège.** `price` est le prix du siège Créateur ; `learner_seat_price` est nouveau. Les minutes et le stockage sont donnés par siège Créateur, mis en commun pour l'entreprise. `member_cap` borne les sièges achetables, propriétaire à part.
+- **Un siège par personne.** Le propriétaire, les admins et les créateurs occupent un siège Créateur, les apprenants un siège Apprenant. Une invitation en attente garde son siège.
+  - Une invitation, son acceptation ou un changement de rôle sans siège libre sont refusés par `seats_exhausted`.
+  - Un abonnement donné par le back-office, qui n'est pas acheté par sièges, n'a pas de limite de sièges.
+- **S'abonner.** Le propriétaire choisit ses sièges, au moins ceux occupés. Le montant est (sièges Créateur × prix) + (sièges Apprenant × prix Apprenant).
+- **Ajouter des sièges** (`POST /api/billing/seats`) : le prorata du temps restant jusqu'à l'échéance, arrondi au franc supérieur, est débité tout de suite.
+  - Avec une carte enregistrée, par `charge_authorization`, avec la référence `ord-…`.
+  - Sinon, la page de paiement Paystack s'ouvre.
+  - Les sièges ne comptent qu'une fois le paiement vérifié, et l'abonnement reste le même.
+- **Baisser le nombre de sièges** prend effet au renouvellement, jamais sous l'occupation, sans remboursement. Le renouvellement par carte débite les sièges de la nouvelle période.
+- **Seul le propriétaire** achète, baisse ou paie.
+- **Les écrans.**
+  - Abonnement : les sièges pris sur les sièges achetés, la baisse à venir, le prochain prélèvement, et le formulaire des sièges avec le montant à payer tout de suite.
+  - Plans : le prix par siège et le choix des sièges.
+  - Membres : le type de siège de chacun.
+  - Super-admin : les prix des deux sièges et les limites par siège.
+- **Les plans d'exemple** (migration `Version20261110190000`) deviennent « Équipe mensuel » (25 000 F le siège Créateur, 2 000 F le siège Apprenant) et « Équipe annuel » (250 000 F et 20 000 F), avec 300 minutes et 50 Go par siège Créateur et 150 sièges au plus. L'ancien plan « Entreprise » est désactivé. **Tous ces prix sont provisoires** : le fondateur les fixe dans le super-admin.
+
+**Tests**
+- `SeatsTest`, sur le faux Paystack :
+  - les sièges payés ;
+  - un abonnement jamais sous l'occupation ;
+  - une invitation et un changement de rôle refusés sans siège libre ;
+  - un siège ajouté et débité tout de suite sur la carte, au prorata (moitié de période, moitié du prix) ;
+  - sans carte, une page de paiement, et le siège ajouté seulement après le paiement ;
+  - une baisse appliquée au renouvellement, au bon montant ;
+  - un admin qui ne peut pas acheter.
+- `PaystackPaymentTest` : le montant suit les sièges.
+- `WorkspaceIsolationTest` : la nouvelle route est classée.
+- **Résultats** : `phpunit` 1317 tests OK ; `phpstan` et `phpcs` sans erreur ; traductions complètes ; le front compile.
+
+**Écarts avec le plan, à valider**
+- Le compteur `members` est gardé : il double, sans gêne, la limite du plan. La limite par type de siège est comptée sous le verrou de l'entreprise.
+- Un abonnement accordé par le back-office n'a pas de limite de sièges.
+- Le passage d'apprenant à créateur demande un siège Créateur libre, que le propriétaire achète d'abord. Claude débite directement la différence ; ici, il faut deux gestes.
+
+**Reste à faire**
+- La vérification des écrans dans le navigateur : la session a été coupée par le redéploiement, et j'attends que le fondateur se reconnecte.
+- Les prix réels.
+

@@ -124,6 +124,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/billing/orders/[uuid:id]',
         'GET /api/billing/overview',
         'POST /api/billing/checkout',
+        'POST /api/billing/seats',
         'DELETE /api/billing/subscription',
     ];
 
