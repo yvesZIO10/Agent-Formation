@@ -46,7 +46,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Conversation orale en direct dans le chat (gpt-realtime-2.1, comme ChatGPT) | Claude | Fusionnée le 10/11 (PR 40), avec la correction « demande terminée » (PR 41) |
 | ☑ | Tutos web joués en arrière-plan : la personne garde son poste | Claude | 10/11, `feat/web-arriere-plan` ; essai réel réussi (Wikipédia, 3 étapes, 2 zooms) |
 | ☐ | Navigateur en arrière-plan : nouvel onglet ouvert par un lien, alertes, choix de fichier, impression | Claude | Pas encore traités |
-| ☐ | Logiciels de bureau : demander la permission avant de prendre le poste, puis encadrer l'écran comme le computer use de Claude | Claude | Codé (PR 43) ; à refaire en design de marque, puis essai réel |
+| ☐ | Logiciels de bureau : demander la permission avant de prendre le poste, puis encadrer l'écran comme le computer use de Claude | Claude | Codé en design de marque (PR 43, fusionnée) ; essai réel à faire |
 | ☑ | Aucune fenêtre native de Windows : la permission en fenêtre de marque, chic et moderne | Claude | Fait le 10/11 (PR 43) ; les autres messages de l'agent restent à faire |
 | ☑ | Le cadre copie celui de Claude dans Chrome (halo), au web comme au bureau, avec une pastille qui dit le geste (« Clic ») | Claude | Fait le 10/11 (PR 43), en vert Agent-Formation, validé par le fondateur |
 | ☑ | Le PDF quitte le chat : il se télécharge depuis le canevas, avec couverture, sommaire paginé, pages numérotées, deux étapes par page | Claude | Fait le 10/11 (PR 45) ; un PDF du scénario avant le film reste à faire |
@@ -70,7 +70,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 1. ~~Fusionner les PR 42 à 47~~ : fait le 10/11.
 2. Le créateur choisit le poste.
 3. Reprendre le guide PDF, quand le fondateur aura dit ce qui ne va pas.
-4. Le bureau en design de marque, puis les essais réels des PR 43 et 44.
+4. Les essais réels des PR 43 et 44, sur le bureau (le design de marque est déjà fait).
 5. Les cas restants du navigateur en arrière-plan.
 6. L'essai réel complet dans le bac à sable.
 7. Le test client des 10 tutos.
@@ -128,14 +128,100 @@ Pour chaque lot : en quoi il consiste, ce que je fais, et ce que tu testes toi-m
 ### ◐ Lot 5 : montage automatique
 
 - **En quoi il consiste.** Le premier tuto complet, sans retouche : à partir d'une phrase, une vidéo avec voix off, sous-titres, chapitres et zooms, plus un guide écrit et un diaporama.
-- **Ce qui est fait.** La voix, les sous-titres, le guide mis en scène, les corrections en conversation, le web en arrière-plan, et la prise du poste au bureau, codée.
-- **Ce que je ferai, dans l'ordre proposé :**
-  1. Le créateur choisit le poste qui tourne sa demande.
-  2. Reprendre le guide PDF, quand tu m'auras dit ce qui ne va pas.
-  3. Refaire en design de marque la prise du poste au bureau, puis faire les essais réels des PR 43 et 44.
-  4. Traiter les cas restants du navigateur en arrière-plan : nouvel onglet, alertes, choix d'un fichier, impression.
-  5. Faire un essai réel complet dans le bac à sable.
+- **Ce qui est fait.** La voix, les sous-titres, le guide mis en scène, les corrections en conversation, le web en arrière-plan, et la prise du poste au bureau, codée en design de marque.
+- **Ce que je ferai** : cinq chantiers, dans l'ordre proposé, détaillés ci-dessous.
 - **Ton test.** 10 tutos, dont au moins 8 publiables sans retouche.
+
+#### 1. Le créateur choisit le poste qui tourne sa demande
+
+- **Aujourd'hui.** Tout poste appairé de l'entreprise prend la demande la plus ancienne en attente (`/requests/next`). Un poste d'essai, comme ton PC, peut donc prendre la demande d'un collègue.
+- **Ce que je ferai.**
+  - **La demande porte son poste** : une colonne `training_request.workstation_id`, avec sa migration. Un poste ne reçoit que ses propres demandes.
+  - **Le même poste du début à la fin.** L'exploration, la répétition et le film se font sur le même poste, parce que les captures et les positions du scénario viennent de son écran.
+  - **Le choix dans la zone de saisie.** Un menu liste les postes de l'entreprise avec leur état : en ligne, occupé, hors ligne, avec l'heure du dernier contact.
+    - Par défaut, c'est le dernier poste utilisé par le créateur.
+    - S'il n'y a qu'un poste, il est choisi d'office.
+  - **Dans la conversation.** « Fais-le sur le PC de la compta » change le poste, après une confirmation par bouton.
+  - **Un poste hors ligne.** La demande l'attend, et le fil le dit. Le créateur peut changer de poste.
+  - **Les tests.**
+    - Un poste d'une autre entreprise est refusé.
+    - Un poste ne reçoit jamais la demande d'un autre.
+    - Un poste révoqué ne reçoit plus rien.
+- **⏸ À trancher avant de coder.**
+  - Faut-il garder un choix « n'importe quel poste libre » ?
+  - Avec « Reporter », la demande attend-elle son poste, ou peut-elle passer à un autre ? Le 10/11, tu as décidé qu'un autre poste libre pouvait la prendre.
+  - Un créateur voit-il tous les postes de l'entreprise, ou seulement certains ?
+- **Ton test.** Deux postes appairés, ton PC et le bac à sable, avec une demande pour chacun : chaque poste ne prend que la sienne.
+
+#### 2. Reprendre le guide PDF
+
+- **Aujourd'hui.** Un guide A4 rendu par Chromium :
+  - une couverture, un sommaire et deux étapes par page ;
+  - des captures mises en scène : plein cadre, zoom, avant/après ou séquence ;
+  - un style réglé par entreprise ;
+  - en plus, un diaporama 16:9.
+  Il ne te convient pas.
+- **Ce que je ferai.**
+  - **Recueillir ton avis** sur le PDF Wikipédia, page par page : couverture, sommaire, pages d'étapes, captures, typographie et densité. Un modèle de guide qui te plaît, même d'un autre produit, m'aiderait beaucoup.
+  - **Te proposer 2 ou 3 maquettes de pages**, rendues par le même moteur, avant de coder.
+  - **Appliquer celle que tu retiens**, à l'identique dans l'aperçu du canevas et dans le PDF.
+  - **Éprouver la tenue sur un long tuto**, de 100 étapes et 100 pages.
+  - **Le PDF du scénario avant le film**, resté à faire depuis la PR 45, si tu le veux toujours.
+- **Ton test.** Tu valides le PDF d'un vrai tuto.
+
+#### 3. Bureau : les essais réels des PR 43 et 44
+
+- **Correction du backlog.** Le design de marque est déjà fait dans la PR 43 :
+  - la carte de permission avec son compte à rebours ;
+  - le halo vert autour de l'écran ;
+  - la pastille qui dit le geste ;
+  - le bandeau « Arrêter ».
+  Aucune fenêtre n'est native, et rien n'apparaît dans la vidéo. Il reste à l'éprouver en réel.
+- **L'essai de la PR 43, sur Word.**
+  - La carte de permission s'affiche, avec son compte à rebours de 15 s.
+  - « Commencer » lance le film. « Reporter » remet la demande en attente, et l'agent redemande dix minutes plus tard.
+  - Pendant le film, le halo, le bandeau et la pastille s'affichent.
+  - La vidéo ne montre aucun de ces éléments.
+  - « Arrêter » et l'arrêt d'urgence fonctionnent, et le poste est rendu en l'état.
+- **L'essai de la PR 44, sur n'importe quel logiciel.**
+  - Un logiciel du menu Démarrer autre qu'Office.
+  - Un logiciel présent seulement sur le Bureau.
+  - Un logiciel introuvable : l'agent doit demander son emplacement au créateur.
+  - Le signalement, dans le fil, de ce que l'exploration et la répétition ont laissé.
+- **Les conditions.**
+  - Je te préviens avant de prendre la souris.
+  - L'agent de ton PC doit être mis à jour.
+  - Il vaut mieux filmer dans une session dédiée, parce que le Bloc-notes rouvre tes onglets.
+- **Ensuite.** Je corrige ce que l'essai trouve, puis j'écris le rapport.
+- **Ton test.** Tu lances toi-même une demande sur Word, puis une sur un autre logiciel.
+
+#### 4. Les cas restants du navigateur en arrière-plan
+
+- **Aujourd'hui.** L'agent pilote son propre Chrome par CDP, hors de ta vue. Il ne suit qu'un seul onglet, et il ne gère aucune boîte de dialogue.
+- **Ce que je ferai.**
+  - **Un nouvel onglet ou une nouvelle fenêtre ouverts par un lien.** L'agent suit le nouvel onglet, et le film continue dessus. À sa fermeture, il revient à l'onglet d'origine.
+  - **Les alertes** (alerte, confirmation, saisie, « quitter la page ? »).
+    - L'agent les détecte et y répond selon le scénario.
+    - Une confirmation qui mène à une action irréversible passe d'abord par la confirmation du créateur, selon les règles du lot 2.
+  - **Le choix d'un fichier.** L'agent intercepte la boîte de dialogue, et ne prend jamais un fichier du poste au hasard. ⏸ D'où vient le fichier ? Je propose un fichier d'exemple joint par le créateur à sa demande.
+  - **L'impression.** Aucune impression réelle n'a lieu : l'étape est montrée, et l'agent passe à la suite.
+  - **Les téléchargements**, rangés dans un dossier propre à l'agent. Ce cas n'était pas dans la liste : je le signale.
+  - **Les tests.** Des tests par CDP simulé, puis un essai réel sur une page de test.
+- **Ton test.** Un tuto web qui ouvre un lien dans un nouvel onglet et confirme une alerte.
+
+#### 5. L'essai réel complet dans le bac à sable
+
+- **En quoi il consiste.** Le bac à sable Windows est un PC neuf, comme chez un client. J'y refais tout le parcours, sans raccourci.
+- **Ce que je ferai.**
+  - Installer l'agent en silence et l'appairer.
+  - Faire une demande en une phrase.
+  - Dérouler la suite : exploration, scénario, validation, répétition, film, envoi et préparation.
+  - Vérifier le montage : voix, sous-titres, chapitres, guide, diaporama, captures et animations.
+  - Faire un tuto web et un tuto de bureau.
+  - Mesurer le temps entre la demande et le tuto prêt, puis vérifier les fichiers dans le stockage et l'isolation avec une autre entreprise.
+  - Écrire le rapport dans `docs/notes/lot-5-rapport.md`.
+- **Les limites.** Le bac à sable n'a pas Office : le tuto de bureau se fera sur un logiciel présent, comme Paint. Aucun identifiant n'est saisi.
+- **Ensuite.** Ton test client des 10 tutos, qui livre le lot 5.
 
 ### ☐ Lot 6 : modules e-learning
 
