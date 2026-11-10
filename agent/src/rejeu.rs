@@ -11,9 +11,10 @@ use serde_json::{Value, json};
 
 use crate::claude::{Claude, INJOIGNABLE, MODELE, Usage, Vue};
 use crate::controle::{Regle, controler};
-use crate::ecran::ecran_stable;
+use crate::ecran::{Image, ecart, ecran_stable};
 use crate::gestes::{Arret, Echec, Fenetre, Poste, R, banc, executer, horloge, ramener};
 use crate::journal::{self, Evenement};
+use crate::jpeg::jpeg;
 use crate::mcp::{Mcp, Prise};
 
 const PAUSE_LECTURE: f64 = 0.5; // le spectateur doit voir chaque action
@@ -215,7 +216,7 @@ fn premier_clic_video(video: &str) -> Option<f64> {
 }
 
 /// Un chapitre de la vidéo exportée : une étape du scénario, de son geste au geste suivant.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Chapitre {
     pub step: usize,
     pub start_ms: u64,
@@ -223,6 +224,36 @@ pub struct Chapitre {
     /// L'instant du clic de l'étape sur la vidéo montée : l'image du guide. Absent pour une saisie ou une touche.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub click_ms: Option<u64>,
+    #[serde(default, flatten)]
+    pub cliche: Cliche,
+}
+
+/// Ce que le guide garde d'une étape filmée : ses écrans nets avant et après le geste, le point visé et leur écart.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct Cliche {
+    /// Le point visé, en fractions de la capture `avant` (0 à 1). Absent pour une saisie ou une touche.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub point: Option<[f64; 2]>,
+    /// L'écart entre les deux captures, celui de `ecran::ecart`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ecart: Option<f64>,
+    /// Les noms des JPEG, dans le dossier du film : `avant_3.jpg`, `apres_3.jpg`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avant: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apres: Option<String>,
+}
+
+impl Cliche {
+    pub fn fichiers(&self) -> impl Iterator<Item = &String> {
+        self.avant.iter().chain(&self.apres)
+    }
+}
+
+const QUALITE_JPEG: u8 = 90;
+
+fn fraction(v: i64, taille: usize) -> f64 {
+    (v as f64 / taille.max(1) as f64).clamp(0.0, 1.0)
 }
 
 /// Un instant de la prise (en secondes) sur la vidéo exportée (en millisecondes) : les coupes l'avancent,
@@ -264,6 +295,7 @@ pub fn chapitres(
             start_ms: departs[i],
             end_ms: departs.get(i + 1).copied().unwrap_or(fin).max(departs[i]),
             click_ms: clic.map(|c| (sur_export((c + decalage).max(0.0), trims, vitesses).round() as u64).min(fin)),
+            cliche: Cliche::default(),
         })
         .collect()
 }
@@ -284,7 +316,12 @@ fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapi
     for &vitesse in &vitesses {
         mcp.accelerer(&prise.project_id, vitesse)?;
     }
-    let chapitres = chapitres(&mesures.debuts, decalage, &trims, &vitesses, prise.duration_sec);
+    let mut chapitres = chapitres(&mesures.debuts, decalage, &trims, &vitesses, prise.duration_sec);
+    for chapitre in &mut chapitres {
+        if let Some((_, cliche)) = mesures.cliches.iter().find(|(step, _)| *step == chapitre.step) {
+            chapitre.cliche = cliche.clone();
+        }
+    }
     let duree_ms = sur_export(prise.duration_sec, &trims, &vitesses).round() as u64;
     Ok((attentes.iter().map(|(a, b)| b - a).sum(), chapitres, duree_ms))
 }
@@ -375,6 +412,8 @@ struct Mesures {
     debuts: Vec<(usize, f64, Option<f64>)>,
     premier_clic: Option<f64>,
     vols: usize,
+    /// Pour le guide, au film seulement : les captures et le point de chaque étape jouée.
+    cliches: Vec<(usize, Cliche)>,
 }
 
 fn tourner(
@@ -395,8 +434,11 @@ fn tourner(
     let debut = Instant::now();
     let mut journal = File::create(e.dossier.join("journal.jsonl")).map_err(banc)?;
     let mut regards = 0;
-    let Mesures { usage, regard, secondes, plages, debuts, premier_clic, vols } = mesures;
+    let Mesures { usage, regard, secondes, plages, debuts, premier_clic, vols, cliches } = mesures;
     let vus = Cell::new(0);
+    // Le dernier regard, l'écran juste avant le geste suivant ; et celui d'avant le dernier geste, pour l'écart.
+    let (vu, avant) = (RefCell::new(None::<Image>), RefCell::new(None::<Image>));
+    let cliches = RefCell::new(cliches);
     let phase = if e.openscreen.is_some() { "recording" } else { "repetition" };
     let numero = Cell::new(0);
 
@@ -451,6 +493,15 @@ fn tourner(
             // Une étape facultative peut ne jamais être prête : on ne l'attend pas.
             let pret = vue.pret || suivante.is_some_and(|s| s.facultative);
             if (vue.conforme && pret) || horloge() > fin {
+                if mcp.is_some() {
+                    // Le regard qui suit un geste : l'écran après son effet.
+                    if let (Some(_), Some((step, cliche)), Some(a)) = (fait, cliches.borrow_mut().last_mut(), &*avant.borrow()) {
+                        let nom = format!("apres_{step}.jpg");
+                        fs::write(e.dossier.join(&nom), jpeg(&image, QUALITE_JPEG)).map_err(banc)?;
+                        (cliche.ecart, cliche.apres) = (Some(ecart(a, &image).0), Some(nom));
+                    }
+                    *vu.borrow_mut() = Some(image);
+                }
                 return Ok(vue);
             }
             arret.pause(1.0)?;
@@ -475,7 +526,18 @@ fn tourner(
         // Le clic part à la fin du geste, avant la courte pause qui le suit.
         let clic = (!matches!(etape.action, Action::Type | Action::Key)).then(|| (horloge() - FIN_CLIC).max(debut_geste));
         debuts.push((rang, debut_geste, clic));
-        arret.pause(PAUSE_LECTURE)
+        arret.pause(PAUSE_LECTURE)?;
+        // Au film, l'écran que le regard a vu avant ce geste. Encodé après le geste : ce temps-là est coupé au montage.
+        if let Some(image) = vu.borrow_mut().take() {
+            let nom = format!("avant_{rang}.jpg");
+            fs::write(e.dossier.join(&nom), jpeg(&image, QUALITE_JPEG)).map_err(banc)?;
+            let point = clic.map(|_| [fraction(vue.x, image.w), fraction(vue.y, image.h)]);
+            let mut cliches = cliches.borrow_mut();
+            cliches.retain(|(step, _)| *step != rang); // un geste refait remplace le premier
+            cliches.push((rang, Cliche { point, avant: Some(nom), ..Cliche::default() }));
+            *avant.borrow_mut() = Some(image);
+        }
+        Ok(())
     };
     let arret_etape = deroule(e.etapes, voir, agir);
     *secondes = debut.elapsed().as_secs_f64();
@@ -792,16 +854,26 @@ mod tests {
     }
 
     fn lancer(nom: &str, vues: Vec<Value>, poste: &mut FauxPoste, arret: &Arret) -> (Bilan, PathBuf, Vec<Value>) {
+        lancer_avec(nom, &scenario(), vues, poste, arret)
+    }
+
+    fn lancer_avec(
+        nom: &str,
+        etapes: &[Etape],
+        vues: Vec<Value>,
+        poste: &mut FauxPoste,
+        arret: &Arret,
+    ) -> (Bilan, PathBuf, Vec<Value>) {
         let dossier = dossier_temporaire(nom);
         let journal = dossier.join("mcp");
         let commande = [faux_mcp(), journal.to_string_lossy().into_owned(), "ok".into()];
         let (base, _) = faux_serveur(vues.into_iter().map(reponse_vue).collect());
-        let (claude, tache, etapes) = (client(&base), tache(), scenario());
+        let (claude, tache) = (client(&base), tache());
         let e = Essai {
             claude: &claude,
             arret,
             tache: &tache,
-            etapes: &etapes,
+            etapes,
             dossier: &dossier,
             openscreen: Some(&commande),
             numero: 1,
@@ -850,6 +922,34 @@ mod tests {
         assert!(dossier.join("fin.png").exists());
         let tout = serde_json::to_string(&bilan).unwrap() + &lignes;
         assert!(!tout.contains(CLE), "la clé ne s'écrit nulle part");
+    }
+
+    #[test]
+    fn le_film_garde_les_captures_et_le_point_de_chaque_etape() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        let mut noir = poste.image.clone();
+        noir.rgb.fill(0);
+        // Le départ et le regard d'avant le clic sur l'écran blanc, puis un écran noir.
+        poste.ecrans = vec![poste.image.clone(); 4];
+        poste.ecrans.push(noir);
+        let etapes = [etape(Action::LeftClick), etape(Action::Type), etape(Action::Key)];
+        let (bilan, dossier, _) = lancer_avec("cliches", &etapes, vec![BONNE(); 4], &mut poste, &arret);
+        assert!(bilan.reussi, "{:?}", bilan.panne);
+        let chapitres = &bilan.export.as_ref().unwrap().chapitres;
+        let cliches: Vec<&Cliche> = chapitres.iter().map(|c| &c.cliche).collect();
+        assert_eq!(cliches[0].point, Some([0.25, 0.3]), "(50, 60) sur une capture de 200 × 200");
+        assert!(cliches[0].ecart.unwrap() > crate::ecran::SEUIL_ECART, "le clic a changé l'écran");
+        assert_eq!(cliches[1].point, None, "une saisie n'a pas de point");
+        assert_eq!(cliches[2].point, None, "une touche non plus");
+        assert_eq!(cliches[2].ecart, Some(0.0));
+        for (i, c) in cliches.iter().enumerate() {
+            let (avant, apres) = (format!("avant_{}.jpg", i + 1), format!("apres_{}.jpg", i + 1));
+            assert_eq!((c.avant.as_ref(), c.apres.as_ref()), (Some(&avant), Some(&apres)), "chacune garde ses captures");
+            assert_eq!(fs::read(dossier.join(&avant)).unwrap()[..2], [0xFF, 0xD8]);
+            assert!(dossier.join(&apres).exists());
+        }
+        let ligne = serde_json::to_value(&chapitres[1]).unwrap();
+        assert!(ligne.get("point").is_none() && ligne["avant"] == "avant_2.jpg", "à plat dans le chapitre : {ligne}");
     }
 
     /// Un tuto web joué en arrière-plan : la vraie souris n'a pas bougé, OpenScreen redessine le curseur
@@ -966,6 +1066,7 @@ mod tests {
         };
         let bilan = guider(&mut poste, &e);
         assert!(bilan.reussi && bilan.export.is_none());
+        assert!(!dossier.join("avant_1.jpg").exists(), "la répétition ne garde pas de captures pour le guide");
         assert_eq!(bilan.essai, 2);
     }
 
@@ -1261,9 +1362,9 @@ mod chapitres_tests {
         assert_eq!(
             ch,
             vec![
-                Chapitre { step: 1, start_ms: 0, end_ms: 6000, click_ms: Some(2000) },
-                Chapitre { step: 2, start_ms: 6000, end_ms: 11_500, click_ms: None },
-                Chapitre { step: 4, start_ms: 11_500, end_ms: 18_500, click_ms: Some(12_500) },
+                Chapitre { step: 1, start_ms: 0, end_ms: 6000, click_ms: Some(2000) , ..Chapitre::default() },
+                Chapitre { step: 2, start_ms: 6000, end_ms: 11_500, click_ms: None , ..Chapitre::default() },
+                Chapitre { step: 4, start_ms: 11_500, end_ms: 18_500, click_ms: Some(12_500) , ..Chapitre::default() },
             ],
             "une étape facultative sautée garde son numéro"
         );

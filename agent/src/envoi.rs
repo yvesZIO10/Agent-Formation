@@ -77,7 +77,10 @@ pub fn envoyer(liaison: &Liaison, envoi: &Envoi, mettre: Mettre) -> Issue {
         Ok(e) => e,
         Err(e) => return Issue::PlusTard(e),
     };
-    let annonce = json!({"size": taille, "sha256": empreinte, "duration_ms": envoi.duree_ms, "chapters": envoi.chapitres});
+    // Les captures du guide, nommées par les chapitres, sont dans le dossier de la vidéo.
+    let captures: Vec<&String> = envoi.chapitres.iter().flat_map(|c| c.cliche.fichiers()).collect();
+    let annonce = json!({"size": taille, "sha256": empreinte, "duration_ms": envoi.duree_ms, "chapters": envoi.chapitres,
+        "captures": captures});
     let mut etat = match liaison.video(&envoi.execution, "annoncer", Some(annonce)) {
         Ok((200 | 201, corps)) => corps,
         Ok((statut, corps)) => return issue_refus(statut, &corps),
@@ -108,6 +111,17 @@ pub fn envoyer(liaison: &Liaison, envoi: &Envoi, mettre: Mettre) -> Issue {
                 duree_ms: 0,
                 ecran: None,
             });
+        }
+        // Chacune entière sur son lien. Une capture perdue sur le poste manque au guide, sans bloquer la vidéo.
+        for capture in etat["captures"].as_array().into_iter().flatten() {
+            let (nom, url) = (capture["name"].as_str().unwrap_or_default(), capture["url"].as_str().unwrap_or_default());
+            if !captures.iter().any(|c| *c == nom) {
+                continue; // jamais un autre fichier que ceux annoncés
+            }
+            let Ok(octets) = fs::read(envoi.fichier.with_file_name(nom)) else { continue };
+            if let Err(e) = essayer(|| mettre(url, &octets)) {
+                return Issue::PlusTard(format!("capture {nom} : {e}"));
+            }
         }
         match liaison.video(&envoi.execution, "assembler", None) {
             Ok((200, _)) => return Issue::Envoyee,
@@ -215,12 +229,13 @@ mod tests {
     use super::*;
     use crate::claude::tests::faux_serveur;
     use crate::mcp::tests::dossier_temporaire;
+    use crate::rejeu::Cliche;
     use std::sync::Mutex;
 
     fn video(dossier: &Path, contenu: &str) -> Envoi {
         let fichier = dossier.join("tuto.mp4");
         fs::write(&fichier, contenu).unwrap();
-        Envoi { execution: "e1".into(), fichier, duree_ms: 5000, chapitres: vec![Chapitre { step: 1, start_ms: 0, end_ms: 5000, click_ms: Some(1200) }] }
+        Envoi { execution: "e1".into(), fichier, duree_ms: 5000, chapitres: vec![Chapitre { step: 1, start_ms: 0, end_ms: 5000, click_ms: Some(1200), ..Chapitre::default() }] }
     }
 
     #[test]
@@ -254,6 +269,36 @@ mod tests {
         assert_eq!(annonce["sha256"], crate::journal::empreinte(b"AAAABBBBCC"));
         assert_eq!(annonce["chapters"][0]["end_ms"], 5000);
         assert!(recues[1].starts_with("POST /api/agent/runs/e1/video/complete"));
+    }
+
+    #[test]
+    fn les_captures_du_guide_partent_avec_la_video() {
+        let dossier = dossier_temporaire("envoi-captures");
+        let mut envoi = video(&dossier, "AAAA");
+        envoi.chapitres[0].cliche = Cliche {
+            point: Some([0.25, 0.5]),
+            ecart: Some(0.2),
+            avant: Some("avant_1.jpg".into()),
+            apres: Some("apres_1.jpg".into()),
+        };
+        fs::write(dossier.join("avant_1.jpg"), "AV").unwrap();
+        fs::write(dossier.join("apres_1.jpg"), "AP").unwrap();
+        let etat = json!({"status": "uploading", "part_size": 4, "parts": [{"n": 1, "url": "u1"}], "captures": [
+            {"name": "avant_1.jpg", "url": "c1"}, {"name": "apres_1.jpg", "url": "c2"}, {"name": "../envois.json", "url": "x"}]});
+        let (base, recues) = faux_serveur(vec![(201, etat.to_string()), (200, "{}".into())]);
+        let mises = Mutex::new(Vec::new());
+        let issue = envoyer(&Liaison::nouvelle(&base, "jeton".into()), &envoi, &|url, octets| {
+            mises.lock().unwrap().push((url.to_string(), String::from_utf8(octets.to_vec()).unwrap()));
+            Ok(())
+        });
+        assert_eq!(issue, Issue::Envoyee);
+        let mises: Vec<(String, String)> = mises.into_inner().unwrap();
+        let attendu = [("u1", "AAAA"), ("c1", "AV"), ("c2", "AP")].map(|(u, o)| (u.to_string(), o.to_string()));
+        assert_eq!(mises, attendu, "les captures avant l'assemblage, aucun nom qui n'a pas été annoncé");
+        let annonce: Value = serde_json::from_str(recues.lock().unwrap()[0].split_once("\r\n\r\n").unwrap().1).unwrap();
+        assert_eq!(annonce["captures"], json!(["avant_1.jpg", "apres_1.jpg"]));
+        assert_eq!(annonce["chapters"][0]["point"], json!([0.25, 0.5]));
+        assert_eq!(annonce["chapters"][0]["apres"], "apres_1.jpg");
     }
 
     #[test]

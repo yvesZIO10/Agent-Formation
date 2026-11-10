@@ -7,6 +7,7 @@ mod explorer;
 mod gestes;
 mod habillage;
 mod journal;
+mod jpeg;
 mod mcp;
 mod navigateur;
 mod plateforme;
