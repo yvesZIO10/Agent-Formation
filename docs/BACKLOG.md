@@ -54,6 +54,8 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Les suggestions de suite, dessinées et placées comme celles de Perplexity (liste, flèche ↳, séparateurs) | Claude | Fait le 10/11 (PR 45) |
 | ☑ | L'agent ouvre n'importe quel logiciel installé, nommé par le créateur (menu Démarrer, Bureau, emplacement) | Claude | Décidé le 10/11 ; PR 44, essai réel à faire |
 | ☑ | Remise en état entre répétition et film pour un logiciel métier | Fondateur | Décidé le 10/11 : l'agent ne supprime rien, il le signale dans le fil (PR 45) |
+| ☑ | Guide mis en scène à la manière de shots.so : capture mise en scène, PDF A4 et diaporama rendus par Chromium, PNG et animations par étape, style par entreprise, mise en page par étape | Claude | Fait le 10/11 (PR 47, captures du poste en PR 46) ; essai réel avec les captures du poste à faire |
+| ☐ | Image du media-worker : 1,41 Go avec Chromium (768 Mo avant) | Fondateur | À surveiller pour l'hébergement |
 | ☐ | Un logiciel à session (Bloc-notes de Windows 11) rouvre les onglets de la personne : ils apparaissent dans la vidéo | Fondateur | Vu à l'essai du 10/11 ; filmer sur un poste ou une session dédiés |
 | ☑ | Les messages de l'agent en carte de marque (la saisie d'un identifiant reste CredUI, pour la sécurité) | Claude | Fait le 10/11 (PR 45) |
 | ☑ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic (zoom compris, décision du 09/11), guide dans la page et PDF | Claude | Essai réel du 09/11 |
