@@ -43,6 +43,8 @@ pub struct Reel {
     perdu: Cell<bool>,
     document: Option<PathBuf>,
     panneau: Option<Panneau>,
+    /// La fenêtre pilotée était déjà ouverte avant l'agent : c'est celle de la personne, il ne la ferme jamais.
+    deja_ouverte: bool,
     /// Un tuto web se joue dans le navigateur de l'agent, en arrière-plan : la personne garde son poste.
     /// Faux quand c'est elle qui montre la tâche (C14).
     pub arriere_plan: bool,
@@ -53,7 +55,7 @@ impl Reel {
     pub fn nouveau(arret: Arret) -> Self {
         dpi_reel();
         let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-        Self { arret, w, h, cible: None, perdu: Cell::new(false), document: None, panneau: None, arriere_plan: true, navigateur: None }
+        Self { arret, w, h, cible: None, perdu: Cell::new(false), document: None, panneau: None, deja_ouverte: false, arriere_plan: true, navigateur: None }
     }
 
     /// Dernière barrière : aucune entrée ne part si une autre fenêtre est devant. Seul Ctrl+Alt+Q arrête tout.
@@ -327,6 +329,7 @@ impl Poste for Reel {
                 !avant.contains(hwnd) && le_notre && motifs.iter().any(|m| titre.contains(m))
             });
             if let Some((hwnd, _, pid)) = nouvelle {
+                self.deja_ouverte = avant.contains(&hwnd);
                 unsafe { ShowWindow(hwnd as HWND, SW_MAXIMIZE) };
                 // Windows exige une saisie récente. F24 ne fait rien, alors qu'Alt ouvre les raccourcis du ruban.
                 self.touche(VK_F24_CODE, true);
@@ -366,6 +369,12 @@ impl Poste for Reel {
                 self.touche(VK_ECHAP, false);
             }
             self.arret.pause(0.2)?;
+        }
+        if std::mem::take(&mut self.deja_ouverte) {
+            // Ouverte par la personne avant la prise : elle la garde, avec ce qu'elle contient.
+            self.cible = None;
+            self.perdu.set(false);
+            return Ok(());
         }
         unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) };
         self.attendre_fermeture(hwnd, 2.5)?;
