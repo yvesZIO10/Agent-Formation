@@ -554,6 +554,18 @@ function requestLine(request) {
     }[request.status] || request.status;
 }
 
+/** While the agent works on a workstation: a web tutorial runs behind the windows, Office takes the mouse. */
+const ON_WORKSTATION = ['exploring', 'rehearsing', 'recording'];
+
+function workstationLine(request) {
+    if (!ON_WORKSTATION.includes(request.status)) {
+        return null;
+    }
+    return request.software === 'web'
+        ? __('You can keep using your computer.')
+        : __('The agent uses this workstation: do not touch its mouse or keyboard.');
+}
+
 /** Under the thread: where its request is, and the step the agent is at, read every few seconds while it works. */
 function RequestProgress({ path, onChange, onRequest, tick }) {
     const [request, setRequest] = useState(null);
@@ -597,7 +609,10 @@ function RequestProgress({ path, onChange, onRequest, tick }) {
     return (
         <div className="flex h-7 min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-full bg-fill-1 px-2.5 text-xs text-label-2" data-testid="request-progress" role="status">
             {ACTIVE.includes(request.status) ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : <FileVideo className="size-3.5 shrink-0" />}
-            <span className="min-w-0 flex-1 truncate">{requestLine(request)}</span>
+            <span className="min-w-0 flex-1 truncate" title={[requestLine(request), workstationLine(request)].filter(Boolean).join(' ')}>
+                {requestLine(request)}
+                {workstationLine(request) && <span className="text-label-3"> {workstationLine(request)}</span>}
+            </span>
             {share !== null && (
                 <span className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-fill-3" aria-hidden>
                     <span className="block h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${share}%` }} />

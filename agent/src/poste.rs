@@ -25,6 +25,7 @@ use windows_sys::core::BOOL;
 
 use crate::ecran::Image;
 use crate::gestes::{Arret, Bouton, Echec, Fenetre, Poste, R, banc, horloge, ramener};
+use crate::navigateur::{self, Navigateur};
 use crate::rejeu::Tache;
 
 const HAUT_BARRE_TACHES: i32 = 50;
@@ -42,13 +43,17 @@ pub struct Reel {
     perdu: Cell<bool>,
     document: Option<PathBuf>,
     panneau: Option<Panneau>,
+    /// Un tuto web se joue dans le navigateur de l'agent, en arrière-plan : la personne garde son poste.
+    /// Faux quand c'est elle qui montre la tâche (C14).
+    pub arriere_plan: bool,
+    navigateur: Option<Navigateur>,
 }
 
 impl Reel {
     pub fn nouveau(arret: Arret) -> Self {
         dpi_reel();
         let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-        Self { arret, w, h, cible: None, perdu: Cell::new(false), document: None, panneau: None }
+        Self { arret, w, h, cible: None, perdu: Cell::new(false), document: None, panneau: None, arriere_plan: true, navigateur: None }
     }
 
     /// Dernière barrière : aucune entrée ne part si une autre fenêtre est devant. Seul Ctrl+Alt+Q arrête tout.
@@ -90,7 +95,7 @@ fn dpi_reel() {
     unsafe { SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE) };
 }
 
-fn fenetres() -> Vec<(isize, String, u32)> {
+pub fn fenetres() -> Vec<(isize, String, u32)> {
     unsafe extern "system" fn rappel(hwnd: HWND, liste: LPARAM) -> BOOL {
         let liste = unsafe { &mut *(liste as *mut Vec<(isize, String, u32)>) };
         if unsafe { IsWindowVisible(hwnd) } != 0 {
@@ -138,20 +143,32 @@ fn capture_ecran(w: i32, h: i32) -> R<Image> {
 
 impl Poste for Reel {
     fn taille(&self) -> (i32, i32) {
+        if let Some(n) = &self.navigateur {
+            return n.taille();
+        }
         (self.w, self.h)
     }
 
     fn position(&self) -> (i32, i32) {
+        if let Some(n) = &self.navigateur {
+            return n.position();
+        }
         let mut p = POINT { x: 0, y: 0 };
         unsafe { GetCursorPos(&mut p) };
         (p.x, p.y)
     }
 
     fn deplacer(&mut self, x: i32, y: i32) {
+        if let Some(n) = &mut self.navigateur {
+            return n.deplacer(x, y);
+        }
         unsafe { SetCursorPos(x, y) };
     }
 
     fn bouton(&mut self, bouton: Bouton, bas: bool) {
+        if let Some(n) = &mut self.navigateur {
+            return n.bouton(bouton, bas);
+        }
         if bas && !self.peut_agir() {
             return;
         }
@@ -165,6 +182,9 @@ impl Poste for Reel {
     }
 
     fn touche(&mut self, vk: u16, bas: bool) {
+        if let Some(n) = &mut self.navigateur {
+            return n.touche(vk, bas);
+        }
         if bas && !self.peut_agir() {
             return;
         }
@@ -172,6 +192,9 @@ impl Poste for Reel {
     }
 
     fn unicode(&mut self, unite: u16, haut: bool) {
+        if let Some(n) = &mut self.navigateur {
+            return n.unicode(unite, haut);
+        }
         if !haut && !self.peut_agir() {
             return;
         }
@@ -184,6 +207,9 @@ impl Poste for Reel {
     }
 
     fn molette(&mut self, crans: i32, horizontale: bool) {
+        if let Some(n) = &mut self.navigateur {
+            return n.molette(crans, horizontale);
+        }
         if !self.peut_agir() {
             return;
         }
@@ -192,10 +218,16 @@ impl Poste for Reel {
     }
 
     fn vk_de(&self, car: char) -> u16 {
+        if let Some(n) = &self.navigateur {
+            return n.vk_de(car);
+        }
         (unsafe { VkKeyScanW(car as u16) } & 0xFF) as u16
     }
 
     fn devant(&mut self) -> R<()> {
+        if let Some(n) = &mut self.navigateur {
+            return n.devant();
+        }
         let retenue = self.perdu.replace(false);
         let pid = pid_devant();
         if !retenue && autorise(self.cible, pid) {
@@ -207,6 +239,9 @@ impl Poste for Reel {
 
     /// Sans touche : F24 partirait vers la fenêtre de devant. S'attacher à elle autorise le changement.
     fn activer(&mut self, fenetre: &Fenetre) {
+        if self.navigateur.is_some() {
+            return; // Jamais devant : il travaille caché.
+        }
         unsafe {
             let fil = GetWindowThreadProcessId(GetForegroundWindow(), null_mut());
             let moi = GetCurrentThreadId();
@@ -241,6 +276,9 @@ impl Poste for Reel {
     }
 
     fn capture(&mut self) -> R<Image> {
+        if let Some(n) = &mut self.navigateur {
+            return n.capture();
+        }
         self.arret.garde()?;
         capture_ecran(self.w, self.h - HAUT_BARRE_TACHES)
     }
@@ -248,6 +286,11 @@ impl Poste for Reel {
     /// Ouvre le logiciel, fenêtre maximisée et au premier plan.
     fn ouvrir(&mut self, tache: &Tache, document: Option<&Path>) -> R<Fenetre> {
         self.cible = None;
+        if let Some(profil) = navigateur::profil(&tache.ouvrir).filter(|_| self.arriere_plan && document.is_none()) {
+            let (n, fenetre) = Navigateur::ouvrir(self.arret.clone(), tache, &profil)?;
+            self.navigateur = Some(n);
+            return Ok(fenetre);
+        }
         oublier_recuperation(&tache.sortie); // Avant le lancement : Office ne rouvrira pas une prise coupée.
         self.document = document.map(Path::to_path_buf);
         let avant: HashSet<isize> = fenetres().into_iter().map(|f| f.0).collect();
@@ -282,12 +325,19 @@ impl Poste for Reel {
         Err(Echec::Banc(format!("la fenêtre du logiciel n'est pas apparue en 45 secondes ({})", tache.titre)))
     }
 
+    fn pointeur(&mut self) -> Vec<serde_json::Value> {
+        self.navigateur.as_mut().map(Navigateur::pointeur).unwrap_or_default()
+    }
+
     fn titre(&self, fenetre: &Fenetre) -> String {
         fenetres().into_iter().find(|f| f.0 == fenetre.hwnd).map(|f| f.1).unwrap_or_default()
     }
 
     /// Ferme proprement : une fermeture forcée laisse à Office de quoi rouvrir le document aux prises suivantes.
     fn fermer(&mut self, fenetre: &Fenetre, tache: &Tache) -> R<()> {
+        if let Some(n) = self.navigateur.take() {
+            return n.fermer();
+        }
         self.panneau = None;
         self.cible = Some(fenetre.pid);
         let hwnd = fenetre.hwnd as HWND;

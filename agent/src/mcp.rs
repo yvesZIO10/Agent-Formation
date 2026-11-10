@@ -113,6 +113,13 @@ impl Mcp {
         self.appeler("addSpeed", args, DELAI_MONTAGE).map(|_| ())
     }
 
+    /// Le curseur d'une prise pilotée de l'intérieur. Rend le nombre de zooms posés sur ses clics.
+    pub fn pointeur(&self, projet: &str, evenements: &[Value]) -> Result<u32, String> {
+        let texte = self.appeler("setPointerTrack", json!({"projectId": projet, "events": evenements}), DELAI_MONTAGE)?;
+        let lu: Value = premiere_ligne(&texte)?;
+        Ok(lu["autoZoomsAdded"].as_u64().unwrap_or(0) as u32)
+    }
+
     pub fn exporter(&self, projet: &str, chemin: &Path) -> Result<(), String> {
         let args = json!({"projectId": projet, "path": chemin, "quality": "good"});
         self.appeler("exportVideo", args, DELAI_EXPORT).map(|_| ())

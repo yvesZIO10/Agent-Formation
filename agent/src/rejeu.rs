@@ -564,6 +564,7 @@ fn essayer(poste: &mut impl Poste, e: &Essai, mesures: &mut Mesures, bilan: &mut
     let document = copier_document(e.tache, e.dossier)?;
     let fenetre = poste.ouvrir(e.tache, document.as_deref())?;
     let tour = tourner(poste, e, &fenetre, mcp.as_ref(), mesures);
+    let pointeur = poste.pointeur();
     // Après un arrêt d'urgence, plus aucune entrée : la fenêtre reste telle quelle.
     e.arret.garde()?;
     // Après une panne, la prise éventuelle se referme sans s'exporter.
@@ -571,7 +572,10 @@ fn essayer(poste: &mut impl Poste, e: &Essai, mesures: &mut Mesures, bilan: &mut
     poste.fermer(&fenetre, e.tache)?;
     remettre(e.tache)?;
     bilan.arret = tour?;
-    let prise = prise.transpose().map_err(Echec::Relance)?;
+    let mut prise = prise.transpose().map_err(Echec::Relance)?;
+    if let (Some(mcp), Some(prise), false) = (&mcp, &mut prise, pointeur.is_empty()) {
+        prise.auto_zooms += mcp.pointeur(&prise.project_id, &pointeur).map_err(Echec::Relance)?;
+    }
     // Une fois le logiciel fermé : c'est le fichier enregistré qui compte, pas l'écran.
     if let (Some(copie), None, false) = (&document, &bilan.arret, e.controle.is_empty()) {
         let verdict = controler(copie, e.controle);
@@ -829,6 +833,7 @@ mod tests {
         assert_eq!(noms(&appels)[1], "stopRecording");
         assert_eq!(*noms(&appels).last().unwrap(), "exportVideo");
         assert!(noms(&appels).contains(&"addTrims"));
+        assert!(!noms(&appels).contains(&"setPointerTrack"), "la vraie souris : OpenScreen l'a enregistrée lui-même");
         // Ni anneau ni secousse : OpenScreen garde son rendu, le curseur montre le clic.
         assert!(!noms(&appels).contains(&"addEffect") && !noms(&appels).contains(&"setEditorSettings"));
         let export = bilan.export.as_ref().unwrap();
@@ -845,6 +850,21 @@ mod tests {
         assert!(dossier.join("fin.png").exists());
         let tout = serde_json::to_string(&bilan).unwrap() + &lignes;
         assert!(!tout.contains(CLE), "la clé ne s'écrit nulle part");
+    }
+
+    /// Un tuto web joué en arrière-plan : la vraie souris n'a pas bougé, OpenScreen redessine le curseur
+    /// avant le montage, qui lit le premier clic dans ce curseur.
+    #[test]
+    fn navigateur_en_arriere_plan_le_curseur_passe_avant_le_montage() {
+        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
+        poste.pointeur = vec![json!({"at": 1000.0, "x": 0.5, "y": 0.5, "click": true})];
+        let (bilan, _, appels) = lancer("pointeur", vec![BONNE(), BONNE(), BONNE()], &mut poste, &arret);
+        assert!(bilan.reussi, "{:?}", bilan.panne);
+        let noms = noms(&appels);
+        let rang = |n: &str| noms.iter().position(|x| *x == n).unwrap();
+        assert!(rang("stopRecording") < rang("setPointerTrack") && rang("setPointerTrack") < rang("addTrims"));
+        assert_eq!(appels[rang("setPointerTrack")]["args"]["events"][0]["click"], true);
+        assert_eq!(bilan.export.as_ref().unwrap().zooms, 3, "les zooms de l'arrêt et ceux posés sur le curseur");
     }
 
     #[test]
