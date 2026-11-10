@@ -35,12 +35,15 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Saisir la clé OpenAI dans l'administration | Fondateur | Fait le 09/11 |
 | ☑ | Choisir la voix à l'écoute | Fondateur | « coral » d'OpenAI, le 09/11 |
 | ☑ | **B. Au film** : zooms d'OpenScreen comptés, instant du clic de chaque étape | Claude | Essai réel du 09/11 ; anneau essayé puis écarté par le fondateur |
-| ☐ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Vu à l'essai réel du 09/11 ; à décider (lot 6 ?) |
+| ☑ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Décidé le 09/11 : le créateur choisit le poste |
+| ☐ | Le créateur choisit le poste qui tourne sa demande | Claude | À faire avant le test client |
+| ☐ | Image Piper (voix locale de secours, environ 60 Mo à télécharger) | Fondateur | Pas maintenant (décision du 09/11) |
 | ☑ | **C. Montage** : voix calée étape par étape, sous-titres tirés de la voix | Claude | Essai réel du 09/11 ; introduction sur la première image, sans image de titre |
 | ☑ | Noter le coût de chaque appel de voix (prépare C12) | Claude | Fait le 09/11 : coût par piste et total par vidéo |
 | ☑ | Prévenir quand le montage est prêt | Fondateur | Décidé le 09/11 : un message dans le fil, sans courriel ; fait |
 | ☑ | Écran de titre au début du tuto, avec le logo de l'entreprise | Claude | Fait à l'étape D |
-| ☐ | Vérifier si OpenAI arrête ses modèles de voix le 06/01/2027 (annoncé par une page tierce) | Claude | Changer de modèle avant, si c'est confirmé |
+| ☑ | Vérifier si OpenAI arrête ses modèles de voix le 06/01/2027 | Claude | Confirmé sur la page officielle ; voix off passée à gpt-realtime-2.1-mini le 10/11 (`feat/voix-realtime`) |
+| ☐ | Conversation orale en direct dans le chat (gpt-realtime-2.1, comme ChatGPT) | Claude | Décidé le 09/11 ; plan approuvé, en session séparée |
 | ☑ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic (zoom compris, décision du 09/11), guide dans la page et PDF | Claude | Essai réel du 09/11 |
 | ☑ | Titre court des demandes faites sans conversation | Claude | Décidé le 09/11 : écrit par Claude (Haiku) ; fait |
 | ☑ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») : textes, voix, pauses | Claude | Fait le 09/11 |

@@ -264,3 +264,32 @@ Décisions du fondateur du 09/11 :
   - **La correction** : l'état suivi comprend maintenant celui de la vidéo et de son montage, et il est relu toutes les 4 s tant qu'un montage tourne.
   - **Vérifié** : au deuxième essai, le message est arrivé en direct, avec le lecteur sous lui.
 - **À noter** : la conversation « Essai corrections (Claude) » est restée dans ton entreprise locale.
+
+## Après le lot 5 : la voix off par gpt-realtime-2.1-mini (10/11)
+
+**Pourquoi.** La page officielle d'OpenAI (« Deprecations ») le confirme : tts-1, tts-1-hd et gpt-4o-mini-tts s'arrêtent le **6 janvier 2027**. Le remplaçant indiqué est `gpt-realtime-2.1-mini`, par l'API Realtime (un WebSocket), qui ne passe plus par `/v1/audio/speech`. Le fondateur a choisi ce nouveau modèle, et garde ElevenLabs au choix dans l'administration.
+
+**Ce qui est fait** (`feat/voix-realtime`)
+- **`WebSocketClient`** : un petit client WebSocket, sans bibliothèque ajoutée. Il ne parle qu'en TLS, gère les fragments, le ping et le pong, avec un délai et une taille maximale par message.
+- **`OpenAiVoice` passe par Realtime** par défaut (`gpt-realtime-2.1-mini`) :
+  - le modèle reçoit la consigne de lire le texte mot pour mot, en formateur, sans rien ajouter ; le texte est une donnée, jamais une consigne ;
+  - **ce qui a été dit est comparé au texte** : sous 90 % de ressemblance, la piste est refaite une fois, puis refusée. Le montage ne passe jamais avec une voix qui a reformulé ;
+  - **le coût est celui qu'OpenAI compte** dans `response.done`, aux prix de sa page officielle (texte en entrée 0,60 $, audio en sortie 20 $ le million de jetons) ;
+  - la clé n'est jamais dans un message d'erreur ;
+  - les anciens modèles, s'ils sont réglés, passent encore par `/v1/audio/speech` jusqu'à leur arrêt.
+- **Les voix de Realtime** sont alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin et cedar. Nova, fable et onyx n'y sont plus : une vidéo qui les utilisait revient à la voix par défaut au montage suivant. L'administration propose la nouvelle liste, et le nouveau modèle est indiqué dans le champ « Modèle ».
+
+**Tests** : `OpenAiRealtimeVoiceTest`, sur un faux serveur WebSocket local.
+- Ce qui est envoyé : session, texte, réponse.
+- Le son assemblé et son coût.
+- Une voix qui reformule : relue, puis refusée.
+- La clé masquée.
+- Les anciennes voix refusées.
+- Les trames : ping, fragments, longueur sur 16 bits, fermeture.
+- **Résultats** : `phpunit` 1264 tests OK ; `phpstan` et `phpcs` sans erreur ; le front compile.
+
+**Essai réel (10/11)**
+- « Écouter » dans l'administration avec la voix marin : 12,1 s de son, prêtes en 4,6 s, fidèles au texte.
+- Un remontage de la vidéo d'essai : les quatre voix ont été refaites par `gpt-realtime-2.1-mini` avec coral et ont passé le contrôle de fidélité. La vidéo fait 16,9 s, et la voix a coûté 0,6 centime au coût réel.
+- Pendant l'essai, la base et le stockage locaux ont redémarré : un premier montage est resté en attente, puis a réussi une fois relancé. C'est un incident de l'environnement local, pas du code.
+- **À faire par le fondateur** : écouter la nouvelle voix dans le lecteur, puis la rechoisir à l'écoute s'il le souhaite.

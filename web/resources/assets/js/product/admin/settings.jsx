@@ -226,7 +226,8 @@ function formOf(fields, values) {
 
 /* ------------------------------------------------------- Voice-over */
 
-const OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'];
+// The voices of the Realtime models (gpt-realtime-2.1-mini), the default since OpenAI stops its speech models on 6 January 2027.
+const OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse', 'marin', 'cedar'];
 const VOICE_FIELD = { openai: 'openai.voice', elevenlabs: 'elevenlabs.voice_id' };
 
 /**
@@ -641,7 +642,7 @@ const PAGES = () => ({
                 title: 'OpenAI',
                 fields: [
                     secret('openai.api_key', __('OpenAI API key')),
-                    txt('openai.tts_model', __('Model'), { placeholder: 'gpt-4o-mini-tts' }),
+                    txt('openai.tts_model', __('Model'), { placeholder: 'gpt-realtime-2.1-mini' }),
                     { key: 'openai.voice', type: 'select', label: __('Voice'), default: 'coral', options: opts(OPENAI_VOICES.map((v) => [v, v.charAt(0).toUpperCase() + v.slice(1)])) },
                 ],
             },
