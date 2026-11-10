@@ -6,11 +6,17 @@ namespace Ai\Application\Voice;
 
 use InvalidArgumentException;
 
-/** A spoken text, as WAV, and how long it lasts. */
+/** A spoken text, as WAV, how long it lasts, and what it cost when the provider says so. */
 final readonly class Speech
 {
-    private function __construct(public string $wav, public int $durationMs)
+    private function __construct(public string $wav, public int $durationMs, public ?int $costMicroUsd = null)
     {
+    }
+
+    /** The same sound, with what the provider reported it cost (millionths of a dollar). */
+    public function withCost(int $microUsd): self
+    {
+        return new self($this->wav, $this->durationMs, $microUsd);
     }
 
     /** A WAV file: its length comes from its own header. */

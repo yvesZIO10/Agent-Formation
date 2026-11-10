@@ -31,7 +31,7 @@ final class VoiceProvidersTest extends TestCase
     public function testOpenAiSendsTheTextAndReadsTheWav(): void
     {
         $http = self::fake(new Response\TextResponse(self::wav(24000, 12000), 200, ['Content-Type' => 'audio/wav']));
-        $speech = (new OpenAiVoice($http, new RequestFactory(), new StreamFactory(), self::KEY, 'nova'))->synthesize('Cliquez sur « Valider ».');
+        $speech = (new OpenAiVoice($http, new RequestFactory(), new StreamFactory(), self::KEY, 'nova', 'gpt-4o-mini-tts'))->synthesize('Cliquez sur « Valider ».');
 
         self::assertSame(500, $speech->durationMs);
         self::assertTrue($http->httpsOnly, 'Only over HTTPS.');
@@ -47,7 +47,7 @@ final class VoiceProvidersTest extends TestCase
     {
         $http = self::fake(new Response\EmptyResponse());
         try {
-            (new OpenAiVoice($http, new RequestFactory(), new StreamFactory(), self::KEY))->synthesize('x', 'robot');
+            (new OpenAiVoice($http, new RequestFactory(), new StreamFactory(), self::KEY, model: 'gpt-4o-mini-tts'))->synthesize('x', 'robot');
             self::fail('An unknown voice must be refused.');
         } catch (VoiceUnavailable) {
             self::assertSame([], $http->requests);
@@ -59,8 +59,8 @@ final class VoiceProvidersTest extends TestCase
         $echo = new Response\JsonResponse(['error' => ['message' => 'Incorrect API key provided: ' . self::KEY]], 401);
         $broken = self::fake(new RuntimeException('connection reset ' . self::KEY));
         $cases = [
-            fn() => (new OpenAiVoice(self::fake($echo), new RequestFactory(), new StreamFactory(), self::KEY))->synthesize('x'),
-            fn() => (new OpenAiVoice($broken, new RequestFactory(), new StreamFactory(), self::KEY))->synthesize('x'),
+            fn() => (new OpenAiVoice(self::fake($echo), new RequestFactory(), new StreamFactory(), self::KEY, model: 'gpt-4o-mini-tts'))->synthesize('x'),
+            fn() => (new OpenAiVoice($broken, new RequestFactory(), new StreamFactory(), self::KEY, model: 'gpt-4o-mini-tts'))->synthesize('x'),
             fn() => (new ElevenLabsVoice(self::fake($echo), new RequestFactory(), new StreamFactory(), self::KEY, 'abcdEFGH1234'))->synthesize('x'),
         ];
         foreach ($cases as $call) {
@@ -147,7 +147,7 @@ final class VoiceProvidersTest extends TestCase
         [$requests, $streams, $http] = [new RequestFactory(), new StreamFactory(), new FakeGuardedClient([])];
         $minute = Speech::fromPcm(str_repeat("\0\0", 24000 * 60), 24000);
         $text = str_repeat('é', 1000);
-        self::assertSame(15_000, (new OpenAiVoice($http, $requests, $streams, 'sk'))->costMicroUsd($text, $minute), 'gpt-4o-mini-tts: $0.015 the minute');
+        self::assertSame(15_000, (new OpenAiVoice($http, $requests, $streams, 'sk', model: 'gpt-4o-mini-tts'))->costMicroUsd($text, $minute), 'gpt-4o-mini-tts: $0.015 the minute');
         self::assertSame(15_000, (new OpenAiVoice($http, $requests, $streams, 'sk', model: 'tts-1'))->costMicroUsd($text, $minute), 'tts-1: $15 the million characters');
         self::assertSame(30_000, (new OpenAiVoice($http, $requests, $streams, 'sk', model: 'tts-1-hd'))->costMicroUsd($text, $minute));
         self::assertNull((new ElevenLabsVoice($http, $requests, $streams))->costMicroUsd($text, $minute), 'paid by its plan');

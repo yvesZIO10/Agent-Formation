@@ -59,7 +59,7 @@ abstract class AgentTestCase extends HttpTestCase
         $this->realVoices ??= [$providers->getValue($voices), $provider->getValue($voices)];
         [$requests, $streams] = [new RequestFactory(), new StreamFactory()];
         $providers->setValue($voices, [
-            'openai' => new OpenAiVoice($openAi, $requests, $streams, $configured ? 'sk-test-voice' : null),
+            'openai' => new OpenAiVoice($openAi, $requests, $streams, $configured ? 'sk-test-voice' : null, model: 'gpt-4o-mini-tts'),
             'elevenlabs' => new ElevenLabsVoice(new FakeGuardedClient([]), $requests, $streams),
             'piper' => new PiperVoice($this->service(ClientInterface::class), $requests, $streams),
         ]);
