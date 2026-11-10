@@ -10,7 +10,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::claude::{Claude, INJOIGNABLE, MODELE, Usage, Vue};
-use crate::controle::{Regle, controler};
 use crate::ecran::{Image, ecart, ecran_stable};
 use crate::gestes::{Arret, Echec, Fenetre, Poste, R, banc, executer, horloge, ramener};
 use crate::journal::{self, Evenement};
@@ -81,8 +80,6 @@ pub struct Guide {
     /// Faux tant qu'une répétition n'a pas réussi (C14). Les guides du lot 0 n'ont pas ce champ : ils ont déjà tourné.
     #[serde(default = "vrai")]
     pub rejouable: bool,
-    #[serde(default)]
-    pub controle: Vec<Regle>,
 }
 
 fn vrai() -> bool {
@@ -353,7 +350,6 @@ pub struct Bilan {
     pub etapes: usize,
     pub arret: Option<ArretEtape>,
     pub panne: Option<String>,
-    pub controle_fichier: Option<bool>, // nul sans document ou sans règle
     pub prise: usize,
     pub relancable: bool,
     pub vols_focus: usize,
@@ -399,7 +395,6 @@ pub struct Essai<'a> {
     pub numero: usize,
     pub prise: usize,
     pub prises: usize,
-    pub controle: &'a [Regle],
 }
 
 #[derive(Default)]
@@ -582,7 +577,6 @@ pub fn guider(poste: &mut impl Poste, e: &Essai) -> Bilan {
         etapes: e.etapes.len(),
         arret: None,
         panne: None,
-        controle_fichier: None,
         modele: MODELE,
         usage: Usage::default(),
         cout_usd: 0.0,
@@ -605,7 +599,7 @@ pub fn guider(poste: &mut impl Poste, e: &Essai) -> Bilan {
     // Le regard ne suffit pas : le fichier et la vidéo comptent aussi.
     let video = bilan.export.as_ref().is_none_or(|x| x.reussi);
     bilan.reussi =
-        !bilan.arret_urgence && bilan.panne.is_none() && bilan.arret.is_none() && bilan.controle_fichier != Some(false) && video;
+        !bilan.arret_urgence && bilan.panne.is_none() && bilan.arret.is_none() && video;
     bilan.relancable |= !bilan.reussi && !bilan.arret_urgence && bilan.panne.is_none();
     bilan.vols_focus = mesures.vols;
     bilan.secondes = mesures.secondes;
@@ -638,14 +632,8 @@ fn essayer(poste: &mut impl Poste, e: &Essai, mesures: &mut Mesures, bilan: &mut
     if let (Some(mcp), Some(prise), false) = (&mcp, &mut prise, pointeur.is_empty()) {
         prise.auto_zooms += mcp.pointeur(&prise.project_id, &pointeur).map_err(Echec::Relance)?;
     }
-    // Une fois le logiciel fermé : c'est le fichier enregistré qui compte, pas l'écran.
-    if let (Some(copie), None, false) = (&document, &bilan.arret, e.controle.is_empty()) {
-        let verdict = controler(copie, e.controle);
-        bilan.controle_fichier = Some(*verdict.as_ref().unwrap_or(&false));
-        verdict.map_err(Echec::Banc)?;
-    }
-    // Arrêt sur un écran non conforme ou fichier faux : aucune vidéo.
-    if let (Some(mcp), Some(prise), None, false) = (&mcp, &prise, &bilan.arret, bilan.controle_fichier == Some(false)) {
+    // Le regard seul juge, pour tout logiciel (décision du 10/11) : arrêt sur un écran non conforme, aucune vidéo.
+    if let (Some(mcp), Some(prise), None) = (&mcp, &prise, &bilan.arret) {
         let sortie = std::path::absolute(e.dossier.join(format!("{}.mp4", e.tache.nom))).map_err(banc)?;
         bilan.export = Some(exporter(mcp, prise, mesures, &sortie));
     }
@@ -808,7 +796,7 @@ mod tests {
         let racine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../spike/etape-0/scenarios");
         for nom in ["word", "excel", "access", "winscp", "chatgpt", "erpnext"] {
             let guide = lire_guide(&racine.join(nom).join("guide.json")).unwrap();
-            assert!(guide.rejouable && guide.controle.is_empty(), "{nom} a déjà tourné");
+            assert!(guide.rejouable, "{nom} a déjà tourné");
             let etapes = guide.etapes;
             assert!(etapes.len() >= 3, "{nom}");
             assert!(etapes.iter().all(|e| !e.attendu.is_empty()));
@@ -879,7 +867,6 @@ mod tests {
             numero: 1,
             prise: 1,
             prises: 1,
-            controle: &[],
         };
         let bilan = guider(poste, &e);
         let appels = fs::read_to_string(&journal).unwrap_or_default();
@@ -999,7 +986,6 @@ mod tests {
             numero: 1,
             prise: 1,
             prises: 1,
-            controle: &[],
         };
         let bilan = guider(&mut poste, &e);
         assert!(!bilan.reussi && bilan.panne.unwrap().contains("401"));
@@ -1024,7 +1010,6 @@ mod tests {
             numero: 1,
             prise: 1,
             prises: 1,
-            controle: &[],
         };
         let bilan = guider(&mut poste, &e);
         assert!(bilan.panne.unwrap().contains("No window"));
@@ -1062,7 +1047,6 @@ mod tests {
             numero: 2,
             prise: 1,
             prises: 1,
-            controle: &[],
         };
         let bilan = guider(&mut poste, &e);
         assert!(bilan.reussi && bilan.export.is_none());
@@ -1113,7 +1097,6 @@ mod tests {
             numero: 1,
             prise: 1,
             prises: 3,
-            controle: &[],
         };
         let bilans = prendre(poste, &e);
         let appels = fs::read_to_string(&journal).unwrap_or_default();
@@ -1194,7 +1177,6 @@ mod tests {
             numero: 1,
             prise: 1,
             prises: 3,
-            controle: &[],
         };
         assert_eq!(prendre(&mut poste, &e).len(), 1);
         assert_eq!(recues.lock().unwrap().len(), 1);
@@ -1215,59 +1197,10 @@ mod tests {
             numero: 1,
             prise: 1,
             prises: 2,
-            controle: &[],
         };
         let bilans = prendre(&mut poste, &e);
         assert_eq!(bilans.len(), 2, "{:?}", bilans[0].panne);
         assert!(bilans.iter().all(|b| b.relancable && b.panne.as_ref().unwrap().starts_with(INJOIGNABLE)));
-    }
-
-    fn avec_controle(nom: &str, contenu: &str) -> (Vec<Bilan>, PathBuf, Vec<Value>) {
-        let (mut poste, arret) = (FauxPoste::nouveau(), Arret::default());
-        let dossier = dossier_temporaire(nom);
-        let modele = dossier.join("tache.docx");
-        fs::write(&modele, crate::controle::tests::zip(&[("word/document.xml", contenu)])).unwrap();
-        let journal = dossier.join("mcp");
-        let commande = [faux_mcp(), journal.to_string_lossy().into_owned(), "ok".into()];
-        let (base, _) = faux_serveur(vec![BONNE(); 12].into_iter().map(reponse_vue).collect());
-        let (claude, mut tache, etapes) = (client(&base), tache(), scenario());
-        tache.document = Some(modele);
-        let regle =
-            Regle { genre: "xml".into(), partie: "word/document.xml".into(), contient: "landscape".into(), ..Regle::default() };
-        let essai = dossier.join("word-01");
-        let controle = [regle];
-        let e = Essai {
-            claude: &claude,
-            arret: &arret,
-            tache: &tache,
-            etapes: &etapes,
-            dossier: &essai,
-            openscreen: Some(&commande),
-            numero: 1,
-            prise: 1,
-            prises: 2,
-            controle: &controle,
-        };
-        let bilans = prendre(&mut poste, &e);
-        let appels = fs::read_to_string(&journal).unwrap_or_default();
-        (bilans, dossier, appels.lines().map(|l| serde_json::from_str(l).unwrap()).collect())
-    }
-
-    #[test]
-    fn faux_succes_du_regard_arrete_par_le_fichier_sans_video() {
-        let (bilans, dossier, appels) = avec_controle("controle-faux", "<portrait/>");
-        assert_eq!(bilans.len(), 2, "le regard a tout validé, le fichier dément : on relance");
-        assert!(bilans.iter().all(|b| !b.reussi && b.controle_fichier == Some(false) && b.export.is_none()));
-        assert!(!noms(&appels).contains(&"exportVideo"));
-        assert!(!dossier.join("word-01/word.mp4").exists());
-    }
-
-    #[test]
-    fn fichier_conforme_donne_la_video() {
-        let (bilans, dossier, _) = avec_controle("controle-bon", "<landscape/>");
-        assert_eq!(bilans.len(), 1);
-        assert!(bilans[0].reussi && bilans[0].controle_fichier == Some(true));
-        assert!(dossier.join("word-01/word.mp4").exists());
     }
 
     #[test]
@@ -1288,7 +1221,6 @@ mod tests {
             numero: 1,
             prise: 1,
             prises: 1,
-            controle: &[],
         };
         assert!(guider(&mut poste, &e).reussi);
         assert!(trace.exists());
@@ -1301,7 +1233,7 @@ mod tests {
     #[test]
     fn guide_non_rejouable_jusqu_a_la_repetition() {
         let chemin = dossier_temporaire("rejouable").join("guide.json");
-        let guide = json!({"rejouable": false, "controle": [], "etapes": [
+        let guide = json!({"rejouable": false, "etapes": [
             {"action": "key", "source": 1, "cible": "", "valeur": "ctrl+s", "avant": "a", "attendu": "b", "facultative": true}]});
         fs::write(&chemin, guide.to_string()).unwrap();
         assert!(!lire_guide(&chemin).unwrap().rejouable);

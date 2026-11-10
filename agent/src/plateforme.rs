@@ -286,7 +286,7 @@ pub fn choisir<'a>(demande: &str, applis: &'a [Appli]) -> Result<&'a Appli, Stri
         [une] => Ok(une),
         [] => Err(format!(
             "« {demande} » n'est pas installé sur ce poste : il n'est ni dans le menu Démarrer, ni sur le Bureau. \
-             Donnez son emplacement sur le poste (C:\\…\\logiciel.exe), ou choisissez un poste où il est installé."
+             Donnez son emplacement sur le poste (C:\\…\\logiciel.exe), ou installez-le sur votre PC."
         )),
         plusieurs => {
             let noms: Vec<&str> = plusieurs.iter().take(5).map(|a| a.nom.as_str()).collect();

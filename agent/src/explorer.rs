@@ -9,7 +9,6 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::claude::{Brute, Claude, SE_CONNECTER, Usage, Verdict, resultat, utilisateur};
-use crate::controle::controler;
 use crate::ecran::{SEUIL_ECART, ecart, ecran_stable};
 use crate::gestes::{Arret, Bouton, Echec, Fenetre, Poste, R, banc, executer, ramener};
 use crate::journal::{self, Evenement};
@@ -40,7 +39,6 @@ pub struct Rapport {
     pub secondes: f64,
     pub etapes_brutes: usize,
     pub etapes: usize,
-    pub controle_fichier: Option<bool>,
     /// Les critères que le juge du rejeu refuse encore sur les captures du parcours, après une réécriture.
     pub criteres_refuses: Vec<String>,
     /// Les numéros des étapes qu'aucun écran du parcours ne montre, ajoutées par l'agent : l'expert doit les confirmer.
@@ -60,9 +58,9 @@ impl Rapport {
 }
 
 impl Rapport {
-    /// Un guide existe et le fichier ne le dément pas : il peut partir en répétition.
+    /// Un guide existe : il peut partir en répétition. Le regard seul juge, pour tout logiciel (décision du 10/11).
     pub fn exploitable(&self) -> bool {
-        self.guide.is_some() && self.controle_fichier != Some(false)
+        self.guide.is_some()
     }
 }
 
@@ -277,7 +275,7 @@ fn parcourir(
     let debut = Instant::now();
     let interdits = d.interdits.join(" ; ");
     let mut messages =
-        vec![utilisateur(json!(format!("Logiciel : {}. {}{}\n\nActions interdites : {interdits}.", d.logiciel, d.consigne, enregistrer(d))))];
+        vec![utilisateur(json!(format!("Logiciel : {}. {}\n\nActions interdites : {interdits}.", d.logiciel, d.consigne)))];
     for tour in 0..MAX_TOURS {
         if debut.elapsed().as_secs_f64() > MAX_SECONDES {
             return Ok("ÉCHEC : délai dépassé".into());
@@ -465,13 +463,13 @@ fn marquer(scenario: &mut Value, source: Option<u64>) {
 }
 
 fn ecrire_guide(chemin: &Path, scenario: &Value) -> R<Guide> {
-    let guide = json!({"rejouable": false, "etapes": scenario["etapes"], "controle": scenario["controle"]});
+    let guide = json!({"rejouable": false, "etapes": scenario["etapes"]});
     fs::write(chemin, serde_json::to_string_pretty(&guide).map_err(banc)?).map_err(banc)?;
     lire_guide(chemin).map_err(banc)
 }
 
 /// `parcours.json` et `guide.json`. Le guide reste non rejouable : seule une répétition réussie lève la marque.
-fn structurer(d: &Demande, document: Option<&Path>, brutes: &[Value], r: &mut Rapport) -> R<()> {
+fn structurer(d: &Demande, brutes: &[Value], r: &mut Rapport) -> R<()> {
     let parcours = json!({"consigne": d.consigne, "etapes": brutes});
     let texte = serde_json::to_string_pretty(&parcours).map_err(banc)?;
     fs::write(d.dossier.join("parcours.json"), texte).map_err(banc)?;
@@ -518,14 +516,6 @@ fn structurer(d: &Demande, document: Option<&Path>, brutes: &[Value], r: &mut Ra
     r.etapes_ajoutees = (1..=lu.etapes.len()).filter(|&i| scenario["etapes"][i - 1]["ajoutee"] == true).collect();
     r.etape_irreversible = lu.etapes.iter().position(|e| e.irreversible).map(|i| i + 1);
     r.guide = Some(chemin);
-    // Le fichier n'a pas encore subi le geste irréversible : il ne sera contrôlé qu'après le film.
-    if r.etape_irreversible.is_some() {
-        return Ok(());
-    }
-    // Sur le parcours lui-même : une règle fausse ou un résultat faux se voient ici, avant toute répétition.
-    if let (Some(document), false) = (document, lu.controle.is_empty()) {
-        r.controle_fichier = Some(controler(document, &lu.controle).map_err(banc)?);
-    }
     Ok(())
 }
 
@@ -535,14 +525,6 @@ fn depart(poste: &mut impl Poste, d: &Demande, fenetre: &Fenetre) -> R<()> {
     let image = ecran_stable(&mut capture, d.arret)?;
     poste.devant()?;
     fs::write(d.dossier.join("depart.png"), image.png()?).map_err(banc)
-}
-
-/// Le fichier est contrôlé une fois le logiciel fermé : sans Ctrl+S, une tâche faite à l'écran échoue (vu le 10/11).
-fn enregistrer(d: &Demande) -> &'static str {
-    match d.tache.document {
-        Some(_) => "\n\nUn document de travail est ouvert : termine en l'enregistrant avec Ctrl+S, son fichier sera contrôlé.",
-        None => "",
-    }
 }
 
 pub fn explorer(poste: &mut impl Poste, d: &Demande) -> R<Rapport> {
@@ -563,7 +545,7 @@ pub fn explorer(poste: &mut impl Poste, d: &Demande) -> R<Rapport> {
         r.statut = "ÉCHEC : rien à montrer, la tâche était déjà faite à l'ouverture du logiciel.".into();
     }
     if r.statut.starts_with("TERMINÉ") {
-        structurer(d, document.as_deref(), &brutes, &mut r)?;
+        structurer(d, &brutes, &mut r)?;
     }
     r.chiffrer();
     Ok(r)
@@ -610,7 +592,7 @@ pub fn montrer(poste: &mut impl Poste, d: &Demande) -> R<Rapport> {
         return Ok(r);
     }
     r.statut = "MONTRÉ".into();
-    structurer(d, document.as_deref(), &brutes, &mut r)?;
+    structurer(d, &brutes, &mut r)?;
     r.chiffrer();
     Ok(r)
 }
@@ -640,7 +622,7 @@ mod tests {
     }
 
     fn scenario() -> (u16, String) {
-        let guide = json!({"controle": [], "etapes": [
+        let guide = json!({"etapes": [
             {"action": "left_click", "source": 1, "cible": "c", "valeur": "", "avant": "a", "attendu": "b", "facultative": false}]});
         reponse(json!([{"type": "text", "text": guide.to_string()}]), "end_turn")
     }
@@ -661,17 +643,6 @@ mod tests {
 
     fn corps(recue: &str) -> Value {
         serde_json::from_str(recue.split_once("\r\n\r\n").unwrap().1).unwrap()
-    }
-
-    /// Le premier essai sur Word du 10/11 : le titre en gras à l'écran, mais jamais enregistré, le contrôle échouait.
-    #[test]
-    fn avec_un_document_l_agent_termine_par_ctrl_s() {
-        let (arret, dossier, claude) = (Arret::default(), dossier_temporaire("enregistrer"), client("http://127.0.0.1:9"));
-        let avec = Tache { document: Some("Document.docx".into()), ..tache() };
-        let d = Demande { claude: &claude, arret: &arret, tache: &avec, consigne: "x", logiciel: "Word", dossier: &dossier, interdits: &[], site: None };
-        assert!(enregistrer(&d).contains("Ctrl+S"));
-        let sans = tache();
-        assert_eq!(enregistrer(&Demande { tache: &sans, ..d }), "");
     }
 
     #[test]
@@ -725,7 +696,6 @@ mod tests {
         assert!(gardien["messages"][0]["content"][1]["text"].as_str().unwrap().contains("croix rouge"));
         let premier = corps(&recues[0])["messages"][0]["content"].as_str().unwrap().to_string();
         assert!(premier.contains("Actions interdites"));
-        assert!(!premier.contains("son fichier sera contrôlé"), "sans document, rien à enregistrer");
         let tour2 = corps(&recues[3]);
         let suite = &tour2["messages"][2]["content"];
         assert_eq!(suite[0]["toolset_name"], "computer");
@@ -975,9 +945,7 @@ mod tests {
     #[test]
     fn geste_irreversible_arrete_et_marque_pour_le_film() {
         let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer-irreversible"));
-        let regle =
-            json!({"genre": "texte", "partie": "", "cellule": "", "sql": "", "contient": "x", "absent": false, "gras": false});
-        let guide = json!({"controle": [regle], "etapes": [
+        let guide = json!({"etapes": [
             {"action": "left_click", "source": 1, "cible": "c", "valeur": "", "avant": "a", "attendu": "b", "facultative": false, "ajoutee": false},
             {"action": "left_click", "source": 2, "cible": "Valider", "valeur": "", "avant": "b", "attendu": "z", "facultative": false, "ajoutee": false},
             {"action": "key", "source": 2, "cible": "", "valeur": "ctrl+s", "avant": "z", "attendu": "z", "facultative": false, "ajoutee": true}]});
@@ -1006,7 +974,6 @@ mod tests {
         assert_eq!((r.statut.as_str(), r.etapes, r.etape_irreversible), ("TERMINÉ", 2, Some(2)), "rien après le geste");
         assert_eq!(poste.souris, (40, 50), "le geste irréversible n'est jamais parti");
         assert!(r.criteres_refuses.is_empty(), "son attendu n'est pas jugé : il n'a pas été fait");
-        assert_eq!(r.controle_fichier, None, "le fichier sera contrôlé après le film");
         assert!(r.exploitable());
         let guide = lire_guide(&dossier.join("guide.json")).unwrap();
         assert!(!guide.etapes[0].irreversible && guide.etapes[1].irreversible);
@@ -1045,7 +1012,7 @@ mod tests {
         (poste.tours_ouverte, poste.termine_a) = (1000, Some(992));
         poste.clic = Some((7, 8));
         // L'expert n'a pas enregistré : l'agent ajoute Ctrl+S et le dit.
-        let guide = json!({"controle": [], "etapes": [
+        let guide = json!({"etapes": [
             {"action": "left_click", "source": 1, "cible": "c", "valeur": "", "avant": "a", "attendu": "b", "facultative": false, "ajoutee": false},
             {"action": "key", "source": 2, "cible": "", "valeur": "ctrl+s", "avant": "b", "attendu": "b", "facultative": false, "ajoutee": true}]});
         let compile = reponse(json!([{"type": "text", "text": guide.to_string()}]), "end_turn");
