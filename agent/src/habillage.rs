@@ -35,6 +35,7 @@ const LABEL_1: u32 = 0x1A1A1A;
 const LABEL_2: u32 = 0x666666;
 const REMPLI: u32 = 0xF0F0F0;
 const REMPLI_SURVOL: u32 = 0xE6E6E6;
+const ROUGE: u32 = 0xC0392B;
 
 /// Sans activité depuis ce temps, le poste est libre : le compte à rebours part (décidé le 10/11).
 pub const INACTIF_MS: u32 = 60_000;
@@ -291,16 +292,21 @@ pub fn attente(maintenant: u32, derniere_activite: u32, montre: u32, inactif: u3
     }
 }
 
+/// Une carte de marque, à la place des boîtes de Windows : un titre, quelques paragraphes, un ou deux boutons.
+/// Avec `compte`, c'est la permission : elle dit si l'agent attend un clic ou commence bientôt.
 struct Question {
-    tache: String,
-    logiciel: String,
-    montre: u32,
-    inactif: u32,
-    compte_ms: u32,
+    titre: String,
+    lignes: Vec<String>,
+    erreur: bool,
+    secondaire: Option<&'static str>,
+    principal: &'static str,
+    /// Quand la carte est apparue, après combien d'inactivité et en combien de temps l'agent commence seul.
+    compte: Option<(u32, u32, u32)>,
     survol: Option<usize>,
     choix: Option<bool>,
     hwnd: HWND,
-    boutons: [(f32, f32, f32, f32); 2],
+    /// Les boutons dessinés : le principal toujours en dernier.
+    boutons: Vec<(f32, f32, f32, f32)>,
     position: (i32, i32),
 }
 
@@ -324,22 +330,19 @@ fn dessiner_question(q: &mut Question) {
     let Some(mesure) = Toile::nouvelle(1, 1) else { return };
     let interieur = (largeur - 2.0 * marge) as i32;
     let fmt = DT_WORDBREAK;
-    let lignes = [
-        format!("Pour un tuto {} : « {} »", q.logiciel, q.tache),
-        "Il prend la souris et le clavier. Ne touchez à rien pendant qu'il travaille.".to_string(),
-    ];
-    let hauteurs: Vec<i32> = lignes.iter().map(|l| mesure.mesurer(l, corps, interieur, fmt).1).collect();
-    let etat = attente(unsafe { GetTickCount() }, derniere_activite(), q.montre, q.inactif, q.compte_ms);
-    let statut = match etat {
+    let hauteurs: Vec<i32> = q.lignes.iter().map(|l| mesure.mesurer(l, corps, interieur, fmt).1 + v(6.0) as i32).collect();
+    let etat = q.compte.map(|(montre, inactif, compte_ms)| attente(unsafe { GetTickCount() }, derniere_activite(), montre, inactif, compte_ms));
+    let statut = etat.as_ref().map(|e| match e {
         Attente::Accord => "L'agent attend votre accord.".to_string(),
         Attente::Compte(n) => format!("Ce poste est libre : l'agent commence dans {n} s."),
         Attente::Commencer => "L'agent commence.".to_string(),
-    };
-    if etat == Attente::Commencer && q.choix.is_none() {
+    });
+    if etat == Some(Attente::Commencer) && q.choix.is_none() {
         q.choix = Some(true);
     }
     let h_bouton = v(40.0);
-    let hauteur = marge + v(22.0) + v(12.0) + v(28.0) + v(10.0) + hauteurs.iter().sum::<i32>() as f32 + v(8.0) + v(20.0) + v(24.0) + h_bouton + marge;
+    let h_statut = if statut.is_some() { v(28.0) } else { 0.0 };
+    let hauteur = marge + v(22.0) + v(12.0) + v(28.0) + v(10.0) + hauteurs.iter().sum::<i32>() as f32 + h_statut + v(18.0) + h_bouton + marge;
     let (w, h) = ((largeur + 2.0 * ombre) as i32, (hauteur + 2.0 * ombre) as i32);
     let Some(mut t) = Toile::nouvelle(w, h) else { return };
     t.effacer();
@@ -349,31 +352,39 @@ fn dessiner_question(q: &mut Question) {
     let (x, mut y) = ((ombre + marge) as i32, (ombre + marge) as i32);
     // La marque : une pastille verte et le nom.
     let pastille = v(10.0);
-    t.rond((x as f32, y as f32 + v(5.0), pastille, pastille), pastille / 2.0, VERT, 1.0);
+    t.rond((x as f32, y as f32 + v(5.0), pastille, pastille), pastille / 2.0, if q.erreur { ROUGE } else { VERT }, 1.0);
     let ligne = |y: i32, hauteur: f32| RECT { left: x, top: y, right: x + interieur, bottom: y + hauteur as i32 };
     t.texte("Agent-Formation", petit, VERT, RECT { left: x + (pastille + v(8.0)) as i32, ..ligne(y, v(22.0)) }, DT_SINGLELINE | DT_VCENTER);
     y += v(22.0 + 12.0) as i32;
-    t.texte("L'agent va utiliser ce poste", titre, LABEL_1, ligne(y, v(28.0)), DT_SINGLELINE | DT_VCENTER);
+    t.texte(&q.titre, titre, LABEL_1, ligne(y, v(28.0)), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     y += v(28.0 + 10.0) as i32;
-    for (l, hl) in lignes.iter().zip(&hauteurs) {
+    for (l, hl) in q.lignes.iter().zip(&hauteurs) {
         t.texte(l, corps, LABEL_2, ligne(y, *hl as f32), fmt);
         y += hl;
     }
-    y += v(8.0) as i32;
-    let couleur = if matches!(etat, Attente::Accord) { LABEL_2 } else { VERT };
-    t.texte(&statut, petit, couleur, ligne(y, v(20.0)), DT_SINGLELINE | DT_VCENTER);
-    // Les boutons, à droite : Reporter (neutre), Commencer (vert).
+    if let Some(statut) = &statut {
+        y += v(8.0) as i32;
+        let couleur = if etat == Some(Attente::Accord) { LABEL_2 } else { VERT };
+        t.texte(statut, petit, couleur, ligne(y, v(20.0)), DT_SINGLELINE | DT_VCENTER);
+    }
+    // Les boutons, à droite : le secondaire (neutre), puis le principal (vert).
     let by = ombre + hauteur - marge - h_bouton;
     let texte_l = |s: &str| mesure.mesurer(s, bouton, 1000, DT_SINGLELINE).0 as f32 + v(40.0);
-    let (lc, lr) = (texte_l("Commencer"), texte_l("Reporter"));
-    let commencer = (ombre + largeur - marge - lc, by, lc, h_bouton);
-    let reporter = (commencer.0 - v(10.0) - lr, by, lr, h_bouton);
-    t.rond(reporter, h_bouton / 2.0, if q.survol == Some(0) { REMPLI_SURVOL } else { REMPLI }, 1.0);
-    t.rond(commencer, h_bouton / 2.0, VERT, if q.survol == Some(1) { 0.88 } else { 1.0 });
+    let lp = texte_l(q.principal);
+    let principal = (ombre + largeur - marge - lp, by, lp, h_bouton);
     let zone = |z: (f32, f32, f32, f32)| RECT { left: z.0 as i32, top: z.1 as i32, right: (z.0 + z.2) as i32, bottom: (z.1 + z.3) as i32 };
-    t.texte("Reporter", bouton, LABEL_1, zone(reporter), DT_SINGLELINE | DT_VCENTER | DT_CENTER);
-    t.texte("Commencer", bouton, SURFACE, zone(commencer), DT_SINGLELINE | DT_VCENTER | DT_CENTER);
-    q.boutons = [reporter, commencer];
+    q.boutons.clear();
+    if let Some(secondaire) = q.secondaire {
+        let ls = texte_l(secondaire);
+        let b = (principal.0 - v(10.0) - ls, by, ls, h_bouton);
+        t.rond(b, h_bouton / 2.0, if q.survol == Some(0) { REMPLI_SURVOL } else { REMPLI }, 1.0);
+        t.texte(secondaire, bouton, LABEL_1, zone(b), DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        q.boutons.push(b);
+    }
+    let survole = q.survol == Some(q.boutons.len());
+    t.rond(principal, h_bouton / 2.0, VERT, if survole { 0.88 } else { 1.0 });
+    t.texte(q.principal, bouton, SURFACE, zone(principal), DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+    q.boutons.push(principal);
     let (ecran_l, ecran_h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
     q.position = ((ecran_l - w) / 2, (ecran_h - h) / 2);
     t.montrer(q.hwnd, q.position, 255);
@@ -410,7 +421,7 @@ unsafe extern "system" fn rappel_question(hwnd: HWND, msg: u32, w: WPARAM, l: LP
             },
             WM_LBUTTONUP => {
                 if let Some(i) = q.boutons.iter().position(|b| dedans(*b, x, y)) {
-                    q.choix = Some(i == 1);
+                    q.choix = Some(i == q.boutons.len() - 1);
                 }
             }
             _ => return false,
@@ -438,21 +449,55 @@ pub fn permission(tache: &str, logiciel: &str) -> bool {
 }
 
 pub fn permission_avec(tache: &str, logiciel: &str, inactif: u32, compte_ms: u32) -> bool {
+    let tache: String = tache.chars().take(160).collect();
+    let lignes = vec![
+        format!("Pour un tuto {logiciel} : « {tache} »"),
+        "Il prend la souris et le clavier. Ne touchez à rien pendant qu'il travaille.".to_string(),
+    ];
+    // Sans fenêtre, personne ne peut répondre : comme au bout du compte à rebours.
+    carte("L'agent va utiliser ce poste", lignes, false, Some("Reporter"), "Commencer", Some((unsafe { GetTickCount() }, inactif, compte_ms)))
+        .unwrap_or(true)
+}
+
+/// Une question de l'agent, dans une carte de marque : vrai pour « oui ». Fermée sans réponse, c'est non.
+pub fn demander(titre: &str, texte: &str, oui: &'static str, non: &'static str) -> bool {
+    carte(titre, paragraphes(texte), false, Some(non), oui, None).unwrap_or(false)
+}
+
+/// Ce que la personne doit savoir, dans une carte de marque.
+pub fn informer(titre: &str, texte: &str, erreur: bool) {
+    let _ = carte(titre, paragraphes(texte), erreur, None, "Compris", None);
+}
+
+fn paragraphes(texte: &str) -> Vec<String> {
+    texte.split("\n\n").map(str::trim).filter(|p| !p.is_empty()).map(String::from).collect()
+}
+
+/// La carte, au centre de l'écran, jusqu'à un clic. Rien si Windows ne peut pas l'ouvrir.
+fn carte(
+    titre: &str,
+    lignes: Vec<String>,
+    erreur: bool,
+    secondaire: Option<&'static str>,
+    principal: &'static str,
+    compte: Option<(u32, u32, u32)>,
+) -> Option<bool> {
     let nom = classe("AgentFormationPermission", Some(rappel_question));
     let hwnd = fenetre(&nom, WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, null_mut());
     if hwnd.is_null() {
-        return true; // Sans fenêtre, personne ne peut répondre : comme au bout du compte à rebours.
+        return None;
     }
     let mut q = Question {
-        tache: tache.chars().take(160).collect(),
-        logiciel: logiciel.into(),
-        montre: unsafe { GetTickCount() },
-        inactif,
-        compte_ms,
+        titre: titre.into(),
+        lignes,
+        erreur,
+        secondaire,
+        principal,
+        compte,
         survol: None,
         choix: None,
         hwnd,
-        boutons: [(0.0, 0.0, 0.0, 0.0); 2],
+        boutons: Vec::new(),
         position: (0, 0),
     };
     dessiner_question(&mut q);
@@ -466,7 +511,7 @@ pub fn permission_avec(tache: &str, logiciel: &str, inactif: u32, compte_ms: u32
             DispatchMessageW(&msg);
         }
     }
-    QUESTION.take().and_then(|q| q.choix).unwrap_or(false)
+    Some(QUESTION.take().and_then(|q| q.choix).unwrap_or(false))
 }
 
 // ===================================================================== Le halo, le bandeau, la pastille du geste
@@ -790,6 +835,15 @@ mod tests {
         assert_eq!(attente(130_000, 50_000, 100_000, 60_000, 60_000), Attente::Compte(40));
         // L'horloge de Windows revient à zéro tous les 49 jours.
         assert_eq!(attente(5_000, u32::MAX - 100_000, u32::MAX - 10_000, 60_000, 60_000), Attente::Compte(45));
+    }
+
+    #[test]
+    fn un_message_de_l_agent_en_paragraphes() {
+        assert_eq!(paragraphes("Relier ce poste ?
+
+ N'acceptez que si…
+
+"), ["Relier ce poste ?", "N'acceptez que si…"]);
     }
 
     #[test]

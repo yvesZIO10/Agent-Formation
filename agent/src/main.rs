@@ -446,34 +446,34 @@ fn lien(url: &str) -> Result<bool, String> {
         "appairer" => {
             let adresse = valeur("adresse").trim_end_matches('/');
             if plateforme::site(adresse).is_none() || adresse.contains(['?', '#', '@']) || valeur("code").is_empty() {
-                poste::informer("Ce lien d'appairage est invalide.", true);
+                habillage::informer("Lien invalide", "Ce lien d'appairage est invalide.", true);
                 return Ok(false);
             }
             let question = format!(
                 "Relier ce poste à la plateforme {adresse} ?\n\nN'acceptez que si vous venez de cliquer « Appairer ce poste » \
                  sur cette plateforme. L'agent y prendra ensuite les demandes de tuto de votre entreprise."
             );
-            if !poste::demander(&question) {
+            if !habillage::demander("Relier ce poste ?", &question, "Relier", "Annuler") {
                 return Ok(false);
             }
             match relier(adresse, valeur("code")) {
-                Ok(nom) => poste::informer(&format!("Poste « {nom} » relié à {adresse}. L'agent attend vos demandes."), false),
+                Ok(nom) => habillage::informer("Poste relié", &format!("Poste « {nom} » relié à {adresse}. L'agent attend vos demandes."), false),
                 // Un second clic sur le lien rejoue un code déjà consommé : le poste, lui, est relié.
                 Err(_) if poste::coffre_lire(plateforme::COFFRE).is_some_and(|(a, _)| a == adresse) => {
-                    poste::informer(&format!("Ce poste est déjà relié à {adresse}. L'agent attend vos demandes."), false)
+                    habillage::informer("Poste déjà relié", &format!("Ce poste est déjà relié à {adresse}. L'agent attend vos demandes."), false)
                 }
-                Err(e) => poste::informer(&format!("L'appairage a échoué : {e}"), true),
+                Err(e) => habillage::informer("L'appairage a échoué", &e, true),
             }
             Ok(true)
         }
         "identifiant" => {
             let Some(hote) = plateforme::site(&format!("https://{}", valeur("site"))) else {
-                poste::informer("Ce lien d'identifiant est invalide.", true);
+                habillage::informer("Lien invalide", "Ce lien d'identifiant est invalide.", true);
                 return Ok(false);
             };
             let range = poste::coffre_demander(&plateforme::cible_site(&hote), &hote)?;
             if range {
-                poste::informer(&format!("Identifiant de {hote} rangé dans le coffre de Windows de ce poste."), false);
+                habillage::informer("Identifiant rangé", &format!("Identifiant de {hote} rangé dans le coffre de Windows de ce poste."), false);
             }
             Ok(range)
         }
@@ -515,7 +515,7 @@ fn servir_installe() -> Result<bool, String> {
         match servir(&o) {
             Ok(false) => {
                 noter_log(&log, "arrêté par Ctrl+Alt+Q");
-                poste::informer("L'agent est arrêté (Ctrl+Alt+Q). Il reprendra à la prochaine ouverture de session.", false);
+                habillage::informer("Agent arrêté", "L'agent est arrêté (Ctrl+Alt+Q). Il reprendra à la prochaine ouverture de session.", false);
                 return Ok(false);
             }
             Ok(true) => return Ok(true),
