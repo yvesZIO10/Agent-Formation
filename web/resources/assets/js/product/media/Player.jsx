@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Download, Gauge, Loader2, Settings2, TriangleAlert } from 'lucide-react';
+import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Gauge, ListVideo, Loader2, Settings2, TriangleAlert } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../ui/dropdown-menu';
@@ -63,13 +63,53 @@ const clock = (ms) => {
 };
 
 /**
+ * The steps of the video, like the table of contents of an e-learning: the thumbnail, the time, the title and the
+ * comment of each, the one playing marked and kept in view. Made for 100 steps: it scrolls on its own.
+ */
+function Steps({ chapters, current, onSeek }) {
+    const list = useRef(null);
+    useEffect(() => {
+        list.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' });
+    }, [current?.step]);
+    return (
+        <nav className="flex min-h-0 flex-col" aria-label={__('Steps')} data-testid="video-chapters">
+            <p className="flex items-center gap-2 px-2 pb-2 text-xs font-medium text-label-3">
+                <ListVideo className="size-3.5" />{__(':count steps', { count: chapters.length })}
+            </p>
+            <ol ref={list} className="grid min-h-0 gap-0.5 overflow-y-auto pr-1">
+                {chapters.map((c) => (
+                    <li key={c.step}>
+                        <button
+                            type="button"
+                            onClick={() => onSeek(c.start_ms)}
+                            className={cn('flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm transition-colors duration-150 hover:bg-fill-1', current?.step === c.step && 'bg-fill-1')}
+                            aria-current={current?.step === c.step ? 'step' : undefined}
+                        >
+                            {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="h-10 w-[72px] shrink-0 rounded object-cover" />}
+                            <span className="min-w-0 flex-1">
+                                <span className={cn('block', current?.step === c.step ? 'font-medium text-label-1' : 'text-label-1')}>{c.title}</span>
+                                <span className="flex gap-2 text-xs text-label-3">
+                                    <span className="tabular-nums">{clock(c.start_ms)}</span>
+                                    {c.comment && <span className="line-clamp-2">{c.comment}</span>}
+                                </span>
+                            </span>
+                        </button>
+                    </li>
+                ))}
+            </ol>
+        </nav>
+    );
+}
+
+/**
  * A video of the company (lot 4): encrypted HLS read by hls.js, its quality
  * chosen automatically or by hand, its speed, its subtitles (the comment of
- * each step until the voice-over), and one chapter per filmed step, on the
- * bar and in the list below. Its written guide (lot 5, D) takes the place of
- * the list on demand, and downloads as a PDF.
+ * each step until the voice-over), and one chapter per filmed step on its bar.
+ * In the thread it stays light: the video, and a button that opens its steps
+ * in the canvas (retours d'essai du 10/11). In the canvas, its steps are a
+ * table of contents on the left, and its written guide comes on demand.
  */
-export function Player({ workspace, mediaId, compact = false }) {
+export function Player({ workspace, mediaId, layout = 'canvas', onSteps }) {
     const base = `/api/workspaces/${workspace.id}/media/${mediaId}`;
     const [media, setMedia] = useState(null);
     const [error, setError] = useState(null);
@@ -195,8 +235,9 @@ export function Player({ workspace, mediaId, compact = false }) {
     const duration = media.duration_ms || 1;
     const current = media.chapters.findLast((c) => time >= c.start_ms) || media.chapters[0];
 
-    return (
-        <div className="grid gap-2" data-testid="video-player">
+    const inThread = layout === 'thread';
+    const screen = (
+        <div className="grid min-w-0 content-start gap-2">
             <div className="overflow-hidden rounded-xl bg-black">
                 <video
                     ref={video}
@@ -210,7 +251,7 @@ export function Player({ workspace, mediaId, compact = false }) {
                 </video>
             </div>
 
-            {/* The chapters on a bar of their own: a click goes to the step. */}
+            {/* The chapters on a bar of their own. */}
             {media.chapters.length > 1 && <div className="relative h-1.5 w-full rounded-full bg-fill-2" aria-hidden>
                 <div className="absolute inset-y-0 left-0 rounded-full bg-primary/60" style={{ width: `${Math.min(100, (100 * time) / duration)}%` }} />
                 {media.chapters.slice(1).map((c) => (
@@ -244,7 +285,12 @@ export function Player({ workspace, mediaId, compact = false }) {
                     {subtitles ? <Captions /> : <CaptionsOff />}
                     {__('Subtitles')}
                 </button>
-                {media.guide && (
+                {inThread && onSteps && media.chapters.length > 0 && (
+                    <button type="button" onClick={onSteps} className={PILL} data-testid="video-open-steps">
+                        <ListVideo />{__('Steps and guide')}
+                    </button>
+                )}
+                {!inThread && media.guide && (
                     <button
                         type="button"
                         aria-pressed={guide}
@@ -254,33 +300,23 @@ export function Player({ workspace, mediaId, compact = false }) {
                         <BookOpen />{__('Written guide')}
                     </button>
                 )}
-                {media.guide?.pdf_url && (
-                    <a href={media.guide.pdf_url} download className={PILL}><Download />{__('PDF')}</a>
-                )}
             </div>
+            {!inThread && guide && media.guide && <Guide media={media} />}
+        </div>
+    );
 
-            {guide && media.guide && <Guide media={media} />}
-            {!guide && media.chapters.length > 0 && (
-                <ol className={cn('grid gap-1', compact && 'max-h-56 overflow-y-auto')} aria-label={__('Chapters')} data-testid="video-chapters">
-                    {media.chapters.map((c) => (
-                        <li key={c.step}>
-                            <button
-                                type="button"
-                                onClick={() => seek(c.start_ms)}
-                                className={cn('flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-fill-1', current?.step === c.step && 'bg-fill-1')}
-                                aria-current={current?.step === c.step ? 'step' : undefined}
-                            >
-                                {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="hidden h-10 w-[72px] shrink-0 rounded object-cover sm:block" />}
-                                <span className="w-10 shrink-0 tabular-nums text-label-3">{clock(c.start_ms)}</span>
-                                <span className="min-w-0">
-                                    <span className="block text-label-1">{c.title}</span>
-                                    {c.comment && <span className="block text-xs text-label-3">{c.comment}</span>}
-                                </span>
-                            </button>
-                        </li>
-                    ))}
-                </ol>
-            )}
+    if (inThread) {
+        return <div data-testid="video-player">{screen}</div>;
+    }
+    // In the canvas: the steps on the left when there is room, under the video otherwise.
+    return (
+        <div className="@container" data-testid="video-player">
+            <div className="grid gap-4 @2xl:grid-cols-[minmax(220px,280px)_1fr]">
+                <div className="order-2 @2xl:order-1 @2xl:sticky @2xl:top-0 @2xl:max-h-[calc(100vh-150px)] @2xl:self-start">
+                    {media.chapters.length > 0 && <Steps chapters={media.chapters} current={current} onSeek={seek} />}
+                </div>
+                <div className="order-1 @2xl:order-2">{screen}</div>
+            </div>
         </div>
     );
 }

@@ -247,7 +247,7 @@ export function Training() {
                                 {item.scenario && <Scenario scenario={item.scenario} />}
                                 {['proposed', 'validated'].includes(item.status) && <Decision path={`${path}/${item.id}`} item={item} reload={reload} />}
                                 {item.video && (
-                                    <Suspense fallback={null}><Player workspace={workspace} mediaId={item.video.id} compact /></Suspense>
+                                    <Suspense fallback={null}><Player workspace={workspace} mediaId={item.video.id} /></Suspense>
                                 )}
                                 {item.status !== 'submitted' && <Journal path={`${path}/${item.id}`} />}
                             </Card>

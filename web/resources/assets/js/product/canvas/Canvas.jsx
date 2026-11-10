@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { BookOpen, Check, ChevronDown, Copy, Download, FileText, History, Loader2, Maximize2, Minimize2, MoreHorizontal, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Copy, Download, FileText, History, ListVideo, Loader2, Maximize2, Minimize2, MoreHorizontal, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
@@ -22,6 +22,9 @@ const MIN_CHAT = 420;
 const WIDTH_KEY = 'canvas-width';
 
 const md = markdown();
+
+// The player and hls.js come with the first video, not with the canvas.
+const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 
 function sourceLabel(source) {
     return {
@@ -216,6 +219,14 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
         }
     });
     const assist = useAssist(workspace, thread);
+    // The scenario, or its filmed video with the steps on the left (retours d'essai du 10/11): one canvas, two views.
+    const video = scenario && request?.video?.id && request.video.status === 'ready' ? request.video : null;
+    const [pane, setPane] = useState(target?.view === 'video' ? 'video' : 'scenario');
+    useEffect(() => {
+        setPane(target?.view === 'video' ? 'video' : 'scenario');
+    }, [target?.view, target?.stamp]);
+    const showVideo = Boolean(video) && pane === 'video';
+    const pdfUrl = video ? `/api/workspaces/${workspace.id}/media/${video.id}/guide` : null;
 
     const load = useCallback(async () => {
         try {
@@ -426,6 +437,16 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
             <div className="flex h-[52px] shrink-0 items-center gap-2 px-4">
                 <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2"><FileText className="size-4" /></span>
                 <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-label-1" title={title}>{title}</p>
+                {pdfUrl && !editing && (
+                    <a
+                        href={pdfUrl}
+                        download
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-stroke px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 [&_svg]:size-3.5"
+                        data-testid="canvas-pdf"
+                    >
+                        <Download />{__('PDF')}
+                    </a>
+                )}
                 {editing && (
                     <Button size="sm" className="rounded-full" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
                         {gesturesChanged ? <><Play />{__('Save and rehearse')}</> : <><Check />{__('Save')}</>}
@@ -455,8 +476,27 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
             {/* What is shown, and what is done with it: read the version, or modify it. */}
             {!writing && view && (
                 <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 pb-3">
-                    {!editing && <VersionPicker versions={view.versions} shown={view.number} onShow={setShown} />}
-                    <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
+                    {video && !editing && (
+                        <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
+                            {[['scenario', FileText, __('Scenario')], ['video', ListVideo, __('Video and steps')]].map(([key, Icon, label]) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    aria-pressed={pane === key}
+                                    onClick={() => setPane(key)}
+                                    data-testid={`canvas-pane-${key}`}
+                                    className={cn(
+                                        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5',
+                                        pane === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1',
+                                    )}
+                                >
+                                    <Icon />{label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    {!editing && !showVideo && <VersionPicker versions={view.versions} shown={view.number} onShow={setShown} />}
+                    {!showVideo && <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
                         {[['read', BookOpen, __('Reading')], ['edit', Pencil, __('Modify')]].map(([key, Icon, label]) => {
                             const locked = key === 'edit' && !view.editable;
                             return (
@@ -477,7 +517,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
                                 </button>
                             );
                         })}
-                    </div>
+                    </div>}
                     {editing
                         ? <span className="ml-auto text-xs text-label-3">{draft === null ? __('No change yet.') : __('Changes not saved.')}</span>
                         : view.note && <span className="ml-auto text-xs text-label-3">{view.note}</span>}
@@ -495,6 +535,12 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
             ) : !view ? (
                 <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-label-3">
                     {data === null && (scenario || target?.id) ? <Loader2 className="size-5 animate-spin" /> : __('The documents Claude writes show here.')}
+                </div>
+            ) : showVideo ? (
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4" data-testid="canvas-video">
+                    <Suspense fallback={<Loader2 className="mx-auto size-5 animate-spin text-label-3" />}>
+                        <Player workspace={workspace} mediaId={video.id} layout="canvas" />
+                    </Suspense>
                 </div>
             ) : editing ? (
                 <DocumentEditor key={`${target.kind}-${target.id}-${view.number}`} content={view.content} onChange={setDraft} assist={assist} scenario={scenario} />
