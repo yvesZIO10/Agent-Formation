@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { MonitorSmartphone } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
-import { api, canManage, dateTimeOf, useResource, useSubmit } from '../lib';
+import { api, canManage, canSeeTeams, dateTimeOf, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
@@ -50,8 +50,8 @@ function PairWorkstation({ workspace, reload }) {
 
     return (
         <Dialog open={open} onOpenChange={change}>
-            <Button onClick={() => setOpen(true)}>{__('Pair a workstation')}</Button>
-            <DialogContent title={__('Pair a workstation')} description={__('The code works once, for 10 minutes. Type it in the agent installed on the workstation.')}>
+            <Button onClick={() => setOpen(true)}>{__('Pair my PC')}</Button>
+            <DialogContent title={__('Pair my PC')} description={__('Your PC will make your tutorials, and only yours. The code works once, for 10 minutes.')}>
                 {pairing
                     ? (
                         <div className="grid gap-3 text-center">
@@ -161,7 +161,9 @@ function ForbiddenActions({ workspace }) {
 
 export function Workstations() {
     const { role, workspace } = useSession();
-    const allowed = canManage(role);
+    // Whoever makes tutorials pairs their own PC; who manages the company sees every PC.
+    const allowed = canSeeTeams(role);
+    const manager = canManage(role);
     const path = `/api/workspaces/${workspace.id}/workstations`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), workspace.id);
 
@@ -171,14 +173,14 @@ export function Workstations() {
 
     return (
         <>
-            <PageHeader title={__('Workstations')} description={__('The machines where the agent records your software.')}>
+            <PageHeader title={__('Workstations')} description={manager ? __('The PCs of the company. Each one makes the tutorials of the person who paired it.') : __('Your PC makes your tutorials, and only yours.')}>
                 <PairWorkstation workspace={workspace} reload={reload} />
             </PageHeader>
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && data.data.length === 0 && (
                 <EmptyState icon={MonitorSmartphone} title={__('No workstation yet')}>
-                    {__('Install the agent on a machine, then pair it with a code.')}
+                    {__('Install the app on your PC, then pair it.')}
                 </EmptyState>
             )}
             {data && data.data.length > 0 && (
@@ -189,14 +191,18 @@ export function Workstations() {
                                 <div className="min-w-0 flex-1">
                                     <p className="truncate text-sm font-medium">{item.name}</p>
                                     <p className="text-xs text-muted-foreground">
+                                        {manager && item.owner && <>{__('Belongs to :name', { name: item.owner.name })} · </>}
                                         {__('Last activity: :date', { date: dateTimeOf(item.last_seen_at) })}
                                     </p>
+                                    {item.status === 'active' && !item.owner && (
+                                        <p className="text-xs text-destructive">{__('Pair this PC again: it belongs to nobody, so it takes no request.')}</p>
+                                    )}
                                 </div>
                                 {item.status === 'active'
                                     ? (
                                         <>
                                             <Badge variant="success">{__('Active')}</Badge>
-                                            <ConfirmDialog
+                                            {manager && <ConfirmDialog
                                                 trigger={<Button variant="outline" size="sm" className="text-destructive">{__('Revoke')}</Button>}
                                                 title={__('Revoke :name?', { name: item.name })}
                                                 description={__('The agent on this machine stops at once. Pairing it again takes a new code.')}
@@ -205,7 +211,7 @@ export function Workstations() {
                                                     await api('DELETE', `${path}/${item.id}`);
                                                     await reload();
                                                 }}
-                                            />
+                                            />}
                                         </>
                                     )
                                     : <Badge variant="outline">{__('Revoked')}</Badge>}
@@ -215,7 +221,7 @@ export function Workstations() {
                 </Card>
             )}
             <SiteCredentials />
-            <ForbiddenActions workspace={workspace} />
+            {manager && <ForbiddenActions workspace={workspace} />}
         </>
     );
 }

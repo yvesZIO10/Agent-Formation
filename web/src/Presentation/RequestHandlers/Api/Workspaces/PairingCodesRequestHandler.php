@@ -21,7 +21,10 @@ use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\ValueObjects\Name;
 
-/** A code for one machine: the screen shows it here, and never again. */
+/**
+ * A code for one's own machine: the screen shows it here, and never again.
+ * Whoever makes tutorials pairs their PC, which then takes only their requests.
+ */
 #[Route(path: '/[uuid:id]/workstations/pairing-codes', method: RequestMethod::POST)]
 class PairingCodesRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
@@ -40,7 +43,7 @@ class PairingCodesRequestHandler extends WorkspaceApi implements
         $user = $request->getAttribute(UserEntity::class);
 
         $workspace = $this->ac->getGrantedWorkspace(
-            Permission::WORKSPACE_MANAGE,
+            Permission::TRAINING_REQUEST,
             $user,
             $request->getAttribute('id')
         );
@@ -52,7 +55,7 @@ class PairingCodesRequestHandler extends WorkspaceApi implements
         /** @var object{name:string} */
         $payload = $request->getParsedBody();
 
-        $pairing = new PairingCodeEntity($workspace, new Name($payload->name));
+        $pairing = new PairingCodeEntity($workspace, new Name($payload->name), $user);
         $this->em->persist($pairing);
 
         $this->audit->recordBestEffort(

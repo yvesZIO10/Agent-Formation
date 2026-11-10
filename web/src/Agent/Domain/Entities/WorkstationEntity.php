@@ -11,12 +11,15 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\WorkspaceScoped;
+use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\ValueObjects\Name;
 
 /**
  * A paired machine. Only the SHA-256 of its token is stored: the token exists
  * on the machine and nowhere else. Revoked stations keep their history (C12).
+ * It belongs to the person who paired it and takes only their requests
+ * (décision du 10/11). Paired before that, it has nobody and takes nothing.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'workstation')]
@@ -34,6 +37,10 @@ class WorkstationEntity implements WorkspaceScoped
 
     #[ORM\Embedded(class: Name::class, columnPrefix: false)]
     private Name $name;
+
+    #[ORM\ManyToOne(targetEntity: UserEntity::class)]
+    #[ORM\JoinColumn(name: 'user_id', onDelete: 'SET NULL')]
+    private ?UserEntity $user;
 
     #[ORM\Column(type: Types::STRING, enumType: WorkstationStatus::class, length: 16)]
     private WorkstationStatus $status = WorkstationStatus::ACTIVE;
@@ -53,11 +60,12 @@ class WorkstationEntity implements WorkspaceScoped
     /** The clear token, for the answer to the pairing only. */
     private ?string $token = null;
 
-    public function __construct(WorkspaceEntity $workspace, Name $name)
+    public function __construct(WorkspaceEntity $workspace, Name $name, ?UserEntity $user = null)
     {
         $this->id = new Id();
         $this->workspace = $workspace;
         $this->name = $name;
+        $this->user = $user;
         $this->token = bin2hex(random_bytes(32));
         $this->tokenHash = self::hashToken($this->token);
         $this->createdAt = new DateTimeImmutable();
@@ -86,6 +94,18 @@ class WorkstationEntity implements WorkspaceScoped
     public function getName(): Name
     {
         return $this->name;
+    }
+
+    /** Who paired it: the only person whose requests it takes. */
+    public function getUser(): ?UserEntity
+    {
+        return $this->user;
+    }
+
+    /** Active and heard from lately: the agent asks every few seconds. */
+    public function isOnline(): bool
+    {
+        return $this->isActive() && $this->lastSeenAt !== null && $this->lastSeenAt > new DateTimeImmutable('-3 minutes');
     }
 
     public function getStatus(): WorkstationStatus

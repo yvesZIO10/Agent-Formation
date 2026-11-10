@@ -82,7 +82,7 @@ function navigation(role) {
         canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
         canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
         canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
-        canManage(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
+        canSeeTeams(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
         canManage(role) && { to: '/app/company', label: __('Company'), icon: Building2 },
         role === 'owner' && { to: '/app/billing', label: __('Subscription'), icon: CreditCard },
         { to: '/app/account', label: __('My account'), icon: UserRound },

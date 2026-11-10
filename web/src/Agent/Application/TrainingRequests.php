@@ -6,6 +6,8 @@ namespace Agent\Application;
 
 use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\Entities\WorkstationEntity;
+use Agent\Domain\ValueObjects\WorkstationStatus;
 use Agent\Domain\ValueObjects\AgentRunKind;
 use Doctrine\DBAL\ArrayParameterType;
 use Agent\Domain\Entities\TrainingScenarioEntity;
@@ -173,6 +175,26 @@ final class TrainingRequests
      *
      * @return array<string,mixed>
      */
+    /** @return array{state:string,hint:string} */
+    private function workstationOf(TrainingRequestEntity $request): array
+    {
+        $author = $request->getRequestedBy();
+        $workstations = $author === null ? [] : $this->em->getRepository(WorkstationEntity::class)->findBy(
+            ['user' => $author, 'status' => WorkstationStatus::ACTIVE],
+        );
+
+        if ($workstations === []) {
+            return ['state' => 'none', 'hint' => "L'auteur de la demande n'a aucun PC appairé : qu'il installe l'app sur son PC et l'appaire depuis la page Postes."];
+        }
+        foreach ($workstations as $workstation) {
+            if ($workstation->isOnline()) {
+                return ['state' => 'online', 'hint' => "Le PC de l'auteur est en ligne : il va prendre la demande."];
+            }
+        }
+
+        return ['state' => 'offline', 'hint' => "Le PC de l'auteur est hors ligne : la demande l'attend. Qu'il allume son PC et ouvre l'app."];
+    }
+
     public function progress(TrainingRequestEntity $request): array
     {
         $steps = $request->getScenario()['etapes'] ?? [];
@@ -214,6 +236,8 @@ final class TrainingRequests
             // The steps of this version that have a preview to show.
             'previews' => $request->getCurrentScenario() === null ? [] : array_keys($this->previews->of($request->getCurrentScenario())),
             'run' => $current,
+            // A request waits for the PC of its author, and for no other.
+            'workstation' => in_array($request->getStatus(), TrainingRequestStatus::waitingForARun(), true) ? $this->workstationOf($request) : null,
             // The video of the recording, from its upload to the player.
             'video' => ($video = $this->playback->ofRequest($request)) === null
                 ? null

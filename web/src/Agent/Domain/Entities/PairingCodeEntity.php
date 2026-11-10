@@ -10,11 +10,12 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\WorkspaceScoped;
+use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\ValueObjects\Name;
 
 /**
- * What an admin types on the machine being paired. The hash is stored, the
+ * What a person types on the machine they pair: the machine becomes theirs. The hash is stored, the
  * code shows once. {@see \Agent\Application\WorkstationPairing} spends it.
  */
 #[ORM\Entity]
@@ -38,6 +39,10 @@ class PairingCodeEntity implements WorkspaceScoped
     #[ORM\Embedded(class: Name::class, columnPrefix: false)]
     private Name $name;
 
+    #[ORM\ManyToOne(targetEntity: UserEntity::class)]
+    #[ORM\JoinColumn(name: 'user_id', onDelete: 'SET NULL')]
+    private ?UserEntity $user;
+
     #[ORM\Column(name: 'code_hash', type: Types::STRING, length: 64, unique: true)]
     private string $codeHash;
 
@@ -53,11 +58,12 @@ class PairingCodeEntity implements WorkspaceScoped
     /** The clear code, for the answer to the admin only. */
     private string $code;
 
-    public function __construct(WorkspaceEntity $workspace, Name $name)
+    public function __construct(WorkspaceEntity $workspace, Name $name, ?UserEntity $user = null)
     {
         $this->id = new Id();
         $this->workspace = $workspace;
         $this->name = $name;
+        $this->user = $user;
         $this->code = self::generate();
         $this->codeHash = self::hashCode($this->code);
         $this->expiresAt = new DateTimeImmutable('+' . self::VALIDITY_SECONDS . ' seconds');
@@ -98,6 +104,11 @@ class PairingCodeEntity implements WorkspaceScoped
     public function getName(): Name
     {
         return $this->name;
+    }
+
+    public function getUser(): ?UserEntity
+    {
+        return $this->user;
     }
 
     public function getExpiresAt(): DateTimeInterface

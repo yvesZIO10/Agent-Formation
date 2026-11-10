@@ -85,10 +85,9 @@ final class AgentApiTest extends AgentTestCase
         self::assertGreaterThan(0, (int) $response->getHeaderLine('Retry-After'));
     }
 
-    /** @dataProvider unauthorisedRoles */
-    public function testOnlyAnAdminOrTheOwnerPairsAndRevokes(string $role): void
+    public function testALearnerNeitherPairsNorSeesNorRevokes(): void
     {
-        $user = $this->c->{$role};
+        $user = $this->c->learner;
         $id = $this->c->id();
         $workstation = $this->paired();
 
@@ -99,11 +98,60 @@ final class AgentApiTest extends AgentTestCase
         self::assertSame('active', $this->connection()->fetchOne('SELECT status FROM workstation'));
     }
 
-    /** @return iterable<string,array{string}> */
-    public static function unauthorisedRoles(): iterable
+    /** Décision du 10/11 : whoever makes tutorials pairs their own PC, sees it, and it is theirs. Revoking stays with who manages. */
+    public function testACreatorPairsTheirOwnPcAndSeesOnlyTheirs(): void
     {
-        yield 'creator' => ['creator'];
-        yield 'learner' => ['learner'];
+        $id = $this->c->id();
+        $mine = $this->paired(name: 'Mon PC');
+        $this->paired(name: 'PC admin', by: $this->c->admin);
+
+        $list = $this->json($this->request('GET', "/api/workspaces/$id/workstations", $this->c->creator))['data'];
+        self::assertSame([$mine['id']], array_column($list, 'id'));
+        self::assertSame((string) $this->c->creator->getId(), $list[0]['owner']['id']);
+        self::assertCount(2, $this->json($this->request('GET', "/api/workspaces/$id/workstations", $this->c->admin))['data'], 'who manages sees every PC');
+        self::assertSame(403, $this->request('DELETE', "/api/workspaces/$id/workstations/{$mine['id']}", $this->c->creator)->getStatusCode());
+    }
+
+    public function testThePcOfAColleagueNeitherGetsNorTakesMyRequest(): void
+    {
+        $colleague = $this->paired(name: 'PC admin', by: $this->c->admin)['token'];
+        $id = $this->trainingRequest();
+
+        self::assertSame(204, $this->agent('GET', '/api/agent/requests/next', $colleague)->getStatusCode());
+        $response = $this->agent('POST', '/api/agent/runs', $colleague, ['request_id' => $id]);
+        self::assertSame(409, $response->getStatusCode());
+        self::assertSame('request_not_available', $this->json($response)['code']);
+        self::assertSame('submitted', $this->connection()->fetchOne('SELECT status FROM training_request'));
+
+        $mine = $this->paired(name: 'Mon PC')['token'];
+        self::assertSame($id, $this->json($this->agent('GET', '/api/agent/requests/next', $mine))['id']);
+    }
+
+    /** Paired before the PCs had an owner: it belongs to nobody, so it takes nothing until paired again. */
+    public function testAPcWithoutOwnerTakesNothing(): void
+    {
+        ['token' => $token, 'id' => $workstation] = $this->paired();
+        $this->connection()->executeStatement('UPDATE workstation SET user_id = NULL');
+        $id = $this->trainingRequest();
+
+        self::assertSame(204, $this->agent('GET', '/api/agent/requests/next', $token)->getStatusCode());
+        self::assertSame(409, $this->agent('POST', '/api/agent/runs', $token, ['request_id' => $id])->getStatusCode());
+        $list = $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/workstations", $this->c->admin))['data'];
+        self::assertSame([$workstation, null], [$list[0]['id'], $list[0]['owner']]);
+    }
+
+    public function testTheDepartureOfAPersonRevokesTheirPcs(): void
+    {
+        ['token' => $token] = $this->paired();
+        $run = $this->startRun($token);
+        $admin = $this->paired(name: 'PC admin', by: $this->c->admin)['token'];
+
+        $response = $this->request('DELETE', "/api/workspaces/{$this->c->id()}/users/{$this->c->creator->getId()}", $this->c->admin);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+
+        self::assertSame(401, $this->agent('GET', '/api/agent/workstation', $token)->getStatusCode());
+        self::assertSame('failed', $this->runRow($run)['status']);
+        self::assertSame(200, $this->agent('GET', '/api/agent/workstation', $admin)->getStatusCode(), 'the PCs of the others stay');
     }
 
     public function testTheOwnerPairsToo(): void
@@ -280,11 +328,12 @@ final class AgentApiTest extends AgentTestCase
         self::assertSame('request_not_available', $this->json($response)['code']);
     }
 
-    /** « Reporter » on the workstation (10/11): nothing was done, the request waits again, for any free workstation. */
+    /** « Reporter » on the workstation: nothing was done, the request waits again for a PC of its author, never another's. */
     public function testAPostponedRunPutsTheRequestBackInTheQueue(): void
     {
         $first = $this->paired(name: 'Un')['token'];
         $second = $this->paired(name: 'Deux')['token'];
+        $colleague = $this->paired(name: 'PC admin', by: $this->c->admin)['token'];
         $id = $this->trainingRequest();
         $run = $this->json($this->agent('POST', '/api/agent/runs', $first, ['request_id' => $id]))['id'];
 
@@ -293,8 +342,9 @@ final class AgentApiTest extends AgentTestCase
         self::assertSame(['postponed', 'submitted'], [$this->runRow($run)['status'], $this->connection()->fetchOne('SELECT status FROM training_request')]);
         self::assertNull($this->connection()->fetchOne('SELECT failure_reason FROM training_request'), 'postponed is no failure');
 
+        self::assertSame(204, $this->agent('GET', '/api/agent/requests/next', $colleague)->getStatusCode(), 'never the PC of a colleague');
         self::assertSame($id, $this->json($this->agent('GET', '/api/agent/requests/next', $second))['id']);
-        self::assertSame(201, $this->agent('POST', '/api/agent/runs', $second, ['request_id' => $id])->getStatusCode(), 'another workstation takes it');
+        self::assertSame(201, $this->agent('POST', '/api/agent/runs', $second, ['request_id' => $id])->getStatusCode(), 'another PC of its author takes it');
         self::assertSame(409, $this->agent('PATCH', "/api/agent/runs/$run", $first, ['status' => 'succeeded'])->getStatusCode(), 'the postponed run is over');
     }
 

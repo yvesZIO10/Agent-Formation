@@ -293,3 +293,32 @@ Décisions du fondateur du 09/11 :
 - Un remontage de la vidéo d'essai : les quatre voix ont été refaites par `gpt-realtime-2.1-mini` avec coral et ont passé le contrôle de fidélité. La vidéo fait 16,9 s, et la voix a coûté 0,6 centime au coût réel.
 - Pendant l'essai, la base et le stockage locaux ont redémarré : un premier montage est resté en attente, puis a réussi une fois relancé. C'est un incident de l'environnement local, pas du code.
 - **À faire par le fondateur** : écouter la nouvelle voix dans le lecteur, puis la rechoisir à l'écoute s'il le souhaite.
+
+## Chantier 1, PR A : des PC indépendants (10/11)
+
+**Décision du fondateur.** Pas de choix du PC : on fait le tuto sur un PC, puis on le publie pour son entreprise. Chaque PC est indépendant.
+
+**Ce qui est fait** (`feat/pc-independants`)
+- **Un PC appartient à la personne qui l'a appairé.**
+  - `workstation.user_id` et `workstation_pairing_code.user_id` sont ajoutés par la migration `Version20261110180000`.
+  - Le code d'appairage garde son auteur, et le PC le reprend.
+- **Un créateur appaire son propre PC.** Le droit passe de « gérer l'entreprise » à « faire des tutos ». La page Postes, maintenant dans le menu des créateurs, lui montre ses PC. L'admin et le propriétaire voient tous les PC, avec « Appartient à », et sont seuls à pouvoir révoquer.
+- **Une demande n'est prise que par le PC de son auteur** : `GET /requests/next` filtre sur l'auteur, et `POST /runs` refuse la demande d'un autre avec `409`. « Reporter » fait attendre la demande au PC de son auteur.
+- **Un PC appairé avant ce changement** n'appartient à personne et ne prend rien. La page Postes dit « Appairez de nouveau ce PC ».
+- **Le départ d'une personne révoque ses PC**, et ses exécutions en cours échouent. La révocation est la même que par la page Postes (`WorkstationRevocation`).
+- **Le fil prévient le créateur.** L'avancement d'une demande en attente porte l'état du PC de son auteur : `none`, `offline` ou `online`, avec une phrase pour lui. L'assistant la relaie quand le PC n'est pas en ligne.
+
+**Tests**, dans `AgentApiTest` :
+- un apprenant n'appaire pas ; un créateur appaire son PC et ne voit que les siens ;
+- le PC d'un collègue ne reçoit ni ne prend ma demande ;
+- une demande reportée reste à son auteur ;
+- un PC sans propriétaire ne prend rien ;
+- un départ révoque les PC de la personne, pas ceux des autres ;
+- les tests d'isolation entre entreprises passent sans changement.
+
+**Résultats** : `phpunit` 1308 tests OK ; `phpstan` et `phpcs` sans erreur ; traductions complètes ; le front compile.
+
+**Reste à faire**
+- Appairer de nouveau le « PC du fondateur » à son nom : avec ce changement, il ne prend plus rien.
+- Un essai réel avec deux créateurs et deux PC.
+

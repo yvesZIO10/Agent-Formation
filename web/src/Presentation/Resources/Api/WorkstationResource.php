@@ -17,9 +17,16 @@ class WorkstationResource implements JsonSerializable
 
     public function jsonSerialize(): array
     {
+        $owner = $this->workstation->getUser();
+
         return [
             'id' => $this->workstation->getId(),
             'name' => $this->workstation->getName(),
+            // Who paired it: null before the PCs had an owner (they must be paired again).
+            'owner' => $owner === null ? null : [
+                'id' => $owner->getId(),
+                'name' => trim($owner->getFirstName()->value . ' ' . $owner->getLastName()->value),
+            ],
             'status' => $this->workstation->getStatus(),
             'last_seen_at' => new DateTimeResource($this->workstation->getLastSeenAt()),
             'revoked_at' => new DateTimeResource($this->workstation->getRevokedAt()),

@@ -24,8 +24,9 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
 
 /**
- * Takes a request. The status moves by a conditional UPDATE: of two
- * workstations only one gets it. Its kind follows from the request, so nothing
+ * Takes a request, only one of the person who paired the workstation. The
+ * status moves by a conditional UPDATE: of two of their workstations only one
+ * gets it. Its kind follows from the request, so nothing
  * records a scenario that a person has not validated.
  */
 #[Route(path: '/runs', method: RequestMethod::POST)]
@@ -49,8 +50,11 @@ class RunsRequestHandler extends WorkstationApi implements RequestHandlerInterfa
             throw new NotFoundException(param: 'request_id');
         }
 
+        $owner = $this->workstation($request)->getUser();
+        $mine = $owner !== null && $training->getRequestedBy()?->getId()->equals($owner->getId()) === true;
+
         $kind = $training->getStatus()->nextRun();
-        $taken = $kind !== null && $this->em->getConnection()->executeStatement(
+        $taken = $mine && $kind !== null && $this->em->getConnection()->executeStatement(
             'UPDATE training_request SET status = ? WHERE id = ? AND status = ?',
             [$kind->requestStatus()->value, $training->getId()->getValue()->getBytes(), $training->getStatus()->value],
             [ParameterType::STRING, ParameterType::BINARY, ParameterType::STRING],
