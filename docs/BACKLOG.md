@@ -148,9 +148,9 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 
 | | PR | Contenu |
 | --- | --- | --- |
-| ☐ | **A. PC indépendants** | Voir le détail ci-dessous |
-| ☐ | **B. Sièges** | Voir le détail ci-dessous |
-| ☐ | **C. Minutes par créateur et minutes en plus** | Voir le détail ci-dessous |
+| ◐ | **A. PC indépendants** | PR 49 ouverte le 10/11 ; essai réel à faire (appairer de nouveau le PC du fondateur) |
+| ◐ | **B. Sièges** | PR 50 ouverte le 10/11, empilée sur la 49 ; écrans à vérifier, prix à fixer |
+| ◐ | **C. Minutes par créateur et minutes en plus** | PR 51 ouverte le 10/11, empilée sur la 50 ; écrans à vérifier, prix de la minute à fixer |
 
 **A. PC indépendants**
 - Le code d'appairage et le PC gardent leur auteur, grâce à une colonne `user_id` sur `workstation` et sur `workstation_pairing_code`.
