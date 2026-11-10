@@ -11,4 +11,6 @@ enum AgentRunStatus: string
     case FAILED = 'failed';
     /** Stopped by a person, with the emergency stop. */
     case STOPPED = 'stopped';
+    /** « Reporter » clicked on the workstation before the agent took its mouse: the request waits again. */
+    case POSTPONED = 'postponed';
 }

@@ -1,4 +1,5 @@
 //! Agent de bureau Agent-Formation : explore une consigne, répète le scénario, l'enregistre.
+mod cadre;
 mod claude;
 mod controle;
 mod ecran;
@@ -62,6 +63,8 @@ Comme au lot 0, seul le premier essai d'une série est filmé.";
 
 /// Entre deux questions à la plateforme quand rien n'attend.
 const ATTENTE_DEMANDES: f64 = 5.0;
+/// Une demande reportée sur ce poste attend ce temps avant qu'il la reprenne (décidé le 10/11).
+const REPORT: std::time::Duration = std::time::Duration::from_secs(600);
 /// Les tours d'écoute entre deux reprises des vidéos en attente.
 const TOURS_ENVOI: u64 = 12;
 /// Tous les combien la plateforme reçoit les gestes faits pendant une exécution.
@@ -543,6 +546,8 @@ fn servir(o: &Options) -> Result<bool, String> {
     let _surveillance = Surveillance::demarrer(arret.clone())?;
     let mut poste = Reel::nouveau(arret.clone());
     let mut tours = 0u64;
+    // Les demandes reportées sur ce poste, et quand : il ne les reprend qu'au bout de 10 minutes.
+    let mut reportees = std::collections::HashMap::new();
     loop {
         // Une vidéo coupée en route repart au démarrage, puis toutes les minutes environ.
         if tours.is_multiple_of(TOURS_ENVOI)
@@ -552,7 +557,7 @@ fn servir(o: &Options) -> Result<bool, String> {
         }
         tours += 1;
         match liaison.suivante() {
-            Ok(Some(demande)) => traiter(o, &liaison, &demande, &arret, &mut poste)?,
+            Ok(Some(demande)) => traiter(o, &liaison, &demande, &arret, &mut poste, &mut reportees)?,
             Ok(None) => {}
             // Le réseau peut revenir ; un jeton refusé, non.
             Err(e) if e.contains("injoignable") => eprintln!("{e}"),
@@ -580,10 +585,32 @@ fn envoyer_videos(liaison: &Liaison, racine: &Path) {
 }
 
 /// Une demande : l'exploration jusqu'au guide répété et proposé, ou l'enregistrement du guide validé.
-fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste: &mut Reel) -> Result<(), String> {
-    let Some(execution) = liaison.demarrer(demande["id"].as_str().unwrap_or_default())? else { return Ok(()) };
+fn traiter(
+    o: &Options,
+    liaison: &Liaison,
+    demande: &Value,
+    arret: &Arret,
+    poste: &mut Reel,
+    reportees: &mut std::collections::HashMap<String, std::time::Instant>,
+) -> Result<(), String> {
+    let demande_id = demande["id"].as_str().unwrap_or_default();
+    if reportees.get(demande_id).is_some_and(|t| t.elapsed() < REPORT) {
+        return Ok(()); // Un autre poste libre peut la prendre entre-temps.
+    }
+    let Some(execution) = liaison.demarrer(demande_id)? else { return Ok(()) };
     let (id, genre) = (execution["id"].as_str().unwrap_or_default(), execution["kind"].as_str().unwrap_or_default());
-    println!("{genre} : {}", execution["request"]["prompt"].as_str().unwrap_or_default());
+    let prompt = execution["request"]["prompt"].as_str().unwrap_or_default();
+    println!("{genre} : {prompt}");
+    // Un tuto web se joue en arrière-plan. Pour un logiciel de bureau, l'agent prend la vraie souris : il demande.
+    let bureau = execution["request"]["software"].as_str().filter(|l| *l != "web");
+    if let Some(logiciel) = bureau
+        && !cadre::permission(prompt, &majuscule(logiciel), cadre::SECONDES_PERMISSION)
+    {
+        liaison.finir(id, "postponed", Some("Reportée sur le poste."))?;
+        reportees.insert(demande_id.to_string(), std::time::Instant::now());
+        println!("{genre} : reportée sur le poste");
+        return Ok(());
+    }
     journal::vider();
     journal::apercus();
     // Le journal part au fil de l'eau : la plateforme montre l'avancement pendant que l'agent travaille.
@@ -603,7 +630,11 @@ fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste
                 liaison.envoyer_apercus(id);
             }
         });
-        let r = executer(o, liaison, &execution, arret, poste);
+        // Le cadre tient le temps de l'exécution, et se retire même après une panne.
+        let r = match bureau.map(|_| cadre::Cadre::montrer(arret.clone())).transpose() {
+            Ok(_cadre) => executer(o, liaison, &execution, arret, poste),
+            Err(e) => Err(e),
+        };
         fini.store(true, Ordering::Relaxed);
         r
     });
@@ -633,6 +664,11 @@ fn traiter(o: &Options, liaison: &Liaison, demande: &Value, arret: &Arret, poste
         envoyer_videos(liaison, racine);
     }
     Ok(())
+}
+
+fn majuscule(mot: &str) -> String {
+    let mut c = mot.chars();
+    c.next().map(|p| p.to_uppercase().chain(c).collect()).unwrap_or_default()
 }
 
 /// Ce que la personne qui a demandé lit sous « Échec », d'après le rapport de l'exploration.

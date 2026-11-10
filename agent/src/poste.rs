@@ -394,7 +394,7 @@ fn titre_lisible(titre: &str) -> String {
     visible.replace('\u{a0}', " ").to_lowercase()
 }
 
-fn large(texte: &str) -> Vec<u16> {
+pub fn large(texte: &str) -> Vec<u16> {
     texte.encode_utf16().chain([0]).collect()
 }
 
