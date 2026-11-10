@@ -30,6 +30,10 @@ class MediaAssetEntity implements WorkspaceScoped
     public const MONTAGE_PENDING = 'pending';
     public const MONTAGE_READY = 'ready';
     public const MONTAGE_FAILED = 'failed';
+    /** The staged guide (retours d'essai du 10/11): its pages rendered by Chromium, waited for, done, or given up. */
+    public const RENDER_PENDING = 'pending';
+    public const RENDER_READY = 'ready';
+    public const RENDER_FAILED = 'failed';
 
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -86,6 +90,27 @@ class MediaAssetEntity implements WorkspaceScoped
     /** The AES-128 key of the segments, encrypted by the platform. */
     #[ORM\Column(type: Types::STRING, length: 16, nullable: true)]
     private ?string $montage = null;
+
+    #[ORM\Column(type: Types::STRING, length: 16, nullable: true)]
+    private ?string $render = null;
+
+    /**
+     * What the workstation captured at each step, by its number: the screen before and after (file names under
+     * `hls/`), the point clicked (fractions of that screen), how much the screen changed.
+     *
+     * @var array<string,array<string,mixed>>|null
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $steps = null;
+
+    /**
+     * How the guide is presented: the layouts the creator chose (`chosen`, by step), the number of the latest
+     * rendering (`version`) and the files it made (`documents`).
+     *
+     * @var array<string,mixed>|null
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $presentation = null;
 
     #[ORM\Column(name: 'hls_key', type: Types::TEXT, nullable: true)]
     private ?string $hlsKey = null;
@@ -230,6 +255,63 @@ class MediaAssetEntity implements WorkspaceScoped
     public function montageFailed(): void
     {
         $this->montage = self::MONTAGE_FAILED;
+        $this->touch();
+    }
+
+    public function getRender(): ?string
+    {
+        return $this->render;
+    }
+
+    /** @return array<string,array<string,mixed>>|null */
+    public function getSteps(): ?array
+    {
+        return $this->steps;
+    }
+
+    /** @param array<string,array<string,mixed>> $steps */
+    public function captured(array $steps): void
+    {
+        $this->steps = $steps;
+    }
+
+    /** @return array<string,mixed> */
+    public function getPresentation(): array
+    {
+        return $this->presentation ?? [];
+    }
+
+    /** @param array<string,string> $chosen The layouts the creator forced, by step. */
+    public function choose(array $chosen): void
+    {
+        $this->presentation = ['chosen' => $chosen] + $this->getPresentation();
+    }
+
+    /**
+     * The guide to render again: after the video, a montage, a new style or a new layout. Never while a montage
+     * waits: the rendering follows it. New tries, counted from zero.
+     */
+    public function queueRender(): void
+    {
+        $this->render = self::RENDER_PENDING;
+        if ($this->montage !== self::MONTAGE_PENDING) {
+            $this->attempts = 0;
+        }
+        $this->touch();
+    }
+
+    /** @param array<string,mixed> $documents what the rendering made, by kind */
+    public function rendered(int $version, array $documents): void
+    {
+        $this->presentation = ['version' => $version, 'documents' => $documents] + $this->getPresentation();
+        $this->render = self::RENDER_READY;
+        $this->touch();
+    }
+
+    /** No rendering after the last try: the guide stays as the platform draws it. */
+    public function renderFailed(): void
+    {
+        $this->render = self::RENDER_FAILED;
         $this->touch();
     }
 

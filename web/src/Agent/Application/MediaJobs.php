@@ -43,6 +43,7 @@ class MediaJobs
         private MediaPlayback $playback,
         private CompanyLogos $logos,
         private ShortTitles $titles,
+        private GuidePages $pages,
     ) {
     }
 
@@ -56,8 +57,14 @@ class MediaJobs
     {
         $stale = (new DateTimeImmutable())->modify('-' . self::STALE_MINUTES . ' minutes');
         $connection = $this->em->getConnection();
-        $waiting = '(status = ? OR (status = ? AND montage = ?)) AND attempts < ? AND (attempts = 0 OR updated_at < ?)';
-        $params = [MediaAssetEntity::PROCESSING, MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, self::MAX_ATTEMPTS, $stale->format('Y-m-d H:i:s')];
+        // A video to prepare, a montage to make, or a guide to render once no montage waits (retours du 10/11).
+        $waiting = '(status = ? OR (status = ? AND montage = ?) OR (status = ? AND (montage IS NULL OR montage <> ?) AND render = ?))'
+            . ' AND attempts < ? AND (attempts = 0 OR updated_at < ?)';
+        $params = [
+            MediaAssetEntity::PROCESSING, MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING,
+            MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, MediaAssetEntity::RENDER_PENDING,
+            self::MAX_ATTEMPTS, $stale->format('Y-m-d H:i:s'),
+        ];
         $candidates = $connection->fetchFirstColumn("SELECT id FROM media_asset WHERE {$waiting} ORDER BY updated_at LIMIT 5", $params);
         foreach ($candidates as $id) {
             $taken = $connection->executeStatement(
@@ -73,6 +80,9 @@ class MediaJobs
             }
             $this->em->refresh($asset);
             if ($asset->getStatus() === MediaAssetEntity::READY) {
+                if ($asset->getMontage() !== MediaAssetEntity::MONTAGE_PENDING) {
+                    return $this->rendering($asset);
+                }
                 $montage = $this->montage($asset);
                 if ($montage === null) {
                     continue;
@@ -139,6 +149,67 @@ class MediaJobs
     }
 
     /**
+     * The guide to render (retours d'essai du 10/11): the pages Chromium opens, by signed paths the worker puts its
+     * own address in front of, then an animation per step, from the filmed video, in the frame of its background.
+     *
+     * @return array<string,mixed>
+     */
+    private function rendering(MediaAssetEntity $asset): array
+    {
+        $version = (int) ($asset->getPresentation()['version'] ?? 0) + 1;
+        $prefix = "r{$version}_";
+        $steps = array_keys($this->pages->document($asset, true)['steps']);
+        $page = static fn(string $name, string $of, string $format, int $width = 0, int $height = 0): array => array_filter(
+            ['name' => $prefix . $name, 'path' => RenderLinks::path($asset, $of), 'format' => $format, 'width' => $width, 'height' => $height],
+            static fn(mixed $v): bool => $v !== 0,
+        );
+        $f = GuidePages::CLIP_FRAME;
+        $pages = [$page('guide.pdf', 'guide', 'pdf'), $page('slides.pdf', 'slides', 'pdf'), $page('mask.png', 'mask', 'png', $f['width'], $f['height'])];
+        $clips = [];
+        $filmed = [];
+        foreach ($this->filmed($asset) as $c) {
+            $filmed[$c['step']] = $c;
+        }
+        foreach ($steps as $n) {
+            $pages[] = $page("step_{$n}.png", "step-{$n}", 'png', 1600, 1000);
+            $pages[] = $page("background_{$n}.png", "background-{$n}", 'png', 1600, 1000);
+            if (isset($filmed[$n])) {
+                $clips[] = [
+                    'name' => "{$prefix}clip_{$n}.mp4",
+                    'start_ms' => $filmed[$n]['start_ms'],
+                    'end_ms' => $filmed[$n]['end_ms'],
+                    'background' => "{$prefix}background_{$n}.png",
+                    'mask' => "{$prefix}mask.png",
+                    'frame' => ['x' => $f['x'], 'y' => $f['y'], 'width' => $f['width'], 'height' => $f['height']],
+                ];
+            }
+        }
+        $source = $this->store->getUrl($asset->sourceKey(), self::LINK_SECONDS, inside: true);
+
+        return [
+            'id' => (string) $asset->getId(),
+            'kind' => 'render',
+            'attempt' => $asset->getAttempts(),
+            'version' => $version,
+            'prefix' => $prefix,
+            // Chromium resolves nothing else: the platform and the storage, from inside.
+            'hosts' => array_values(array_unique(array_filter(['app', (string) parse_url($source, PHP_URL_HOST)]))),
+            'pages' => $pages,
+            'clips' => $clips,
+            'source_url' => $source,
+            'size' => $asset->getSize(),
+            'sha256' => $asset->getSha256(),
+        ];
+    }
+
+    /** The guide of this video waits for its rendering, and no montage comes first. */
+    private static function isRendering(MediaAssetEntity $asset): bool
+    {
+        return $asset->getStatus() === MediaAssetEntity::READY && $asset->getMontage() !== MediaAssetEntity::MONTAGE_PENDING
+            && $asset->getRender() === MediaAssetEntity::RENDER_PENDING;
+    }
+
+    /**
      * A request asked without a conversation gets a short title from Claude
      * once, for its title screen and its guide: its sentence is too long.
      */
@@ -173,7 +244,7 @@ class MediaJobs
         }
         $mounting = $asset->getStatus() === MediaAssetEntity::READY && $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING;
 
-        return $asset->getStatus() === MediaAssetEntity::PROCESSING || $mounting ? $asset : null;
+        return $asset->getStatus() === MediaAssetEntity::PROCESSING || $mounting || self::isRendering($asset) ? $asset : null;
     }
 
     /**
@@ -205,6 +276,11 @@ class MediaJobs
      */
     public function complete(MediaAssetEntity $asset, array $made): void
     {
+        if (self::isRendering($asset)) {
+            $this->completeRender($asset, $made);
+
+            return;
+        }
         $key = base64_decode((string) ($made['key'] ?? ''), true);
         if ($key === false || strlen($key) !== 16) {
             throw new InvalidArgumentException('The key of the segments is 16 bytes, in base64.');
@@ -224,6 +300,8 @@ class MediaJobs
         if ($this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== []) {
             $asset->queueMontage();
         }
+        // The staged guide next, after the montage when there is one.
+        $asset->queueRender();
         $this->em->flush();
         $this->notes->videoReady($asset->getTrainingRequest(), $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING);
     }
@@ -257,6 +335,7 @@ class MediaJobs
         $asset->narrate(['filmed' => $this->filmed($asset), 'placements' => $placements] + $narration);
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
         $asset->remount(['montage' => $number] + $output, $encrypted, $duration, $chapters);
+        $asset->queueRender();
         $this->em->flush();
         $this->notes->montageReady($asset->getTrainingRequest());
     }
@@ -312,9 +391,58 @@ class MediaJobs
         ];
     }
 
+    /**
+     * What the rendering made: only names of this rendering, in the storage. The guide of the platform stays until
+     * the new one is complete.
+     *
+     * @param array<string,mixed> $made untrusted
+     */
+    private function completeRender(MediaAssetEntity $asset, array $made): void
+    {
+        $version = (int) ($asset->getPresentation()['version'] ?? 0) + 1;
+        $prefix = "r{$version}_";
+        $documents = ['steps_png' => [], 'clips_mp4' => []];
+        foreach (is_array($made['files'] ?? null) ? $made['files'] : [] as $name) {
+            if (!is_string($name) || preg_match(self::FILE_NAME, $name) !== 1 || !str_starts_with($name, $prefix)) {
+                throw new InvalidArgumentException('A rendered file is named by its rendering.');
+            }
+            if ($this->store->size($asset->prefix() . 'hls/' . $name) === null) {
+                throw new InvalidArgumentException("The file {$name} is not in the storage.");
+            }
+            $rest = substr($name, strlen($prefix));
+            if ($rest === 'guide.pdf' || $rest === 'slides.pdf') {
+                $documents[str_replace('.', '_', $rest)] = $name;
+            } elseif (preg_match('/\Astep_(\d+)\.png\z/', $rest, $m) === 1) {
+                $documents['steps_png'][$m[1]] = $name;
+            } elseif (preg_match('/\Aclip_(\d+)\.mp4\z/', $rest, $m) === 1) {
+                $documents['clips_mp4'][$m[1]] = $name;
+            }
+        }
+        if (!isset($documents['guide_pdf'])) {
+            throw new InvalidArgumentException('A rendering makes at least the guide.');
+        }
+        $asset->rendered($version, $documents);
+        $this->em->flush();
+    }
+
     /** A try that failed: another one later, or the end after the last. */
     public function fail(MediaAssetEntity $asset, string $reason): void
     {
+        if (self::isRendering($asset)) {
+            // After its last try, the rendering gives up: the guide stays as the platform draws it.
+            if ($asset->getAttempts() >= self::MAX_ATTEMPTS) {
+                $asset->renderFailed();
+                $this->em->flush();
+
+                return;
+            }
+            $this->em->getConnection()->executeStatement(
+                'UPDATE media_asset SET updated_at = ? WHERE id = ?',
+                ['2000-01-01 00:00:00', $asset->getId()->getValue()->getBytes()],
+            );
+
+            return;
+        }
         if ($asset->getStatus() === MediaAssetEntity::READY && $asset->getAttempts() >= self::MAX_ATTEMPTS) {
             // The montage gives up; the video stays playable, as it was filmed.
             $asset->montageFailed();
@@ -348,7 +476,7 @@ class MediaJobs
         $assets = $this->em->createQueryBuilder()
             ->select('a')->from(MediaAssetEntity::class, 'a')
             ->where('(a.status = :processing AND a.attempts >= :max AND a.updatedAt < :stale) OR (a.status = :uploading AND a.updatedAt < :abandoned)'
-                . ' OR (a.status = :ready AND a.montage = :pending AND a.attempts >= :max AND a.updatedAt < :stale)')
+                . ' OR (a.status = :ready AND (a.montage = :pending OR a.render = :pending) AND a.attempts >= :max AND a.updatedAt < :stale)')
             ->setParameter('processing', MediaAssetEntity::PROCESSING)
             ->setParameter('ready', MediaAssetEntity::READY)
             ->setParameter('pending', MediaAssetEntity::MONTAGE_PENDING)
@@ -358,6 +486,11 @@ class MediaJobs
             ->setParameter('abandoned', $abandoned)
             ->getQuery()->getResult();
         foreach ($assets as $asset) {
+            if ($asset->getStatus() === MediaAssetEntity::READY && $asset->getMontage() !== MediaAssetEntity::MONTAGE_PENDING) {
+                $asset->renderFailed(); // The guide stays as the platform draws it.
+                $retired++;
+                continue;
+            }
             if ($asset->getStatus() === MediaAssetEntity::READY) {
                 $asset->montageFailed();
                 $this->notes->montageFailed($asset->getTrainingRequest(), "le montage n'a pas abouti");

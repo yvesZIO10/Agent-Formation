@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Gauge, ListVideo, Loader2, Settings2, TriangleAlert } from 'lucide-react';
+import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Gauge, LayoutTemplate, ListVideo, Loader2, Settings2, TriangleAlert } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../ui/dropdown-menu';
@@ -66,7 +66,39 @@ const clock = (ms) => {
  * The steps of the video, like the table of contents of an e-learning: the thumbnail, the time, the title and the
  * comment of each, the one playing marked and kept in view. Made for 100 steps: it scrolls on its own.
  */
-function Steps({ chapters, current, onSeek }) {
+const LAYOUTS = () => ({
+    full: __('Full frame'),
+    zoom: __('Zoom on the area'),
+    before_after: __('Before / after'),
+    sequence: __('Sequence'),
+});
+
+/** The layout of a step in the guide: chosen by the platform, changed here (decided on 10/11). */
+function LayoutPicker({ step, layout, chosen, onChange }) {
+    if (layout?.in) {
+        return <span className="text-[11px] text-label-3">{__('With step :n', { n: layout.in })}</span>;
+    }
+    return (
+        <DropdownMenu modal={false}>
+            <DropdownMenuTrigger className="inline-flex h-6 items-center gap-1 rounded-full bg-fill-1 px-2 text-[11px] font-medium text-label-2 hover:bg-fill-2 data-[state=open]:bg-fill-2" data-testid={`layout-${step}`}>
+                <LayoutTemplate className="size-3" />{LAYOUTS()[layout?.kind] || layout?.kind}<ChevronDown className="size-3" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuLabel>{__('Layout in the guide')}</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => onChange(step, 'auto')}>
+                    {__('Chosen for you')}{!chosen && <Check className="ml-auto text-primary" />}
+                </DropdownMenuItem>
+                {Object.entries(LAYOUTS()).map(([key, label]) => (
+                    <DropdownMenuItem key={key} onSelect={() => onChange(step, key)}>
+                        {label}{chosen === key && <Check className="ml-auto text-primary" />}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+function Steps({ chapters, current, onSeek, layouts, chosen, onLayout }) {
     const list = useRef(null);
     useEffect(() => {
         list.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' });
@@ -78,11 +110,16 @@ function Steps({ chapters, current, onSeek }) {
             </p>
             <ol ref={list} className="grid min-h-0 gap-0.5 overflow-y-auto pr-1">
                 {chapters.map((c) => (
-                    <li key={c.step}>
+                    <li key={c.step} className="relative">
+                        {onLayout && layouts && (
+                            <span className="absolute right-2 bottom-1.5 z-10">
+                                <LayoutPicker step={c.step} layout={layouts[String(c.step)]} chosen={chosen?.[String(c.step)]} onChange={onLayout} />
+                            </span>
+                        )}
                         <button
                             type="button"
                             onClick={() => onSeek(c.start_ms)}
-                            className={cn('flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm transition-colors duration-150 hover:bg-fill-1', current?.step === c.step && 'bg-fill-1')}
+                            className={cn('flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm transition-colors duration-150 hover:bg-fill-1', onLayout && 'pb-8', current?.step === c.step && 'bg-fill-1')}
                             aria-current={current?.step === c.step ? 'step' : undefined}
                         >
                             {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="h-10 w-[72px] shrink-0 rounded object-cover" />}
@@ -127,8 +164,26 @@ export function VideoSteps({ workspace, mediaId }) {
     }
     const current = media.chapters.findLast((c) => time >= c.start_ms) || media.chapters[0];
     const play = (ms) => window.dispatchEvent(new CustomEvent(SEEK, { detail: { mediaId, ms } }));
+    const presentation = media.presentation || {};
+    const layout = async (step, kind) => {
+        try {
+            const { data } = await api('PUT', `/api/workspaces/${workspace.id}/media/${mediaId}/layouts`, { layouts: { [step]: kind } });
+            setMedia((m) => ({ ...m, presentation: { ...m.presentation, ...data, chosen: { ...(m.presentation?.chosen || {}), [step]: kind === 'auto' ? undefined : kind } } }));
+        } catch {
+            // The menu stays as it was: nothing changed.
+        }
+    };
 
-    return <Steps chapters={media.chapters} current={current} onSeek={play} />;
+    return (
+        <div className="grid gap-2">
+            {presentation.render === 'pending' && (
+                <p className="flex items-center gap-2 rounded-lg bg-fill-1 px-3 py-2 text-xs text-label-2" role="status" data-testid="guide-rendering">
+                    <Loader2 className="size-3.5 animate-spin" />{__('The guide, its slides and its animations are being prepared.')}
+                </p>
+            )}
+            <Steps chapters={media.chapters} current={current} onSeek={play} layouts={presentation.layouts} chosen={presentation.chosen} onLayout={layout} />
+        </div>
+    );
 }
 
 /**

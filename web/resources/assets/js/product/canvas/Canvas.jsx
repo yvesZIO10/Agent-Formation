@@ -226,7 +226,15 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
         setPane(target?.view === 'video' ? 'video' : 'scenario');
     }, [target?.view, target?.stamp]);
     const showVideo = Boolean(video) && pane === 'video';
-    const pdfUrl = video ? `/api/workspaces/${workspace.id}/media/${video.id}/guide` : null;
+    // What the guide exports (retours du 10/11): the A4 guide at once, the rest once rendered.
+    const [exports, setExports] = useState(null);
+    useEffect(() => {
+        if (!video) {
+            setExports(null);
+            return;
+        }
+        api('GET', `/api/workspaces/${workspace.id}/media/${video.id}`).then(({ data }) => setExports(data.presentation?.exports || null)).catch(() => {});
+    }, [workspace.id, video?.id, target?.stamp]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const load = useCallback(async () => {
         try {
@@ -437,15 +445,25 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
             <div className="flex h-[52px] shrink-0 items-center gap-2 px-4">
                 <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2"><FileText className="size-4" /></span>
                 <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-label-1" title={title}>{title}</p>
-                {pdfUrl && !editing && (
-                    <a
-                        href={pdfUrl}
-                        download
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-stroke px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 [&_svg]:size-3.5"
-                        data-testid="canvas-pdf"
-                    >
-                        <Download />{__('PDF')}
-                    </a>
+                {exports && !editing && (
+                    <DropdownMenu modal={false}>
+                        <DropdownMenuTrigger
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-stroke px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1 [&_svg]:size-3.5"
+                            data-testid="canvas-export"
+                        >
+                            <Download />{__('Export')}<ChevronDown className="-mr-1 text-label-3" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-64">
+                            {[
+                                ['guide', __('Written guide (PDF, A4)')],
+                                ['slides', __('Slides (PDF, 16:9)')],
+                                ['steps', __('Captures (PNG, zip)')],
+                                ['clips', __('Animations (MP4, zip)')],
+                            ].map(([key, label]) => (exports[key]
+                                ? <DropdownMenuItem key={key} asChild><a href={exports[key]} download>{label}</a></DropdownMenuItem>
+                                : <DropdownMenuItem key={key} disabled>{label}<span className="ml-auto text-[11px] text-label-3">{__('Being prepared')}</span></DropdownMenuItem>))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 )}
                 {editing && (
                     <Button size="sm" className="rounded-full" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
