@@ -44,6 +44,8 @@ abstract class TrainingTool implements ConversationTool
                 TrainingRequestConflict::NOT_PROPOSED => "Il n'y a pas de scénario en attente de validation.",
                 TrainingRequestConflict::NOT_REHEARSED => "Cette version n'a pas été répétée avec succès : corrigez-la ou relancez la répétition.",
                 TrainingRequestConflict::NOT_VALIDATED => "Le scénario doit d'abord être validé.",
+                TrainingRequestConflict::FINISHED => 'Cette demande est terminée : son scénario ne change plus. Si sa vidéo est prête, corrige-la avec edit_video '
+                    . "(ce que dit la voix, la voix, une pause après une étape). Pour changer les gestes, crée une nouvelle demande avec create_training_request.",
                 default => "L'agent travaille sur cette demande : attendez qu'il ait fini.",
             }, previous: $conflict);
         }

@@ -231,6 +231,19 @@ final class MontageTest extends AgentTestCase
         self::assertStringContainsString('Seul le créateur', $this->tool('edit_video', ['voice' => 'coral'], $this->c->learner, fails: true)['error']);
     }
 
+    /** Seen by voice on 10/11: a filmed request said « l'agent travaille » to a correction, and the model waited for nothing. */
+    public function testAFilmedRequestSaysItIsFinishedNotBusy(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $asset = $this->ready();
+        // Filmed and closed, as the request of the founder's thread.
+        $this->connection()->executeStatement("UPDATE training_request SET status = 'completed' WHERE id = ?", [$asset->getTrainingRequest()->getId()->getValue()->getBytes()]);
+        $error = $this->tool('update_scenario', ['steps' => [['action' => 'left_click', 'cible' => 'Nouvelle facture']]], fails: true)['error'];
+        self::assertStringContainsString('Cette demande est terminée', $error);
+        self::assertStringContainsString('edit_video', $error, 'the way to correct the video');
+        self::assertStringNotContainsString("L'agent travaille", $error);
+    }
+
     /**
      * A tool of the conversation, called as Claude would.
      *
