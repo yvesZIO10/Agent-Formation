@@ -73,7 +73,7 @@ Chaque requête authentifiée met à jour la dernière activité, à la minute p
 
 ## Demandes
 
-`GET /requests/next` : `204` s'il n'y a rien, sinon la plus ancienne demande à traiter. Elle est partagée entre les postes de l'entreprise.
+`GET /requests/next` : `204` s'il n'y a rien, sinon la plus ancienne demande à traiter **de la personne qui a appairé ce poste** (décision du 10/11 : chaque PC est indépendant). Un poste appairé avant ce changement n'appartient à personne : il reçoit toujours `204`, jusqu'à un nouvel appairage.
 
 ```json
 { "id": "…", "prompt": "Saisir une facture", "software": "excel", "url": null, "status": "submitted", "scenario": null, "created_at": 1793620800 }
@@ -109,7 +109,7 @@ Une correction écrit une nouvelle version du scénario avec `"rejouable": false
 { "request_id": "…" }
 ```
 
-`201`. Le genre vient du statut de la demande : `exploration` depuis `submitted`, `rehearsal` depuis `rehearsal_queued`, `recording` depuis `recording_queued`. L'agent ne le choisit pas. Si deux postes tentent en même temps, un seul obtient la demande, l'autre reçoit `409`.
+`201`. Le genre vient du statut de la demande : `exploration` depuis `submitted`, `rehearsal` depuis `rehearsal_queued`, `recording` depuis `recording_queued`. L'agent ne le choisit pas. Une demande d'une autre personne que celle qui a appairé le poste est refusée par `409 request_not_available`. Si deux postes de la même personne tentent en même temps, un seul obtient la demande, l'autre reçoit `409`.
 
 ```json
 {

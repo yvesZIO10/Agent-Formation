@@ -18,7 +18,10 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
 
-/** The workstations of a workspace, revoked ones included: that is the history. */
+/**
+ * The workstations of a workspace, revoked ones included: that is the history.
+ * Who manages the company sees them all; a creator sees their own PCs.
+ */
 #[Route(path: '/[uuid:id]/workstations', method: RequestMethod::GET)]
 class WorkstationsRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
@@ -34,10 +37,11 @@ class WorkstationsRequestHandler extends WorkspaceApi implements
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
 
-        $this->ac->denyUnlessGranted(Permission::WORKSPACE_MANAGE, $user, $request->getAttribute('id'));
+        $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        $all = $workspace->roleOf($user)?->canManage() === true;
 
         $list = new ListResource();
-        $workstations = $this->em->getRepository(WorkstationEntity::class)->findBy([], ['createdAt' => 'DESC']);
+        $workstations = $this->em->getRepository(WorkstationEntity::class)->findBy($all ? [] : ['user' => $user], ['createdAt' => 'DESC']);
         foreach ($workstations as $workstation) {
             $list->pushData(new WorkstationResource($workstation));
         }

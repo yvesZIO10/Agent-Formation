@@ -16,7 +16,10 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** The oldest request with work to do: to explore, or validated and to record. */
+/**
+ * The oldest request with work to do, to explore or validated and to record,
+ * among those of the person who paired this workstation.
+ */
 #[Route(path: '/requests/next', method: RequestMethod::GET)]
 class NextRequestRequestHandler extends WorkstationApi implements RequestHandlerInterface
 {
@@ -26,9 +29,14 @@ class NextRequestRequestHandler extends WorkstationApi implements RequestHandler
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        $owner = $this->workstation($request)->getUser();
+        if ($owner === null) {
+            return new EmptyResponse();
+        }
+
         $next = $this->em->getRepository(TrainingRequestEntity::class)->findOneBy(
             // A validated request waits for the second click: only `recording_queued` is filmed.
-            ['status' => TrainingRequestStatus::waitingForARun()],
+            ['status' => TrainingRequestStatus::waitingForARun(), 'requestedBy' => $owner],
             ['createdAt' => 'ASC', 'id.value' => 'ASC'],
         );
 

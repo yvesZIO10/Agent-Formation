@@ -15,6 +15,7 @@ use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\ResponseInterface;
 use ReflectionProperty;
 use Tests\Support\FakeGuardedClient;
+use User\Domain\Entities\UserEntity;
 
 /** A company, a paired workstation, requests through the real routes. */
 abstract class AgentTestCase extends HttpTestCase
@@ -66,19 +67,20 @@ abstract class AgentTestCase extends HttpTestCase
         $provider->setValue($voices, 'openai');
     }
 
-    protected function pairingCode(?Company $company = null, string $name = 'Poste compta'): string
+    /** A code for the PC of `$by`, the creator of the company by default: the one who makes the requests. */
+    protected function pairingCode(?Company $company = null, string $name = 'Poste compta', ?UserEntity $by = null): string
     {
         $company ??= $this->c;
-        $response = $this->request('POST', "/api/workspaces/{$company->id()}/workstations/pairing-codes", $company->admin, ['name' => $name]);
+        $response = $this->request('POST', "/api/workspaces/{$company->id()}/workstations/pairing-codes", $by ?? $company->creator, ['name' => $name]);
         self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
 
         return $this->json($response)['code'];
     }
 
     /** @return array{token:string,id:string} */
-    protected function paired(?Company $company = null, string $name = 'Poste compta'): array
+    protected function paired(?Company $company = null, string $name = 'Poste compta', ?UserEntity $by = null): array
     {
-        $response = $this->request('POST', '/api/agent/pair', null, ['code' => $this->pairingCode($company, $name)]);
+        $response = $this->request('POST', '/api/agent/pair', null, ['code' => $this->pairingCode($company, $name, $by)]);
         self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
         $answer = $this->json($response);
 

@@ -24,7 +24,7 @@ final class CreateTrainingRequestTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Crée la demande de tuto de ce fil. L'agent d'un poste de l'entreprise explore le logiciel, puis propose un scénario étape par étape. "
+            'description' => "Crée la demande de tuto de ce fil. L'agent du PC du créateur, celui qu'il a appairé, explore le logiciel, puis propose un scénario étape par étape. "
                 . 'Un fil porte une seule demande en cours. Appelle cet outil quand le créateur a dit ce que le tuto doit montrer et dans quel logiciel.',
             'input_schema' => $this->schema([
                 'prompt' => ['type' => 'string', 'description' => 'La tâche à montrer, en une ou deux phrases, comme le créateur la décrit.'],
@@ -65,7 +65,8 @@ final class CreateTrainingRequestTool extends TrainingTool
         }
         $conversation->attach($request);
 
-        return ['created' => true, 'next' => "Un poste de l'entreprise va explorer la tâche et proposer un scénario : un message l'annoncera dans ce fil."]
+        return ['created' => true, 'next' => "Le PC du créateur va explorer la tâche et proposer un scénario : un message l'annoncera dans ce fil. "
+            . "Si `workstation.state` n'est pas `online`, dis-le au créateur avec `workstation.hint`."]
             + $this->requests->progress($request);
     }
 }

@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
-use Agent\Domain\Entities\AgentRunEntity;
+use Agent\Application\WorkstationRevocation;
 use Agent\Domain\Entities\WorkstationEntity;
-use Agent\Domain\ValueObjects\AgentRunStatus;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
@@ -19,7 +18,6 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
-use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Domain\Entities\UserEntity;
 
 /** Revokes a workstation: its next request is refused, its running work ends. */
@@ -30,7 +28,7 @@ class WorkstationRequestHandler extends WorkspaceApi implements
     public function __construct(
         private WorkspaceAccessControl $ac,
         private EntityManagerInterface $em,
-        private SecurityAuditTrail $audit,
+        private WorkstationRevocation $revocation,
     ) {
     }
 
@@ -39,7 +37,7 @@ class WorkstationRequestHandler extends WorkspaceApi implements
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
 
-        $workspace = $this->ac->getGrantedWorkspace(
+        $this->ac->denyUnlessGranted(
             Permission::WORKSPACE_MANAGE,
             $user,
             $request->getAttribute('id')
@@ -50,25 +48,7 @@ class WorkstationRequestHandler extends WorkspaceApi implements
             throw new NotFoundException(param: 'sid');
         }
 
-        $workstation->revoke();
-
-        $running = $this->em->getRepository(AgentRunEntity::class)->findBy([
-            'workstation' => $workstation,
-            'status' => AgentRunStatus::RUNNING,
-        ]);
-        foreach ($running as $run) {
-            $run->finish(AgentRunStatus::FAILED);
-        }
-
-        $this->audit->recordBestEffort(
-            'agent.workstation.revoked',
-            'success',
-            'user',
-            (string) $user->getId(),
-            'workstation',
-            (string) $workstation->getId(),
-            (string) $workspace->getId(),
-        );
+        $this->revocation->revoke($workstation, 'user', (string) $user->getId());
 
         return new JsonResponse(new WorkstationResource($workstation));
     }

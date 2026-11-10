@@ -40,7 +40,7 @@ class WorkstationPairing
 
         return $this->scope->global(function () use ($hash): WorkstationEntity {
             $pairing = $this->em->getRepository(PairingCodeEntity::class)->findOneBy(['codeHash' => $hash]);
-            $workstation = new WorkstationEntity($pairing->getWorkspace(), $pairing->getName());
+            $workstation = new WorkstationEntity($pairing->getWorkspace(), $pairing->getName(), $pairing->getUser());
             $this->em->persist($workstation);
 
             return $workstation;
