@@ -114,6 +114,17 @@ final class ConversationToolsTest extends AgentTestCase
         self::assertSame('failed', $this->thisRequest()['status']);
     }
 
+    public function testAnySoftwareIsAskedByItsName(): void
+    {
+        [$refused, $failed] = $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'application']);
+        self::assertTrue($failed);
+        self::assertStringContainsString('il faut son nom', $refused['error']);
+
+        $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'application', 'application' => 'Sage 100 Comptabilité']);
+        $run = $this->json($this->agent('POST', '/api/agent/runs', $this->token, ['request_id' => $this->requestId()]));
+        self::assertSame(['application', 'Sage 100 Comptabilité'], [$run['request']['software'], $run['request']['application']]);
+    }
+
     public function testAPostponedRunSaysTheRequestWaits(): void
     {
         $this->call('create_training_request', ['prompt' => 'Saisir une facture', 'software' => 'excel']);

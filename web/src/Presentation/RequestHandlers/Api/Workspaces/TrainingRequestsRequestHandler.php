@@ -64,12 +64,16 @@ class TrainingRequestsRequestHandler extends WorkspaceApi implements
             'prompt' => 'required|string|max:4000',
             'software' => 'required|string|in:' . implode(',', array_column(TrainingSoftware::cases(), 'value')),
             'url' => 'nullable|string|max:2048|url:http,https',
+            'application' => 'nullable|string|max:255',
         ]);
 
-        /** @var object{prompt:string,software:string,url?:?string} */
+        /** @var object{prompt:string,software:string,url?:?string,application?:?string} */
         $payload = $request->getParsedBody();
         if ($payload->software === TrainingSoftware::WEB->value && empty($payload->url)) {
             throw new ValidationException('The address of the page is required for a website.', 'url');
+        }
+        if ($payload->software === TrainingSoftware::APPLICATION->value && trim((string) ($payload->application ?? '')) === '') {
+            throw new ValidationException('The name of the software is required.', 'application');
         }
 
         $training = $this->requests->create(
@@ -78,6 +82,7 @@ class TrainingRequestsRequestHandler extends WorkspaceApi implements
             $payload->prompt,
             TrainingSoftware::from($payload->software),
             $payload->url ?? null,
+            $payload->application ?? null,
         );
 
         return new JsonResponse(new TrainingRequestResource($training), StatusCode::CREATED);

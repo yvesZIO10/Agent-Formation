@@ -74,7 +74,7 @@ function PairWorkstation({ workspace, reload }) {
     );
 }
 
-const softwareLabels = () => ({ word: 'Word', excel: 'Excel', powerpoint: 'PowerPoint', access: 'Access', web: __('A website') });
+const softwareLabels = () => ({ word: 'Word', excel: 'Excel', powerpoint: 'PowerPoint', access: 'Access', web: __('A website'), application: __('Other software') });
 
 /** One software: one forbidden action per line. The guard of the agent blocks them before any gesture. */
 function ForbiddenList({ path, item, reload }) {

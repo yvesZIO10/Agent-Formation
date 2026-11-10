@@ -47,12 +47,17 @@ final class TrainingRequests
         string $prompt,
         TrainingSoftware $software,
         ?string $url = null,
+        ?string $application = null,
     ): TrainingRequestEntity {
         if ($software === TrainingSoftware::WEB && ($url === null || trim($url) === '')) {
             throw new InvalidArgumentException('The address of the page is required for a website.');
         }
+        $application = $application === null ? null : trim($application);
+        if ($software === TrainingSoftware::APPLICATION && ($application === null || $application === '' || mb_strlen($application) > 255)) {
+            throw new InvalidArgumentException('The name of the software is required.');
+        }
 
-        $request = new TrainingRequestEntity($workspace, $user, $prompt, $software, $url);
+        $request = new TrainingRequestEntity($workspace, $user, $prompt, $software, $url, $application);
         $this->em->persist($request);
         $this->journal('agent.request.created', $user, $request, ['software' => $software->value]);
 
