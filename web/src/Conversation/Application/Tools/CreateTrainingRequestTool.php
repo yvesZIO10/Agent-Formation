@@ -6,6 +6,7 @@ namespace Conversation\Application\Tools;
 
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
+use Conversation\Application\ToolRefusal;
 use Conversation\Domain\Entities\ConversationEntity;
 use InvalidArgumentException;
 use RuntimeException;

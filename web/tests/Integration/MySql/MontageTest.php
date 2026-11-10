@@ -247,6 +247,15 @@ final class MontageTest extends AgentTestCase
         self::assertSame('Cette demande est terminée : son scénario ne change plus.', $result['shown']);
     }
 
+    public function testASecondRequestInAThreadIsRefusedPlainly(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $this->ready();
+        $result = $this->tool('create_training_request', ['prompt' => 'Créer une facture', 'software' => 'word'], fails: true);
+        self::assertSame('Ce fil a déjà une demande en cours.', $result['shown']);
+        self::assertStringContainsString('get_job_status', $result['error'], 'the model is told what to do next');
+    }
+
     /**
      * A tool of the conversation, called as Claude would.
      *
