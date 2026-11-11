@@ -72,5 +72,12 @@ La conception (version 2) est dans `lot-6-conception.md`, le plan du palier 1 da
 - Un apprenant est refusé (403) sur les douze routes ; un anonyme reçoit 401 ; une autre entreprise ne trouve rien (404), et ne peut mettre ni notre tuto ni notre leçon dans sa formation (422).
 - Résultats : `phpunit` 1 386 tests OK ; `phpstan` aucune erreur ; `phpcs` aucune erreur ; traductions complètes ; Vite compile.
 
-**Ce qui n'est pas vérifié**
-- Les écrans n'ont pas été vus dans le navigateur : la session du fondateur est fermée, et je ne saisis aucun identifiant. Le glisser-déposer, en particulier, n'a été essayé par personne.
+**Vérifié dans Chrome, sur la plateforme locale (11/11)**
+- Une formation d'essai créée depuis « Nouvelle formation » : le constructeur s'ouvre sur sa première section.
+- Les trois leçons ajoutées par le menu : un tuto choisi parmi les 12 de la Bibliothèque, un lien YouTube reconnu, un texte tapé dans l'éditeur et retrouvé côté serveur.
+- L'ordre : une section ajoutée, une leçon descendue par la flèche, une leçon glissée dans la section vide, une autre glissée devant sa voisine. Le serveur garde l'ordre affiché.
+- La fiche enregistrée ; la publication avec sa confirmation, la dépublication, puis la suppression du brouillon. La formation d'essai est supprimée : il ne reste rien.
+- La Bibliothèque ajustée : les onglets Tutos et Archivés, les 12 tutos, la fiche d'un tuto.
+
+**Limite de cette vérification**
+- Les captures d'écran ne passaient pas : j'ai contrôlé par le texte de la page et par des événements simulés. Le glisser-déposer à la vraie souris et l'aspect visuel restent à voir par le fondateur.

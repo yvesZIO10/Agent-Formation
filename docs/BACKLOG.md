@@ -308,8 +308,8 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 
 | | PR | État |
 | --- | --- | --- |
-| ☑ | 1. Bibliothèque (PR 58 ajustée) | Faite et ajustée le 11/11 : un tuto ne se publie plus seul, catégories sur deux niveaux ; l'écran ajusté reste à revoir par le fondateur |
-| ◐ | 2. Formations et programme | Fait le 11/11 (PR 59) : serveur testé ; les écrans restent à voir dans le navigateur par le fondateur |
+| ☑ | 1. Bibliothèque (PR 58 ajustée) | Faite et ajustée le 11/11 : un tuto ne se publie plus seul, catégories sur deux niveaux ; écran vérifié dans Chrome |
+| ◐ | 2. Formations et programme | Fait le 11/11 (PR 59) : serveur testé, parcours vérifié dans Chrome ; l'aspect et le glisser à la souris restent à voir par le fondateur |
 | ☐ | 3. Fichiers | |
 | ☐ | 4. Aperçu et publication | |
 | ☐ | 5. La conversation | |
