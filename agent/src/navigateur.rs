@@ -149,6 +149,8 @@ struct Cdp {
     n: u64,
     /// Ce que le navigateur a fait de lui-même : une boîte de dialogue acceptée, pour le journal.
     notes: Vec<String>,
+    /// Le fichier d'exemple de la demande : le seul qu'une page reçoit quand elle demande un fichier.
+    fichier: Option<String>,
 }
 
 impl Cdp {
@@ -165,6 +167,10 @@ impl Cdp {
                 self.accepter(&lu["params"]).map_err(erreur)?;
                 continue;
             }
+            if lu["method"] == "Page.fileChooserOpened" {
+                self.choisir(&lu["params"]).map_err(erreur)?;
+                continue;
+            }
             if lu["id"].as_u64() == Some(id) {
                 return match lu.get("error") {
                     Some(e) => Err(format!("{methode} : {}", e["message"].as_str().unwrap_or("refusé"))),
@@ -172,6 +178,21 @@ impl Cdp {
                 };
             }
         }
+    }
+
+    /// Une page demande un fichier (décision du 11/11) : elle reçoit le fichier d'exemple joint à la demande, et aucun
+    /// autre. Sans fichier joint, rien n'est choisi, et le journal le dit : jamais un fichier du poste au hasard.
+    fn choisir(&mut self, demande: &Value) -> io::Result<()> {
+        let Some(fichier) = self.fichier.clone() else {
+            self.notes.push("choix d'un fichier refusé : aucun fichier d'exemple joint à la demande".into());
+            return Ok(());
+        };
+        self.n += 1;
+        let params = json!({"files": [fichier], "backendNodeId": demande["backendNodeId"]});
+        self.ws.envoyer(&json!({"id": self.n, "method": "DOM.setFileInputFiles", "params": params}).to_string())?;
+        let nom = Path::new(&fichier).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        self.notes.push(format!("fichier d'exemple choisi : {nom}"));
+        Ok(())
     }
 
     /// Alerte, confirmation, saisie ou « quitter la page ? » : le geste qui l'a ouverte a déjà passé la garde, avant
@@ -313,7 +334,7 @@ impl Navigateur {
         let mut n = Self {
             arret: arret.clone(),
             processus,
-            cdp: Cdp { ws, n: 0, notes: Vec::new() },
+            cdp: Cdp { ws, n: 0, notes: Vec::new(), fichier: tache.fichier.as_ref().map(|f| f.to_string_lossy().into_owned()) },
             hwnd,
             cadre: Cadre { dpr: 1.0, bord: 0.0, haut: 0.0, large: 1.0, hauteur: 1.0, interieur: (1.0, 1.0) },
             position: (0, 0),
@@ -335,6 +356,8 @@ impl Navigateur {
     fn preparer(&mut self, profil: &Path) -> R<()> {
         let cdp = &mut self.cdp;
         cdp.appeler("Page.enable", json!({})).map_err(Echec::Relance)?;
+        // Jamais la boîte de Windows : elle s'ouvrirait devant la personne. La page reçoit le fichier d'exemple.
+        cdp.appeler("Page.setInterceptFileChooserDialog", json!({"enabled": true})).map_err(Echec::Relance)?;
         cdp.appeler("Page.addScriptToEvaluateOnNewDocument", json!({"source": SCRIPT_PAGE})).map_err(Echec::Relance)?;
         cdp.appeler("Runtime.evaluate", json!({"expression": SCRIPT_PAGE})).map_err(Echec::Relance)?;
         let dossier = profil.join("Téléchargements");
@@ -648,7 +671,7 @@ mod tests {
             assert_eq!(pong, b"ping");
         });
         let ws = Ws::connecter(&format!("ws://127.0.0.1:{port}/devtools/page/A")).unwrap();
-        let mut cdp = Cdp { ws, n: 0, notes: Vec::new() };
+        let mut cdp = Cdp { ws, n: 0, notes: Vec::new(), fichier: None };
         let r = cdp.appeler("Page.captureScreenshot", json!({"format": "png"})).unwrap();
         assert_eq!(r["data"].as_str().unwrap().len(), 70_000);
         serveur.join().unwrap();
@@ -700,10 +723,63 @@ mod tests {
             envoyer(&mut s, r#"{"id":1,"result":{}}"#);
         });
         let ws = Ws::connecter(&format!("ws://127.0.0.1:{port}/devtools/page/A")).unwrap();
-        let mut cdp = Cdp { ws, n: 0, notes: Vec::new() };
+        let mut cdp = Cdp { ws, n: 0, notes: Vec::new(), fichier: None };
         cdp.appeler("Input.dispatchMouseEvent", json!({"type": "mousePressed"})).unwrap();
         serveur.join().unwrap();
         assert_eq!(cdp.notes, ["confirm acceptée : Envoyer le formulaire ?"]);
+    }
+
+    /// Décision du 11/11 : la page reçoit le fichier d'exemple de la demande, jamais un autre ; sans lui, rien.
+    #[test]
+    fn une_page_qui_demande_un_fichier_recoit_le_fichier_d_exemple() {
+        let ecoute = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = ecoute.local_addr().unwrap().port();
+        let serveur = thread::spawn(move || {
+            let (mut s, _) = ecoute.accept().unwrap();
+            let mut requete = Vec::new();
+            let mut o = [0u8];
+            while !requete.ends_with(b"\r\n\r\n") {
+                s.read_exact(&mut o).unwrap();
+                requete.push(o[0]);
+            }
+            s.write_all(b"HTTP/1.1 101 Switching Protocols\r\n\r\n").unwrap();
+            let lire = |s: &mut TcpStream| -> Value {
+                let mut tete = [0u8; 2];
+                s.read_exact(&mut tete).unwrap();
+                let n = match tete[1] & 0x7F {
+                    126 => {
+                        let mut l = [0u8; 2];
+                        s.read_exact(&mut l).unwrap();
+                        u16::from_be_bytes(l) as usize
+                    }
+                    n => n as usize,
+                };
+                let mut masque = [0u8; 4];
+                s.read_exact(&mut masque).unwrap();
+                let mut corps = vec![0u8; n];
+                s.read_exact(&mut corps).unwrap();
+                serde_json::from_slice(&corps.iter().enumerate().map(|(i, o)| o ^ masque[i % 4]).collect::<Vec<u8>>()).unwrap()
+            };
+            let envoyer = |s: &mut TcpStream, texte: &str| {
+                let mut t = vec![0x81, 126];
+                t.extend((texte.len() as u16).to_be_bytes());
+                t.extend(texte.as_bytes());
+                s.write_all(&t).unwrap();
+            };
+            lire(&mut s);
+            envoyer(&mut s, r#"{"method":"Page.fileChooserOpened","params":{"frameId":"F","mode":"selectSingle","backendNodeId":17}}"#);
+            let choix = lire(&mut s);
+            assert_eq!(choix["method"], "DOM.setFileInputFiles");
+            assert_eq!(choix["params"]["backendNodeId"], 17);
+            assert_eq!(choix["params"]["files"][0], r"C:\essai\facture-exemple.pdf");
+            envoyer(&mut s, r#"{"id":2,"result":{}}"#);
+            envoyer(&mut s, r#"{"id":1,"result":{}}"#);
+        });
+        let ws = Ws::connecter(&format!("ws://127.0.0.1:{port}/devtools/page/A")).unwrap();
+        let mut cdp = Cdp { ws, n: 0, notes: Vec::new(), fichier: Some(r"C:\essai\facture-exemple.pdf".into()) };
+        cdp.appeler("Input.dispatchMouseEvent", json!({"type": "mouseReleased"})).unwrap();
+        serveur.join().unwrap();
+        assert_eq!(cdp.notes, ["fichier d'exemple choisi : facture-exemple.pdf"]);
     }
 
     #[test]

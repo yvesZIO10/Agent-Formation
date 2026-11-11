@@ -492,5 +492,17 @@ Décisions du fondateur du 09/11 :
 - L'impression n'a rien ouvert.
 - Le modèle est arrivé dans le dossier de l'agent.
 
-**Reste à décider** : le choix d'un fichier (« Joindre », « Importer »). L'agent ne doit jamais prendre un fichier du poste au hasard. La proposition : un fichier d'exemple joint par le créateur à sa demande.
+**Le choix d'un fichier** (décision du fondateur, 11/11 : un fichier d'exemple joint par le créateur)
+- **Plateforme.**
+  - Le créateur joint le fichier au fil. L'outil `create_training_request` le désigne par son nom (`fichier`), et la demande le garde dans `training_request.sample_attachment_id` (migration `Version20261111090000`).
+  - Un nom faux est refusé avant que rien ne soit créé, avec la liste des fichiers joints.
+  - La demande annonce le fichier, et `GET /api/agent/requests/{id}/file` le donne au seul PC de son auteur ; les autres postes reçoivent 404.
+- **Agent.**
+  - Il télécharge le fichier dans le dossier de l'exécution.
+  - Il intercepte le choix de fichier de son navigateur (`Page.setInterceptFileChooserDialog`), donc la boîte de Windows ne s'ouvre jamais devant la personne.
+  - Il donne le fichier à la page (`DOM.setFileInputFiles`). Sans fichier joint, rien n'est choisi, et le journal le dit.
+- **Tests.**
+  - Plateforme : le nom faux est refusé sans demande créée, la demande annonce le fichier, le PC de l'auteur le reçoit, celui d'un collègue reçoit 404.
+  - Agent : un faux Chrome demande un fichier, et reçoit le fichier d'exemple.
+- **Reste** : l'essai réel, depuis le fil.
 

@@ -89,6 +89,8 @@ struct Options {
     remise: Vec<String>,
     /// Celles de l'entreprise pour une demande de la plateforme, sinon celles du brief.
     interdits: Vec<String>,
+    /// Le fichier d'exemple de la demande, que l'agent choisit quand une page demande un fichier (décision du 11/11).
+    fichier: Option<PathBuf>,
 }
 
 fn lire_options(args: &[String]) -> Result<Options, String> {
@@ -115,6 +117,7 @@ fn lire_options(args: &[String]) -> Result<Options, String> {
         openscreen: vec![],
         remise: vec![],
         interdits: claude::INTERDITS.map(String::from).to_vec(),
+        fichier: None,
     };
     let (mut arguments, mut arguments_openscreen, mut arguments_remise) = (vec![], vec![], vec![]);
     let mut suite = reste.iter();
@@ -244,6 +247,7 @@ fn tache(o: &Options) -> Tache {
         processus: o.processus.clone(),
         remise: o.remise.clone(),
         sortie: o.sortie.clone(),
+        fichier: o.fichier.clone(),
     }
 }
 
@@ -707,6 +711,10 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
         openscreen: vec![],
         remise: vec![],
         interdits: plateforme::interdits(demande),
+        fichier: match demande["fichier"]["nom"].as_str() {
+            Some(nom) => Some(liaison.fichier(demande["id"].as_str().unwrap_or_default(), nom, &dossier.join("fichier"))?),
+            None => None,
+        },
     };
     let claude = liaison.claude(execution["id"].as_str().unwrap_or_default());
     match execution["kind"].as_str() {

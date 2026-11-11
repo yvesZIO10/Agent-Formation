@@ -668,6 +668,7 @@ mod tests {
             processus: None,
             remise: vec![],
             sortie: ".".into(),
+            fichier: None,
         }
     }
 

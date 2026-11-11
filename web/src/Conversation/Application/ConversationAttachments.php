@@ -175,6 +175,12 @@ class ConversationAttachments
         }
     }
 
+    /** The bytes of a file joined to a thread. */
+    public function contents(ConversationAttachmentEntity $attachment): string
+    {
+        return $this->read($attachment);
+    }
+
     private function read(ConversationAttachmentEntity $attachment): string
     {
         return $this->storage->read($attachment->getFile()->getObjectKey()->value);

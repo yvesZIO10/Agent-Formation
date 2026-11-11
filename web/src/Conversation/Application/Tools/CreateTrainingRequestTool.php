@@ -4,17 +4,29 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Agent\Application\TrainingRequests;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Conversation\Application\ToolRefusal;
+use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
+use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /** The request of the thread: the agent of a workstation explores it and proposes a scenario. */
 final class CreateTrainingRequestTool extends TrainingTool
 {
+    public function __construct(
+        TrainingRequests $requests,
+        WorkspaceMembershipRepositoryInterface $memberships,
+        private EntityManagerInterface $em,
+    ) {
+        parent::__construct($requests, $memberships);
+    }
+
     public function name(): string
     {
         return 'create_training_request';
@@ -30,6 +42,8 @@ final class CreateTrainingRequestTool extends TrainingTool
                 'prompt' => ['type' => 'string', 'description' => 'La tâche à montrer, en une ou deux phrases, comme le créateur la décrit.'],
                 'software' => ['type' => 'string', 'enum' => array_column(TrainingSoftware::cases(), 'value')],
                 'url' => ['type' => 'string', 'description' => "L'adresse de la page, seulement pour un site web."],
+                'fichier' => ['type' => 'string', 'description' => "Le nom d'un fichier joint à ce fil, si la tâche demande de choisir un fichier "
+                    . "(joindre, importer, envoyer une pièce) : l'agent prend celui-là, jamais un fichier du poste. Sans fichier joint, ne le mets pas."],
                 'application' => ['type' => 'string', 'description' => "Seulement pour software=application, tout logiciel autre que Word, Excel, PowerPoint, Access ou un site : "
                     . "son nom tel que le créateur le dit (« Sage 100 Comptabilité »), ou son emplacement sur le poste (C:\\...\\logiciel.exe). "
                     . "L'agent le cherche parmi les logiciels installés du poste."],
@@ -55,6 +69,9 @@ final class CreateTrainingRequestTool extends TrainingTool
             throw new RuntimeException("L'adresse du site commence par http:// ou https://.");
         }
 
+        // Checked before anything is created: a wrong name leaves no request behind.
+        $name = trim((string) ($input['fichier'] ?? ''));
+        $sample = $name === '' ? null : $this->sample($conversation, $name);
         $application = isset($input['application']) ? trim((string) $input['application']) : null;
         try {
             $request = $this->requests->create($conversation->getWorkspace(), $user, $prompt, $software, $url ?: null, $application ?: null);
@@ -63,10 +80,28 @@ final class CreateTrainingRequestTool extends TrainingTool
                 ? 'Pour un autre logiciel, il faut son nom (255 caractères au plus) ou son emplacement sur le poste.'
                 : "Pour un site web, il faut l'adresse de la page.");
         }
+        if ($sample !== null) {
+            $request->useSample($sample);
+        }
         $conversation->attach($request);
 
         return ['created' => true, 'next' => "Le PC du créateur va explorer la tâche et proposer un scénario : un message l'annoncera dans ce fil. "
             . "Si `workstation.state` n'est pas `online`, dis-le au créateur avec `workstation.hint`."]
             + $this->requests->progress($request);
+    }
+
+    /** A file joined to this thread, by its name: the most recent of that name. */
+    private function sample(ConversationEntity $conversation, string $name): ConversationAttachmentEntity
+    {
+        $files = $this->em->getRepository(ConversationAttachmentEntity::class)->findBy(['conversation' => $conversation], ['createdAt' => 'DESC']);
+        foreach ($files as $file) {
+            if (mb_strtolower($file->getName()) === mb_strtolower($name)) {
+                return $file;
+            }
+        }
+
+        throw new RuntimeException($files === []
+            ? "Aucun fichier n'est joint à ce fil : demande au créateur de joindre le fichier d'exemple."
+            : 'Ce fichier n\'est pas joint à ce fil. Fichiers joints : ' . implode(', ', array_map(fn($f) => $f->getName(), $files)) . '.');
     }
 }

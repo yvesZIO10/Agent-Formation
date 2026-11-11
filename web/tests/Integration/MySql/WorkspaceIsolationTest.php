@@ -106,6 +106,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
     private const AGENT = [
         'GET /api/agent/workstation',
         'GET /api/agent/requests/next',
+        'GET /api/agent/requests/[uuid:id]/file',
         'POST /api/agent/runs',
         'PATCH /api/agent/runs/[uuid:id]',
         'PUT /api/agent/runs/[uuid:id]/scenario',

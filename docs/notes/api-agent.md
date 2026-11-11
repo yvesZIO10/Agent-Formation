@@ -101,6 +101,8 @@ Seule une personne fait passer une demande de `proposed` à `validated` ou `reje
 
 Une correction écrit une nouvelle version du scénario avec `"rejouable": false`. Une répétition `succeeded` la passe à `true` et rend la demande à `proposed`. Une répétition ratée la rend aussi à `proposed`, avec la raison dans `failure_reason` : la personne corrige à nouveau.
 
+`GET /requests/{id}/file` : le fichier d'exemple de la demande (décision du 11/11), quand la demande en a un. La demande l'annonce par `"fichier": {"nom": "…", "taille": …}`, sinon `"fichier": null`. Seul le PC de l'auteur de la demande l'obtient ; tout autre poste reçoit `404`. L'agent le donne à une page qui demande un fichier, et jamais un fichier du poste.
+
 ## Exécutions
 
 `POST /runs`
