@@ -285,35 +285,310 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 - **Les limites.** Le bac à sable n'a pas Office : le tuto de bureau se fera sur un logiciel présent, comme Paint. Aucun identifiant n'est saisi.
 - **Ensuite.** Ton test client des 10 tutos, qui livre le lot 5.
 
-### ◐ Lot 6 : modules e-learning
+### ◐ Lot 6 : système de gestion e-learning
 
-- **En quoi il consiste.** Transformer les tutos en formations suivies : le créateur les range en parcours et les attribue, le salarié les suit, et l'entreprise voit qui est formé.
-- **Ce que je ferai.**
-  - **Le catalogue** des tutos et des procédures, par logiciel.
-  - **Les parcours** : une suite ordonnée de vidéos, de guides et de quiz.
-  - **Les quiz**, écrits par l'IA à partir du scénario, modifiables, avec un seuil de réussite.
-  - **L'attribution** à des équipes ou à des personnes, avec une échéance et des relances automatiques par e-mail avant cette échéance.
-  - **Le suivi** par équipe et par personne, exportable en CSV.
-  - **L'attestation** de fin de parcours en PDF, qui porte la version du contenu (prépare C8).
-  - **Le lien de partage** d'une vidéo seule, désactivable, avec un mot de passe en option.
-  - **L'espace apprenant**, où le salarié voit ses parcours.
-  - Les outils de la conversation pour tout cela : assembler un parcours, générer un quiz, attribuer.
-  - Les tests : isolation entre entreprises, un apprenant qui ne voit que ce qui lui est attribué, un lien de partage désactivé qui est refusé.
-- **Ton test.** Depuis la conversation, assembler un parcours et l'attribuer. Puis te connecter en salarié, le suivre et obtenir l'attestation.
-- **Décisions du 11/11.**
-  - **Publication** : un tuto reste un brouillon jusqu'au bouton « Publier ». Seuls les tutos publiés entrent au catalogue et dans les parcours.
-  - **Apprenant** : il voit ses parcours attribués, et aussi tout le catalogue publié de son entreprise. La règle « ne voit que ce qui lui est attribué » devient « ses parcours et le catalogue publié de son entreprise ».
-  - **Quiz** : un quiz par tuto, écrit par l'IA depuis le scénario, modifiable ; seuil de 80 % par défaut, réglable ; essais illimités.
-  - **Relances** : réglables par entreprise, par l'admin.
-- **Précision du fondateur (11/11)** : une vraie application e-learning, façon Coursera ou Udemy, complète côté apprenant, côté admin du client et côté super-admin. La conception est dans `docs/notes/lot-6-conception.md`, validée le 11/11 avec ses sept décisions : elle remplace le découpage ci-dessous par cinq paliers.
-- **Premier découpage (minimum), remplacé par la conception.**
-  - **A. Publier et le catalogue** : le bouton « Publier », le catalogue par logiciel, l'espace apprenant qui le lit.
-  - **B. Les parcours** : une suite ordonnée de tutos, et l'outil `build_course` dans la conversation.
-  - **C. Les quiz** : `generate_quiz`, la correction par le créateur, le seuil, les essais.
-  - **D. L'attribution et le suivi de l'apprenant** : `assign_course`, échéance, avancement par élément.
-  - **E. Le suivi et les relances** : tableau par équipe et par personne, export CSV, `get_progress`, relances réglables.
-  - **F. L'attestation et le lien de partage** : PDF avec la version du contenu, lien désactivable avec mot de passe en option.
+- **En quoi il consiste.** Un vrai système de gestion e-learning, du niveau d'Academy LMS, de Coursera ou d'Udemy : des formations complètes construites et publiées par l'entreprise, un espace apprenant, la communauté, tous les modules de gestion côté entreprise et côté super-admin, et une place de marché commune où les entreprises vendent au public.
+- **D'où il vient.** Le brief prévoyait des « modules e-learning » en 3 à 5 semaines. Le fondateur a élargi le lot le 11/11 : d'abord « une vraie app e-learning », puis, après l'essai de la Bibliothèque, un système complet avec la vente au public. **La vente au public sort du brief.** Ce périmètre vaut plusieurs lots du plan d'origine.
+- **Les documents.** La conception est dans `docs/notes/lot-6-conception.md`, le plan du palier 1 dans `docs/notes/lot-6-palier-1-plan.md`, le rapport des étapes dans `docs/notes/lot-6-rapport.md`. Ils sont repris en entier ci-dessous : ce backlog fait foi s'ils divergent.
 - **Remis à plus tard par le fondateur (11/11)** : la reprise du guide PDF et le test client des 10 tutos du lot 5.
+
+#### Avancement
+
+| | Palier | État |
+| --- | --- | --- |
+| ◐ | 1. Construire et publier | Plan validé le 11/11. PR 1 sur 5, la Bibliothèque, faite (PR 58) |
+| ☐ | 2. Apprendre | |
+| ☐ | 3. Quiz et règles | |
+| ☐ | 4. Attribuer, suivre, attester | |
+| ☐ | 5. Communauté | |
+| ☐ | 6. Place de marché | |
+| ☐ | 7. Super-admin et finitions | |
+
+**Le palier 1, PR par PR**
+
+| | PR | État |
+| --- | --- | --- |
+| ☑ | 1. Bibliothèque (PR 58 ajustée) | Faite et ajustée le 11/11 : un tuto ne se publie plus seul, catégories sur deux niveaux ; l'écran ajusté reste à revoir par le fondateur |
+| ☐ | 2. Formations et programme | |
+| ☐ | 3. Fichiers | |
+| ☐ | 4. Aperçu et publication | |
+| ☐ | 5. La conversation | |
+
+#### La conception (version 2, validée le 11/11)
+
+**Version 2, du 11/11/2026 au soir, validée par le fondateur.** Elle remplace la version du matin.
+
+**Le cap.** Un vrai système de gestion e-learning, du niveau d'Academy LMS, de Coursera ou d'Udemy, adapté à notre produit : des formations complètes construites et publiées par l'entreprise, un espace apprenant, tous les modules de gestion côté entreprise et côté super-admin, et une place de marché commune où les entreprises vendent leurs formations au public.
+
+##### 1. Deux espaces, à ne pas confondre
+
+| | **L'espace interne de l'entreprise** | **La place de marché** |
+| --- | --- | --- |
+| Pour qui | Les salariés de l'entreprise | Le public : toute personne extérieure |
+| Accès | Un siège, payé par l'entreprise dans son abonnement | L'achat d'une formation, à l'unité |
+| Vitrine | Privée : le catalogue de l'entreprise, vu par ses seuls membres | Commune à toutes les entreprises qui vendent |
+| Ce qu'on y trouve | Toutes les formations publiées en interne | Les seules formations que l'entreprise met en vente |
+
+**L'interne offre plus que l'achat à l'unité**, pour que l'entreprise prenne des sièges pour ses salariés :
+
+| | Salarié (siège) | Acheteur extérieur |
+| --- | --- | --- |
+| Suivre la formation, quiz, attestation | Oui | Oui |
+| Notes personnelles, avis | Oui | Oui |
+| Tout le catalogue de l'entreprise | Oui | Non : ce qu'il a acheté |
+| Parcours, attribution, échéances, relances | Oui | Non |
+| Suivi par l'entreprise, par équipe et par personne | Oui | Non |
+| Forum de questions et annonces de la formation | Oui | Si le créateur l'ouvre aux acheteurs |
+| Assistant des apprenants (lot 7) | Oui | Non |
+
+##### 2. Ce qui est à nous
+
+- **Le tuto fait par l'agent** est un type de leçon que personne d'autre n'a : la vidéo à chapitres, la voix off, les sous-titres, le guide pas à pas. Il reste à jour quand le logiciel change (lot 8).
+- **Tout se fait aussi depuis la conversation** : assembler une formation, écrire un quiz, attribuer, demander qui est en retard.
+- **L'isolation entre entreprises** ne bouge pas : seule une formation mise en vente sort de son entreprise, et seulement vers ses acheteurs.
+
+##### 3. Le vocabulaire
+
+| Terme | Ce que c'est |
+| --- | --- |
+| **Formation** | Ce qu'on construit, publie, attribue et vend : des sections, des leçons et des quiz |
+| **Section** | Un chapitre de la formation |
+| **Leçon** | Un élément à suivre, d'un type donné (voir section 4) |
+| **Parcours** | Une suite ordonnée de formations, en interne seulement |
+| **Tuto** | Ce que l'agent produit. Il se range dans la Bibliothèque et s'ajoute à une formation comme leçon |
+
+##### 4. Le constructeur de formations
+
+- **La fiche** : titre, sous-titre, description, objectifs, prérequis, niveau, langue, image, vidéo de présentation, logiciel, catégorie et sous-catégorie.
+- **Le programme** : des sections et des leçons, ordonnées par glisser-déposer. Dupliquer une formation.
+- **Les types de leçons** :
+
+| Type | Détail |
+| --- | --- |
+| Tuto de l'agent | Choisi dans la Bibliothèque |
+| Vidéo téléversée | Préparée et protégée comme nos tutos ; compte dans le stockage |
+| Audio | Lecteur dans la page |
+| PDF et documents | Aperçu dans la page ; Word, Excel et PowerPoint convertis pour l'aperçu |
+| Texte rédigé | Écrit dans l'éditeur : titres, listes, images |
+| Lien ou intégration | YouTube, Vimeo, ou une page externe par son adresse |
+| Quiz | Voir section 5 |
+| Fichiers joints | Des ressources à télécharger, sur toute leçon |
+
+- **Les règles** : déblocage progressif (une leçon s'ouvre quand la précédente est terminée, ou son quiz réussi) ; leçon en aperçu libre, pour la place de marché.
+- **Les états** : brouillon, publiée, archivée. Publier montre la formation aux salariés. La mettre en vente est une décision à part (section 8).
+- **L'aperçu** « comme un apprenant ».
+
+##### 5. Les quiz
+
+- Écrits par l'IA depuis le contenu de la leçon, puis modifiables ; ou écrits à la main.
+- Types de questions : choix unique, choix multiple, vrai ou faux, texte à trous.
+- Par quiz : le seuil de réussite (80 % par défaut), un chronomètre en option, un nombre d'essais limité en option (illimité par défaut).
+- La correction expliquée après chaque essai.
+
+##### 6. Côté apprenant (salarié)
+
+| Écran | Contenu |
+| --- | --- |
+| Accueil | « Reprendre » ; ses formations en cours ; ses échéances ; les nouveautés |
+| Catalogue de l'entreprise | Recherche, filtres par logiciel, catégorie, sous-catégorie, niveau et durée |
+| Page d'une formation | Présentation, objectifs, programme, note moyenne et avis, « Commencer » |
+| Lecteur de cours | Le contenu au centre, le programme sur le côté avec les coches, « Leçon suivante », reprise à la seconde, notes personnelles, ressources, onglet Questions |
+| Quiz | Une question à la fois, chronomètre, résultat, correction, nouvel essai |
+| Mes formations | En cours, à faire, terminées |
+| Mes attestations | Le PDF, avec un code de vérification |
+| Notifications | Attribution, échéance, annonce, réponse à une question |
+| Profil | Nom, langue, préférences |
+
+Une formation ouverte au catalogue sans attribution inscrit le salarié. Une leçon vidéo est terminée à 90 %.
+
+##### 7. Côté entreprise (créateur, admin, responsable d'équipe)
+
+| Module | Contenu |
+| --- | --- |
+| Bibliothèque | Les tutos de l'agent et les fichiers téléversés, prêts à entrer dans une formation |
+| Formations | Le constructeur (section 4) |
+| Parcours | Des formations dans un ordre |
+| Quiz | L'éditeur (section 5) |
+| Catégories | Catégories et sous-catégories, logiciels |
+| Attributions | À une personne, une équipe ou toute l'entreprise ; échéance ; obligatoire ou conseillée |
+| Suivi | Par formation, parcours, équipe et personne ; export CSV |
+| Relances | Jours choisis par l'admin, modèles d'e-mail, historique |
+| Attestations | Le modèle de l'entreprise, la liste, révoquer |
+| Communauté | Les annonces d'une formation ; les questions à traiter ; la modération des avis |
+| Vente | Mettre une formation en vente, son prix, ses coupons ; les ventes et les revenus ; les reversements |
+| Apparence | Logo, couleurs, mot d'accueil |
+| Rôles | Responsable d'équipe : suit et attribue pour ses équipes |
+
+##### 8. La place de marché
+
+**Décisions du fondateur (11/11)**
+- **La plateforme encaisse**, puis reverse à l'entreprise.
+- **La plateforme prend une commission** sur chaque vente.
+- **L'acheteur extérieur est hors sièges** : il a un compte d'acheteur, pas une place dans l'entreprise.
+- **Une place de marché commune** à toutes les entreprises ; la vitrine interne de chacune reste privée.
+
+**Ce qu'elle contient**
+- **Côté public** : la page d'accueil, la recherche, les catégories, la page d'une formation (présentation, programme, leçons en aperçu, avis, vendeur), le panier, le paiement, « Mes achats », le lecteur de cours et l'attestation.
+- **Côté entreprise** : la mise en vente (prix, coupons), le tableau des ventes, les revenus nets de commission, les reversements.
+- **Côté super-admin** : la validation d'une formation avant sa mise en vente, le taux de commission, les reversements à faire, les remboursements, la modération.
+- **Le paiement** passe par Paystack, déjà en place pour les abonnements.
+
+**Ce que la vente change au cloisonnement.** Une formation en vente est lisible par ses acheteurs, qui ne sont pas membres de l'entreprise. C'est une nouvelle porte dans l'isolation : elle aura sa propre règle d'accès et ses propres tests.
+
+##### 9. Côté super-admin
+
+| Module | Contenu |
+| --- | --- |
+| Tableau de bord | Par entreprise : formations, apprenants actifs, formations terminées, ventes |
+| Place de marché | Formations à valider, commission, reversements, remboursements, litiges |
+| Modération | Avis, questions et formations signalés |
+| Modèles par défaut | E-mails et attestation |
+| Catégories de la place de marché | Communes à toutes les entreprises |
+| Support | Voir une entreprise en lecture seule ; tout est journalisé |
+
+##### 10. Le modèle de données
+
+- **Contenu** : `Software`, `Category` (avec parent), `Course`, `CourseSection`, `Lesson` (type, contenu, règles), `LessonResource`.
+- **Quiz** : `Quiz`, `Question`, `QuizAttempt`.
+- **Suivi** : `Enrollment`, `LessonProgress`, `Certificate`, `CertificateTemplate`.
+- **Interne** : `LearningPath`, `LearningPathItem`, `Assignment`, `ReminderRule`, `ReminderLog`.
+- **Communauté** : `LessonNote`, `Announcement`, `CourseReview`, `CourseQuestion`, `CourseAnswer`.
+- **Vente** : `Listing` (formation en vente, prix, état de validation), `Coupon`, `Purchase`, `Payout`, `MarketCategory`.
+
+**Sur la PR 58, déjà ouverte.** Sa table `lesson` porte l'état de publication d'un tuto. Dans cette conception, c'est la formation qui se publie : la table devient le rangement des tutos dans la Bibliothèque, et la leçon d'une formation est une nouvelle table. Je l'ajusterai avant de fusionner.
+
+L'architecture laisse la place, sans les construire, à l'onboarding automatique (C3), la traduction (C5), les statistiques par étape (C6), la traçabilité d'audit (C8), l'export SCORM (lot 9) et l'assistant des apprenants (lot 7).
+
+##### 11. Les paliers
+
+Ce périmètre vaut plusieurs lots du plan d'origine. Je propose sept paliers, chacun utilisable et testé par toi avant le suivant.
+
+| Palier | Ce qui est livré | Ton test |
+| --- | --- | --- |
+| **1. Construire et publier** | Bibliothèque ; constructeur de formations avec sections ; leçons tuto, vidéo téléversée, audio, PDF et documents, texte, lien ; catégories et sous-catégories ; publication | Tu construis une formation de 5 leçons de types différents et tu la publies |
+| **2. Apprendre** | Accueil de l'apprenant ; catalogue ; page d'une formation ; lecteur de cours ; avancement ; reprise ; notes personnelles | En salarié, tu suis la formation et tu reprends où tu t'étais arrêté |
+| **3. Quiz et règles** | Quiz écrit par l'IA et éditeur ; chronomètre ; essais limités ; déblocage progressif ; outils de la conversation | Une leçon ne s'ouvre qu'après un quiz réussi |
+| **4. Attribuer, suivre, attester** | Attributions ; parcours ; suivi et export ; relances réglables ; notifications ; attestations | Tu attribues à une équipe, une relance part, tu obtiens l'attestation |
+| **5. Communauté** | Annonces ; avis et notes ; forum de questions ; modération | Un salarié pose une question, tu réponds, il est notifié |
+| **6. Place de marché** | Mise en vente ; vitrine publique ; panier et paiement ; compte acheteur ; commission ; reversements ; validation par le super-admin | Tu vends une formation à un compte extérieur, et le reversement apparaît |
+| **7. Super-admin et finitions** | Tableau de bord ; modération ; modèles par défaut ; responsable d'équipe ; apparence | Tu modères un avis et tu changes le modèle d'attestation |
+
+Les critères 8 et 13 du brief sont atteints à la fin du palier 4. À chaque palier : les tests d'isolation, d'accès aux contenus, de confirmation dans la conversation, et une note de ce qui reste.
+
+##### 12. Décisions déjà prises
+
+- Bouton « Publier » ; un salarié voit tout le catalogue de son entreprise.
+- Quiz : seuil de 80 % par défaut, réglable ; chronomètre et essais limités en option, par quiz.
+- Relances réglables par l'admin de l'entreprise.
+- Rôle de responsable d'équipe.
+- Aucune fonction de la section 13 du brief dans ce lot.
+- Aucune limite par plan sur les formations ou les apprenants : seuls les sièges comptent.
+- Une leçon vidéo est terminée à 90 %.
+- Communauté : notes, annonces, avis, forum.
+- Vente : la plateforme encaisse et reverse, avec une commission ; acheteur hors sièges ; place de marché commune.
+
+##### 13. Décisions du 11/11 au soir sur la vente et la Bibliothèque
+
+1. **Commission et reversements** : le taux et le rythme se règlent dans le super-admin.
+2. **Validation avant la vente** : une formation mise en vente est validée par le super-admin avant d'être en ligne.
+3. **L'acheteur et la communauté** : c'est une option de la formation. Le créateur ouvre ou ferme le forum et les annonces aux acheteurs extérieurs.
+4. **Remboursements** : une option réglée par le super-admin (délai de remboursement, ou aucun).
+5. **La Bibliothèque de la PR 58** est ajustée au constructeur de formations avant d'être fusionnée.
+
+#### Le plan du palier 1 : construire et publier une formation
+
+Plan à valider par le fondateur avant le code. Il détaille le palier 1 de `lot-6-conception.md` (version 2) et remplace le premier plan, centré sur les tutos.
+
+##### Ce que le palier livre
+
+Le créateur construit une formation complète et la publie :
+- une fiche (titre, description, objectifs, image, logiciel, catégorie) ;
+- un programme en sections et en leçons, ordonné par glisser-déposer ;
+- des leçons de six types : tuto de l'agent, vidéo téléversée, audio, PDF et documents, texte rédigé, lien ou intégration ;
+- des fichiers joints sur toute leçon ;
+- les états brouillon, publiée, archivée, et un aperçu « comme un apprenant ».
+
+L'espace de l'apprenant est le palier 2 : à la fin du palier 1, une formation publiée n'est encore vue que dans l'aperçu.
+
+##### Les données
+
+| Table | Contenu |
+| --- | --- |
+| `software` | Les logiciels de l'entreprise (fait dans la PR 58) |
+| `category` | Les rubriques, avec une rubrique parente pour les sous-catégories |
+| `tutorial` | Un tuto de l'agent rangé dans la Bibliothèque : titre, description, logiciel, archivé ou non. Remplace la table `lesson` de la PR 58 : un tuto ne se publie plus seul |
+| `course` | La formation : fiche, niveau, langue, image, état, publiée par qui et quand |
+| `course_section` | Une section : titre, rang |
+| `lesson` | Une leçon d'une section : type, titre, rang, durée, contenu selon le type (tuto, fichier, texte, adresse), aperçu libre |
+| `lesson_resource` | Un fichier joint à une leçon |
+
+- Toutes sont rattachées à l'entreprise et entrent dans le filtre d'isolation, l'effacement des données et leurs tests.
+- Une leçon « tuto » pointe la vidéo choisie. Un tuto refilmé ne remplace pas seul la leçon : le constructeur propose « Prendre la nouvelle version ».
+
+##### Les fichiers téléversés
+
+| Type | Traitement | Limite proposée |
+| --- | --- | --- |
+| Vidéo | Envoyée par morceaux, puis préparée et chiffrée par le préparateur, comme nos tutos | 2 Go |
+| Audio (MP3, M4A, WAV) | Rangé tel quel, lu dans la page | 200 Mo |
+| PDF | Rangé tel quel, lu dans la page | 100 Mo |
+| Word, Excel, PowerPoint | Convertis en PDF pour l'aperçu ; l'original reste téléchargeable | 100 Mo |
+| Fichiers joints | Rangés tels quels, téléchargeables | 100 Mo |
+
+- Tout fichier compte dans le stockage de l'entreprise, comme les vidéos des tutos.
+- Le type réel du fichier est vérifié à l'arrivée, pas seulement son extension.
+- **À signaler** : convertir Word, Excel et PowerPoint demande LibreOffice dans l'image du préparateur, soit environ 400 Mo de plus sur une image qui en pèse déjà 1,4 Go.
+
+##### Les liens et intégrations
+
+- YouTube et Vimeo : reconnus par leur adresse, affichés dans leur lecteur.
+- Une autre page : affichée dans un cadre isolé, en HTTPS seulement. Certains sites refusent d'être intégrés : la leçon propose alors « Ouvrir dans un nouvel onglet ».
+
+##### Les droits
+
+| Action | Qui |
+| --- | --- |
+| Bibliothèque, formations, sections, leçons, téléversements, publication | Propriétaire, admin, créateur |
+| Catégories et logiciels : lire | Tout membre |
+| Lire une formation publiée | Palier 2 |
+
+Un apprenant et une autre entreprise sont refusés sur tout le constructeur. Les fichiers ne sont lisibles que par des liens signés et courts.
+
+##### Les écrans
+
+- **Bibliothèque** : les tutos de l'agent (fait dans la PR 58, à ajuster) et les fichiers téléversés.
+- **Formations** : la liste, avec l'état, le nombre de leçons et la durée ; « Nouvelle formation » ; dupliquer ; archiver.
+- **Le constructeur**, en trois onglets :
+  - Fiche : les informations de la formation ;
+  - Programme : les sections et les leçons, glisser-déposer, « Ajouter une leçon » avec le choix du type ;
+  - Publication : l'état, les contrôles avant de publier (au moins une leçon, un titre, une image), « Publier ».
+- **L'éditeur d'une leçon** : selon son type, le choix du tuto, l'envoi du fichier avec sa barre d'avancement, l'éditeur de texte ou l'adresse.
+- **L'aperçu** : la formation telle que l'apprenant la verra.
+- **Catégories** : deux niveaux.
+- **Dans la conversation** : `build_course` assemble une formation à partir des tutos, avec une carte de confirmation ; `publish_course` la publie, avec une carte de confirmation.
+
+##### Le découpage en cinq PR
+
+| PR | Contenu |
+| --- | --- |
+| **1. Bibliothèque (PR 58 ajustée)** | La table `tutorial` à la place de `lesson` ; plus de publication d'un tuto seul ; les sous-catégories |
+| **2. Formations et programme** | `course`, `course_section`, `lesson` ; la liste, la fiche, le programme avec glisser-déposer ; les leçons tuto, texte et lien ; les états |
+| **3. Fichiers** | Les leçons vidéo téléversée, audio, PDF et documents ; les fichiers joints ; le stockage compté ; la conversion des documents |
+| **4. Aperçu et publication** | L'aperçu « comme un apprenant » ; les contrôles avant publication ; dupliquer |
+| **5. La conversation** | `build_course` et `publish_course`, avec leurs cartes de confirmation |
+
+À chaque PR : les tests des droits, de l'isolation entre entreprises et de l'accès aux fichiers ; `phpunit`, `phpstan`, `phpcs`, la compilation du front et les traductions ; une note de ce qui reste. Aucune fusion sans « fusionne » et une CI verte.
+
+##### Ton test du palier
+
+1. Tu crées une formation « Word pour l'équipe projet », avec deux sections.
+2. Tu y mets un tuto de l'agent, une vidéo à toi, un PDF, un texte et un lien YouTube.
+3. Tu changes l'ordre par glisser-déposer, puis tu regardes l'aperçu.
+4. Tu la publies. Depuis la conversation, tu demandes une seconde formation à partir de trois tutos.
+
+##### Ce que le palier ne fait pas
+
+L'espace de l'apprenant, les quiz, le déblocage progressif, les attributions, la communauté et la vente : ce sont les paliers 2 à 6.
 
 ### ☐ Lot 7 : assistant des apprenants
 

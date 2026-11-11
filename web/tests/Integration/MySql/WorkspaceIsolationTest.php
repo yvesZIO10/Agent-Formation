@@ -54,6 +54,14 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/training-requests',
         'POST /api/workspaces/[uuid:id]/training-requests',
         'PATCH /api/workspaces/[uuid:id]/training-requests/[uuid:rid]',
+        'GET /api/workspaces/[uuid:id]/library',
+        'PATCH /api/workspaces/[uuid:id]/library/[uuid:rid]',
+        'GET /api/workspaces/[uuid:id]/software',
+        'PATCH /api/workspaces/[uuid:id]/software/[uuid:hid]',
+        'GET /api/workspaces/[uuid:id]/categories',
+        'POST /api/workspaces/[uuid:id]/categories',
+        'PATCH /api/workspaces/[uuid:id]/categories/[uuid:hid]',
+        'DELETE /api/workspaces/[uuid:id]/categories/[uuid:hid]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/hls/[:name]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide|slides|steps|clips:part]',
@@ -605,6 +613,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
             '[uuid:uid]' => (string) $this->b->learner->getId(),
             '[uuid:sid]' => (string) $this->stationB->getId(),
             '[uuid:rid]' => (string) $this->requestB->getId(),
+            // A software or a category: company B has none, the workspace answers before it is looked for.
+            '[uuid:hid]' => (string) $this->b->team->getId(),
             '[a:software]' => 'word',
             '[uuid:cid]' => (string) $this->conversationB->getId(),
             '[uuid:call]' => (string) $this->callB->getId(),
@@ -664,7 +674,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version', 'media_asset',
+            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

@@ -102,6 +102,50 @@ abstract class AgentTestCase extends HttpTestCase
         return $this->json($response)['id'];
     }
 
+    /**
+     * A tutorial filmed and made ready by the worker, as a client gets it: the
+     * request explored, validated, recorded, its video sent and prepared.
+     *
+     * @return array{request:string,asset:string}
+     */
+    protected function readyVideo(?Company $company = null, ?string $agent = null): array
+    {
+        $company ??= $this->c;
+        $agent ??= $this->paired($company)['token'];
+        $worker = ['Authorization' => 'Bearer ' . trim((string) ($_ENV['MEDIA_WORKER_TOKEN'] ?? getenv('MEDIA_WORKER_TOKEN')))];
+        $request = $this->trainingRequest($company);
+        $requests = "/api/workspaces/{$company->id()}/training-requests";
+        $exploration = $this->json($this->agent('POST', '/api/agent/runs', $agent, ['request_id' => $request]))['id'];
+        $this->agent('PUT', "/api/agent/runs/$exploration/scenario", $agent, ['scenario' => ['etapes' => [
+            ['action' => 'left_click', 'cible' => 'Nouvelle facture'],
+            ['action' => 'type', 'cible' => 'Client', 'valeur' => 'Diallo'],
+        ]]]);
+        $this->agent('PATCH', "/api/agent/runs/$exploration", $agent, ['status' => 'succeeded']);
+        $this->request('PATCH', "$requests/$request", $company->creator, ['decision' => 'validated']);
+        $this->request('PATCH', "$requests/$request", $company->creator, ['decision' => 'recording']);
+        $recording = $this->json($this->agent('POST', '/api/agent/runs', $agent, ['request_id' => $request]))['id'];
+        $upload = $this->json($this->agent('POST', "/api/agent/runs/$recording/video", $agent, [
+            'size' => 6, 'sha256' => hash('sha256', 'source'), 'duration_ms' => 9000,
+            'chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 4000], ['step' => 2, 'start_ms' => 4000, 'end_ms' => 9000]],
+        ]));
+        $http = new \GuzzleHttp\Client();
+        $http->put($upload['parts'][0]['url'], ['body' => 'source']);
+        $this->agent('POST', "/api/agent/runs/$recording/video/complete", $agent);
+        $asset = $upload['asset_id'];
+
+        $this->request('POST', '/api/media-worker/jobs/next', null, '{}', $worker);
+        $urls = $this->json($this->request('POST', "/api/media-worker/jobs/$asset/uploads", null, ['files' => ['720p.m3u8', 'poster.jpg']], $worker))['urls'];
+        $http->put($urls['720p.m3u8'], ['body' => "#EXTM3U\n#EXT-X-ENDLIST\n"]);
+        $http->put($urls['poster.jpg'], ['body' => 'jpeg']);
+        $done = $this->request('POST', "/api/media-worker/jobs/$asset/complete", null, [
+            'duration_ms' => 9000, 'renditions' => [['playlist' => '720p.m3u8', 'height' => 720, 'width' => 1280, 'bandwidth' => 800_000]],
+            'poster' => 'poster.jpg', 'thumbnails' => [], 'key' => base64_encode(random_bytes(16)),
+        ], $worker);
+        self::assertSame(200, $done->getStatusCode(), (string) $done->getBody());
+
+        return ['request' => $request, 'asset' => $asset];
+    }
+
     /** A running exploration of a new request. */
     protected function startRun(string $token): string
     {
