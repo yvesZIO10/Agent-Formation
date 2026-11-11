@@ -313,6 +313,12 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
   - **D. L'attribution et le suivi de l'apprenant** : `assign_course`, échéance, avancement par élément.
   - **E. Le suivi et les relances** : tableau par équipe et par personne, export CSV, `get_progress`, relances réglables.
   - **F. L'attestation et le lien de partage** : PDF avec la version du contenu, lien désactivable avec mot de passe en option.
+- **Avancement.**
+  - ◐ Palier 1, publier et apprendre (plan dans `docs/notes/lot-6-palier-1-plan.md`) : PR 1, bibliothèque et publication, faite le 11/11 ; PR 2, catalogue et lecture, à faire ; PR 3, avancement et accueil, à faire.
+  - ☐ Palier 2, formations et quiz.
+  - ☐ Palier 3, attribuer et suivre.
+  - ☐ Palier 4, attestations, parcours et partage.
+  - ☐ Palier 5, super-admin et finitions.
 - **Remis à plus tard par le fondateur (11/11)** : la reprise du guide PDF et le test client des 10 tutos du lot 5.
 
 ### ☐ Lot 7 : assistant des apprenants
