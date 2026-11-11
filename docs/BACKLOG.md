@@ -285,7 +285,7 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 - **Les limites.** Le bac à sable n'a pas Office : le tuto de bureau se fera sur un logiciel présent, comme Paint. Aucun identifiant n'est saisi.
 - **Ensuite.** Ton test client des 10 tutos, qui livre le lot 5.
 
-### ☐ Lot 6 : modules e-learning
+### ◐ Lot 6 : modules e-learning
 
 - **En quoi il consiste.** Transformer les tutos en formations suivies : le créateur les range en parcours et les attribue, le salarié les suit, et l'entreprise voit qui est formé.
 - **Ce que je ferai.**
@@ -300,6 +300,19 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
   - Les outils de la conversation pour tout cela : assembler un parcours, générer un quiz, attribuer.
   - Les tests : isolation entre entreprises, un apprenant qui ne voit que ce qui lui est attribué, un lien de partage désactivé qui est refusé.
 - **Ton test.** Depuis la conversation, assembler un parcours et l'attribuer. Puis te connecter en salarié, le suivre et obtenir l'attestation.
+- **Décisions du 11/11.**
+  - **Publication** : un tuto reste un brouillon jusqu'au bouton « Publier ». Seuls les tutos publiés entrent au catalogue et dans les parcours.
+  - **Apprenant** : il voit ses parcours attribués, et aussi tout le catalogue publié de son entreprise. La règle « ne voit que ce qui lui est attribué » devient « ses parcours et le catalogue publié de son entreprise ».
+  - **Quiz** : un quiz par tuto, écrit par l'IA depuis le scénario, modifiable ; seuil de 80 % par défaut, réglable ; essais illimités.
+  - **Relances** : réglables par entreprise, par l'admin.
+- **Découpage proposé, une PR par étape, chacune sur ton accord.**
+  - **A. Publier et le catalogue** : le bouton « Publier », le catalogue par logiciel, l'espace apprenant qui le lit.
+  - **B. Les parcours** : une suite ordonnée de tutos, et l'outil `build_course` dans la conversation.
+  - **C. Les quiz** : `generate_quiz`, la correction par le créateur, le seuil, les essais.
+  - **D. L'attribution et le suivi de l'apprenant** : `assign_course`, échéance, avancement par élément.
+  - **E. Le suivi et les relances** : tableau par équipe et par personne, export CSV, `get_progress`, relances réglables.
+  - **F. L'attestation et le lien de partage** : PDF avec la version du contenu, lien désactivable avec mot de passe en option.
+- **Remis à plus tard par le fondateur (11/11)** : la reprise du guide PDF et le test client des 10 tutos du lot 5.
 
 ### ☐ Lot 7 : assistant des apprenants
 
