@@ -1,78 +1,94 @@
-# Lot 6, palier 1 : publier et apprendre
+# Lot 6, palier 1 : construire et publier une formation
 
-> **Dépassé le 11/11 au soir.** Ce plan suivait la première conception, centrée sur les tutos. La version 2 de `lot-6-conception.md` met la formation au centre : un nouveau plan du palier 1 le remplacera. Seule sa PR 1, la Bibliothèque, a été faite.
+Plan à valider par le fondateur avant le code. Il détaille le palier 1 de `lot-6-conception.md` (version 2) et remplace le premier plan, centré sur les tutos.
 
 ## Ce que le palier livre
 
-- **Le créateur** range ses tutos dans une bibliothèque, les décrit et les publie.
-- **L'apprenant** a enfin un espace : un accueil avec « Reprendre », le catalogue de son entreprise, la page d'un tuto avec la vidéo et le guide, et sa lecture reprend où il s'est arrêté.
+Le créateur construit une formation complète et la publie :
+- une fiche (titre, description, objectifs, image, logiciel, catégorie) ;
+- un programme en sections et en leçons, ordonné par glisser-déposer ;
+- des leçons de six types : tuto de l'agent, vidéo téléversée, audio, PDF et documents, texte rédigé, lien ou intégration ;
+- des fichiers joints sur toute leçon ;
+- les états brouillon, publiée, archivée, et un aperçu « comme un apprenant ».
 
-## Ce que le code offre aujourd'hui (exploration du 11/11)
+L'espace de l'apprenant est le palier 2 : à la fin du palier 1, une formation publiée n'est encore vue que dans l'aperçu.
 
-- Un apprenant connecté ne voit que « Accueil » et « Mon compte ».
-- Aucune vidéo n'est lisible par un apprenant : l'accès aux vidéos demande le droit du créateur.
-- Il n'existe ni état « publié », ni logiciel déclaré, ni catégorie, ni avancement de lecture.
-- Le lecteur n'a ni point de départ, ni signal d'avancement.
-
-## Les données (quatre tables, toutes rattachées à l'entreprise)
+## Les données
 
 | Table | Contenu |
 | --- | --- |
-| `software` | Les logiciels de l'entreprise : nom, type (Word, Excel, site web, autre). Créé seul à la première publication d'un tuto de ce logiciel ; le créateur peut le renommer |
-| `category` | Les rubriques du catalogue : nom, rang |
-| `lesson` | Un tuto rangé dans la bibliothèque : la demande, la vidéo et la version du scénario publiées, titre, description, logiciel, catégorie, état (brouillon, publié, archivé), qui a publié et quand |
-| `lesson_progress` | Par personne et par leçon : position de reprise, point le plus loin atteint, date de fin (à 90 %) |
+| `software` | Les logiciels de l'entreprise (fait dans la PR 58) |
+| `category` | Les rubriques, avec une rubrique parente pour les sous-catégories |
+| `tutorial` | Un tuto de l'agent rangé dans la Bibliothèque : titre, description, logiciel, archivé ou non. Remplace la table `lesson` de la PR 58 : un tuto ne se publie plus seul |
+| `course` | La formation : fiche, niveau, langue, image, état, publiée par qui et quand |
+| `course_section` | Une section : titre, rang |
+| `lesson` | Une leçon d'une section : type, titre, rang, durée, contenu selon le type (tuto, fichier, texte, adresse), aperçu libre |
+| `lesson_resource` | Un fichier joint à une leçon |
 
-- Une leçon pointe **la vidéo publiée**. Un nouveau montage de la même vidéo (voix, pauses) suit seul. Un tuto refilmé reste, lui, sur l'ancienne vidéo jusqu'à ce que le créateur clique « Publier la nouvelle version ».
-- Chaque table entre dans le filtre d'isolation, dans l'effacement des données d'une entreprise et dans les tests qui les vérifient.
+- Toutes sont rattachées à l'entreprise et entrent dans le filtre d'isolation, l'effacement des données et leurs tests.
+- Une leçon « tuto » pointe la vidéo choisie. Un tuto refilmé ne remplace pas seul la leçon : le constructeur propose « Prendre la nouvelle version ».
+
+## Les fichiers téléversés
+
+| Type | Traitement | Limite proposée |
+| --- | --- | --- |
+| Vidéo | Envoyée par morceaux, puis préparée et chiffrée par le préparateur, comme nos tutos | 2 Go |
+| Audio (MP3, M4A, WAV) | Rangé tel quel, lu dans la page | 200 Mo |
+| PDF | Rangé tel quel, lu dans la page | 100 Mo |
+| Word, Excel, PowerPoint | Convertis en PDF pour l'aperçu ; l'original reste téléchargeable | 100 Mo |
+| Fichiers joints | Rangés tels quels, téléchargeables | 100 Mo |
+
+- Tout fichier compte dans le stockage de l'entreprise, comme les vidéos des tutos.
+- Le type réel du fichier est vérifié à l'arrivée, pas seulement son extension.
+- **À signaler** : convertir Word, Excel et PowerPoint demande LibreOffice dans l'image du préparateur, soit environ 400 Mo de plus sur une image qui en pèse déjà 1,4 Go.
+
+## Les liens et intégrations
+
+- YouTube et Vimeo : reconnus par leur adresse, affichés dans leur lecteur.
+- Une autre page : affichée dans un cadre isolé, en HTTPS seulement. Certains sites refusent d'être intégrés : la leçon propose alors « Ouvrir dans un nouvel onglet ».
 
 ## Les droits
 
 | Action | Qui |
 | --- | --- |
-| Voir la bibliothèque, décrire, publier, dépublier, archiver | Propriétaire, admin, créateur |
-| Gérer les catégories et renommer un logiciel | Propriétaire, admin, créateur |
-| Voir le catalogue et une leçon publiée | Tout membre de l'entreprise, apprenant compris |
-| Lire la vidéo d'une leçon | Tout membre, **seulement si une leçon publiée pointe cette vidéo** |
-| Enregistrer son avancement | Chacun, pour lui-même |
+| Bibliothèque, formations, sections, leçons, téléversements, publication | Propriétaire, admin, créateur |
+| Catégories et logiciels : lire | Tout membre |
+| Lire une formation publiée | Palier 2 |
 
-- Un brouillon, une leçon archivée ou la vidéo d'une autre entreprise répondent « introuvable » (404) à l'apprenant.
-- La vue donnée à l'apprenant ne contient pas les réglages du créateur (mises en page, exports, aperçus).
-
-## Les routes (sous `/api/workspaces/{id}`)
-
-- **Bibliothèque** : `GET /library` ; `POST /library/{demande}/publish` ; `PATCH /lessons/{leçon}` (titre, description, logiciel, catégorie, état).
-- **Rubriques** : `GET|POST /categories`, `PATCH|DELETE /categories/{c}` ; `GET /software`, `PATCH /software/{s}`.
-- **Catalogue** : `GET /catalog` (recherche, filtres par logiciel, catégorie et durée) ; `GET /catalog/{leçon}`.
-- **Avancement** : `PUT /catalog/{leçon}/progress` ; `GET /learning/home` (reprendre, en cours, nouveautés).
-- La lecture passe par les routes vidéo existantes, ouvertes à l'apprenant pour les seules leçons publiées.
+Un apprenant et une autre entreprise sont refusés sur tout le constructeur. Les fichiers ne sont lisibles que par des liens signés et courts.
 
 ## Les écrans
 
-- **Bibliothèque** (créateur) : la liste des tutos avec leur état, l'image, la durée et le logiciel ; une fiche pour le titre, la description, le logiciel et la catégorie ; « Publier », « Dépublier », « Archiver » ; « Voir comme un apprenant ».
-- **Catalogue** (tous) : cartes avec image, titre, logiciel, durée et avancement ; recherche et filtres.
-- **Page d'un tuto** (tous) : la vidéo avec chapitres et sous-titres, la description, les étapes, le guide pas à pas ; reprise à la seconde.
-- **Accueil de l'apprenant** : « Reprendre », « En cours », « Nouveautés ».
-- **Menu** : « Catalogue » pour tous ; « Bibliothèque » pour les créateurs. L'accueil du créateur ne change pas.
-- **Dans la conversation** : l'outil `publish_tutorial`, avec une carte de confirmation, car publier montre le tuto à toute l'entreprise. Il n'est pas dans la liste du brief : je le propose.
+- **Bibliothèque** : les tutos de l'agent (fait dans la PR 58, à ajuster) et les fichiers téléversés.
+- **Formations** : la liste, avec l'état, le nombre de leçons et la durée ; « Nouvelle formation » ; dupliquer ; archiver.
+- **Le constructeur**, en trois onglets :
+  - Fiche : les informations de la formation ;
+  - Programme : les sections et les leçons, glisser-déposer, « Ajouter une leçon » avec le choix du type ;
+  - Publication : l'état, les contrôles avant de publier (au moins une leçon, un titre, une image), « Publier ».
+- **L'éditeur d'une leçon** : selon son type, le choix du tuto, l'envoi du fichier avec sa barre d'avancement, l'éditeur de texte ou l'adresse.
+- **L'aperçu** : la formation telle que l'apprenant la verra.
+- **Catégories** : deux niveaux.
+- **Dans la conversation** : `build_course` assemble une formation à partir des tutos, avec une carte de confirmation ; `publish_course` la publie, avec une carte de confirmation.
 
-## Le découpage en trois PR
+## Le découpage en cinq PR
 
-| PR | Contenu | Tests |
-| --- | --- | --- |
-| **1. Bibliothèque et publication** | Les tables `software`, `category` et `lesson` ; les routes de la bibliothèque et des rubriques ; l'écran Bibliothèque | États et droits ; un apprenant refusé ; isolation entre entreprises ; schéma et effacement |
-| **2. Catalogue et lecture** | Les routes du catalogue ; l'accès vidéo de l'apprenant ; les écrans Catalogue et Page d'un tuto ; le menu | L'apprenant ne voit que le publié ; brouillon, archivé et autre entreprise introuvables ; clé et segments refusés hors publication |
-| **3. Avancement et accueil** | La table `lesson_progress` ; reprise et fin à 90 % dans le lecteur ; l'accueil de l'apprenant ; `publish_tutorial` dans la conversation | Chacun n'écrit que son avancement ; reprise ; la carte de confirmation |
+| PR | Contenu |
+| --- | --- |
+| **1. Bibliothèque (PR 58 ajustée)** | La table `tutorial` à la place de `lesson` ; plus de publication d'un tuto seul ; les sous-catégories |
+| **2. Formations et programme** | `course`, `course_section`, `lesson` ; la liste, la fiche, le programme avec glisser-déposer ; les leçons tuto, texte et lien ; les états |
+| **3. Fichiers** | Les leçons vidéo téléversée, audio, PDF et documents ; les fichiers joints ; le stockage compté ; la conversion des documents |
+| **4. Aperçu et publication** | L'aperçu « comme un apprenant » ; les contrôles avant publication ; dupliquer |
+| **5. La conversation** | `build_course` et `publish_course`, avec leurs cartes de confirmation |
 
-Chaque PR : `phpunit`, `phpstan`, `phpcs`, compilation du front, traductions, et une note de ce qui reste. Aucune fusion sans « fusionne » et une CI verte.
+À chaque PR : les tests des droits, de l'isolation entre entreprises et de l'accès aux fichiers ; `phpunit`, `phpstan`, `phpcs`, la compilation du front et les traductions ; une note de ce qui reste. Aucune fusion sans « fusionne » et une CI verte.
 
 ## Ton test du palier
 
-1. Tu publies deux tutos depuis la bibliothèque, avec leur logiciel et une catégorie.
-2. Tu te connectes en salarié : tu les trouves au catalogue, tu en regardes un à moitié.
-3. Tu reviens : l'accueil propose « Reprendre », et la vidéo repart au bon endroit.
-4. Tu dépublies un tuto : il disparaît du catalogue, et son lien répond « introuvable ».
+1. Tu crées une formation « Word pour l'équipe projet », avec deux sections.
+2. Tu y mets un tuto de l'agent, une vidéo à toi, un PDF, un texte et un lien YouTube.
+3. Tu changes l'ordre par glisser-déposer, puis tu regardes l'aperçu.
+4. Tu la publies. Depuis la conversation, tu demandes une seconde formation à partir de trois tutos.
 
 ## Ce que le palier ne fait pas
 
-Les formations, les quiz, les attributions, le suivi, les attestations, les parcours et les liens de partage : ce sont les paliers 2 à 4.
+L'espace de l'apprenant, les quiz, le déblocage progressif, les attributions, la communauté et la vente : ce sont les paliers 2 à 6.

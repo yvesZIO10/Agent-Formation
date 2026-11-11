@@ -1,6 +1,6 @@
 # Lot 6 : conception du système de gestion e-learning
 
-**Version 2, du 11/11/2026 au soir.** Elle remplace la version du matin. À valider par le fondateur avant de reprendre le code.
+**Version 2, du 11/11/2026 au soir, validée par le fondateur.** Elle remplace la version du matin.
 
 **Le cap.** Un vrai système de gestion e-learning, du niveau d'Academy LMS, de Coursera ou d'Udemy, adapté à notre produit : des formations complètes construites et publiées par l'entreprise, un espace apprenant, tous les modules de gestion côté entreprise et côté super-admin, et une place de marché commune où les entreprises vendent leurs formations au public.
 
@@ -22,7 +22,7 @@
 | Tout le catalogue de l'entreprise | Oui | Non : ce qu'il a acheté |
 | Parcours, attribution, échéances, relances | Oui | Non |
 | Suivi par l'entreprise, par équipe et par personne | Oui | Non |
-| Forum de questions et annonces de la formation | Oui | À trancher (question 3) |
+| Forum de questions et annonces de la formation | Oui | Si le créateur l'ouvre aux acheteurs |
 | Assistant des apprenants (lot 7) | Oui | Non |
 
 ## 2. Ce qui est à nous
@@ -171,13 +171,13 @@ Les critères 8 et 13 du brief sont atteints à la fin du palier 4. À chaque pa
 - Communauté : notes, annonces, avis, forum.
 - Vente : la plateforme encaisse et reverse, avec une commission ; acheteur hors sièges ; place de marché commune.
 
-## 13. Questions à trancher
+## 13. Décisions du 11/11 au soir sur la vente et la Bibliothèque
 
-1. **Le taux de commission** et le rythme des reversements (par exemple 20 %, reversés chaque mois). Réglables dans le super-admin : il me faut seulement les valeurs de départ, ou je mets des valeurs provisoires.
-2. **La validation avant la vente** : une formation mise en vente passe-t-elle par une validation du super-admin (ma proposition), ou part-elle en ligne tout de suite ?
-3. **L'acheteur et la communauté** : un acheteur extérieur peut-il poser des questions sur le forum de la formation et lire les annonces, ou est-ce réservé aux salariés ?
-4. **Les remboursements** : y a-t-il un délai de remboursement pour l'acheteur (par exemple 14 jours), ou aucune vente n'est remboursable ?
-5. **La Bibliothèque de la PR 58** : je l'ajuste au constructeur de formations avant de la fusionner (ma proposition), ou je la fusionne telle quelle et je l'ajuste ensuite ?
+1. **Commission et reversements** : le taux et le rythme se règlent dans le super-admin.
+2. **Validation avant la vente** : une formation mise en vente est validée par le super-admin avant d'être en ligne.
+3. **L'acheteur et la communauté** : c'est une option de la formation. Le créateur ouvre ou ferme le forum et les annonces aux acheteurs extérieurs.
+4. **Remboursements** : une option réglée par le super-admin (délai de remboursement, ou aucun).
+5. **La Bibliothèque de la PR 58** est ajustée au constructeur de formations avant d'être fusionnée.
 
 ## Sources
 
