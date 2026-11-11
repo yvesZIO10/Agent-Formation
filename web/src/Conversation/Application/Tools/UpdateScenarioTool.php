@@ -32,8 +32,8 @@ final class UpdateScenarioTool extends TrainingTool
                         'type' => 'object',
                         'properties' => [
                             'action' => ['type' => 'string', 'enum' => TrainingRequests::ACTIONS],
-                            'cible' => ['type' => 'string', 'description' => "Ce que le geste vise, tel qu'on le voit à l'écran."],
-                            'valeur' => ['type' => 'string', 'description' => 'Le texte tapé ou la touche, sinon vide.'],
+                            'cible' => ['type' => 'string', 'description' => "Ce que le geste vise, tel qu'on le voit à l'écran ; pour left_click_drag, le point de départ du glissé."],
+                            'valeur' => ['type' => 'string', 'description' => "Le texte tapé ou la touche ; pour left_click_drag, le point d'arrivée du glissé, tel qu'on le voit à l'écran ; sinon vide."],
                             'avant' => ['type' => 'string', 'description' => "Ce qu'on voit avant le geste."],
                             'attendu' => ['type' => 'string', 'description' => "Ce qu'on doit voir après."],
                             'facultative' => ['type' => 'boolean'],

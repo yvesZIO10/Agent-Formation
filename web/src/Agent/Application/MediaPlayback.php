@@ -274,6 +274,7 @@ class MediaPlayback
         $said = match ($step['action'] ?? '') {
             'type' => $target === '' ? 'Saisir « ' . trim($value) . ' »' : 'Saisir « ' . trim($value) . " » dans {$named}",
             'key' => $target === '' || $target === 'Clavier' ? "Touche « {$value} »" : "Touche « {$value} » sur {$named}",
+            'left_click_drag' => "Glisser de {$named} vers " . self::named($value),
             default => (self::CLICKS[$step['action'] ?? ''] ?? self::CLICKS['left_click']) . " {$named}",
         };
 

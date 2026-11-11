@@ -292,6 +292,41 @@ fn cliquer(poste: &mut impl Poste, arret: &Arret, action: Action, cible: (i64, i
     poste.devant()
 }
 
+/// Glisser comme une main (essai Paint du 10/11) : jusqu'au départ, bouton enfoncé, jusqu'à l'arrivée, bouton
+/// relâché. Une fois le bouton enfoncé, le geste va jusqu'au bout : un bouton resté enfoncé bloquerait le poste.
+pub fn glisser(
+    poste: &mut impl Poste,
+    arret: &Arret,
+    depart: (i64, i64),
+    arrivee: (i64, i64),
+    premier_clic: &mut Option<f64>,
+) -> R<()> {
+    pret(poste, arret)?;
+    let (w, h) = poste.taille();
+    for p in [depart, arrivee] {
+        if !(0..w as i64).contains(&p.0) || !(0..h as i64).contains(&p.1) {
+            return Err(Echec::Banc(format!("coordonnées hors de l'écran : {p:?}")));
+        }
+    }
+    let (depart, arrivee) = ((depart.0 as i32, depart.1 as i32), (arrivee.0 as i32, arrivee.1 as i32));
+    for (x, y) in trajet(poste.position(), depart, uniforme(-0.12, 0.12)) {
+        pret(poste, arret)?;
+        poste.deplacer(x, y);
+        arret.pause(PAS_SOURIS)?;
+    }
+    arret.pause(uniforme(0.4, 0.6))?;
+    premier_clic.get_or_insert_with(horloge);
+    poste.bouton(Bouton::Gauche, true);
+    thread::sleep(Duration::from_millis(80));
+    for (x, y) in trajet(depart, arrivee, 0.0) {
+        poste.deplacer(x, y);
+        thread::sleep(Duration::from_secs_f64(PAS_SOURIS * 2.0));
+    }
+    thread::sleep(Duration::from_millis(80));
+    poste.bouton(Bouton::Gauche, false);
+    poste.devant()
+}
+
 /// Exécute une étape du guide à la position lue par le regard.
 pub fn executer(
     poste: &mut impl Poste,
@@ -511,6 +546,18 @@ mod tests {
         let tenu = p.evs[1].0 - p.evs[0].0;
         assert!(tenu >= Duration::from_millis(60) && tenu < Duration::from_millis(200), "{tenu:?}");
         assert!(premier.is_some());
+    }
+
+    #[test]
+    fn glisser_enfonce_au_depart_et_relache_a_l_arrivee() {
+        let (mut p, arret, mut premier) = (FauxPoste::nouveau(), Arret::default(), None);
+        glisser(&mut p, &arret, (100, 100), (400, 250), &mut premier).unwrap();
+        assert_eq!(p.evs(), [Ev::Bas(Bouton::Gauche), Ev::Haut(Bouton::Gauche)]);
+        assert_eq!(p.souris, (400, 250));
+        let enfonce = p.evs[0].0;
+        assert!(p.evs[1].0 - enfonce >= Duration::from_millis(160), "le trait se voit : il prend du temps");
+        assert!(matches!(glisser(&mut p, &arret, (1, 1), (5000, 1), &mut premier), Err(Echec::Banc(_))), "arrivée hors de l'écran");
+        assert_eq!(p.evs().len(), 2, "rien n'est enfoncé quand un point est hors de l'écran");
     }
 
     #[test]

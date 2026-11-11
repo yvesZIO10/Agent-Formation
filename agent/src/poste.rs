@@ -361,9 +361,8 @@ impl Poste for Reel {
         self.panneau = None;
         self.cible = Some(fenetre.pid);
         let hwnd = fenetre.hwnd as HWND;
-        let document = tache.document.is_some();
-        // Une prise arrêtée peut laisser un menu ou une boîte ouverts, et Word ignore alors la demande de fermeture.
-        if document && pid_devant() == fenetre.pid {
+        // Une prise arrêtée peut laisser un menu ou une boîte ouverts, et le logiciel ignore alors la demande de fermeture.
+        if pid_devant() == fenetre.pid {
             for _ in 0..2 {
                 self.touche(VK_ECHAP, true);
                 self.touche(VK_ECHAP, false);
@@ -378,8 +377,10 @@ impl Poste for Reel {
         }
         unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) };
         self.attendre_fermeture(hwnd, 2.5)?;
+        // Ce que l'agent a fait dans un logiciel qu'il a ouvert lui-même ne s'enregistre pas, quel que soit le logiciel :
+        // Paint laissait sa question « Voulez-vous enregistrer ? » ouverte sur le poste (essai du 10/11).
         for _ in 0..2 {
-            if !document || !self.ouverte(fenetre) {
+            if !self.ouverte(fenetre) {
                 break;
             }
             // La touche ne part que vers ce logiciel, jamais vers la fenêtre de quelqu'un d'autre.
@@ -393,8 +394,8 @@ impl Poste for Reel {
             self.touche(VK_N, false);
             self.attendre_fermeture(hwnd, 1.5)?;
         }
-        if document && self.ouverte(fenetre) {
-            // ponytail: dernier recours, le document résiste. On coupe son processus s'il n'a pas d'autre fenêtre,
+        if self.ouverte(fenetre) {
+            // ponytail: dernier recours, le logiciel résiste. On coupe son processus s'il n'a pas d'autre fenêtre,
             // sinon il reste ouvert.
             let meme_sorte = classe(hwnd);
             let documents = fenetres().iter().filter(|f| f.2 == fenetre.pid && classe(f.0 as HWND) == meme_sorte).count();
@@ -405,7 +406,7 @@ impl Poste for Reel {
                 }
             }
         }
-        if let Some(processus) = tache.processus.as_ref().filter(|_| !document || self.ouverte(fenetre)) {
+        if let Some(processus) = tache.processus.as_ref().filter(|_| tache.document.is_none() || self.ouverte(fenetre)) {
             let _ = taskkill(&["/F", "/IM", processus]); // Une fenêtre modale empêche la fermeture normale.
         }
         self.cible = None;

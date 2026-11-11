@@ -14,7 +14,7 @@
 
 export const GESTURE = ['action', 'cible', 'valeur', 'avant', 'attendu', 'facultative', 'irreversible'];
 
-export const ACTIONS = ['left_click', 'double_click', 'triple_click', 'right_click', 'type', 'key'];
+export const ACTIONS = ['left_click', 'double_click', 'triple_click', 'right_click', 'type', 'key', 'left_click_drag'];
 
 const CLICKS = { left_click: 'Clic sur', double_click: 'Double-clic sur', triple_click: 'Triple-clic sur', right_click: 'Clic droit sur' };
 const KEYBOARD = 'Clavier';
@@ -47,6 +47,9 @@ function say(step) {
     if (g.action === 'key') {
         return g.cible === '' || g.cible === KEYBOARD ? `Touche « ${g.valeur} »` : `Touche « ${g.valeur} » sur « ${g.cible} »`;
     }
+    if (g.action === 'left_click_drag') {
+        return `Glisser de « ${g.cible} » vers « ${g.valeur} »`;
+    }
     return `${CLICKS[g.action] || CLICKS.left_click} « ${g.cible} »`;
 }
 
@@ -65,6 +68,10 @@ function hear(heading) {
     let m = text.match(/^Saisir\s+«\s?(.*)\s?»\s+dans\s+«\s?(.*?)\s?»$/i);
     if (m) {
         return { action: 'type', valeur: m[1].trim(), cible: m[2].trim(), ...flags };
+    }
+    m = text.match(/^Glisser\s+de\s+«\s?(.*?)\s?»\s+vers\s+«\s?(.*?)\s?»$/i);
+    if (m) {
+        return { action: 'left_click_drag', cible: m[1].trim(), valeur: m[2].trim(), ...flags };
     }
     m = text.match(/^Touche\s+«\s?(.*?)\s?»(?:\s+sur\s+«\s?(.*?)\s?»)?$/i);
     if (m) {
