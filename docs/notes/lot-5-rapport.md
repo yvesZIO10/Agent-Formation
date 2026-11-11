@@ -471,3 +471,43 @@ Décisions du fondateur du 09/11 :
 
 **Vérifié** : à la fin du troisième essai, la fenêtre Paint de l'agent est fermée. Les quatre fenêtres laissées par les essais d'avant le correctif sont restées intactes : l'agent ne ferme que ce qu'il a ouvert. Une première vérification les avait crues fermées, parce qu'elle cherchait le processus `Paint` au lieu de `mspaint`.
 
+## Chantier 4 : les cas du navigateur en arrière-plan (11/11)
+
+**Rappel** : pour un tuto web, l'agent travaille dans son propre Chrome, avec son propre profil, piloté de l'intérieur et caché derrière les fenêtres de la personne. Ces cas se passent dans ce Chrome-là.
+
+**Ce qui est fait** (`feat/navigateur-cas`, empilée sur la PR 53)
+- **Un nouvel onglet ouvert par un lien, un formulaire ou `window.open` s'ouvre dans le même onglet.** Un script est posé dans chaque page avant les siens (`Page.addScriptToEvaluateOnNewDocument`). L'agent, le regard et le film suivent la page sans rien de plus.
+- **Les alertes, confirmations, saisies et « quitter la page ? »** sont acceptées dès qu'elles s'ouvrent, pendant l'attente de la commande, et notées dans le journal de l'agent. Avant, une alerte bloquait la page, et le geste attendait 30 s. Le geste qui ouvre la boîte a déjà passé la garde.
+- **L'impression ne part jamais.**
+- **Les téléchargements** vont dans le dossier `Téléchargements` du profil de l'agent, jamais dans ceux de la personne.
+
+**Tests** :
+- un faux Chrome ouvre une confirmation au milieu d'un clic, et l'agent l'accepte puis reçoit sa réponse ;
+- le script de page est vérifié.
+
+**Essai réel** : une page d'essai servie en local, avec un lien vers un nouvel onglet, une confirmation, l'impression et un téléchargement. La consigne demandait d'ouvrir la fiche, revenir, marquer comme lu, imprimer et télécharger.
+- L'exploration a donné 5 étapes, et la répétition est passée à la première prise.
+- La fiche s'est ouverte dans le même onglet.
+- La confirmation a été acceptée, à l'exploration comme à la répétition.
+- L'impression n'a rien ouvert.
+- Le modèle est arrivé dans le dossier de l'agent.
+
+**Le choix d'un fichier** (décision du fondateur, 11/11 : un fichier d'exemple joint par le créateur)
+- **Plateforme.**
+  - Le créateur joint le fichier au fil. L'outil `create_training_request` le désigne par son nom (`fichier`), et la demande le garde dans `training_request.sample_attachment_id` (migration `Version20261111090000`).
+  - Un nom faux est refusé avant que rien ne soit créé, avec la liste des fichiers joints.
+  - La demande annonce le fichier, et `GET /api/agent/requests/{id}/file` le donne au seul PC de son auteur ; les autres postes reçoivent 404.
+- **Agent.**
+  - Il télécharge le fichier dans le dossier de l'exécution.
+  - Il intercepte le choix de fichier de son navigateur (`Page.setInterceptFileChooserDialog`), donc la boîte de Windows ne s'ouvre jamais devant la personne.
+  - Il donne le fichier à la page (`DOM.setFileInputFiles`). Sans fichier joint, rien n'est choisi, et le journal le dit.
+- **Tests.**
+  - Plateforme : le nom faux est refusé sans demande créée, la demande annonce le fichier, le PC de l'auteur le reçoit, celui d'un collègue reçoit 404.
+  - Agent : un faux Chrome demande un fichier, et reçoit le fichier d'exemple.
+- **Essai réel (11/11), depuis le fil**
+  - Le fichier `justificatif-taxi.txt` est joint au fil, avec la consigne « montrer comment joindre le justificatif d'une note de frais ».
+  - Claude a créé la demande avec ce fichier.
+  - Le PC du fondateur l'a téléchargé et l'a donné deux fois à la page, à l'exploration puis à la répétition, sans aucune boîte de Windows.
+  - La page affiche « Justificatif joint : justificatif-taxi.txt ».
+  - Le scénario a 1 étape, et la répétition est passée à la première prise.
+

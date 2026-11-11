@@ -122,6 +122,8 @@ pub struct Tache {
     pub remise: Vec<String>,
     /// Là où vont les prises. Office y oublie ce qu'il voudrait rouvrir.
     pub sortie: PathBuf,
+    /// Le fichier d'exemple de la demande : celui que l'agent choisit quand une page demande un fichier.
+    pub fichier: Option<PathBuf>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -840,6 +842,7 @@ mod tests {
             processus: None,
             remise: vec![],
             sortie: ".".into(),
+            fichier: None,
         }
     }
 

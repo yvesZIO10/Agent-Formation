@@ -10,6 +10,7 @@ use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
@@ -36,6 +37,14 @@ class TrainingRequestEntity implements WorkspaceScoped
     #[ORM\ManyToOne(targetEntity: UserEntity::class)]
     #[ORM\JoinColumn(name: 'requested_by_id', onDelete: 'SET NULL')]
     private ?UserEntity $requestedBy;
+
+    /**
+     * A file joined to the thread, that the agent picks when a page asks for a file (décision du 11/11): never a
+     * file of the workstation taken at random.
+     */
+    #[ORM\ManyToOne(targetEntity: ConversationAttachmentEntity::class)]
+    #[ORM\JoinColumn(name: 'sample_attachment_id', onDelete: 'SET NULL')]
+    private ?ConversationAttachmentEntity $sample = null;
 
     #[ORM\Column(type: Types::TEXT)]
     private string $prompt;
@@ -151,6 +160,16 @@ class TrainingRequestEntity implements WorkspaceScoped
     public function getRequestedBy(): ?UserEntity
     {
         return $this->requestedBy;
+    }
+
+    public function getSample(): ?ConversationAttachmentEntity
+    {
+        return $this->sample;
+    }
+
+    public function useSample(ConversationAttachmentEntity $sample): void
+    {
+        $this->sample = $sample;
     }
 
     /** Whether the current scenario was played through once: only then can it be validated or filmed. */

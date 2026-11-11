@@ -30,6 +30,8 @@ class TrainingRequestResource implements JsonSerializable
             'failure_reason' => $this->request->getFailureReason(),
             'scenario' => $this->request->getScenario(),
             'scenario_version' => $this->request->getCurrentScenario()?->getNumber(),
+            // The sample file: the agent fetches it from /api/agent/requests/{id}/file when a page asks for a file.
+            'fichier' => ($sample = $this->request->getSample()) === null ? null : ['nom' => $sample->getName(), 'taille' => $sample->getSize()],
             'is_rehearsed' => $this->request->isRehearsed(),
             'created_at' => new DateTimeResource($this->request->getCreatedAt()),
         ] + ($this->video === null ? [] : ['video' => ['id' => (string) $this->video->getId(), 'status' => $this->video->getStatus()]]);

@@ -146,6 +146,24 @@ impl Liaison {
         Claude::relais(format!("{}/api/agent/runs/{execution}/claude/messages", self.adresse), &self.jeton)
     }
 
+    /// Le fichier d'exemple joint à la demande (décision du 11/11), rangé dans le dossier de l'exécution.
+    pub fn fichier(&self, demande: &str, nom: &str, dossier: &std::path::Path) -> Result<std::path::PathBuf, String> {
+        // Le nom vient du créateur : seul son dernier morceau sert, jamais un chemin.
+        let nom = std::path::Path::new(nom).file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.is_empty()).unwrap_or("exemple".into());
+        let url = format!("{}/api/agent/requests/{demande}/file", self.adresse);
+        let mut reponse = self
+            .http
+            .get(&url)
+            .header("authorization", &format!("Bearer {}", self.jeton))
+            .call()
+            .map_err(|e| format!("fichier d'exemple : {e}"))?;
+        let octets = reponse.body_mut().with_config().limit(50 * 1024 * 1024).read_to_vec().map_err(|e| format!("fichier d'exemple : {e}"))?;
+        std::fs::create_dir_all(dossier).map_err(|e| e.to_string())?;
+        let chemin = dossier.join(nom);
+        std::fs::write(&chemin, octets).map_err(|e| e.to_string())?;
+        Ok(chemin)
+    }
+
     fn appel(&self, methode: &str, chemin: &str, corps: Option<Value>) -> Result<(u16, Value), String> {
         let url = format!("{}/api/agent{chemin}", self.adresse);
         let jeton = format!("Bearer {}", self.jeton);

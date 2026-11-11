@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Conversation\Application\ConversationAttachments;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Infrastructure\ConversationModuleBootstrapper;
@@ -88,6 +89,29 @@ final class ConversationToolsTest extends AgentTestCase
         $this->runAndFinish('recording', 'succeeded');
         self::assertMatchesRegularExpression('/^Enregistrement terminé : la version 2, 2 étapes, filmée en \d+ min \d{2} s\. La vidéo est en cours d.envoi/u', (string) $this->lastNote(), 'a report, not a word');
         self::assertSame('completed', $this->thisRequest()['status']);
+    }
+
+    /** Décision du 11/11 : the agent picks the file joined to the thread, never one of the workstation; for its author's PC only. */
+    public function testASampleFileGoesFromTheThreadToThePcOfTheAuthorOnly(): void
+    {
+        $conversation = $this->em()->find(ConversationEntity::class, new Id($this->thread));
+        $this->service(ConversationAttachments::class)->store($conversation, 'facture-exemple.txt', 'Facture DOC-42');
+        $this->em()->flush();
+
+        [$wrong, $refused] = $this->call('create_training_request', ['prompt' => 'Joindre une facture', 'software' => 'web', 'url' => 'https://exemple.test', 'fichier' => 'autre.pdf']);
+        self::assertTrue($refused);
+        self::assertStringContainsString('facture-exemple.txt', json_encode($wrong, JSON_UNESCAPED_UNICODE) ?: '');
+
+        [$created] = $this->call('create_training_request', ['prompt' => 'Joindre une facture', 'software' => 'web', 'url' => 'https://exemple.test', 'fichier' => 'Facture-Exemple.txt']);
+        $next = $this->json($this->agent('GET', '/api/agent/requests/next', $this->token));
+        self::assertSame(['nom' => 'facture-exemple.txt', 'taille' => 14], $next['fichier']);
+
+        $file = $this->agent('GET', "/api/agent/requests/{$created['id']}/file", $this->token);
+        self::assertSame(200, $file->getStatusCode());
+        self::assertSame('Facture DOC-42', (string) $file->getBody());
+
+        $colleague = $this->paired(name: 'PC admin', by: $this->c->admin)['token'];
+        self::assertSame(404, $this->agent('GET', "/api/agent/requests/{$created['id']}/file", $colleague)->getStatusCode(), 'never the PC of a colleague');
     }
 
     public function testAFailedRehearsalSaysWhereItStoppedInTheThread(): void

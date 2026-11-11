@@ -238,6 +238,9 @@ impl Poste for Reel {
 
     fn devant(&mut self) -> R<()> {
         if let Some(n) = &mut self.navigateur {
+            for note in n.notes() {
+                eprintln!("navigateur de l'agent : {note}");
+            }
             return n.devant();
         }
         let retenue = self.perdu.replace(false);

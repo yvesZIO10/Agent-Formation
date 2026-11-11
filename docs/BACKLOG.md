@@ -45,7 +45,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Vérifier si OpenAI arrête ses modèles de voix le 06/01/2027 | Claude | Confirmé sur la page officielle ; voix off passée à gpt-realtime-2.1-mini le 10/11 (`feat/voix-realtime`) |
 | ☑ | Conversation orale en direct dans le chat (gpt-realtime-2.1, comme ChatGPT) | Claude | Fusionnée le 10/11 (PR 40), avec la correction « demande terminée » (PR 41) |
 | ☑ | Tutos web joués en arrière-plan : la personne garde son poste | Claude | 10/11, `feat/web-arriere-plan` ; essai réel réussi (Wikipédia, 3 étapes, 2 zooms) |
-| ☐ | Navigateur en arrière-plan : nouvel onglet ouvert par un lien, alertes, choix de fichier, impression | Claude | Pas encore traités |
+| ☑ | Navigateur en arrière-plan : nouvel onglet ouvert par un lien, alertes, choix de fichier, impression | Claude | 11/11 : nouvel onglet, alertes, impression et téléchargements faits et essayés en réel (PR 54) ; choix d'un fichier : le fichier d'exemple joint au fil (décidé le 11/11), essai réel réussi depuis le fil |
 | ◐ | Logiciels de bureau : demander la permission avant de prendre le poste, puis encadrer l'écran comme le computer use de Claude | Claude | Essai réel du 10/11 : Word réussi après le passage au même standard ; ce que le fondateur a vu de la carte et du cadre reste à recueillir |
 | ☑ | Aucune fenêtre native de Windows : la permission en fenêtre de marque, chic et moderne | Claude | Fait le 10/11 (PR 43) ; les autres messages de l'agent restent à faire |
 | ☑ | Le cadre copie celui de Claude dans Chrome (halo), au web comme au bureau, avec une pastille qui dit le geste (« Clic ») | Claude | Fait le 10/11 (PR 43), en vert Agent-Formation, validé par le fondateur |
