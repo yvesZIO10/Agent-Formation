@@ -12,17 +12,16 @@ use Agent\Infrastructure\MediaStore;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Domain\Entities\CategoryEntity;
-use Learning\Domain\Entities\LessonEntity;
 use Learning\Domain\Entities\SoftwareEntity;
+use Learning\Domain\Entities\TutorialEntity;
 use Shared\Domain\ValueObjects\Id;
-use Shared\Infrastructure\Audit\SecurityAuditTrail;
-use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
- * The library of a company (lot 6, palier 1): its tutorials that have a
- * video ready, each a draft until a creator publishes it. Read under the
- * scope of the workspace: every query here is the company's own.
+ * The library of a company (lot 6, palier 1): the tutorials of the agent
+ * that have a video ready, filed with their words and their software, for a
+ * creator to put in a course. Nothing here is shown to a learner: a course is
+ * what is published. Read under the scope of the workspace.
  */
 class Library
 {
@@ -32,28 +31,28 @@ class Library
         private EntityManagerInterface $em,
         private MediaPlayback $playback,
         private MediaStore $store,
-        private SecurityAuditTrail $audit,
     ) {
     }
 
     /**
-     * Every tutorial with a ready video, the latest first, with its lesson when it has one.
+     * Every tutorial with a ready video, the latest first, with how it is filed.
      *
      * @return list<array<string,mixed>>
      */
     public function items(): array
     {
-        $videos = $this->em->getRepository(MediaAssetEntity::class)->findBy(['status' => MediaAssetEntity::READY], ['createdAt' => 'DESC', 'id.value' => 'DESC']);
-        $lessons = [];
-        foreach ($this->em->getRepository(LessonEntity::class)->findAll() as $lesson) {
-            $lessons[(string) $lesson->getTrainingRequest()->getId()] = $lesson;
+        $videos = $this->em->getRepository(MediaAssetEntity::class)
+            ->findBy(['status' => MediaAssetEntity::READY], ['createdAt' => 'DESC', 'id.value' => 'DESC']);
+        $filed = [];
+        foreach ($this->em->getRepository(TutorialEntity::class)->findAll() as $tutorial) {
+            $filed[(string) $tutorial->getTrainingRequest()->getId()] = $tutorial;
         }
 
         $items = [];
         foreach ($videos as $video) {
             $key = (string) $video->getTrainingRequest()->getId();
             // The latest ready video of a request is the one the library shows.
-            $items[$key] ??= $this->view($video, $lessons[$key] ?? null);
+            $items[$key] ??= $this->view($video, $filed[$key] ?? null);
         }
 
         return array_values($items);
@@ -63,67 +62,44 @@ class Library
     public function latest(TrainingRequestEntity $request): ?MediaAssetEntity
     {
         return $this->em->getRepository(MediaAssetEntity::class)
-            ->findOneBy(['trainingRequest' => $request, 'status' => MediaAssetEntity::READY], ['createdAt' => 'DESC']);
+            ->findOneBy(['trainingRequest' => $request, 'status' => MediaAssetEntity::READY], ['createdAt' => 'DESC', 'id.value' => 'DESC']);
     }
 
     /**
-     * What a creator changes on a tutorial: its words, where it is filed, its state.
-     * The lesson is made at the first change.
+     * What a creator changes on a tutorial: its words, its software, archived or not.
+     * It is filed at the first change.
      *
-     * @param array<string,mixed> $changes title, description, software_id, category_id, status
+     * @param array<string,mixed> $changes title, description, software_id, archived
      * @return array<string,mixed>
      */
-    public function edit(TrainingRequestEntity $request, UserEntity $user, array $changes): array
+    public function edit(TrainingRequestEntity $request, array $changes): array
     {
         $video = $this->latest($request) ?? throw new InvalidArgumentException('This tutorial has no video ready.');
-        $lesson = $this->em->getRepository(LessonEntity::class)->findOneBy(['trainingRequest' => $request]);
-        if (!$lesson instanceof LessonEntity) {
-            $title = mb_substr($this->playback->tutorialTitle($video), 0, LessonEntity::TITLE_MAX);
-            $lesson = new LessonEntity($video, $title, $this->softwareOf($request));
-            $this->em->persist($lesson);
+        $tutorial = $this->em->getRepository(TutorialEntity::class)->findOneBy(['trainingRequest' => $request]);
+        if (!$tutorial instanceof TutorialEntity) {
+            $title = mb_substr($this->playback->tutorialTitle($video), 0, TutorialEntity::TITLE_MAX);
+            $tutorial = new TutorialEntity($request, $title, $this->softwareOf($request));
+            $this->em->persist($tutorial);
         }
 
         if (array_key_exists('title', $changes)) {
-            $lesson->entitle(is_string($changes['title']) ? $changes['title'] : '');
+            $tutorial->entitle(is_string($changes['title']) ? $changes['title'] : '');
         }
         if (array_key_exists('description', $changes)) {
-            $lesson->describe(is_string($changes['description']) ? $changes['description'] : null);
+            $tutorial->describe(is_string($changes['description']) ? $changes['description'] : null);
         }
-        if (array_key_exists('software_id', $changes) || array_key_exists('category_id', $changes)) {
-            $workspace = $lesson->getWorkspace();
-            $lesson->file(
-                array_key_exists('software_id', $changes)
-                    ? $this->filed(SoftwareEntity::class, $changes['software_id'], $workspace)
-                    : $lesson->getSoftware(),
-                array_key_exists('category_id', $changes)
-                    ? $this->filed(CategoryEntity::class, $changes['category_id'], $workspace)
-                    : $lesson->getCategory(),
-            );
+        if (array_key_exists('software_id', $changes)) {
+            $tutorial->file($this->filed(SoftwareEntity::class, $changes['software_id'], $tutorial->getWorkspace()));
         }
-        $status = $changes['status'] ?? null;
-        if ($status !== null) {
-            if (!in_array($status, LessonEntity::STATUSES, true)) {
-                throw new InvalidArgumentException('The state is draft, published or archived.');
+        if (array_key_exists('archived', $changes)) {
+            if (!is_bool($changes['archived'])) {
+                throw new InvalidArgumentException('archived is true or false.');
             }
-            if ($status === LessonEntity::PUBLISHED) {
-                $lesson->publish($video, $user);
-            } else {
-                $lesson->withdraw($status === LessonEntity::ARCHIVED);
-            }
-            $this->audit->recordBestEffort(
-                "learning.lesson.$status",
-                'success',
-                'user',
-                (string) $user->getId(),
-                'lesson',
-                (string) $lesson->getId(),
-                (string) $lesson->getWorkspace()->getId(),
-                ['video' => (string) $video->getId()],
-            );
+            $tutorial->archive($changes['archived']);
         }
         $this->em->flush();
 
-        return $this->view($video, $lesson);
+        return $this->view($video, $tutorial);
     }
 
     /**
@@ -160,7 +136,11 @@ class Library
         return array_map(self::softwareView(...), $this->em->getRepository(SoftwareEntity::class)->findBy([], ['name' => 'ASC']));
     }
 
-    /** @return list<array<string,mixed>> */
+    /**
+     * The categories then their sub-categories, each in its order.
+     *
+     * @return list<array<string,mixed>>
+     */
     public function categories(): array
     {
         $all = $this->em->getRepository(CategoryEntity::class)->findBy([], ['position' => 'ASC', 'name' => 'ASC']);
@@ -169,10 +149,12 @@ class Library
     }
 
     /** @return array<string,mixed> */
-    public function addCategory(WorkspaceEntity $workspace, string $name): array
+    public function addCategory(WorkspaceEntity $workspace, string $name, mixed $parent = null): array
     {
-        $category = new CategoryEntity($workspace, $name, count($this->em->getRepository(CategoryEntity::class)->findAll()));
-        $this->unique(CategoryEntity::class, ['name' => $category->getName()], null);
+        $parent = $this->filed(CategoryEntity::class, $parent, $workspace);
+        $siblings = $this->em->getRepository(CategoryEntity::class)->findBy(['parent' => $parent]);
+        $category = new CategoryEntity($workspace, $name, count($siblings), $parent);
+        $this->unique(CategoryEntity::class, ['parent' => $parent, 'name' => $category->getName()], null);
         $this->em->persist($category);
         $this->em->flush();
 
@@ -183,13 +165,13 @@ class Library
     public function renameCategory(CategoryEntity $category, string $name): array
     {
         $category->rename($name);
-        $this->unique(CategoryEntity::class, ['name' => $category->getName()], $category->getId());
+        $this->unique(CategoryEntity::class, ['parent' => $category->getParent(), 'name' => $category->getName()], $category->getId());
         $this->em->flush();
 
         return self::categoryView($category);
     }
 
-    /** Its lessons stay, without a category. */
+    /** Its sub-categories go with it; what was filed under them stays, without a category. */
     public function removeCategory(CategoryEntity $category): void
     {
         $this->em->remove($category);
@@ -240,31 +222,26 @@ class Library
     }
 
     /** @return array<string,mixed> */
-    private function view(MediaAssetEntity $latest, ?LessonEntity $lesson): array
+    private function view(MediaAssetEntity $latest, ?TutorialEntity $tutorial): array
     {
         $request = $latest->getTrainingRequest();
         $poster = $latest->getOutput()['poster'] ?? null;
-        $software = $lesson?->getSoftware();
-        $category = $lesson?->getCategory();
+        $software = $tutorial?->getSoftware();
 
         return [
             'request_id' => (string) $request->getId(),
-            'lesson_id' => $lesson === null ? null : (string) $lesson->getId(),
-            'title' => $lesson?->getTitle() ?? $this->playback->tutorialTitle($latest),
-            'description' => $lesson?->getDescription(),
-            'status' => $lesson?->getStatus() ?? LessonEntity::DRAFT,
+            'tutorial_id' => $tutorial === null ? null : (string) $tutorial->getId(),
+            'title' => $tutorial?->getTitle() ?? $this->playback->tutorialTitle($latest),
+            'description' => $tutorial?->getDescription(),
+            'archived' => $tutorial?->isArchived() ?? false,
             'software' => $software === null ? null : self::softwareView($software),
-            // Before its lesson exists, a tutorial shows the software it was asked for.
+            // Before it is filed, a tutorial shows the software it was asked for.
             'software_kind' => $request->getSoftware()->value,
-            'category' => $category === null ? null : self::categoryView($category),
             'video_id' => (string) $latest->getId(),
             'duration_ms' => $latest->getDurationMs(),
             'poster_url' => is_string($poster)
                 ? $this->store->getUrl($latest->prefix() . 'hls/' . $poster, MediaPlayback::LINK_SECONDS)
                 : null,
-            'published_at' => $lesson?->getPublishedAt()?->getTimestamp(),
-            // Filmed again since it was published: the catalogue still shows the former video.
-            'newer_video' => $lesson !== null && $lesson->isPublished() && !$lesson->getVideo()->getId()->equals($latest->getId()),
             'created_at' => $request->getCreatedAt()->getTimestamp(),
         ];
     }
@@ -278,6 +255,13 @@ class Library
     /** @return array<string,mixed> */
     private static function categoryView(CategoryEntity $c): array
     {
-        return ['id' => (string) $c->getId(), 'name' => $c->getName(), 'position' => $c->getPosition()];
+        $parent = $c->getParent();
+
+        return [
+            'id' => (string) $c->getId(),
+            'name' => $c->getName(),
+            'parent_id' => $parent === null ? null : (string) $parent->getId(),
+            'position' => $c->getPosition(),
+        ];
     }
 }

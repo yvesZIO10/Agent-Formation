@@ -42,7 +42,7 @@ final class PrivacyDatabaseEraser
         'training_request_scenario',
         'scenario_preview',
         'media_asset',
-        'lesson',
+        'tutorial',
         'software',
         'category',
         'agent_run',

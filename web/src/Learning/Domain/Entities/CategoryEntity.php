@@ -13,10 +13,13 @@ use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\WorkspaceScoped;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
-/** A heading of the company's catalogue (lot 6): « Comptabilité », « Arrivée »… */
+/**
+ * A heading of the company's catalogue (lot 6): « Comptabilité », and under
+ * it « Factures » or « Clôture ». Two levels, no more: a sub-category has no
+ * child. A name is taken once under the same parent, which the library checks.
+ */
 #[ORM\Entity]
 #[ORM\Table(name: 'category')]
-#[ORM\UniqueConstraint(columns: ['workspace_id', 'name'])]
 class CategoryEntity implements WorkspaceScoped
 {
     public const NAME_MAX = 80;
@@ -28,6 +31,11 @@ class CategoryEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'workspace_id', nullable: false, onDelete: 'CASCADE')]
     private WorkspaceEntity $workspace;
 
+    /** A category that goes takes its sub-categories with it. */
+    #[ORM\ManyToOne(targetEntity: self::class)]
+    #[ORM\JoinColumn(name: 'parent_id', onDelete: 'CASCADE')]
+    private ?CategoryEntity $parent;
+
     #[ORM\Column(type: Types::STRING, length: self::NAME_MAX)]
     private string $name;
 
@@ -37,10 +45,14 @@ class CategoryEntity implements WorkspaceScoped
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
-    public function __construct(WorkspaceEntity $workspace, string $name, int $position)
+    public function __construct(WorkspaceEntity $workspace, string $name, int $position, ?CategoryEntity $parent = null)
     {
+        if ($parent !== null && $parent->getParent() !== null) {
+            throw new InvalidArgumentException('A sub-category has no sub-category.');
+        }
         $this->id = new Id();
         $this->workspace = $workspace;
+        $this->parent = $parent;
         $this->rename($name);
         $this->position = $position;
         $this->createdAt = new DateTimeImmutable();
@@ -54,6 +66,11 @@ class CategoryEntity implements WorkspaceScoped
     public function getWorkspace(): WorkspaceEntity
     {
         return $this->workspace;
+    }
+
+    public function getParent(): ?CategoryEntity
+    {
+        return $this->parent;
     }
 
     public function getName(): string

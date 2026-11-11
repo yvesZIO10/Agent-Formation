@@ -296,7 +296,7 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 
 | | Palier | État |
 | --- | --- | --- |
-| ◐ | 1. Construire et publier | Plan écrit le 11/11, à valider. La Bibliothèque des tutos est faite (PR 58, ouverte, à ajuster au constructeur) |
+| ◐ | 1. Construire et publier | Plan validé le 11/11. PR 1 sur 5, la Bibliothèque, faite (PR 58) |
 | ☐ | 2. Apprendre | |
 | ☐ | 3. Quiz et règles | |
 | ☐ | 4. Attribuer, suivre, attester | |
@@ -308,7 +308,7 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 
 | | PR | État |
 | --- | --- | --- |
-| ◐ | 1. Bibliothèque (PR 58 ajustée) | Première version faite le 11/11 ; à ajuster : un tuto ne se publie plus seul, sous-catégories |
+| ☑ | 1. Bibliothèque (PR 58 ajustée) | Faite et ajustée le 11/11 : un tuto ne se publie plus seul, catégories sur deux niveaux ; l'écran ajusté reste à revoir par le fondateur |
 | ☐ | 2. Formations et programme | |
 | ☐ | 3. Fichiers | |
 | ☐ | 4. Aperçu et publication | |

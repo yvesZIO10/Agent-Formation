@@ -24,8 +24,8 @@ use User\Domain\Entities\UserEntity;
 
 /**
  * The library of the company (lot 6, palier 1): its tutorials with a video
- * ready, and what a creator changes on one: its words, where it is filed,
- * published or not. Closed to the learners, who read the catalogue.
+ * ready, and what a creator changes on one: its words, its software, archived
+ * or not. Closed to the learners: a course is what they are shown.
  */
 #[Route(path: '/[uuid:id]/library', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/library/[uuid:rid]', method: RequestMethod::PATCH)]
@@ -62,12 +62,12 @@ class LibraryRequestHandler extends WorkspaceApi implements
         $changes = json_decode((string) json_encode($request->getParsedBody()), true);
 
         try {
-            return new JsonResponse(['data' => $this->library->edit($training, $user, is_array($changes) ? $changes : [])]);
+            return new JsonResponse(['data' => $this->library->edit($training, is_array($changes) ? $changes : [])]);
         } catch (InvalidArgumentException $invalid) {
             throw new HttpException(
                 message: $invalid->getMessage(),
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
-                errorCode: 'invalid_lesson',
+                errorCode: 'invalid_tutorial',
             );
         }
     }

@@ -65,7 +65,9 @@ class LibraryHeadingsRequestHandler extends WorkspaceApi implements
 
         try {
             if ($method === RequestMethod::POST->value) {
-                return new JsonResponse(['data' => $this->library->addCategory($workspace, $name)], StatusCode::CREATED);
+                $parent = is_object($body) ? ($body->parent_id ?? null) : null;
+
+                return new JsonResponse(['data' => $this->library->addCategory($workspace, $name, $parent)], StatusCode::CREATED);
             }
 
             try {
