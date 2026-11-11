@@ -313,12 +313,15 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
   - **D. L'attribution et le suivi de l'apprenant** : `assign_course`, échéance, avancement par élément.
   - **E. Le suivi et les relances** : tableau par équipe et par personne, export CSV, `get_progress`, relances réglables.
   - **F. L'attestation et le lien de partage** : PDF avec la version du contenu, lien désactivable avec mot de passe en option.
-- **Avancement.**
-  - ◐ Palier 1, publier et apprendre (plan dans `docs/notes/lot-6-palier-1-plan.md`) : PR 1, bibliothèque et publication, faite le 11/11 ; PR 2, catalogue et lecture, à faire ; PR 3, avancement et accueil, à faire.
-  - ☐ Palier 2, formations et quiz.
-  - ☐ Palier 3, attribuer et suivre.
-  - ☐ Palier 4, attestations, parcours et partage.
-  - ☐ Palier 5, super-admin et finitions.
+- **Révision du 11/11 au soir** : la référence devient Academy LMS. Un vrai système de gestion e-learning : des formations complètes (sections, leçons de tous types, quiz), la communauté, et une place de marché commune où les entreprises vendent au public. La plateforme encaisse, prend une commission et reverse ; l'acheteur extérieur est hors sièges. La vente au public sort du brief. Conception version 2 dans `docs/notes/lot-6-conception.md`, à valider.
+- **Avancement, sur les sept paliers de la version 2.**
+  - ◐ Palier 1, construire et publier : la Bibliothèque des tutos est faite (PR 58, ouverte, à ajuster au constructeur) ; le constructeur de formations reste à faire.
+  - ☐ Palier 2, apprendre.
+  - ☐ Palier 3, quiz et règles.
+  - ☐ Palier 4, attribuer, suivre, attester.
+  - ☐ Palier 5, communauté.
+  - ☐ Palier 6, place de marché.
+  - ☐ Palier 7, super-admin et finitions.
 - **Remis à plus tard par le fondateur (11/11)** : la reprise du guide PDF et le test client des 10 tutos du lot 5.
 
 ### ☐ Lot 7 : assistant des apprenants

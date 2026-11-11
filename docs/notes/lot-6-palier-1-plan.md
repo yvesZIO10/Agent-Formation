@@ -1,6 +1,6 @@
 # Lot 6, palier 1 : publier et apprendre
 
-Plan à valider par le fondateur avant le code. Il détaille le palier 1 de `lot-6-conception.md`.
+> **Dépassé le 11/11 au soir.** Ce plan suivait la première conception, centrée sur les tutos. La version 2 de `lot-6-conception.md` met la formation au centre : un nouveau plan du palier 1 le remplacera. Seule sa PR 1, la Bibliothèque, a été faite.
 
 ## Ce que le palier livre
 
