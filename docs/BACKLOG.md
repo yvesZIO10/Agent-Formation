@@ -70,6 +70,8 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | **Le premier montage n'avait pas de voix off** : aucun texte n'était écrit avant le film, il a fallu le demander dans le fil | Claude | Vu à l'essai du 11/11 ; corrigé (PR 55) : la plateforme écrit les parties vides avec Haiku dès que la vidéo filmée est prête |
 | ☑ | Le titre du fil, repris par la vidéo, restait la phrase du créateur quand le premier tour lançait un outil | Claude | Vu à l'essai du 11/11, corrigé (PR 55) |
 | ☑ | Un état animé dans le fil pendant l'envoi, la préparation et le montage de la vidéo | Claude | Demandé le 11/11, fait (PR 55) |
+| ☑ | Une exploration longue (tableau Word à remplir) coupée à 5 minutes : tabulation frappée comme la touche Tab, limite à 15 minutes, message utile dans le fil | Claude | Vu le 11/11, corrigé (PR 56) ; rejoué en réel le 11/11 : 2 min 37, 4 étapes |
+| ☐ | Un tuto surtout fait de saisie est long et répétitif : Claude doit-il proposer des exemples plus courts ? | Fondateur | Question du 11/11 |
 | ☐ | Test client des 10 tutos | Fondateur | Condition pour livrer le lot |
 
 **Ordre proposé le 10/11, à confirmer :**

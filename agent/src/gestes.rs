@@ -245,8 +245,14 @@ fn combo(poste: &mut impl Poste, arret: &Arret, texte: &str) -> R<()> {
 fn taper(poste: &mut impl Poste, arret: &Arret, texte: &str) -> R<()> {
     for car in texte.chars() {
         pret(poste, arret)?;
-        if car == '\n' {
-            combo(poste, arret, "return")?;
+        // Entrée et Tab sont des touches, pas des caractères : dans un tableau, seule la touche Tab change de cellule
+        // (essai du 11/11, un tableau Word saisi d'un bloc restait dans la première cellule).
+        if let Some(touche) = match car {
+            '\n' => Some("return"),
+            '\t' => Some("tab"),
+            _ => None,
+        } {
+            combo(poste, arret, touche)?;
             continue;
         }
         for unite in car.encode_utf16(&mut [0; 2]) {
@@ -596,6 +602,23 @@ mod tests {
                 Ev::Unicode(0x62, true),
                 Ev::Touche(0x0D, true),
                 Ev::Touche(0x0D, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn tabulation_frappee_comme_la_touche_tab() {
+        let (mut p, arret, mut premier) = (FauxPoste::nouveau(), Arret::default(), None);
+        executer(&mut p, &arret, &etape(Action::Type, "a\tb"), (0, 0), &mut premier).unwrap();
+        assert_eq!(
+            p.evs(),
+            [
+                Ev::Unicode(0x61, false),
+                Ev::Unicode(0x61, true),
+                Ev::Touche(0x09, true),
+                Ev::Touche(0x09, false),
+                Ev::Unicode(0x62, false),
+                Ev::Unicode(0x62, true),
             ]
         );
     }
