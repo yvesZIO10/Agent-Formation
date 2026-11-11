@@ -132,6 +132,22 @@ Les critères 8 et 13 du brief sont atteints à la fin du palier 4.
 6. **Fin d'une leçon** : la vidéo vue à 90 %.
 7. **Laissés de côté** : les avis, les forums et les notes des apprenants.
 
+## 10. Révision du 11/11 au soir : un vrai système de gestion e-learning
+
+Après l'essai de la Bibliothèque, le fondateur a précisé sa vision, avec Academy LMS comme référence. **Cette section l'emporte sur les sections 1 à 9 là où elles se contredisent. Le document est à réécrire sur cette base avant de reprendre le code.**
+
+- **La formation d'abord.** Le créateur construit une formation complète (sections, leçons, quiz) et la publie comme un tout. Le tuto de l'agent devient un type de leçon parmi d'autres.
+- **Tous les types de leçons habituels** : tuto de l'agent, vidéo téléversée, audio, PDF et documents, texte rédigé, lien ou intégration (YouTube, Vimeo, page externe).
+- **La vente au public aussi** : une entreprise peut vendre ses formations à des personnes extérieures (prix, panier, paiement, coupons). Cela sort du brief, qui ne prévoit que la formation interne, et revient sur « pas de place de marché » (section 1).
+- **La communauté** : notes de l'apprenant, annonces, avis et notes, forum de questions. Cela revient sur la décision 7.
+- **Les règles** : déblocage progressif des leçons, quiz chronométré, nombre d'essais limité par quiz (réglage par quiz), sous-catégories.
+
+**Questions ouvertes par la vente au public, à trancher avant la réécriture**
+- Qui encaisse : la plateforme, qui reverse à l'entreprise, ou l'entreprise avec son propre compte de paiement ?
+- La plateforme prend-elle une commission sur chaque vente ?
+- Un acheteur extérieur a-t-il un compte sur la plateforme, et occupe-t-il un siège Apprenant ?
+- Y a-t-il une vitrine publique par entreprise, ou une place de marché commune à toutes ?
+
 ## Sources
 
 - [Udemy Business : attribuer des cours](https://business-support.udemy.com/hc/articles/115005251247)
