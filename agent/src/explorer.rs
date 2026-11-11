@@ -462,6 +462,27 @@ fn marquer(scenario: &mut Value, source: Option<u64>) {
     }
 }
 
+/// Les gestes qui ne pourraient pas partir : aucune étape, un clic ou un glissé sans cible, un glissé sans arrivée.
+fn incomplets(scenario: &Value) -> Vec<String> {
+    let etapes = scenario["etapes"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if etapes.is_empty() {
+        return vec!["aucune étape".into()];
+    }
+    let vide = |e: &Value, champ: &str| e[champ].as_str().is_none_or(|t| t.trim().is_empty());
+    etapes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, e)| {
+            let clic = !matches!(e["action"].as_str(), Some("type" | "key"));
+            match () {
+                _ if clic && vide(e, "cible") => Some(format!("l'étape {} n'a pas de cible", i + 1)),
+                _ if e["action"] == "left_click_drag" && vide(e, "valeur") => Some(format!("le glissé de l'étape {} n'a pas d'arrivée", i + 1)),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
 fn ecrire_guide(chemin: &Path, scenario: &Value) -> R<Guide> {
     let guide = json!({"rejouable": false, "etapes": scenario["etapes"]});
     fs::write(chemin, serde_json::to_string_pretty(&guide).map_err(banc)?).map_err(banc)?;
@@ -496,6 +517,15 @@ fn structurer(d: &Demande, brutes: &[Value], r: &mut Rapport) -> R<()> {
     let irreversible = brutes.iter().position(|e| e["irreversible"] == true).map(|i| i as u64 + 1);
     let connecte = brutes.iter().any(|e| e["action"] == "connexion");
     let mut scenario = d.claude.compiler(d.consigne, d.logiciel, &depart, &ecrans, "", &mut r.usage).map_err(banc)?;
+    // Essai Paint du 10/11 : une compilation a rendu un clic sans cible. Un geste incomplet se réécrit une fois.
+    let manques = incomplets(&scenario);
+    if !manques.is_empty() {
+        let retour = format!(
+            "Ce scénario est inutilisable : {}. Réécris le scénario complet à partir du parcours, chaque geste avec ce qu'il vise.",
+            manques.join(" ; ")
+        );
+        scenario = d.claude.compiler(d.consigne, d.logiciel, &depart, &ecrans, &retour, &mut r.usage).map_err(banc)?;
+    }
     marquer(&mut scenario, irreversible);
     let mut lu = ecrire_guide(&chemin, &scenario)?;
     r.criteres_refuses = juger(d, &depart, &ecrans, &scenario, &lu.etapes, connecte, &mut r.usage_juge)?;
@@ -746,6 +776,37 @@ mod tests {
         let reecriture = corps(&recues[6]);
         let dernier = reecriture["messages"][0]["content"].as_array().unwrap().last().unwrap().clone();
         assert!(dernier["text"].as_str().unwrap().contains("étape 1, attendu refusé : le reste n'est pas grisé"));
+    }
+
+    /// Essai Paint du 10/11 : la compilation a rendu un clic sans cible ; elle est refaite une fois, avant tout jugement.
+    #[test]
+    fn un_scenario_sans_cible_est_recompile_une_fois() {
+        let vide = json!({"etapes": [{"action": "left_click", "source": 1, "cible": "", "valeur": "", "avant": "", "attendu": "", "facultative": false, "ajoutee": false}]});
+        assert_eq!(incomplets(&vide), ["l'étape 1 n'a pas de cible"]);
+        let glisse = json!({"etapes": [{"action": "left_click_drag", "cible": "Coin de la toile", "valeur": " "}]});
+        assert_eq!(incomplets(&glisse), ["le glissé de l'étape 1 n'a pas d'arrivée"]);
+        assert_eq!(incomplets(&json!({"etapes": []})), ["aucune étape"]);
+        assert!(incomplets(&json!({"etapes": [{"action": "key", "cible": "", "valeur": "ctrl+g"}]})).is_empty(), "une touche n'a pas de cible");
+
+        let (mut poste, arret, dossier) = (FauxPoste::nouveau(), Arret::default(), dossier_temporaire("explorer-vide"));
+        let (base, recues) = faux_serveur(vec![
+            reponse(json!([appel("t1", "left_click", json!({"coordinate": [40, 50]}))]), "tool_use"),
+            garde("permis"),
+            reponse(json!([{"type": "text", "text": "TERMINÉ"}]), "end_turn"),
+            reponse(json!([{"type": "text", "text": vide.to_string()}]), "end_turn"),
+            scenario(),
+            reponse_vue(bonne()),
+            reponse_vue(bonne()),
+        ]);
+        let (claude, tache) = (client(&base), tache());
+        let d = Demande { claude: &claude, arret: &arret, tache: &tache, consigne: "x", logiciel: "Paint", dossier: &dossier, interdits: &[], site: None };
+        let r = explorer(&mut poste, &d).unwrap();
+        assert!(r.exploitable() && r.criteres_refuses.is_empty(), "{:?}", r.criteres_refuses);
+        let recues = recues.lock().unwrap();
+        let reecriture = corps(&recues[4]);
+        let dernier = reecriture["messages"][0]["content"].as_array().unwrap().last().unwrap().clone();
+        assert!(dernier["text"].as_str().unwrap().contains("l'étape 1 n'a pas de cible"));
+        assert!(!lire_guide(&dossier.join("guide.json")).unwrap().etapes[0].cible.is_empty());
     }
 
     fn tape(poste: &FauxPoste) -> String {
