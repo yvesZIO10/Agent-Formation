@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, AudioLines, Check, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { ArrowUp, AudioLines, Captions, Check, Clapperboard, Film, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -554,6 +554,81 @@ function requestLine(request) {
     }[request.status] || request.status;
 }
 
+/** The video after the film: sent from the workstation, made ready to play, then mounted with its voice-over. */
+function videoPhase(video) {
+    if (!video) {
+        return null;
+    }
+    if (video.status === 'uploading') {
+        return 'sending';
+    }
+    if (video.status === 'processing') {
+        return 'processing';
+    }
+    return video.montage === 'pending' ? 'montage' : null;
+}
+
+function phaseLine(phase) {
+    return {
+        sending: __('The workstation sends the video.'),
+        processing: __('The video is being prepared for playback.'),
+        montage: __('The video is being mounted with its voice-over.'),
+    }[phase];
+}
+
+/** What a montage makes, lit one after the other while it runs: it says the work goes on, not how far it is. */
+const MONTAGE_PARTS = [
+    { icon: AudioLines, label: () => __('Voice-over') },
+    { icon: Captions, label: () => __('Subtitles') },
+    { icon: ListOrdered, label: () => __('Chapters') },
+    { icon: Clapperboard, label: () => __('Assembly') },
+];
+
+/** In the thread, after the last answer, while the video is prepared: something moves, and says to wait. */
+function Preparing({ video }) {
+    const phase = videoPhase(video);
+    const [lit, setLit] = useState(0);
+    useEffect(() => {
+        if (!phase) {
+            return undefined;
+        }
+        const timer = setInterval(() => setLit((n) => (n + 1) % MONTAGE_PARTS.length), 1800);
+        return () => clearInterval(timer);
+    }, [phase]);
+    if (!phase) {
+        return null;
+    }
+    const Icon = phase === 'sending' ? Upload : phase === 'processing' ? Film : MONTAGE_PARTS[lit].icon;
+    return (
+        <div className="motion-message my-4 flex items-start gap-3 rounded-2xl bg-fill-1 p-4" role="status" aria-live="polite" data-testid="video-preparing">
+            <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-surface text-primary">
+                <span className="absolute inset-0 animate-ping rounded-full bg-primary/15 motion-reduce:hidden" aria-hidden />
+                <Icon key={phase === 'montage' ? lit : phase} className="motion-fade relative size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+                <p className="text-[15px] text-label-1">{phaseLine(phase)}</p>
+                {phase === 'montage' && (
+                    <ul className="mt-2 flex flex-wrap gap-1.5" aria-hidden>
+                        {MONTAGE_PARTS.map((part, i) => (
+                            <li
+                                key={i}
+                                className={cn(
+                                    'flex items-center gap-1 rounded-full px-2 py-0.5 text-xs transition-colors duration-300',
+                                    i === lit ? 'bg-primary/15 text-primary' : 'bg-fill-2 text-label-3',
+                                )}
+                            >
+                                <part.icon className="size-3" />
+                                {part.label()}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                <p className="mt-2 text-xs text-label-3">{__('This takes a few minutes. A message will tell you here when the video is ready; you can close this page.')}</p>
+            </div>
+        </div>
+    );
+}
+
 /** While the agent works on a workstation: a web tutorial runs behind the windows, Office takes the mouse. */
 const ON_WORKSTATION = ['exploring', 'rehearsing', 'recording'];
 
@@ -606,11 +681,13 @@ function RequestProgress({ path, onChange, onRequest, tick }) {
     }
     const run = request.run && request.run.status === 'running' ? request.run : null;
     const share = run?.step && run.total ? Math.round((100 * run.step) / run.total) : null;
+    const phase = videoPhase(request.video);
+    const line = phase ? phaseLine(phase) : requestLine(request);
     return (
         <div className="flex h-7 min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-full bg-fill-1 px-2.5 text-xs text-label-2" data-testid="request-progress" role="status">
-            {ACTIVE.includes(request.status) ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : <FileVideo className="size-3.5 shrink-0" />}
-            <span className="min-w-0 flex-1 truncate" title={[requestLine(request), workstationLine(request)].filter(Boolean).join(' ')}>
-                {requestLine(request)}
+            {ACTIVE.includes(request.status) || phase ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : <FileVideo className="size-3.5 shrink-0" />}
+            <span className="min-w-0 flex-1 truncate" title={[line, workstationLine(request)].filter(Boolean).join(' ')}>
+                {line}
                 {workstationLine(request) && <span className="text-label-3"> {workstationLine(request)}</span>}
             </span>
             {share !== null && (
@@ -1231,8 +1308,9 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                                     video={message === messages.findLast((m) => m.note && m.text.startsWith(VIDEO_READY)) ? request?.video : null}
                                 />
                             ))}
-                            {/* No suggestion while a card waits for its click: the card is the answer. */}
-                            {!running && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
+                            {!running && <Preparing video={request?.video} />}
+                            {/* No suggestion while a card waits for its click, nor while the video is prepared: the card is the answer. */}
+                            {!running && !videoPhase(request?.video) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
                                 <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
                             )}
                             <div ref={bottom} />
