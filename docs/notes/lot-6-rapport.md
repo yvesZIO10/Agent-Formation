@@ -33,3 +33,44 @@ La conception (version 2) est dans `lot-6-conception.md`, le plan du palier 1 da
 
 **Reste à faire dans le palier 1**
 - PR 2 : les formations et leur programme. PR 3 : les fichiers. PR 4 : l'aperçu et la publication. PR 5 : la conversation.
+
+## Palier 1, PR 2 : les formations et leur programme (11/11)
+
+**Ce qui est fait**
+- **Trois tables**, rattachées à l'entreprise (migration `Version20261111210000`) :
+  - `course` : la formation, avec sa fiche (titre, sous-titre, description, objectifs, prérequis, niveau, langue, logiciel, catégorie) et son état (brouillon, publiée, archivée) ;
+  - `course_section` : une section, avec son rang ;
+  - `lesson` : une leçon d'une section, de type tuto de l'agent, texte rédigé ou lien.
+- **Le service `Learning/Application/Courses`** et ses routes, sous `/api/workspaces/{id}` :
+  - `GET|POST /courses` ; `GET|PATCH|DELETE /courses/{formation}` ;
+  - `POST /courses/{formation}/sections` ; `PATCH|DELETE …/sections/{section}` ;
+  - `POST …/sections/{section}/lessons` ; `PATCH|DELETE …/lessons/{leçon}` ;
+  - `PUT /courses/{formation}/programme` : l'ordre complet après un glisser-déposer.
+- **Les règles**
+  - Une formation s'ouvre sur une première section.
+  - Une leçon « tuto » pointe la vidéo choisie. Si le tuto est refilmé, la leçon affiche « Nouvelle version » et ne change que si le créateur l'enregistre de nouveau.
+  - Un lien est en HTTPS seulement, sans identifiant dans l'adresse. YouTube et Vimeo sont reconnus par leur adresse, et le lecteur est construit à partir de l'identifiant lu, jamais d'une adresse prise telle quelle.
+  - L'ordre du programme est envoyé en entier. Un ordre qui oublie ou répète une leçon est refusé : une page restée ouverte ne peut pas en perdre une.
+  - Une formation se publie avec au moins une leçon. Seul un brouillon se supprime : une formation publiée s'archive.
+  - Au plus 50 sections et 300 leçons par formation.
+- **Les écrans**
+  - « Formations » dans le menu : la liste en cartes, les onglets par état, « Nouvelle formation ».
+  - Le constructeur, en trois onglets : Programme (sections, leçons, glisser-déposer et flèches pour le clavier), Fiche, Publication.
+  - Une leçon de texte s'écrit dans l'éditeur de documents déjà présent dans le canevas.
+
+**Ce qui attend la suite**
+- L'image de la formation et les leçons avec fichier (vidéo, audio, PDF, documents) : PR 3. En attendant, la carte montre l'image du premier tuto.
+- L'aperçu « comme un apprenant », les contrôles avant publication et la duplication : PR 4.
+- `build_course` et `publish_course` dans la conversation : PR 5.
+
+**Tests** (`CoursesTest`, et les tests transverses)
+- Une formation se construit de la fiche au programme ; ce qui n'est pas envoyé reste.
+- Le programme se réordonne en entier, ou est refusé sans rien déplacer.
+- La publication, l'archivage et la suppression suivent leurs règles.
+- Les entrées invalides sont refusées (422) : niveau, langue, listes trop longues, lien en clair ou `javascript:`, tuto sans vidéo.
+- Une section ou une leçon ne se trouve que sous sa propre formation (404 ailleurs).
+- Un apprenant est refusé (403) sur les douze routes ; un anonyme reçoit 401 ; une autre entreprise ne trouve rien (404), et ne peut mettre ni notre tuto ni notre leçon dans sa formation (422).
+- Résultats : `phpunit` 1 386 tests OK ; `phpstan` aucune erreur ; `phpcs` aucune erreur ; traductions complètes ; Vite compile.
+
+**Ce qui n'est pas vérifié**
+- Les écrans n'ont pas été vus dans le navigateur : la session du fondateur est fermée, et je ne saisis aucun identifiant. Le glisser-déposer, en particulier, n'a été essayé par personne.

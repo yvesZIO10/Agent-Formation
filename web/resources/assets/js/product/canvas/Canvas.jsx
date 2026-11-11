@@ -154,7 +154,7 @@ function useAssist(workspace, thread) {
 }
 
 /** The block editor on a Markdown document, as « Modify » opens it in Avatawork's canvas. */
-function DocumentEditor({ content, onChange, assist, scenario }) {
+export function DocumentEditor({ content, onChange, assist, scenario }) {
     const change = useRef(onChange);
     change.current = onChange;
     const editor = useEditor({

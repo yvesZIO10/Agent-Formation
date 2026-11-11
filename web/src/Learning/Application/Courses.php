@@ -1,0 +1,537 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Learning\Application;
+
+use Agent\Application\MediaPlayback;
+use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Infrastructure\MediaStore;
+use Doctrine\ORM\EntityManagerInterface;
+use InvalidArgumentException;
+use Learning\Domain\Entities\CategoryEntity;
+use Learning\Domain\Entities\CourseEntity;
+use Learning\Domain\Entities\CourseSectionEntity;
+use Learning\Domain\Entities\LessonEntity;
+use Learning\Domain\Entities\SoftwareEntity;
+use Learning\Domain\Entities\TutorialEntity;
+use Shared\Domain\ValueObjects\Id;
+use Shared\Infrastructure\Audit\SecurityAuditTrail;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * The courses of a company (lot 6, palier 1): the sheet, the programme in
+ * sections and lessons, and the state. Built by who makes the tutorials;
+ * nothing here is read by a learner yet (palier 2). Read under the scope of
+ * the workspace: every query is the company's own.
+ */
+class Courses
+{
+    /** A programme stays readable: no more sections and lessons than a person follows. */
+    public const SECTIONS_MAX = 50;
+    public const LESSONS_MAX = 300;
+
+    public function __construct(
+        private EntityManagerInterface $em,
+        private Library $library,
+        private MediaStore $store,
+        private SecurityAuditTrail $audit,
+    ) {
+    }
+
+    /**
+     * Every course, the latest changed first, with what its programme holds.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function all(): array
+    {
+        $courses = $this->em->getRepository(CourseEntity::class)->findBy([], ['updatedAt' => 'DESC', 'id.value' => 'DESC']);
+        $lessons = [];
+        foreach ($this->em->getRepository(LessonEntity::class)->findAll() as $lesson) {
+            $lessons[(string) $lesson->getSection()->getCourse()->getId()][] = $lesson;
+        }
+
+        return array_map(fn(CourseEntity $c): array => $this->summary($c, $lessons[(string) $c->getId()] ?? []), $courses);
+    }
+
+    /** @return array<string,mixed> */
+    public function create(WorkspaceEntity $workspace, UserEntity $by, string $title): array
+    {
+        $course = new CourseEntity($workspace, $by, $title, 'fr');
+        $this->em->persist($course);
+        // A course opens on a first section: a lesson is added at once.
+        $this->em->persist(new CourseSectionEntity($course, 'Section 1', 0));
+        $this->em->flush();
+
+        return $this->view($course);
+    }
+
+    /**
+     * The sheet of a course, and its state.
+     *
+     * @param array<string,mixed> $changes
+     * @return array<string,mixed>
+     */
+    public function edit(CourseEntity $course, UserEntity $user, array $changes): array
+    {
+        if (array_key_exists('title', $changes)) {
+            $course->entitle(is_string($changes['title']) ? $changes['title'] : '');
+        }
+        $sheet = ['subtitle', 'description', 'objectives', 'requirements', 'level', 'language'];
+        if (array_intersect_key($changes, array_flip($sheet)) !== []) {
+            $list = static fn(string $key, array $now): array => array_key_exists($key, $changes)
+                ? (is_array($changes[$key]) ? array_values($changes[$key]) : throw new InvalidArgumentException("$key is a list of lines."))
+                : $now;
+            $text = static fn(string $key, ?string $now): ?string => array_key_exists($key, $changes)
+                ? (is_string($changes[$key]) || $changes[$key] === null ? $changes[$key] : throw new InvalidArgumentException("$key is a text."))
+                : $now;
+            $course->describe(
+                $text('subtitle', $course->getSubtitle()),
+                $text('description', $course->getDescription()),
+                $list('objectives', $course->getObjectives()),
+                $list('requirements', $course->getRequirements()),
+                (string) $text('level', $course->getLevel()),
+                (string) $text('language', $course->getLanguage()),
+            );
+        }
+        if (array_key_exists('software_id', $changes) || array_key_exists('category_id', $changes)) {
+            $workspace = $course->getWorkspace();
+            $course->file(
+                array_key_exists('software_id', $changes)
+                    ? $this->library->filed(SoftwareEntity::class, $changes['software_id'], $workspace)
+                    : $course->getSoftware(),
+                array_key_exists('category_id', $changes)
+                    ? $this->library->filed(CategoryEntity::class, $changes['category_id'], $workspace)
+                    : $course->getCategory(),
+            );
+        }
+        $status = $changes['status'] ?? null;
+        if ($status !== null) {
+            if (!in_array($status, CourseEntity::STATUSES, true)) {
+                throw new InvalidArgumentException('The state is draft, published or archived.');
+            }
+            if ($status === CourseEntity::PUBLISHED) {
+                if ($this->lessons($course) === []) {
+                    throw new InvalidArgumentException('A course is published with one lesson at least.');
+                }
+                $course->publish($user);
+            } else {
+                $course->withdraw($status === CourseEntity::ARCHIVED);
+            }
+            $this->audit->recordBestEffort(
+                "learning.course.$status",
+                'success',
+                'user',
+                (string) $user->getId(),
+                'course',
+                (string) $course->getId(),
+                (string) $course->getWorkspace()->getId(),
+                [],
+            );
+        }
+        $this->em->flush();
+
+        return $this->view($course);
+    }
+
+    /** A draft only: what was published is archived, to keep what was learnt on it. */
+    public function remove(CourseEntity $course): void
+    {
+        if ($course->getStatus() !== CourseEntity::DRAFT) {
+            throw new InvalidArgumentException('Only a draft is deleted: archive a course that was published.');
+        }
+        $this->em->remove($course);
+        $this->em->flush();
+    }
+
+    /** @return array<string,mixed> */
+    public function addSection(CourseEntity $course, string $title): array
+    {
+        $sections = $this->sections($course);
+        if (count($sections) >= self::SECTIONS_MAX) {
+            throw new InvalidArgumentException('A course has ' . self::SECTIONS_MAX . ' sections at most.');
+        }
+        $this->em->persist(new CourseSectionEntity($course, $title, count($sections)));
+        $course->touch();
+        $this->em->flush();
+
+        return $this->view($course);
+    }
+
+    /** @return array<string,mixed> */
+    public function renameSection(CourseSectionEntity $section, string $title): array
+    {
+        $section->entitle($title);
+        $section->getCourse()->touch();
+        $this->em->flush();
+
+        return $this->view($section->getCourse());
+    }
+
+    /**
+     * Its lessons go with it.
+     *
+     * @return array<string,mixed>
+     */
+    public function removeSection(CourseSectionEntity $section): array
+    {
+        $course = $section->getCourse();
+        $this->em->remove($section);
+        $course->touch();
+        $this->em->flush();
+        $this->em->clear();
+        $course = $this->em->find(CourseEntity::class, $course->getId()) ?? throw new InvalidArgumentException('The course is gone.');
+        // The ranks stay 0, 1, 2…
+        foreach ($this->sections($course) as $rank => $left) {
+            $left->place($rank);
+        }
+        $this->em->flush();
+
+        return $this->view($course);
+    }
+
+    /**
+     * A lesson at the end of a section.
+     *
+     * @param array<string,mixed> $input type, title, and request_id, body or url by type
+     * @return array<string,mixed>
+     */
+    public function addLesson(CourseSectionEntity $section, array $input): array
+    {
+        $course = $section->getCourse();
+        if (count($this->lessons($course)) >= self::LESSONS_MAX) {
+            throw new InvalidArgumentException('A course has ' . self::LESSONS_MAX . ' lessons at most.');
+        }
+        $type = is_string($input['type'] ?? null) ? $input['type'] : '';
+        $title = is_string($input['title'] ?? null) ? trim($input['title']) : '';
+        // A tutorial lesson takes the title of its tutorial when none is given.
+        if ($title === '' && $type === LessonEntity::TUTORIAL) {
+            $title = $this->tutorialTitle($this->request($input['request_id'] ?? null, $course->getWorkspace()));
+        }
+        $rank = count(array_filter($this->lessons($course), static fn(LessonEntity $l): bool => $l->getSection()->getId()->equals($section->getId())));
+        $lesson = new LessonEntity($section, $type, $title, $rank);
+        $this->fill($lesson, $input + match ($type) {
+            LessonEntity::TEXT => ['body' => ''],
+            default => [],
+        }, true);
+        $this->em->persist($lesson);
+        $course->touch();
+        $this->em->flush();
+
+        return $this->view($course);
+    }
+
+    /**
+     * @param array<string,mixed> $changes title, and request_id, body or url by type
+     * @return array<string,mixed>
+     */
+    public function editLesson(LessonEntity $lesson, array $changes): array
+    {
+        if (array_key_exists('title', $changes)) {
+            $lesson->entitle(is_string($changes['title']) ? $changes['title'] : '');
+        }
+        $this->fill($lesson, $changes, false);
+        $course = $lesson->getSection()->getCourse();
+        $course->touch();
+        $this->em->flush();
+
+        return $this->view($course);
+    }
+
+    /** @return array<string,mixed> */
+    public function removeLesson(LessonEntity $lesson): array
+    {
+        $course = $lesson->getSection()->getCourse();
+        $section = $lesson->getSection();
+        $this->em->remove($lesson);
+        $course->touch();
+        $this->em->flush();
+        $rank = 0;
+        foreach ($this->lessons($course) as $left) {
+            if ($left->getSection()->getId()->equals($section->getId()) && !$left->getId()->equals($lesson->getId())) {
+                $left->place($section, $rank++);
+            }
+        }
+        $this->em->flush();
+
+        return $this->view($course);
+    }
+
+    /**
+     * The whole order of a programme, as the page shows it after a drag: every
+     * section of the course once, every lesson once. Anything else is refused,
+     * so a stale page cannot lose a lesson.
+     *
+     * @param array<mixed> $order [{id, lessons: [id, …]}, …]
+     * @return array<string,mixed>
+     */
+    public function arrange(CourseEntity $course, array $order): array
+    {
+        $sections = [];
+        foreach ($this->sections($course) as $section) {
+            $sections[(string) $section->getId()] = $section;
+        }
+        $lessons = [];
+        foreach ($this->lessons($course) as $lesson) {
+            $lessons[(string) $lesson->getId()] = $lesson;
+        }
+
+        $seenSections = [];
+        $seenLessons = [];
+        foreach (array_values($order) as $rank => $entry) {
+            $id = is_array($entry) && is_string($entry['id'] ?? null) ? $entry['id'] : '';
+            $section = $sections[$id] ?? throw new InvalidArgumentException('The programme names a section this course does not have.');
+            if (isset($seenSections[$id])) {
+                throw new InvalidArgumentException('A section is named once.');
+            }
+            $seenSections[$id] = true;
+            $section->place($rank);
+            foreach (array_values(is_array($entry['lessons'] ?? null) ? $entry['lessons'] : []) as $place => $lessonId) {
+                $lesson = $lessons[is_string($lessonId) ? $lessonId : ''] ?? throw new InvalidArgumentException('The programme names a lesson this course does not have.');
+                if (isset($seenLessons[$lessonId])) {
+                    throw new InvalidArgumentException('A lesson is named once.');
+                }
+                $seenLessons[$lessonId] = true;
+                $lesson->place($section, $place);
+            }
+        }
+        if (count($seenSections) !== count($sections) || count($seenLessons) !== count($lessons)) {
+            throw new InvalidArgumentException('The programme changed since this page read it: read it again.');
+        }
+        $course->touch();
+        $this->em->flush();
+
+        return $this->view($course);
+    }
+
+    /**
+     * A course, a section or a lesson of this company by its id.
+     *
+     * @template T of CourseEntity|CourseSectionEntity|LessonEntity
+     * @param class-string<T> $class
+     * @return T|null
+     */
+    public function find(string $class, mixed $id, WorkspaceEntity $workspace): ?object
+    {
+        $found = is_string($id) && preg_match('/^[0-9a-f-]{36}$/i', $id) === 1 ? $this->em->find($class, new Id($id)) : null;
+
+        return $found !== null && $found->getWorkspace()->getId()->equals($workspace->getId()) ? $found : null;
+    }
+
+    /**
+     * The course with its whole programme, for the builder.
+     *
+     * @return array<string,mixed>
+     */
+    public function view(CourseEntity $course): array
+    {
+        $lessons = $this->lessons($course);
+        $latest = $this->latestVideos($lessons);
+
+        return $this->summary($course, $lessons) + [
+            'subtitle' => $course->getSubtitle(),
+            'description' => $course->getDescription(),
+            'objectives' => $course->getObjectives(),
+            'requirements' => $course->getRequirements(),
+            'level' => $course->getLevel(),
+            'language' => $course->getLanguage(),
+            'sections' => array_map(fn(CourseSectionEntity $s): array => [
+                'id' => (string) $s->getId(),
+                'title' => $s->getTitle(),
+                'lessons' => array_values(array_map(
+                    fn(LessonEntity $l): array => $this->lessonView($l, $latest),
+                    array_filter($lessons, static fn(LessonEntity $l): bool => $l->getSection()->getId()->equals($s->getId())),
+                )),
+            ], $this->sections($course)),
+        ];
+    }
+
+    /** @return list<CourseSectionEntity> */
+    private function sections(CourseEntity $course): array
+    {
+        return $this->em->getRepository(CourseSectionEntity::class)->findBy(['course' => $course], ['position' => 'ASC', 'id.value' => 'ASC']);
+    }
+
+    /**
+     * The lessons of a course in the order of its programme.
+     *
+     * @return list<LessonEntity>
+     */
+    private function lessons(CourseEntity $course): array
+    {
+        $sections = $this->sections($course);
+        if ($sections === []) {
+            return [];
+        }
+        $lessons = $this->em->getRepository(LessonEntity::class)->findBy(['section' => $sections], ['position' => 'ASC', 'id.value' => 'ASC']);
+        $rank = [];
+        foreach ($sections as $i => $section) {
+            $rank[(string) $section->getId()] = $i;
+        }
+        usort($lessons, static fn(LessonEntity $a, LessonEntity $b): int => [$rank[(string) $a->getSection()->getId()], $a->getPosition()]
+            <=> [$rank[(string) $b->getSection()->getId()], $b->getPosition()]);
+
+        return $lessons;
+    }
+
+    /**
+     * What a lesson shows, by its kind.
+     *
+     * @param array<string,mixed> $input
+     */
+    private function fill(LessonEntity $lesson, array $input, bool $new): void
+    {
+        $given = static fn(string $key): bool => array_key_exists($key, $input);
+        switch ($lesson->getType()) {
+            case LessonEntity::TUTORIAL:
+                if ($new || $given('request_id')) {
+                    $request = $this->request($input['request_id'] ?? null, $lesson->getWorkspace());
+                    $lesson->show($this->library->latest($request) ?? throw new InvalidArgumentException('This tutorial has no video ready.'));
+                }
+                break;
+            case LessonEntity::TEXT:
+                if ($given('body')) {
+                    $lesson->write(is_string($input['body']) ? $input['body'] : throw new InvalidArgumentException('body is a text.'));
+                }
+                break;
+            case LessonEntity::LINK:
+                if ($new || $given('url')) {
+                    $lesson->link(is_string($input['url'] ?? null) ? $input['url'] : '');
+                }
+                break;
+        }
+    }
+
+    /** A tutorial of this company by the id of its request. */
+    private function request(mixed $id, WorkspaceEntity $workspace): TrainingRequestEntity
+    {
+        $found = is_string($id) && preg_match('/^[0-9a-f-]{36}$/i', $id) === 1 ? $this->em->find(TrainingRequestEntity::class, new Id($id)) : null;
+        if (!$found instanceof TrainingRequestEntity || !$found->getWorkspace()->getId()->equals($workspace->getId())) {
+            throw new InvalidArgumentException('This tutorial does not exist.');
+        }
+
+        return $found;
+    }
+
+    /** The title a creator gave the tutorial in the library, else the one it was made with. */
+    private function tutorialTitle(TrainingRequestEntity $request): string
+    {
+        $filed = $this->em->getRepository(TutorialEntity::class)->findOneBy(['trainingRequest' => $request]);
+        if ($filed instanceof TutorialEntity) {
+            return $filed->getTitle();
+        }
+        $video = $this->library->latest($request) ?? throw new InvalidArgumentException('This tutorial has no video ready.');
+
+        return mb_substr($this->library->titleOf($video), 0, LessonEntity::TITLE_MAX);
+    }
+
+    /**
+     * The latest ready video of each tutorial the lessons show, by the id of its request.
+     *
+     * @param list<LessonEntity> $lessons
+     * @return array<string,string>
+     */
+    private function latestVideos(array $lessons): array
+    {
+        $latest = [];
+        foreach ($lessons as $lesson) {
+            $request = $lesson->getVideo()?->getTrainingRequest();
+            if ($request !== null && !isset($latest[(string) $request->getId()])) {
+                $latest[(string) $request->getId()] = (string) $this->library->latest($request)?->getId();
+            }
+        }
+
+        return $latest;
+    }
+
+    /**
+     * @param list<LessonEntity> $lessons
+     * @return array<string,mixed>
+     */
+    private function summary(CourseEntity $course, array $lessons): array
+    {
+        $software = $course->getSoftware();
+        $category = $course->getCategory();
+        $duration = 0;
+        $poster = null;
+        foreach ($lessons as $lesson) {
+            $video = $lesson->getVideo();
+            if ($video === null) {
+                continue;
+            }
+            $duration += $video->getDurationMs();
+            // Until a course has its own image (PR 3), the image of its first tutorial.
+            $name = $video->getOutput()['poster'] ?? null;
+            $poster ??= is_string($name) ? $this->store->getUrl($video->prefix() . 'hls/' . $name, MediaPlayback::LINK_SECONDS) : null;
+        }
+
+        return [
+            'id' => (string) $course->getId(),
+            'title' => $course->getTitle(),
+            'status' => $course->getStatus(),
+            'software' => $software === null ? null : ['id' => (string) $software->getId(), 'name' => $software->getName(), 'kind' => $software->getKind()->value],
+            'category' => $category === null ? null : [
+                'id' => (string) $category->getId(),
+                'name' => $category->getName(),
+                'parent_id' => $category->getParent() === null ? null : (string) $category->getParent()->getId(),
+            ],
+            'lessons_count' => count($lessons),
+            'duration_ms' => $duration,
+            'poster_url' => $poster,
+            'published_at' => $course->getPublishedAt()?->getTimestamp(),
+            'updated_at' => $course->getUpdatedAt()->getTimestamp(),
+        ];
+    }
+
+    /**
+     * @param array<string,string> $latest
+     * @return array<string,mixed>
+     */
+    private function lessonView(LessonEntity $lesson, array $latest): array
+    {
+        $view = ['id' => (string) $lesson->getId(), 'type' => $lesson->getType(), 'title' => $lesson->getTitle(), 'duration_ms' => null];
+        $video = $lesson->getVideo();
+
+        return array_merge($view, match ($lesson->getType()) {
+            LessonEntity::TUTORIAL => $video === null ? [] : [
+                'request_id' => (string) $video->getTrainingRequest()->getId(),
+                'video_id' => (string) $video->getId(),
+                'duration_ms' => $video->getDurationMs(),
+                // Filmed again since it was chosen: the lesson still shows the former video.
+                'newer_video' => ($latest[(string) $video->getTrainingRequest()->getId()] ?? '') !== (string) $video->getId(),
+            ],
+            LessonEntity::TEXT => ['body' => (string) $lesson->getBody()],
+            LessonEntity::LINK => ['url' => (string) $lesson->getUrl(), 'embed' => self::embed((string) $lesson->getUrl())],
+            default => [],
+        });
+    }
+
+    /**
+     * How a link is shown: the player of YouTube or Vimeo by the id read in
+     * its address, never an address taken as given; a page for the rest.
+     *
+     * @return array{kind:string,url:?string}
+     */
+    public static function embed(string $url): array
+    {
+        $host = strtolower((string) preg_replace('/^(www|m)\./', '', (string) parse_url($url, PHP_URL_HOST)));
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $youtube = match (true) {
+            $host === 'youtu.be' => ltrim($path, '/'),
+            $host === 'youtube.com' && $path === '/watch' => is_string($query['v'] ?? null) ? $query['v'] : '',
+            $host === 'youtube.com' && preg_match('#^/(embed|shorts|live)/([^/]+)#', $path, $m) === 1 => $m[2],
+            default => '',
+        };
+        if (preg_match('/^[A-Za-z0-9_-]{6,20}$/', $youtube) === 1) {
+            return ['kind' => 'youtube', 'url' => "https://www.youtube-nocookie.com/embed/$youtube"];
+        }
+        if (in_array($host, ['vimeo.com', 'player.vimeo.com'], true) && preg_match('#/(\d{5,12})(/|$)#', $path, $m) === 1) {
+            return ['kind' => 'vimeo', 'url' => "https://player.vimeo.com/video/{$m[1]}"];
+        }
+
+        return ['kind' => 'page', 'url' => null];
+    }
+}

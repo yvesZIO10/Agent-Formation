@@ -1,0 +1,203 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Learning\Domain\Entities;
+
+use Agent\Domain\Entities\MediaAssetEntity;
+use DateTimeImmutable;
+use DateTimeInterface;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use InvalidArgumentException;
+use Shared\Domain\ValueObjects\Id;
+use Shared\Domain\WorkspaceScoped;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * A lesson of a course (lot 6): one thing to follow, of a kind. A tutorial
+ * of the agent points at the video chosen: filmed again, the tutorial does
+ * not replace it by itself. A text is written in Markdown; a link is the
+ * address of a video or of a page. The kinds with a file come next (PR 3).
+ */
+#[ORM\Entity]
+#[ORM\Table(name: 'lesson')]
+class LessonEntity implements WorkspaceScoped
+{
+    public const TUTORIAL = 'tutorial';
+    public const TEXT = 'text';
+    public const LINK = 'link';
+    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK];
+
+    public const TITLE_MAX = 120;
+    public const BODY_MAX = 60000;
+    public const URL_MAX = 2000;
+
+    #[ORM\Embedded(class: Id::class, columnPrefix: false)]
+    private Id $id;
+
+    #[ORM\ManyToOne(targetEntity: WorkspaceEntity::class)]
+    #[ORM\JoinColumn(name: 'workspace_id', nullable: false, onDelete: 'CASCADE')]
+    private WorkspaceEntity $workspace;
+
+    #[ORM\ManyToOne(targetEntity: CourseSectionEntity::class)]
+    #[ORM\JoinColumn(name: 'course_section_id', nullable: false, onDelete: 'CASCADE')]
+    private CourseSectionEntity $section;
+
+    #[ORM\Column(type: Types::STRING, length: 20)]
+    private string $type;
+
+    #[ORM\Column(type: Types::STRING, length: self::TITLE_MAX)]
+    private string $title;
+
+    #[ORM\Column(type: Types::INTEGER)]
+    private int $position;
+
+    /** The video of a tutorial lesson. The video gone, the lesson goes: there is nothing left to show. */
+    #[ORM\ManyToOne(targetEntity: MediaAssetEntity::class)]
+    #[ORM\JoinColumn(name: 'media_asset_id', onDelete: 'CASCADE')]
+    private ?MediaAssetEntity $video = null;
+
+    /** The Markdown of a text lesson. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $body = null;
+
+    /** The address of a link lesson. */
+    #[ORM\Column(type: Types::STRING, length: self::URL_MAX, nullable: true)]
+    private ?string $url = null;
+
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeInterface $createdAt;
+
+    #[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeInterface $updatedAt;
+
+    public function __construct(CourseSectionEntity $section, string $type, string $title, int $position)
+    {
+        if (!in_array($type, self::TYPES, true)) {
+            throw new InvalidArgumentException('A lesson is a tutorial, a text or a link.');
+        }
+        $this->id = new Id();
+        $this->workspace = $section->getWorkspace();
+        $this->section = $section;
+        $this->type = $type;
+        $this->entitle($title);
+        $this->position = $position;
+        $this->createdAt = $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function getId(): Id
+    {
+        return $this->id;
+    }
+
+    public function getWorkspace(): WorkspaceEntity
+    {
+        return $this->workspace;
+    }
+
+    public function getSection(): CourseSectionEntity
+    {
+        return $this->section;
+    }
+
+    public function getType(): string
+    {
+        return $this->type;
+    }
+
+    public function getTitle(): string
+    {
+        return $this->title;
+    }
+
+    public function getPosition(): int
+    {
+        return $this->position;
+    }
+
+    public function getVideo(): ?MediaAssetEntity
+    {
+        return $this->video;
+    }
+
+    public function getBody(): ?string
+    {
+        return $this->body;
+    }
+
+    public function getUrl(): ?string
+    {
+        return $this->url;
+    }
+
+    public function getCreatedAt(): DateTimeInterface
+    {
+        return $this->createdAt;
+    }
+
+    public function getUpdatedAt(): DateTimeInterface
+    {
+        return $this->updatedAt;
+    }
+
+    public function entitle(string $title): void
+    {
+        $title = trim($title);
+        if ($title === '' || mb_strlen($title) > self::TITLE_MAX) {
+            throw new InvalidArgumentException('A lesson has a title of ' . self::TITLE_MAX . ' characters at most.');
+        }
+        $this->title = $title;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    /** Where it stands: its section, which may be another one of the same course, and its rank. */
+    public function place(CourseSectionEntity $section, int $position): void
+    {
+        $this->section = $section;
+        $this->position = $position;
+    }
+
+    public function show(MediaAssetEntity $video): void
+    {
+        $this->only(self::TUTORIAL);
+        $this->video = $video;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function write(string $body): void
+    {
+        $this->only(self::TEXT);
+        if (mb_strlen($body) > self::BODY_MAX) {
+            throw new InvalidArgumentException('A text has ' . self::BODY_MAX . ' characters at most.');
+        }
+        $this->body = $body;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    /** An address in HTTPS only: a page of a lesson never calls out in clear. */
+    public function link(string $url): void
+    {
+        $this->only(self::LINK);
+        $url = trim($url);
+        $parts = parse_url($url);
+        if (
+            mb_strlen($url) > self::URL_MAX
+            || !is_array($parts)
+            || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || ($parts['host'] ?? '') === ''
+            || isset($parts['user'])
+        ) {
+            throw new InvalidArgumentException('The address of a link starts with https://.');
+        }
+        $this->url = $url;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    private function only(string $type): void
+    {
+        if ($this->type !== $type) {
+            throw new InvalidArgumentException("This lesson is not a $type.");
+        }
+    }
+}

@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Workspaces;
+
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use InvalidArgumentException;
+use Learning\Application\Courses;
+use Learning\Domain\Entities\CourseEntity;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
+use Presentation\Exceptions\NotFoundException;
+use Presentation\Response\EmptyResponse;
+use Presentation\Response\JsonResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use User\Domain\Entities\UserEntity;
+
+/**
+ * The courses of the company (lot 6, palier 1): the list, a new one, the
+ * sheet of one and its state. For who makes the tutorials: a learner reads a
+ * published course in its own space (palier 2), never here.
+ */
+#[Route(path: '/[uuid:id]/courses', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/courses', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]', method: RequestMethod::PATCH)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]', method: RequestMethod::DELETE)]
+class CoursesRequestHandler extends WorkspaceApi implements
+    RequestHandlerInterface
+{
+    public function __construct(
+        private WorkspaceAccessControl $ac,
+        private Courses $courses,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var UserEntity */
+        $user = $request->getAttribute(UserEntity::class);
+        $method = $request->getMethod();
+
+        $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        $body = json_decode((string) json_encode($request->getParsedBody()), true);
+        $body = is_array($body) ? $body : [];
+
+        try {
+            if ($request->getAttribute('kid') === null) {
+                return $method === RequestMethod::GET->value
+                    ? new JsonResponse(['object' => 'list', 'data' => $this->courses->all()])
+                    : new JsonResponse(
+                        ['data' => $this->courses->create($workspace, $user, is_string($body['title'] ?? null) ? $body['title'] : '')],
+                        StatusCode::CREATED,
+                    );
+            }
+
+            $course = $this->courses->find(CourseEntity::class, $request->getAttribute('kid'), $workspace)
+                ?? throw new NotFoundException(param: 'kid');
+            if ($method === RequestMethod::DELETE->value) {
+                $this->courses->remove($course);
+
+                return new EmptyResponse();
+            }
+
+            return new JsonResponse(['data' => $method === RequestMethod::GET->value
+                ? $this->courses->view($course)
+                : $this->courses->edit($course, $user, $body)]);
+        } catch (InvalidArgumentException $invalid) {
+            throw new HttpException(
+                message: $invalid->getMessage(),
+                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                errorCode: 'invalid_course',
+            );
+        }
+    }
+}
