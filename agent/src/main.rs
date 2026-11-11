@@ -1,6 +1,5 @@
 //! Agent de bureau Agent-Formation : explore une consigne, répète le scénario, l'enregistre.
 mod claude;
-mod controle;
 mod ecran;
 mod envoi;
 mod explorer;
@@ -22,7 +21,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde_json::{Value, json};
 
 use claude::{Claude, MODELE, SONNET};
-use controle::Regle;
 use explorer::{Demande, Rapport};
 use gestes::{Arret, Echec, Poste, horloge};
 use plateforme::Liaison;
@@ -257,10 +255,10 @@ fn tache_prete(o: &Options) -> Result<Tache, String> {
 
 /// Une série sur un guide, filmée si `openscreen` n'est pas vide. Une répétition réussie rend le guide rejouable.
 /// Une répétition s'arrête avant le geste irréversible : il attend la validation, et le fichier ne l'a pas encore subi.
-fn a_jouer(guide: &Guide, film: bool) -> (&[Etape], &[Regle]) {
+fn a_jouer(guide: &Guide, film: bool) -> &[Etape] {
     match guide.etapes.iter().position(|e| e.irreversible).filter(|_| !film) {
-        Some(n) => (&guide.etapes[..n], &[]),
-        None => (&guide.etapes, &guide.controle),
+        Some(n) => &guide.etapes[..n],
+        None => &guide.etapes,
     }
 }
 
@@ -279,14 +277,11 @@ fn serie(
     if o.document.is_none() && o.remise.is_empty() {
         eprintln!("Remise en état : aucune. Sans --document ni --remise, ce que la tâche a changé reste en place.");
     }
-    if o.document.is_some() && guide.controle.is_empty() {
-        eprintln!("Contrôle du fichier : aucune règle dans le guide, seul le regard juge.");
-    }
     let dossier_serie = o.sortie.join(format!("rejeu-{}", horloge() as u64));
     fs::create_dir_all(&dossier_serie).map_err(|e| e.to_string())?;
     let mut bilans: Vec<Bilan> = Vec::new();
     let (mut reussis, mut faits) = (0, 0);
-    let (etapes, controle) = a_jouer(&guide, !openscreen.is_empty());
+    let etapes = a_jouer(&guide, !openscreen.is_empty());
     for essai in 1..=o.fois {
         let dossier = dossier_serie.join(format!("{}-{essai:02}", tache.nom));
         let e = Essai {
@@ -299,7 +294,6 @@ fn serie(
             numero: essai,
             prise: 1,
             prises: o.prises,
-            controle,
         };
         let prises = prendre(poste, &e);
         for bilan in &prises {
@@ -332,10 +326,9 @@ fn serie(
 }
 
 fn cause_film(b: &Bilan) -> String {
-    let cause = match (&b.panne, &b.arret, b.controle_fichier, &b.export) {
+    let cause = match (&b.panne, &b.arret, &b.export) {
         (Some(panne), ..) => panne.clone(),
-        (_, Some(a), ..) => format!("le guide s'est arrêté à l'étape {} : {}", a.etape, a.raison),
-        (_, _, Some(false), _) => "le document obtenu ne correspond pas à la consigne".into(),
+        (_, Some(a), _) => format!("le guide s'est arrêté à l'étape {} : {}", a.etape, a.raison),
         (.., Some(x)) => match &x.erreur {
             Some(erreur) => format!("l'export de la vidéo a échoué : {erreur}"),
             None => "la vidéo exportée est vide".into(),
@@ -681,9 +674,6 @@ fn raison(dossier: &Path, genre: &str) -> String {
         _ if genre == "recording" => "Le film n'a pas pu être tourné : le guide n'a pas abouti à la reprise.".into(),
         _ if genre == "rehearsal" => "La répétition du scénario corrigé n'a pas abouti.".into(),
         Some(cause) => format!("L'agent n'a pas pu faire la tâche : {cause}"),
-        None if rapport["controle_fichier"] == false => {
-            "Le document obtenu ne correspond pas à ce que demandait la consigne.".into()
-        }
         None if rapport["criteres_refuses"].as_array().is_some_and(|c| !c.is_empty()) => {
             "Le résultat à l'écran n'a pas été confirmé.".into()
         }
@@ -847,7 +837,6 @@ mod tests {
             etapes: 1,
             arret: None,
             panne: Some("OpenScreen : stopRecording".into()),
-            controle_fichier: None,
             prise: 3,
             relancable: true,
             vols_focus: 0,
@@ -875,12 +864,10 @@ mod tests {
     #[test]
     fn repetition_avant_le_geste_irreversible_et_film_entier() {
         let etape = |irreversible| json!({"action": "key", "cible": "", "valeur": "x", "avant": "a", "attendu": "b", "irreversible": irreversible});
-        let regle = json!({"genre": "texte", "contient": "x"});
-        let guide: Guide = serde_json::from_value(json!({"etapes": [etape(false), etape(true)], "controle": [regle]})).unwrap();
-        let (etapes, controle) = a_jouer(&guide, false);
-        assert_eq!((etapes.len(), controle.len()), (1, 0), "la répétition ne fait pas le geste, et ne contrôle pas le fichier");
-        let (etapes, controle) = a_jouer(&guide, true);
-        assert_eq!((etapes.len(), controle.len()), (2, 1), "le film fait tout, puis contrôle");
+        // Un guide d'avant le 10/11 garde ses règles de fichier : elles sont ignorées, le regard seul juge.
+        let guide: Guide = serde_json::from_value(json!({"etapes": [etape(false), etape(true)], "controle": [{"genre": "texte"}]})).unwrap();
+        assert_eq!(a_jouer(&guide, false).len(), 1, "la répétition ne fait pas le geste");
+        assert_eq!(a_jouer(&guide, true).len(), 2, "le film fait tout");
     }
 
     #[test]

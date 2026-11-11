@@ -408,3 +408,29 @@ Décisions du fondateur du 09/11 :
 - La vérification des écrans dans le navigateur, quand le fondateur se sera reconnecté.
 - Les prix réels, dont celui de la minute en plus.
 
+## Chantier 3 : essais réels au bureau, et un seul standard pour tous les logiciels (10/11)
+
+**Essai sur le PC du fondateur**, avec l'agent de `main`, après son accord pour arrêter son agent et prendre la souris.
+
+**Word, premier passage : échec.** L'exploration a réussi, avec le contrôle du fichier validé. Mais en compilant le scénario, Claude a retiré le Ctrl+S, puisque la consigne ne demandait pas d'enregistrer. Le rejeu a donc contrôlé un document vide, trois fois.
+
+**Décision du fondateur** : « le même standard que les logiciels inconnus ; l'enregistrement selon ce que le logiciel propose comme boutons ».
+
+**Ce qui est fait** (`feat/meme-standard`)
+- **Le contrôle du fichier propre à Word, Excel, PowerPoint et Access est retiré** de l'agent : le module `controle.rs`, les règles du scénario, la vérification après le rejeu et la dépendance `miniz_oxide`. Le regard seul juge, pour tout logiciel.
+- **Le prompt de l'agent** : « N'enregistre que si la consigne le demande, avec le bouton ou le menu que le logiciel propose pour cela, comme le ferait un salarié. » Le Ctrl+S forcé disparaît.
+- **Les anciens guides** qui portent encore des règles de fichier sont lus, et ces règles sont ignorées.
+- **Le message d'un logiciel introuvable** ne propose plus de « choisir un poste » : « … ou installez-le sur votre PC ».
+
+**Les essais, avec cette version**
+- **Word** (« titre Rapport mensuel en gras ») : réussi. L'exploration a pris 26 s au lieu de 80, et la répétition est passée à la première prise.
+- **HTTrack**, présent seulement sur le Bureau : trouvé, exploré, scénario proposé.
+- **Un logiciel qui n'existe pas** : refusé avec un message clair, qui demande son emplacement.
+- **Paint** (« dessiner un rectangle ») : échec. L'exploration a tracé le rectangle par un glissé, mais un scénario ne connaît pas ce geste : l'étape devient un clic, qui ne dessine rien, et la répétition s'arrête à la deuxième étape. **Le rejeu ne sait pas glisser.** C'est à décider avec le fondateur.
+
+**Tests** : `cargo test` passe, sauf `raccourci_arrete_sans_la_boucle_de_rejeu`, dont le raccourci est tenu par l'agent d'essai en marche (cause connue). `clippy` est propre.
+
+**Reste à faire**
+- Recueillir ce que le fondateur a vu : la carte de permission, son compte à rebours, le halo, la pastille, le bandeau « Arrêter ».
+- Décider du geste « glisser ».
+

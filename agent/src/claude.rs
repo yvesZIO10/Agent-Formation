@@ -70,7 +70,7 @@ Règles du produit :
 - Si le site demande de se connecter, n'écris jamais toi-même un identifiant ni un mot de passe : appelle l'outil se_connecter. Ne crée aucun compte, n'accepte aucune condition et n'envoie rien.
 - Ne supprime rien et ne touche pas aux autres documents ou applications de l'utilisateur.
 - Si une fenêtre imprévue bloque la tâche, ferme-la sans valider, ou arrête-toi.
-- Enregistre avec Ctrl+S seulement si la tâche porte sur un document ou le demande.
+- N'enregistre que si la consigne le demande, avec le bouton ou le menu que le logiciel propose pour cela, comme le ferait un salarié.
 - Vérifie le résultat à l'écran avant de conclure : relis ce que tu as changé, et n'annonce jamais une réussite que tu n'as pas constatée.
 
 Termine par une seule ligne : « TERMINÉ » si la tâche est faite, ou « ÉCHEC : » suivi de la raison.
@@ -113,14 +113,7 @@ Une page restée blanche ou en cours de chargement, que le parcours a rechargée
 
 ajoutee : vrai pour une étape qu'aucune étape brute ne montre à l'écran, ajoutée parce que la consigne l'exige, comme un enregistrement que l'expert n'a pas fait ; source est alors l'étape brute après laquelle elle vient. Elle sera signalée à l'expert pour confirmation. Toutes les autres étapes sont à faux.
 
-facultative : vrai pour une étape qui répond à une fenêtre imprévue pouvant ne pas revenir (mise à jour, publicité, astuce). Elle n'est jouée que si son « avant » est vrai à l'écran, sinon elle est sautée. Le « attendu » de l'étape précédente doit rester vrai que cette fenêtre soit là ou non. Toutes les autres étapes sont à faux.
-
-controle : les vérifications du fichier produit, à faire hors de l'écran une fois le logiciel fermé. Liste vide si la tâche ne produit aucun fichier. Chaque règle a pour genre :
-- xml : partie, nom d'une partie du docx, xlsx ou pptx, et contient, un extrait de son XML, par exemple partie word/document.xml et contient w:orient=\"landscape\". Le logiciel numérote lui-même certaines parties : écris alors une étoile à la place du numéro, comme word/header*.xml pour un en-tête ou ppt/slides/slide*.xml pour une diapositive, et il suffit qu'une d'elles contienne l'extrait ;
-- texte : contient, un texte du document Word ;
-- cellule : cellule, comme B6, contient, un extrait de sa formule commençant par = ou de sa valeur, et gras, vrai si elle doit être en gras ;
-- requete : sql, une requête SELECT sur la base Access, et contient, une ligne attendue du résultat, colonnes séparées par |.
-absent à vrai inverse une règle xml ou texte : l'extrait ne doit plus s'y trouver. Les champs sans objet sont des chaînes vides ou à faux. Une règle vérifie ce que la consigne exige, jamais un détail qui peut varier. Chaque interdit de la consigne qui se voit dans le fichier a aussi sa règle, avec absent à vrai pour ce qui ne doit pas y apparaître.";
+facultative : vrai pour une étape qui répond à une fenêtre imprévue pouvant ne pas revenir (mise à jour, publicité, astuce). Elle n'est jouée que si son « avant » est vrai à l'écran, sinon elle est sautée. Le « attendu » de l'étape précédente doit rester vrai que cette fenêtre soit là ou non. Toutes les autres étapes sont à faux.";
 
 /// Ce qui n'a pas de sens sur un poste : garder un bouton enfoncé, le clic du milieu. Comme `OUTILS` de `run.py`.
 fn outils_pilote() -> Value {
@@ -142,7 +135,7 @@ pub const SE_CONNECTER: &str = "se_connecter";
 fn schema_scenario() -> Value {
     let texte = json!({"type": "string"});
     let oui_non = json!({"type": "boolean"});
-    json!({"type": "object", "additionalProperties": false, "required": ["etapes", "controle"], "properties": {
+    json!({"type": "object", "additionalProperties": false, "required": ["etapes"], "properties": {
         "etapes": {"type": "array", "items": {
             "type": "object", "additionalProperties": false,
             "required": ["action", "source", "cible", "valeur", "avant", "attendu", "facultative", "ajoutee"],
@@ -150,14 +143,6 @@ fn schema_scenario() -> Value {
                 "action": {"type": "string", "enum": ["left_click", "double_click", "triple_click", "right_click", "type", "key"]},
                 "source": {"type": "integer"}, "cible": texte, "valeur": texte, "avant": texte, "attendu": texte,
                 "facultative": oui_non, "ajoutee": oui_non,
-            },
-        }},
-        "controle": {"type": "array", "items": {
-            "type": "object", "additionalProperties": false,
-            "required": ["genre", "partie", "cellule", "sql", "contient", "absent", "gras"],
-            "properties": {
-                "genre": {"type": "string", "enum": ["xml", "texte", "cellule", "requete"]},
-                "partie": texte, "cellule": texte, "sql": texte, "contient": texte, "absent": oui_non, "gras": oui_non,
             },
         }},
     }})
@@ -598,6 +583,13 @@ pub mod tests {
         let (avant, apres) = ("- Ne te connecte à aucun compte, n'accepte", "- Si le site demande de se connecter");
         assert!(suite.contains(avant) && SYSTEME_PILOTE.contains(apres));
         let suite = suite.replace(avant, &format!("{apres}, n'écris jamais toi-même un identifiant ni un mot de passe : appelle l'outil se_connecter. Ne crée aucun compte, n'accepte"));
+        // Décision du 10/11 : un seul standard pour tous les logiciels, l'enregistrement par les boutons du logiciel.
+        let (avant, apres) = (
+            "- Enregistre avec Ctrl+S seulement si la tâche porte sur un document ou le demande.",
+            "- N'enregistre que si la consigne le demande, avec le bouton ou le menu que le logiciel propose pour cela, comme le ferait un salarié.",
+        );
+        assert!(suite.contains(avant));
+        let suite = suite.replace(avant, apres);
         assert!(SYSTEME_PILOTE.contains(suite.trim_end()));
     }
 
@@ -699,7 +691,7 @@ pub mod tests {
 
     #[test]
     fn compilation_rend_le_scenario_et_compte_au_prix_de_sonnet() {
-        let scenario = json!({"etapes": [], "controle": []});
+        let scenario = json!({"etapes": []});
         let corps = json!({"content": [{"type": "text", "text": scenario.to_string()}], "stop_reason": "end_turn",
                            "usage": {"input_tokens": 1_000_000, "output_tokens": 0}});
         let (base, recues) = faux_serveur(vec![(200, corps.to_string())]);
