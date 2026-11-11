@@ -504,5 +504,10 @@ Décisions du fondateur du 09/11 :
 - **Tests.**
   - Plateforme : le nom faux est refusé sans demande créée, la demande annonce le fichier, le PC de l'auteur le reçoit, celui d'un collègue reçoit 404.
   - Agent : un faux Chrome demande un fichier, et reçoit le fichier d'exemple.
-- **Reste** : l'essai réel, depuis le fil.
+- **Essai réel (11/11), depuis le fil**
+  - Le fichier `justificatif-taxi.txt` est joint au fil, avec la consigne « montrer comment joindre le justificatif d'une note de frais ».
+  - Claude a créé la demande avec ce fichier.
+  - Le PC du fondateur l'a téléchargé et l'a donné deux fois à la page, à l'exploration puis à la répétition, sans aucune boîte de Windows.
+  - La page affiche « Justificatif joint : justificatif-taxi.txt ».
+  - Le scénario a 1 étape, et la répétition est passée à la première prise.
 
