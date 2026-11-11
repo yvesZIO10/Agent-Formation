@@ -1,6 +1,6 @@
 # Lot 6 : conception de l'application e-learning
 
-Document à valider par le fondateur avant tout code. Rien ici n'est encore construit.
+**Validé par le fondateur le 11/11/2026**, avec les sept réponses de la section 9. Rien ici n'est encore construit.
 
 **Le cap, fixé le 11/11/2026.** Une vraie application e-learning, et non un à-peu-près : un espace apprenant du niveau de Coursera ou d'Udemy, adapté à notre produit, avec tous les modules de gestion du côté de l'admin du client et du côté du super-admin de l'application.
 
@@ -35,7 +35,7 @@ Trois niveaux, comme Udemy Business (leçon, cours, parcours) :
 | **Formation** | Une suite ordonnée de leçons et de quiz, rangée en sections | « Word pour l'équipe projet » |
 | **Parcours** | Une suite ordonnée de formations, pour un métier ou une arrivée | « Arrivée d'un comptable » |
 
-Le brief ne nomme que le « parcours » (une liste de vidéos, de guides et de quiz). Le niveau « formation » est une proposition, à trancher en question 1.
+Le brief ne nomme que le « parcours » (une liste de vidéos, de guides et de quiz). Le niveau « formation » s'y ajoute (décision 1).
 
 ## 3. Côté apprenant
 
@@ -69,7 +69,7 @@ L'apprenant ne voit jamais la conversation du créateur, les postes, ni l'abonne
 | **Catégories et logiciels** | Les rubriques du catalogue de l'entreprise |
 | **Apparence** | Le logo et les couleurs de l'espace apprenant, un mot d'accueil |
 | **Liens de partage** | Le lien d'un tuto seul : désactivable, mot de passe et date de fin en option, nombre de vues |
-| **Rôles** | Un **responsable d'équipe** suit et attribue pour ses équipes seulement (nouveau, à trancher en question 3) |
+| **Rôles** | Un **responsable d'équipe** suit et attribue pour ses équipes seulement (nouveau, décision 3) |
 
 **Dans la conversation** : `build_course`, `generate_quiz`, `assign_course` et `get_progress`, ceux du brief. Chaque action qui touche des personnes (attribuer, relancer, publier) passe par une carte de confirmation, comme aujourd'hui.
 
@@ -78,7 +78,6 @@ L'apprenant ne voit jamais la conversation du créateur, les postes, ni l'abonne
 | Module | Ce qu'il contient |
 | --- | --- |
 | **Tableau de bord e-learning** | Par entreprise : formations publiées, apprenants actifs, formations terminées, attestations |
-| **Limites par plan** | Nombre de formations, de parcours et d'attributions ; liens de partage et attestations personnalisées selon le plan (à trancher en question 5) |
 | **Modèles par défaut** | Les e-mails (attribution, relance, félicitations) et l'attestation, que chaque entreprise peut reprendre |
 | **Catégories par défaut** | Les rubriques proposées à une nouvelle entreprise |
 | **Support** | Voir les formations d'une entreprise en lecture seule ; désactiver un lien de partage ; tout est journalisé |
@@ -109,7 +108,7 @@ Une application de ce niveau dépasse les 3 à 5 semaines prévues au plan pour 
 | **2. Formations et quiz** | Éditeur de formation avec sections ; quiz écrit par l'IA et éditeur ; lecteur de cours avec programme ; avancement ; `build_course` et `generate_quiz` | Depuis la conversation, tu assembles une formation de 5 leçons avec quiz. En salarié, tu la suis |
 | **3. Attribuer et suivre** | Attributions avec échéance ; « Mes formations » ; tableaux de suivi ; export CSV ; relances réglables ; notifications ; `assign_course` et `get_progress` | Tu attribues à une équipe, tu vois l'avancement, une relance part avant l'échéance |
 | **4. Attestations, parcours et partage** | Attestation PDF avec version et lien de vérification ; modèle par entreprise ; parcours ; liens de partage | Tu obtiens l'attestation en salarié ; un lien désactivé est refusé |
-| **5. Super-admin et finitions** | Tableau de bord e-learning ; limites par plan ; modèles par défaut ; responsable d'équipe ; apparence de l'espace apprenant | Tu règles une limite de plan et tu la vois s'appliquer |
+| **5. Super-admin et finitions** | Tableau de bord e-learning ; modèles par défaut ; responsable d'équipe ; apparence de l'espace apprenant | Tu changes le modèle d'attestation par défaut, et un responsable d'équipe ne voit que son équipe |
 
 Les critères 8 et 13 du brief sont atteints à la fin du palier 4.
 
@@ -123,15 +122,15 @@ Les critères 8 et 13 du brief sont atteints à la fin du palier 4.
 - Les tâches planifiées et l'envoi d'e-mails existent.
 - Il n'y a encore ni publication, ni catalogue, ni logiciel déclaré, ni espace apprenant : un apprenant connecté ne voit aujourd'hui presque rien.
 
-## 9. Questions à trancher
+## 9. Décisions du fondateur (11/11/2026)
 
-1. **Trois niveaux ou deux ?** Tuto, formation et parcours, comme Udemy Business (ma proposition) ; ou seulement tuto et parcours, comme le brief l'écrit.
-2. **Le catalogue libre et l'inscription.** Un apprenant qui ouvre une formation du catalogue sans qu'elle lui soit attribuée : est-il inscrit et suivi comme les autres, avec attestation à la fin (ma proposition), ou regarde-t-il sans suivi ?
-3. **Le responsable d'équipe.** Ajoute-t-on ce rôle, qui suit et attribue pour ses équipes seulement ? Il n'est pas dans le brief.
-4. **Les fonctions de la section 13.** Lesquelles entrent dans ce lot ? Celles qui touchent l'e-learning sont : l'onboarding automatique (C3), la traduction (C5), les retours des apprenants et les statistiques par étape (C6), la traçabilité d'audit (C8). Ma proposition : aucune maintenant, l'architecture les accueille.
-5. **Les limites par plan.** Limite-t-on le nombre de formations ou d'apprenants selon le plan, ou seuls les sièges comptent, comme aujourd'hui (ma proposition) ?
-6. **Fin d'une leçon.** Une leçon est « terminée » quand la vidéo est vue à 90 % (ma proposition), ou seulement quand l'apprenant clique « J'ai terminé » ?
-7. **Ce qu'on ne reprend pas** (section 1) : es-tu d'accord pour laisser de côté les avis, les forums et les notes des apprenants sur les formations ?
+1. **Trois niveaux** : tuto, formation, parcours.
+2. **Catalogue libre** : un apprenant qui ouvre une formation sans attribution est inscrit et suivi comme les autres, avec attestation à la fin.
+3. **Responsable d'équipe** : le rôle est ajouté, au palier 5. Il suit et attribue pour ses équipes seulement.
+4. **Section 13** : aucune fonction (C3, C5, C6, C8) n'entre dans ce lot. L'architecture les accueille.
+5. **Limites par plan** : aucune sur les formations ni sur les apprenants. Seuls les sièges comptent.
+6. **Fin d'une leçon** : la vidéo vue à 90 %.
+7. **Laissés de côté** : les avis, les forums et les notes des apprenants.
 
 ## Sources
 

@@ -305,7 +305,7 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
   - **Apprenant** : il voit ses parcours attribués, et aussi tout le catalogue publié de son entreprise. La règle « ne voit que ce qui lui est attribué » devient « ses parcours et le catalogue publié de son entreprise ».
   - **Quiz** : un quiz par tuto, écrit par l'IA depuis le scénario, modifiable ; seuil de 80 % par défaut, réglable ; essais illimités.
   - **Relances** : réglables par entreprise, par l'admin.
-- **Précision du fondateur (11/11)** : une vraie application e-learning, façon Coursera ou Udemy, complète côté apprenant, côté admin du client et côté super-admin. La conception est dans `docs/notes/lot-6-conception.md`, à valider avant tout code : elle remplace le découpage ci-dessous par cinq paliers.
+- **Précision du fondateur (11/11)** : une vraie application e-learning, façon Coursera ou Udemy, complète côté apprenant, côté admin du client et côté super-admin. La conception est dans `docs/notes/lot-6-conception.md`, validée le 11/11 avec ses sept décisions : elle remplace le découpage ci-dessous par cinq paliers.
 - **Premier découpage (minimum), remplacé par la conception.**
   - **A. Publier et le catalogue** : le bouton « Publier », le catalogue par logiciel, l'espace apprenant qui le lit.
   - **B. Les parcours** : une suite ordonnée de tutos, et l'outil `build_course` dans la conversation.
