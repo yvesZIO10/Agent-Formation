@@ -471,3 +471,26 @@ Décisions du fondateur du 09/11 :
 
 **Vérifié** : à la fin du troisième essai, la fenêtre Paint de l'agent est fermée. Les quatre fenêtres laissées par les essais d'avant le correctif sont restées intactes : l'agent ne ferme que ce qu'il a ouvert. Une première vérification les avait crues fermées, parce qu'elle cherchait le processus `Paint` au lieu de `mspaint`.
 
+## Chantier 4 : les cas du navigateur en arrière-plan (11/11)
+
+**Rappel** : pour un tuto web, l'agent travaille dans son propre Chrome, avec son propre profil, piloté de l'intérieur et caché derrière les fenêtres de la personne. Ces cas se passent dans ce Chrome-là.
+
+**Ce qui est fait** (`feat/navigateur-cas`, empilée sur la PR 53)
+- **Un nouvel onglet ouvert par un lien, un formulaire ou `window.open` s'ouvre dans le même onglet.** Un script est posé dans chaque page avant les siens (`Page.addScriptToEvaluateOnNewDocument`). L'agent, le regard et le film suivent la page sans rien de plus.
+- **Les alertes, confirmations, saisies et « quitter la page ? »** sont acceptées dès qu'elles s'ouvrent, pendant l'attente de la commande, et notées dans le journal de l'agent. Avant, une alerte bloquait la page, et le geste attendait 30 s. Le geste qui ouvre la boîte a déjà passé la garde.
+- **L'impression ne part jamais.**
+- **Les téléchargements** vont dans le dossier `Téléchargements` du profil de l'agent, jamais dans ceux de la personne.
+
+**Tests** :
+- un faux Chrome ouvre une confirmation au milieu d'un clic, et l'agent l'accepte puis reçoit sa réponse ;
+- le script de page est vérifié.
+
+**Essai réel** : une page d'essai servie en local, avec un lien vers un nouvel onglet, une confirmation, l'impression et un téléchargement. La consigne demandait d'ouvrir la fiche, revenir, marquer comme lu, imprimer et télécharger.
+- L'exploration a donné 5 étapes, et la répétition est passée à la première prise.
+- La fiche s'est ouverte dans le même onglet.
+- La confirmation a été acceptée, à l'exploration comme à la répétition.
+- L'impression n'a rien ouvert.
+- Le modèle est arrivé dans le dossier de l'agent.
+
+**Reste à décider** : le choix d'un fichier (« Joindre », « Importer »). L'agent ne doit jamais prendre un fichier du poste au hasard. La proposition : un fichier d'exemple joint par le créateur à sa demande.
+

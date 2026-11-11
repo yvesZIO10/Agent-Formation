@@ -30,6 +30,17 @@ const DRAPEAUX: [&str; 8] = [
     "--no-default-browser-check",
 ];
 const DELAI_CDP: Duration = Duration::from_secs(30);
+
+/// Posé dans chaque page avant ses propres scripts (chantier 4 du lot 5) : un nouvel onglet s'ouvre dans le même,
+/// que le film, le regard et l'agent suivent ; l'impression ne part jamais, ni vers une imprimante ni en PDF.
+const SCRIPT_PAGE: &str = r#"(() => {
+  const ici = (u) => { if (u) { location.href = new URL(String(u), location.href).href; } return window; };
+  window.open = (u) => ici(u);
+  const meme = (e) => { const c = e.target && e.target.closest && e.target.closest('a[target], form[target]'); if (c && c.target !== '_self') { c.target = '_self'; } };
+  document.addEventListener('click', meme, true);
+  document.addEventListener('submit', meme, true);
+  window.print = () => {};
+})();"#;
 const DOUBLE_CLIC: f64 = 0.5;
 
 /// Chrome ou Edge, dans le profil de l'agent : lui seul se pilote en arrière-plan.
@@ -136,10 +147,13 @@ impl Ws {
 struct Cdp {
     ws: Ws,
     n: u64,
+    /// Ce que le navigateur a fait de lui-même : une boîte de dialogue acceptée, pour le journal.
+    notes: Vec<String>,
 }
 
 impl Cdp {
-    /// Une commande et sa réponse ; les événements reçus entre-temps sont ignorés.
+    /// Une commande et sa réponse. Une boîte de dialogue ouverte entre-temps bloquerait la page, et la réponse avec
+    /// elle : elle est acceptée sur-le-champ, et notée. Les autres événements sont ignorés.
     fn appeler(&mut self, methode: &str, params: Value) -> Result<Value, String> {
         self.n += 1;
         let id = self.n;
@@ -147,6 +161,10 @@ impl Cdp {
         self.ws.envoyer(&json!({"id": id, "method": methode, "params": params}).to_string()).map_err(erreur)?;
         loop {
             let lu: Value = serde_json::from_str(&self.ws.recevoir().map_err(erreur)?).map_err(|e| format!("{methode} : {e}"))?;
+            if lu["method"] == "Page.javascriptDialogOpening" {
+                self.accepter(&lu["params"]).map_err(erreur)?;
+                continue;
+            }
             if lu["id"].as_u64() == Some(id) {
                 return match lu.get("error") {
                     Some(e) => Err(format!("{methode} : {}", e["message"].as_str().unwrap_or("refusé"))),
@@ -154,6 +172,18 @@ impl Cdp {
                 };
             }
         }
+    }
+
+    /// Alerte, confirmation, saisie ou « quitter la page ? » : le geste qui l'a ouverte a déjà passé la garde, avant
+    /// d'être fait. Accepter est donc ce que le geste voulait ; une saisie garde sa valeur proposée.
+    fn accepter(&mut self, dialogue: &Value) -> io::Result<()> {
+        self.n += 1;
+        let texte = dialogue["defaultPrompt"].as_str().unwrap_or("");
+        let reponse = json!({"id": self.n, "method": "Page.handleJavaScriptDialog", "params": {"accept": true, "promptText": texte}});
+        self.ws.envoyer(&reponse.to_string())?;
+        let message: String = dialogue["message"].as_str().unwrap_or("").chars().take(200).collect();
+        self.notes.push(format!("{} acceptée : {message}", dialogue["type"].as_str().unwrap_or("boîte")));
+        Ok(())
     }
 }
 
@@ -283,7 +313,7 @@ impl Navigateur {
         let mut n = Self {
             arret: arret.clone(),
             processus,
-            cdp: Cdp { ws, n: 0 },
+            cdp: Cdp { ws, n: 0, notes: Vec::new() },
             hwnd,
             cadre: Cadre { dpr: 1.0, bord: 0.0, haut: 0.0, large: 1.0, hauteur: 1.0, interieur: (1.0, 1.0) },
             position: (0, 0),
@@ -295,9 +325,28 @@ impl Navigateur {
             // Sans habillage, le navigateur marche quand même : il est caché, et ne gêne personne.
             _habillage: crate::habillage::Habillage::montrer(arret.clone(), crate::habillage::Portee::Fenetre(hwnd)).ok(),
         };
+        n.preparer(profil)?;
         arret.pause(tache.attente)?; // Un écran d'accueil ne doit pas servir de référence.
         n.mesurer()?;
         Ok((n, Fenetre { hwnd, pid }))
+    }
+
+    /// Les boîtes de dialogue signalées, le script de chaque page, et les téléchargements dans le dossier de l'agent.
+    fn preparer(&mut self, profil: &Path) -> R<()> {
+        let cdp = &mut self.cdp;
+        cdp.appeler("Page.enable", json!({})).map_err(Echec::Relance)?;
+        cdp.appeler("Page.addScriptToEvaluateOnNewDocument", json!({"source": SCRIPT_PAGE})).map_err(Echec::Relance)?;
+        cdp.appeler("Runtime.evaluate", json!({"expression": SCRIPT_PAGE})).map_err(Echec::Relance)?;
+        let dossier = profil.join("Téléchargements");
+        let _ = fs::create_dir_all(&dossier);
+        // ponytail: l'API de la page, encore servie par Chrome ; Browser.setDownloadBehavior demande la session du navigateur.
+        let _ = cdp.appeler("Page.setDownloadBehavior", json!({"behavior": "allow", "downloadPath": dossier.to_string_lossy()}));
+        Ok(())
+    }
+
+    /// Les boîtes de dialogue acceptées depuis la dernière lecture.
+    pub fn notes(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.cdp.notes)
     }
 
     fn mesurer(&mut self) -> R<()> {
@@ -599,11 +648,68 @@ mod tests {
             assert_eq!(pong, b"ping");
         });
         let ws = Ws::connecter(&format!("ws://127.0.0.1:{port}/devtools/page/A")).unwrap();
-        let mut cdp = Cdp { ws, n: 0 };
+        let mut cdp = Cdp { ws, n: 0, notes: Vec::new() };
         let r = cdp.appeler("Page.captureScreenshot", json!({"format": "png"})).unwrap();
         assert_eq!(r["data"].as_str().unwrap().len(), 70_000);
         serveur.join().unwrap();
         assert!(Ws::connecter("ws://exemple.com:80/x").is_err(), "jamais ailleurs que sur ce poste");
+    }
+
+    /// Chantier 4 : une alerte ouverte par un clic bloquerait la page et la réponse au clic. Elle est acceptée aussitôt.
+    #[test]
+    fn une_boite_de_dialogue_est_acceptee_pendant_la_commande() {
+        let ecoute = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = ecoute.local_addr().unwrap().port();
+        let serveur = thread::spawn(move || {
+            let (mut s, _) = ecoute.accept().unwrap();
+            let mut requete = Vec::new();
+            let mut o = [0u8];
+            while !requete.ends_with(b"\r\n\r\n") {
+                s.read_exact(&mut o).unwrap();
+                requete.push(o[0]);
+            }
+            s.write_all(b"HTTP/1.1 101 Switching Protocols\r\n\r\n").unwrap();
+            let lire = |s: &mut TcpStream| -> Value {
+                let mut tete = [0u8; 2];
+                s.read_exact(&mut tete).unwrap();
+                let n = match tete[1] & 0x7F {
+                    126 => {
+                        let mut l = [0u8; 2];
+                        s.read_exact(&mut l).unwrap();
+                        u16::from_be_bytes(l) as usize
+                    }
+                    n => n as usize,
+                };
+                let mut masque = [0u8; 4];
+                s.read_exact(&mut masque).unwrap();
+                let mut corps = vec![0u8; n];
+                s.read_exact(&mut corps).unwrap();
+                serde_json::from_slice(&corps.iter().enumerate().map(|(i, o)| o ^ masque[i % 4]).collect::<Vec<u8>>()).unwrap()
+            };
+            let envoyer = |s: &mut TcpStream, texte: &str| {
+                let mut t = vec![0x81, 126];
+                t.extend((texte.len() as u16).to_be_bytes());
+                t.extend(texte.as_bytes());
+                s.write_all(&t).unwrap();
+            };
+            assert_eq!(lire(&mut s)["method"], "Input.dispatchMouseEvent");
+            envoyer(&mut s, r#"{"method":"Page.javascriptDialogOpening","params":{"type":"confirm","message":"Envoyer le formulaire ?","defaultPrompt":""}}"#);
+            let reponse = lire(&mut s);
+            assert_eq!((reponse["method"].as_str(), reponse["params"]["accept"].as_bool()), (Some("Page.handleJavaScriptDialog"), Some(true)));
+            envoyer(&mut s, r#"{"id":2,"result":{}}"#);
+            envoyer(&mut s, r#"{"id":1,"result":{}}"#);
+        });
+        let ws = Ws::connecter(&format!("ws://127.0.0.1:{port}/devtools/page/A")).unwrap();
+        let mut cdp = Cdp { ws, n: 0, notes: Vec::new() };
+        cdp.appeler("Input.dispatchMouseEvent", json!({"type": "mousePressed"})).unwrap();
+        serveur.join().unwrap();
+        assert_eq!(cdp.notes, ["confirm acceptée : Envoyer le formulaire ?"]);
+    }
+
+    #[test]
+    fn le_script_de_page_garde_tout_dans_l_onglet_et_n_imprime_pas() {
+        assert!(SCRIPT_PAGE.contains("window.open = ") && SCRIPT_PAGE.contains("c.target = '_self'"));
+        assert!(SCRIPT_PAGE.contains("'submit'") && SCRIPT_PAGE.contains("window.print = () => {}"));
     }
 
     #[test]
