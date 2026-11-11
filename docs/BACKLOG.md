@@ -66,7 +66,10 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic (zoom compris, décision du 09/11), guide dans la page et PDF | Claude | Essai réel du 09/11 |
 | ☑ | Titre court des demandes faites sans conversation | Claude | Décidé le 09/11 : écrit par Claude (Haiku) ; fait |
 | ☑ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») : textes, voix, pauses | Claude | Fait le 09/11 |
-| ☐ | Essai réel avec le vrai agent dans le bac à sable | Claude | |
+| ◐ | Essai réel complet, sur le PC du fondateur aux conditions du client (décidé le 11/11, plutôt que le bac à sable) | Fondateur et Claude | 11/11 : installateur, nouvel appairage, tuto Word de bout en bout réussis ; compte rendu dans `docs/notes/lot-5-rapport.md` |
+| ☑ | **Le premier montage n'avait pas de voix off** : aucun texte n'était écrit avant le film, il a fallu le demander dans le fil | Claude | Vu à l'essai du 11/11 ; corrigé (PR 55) : la plateforme écrit les parties vides avec Haiku dès que la vidéo filmée est prête |
+| ☑ | Le titre du fil, repris par la vidéo, restait la phrase du créateur quand le premier tour lançait un outil | Claude | Vu à l'essai du 11/11, corrigé (PR 55) |
+| ☑ | Un état animé dans le fil pendant l'envoi, la préparation et le montage de la vidéo | Claude | Demandé le 11/11, fait (PR 55) |
 | ☐ | Test client des 10 tutos | Fondateur | Condition pour livrer le lot |
 
 **Ordre proposé le 10/11, à confirmer :**
@@ -266,6 +269,8 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 
 #### 5. L'essai réel complet dans le bac à sable
 
+> **11/11 : fait sur le PC du fondateur**, aux vraies conditions du client, plutôt que dans le bac à sable (décision du fondateur). Voir `docs/notes/lot-5-rapport.md`.
+
 - **En quoi il consiste.** Le bac à sable Windows est un PC neuf, comme chez un client. J'y refais tout le parcours, sans raccourci.
 - **Ce que je ferai.**
   - Installer l'agent en silence et l'appairer.
@@ -360,6 +365,7 @@ Je ne les construis que quand tu les demandes, dans l'ordre que tu fixeras. Le m
 | ⏸ | Plafond de dépense de Claude | Fondateur | Toujours ouvert |
 | ☐ | Clés de test Paystack et OpenRouter à saisir de nouveau | Fondateur | |
 | ☐ | Signature de l'installateur et publication sur le Store | Fondateur et Claude | Après le lot 2 |
+| ☐ | **Comment le client obtient l'installateur** : la plateforme n'offre aucun lien aujourd'hui. Piste : faire comme Claude, une page de téléchargement selon les usages habituels | Fondateur | Pas encore tranché (11/11) ; pour les essais, on installe directement le fichier construit |
 | ☐ | Mettre à jour l'agent du « PC du fondateur » | Fondateur | Il a encore l'ancien agent |
 | ☐ | PR n° 1 et n° 2 du dépôt de capture (Agent-Formation-Capture) | Claude, sur accord | Ouvertes |
 | ☐ | Administration : retirer Alpine et l'ancien style d'Avatawork | Claude | Ancienne « PR 4 » de l'administration |

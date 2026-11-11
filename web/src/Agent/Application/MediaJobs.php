@@ -44,6 +44,7 @@ class MediaJobs
         private CompanyLogos $logos,
         private ShortTitles $titles,
         private GuidePages $pages,
+        private VoiceOverTexts $texts,
     ) {
     }
 
@@ -296,7 +297,10 @@ class MediaJobs
         }
         $asset->ready($output, $encrypted, $duration);
         $this->entitle($asset);
-        // The voice-over comes next, when one is set and the tutorial has something to say.
+        // The voice-over comes next, when one is set: what nobody wrote, the fast model writes (essai du 11/11).
+        if ($this->voices->current()->isConfigured()) {
+            $this->texts->complete($asset);
+        }
         if ($this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== []) {
             $asset->queueMontage();
         }

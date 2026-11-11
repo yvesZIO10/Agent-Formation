@@ -511,3 +511,35 @@ Décisions du fondateur du 09/11 :
   - La page affiche « Justificatif joint : justificatif-taxi.txt ».
   - Le scénario a 1 étape, et la répétition est passée à la première prise.
 
+
+## Chantier 5 : l'essai réel complet, sur le PC du fondateur (11/11)
+
+Le fondateur a choisi de faire l'essai sur son PC, aux vraies conditions du client, plutôt que dans le bac à sable.
+
+- **L'installateur.**
+  - Il est construit depuis main (agent du 11/11) en reprenant l'application de capture déjà empaquetée : aucun téléchargement.
+  - Le fondateur l'a installé lui-même.
+  - L'agent installé est bien celui de main, avec la même empreinte.
+- **L'appairage depuis zéro.**
+  - L'ancien PC est révoqué, et l'agent efface son jeton.
+  - « Appairer mon PC » ouvre la fenêtre « Relier ce poste ? », puis « Poste relié ».
+  - Le PC est en ligne moins d'une minute après.
+  - Détail : il prend le nom de la personne (« Yves Sieni »), et non celui du PC.
+- **Le tuto Word « créer un tableau ».**
+  - Exploration : 45 s, 3 étapes, environ 0,11 $. Word se referme seul.
+  - Validation et répétition : réussies à la première prise.
+  - Film : 55 s.
+  - Puis l'envoi, la préparation, le lecteur, les chapitres et les sous-titres.
+- **Ce qui accroche.**
+  - **Pas de voix off au premier montage.** Aucun texte n'avait été écrit avant le film. Le fondateur a dû le demander, et `edit_video` a écrit les textes puis relancé le montage, sans refilmer. Corrigé (PR 55) :
+    - dès que la vidéo filmée est prête, `VoiceOverTexts` fait écrire par Haiku les parties restées vides : l'introduction, chaque étape filmée, la conclusion ;
+    - ce que le créateur ou Claude a écrit est gardé, et le scénario validé n'est pas touché : les textes sont rangés comme des corrections de la vidéo ;
+    - si Claude n'est pas réglé ou ne répond pas, la vidéo reste filmée, sans voix, comme avant ;
+    - essai à blanc sur la vidéo Word, avec le vrai Claude : cinq textes justes en 3,8 s, sans rien enregistrer.
+  - **Rien ne bougeait pendant le montage.** La pastille affichait « Le tuto est enregistré », avec une icône fixe. Corrigé (PR 55) :
+    - pendant l'envoi, la préparation et le montage, le fil montre une carte animée ;
+    - pendant le montage, cette carte allume tour à tour la voix off, les sous-titres, les chapitres et l'assemblage ;
+    - la pastille tourne, et les suggestions attendent la fin.
+  - **Comment le client obtient l'installateur** : la plateforme n'a aucun lien. Ce n'est pas encore tranché, avec une piste : faire comme Claude, avec une page de téléchargement.
+  - **Le titre de la vidéo reprenait la phrase du créateur** (« Je veux tu tuto pour créer un tableau dans word »). Le fil n'était nommé par Haiku que s'il y avait une seule réponse ; or le premier tour d'un tuto lance un outil et répond deux fois. Corrigé (PR 55) : le fil est nommé après le premier message du créateur. Le vrai Haiku donne « Créer un tableau dans Word ». Les fils déjà créés gardent leur titre.
+  - **Second essai (11/11)** : la voix off est là dès le premier montage, sans rien demander.
