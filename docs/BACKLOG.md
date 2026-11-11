@@ -36,7 +36,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Choisir la voix à l'écoute | Fondateur | « coral » d'OpenAI, le 09/11 |
 | ☑ | **B. Au film** : zooms d'OpenScreen comptés, instant du clic de chaque étape | Claude | Essai réel du 09/11 ; anneau essayé puis écarté par le fondateur |
 | ☑ | Choisir le poste qui tourne une demande : aujourd'hui, n'importe quel poste de l'entreprise peut la prendre, y compris le PC du fondateur pendant un essai | Fondateur | Décidé le 09/11 : le créateur choisit le poste ; **révisé le 10/11** : pas de choix du PC, des PC indépendants et un forfait par créateur |
-| ◐ | Des PC indépendants et la facturation par sièges, comme Claude Team (siège Créateur, siège Apprenant à petit prix) | Claude | Plan approuvé le 10/11 : PR A, B et C (détail plus bas) ; à faire avant le test client |
+| ☑ | Des PC indépendants et la facturation par sièges, comme Claude Team (siège Créateur, siège Apprenant à petit prix) | Claude | Fusionné les 10 et 11/11 (PR 49, 50 et 51) ; les vrais prix restent à fixer par le fondateur |
 | ☐ | Image Piper (voix locale de secours, environ 60 Mo à télécharger) | Fondateur | Pas maintenant (décision du 09/11) |
 | ☑ | **C. Montage** : voix calée étape par étape, sous-titres tirés de la voix | Claude | Essai réel du 09/11 ; introduction sur la première image, sans image de titre |
 | ☑ | Noter le coût de chaque appel de voix (prépare C12) | Claude | Fait le 09/11 : coût par piste et total par vidéo |
@@ -54,8 +54,8 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | Les suggestions de suite, dessinées et placées comme celles de Perplexity (liste, flèche ↳, séparateurs) | Claude | Fait le 10/11 (PR 45) |
 | ☑ | L'agent ouvre n'importe quel logiciel installé, nommé par le créateur (menu Démarrer, Bureau, emplacement) | Claude | Essai réel du 10/11 : HTTrack (Bureau seul) réussi, logiciel introuvable bien signalé ; Paint échoue sur le glissé (voir ci-dessous) |
 | ☑ | **Un seul standard pour tous les logiciels** : Office jugé à l'écran comme les autres, enregistrement par les boutons du logiciel quand la consigne le demande | Fondateur, puis Claude | Décidé le 10/11 ; le contrôle du fichier propre à Office est retiré de l'agent |
-| ◐ | **Le geste « glisser »** : dessiner, déplacer, régler un curseur | Claude | Décidé le 10/11 ; PR 53 ouverte, essai Paint réussi le 11/11 |
-| ◐ | Un logiciel ouvert par l'agent se ferme sans enregistrer (Paint laissait sa question ouverte) | Claude | Vu par le fondateur le 11/11 ; corrigé dans la PR 53 |
+| ☑ | **Le geste « glisser »** : dessiner, déplacer, régler un curseur | Claude | Fusionné le 11/11 (PR 53), essai Paint réussi |
+| ☑ | Un logiciel ouvert par l'agent se ferme sans enregistrer (Paint laissait sa question ouverte) | Claude | Vu par le fondateur le 11/11 ; corrigé et fusionné (PR 53) |
 | ☑ | Remise en état entre répétition et film pour un logiciel métier | Fondateur | Décidé le 10/11 : l'agent ne supprime rien, il le signale dans le fil (PR 45) |
 | ☑ | Guide mis en scène à la manière de shots.so : capture mise en scène, PDF A4 et diaporama rendus par Chromium, PNG et animations par étape, style par entreprise, mise en page par étape | Claude | Fait le 10/11 (PR 47, captures du poste en PR 46) ; essai réel avec les captures du poste fait le 10/11 (Wikipédia, 3 étapes), loupe et titres des étapes corrigés |
 | ⏸ | **Le guide PDF ne convient pas au fondateur** : à reprendre | Fondateur, puis Claude | Dit le 10/11 ; on y reviendra, le fondateur dira ce qui ne va pas |
@@ -66,7 +66,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | **D. Guide** : logo de l'entreprise, image par étape à l'instant du clic (zoom compris, décision du 09/11), guide dans la page et PDF | Claude | Essai réel du 09/11 |
 | ☑ | Titre court des demandes faites sans conversation | Claude | Décidé le 09/11 : écrit par Claude (Haiku) ; fait |
 | ☑ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») : textes, voix, pauses | Claude | Fait le 09/11 |
-| ◐ | Essai réel complet, sur le PC du fondateur aux conditions du client (décidé le 11/11, plutôt que le bac à sable) | Fondateur et Claude | 11/11 : installateur, nouvel appairage, tuto Word de bout en bout réussis ; compte rendu dans `docs/notes/lot-5-rapport.md` |
+| ☑ | Essai réel complet, sur le PC du fondateur aux conditions du client (décidé le 11/11, plutôt que le bac à sable) | Fondateur et Claude | Fait le 11/11 : installateur, appairage, trois tutos Word et un tuto web de bout en bout, stockage et accès vérifiés ; compte rendu dans `docs/notes/lot-5-rapport.md` |
 | ☑ | **Le premier montage n'avait pas de voix off** : aucun texte n'était écrit avant le film, il a fallu le demander dans le fil | Claude | Vu à l'essai du 11/11 ; corrigé (PR 55) : la plateforme écrit les parties vides avec Haiku dès que la vidéo filmée est prête |
 | ☑ | Le titre du fil, repris par la vidéo, restait la phrase du créateur quand le premier tour lançait un outil | Claude | Vu à l'essai du 11/11, corrigé (PR 55) |
 | ☑ | Un état animé dans le fil pendant l'envoi, la préparation et le montage de la vidéo | Claude | Demandé le 11/11, fait (PR 55) |

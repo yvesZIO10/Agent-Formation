@@ -559,3 +559,15 @@ Demande du fondateur : un tableau Word de backlog, rempli d'exemples. Le fil a r
 - **Reste.**
   - **Rejoué en réel le 11/11**, avec le nouvel agent sur le PC du fondateur : la même demande réussit en 2 min 37 (7 min 30 et un échec avant). Le tableau est rempli d'une seule saisie, et le scénario a 4 étapes au lieu de 61 gestes.
   - Question ouverte, au fondateur : un tuto de dizaines d'étapes de saisie est long et répétitif ; faut-il que Claude propose d'emblée des exemples plus courts ?
+
+## Fin de l'essai réel complet : stockage et accès (11/11)
+
+- **Quatre tutos faits dans la journée par le fondateur, sur son PC** : trois dans Word (dont le tableau de backlog, 58 s) et un sur le web (Wikipédia). Tous sont prêts, avec leur montage.
+- **Stockage** (lecture seule, depuis le conteneur de la plateforme).
+  - Chaque vidéo a ses fichiers sous `media/<entreprise>/<vidéo>/` : 80 à 123 fichiers, 20 à 35 Mo.
+  - On y trouve les listes de lecture filmées et montées, les segments, les 5 ou 6 pistes de voix, les images du guide, les animations et les PDF.
+  - Les 854 objets du bucket sont tous sous `media/<entreprise>/` : rien à la racine, rien hors d'une entreprise.
+- **Accès sans droit.**
+  - Un anonyme reçoit 403 du stockage (liste de lecture, segment, liste du bucket) et 401 de la plateforme (vidéo, clé, liste maîtresse).
+  - Avec la session du fondateur, sa vidéo demandée au nom de chacune des 6 autres entreprises de la base : 404, pour la vidéo comme pour la clé. Leurs postes et leurs fils : 404 aussi.
+- **Limite.** Je n'ai pas essayé depuis le compte d'un membre d'une autre entreprise : je ne saisis aucun identifiant. Ce sens-là est couvert par les tests automatiques (`WorkspaceIsolationTest`, `MediaPlaybackTest`).
