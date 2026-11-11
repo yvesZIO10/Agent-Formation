@@ -434,3 +434,40 @@ Décisions du fondateur du 09/11 :
 - Recueillir ce que le fondateur a vu : la carte de permission, son compte à rebours, le halo, la pastille, le bandeau « Arrêter ».
 - Décider du geste « glisser ».
 
+## Chantier 3 : le geste « glisser » (10 et 11/11)
+
+**Décision du fondateur** : ajouter le geste.
+
+**Ce qui est fait** (`feat/glisser`, empilée sur la PR 52)
+- **Agent.**
+  - Une action `left_click_drag` va de la cible, le départ, à la valeur, l'arrivée.
+  - Le regard rend le point d'arrivée. Son complément de consigne n'est envoyé que pour un glissé : les autres requêtes restent celles du lot 0.
+  - Le geste est joué comme une main, et le bouton est toujours relâché.
+  - La compilation sait écrire un glissé.
+- **Plateforme.**
+  - Le glissé est accepté dans un scénario, son arrivée est obligatoire.
+  - Il a son titre, « Glisser de « … » vers « … » », que le canevas sait écrire et relire.
+  - L'outil de correction en conversation décrit le départ et l'arrivée.
+- **Trouvés à l'essai et corrigés.**
+  - Une compilation a rendu un clic sans cible, un raté isolé de Claude. Désormais, un geste sans cible ou un glissé sans arrivée fait réécrire le scénario une fois.
+  - Paint laissait sa question « Voulez-vous enregistrer votre travail ? » ouverte sur le poste. C'est le fondateur qui l'a vu. Désormais, tout logiciel ouvert par l'agent se ferme en répondant « Ne pas enregistrer », et une fenêtre ouverte par la personne avant la prise reste intacte.
+
+**Essais réels sur Paint, « dessiner un rectangle »**
+1. **Le scénario compilé est vide.** C'est le raté de Claude, depuis corrigé.
+2. **Réussi.** Le scénario a 2 étapes : l'outil Rectangle, puis un glissé sur la toile. La répétition est passée à la première prise.
+3. **Réussi avec la fermeture corrigée.** Paint est fermé à la fin.
+
+**Tests**
+- Agent :
+  - le geste à la souris ;
+  - la question du regard ;
+  - le rejeu d'un glissé ;
+  - la recompilation d'un scénario incomplet.
+- Plateforme :
+  - le titre ;
+  - le scénario transmis à l'agent ;
+  - le glissé sans arrivée refusé ;
+  - l'aller-retour du canevas.
+
+**À vérifier** : à la fin du troisième essai, les quatre fenêtres Paint laissées par les essais précédents avaient disparu. L'agent ne coupe que le processus de sa propre fenêtre. Il faut savoir si le fondateur les a fermées lui-même.
+
