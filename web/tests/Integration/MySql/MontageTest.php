@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Application\MediaJobs;
+use Agent\Application\VoiceOverTexts;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Ai\Application\Voice\Speech;
@@ -182,6 +183,39 @@ final class MontageTest extends AgentTestCase
             self::assertCount(1, $claude->requests, 'asked once');
         } finally {
             $relay->setValue($titles, $real);
+        }
+    }
+
+    /** Essai du 11/11: the scenario accepted as proposed has nothing to say; the fast model writes what is empty, once. */
+    public function testAVoiceNobodyWroteIsWrittenByTheFastModel(): void
+    {
+        $claude = new FakeGuardedClient([new Response\JsonResponse(['content' => [['type' => 'text', 'text' => json_encode([
+            'introduction' => 'Pas gardée : le créateur a écrit la sienne.',
+            'etapes' => ['Cliquez sur Nouvelle facture.', 'Saisissez le nom du client.'],
+            'conclusion' => 'La facture est prête.',
+        ])]]])]);
+        $texts = $this->service(VoiceOverTexts::class);
+        $relay = new ReflectionProperty(VoiceOverTexts::class, 'relay');
+        $real = $relay->getValue($texts);
+        $relay->setValue($texts, new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test'));
+        try {
+            $this->fakeVoices($this->openAi);
+            $asset = $this->ready(written: false);
+            self::assertCount(1, $claude->requests, 'asked once');
+            $asked = json_decode((string) $claude->requests[0]->getBody(), true);
+            self::assertSame(ShortTitles::MODEL, $asked['model']);
+            self::assertSame(['Nouvelle facture', 'Client'], array_column(json_decode($asked['messages'][0]['content'], true)['etapes'], 'cible'), 'the filmed steps, as data');
+            self::assertSame(MediaAssetEntity::MONTAGE_PENDING, $this->row($asset)['montage'], 'a voice from the first montage');
+
+            array_push($this->openAi->answers, self::sound(2000), self::sound(4000), self::sound(1000), self::sound(1500));
+            $job = $this->json($this->call('/jobs/next'));
+            self::assertSame(['introduction', 'step', 'step', 'conclusion'], array_column($job['tracks'], 'part'));
+            $said = array_map(static fn($r): string => json_decode((string) $r->getBody(), true)['input'] ?? '', $this->openAi->requests);
+            self::assertContains('Voici comment saisir une facture.', $said, 'what the creator wrote is kept');
+            self::assertContains('Saisissez le nom du client.', $said);
+            self::assertNotContains('Pas gardée : le créateur a écrit la sienne.', $said);
+        } finally {
+            $relay->setValue($texts, $real);
         }
     }
 
@@ -458,7 +492,7 @@ final class MontageTest extends AgentTestCase
     }
 
     /** A filmed video of two steps, sent, then prepared by the worker as in lot 4. */
-    private function ready(bool $captures = false): MediaAssetEntity
+    private function ready(bool $captures = false, bool $written = true): MediaAssetEntity
     {
         $agent = $this->paired()['token'];
         $requestId = $this->trainingRequest();
@@ -508,9 +542,11 @@ final class MontageTest extends AgentTestCase
         self::assertNotNull($scenario);
         $text = $scenario->getScenario();
         $text['introduction'] = 'Voici comment **saisir** une facture.';
-        $text['conclusion'] = 'La facture est enregistrée.';
-        $text['etapes'][0]['commentaire'] = 'Ouvrez la facture. Puis cliquez sur Nouvelle.';
-        $text['etapes'][1]['commentaire'] = 'Saisissez le client.';
+        if ($written) {
+            $text['conclusion'] = 'La facture est enregistrée.';
+            $text['etapes'][0]['commentaire'] = 'Ouvrez la facture. Puis cliquez sur Nouvelle.';
+            $text['etapes'][1]['commentaire'] = 'Saisissez le client.';
+        }
         $scenario->rewrite($text);
         $this->em()->flush();
 

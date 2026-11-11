@@ -531,7 +531,11 @@ Le fondateur a choisi de faire l'essai sur son PC, aux vraies conditions du clie
   - Film : 55 s.
   - Puis l'envoi, la préparation, le lecteur, les chapitres et les sous-titres.
 - **Ce qui accroche.**
-  - **Pas de voix off au premier montage.** Aucun texte n'avait été écrit avant le film. Le fondateur a dû le demander, et `edit_video` a écrit les textes puis relancé le montage, sans refilmer. À corriger : la voix off doit être là d'emblée.
+  - **Pas de voix off au premier montage.** Aucun texte n'avait été écrit avant le film. Le fondateur a dû le demander, et `edit_video` a écrit les textes puis relancé le montage, sans refilmer. Corrigé (PR 55) :
+    - dès que la vidéo filmée est prête, `VoiceOverTexts` fait écrire par Haiku les parties restées vides : l'introduction, chaque étape filmée, la conclusion ;
+    - ce que le créateur ou Claude a écrit est gardé, et le scénario validé n'est pas touché : les textes sont rangés comme des corrections de la vidéo ;
+    - si Claude n'est pas réglé ou ne répond pas, la vidéo reste filmée, sans voix, comme avant ;
+    - essai à blanc sur la vidéo Word, avec le vrai Claude : cinq textes justes en 3,8 s, sans rien enregistrer.
   - **Rien ne bougeait pendant le montage.** La pastille affichait « Le tuto est enregistré », avec une icône fixe. Corrigé (PR 55) :
     - pendant l'envoi, la préparation et le montage, le fil montre une carte animée ;
     - pendant le montage, cette carte allume tour à tour la voix off, les sous-titres, les chapitres et l'assemblage ;
