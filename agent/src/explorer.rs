@@ -15,8 +15,12 @@ use crate::journal::{self, Evenement};
 use crate::plateforme;
 use crate::rejeu::{Action, Etape, Guide, Tache, copier_document, lire_guide, remettre};
 
-const MAX_TOURS: usize = 40;
-const MAX_SECONDES: f64 = 300.0;
+const MAX_TOURS: usize = 60;
+/// Un tableau à remplir prend plus de 5 minutes, à 3 ou 4 secondes le geste (essai du 11/11) : 15 minutes.
+const MAX_SECONDES: f64 = 900.0;
+/// Dit dans le fil tel quel : ce que le créateur peut faire, pas ce que l'agent a compté.
+const TROP_LONGUE: &str =
+    "ÉCHEC : la tâche est trop longue à explorer d'un coup. Demandez un exemple plus court, ou coupez le tuto en deux.";
 const PAS_MONTRER: f64 = 0.2;
 
 /// Ce que la création demande, d'où qu'elle vienne.
@@ -278,7 +282,7 @@ fn parcourir(
         vec![utilisateur(json!(format!("Logiciel : {}. {}\n\nActions interdites : {interdits}.", d.logiciel, d.consigne)))];
     for tour in 0..MAX_TOURS {
         if debut.elapsed().as_secs_f64() > MAX_SECONDES {
-            return Ok("ÉCHEC : délai dépassé".into());
+            return Ok(TROP_LONGUE.into());
         }
         d.arret.garde()?;
         let r = d.claude.piloter(&messages, usage).map_err(banc)?;
@@ -294,6 +298,10 @@ fn parcourir(
         }
         let (mut resultats, mut panne) = (Vec::new(), false);
         for appel in &r.appels {
+            // Un seul tour peut porter des dizaines de gestes : le délai se compte aussi entre eux.
+            if debut.elapsed().as_secs_f64() > MAX_SECONDES {
+                return Ok(TROP_LONGUE.into());
+            }
             if panne {
                 resultats.push(resultat(appel, "Non exécuté : une action précédente a échoué.", None, true));
                 continue;
@@ -408,7 +416,7 @@ fn parcourir(
         }
         messages.push(utilisateur(json!(resultats)));
     }
-    Ok("ÉCHEC : trop de tours".into())
+    Ok(TROP_LONGUE.into())
 }
 
 /// Le juge du rejeu pose ses questions sur les écrans mêmes du parcours, où chaque action a réussi : un critère qu'il

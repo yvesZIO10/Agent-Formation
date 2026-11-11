@@ -543,3 +543,19 @@ Le fondateur a choisi de faire l'essai sur son PC, aux vraies conditions du clie
   - **Comment le client obtient l'installateur** : la plateforme n'a aucun lien. Ce n'est pas encore tranché, avec une piste : faire comme Claude, avec une page de téléchargement.
   - **Le titre de la vidéo reprenait la phrase du créateur** (« Je veux tu tuto pour créer un tableau dans word »). Le fil n'était nommé par Haiku que s'il y avait une seule réponse ; or le premier tour d'un tuto lance un outil et répond deux fois. Corrigé (PR 55) : le fil est nommé après le premier message du créateur. Le vrai Haiku donne « Créer un tableau dans Word ». Les fils déjà créés gardent leur titre.
   - **Second essai (11/11)** : la voix off est là dès le premier montage, sans rien demander.
+
+## Après l'essai : une exploration longue coupée à 5 minutes (11/11)
+
+Demande du fondateur : un tableau Word de backlog, rempli d'exemples. Le fil a répondu « délai dépassé ».
+
+- **Audit.**
+  - Ce n'était pas un refus de Claude : l'agent coupe l'exploration à 5 minutes, et celle-ci a duré 7 min 30.
+  - Le tableau demandait 61 gestes, à 3 ou 4 secondes le geste (écran stable, garde Haiku).
+  - L'agent avait d'abord tapé tout le tableau d'un bloc, avec des tabulations. Une tabulation partait comme un caractère, pas comme la touche Tab : tout restait dans la première cellule. Il a tout effacé et recommencé cellule par cellule, soit 3 minutes perdues.
+- **Corrections** (`fix/exploration-longue`).
+  - Dans une saisie, une tabulation est frappée comme la touche Tab, comme l'était déjà le retour à la ligne.
+  - La limite passe de 5 à 15 minutes et de 40 à 60 tours ; elle est aussi vérifiée entre deux gestes d'un même tour.
+  - Le fil dit quoi faire : « la tâche est trop longue à explorer d'un coup. Demandez un exemple plus court, ou coupez le tuto en deux ».
+- **Reste.**
+  - L'agent installé sur le PC du fondateur est à remplacer pour en profiter, puis la demande du tableau est à rejouer.
+  - Question ouverte, au fondateur : un tuto de dizaines d'étapes de saisie est long et répétitif ; faut-il que Claude propose d'emblée des exemples plus courts ?
