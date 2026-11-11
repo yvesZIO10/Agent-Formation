@@ -68,6 +68,7 @@ Le plan est dans `docs/notes/lot-5-plan.md`, approuvé le 09/11. Le test client 
 | ☑ | **E. Corrections** : l'outil `edit_video` dans la conversation (« refais la voix off plus courte », « ralentis l'étape 3 ») : textes, voix, pauses | Claude | Fait le 09/11 |
 | ◐ | Essai réel complet, sur le PC du fondateur aux conditions du client (décidé le 11/11, plutôt que le bac à sable) | Fondateur et Claude | 11/11 : installateur, nouvel appairage, tuto Word de bout en bout réussis ; compte rendu dans `docs/notes/lot-5-rapport.md` |
 | ☑ | **Le premier montage n'avait pas de voix off** : aucun texte n'était écrit avant le film, il a fallu le demander dans le fil | Claude | Vu à l'essai du 11/11 ; corrigé (PR 55) : la plateforme écrit les parties vides avec Haiku dès que la vidéo filmée est prête |
+| ☑ | Le titre du fil, repris par la vidéo, restait la phrase du créateur quand le premier tour lançait un outil | Claude | Vu à l'essai du 11/11, corrigé (PR 55) |
 | ☑ | Un état animé dans le fil pendant l'envoi, la préparation et le montage de la vidéo | Claude | Demandé le 11/11, fait (PR 55) |
 | ☐ | Test client des 10 tutos | Fondateur | Condition pour livrer le lot |
 

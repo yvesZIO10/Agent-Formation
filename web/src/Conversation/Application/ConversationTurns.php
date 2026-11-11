@@ -570,15 +570,22 @@ class ConversationTurns
         }
     }
 
-    /** After the first answer of a thread, a title of a few words, by the fast model. Best effort. */
+    /**
+     * After the first turn of a thread, a title of a few words, by the fast model. Best effort.
+     * Counted by what the creator said, not by the answers: a first turn that calls a tool
+     * answers twice, and kept its first words as title (essai du 11/11).
+     */
     private function entitleAfterFirstAnswer(ConversationEntity $conversation): void
     {
-        $answers = array_filter($this->messages($conversation), static fn(ConversationMessageEntity $m): bool => $m->getRole() === MessageRole::ASSISTANT);
-        if (count($answers) !== 1) {
+        $said = array_values(array_filter(
+            $this->messages($conversation),
+            static fn(ConversationMessageEntity $m): bool => $m->getRole() === MessageRole::USER && !$m->isToolResults(),
+        ));
+        if (count($said) !== 1) {
             return;
         }
-        $first = array_values(array_filter($this->messages($conversation), static fn(ConversationMessageEntity $m): bool => $m->getRole() === MessageRole::USER))[0] ?? null;
-        $words = $first === null ? '' : implode(' ', array_column(array_filter($first->getContent(), static fn(array $b): bool => ($b['type'] ?? '') === 'text'), 'text'));
+        $first = $said[0];
+        $words = implode(' ', array_column(array_filter($first->getContent(), static fn(array $b): bool => ($b['type'] ?? '') === 'text'), 'text'));
         // Without an answer, the first words stay the title.
         $title = $this->titles->of($words);
         if ($title !== null && $conversation->entitle($title)) {

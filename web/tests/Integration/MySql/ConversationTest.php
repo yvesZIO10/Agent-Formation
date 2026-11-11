@@ -518,6 +518,23 @@ final class ConversationTest extends HttpTestCase
         self::assertSame('Le mien', $this->json($this->request('GET', "$this->base/$other", $this->a->creator))['title']);
     }
 
+    /** Essai du 11/11: the first turn of a tutorial calls a tool, so it answers twice; the thread is named all the same, once. */
+    public function testAFirstTurnThatCallsAToolNamesTheThreadToo(): void
+    {
+        $this->service(ConversationToolbox::class)->register($this->tool('update_scenario'));
+        $id = $this->thread();
+        $this->world(['title' => 'Créer un tableau dans Word']);
+        $this->answers([$this->toolUse('toolu_1', 'update_scenario', ['steps' => []]), $this->text('Lancé.')]);
+
+        $this->say($id, 'Je veux tu tuto pour créer un tableau dans word');
+        self::assertSame('Créer un tableau dans Word', $this->json($this->request('GET', "$this->base/$id", $this->a->creator))['title']);
+
+        $this->world(['title' => 'Autre titre']);
+        $this->answers([$this->text('Bien sûr.')]);
+        $this->say($id, 'Merci');
+        self::assertSame('Créer un tableau dans Word', $this->json($this->request('GET', "$this->base/$id", $this->a->creator))['title'], 'named once');
+    }
+
     public function testStopKeepsWhatWasWrittenAndFreesTheThread(): void
     {
         $id = $this->thread();
