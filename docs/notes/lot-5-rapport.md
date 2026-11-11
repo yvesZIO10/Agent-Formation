@@ -557,5 +557,5 @@ Demande du fondateur : un tableau Word de backlog, rempli d'exemples. Le fil a r
   - La limite passe de 5 à 15 minutes et de 40 à 60 tours ; elle est aussi vérifiée entre deux gestes d'un même tour.
   - Le fil dit quoi faire : « la tâche est trop longue à explorer d'un coup. Demandez un exemple plus court, ou coupez le tuto en deux ».
 - **Reste.**
-  - L'agent installé sur le PC du fondateur est à remplacer pour en profiter, puis la demande du tableau est à rejouer.
+  - **Rejoué en réel le 11/11**, avec le nouvel agent sur le PC du fondateur : la même demande réussit en 2 min 37 (7 min 30 et un échec avant). Le tableau est rempli d'une seule saisie, et le scénario a 4 étapes au lieu de 61 gestes.
   - Question ouverte, au fondateur : un tuto de dizaines d'étapes de saisie est long et répétitif ; faut-il que Claude propose d'emblée des exemples plus courts ?
