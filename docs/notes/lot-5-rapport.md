@@ -469,5 +469,5 @@ Décisions du fondateur du 09/11 :
   - le glissé sans arrivée refusé ;
   - l'aller-retour du canevas.
 
-**À vérifier** : à la fin du troisième essai, les quatre fenêtres Paint laissées par les essais précédents avaient disparu. L'agent ne coupe que le processus de sa propre fenêtre. Il faut savoir si le fondateur les a fermées lui-même.
+**Vérifié** : à la fin du troisième essai, la fenêtre Paint de l'agent est fermée. Les quatre fenêtres laissées par les essais d'avant le correctif sont restées intactes : l'agent ne ferme que ce qu'il a ouvert. Une première vérification les avait crues fermées, parce qu'elle cherchait le processus `Paint` au lieu de `mspaint`.
 
