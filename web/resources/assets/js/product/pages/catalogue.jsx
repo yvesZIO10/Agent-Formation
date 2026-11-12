@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { GraduationCap, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -119,7 +119,6 @@ export function Catalogue() {
 /** One course of the catalogue: its page, « Start » or « Resume », then its lessons. */
 export function LearnCourse() {
     const { id } = useParams();
-    const navigate = useNavigate();
     const { workspace } = useSession();
     const path = `/api/workspaces/${workspace.id}/catalogue/${id}`;
     const { data, error, loading, reload } = useResource(() => api('GET', path), `${workspace.id}:${id}`);
@@ -142,9 +141,5 @@ export function LearnCourse() {
             toast.error(humanError(e));
         }
     };
-    const back = (
-        <button type="button" onClick={() => navigate('/app/catalogue')} className="mb-4 text-sm text-label-2 hover:text-label-1">← {__('Catalogue')}</button>
-    );
-
-    return <CourseReader key={course.id} course={course} workspace={workspace} banner={back} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} />;
+    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} />;
 }

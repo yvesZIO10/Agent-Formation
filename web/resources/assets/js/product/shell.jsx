@@ -570,7 +570,7 @@ export function AppShell() {
     return (
         <Session.Provider value={session}>
             <Conversations.Provider value={conversations}>
-                <Frame home="/app" other={user.role === 'admin' ? '/admin' : null} bare={chat} sidebar={(props) => <SidebarContent session={session} {...props} />}>
+                <Frame home="/app" other={user.role === 'admin' ? '/admin' : null} bare={chat} wide={/^\/app\/(catalogue|learn\/|courses\/[^/]+\/preview)/.test(pathname)} sidebar={(props) => <SidebarContent session={session} {...props} />}>
                     {!chat && user.is_email_verified === false && pathname !== '/app/account' && (
                         <Alert variant="warning" className="mb-6">
                             <Mail />

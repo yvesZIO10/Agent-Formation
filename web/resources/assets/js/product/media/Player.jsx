@@ -98,6 +98,9 @@ function LayoutPicker({ step, layout, chosen, onChange }) {
     );
 }
 
+/** The title of a step without « Étape 3 · », said apart above it. */
+const stepTitle = (title) => (title || '').replace(/^Étape \d+ · /u, '');
+
 function Steps({ chapters, current, onSeek, layouts, chosen, onLayout }) {
     const list = useRef(null);
     useEffect(() => {
@@ -119,16 +122,25 @@ function Steps({ chapters, current, onSeek, layouts, chosen, onLayout }) {
                         <button
                             type="button"
                             onClick={() => onSeek(c.start_ms)}
-                            className={cn('flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm transition-colors duration-150 hover:bg-fill-1', onLayout && 'pb-8', current?.step === c.step && 'bg-fill-1')}
+                            title={c.title}
+                            className={cn(
+                                'relative flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-fill-1',
+                                onLayout && 'pb-8',
+                                current?.step === c.step && 'bg-fill-1 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary',
+                            )}
                             aria-current={current?.step === c.step ? 'step' : undefined}
                         >
-                            {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="h-10 w-[72px] shrink-0 rounded object-cover" />}
-                            <span className="min-w-0 flex-1">
-                                <span className={cn('block', current?.step === c.step ? 'font-medium text-label-1' : 'text-label-1')}>{c.title}</span>
-                                <span className="flex gap-2 text-xs text-label-3">
-                                    <span className="tabular-nums">{clock(c.start_ms)}</span>
-                                    {c.comment && <span className="line-clamp-2">{c.comment}</span>}
+                            <span className="relative h-[54px] w-24 shrink-0 overflow-hidden rounded-md bg-fill-2">
+                                {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="size-full object-cover" />}
+                                {/* The time on the picture, as on a video site: the text keeps its own column. */}
+                                <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[11px] leading-4 text-white tabular-nums">{clock(c.start_ms)}</span>
+                            </span>
+                            <span className="grid min-w-0 flex-1 gap-0.5">
+                                <span className="text-xs font-medium text-label-3">{__('Step :n', { n: c.step })}</span>
+                                <span className={cn('line-clamp-2 text-sm leading-5', current?.step === c.step ? 'font-medium text-label-1' : 'text-label-1')}>
+                                    {stepTitle(c.title)}
                                 </span>
+                                {c.comment && <span className="line-clamp-2 text-xs leading-[18px] text-label-2">{c.comment}</span>}
                             </span>
                         </button>
                     </li>
