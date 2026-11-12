@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Workspaces;
+
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use InvalidArgumentException;
+use Learning\Application\Courses;
+use Learning\Domain\Entities\CourseEntity;
+use Learning\Domain\Entities\CourseSectionEntity;
+use Learning\Domain\Entities\LessonEntity;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
+use Presentation\Exceptions\NotFoundException;
+use Presentation\Response\JsonResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use User\Domain\Entities\UserEntity;
+
+/**
+ * The programme of a course (lot 6, palier 1): its sections, their lessons,
+ * and the order of the whole after a drag. Every answer is the course with
+ * its programme, as the builder shows it. A section or a lesson is found
+ * under its course only: one of another course is not there.
+ */
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/programme', method: RequestMethod::PUT)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/sections', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]', method: RequestMethod::PATCH)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]', method: RequestMethod::DELETE)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/lessons', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]', method: RequestMethod::PATCH)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]', method: RequestMethod::DELETE)]
+class CourseProgrammeRequestHandler extends WorkspaceApi implements
+    RequestHandlerInterface
+{
+    public function __construct(
+        private WorkspaceAccessControl $ac,
+        private Courses $courses,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var UserEntity */
+        $user = $request->getAttribute(UserEntity::class);
+        $method = $request->getMethod();
+        $path = $request->getUri()->getPath();
+
+        $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        $course = $this->courses->find(CourseEntity::class, $request->getAttribute('kid'), $workspace)
+            ?? throw new NotFoundException(param: 'kid');
+        $body = json_decode((string) json_encode($request->getParsedBody()), true);
+        $body = is_array($body) ? $body : [];
+        $title = is_string($body['title'] ?? null) ? $body['title'] : '';
+
+        $section = null;
+        if ($request->getAttribute('nid') !== null) {
+            $section = $this->courses->find(CourseSectionEntity::class, $request->getAttribute('nid'), $workspace);
+            if ($section === null || !$section->getCourse()->getId()->equals($course->getId())) {
+                throw new NotFoundException(param: 'nid');
+            }
+        }
+        $lesson = null;
+        if ($request->getAttribute('lid') !== null) {
+            $lesson = $this->courses->find(LessonEntity::class, $request->getAttribute('lid'), $workspace);
+            if ($lesson === null || !$lesson->getSection()->getCourse()->getId()->equals($course->getId())) {
+                throw new NotFoundException(param: 'lid');
+            }
+        }
+
+        try {
+            $delete = $method === RequestMethod::DELETE->value;
+            $order = is_array($body['sections'] ?? null) ? $body['sections'] : [];
+            if (str_ends_with($path, '/programme')) {
+                $view = $this->courses->arrange($course, $order);
+            } elseif ($lesson !== null) {
+                $view = $delete ? $this->courses->removeLesson($lesson) : $this->courses->editLesson($lesson, $body);
+            } elseif ($section !== null && str_ends_with($path, '/lessons')) {
+                $view = $this->courses->addLesson($section, $body);
+            } elseif ($section !== null) {
+                $view = $delete ? $this->courses->removeSection($section) : $this->courses->renameSection($section, $title);
+            } else {
+                $view = $this->courses->addSection($course, $title);
+            }
+        } catch (InvalidArgumentException $invalid) {
+            throw new HttpException(
+                message: $invalid->getMessage(),
+                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                errorCode: 'invalid_programme',
+            );
+        }
+
+        return new JsonResponse(['data' => $view], $method === RequestMethod::POST->value ? StatusCode::CREATED : StatusCode::OK);
+    }
+}

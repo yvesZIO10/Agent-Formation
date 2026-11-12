@@ -62,6 +62,18 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/categories',
         'PATCH /api/workspaces/[uuid:id]/categories/[uuid:hid]',
         'DELETE /api/workspaces/[uuid:id]/categories/[uuid:hid]',
+        'GET /api/workspaces/[uuid:id]/courses',
+        'POST /api/workspaces/[uuid:id]/courses',
+        'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]',
+        'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]',
+        'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]',
+        'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/programme',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections',
+        'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]',
+        'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/lessons',
+        'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]',
+        'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/hls/[:name]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide|slides|steps|clips:part]',
@@ -615,6 +627,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
             '[uuid:rid]' => (string) $this->requestB->getId(),
             // A software or a category: company B has none, the workspace answers before it is looked for.
             '[uuid:hid]' => (string) $this->b->team->getId(),
+            // A course, a section, a lesson: the same, company B has none.
+            '[uuid:kid]' => (string) $this->b->team->getId(),
+            '[uuid:nid]' => (string) $this->b->team->getId(),
+            '[uuid:lid]' => (string) $this->b->team->getId(),
             '[a:software]' => 'word',
             '[uuid:cid]' => (string) $this->conversationB->getId(),
             '[uuid:call]' => (string) $this->callB->getId(),
@@ -674,7 +690,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category',
+            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

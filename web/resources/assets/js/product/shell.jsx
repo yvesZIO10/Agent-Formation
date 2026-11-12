@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
+    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -82,6 +82,7 @@ function navigation(role) {
         canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
         canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
         canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
+        canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
         canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
         canSeeTeams(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
         canManage(role) && { to: '/app/company', label: __('Company'), icon: Building2 },

@@ -65,6 +65,12 @@ class Library
             ->findOneBy(['trainingRequest' => $request, 'status' => MediaAssetEntity::READY], ['createdAt' => 'DESC', 'id.value' => 'DESC']);
     }
 
+    /** The title a tutorial was made with: the one of its conversation, or of its request. */
+    public function titleOf(MediaAssetEntity $video): string
+    {
+        return $this->playback->tutorialTitle($video);
+    }
+
     /**
      * What a creator changes on a tutorial: its words, its software, archived or not.
      * It is filed at the first change.

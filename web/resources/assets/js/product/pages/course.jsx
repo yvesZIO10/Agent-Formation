@@ -1,0 +1,570 @@
+import { Suspense, lazy, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowDown, ArrowLeft, ArrowUp, FileText, FileVideo, GripVertical, Link2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { __ } from '../../base/translate';
+import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
+import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
+import { useSession } from '../shell';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent } from '../ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { Label, Textarea } from '../ui/input';
+import { Badge } from '../ui/misc';
+import { Select } from '../ui/select';
+import { contents, courseStatusLabels, courseStatusVariant } from './courses';
+import { duration } from './library';
+
+/** The block editor of the documents, for a text lesson: heavy, loaded when one is written. */
+const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
+
+/** No software, no category: Radix refuses an empty value. */
+const NONE = 'none';
+
+const lessonTypes = () => ({
+    tutorial: { label: __('Tutorial of the agent'), icon: FileVideo },
+    text: { label: __('Written text'), icon: FileText },
+    link: { label: __('Link or embed'), icon: Link2 },
+});
+
+const lines = (text) => String(text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+
+/** The sheet of the course: what it teaches, for whom, where it is filed. */
+function Sheet({ course, base, software, categories, onSaved }) {
+    const [chosen, setChosen] = useState({
+        software: course.software?.id ?? NONE, category: course.category?.id ?? NONE, level: course.level, language: course.language,
+    });
+    const save = useSubmit(async ({ title, subtitle, description, objectives, requirements }) => {
+        const { data } = await api('PATCH', `${base}/courses/${course.id}`, {
+            title,
+            subtitle,
+            description,
+            objectives: lines(objectives),
+            requirements: lines(requirements),
+            level: chosen.level,
+            language: chosen.language,
+            software_id: chosen.software === NONE ? null : chosen.software,
+            category_id: chosen.category === NONE ? null : chosen.category,
+        });
+        onSaved(data);
+        toast.success(__('Course saved.'));
+    });
+    const parents = categories.filter((one) => !one.parent_id);
+    const categoryOptions = parents.flatMap((parent) => [
+        { value: parent.id, label: parent.name },
+        ...categories.filter((sub) => sub.parent_id === parent.id).map((sub) => ({ value: sub.id, label: `${parent.name} › ${sub.name}` })),
+    ]);
+    const choose = (key) => (value) => setChosen((now) => ({ ...now, [key]: value }));
+
+    return (
+        <form className="grid max-w-2xl gap-4" onSubmit={save.submit} data-testid="course-sheet">
+            <FormError submission={save} fields={['title']} />
+            <Field label={__('Title')} name="title" defaultValue={course.title} required maxLength={120} error={save.error} />
+            <Field label={__('Subtitle')} name="subtitle" defaultValue={course.subtitle ?? ''} maxLength={200} hint={__('One line under the title.')} />
+            <div className="grid gap-1.5">
+                <Label htmlFor="description">{__('Description')}</Label>
+                <Textarea id="description" name="description" rows={5} maxLength={8000} defaultValue={course.description ?? ''} placeholder={__('What this course is about, and who it is for.')} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                    <Label htmlFor="objectives">{__('What the person will learn')}</Label>
+                    <Textarea id="objectives" name="objectives" rows={4} defaultValue={course.objectives.join('\n')} placeholder={__('One line per objective.')} />
+                </div>
+                <div className="grid gap-1.5">
+                    <Label htmlFor="requirements">{__('Prerequisites')}</Label>
+                    <Textarea id="requirements" name="requirements" rows={4} defaultValue={course.requirements.join('\n')} placeholder={__('One line per prerequisite.')} />
+                </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                    <Label htmlFor="course-level">{__('Level')}</Label>
+                    <Select
+                        id="course-level"
+                        value={chosen.level}
+                        onValueChange={choose('level')}
+                        options={[
+                            { value: 'all', label: __('All levels') }, { value: 'beginner', label: __('Beginner') },
+                            { value: 'intermediate', label: __('Intermediate') }, { value: 'advanced', label: __('Advanced') },
+                        ]}
+                    />
+                </div>
+                <div className="grid gap-1.5">
+                    <Label htmlFor="course-language">{__('Language')}</Label>
+                    <Select
+                        id="course-language"
+                        value={chosen.language}
+                        onValueChange={choose('language')}
+                        options={[...new Set(['fr', 'en', chosen.language])].map((code) => ({ value: code, label: { fr: 'Français', en: 'English' }[code] ?? code }))}
+                    />
+                </div>
+                <div className="grid gap-1.5">
+                    <Label htmlFor="course-software">{__('Software')}</Label>
+                    <Select
+                        id="course-software"
+                        value={chosen.software}
+                        onValueChange={choose('software')}
+                        options={[{ value: NONE, label: __('No software') }, ...software.map((one) => ({ value: one.id, label: one.name }))]}
+                    />
+                </div>
+                <div className="grid gap-1.5">
+                    <Label htmlFor="course-category">{__('Category')}</Label>
+                    <Select
+                        id="course-category"
+                        value={chosen.category}
+                        onValueChange={choose('category')}
+                        options={[{ value: NONE, label: __('No category') }, ...categoryOptions]}
+                    />
+                </div>
+            </div>
+            <Button type="submit" busy={save.busy} className="justify-self-start">{__('Save')}</Button>
+        </form>
+    );
+}
+
+/** A tutorial of the library to show in the lesson. */
+function TutorialPicker({ tutorials, chosen, onChoose }) {
+    if (tutorials.length === 0) {
+        return <p className="text-sm text-muted-foreground">{__('No tutorial in your library yet. Ask the agent for one in a conversation.')}</p>;
+    }
+    return (
+        <ul className="grid max-h-80 gap-1 overflow-y-auto" role="listbox" aria-label={__('Tutorials')}>
+            {tutorials.map((one) => (
+                <li key={one.request_id}>
+                    <button
+                        type="button"
+                        role="option"
+                        aria-selected={chosen === one.request_id}
+                        onClick={() => onChoose(one)}
+                        className={cn(
+                            'flex w-full items-center gap-3 rounded-md p-1.5 text-left text-sm transition-colors duration-150',
+                            chosen === one.request_id ? 'bg-primary/15' : 'hover:bg-fill-1',
+                        )}
+                    >
+                        <span className="relative aspect-video w-24 shrink-0 overflow-hidden rounded bg-fill-2">
+                            {one.poster_url && <img src={one.poster_url} alt="" loading="lazy" className="size-full object-cover" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="line-clamp-2 font-medium">{one.title}</span>
+                            <span className="text-xs text-label-2">{duration(one.duration_ms)}</span>
+                        </span>
+                    </button>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/** A lesson, new (`lesson` is `{ type }`, in `section`) or changed: what it shows depends on its kind. */
+function LessonDialog({ lesson, section, coursePath, tutorials, onSaved, onClose }) {
+    const fresh = !lesson.id;
+    const [request, setRequest] = useState(lesson.request_id ?? null);
+    const [title, setTitle] = useState(lesson.title ?? '');
+    const [body, setBody] = useState(lesson.body ?? '');
+    const type = lessonTypes()[lesson.type];
+    const save = useSubmit(async ({ url }) => {
+        const content = { tutorial: { request_id: request }, text: { body }, link: { url } }[lesson.type];
+        const { data } = fresh
+            ? await api('POST', `${coursePath}/sections/${section}/lessons`, { type: lesson.type, title, ...content })
+            : await api('PATCH', `${coursePath}/lessons/${lesson.id}`, { title, ...content });
+        onSaved(data);
+        onClose();
+    });
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent
+                title={fresh ? type.label : __('Edit the lesson')}
+                className={lesson.type === 'text' ? 'max-w-3xl' : undefined}
+            >
+                <form className="grid gap-4" onSubmit={save.submit} data-testid="lesson-dialog">
+                    <FormError submission={save} />
+                    {lesson.type === 'tutorial' && (
+                        <>
+                            <TutorialPicker
+                                tutorials={tutorials}
+                                chosen={request}
+                                onChoose={(one) => {
+                                    setRequest(one.request_id);
+                                    // The title follows the tutorial until the creator writes their own.
+                                    if (title === '' || tutorials.some((other) => other.title === title)) {
+                                        setTitle(one.title);
+                                    }
+                                }}
+                            />
+                            {lesson.newer_video && (
+                                <p className="flex items-center gap-2 rounded-md bg-warning/15 px-3 py-2 text-xs text-warning">
+                                    <RefreshCw className="size-3.5" aria-hidden />{__('This tutorial was filmed again. Save to take its new version.')}
+                                </p>
+                            )}
+                        </>
+                    )}
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="lesson-title">{__('Lesson title')}</Label>
+                        <input
+                            id="lesson-title"
+                            value={title}
+                            onChange={(event) => setTitle(event.target.value)}
+                            required
+                            maxLength={120}
+                            autoFocus={lesson.type !== 'tutorial'}
+                            className="h-9 rounded-md border border-separator bg-surface px-3 text-sm focus:outline-none focus-visible:border-label-3"
+                        />
+                    </div>
+                    {lesson.type === 'text' && (
+                        <div className="flex h-[50dvh] flex-col overflow-hidden rounded-md border border-separator">
+                            <Suspense fallback={<Loading />}>
+                                <DocumentEditor content={lesson.body ?? ''} onChange={setBody} />
+                            </Suspense>
+                        </div>
+                    )}
+                    {lesson.type === 'link' && (
+                        <Field
+                            label={__('Address')}
+                            name="url"
+                            type="url"
+                            defaultValue={lesson.url ?? ''}
+                            required
+                            maxLength={2000}
+                            placeholder="https://"
+                            hint={__('A YouTube or Vimeo video plays in the page. Another page opens in a frame, or in a new tab if its site refuses.')}
+                        />
+                    )}
+                    <div className="flex justify-end gap-2">
+                        <Button type="button" variant="ghost" onClick={onClose}>{__('Cancel')}</Button>
+                        <Button type="submit" busy={save.busy} disabled={lesson.type === 'tutorial' && !request}>{fresh ? __('Add the lesson') : __('Save')}</Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/** The programme: the sections and their lessons, moved by a drag or by the arrows. */
+function Programme({ course, coursePath, tutorials, onSaved }) {
+    const [editing, setEditing] = useState(null);
+    const [renaming, setRenaming] = useState(null);
+    const [dragged, setDragged] = useState(null);
+    const [over, setOver] = useState(null);
+    const types = lessonTypes();
+
+    const call = async (method, path, body) => {
+        try {
+            const { data } = await api(method, `${coursePath}${path}`, body);
+            onSaved(data);
+        } catch (error) {
+            toast.error(humanError(error));
+        }
+    };
+    /** The order the page shows, sent whole: the server refuses one that forgets a lesson. */
+    const arrange = (sections) => {
+        onSaved({ ...course, sections });
+        return call('PUT', '/programme', { sections: sections.map((s) => ({ id: s.id, lessons: s.lessons.map((l) => l.id) })) });
+    };
+    /** `lesson` goes before `before` in `section`, or at its end. */
+    const move = (lessonId, sectionId, before = null) => {
+        if (lessonId === before) {
+            return;
+        }
+        const lesson = course.sections.flatMap((s) => s.lessons).find((l) => l.id === lessonId);
+        const sections = course.sections.map((s) => ({ ...s, lessons: s.lessons.filter((l) => l.id !== lessonId) }));
+        const target = sections.find((s) => s.id === sectionId);
+        const at = before ? target.lessons.findIndex((l) => l.id === before) : target.lessons.length;
+        target.lessons.splice(at < 0 ? target.lessons.length : at, 0, lesson);
+        arrange(sections);
+    };
+    const step = (section, index, by) => {
+        const lessons = [...section.lessons];
+        const to = index + by;
+        if (to >= 0 && to < lessons.length) {
+            [lessons[index], lessons[to]] = [lessons[to], lessons[index]];
+            arrange(course.sections.map((s) => (s.id === section.id ? { ...s, lessons } : s)));
+            return;
+        }
+        // Past the edge of its section: into the next one, or the previous.
+        const next = course.sections[course.sections.findIndex((s) => s.id === section.id) + by];
+        if (next) {
+            move(section.lessons[index].id, next.id, by > 0 ? next.lessons[0]?.id ?? null : null);
+        }
+    };
+    const stepSection = (index, by) => {
+        const sections = [...course.sections];
+        const to = index + by;
+        if (to >= 0 && to < sections.length) {
+            [sections[index], sections[to]] = [sections[to], sections[index]];
+            arrange(sections);
+        }
+    };
+    const drop = (sectionId, before) => (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (dragged) {
+            move(dragged, sectionId, before);
+        }
+        setDragged(null);
+        setOver(null);
+    };
+    const allow = (key) => (event) => {
+        if (dragged) {
+            event.preventDefault();
+            event.stopPropagation();
+            setOver(key);
+        }
+    };
+    const last = course.sections.length - 1;
+
+    return (
+        <div className="grid max-w-3xl gap-4" data-testid="programme">
+            {course.sections.map((section, index) => (
+                <section
+                    key={section.id}
+                    className={cn('rounded-lg border border-stroke bg-surface', over === section.id && 'border-primary')}
+                    onDragOver={allow(section.id)}
+                    onDrop={drop(section.id, null)}
+                >
+                    <header className="flex items-center gap-1 border-b border-hairline px-3 py-2">
+                        {renaming === section.id
+                            ? (
+                                <form
+                                    className="flex flex-1 gap-2"
+                                    onSubmit={async (event) => {
+                                        event.preventDefault();
+                                        await call('PATCH', `/sections/${section.id}`, { title: new FormData(event.currentTarget).get('title') });
+                                        setRenaming(null);
+                                    }}
+                                >
+                                    <input name="title" defaultValue={section.title} required maxLength={120} autoFocus aria-label={__('Section title')} className="h-8 min-w-0 flex-1 rounded-md border border-separator bg-surface px-2 text-sm" />
+                                    <Button type="submit" size="sm" variant="outline">{__('Rename')}</Button>
+                                </form>
+                            )
+                            : (
+                                <>
+                                    <h2 className="min-w-0 flex-1 truncate font-sans text-sm font-semibold">{section.title}</h2>
+                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name up', { name: section.title })} disabled={index === 0} onClick={() => stepSection(index, -1)}><ArrowUp /></Button>
+                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name down', { name: section.title })} disabled={index === last} onClick={() => stepSection(index, 1)}><ArrowDown /></Button>
+                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Rename :name', { name: section.title })} onClick={() => setRenaming(section.id)}><Pencil /></Button>
+                                    <ConfirmDialog
+                                        trigger={<Button variant="ghost" size="icon" className="size-8" aria-label={__('Delete :name', { name: section.title })}><Trash2 /></Button>}
+                                        title={__('Delete :name?', { name: section.title })}
+                                        description={section.lessons.length ? __('Its lessons are deleted with it.') : __('This section is empty.')}
+                                        confirm={__('Delete')}
+                                        onConfirm={() => call('DELETE', `/sections/${section.id}`)}
+                                    />
+                                </>
+                            )}
+                    </header>
+                    <ul className="divide-y divide-hairline">
+                        {section.lessons.map((lesson, place) => {
+                            const Icon = types[lesson.type]?.icon ?? FileText;
+                            return (
+                                <li
+                                    key={lesson.id}
+                                    draggable
+                                    onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; setDragged(lesson.id); }}
+                                    onDragEnd={() => { setDragged(null); setOver(null); }}
+                                    onDragOver={allow(lesson.id)}
+                                    onDrop={drop(section.id, lesson.id)}
+                                    className={cn(
+                                        'flex items-center gap-2 px-3 py-1.5 text-sm',
+                                        dragged === lesson.id && 'opacity-40',
+                                        over === lesson.id && dragged !== lesson.id && 'shadow-[inset_0_2px_0_var(--primary)]',
+                                    )}
+                                >
+                                    <GripVertical className="size-4 shrink-0 cursor-grab text-label-3" aria-hidden />
+                                    <Icon className="size-4 shrink-0 text-label-2" aria-hidden />
+                                    <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
+                                    {lesson.newer_video && <Badge variant="warning">{__('New version')}</Badge>}
+                                    {lesson.duration_ms ? <span className="text-xs text-label-3">{duration(lesson.duration_ms)}</span> : null}
+                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp /></Button>
+                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name down', { name: lesson.title })} disabled={index === last && place === section.lessons.length - 1} onClick={() => step(section, place, 1)}><ArrowDown /></Button>
+                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson })}><Pencil /></Button>
+                                    <ConfirmDialog
+                                        trigger={<Button variant="ghost" size="icon" className="size-8" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 /></Button>}
+                                        title={__('Delete :name?', { name: lesson.title })}
+                                        description={lesson.type === 'tutorial' ? __('The tutorial stays in your library.') : __('What this lesson holds is lost.')}
+                                        confirm={__('Delete')}
+                                        onConfirm={() => call('DELETE', `/lessons/${lesson.id}`)}
+                                    />
+                                </li>
+                            );
+                        })}
+                        {section.lessons.length === 0 && <li className="px-3 py-3 text-sm text-muted-foreground">{__('No lesson in this section yet.')}</li>}
+                    </ul>
+                    <footer className="border-t border-hairline p-2">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="sm"><Plus />{__('Add a lesson')}</Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start">
+                                {Object.entries(types).map(([type, { label, icon: Icon }]) => (
+                                    <DropdownMenuItem key={type} onSelect={() => setEditing({ lesson: { type }, section: section.id })}>
+                                        <Icon className="size-4" />{label}
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </footer>
+                </section>
+            ))}
+            <form
+                className="flex gap-2"
+                onSubmit={async (event) => {
+                    event.preventDefault();
+                    const form = event.currentTarget;
+                    await call('POST', '/sections', { title: new FormData(form).get('title') });
+                    form.reset();
+                }}
+            >
+                <input name="title" required maxLength={120} placeholder={__('New section')} aria-label={__('New section')} className="h-9 min-w-0 flex-1 rounded-md border border-separator bg-surface px-3 text-sm" />
+                <Button type="submit" variant="outline"><Plus />{__('Add a section')}</Button>
+            </form>
+            {editing && (
+                <LessonDialog
+                    key={editing.lesson.id ?? `new-${editing.lesson.type}`}
+                    lesson={editing.lesson}
+                    section={editing.section}
+                    coursePath={coursePath}
+                    tutorials={tutorials}
+                    onSaved={onSaved}
+                    onClose={() => setEditing(null)}
+                />
+            )}
+        </div>
+    );
+}
+
+/** Where the course stands, and what moves it: published, back to a draft, archived, deleted. */
+function Publication({ course, coursePath, onSaved }) {
+    const navigate = useNavigate();
+    const move = async (status, said) => {
+        try {
+            const { data } = await api('PATCH', coursePath, { status });
+            onSaved(data);
+            toast.success(said);
+        } catch (error) {
+            toast.error(humanError(error));
+        }
+    };
+    const ready = course.lessons_count > 0;
+
+    return (
+        <div className="grid max-w-2xl gap-4" data-testid="publication">
+            <p className="flex items-center gap-2 text-sm">
+                <Badge variant={courseStatusVariant[course.status]}>{courseStatusLabels()[course.status]}</Badge>
+                <span className="text-label-2">{contents(course)}</span>
+            </p>
+            {course.status === 'published'
+                ? (
+                    <>
+                        <p className="text-sm text-muted-foreground">{__('This course is published. Your employees will find it in their space, which comes next.')}</p>
+                        <div className="flex flex-wrap gap-2">
+                            <Button variant="outline" onClick={() => move('draft', __('The course is a draft again.'))}>{__('Unpublish')}</Button>
+                            <Button variant="outline" onClick={() => move('archived', __('Course archived.'))}>{__('Archive')}</Button>
+                        </div>
+                    </>
+                )
+                : (
+                    <>
+                        <p className="text-sm text-muted-foreground">
+                            {!ready
+                                ? __('Add one lesson at least before you publish.')
+                                : course.status === 'archived'
+                                    ? __('Archived: it is out of the catalogue. Publish it again to bring it back.')
+                                    : __('A draft: only who builds the courses sees it.')}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                            <ConfirmDialog
+                                trigger={<Button disabled={!ready}>{__('Publish')}</Button>}
+                                title={__('Publish :name?', { name: course.title })}
+                                description={__('Everyone in your company will be able to follow it.')}
+                                confirm={__('Publish')}
+                                destructive={false}
+                                onConfirm={() => move('published', __('Course published.'))}
+                            />
+                            {course.status === 'archived' && <Button variant="outline" onClick={() => move('draft', __('The course is a draft again.'))}>{__('Back to draft')}</Button>}
+                            {course.status === 'draft' && (
+                                <ConfirmDialog
+                                    trigger={<Button variant="outline" className="text-destructive">{__('Delete the course')}</Button>}
+                                    title={__('Delete :name?', { name: course.title })}
+                                    description={__('Its sections and its lessons are deleted. The tutorials stay in your library.')}
+                                    confirm={__('Delete')}
+                                    onConfirm={async () => {
+                                        await api('DELETE', coursePath);
+                                        navigate('/app/courses');
+                                    }}
+                                />
+                            )}
+                        </div>
+                    </>
+                )}
+        </div>
+    );
+}
+
+export function Course() {
+    const { id } = useParams();
+    const { role, workspace } = useSession();
+    const [tab, setTab] = useState('programme');
+    const [saved, setSaved] = useState(null);
+    const allowed = canSeeTeams(role);
+    const base = `/api/workspaces/${workspace.id}`;
+    const coursePath = `${base}/courses/${id}`;
+    const { data, error, loading, reload } = useResource(async () => {
+        if (!allowed) {
+            return null;
+        }
+        const [course, library, software, categories] = await Promise.all([
+            api('GET', coursePath),
+            api('GET', `${base}/library`),
+            api('GET', `${base}/software`),
+            api('GET', `${base}/categories`),
+        ]);
+        setSaved(null);
+        return { course: course.data, tutorials: library.data.filter((one) => !one.archived), software: software.data, categories: categories.data };
+    }, `${workspace.id}:${id}`);
+
+    if (!allowed) {
+        return <Forbidden />;
+    }
+    if (loading && !data) {
+        return <Loading />;
+    }
+    if (error) {
+        return <LoadError error={error} retry={reload} />;
+    }
+    if (!data) {
+        return null;
+    }
+
+    // What the last change answered is the course: no second read.
+    const course = saved ?? data.course;
+    const tabs = [['programme', __('Programme')], ['sheet', __('Sheet')], ['publication', __('Publication')]];
+
+    return (
+        <>
+            <header className="mb-6 grid gap-3">
+                <Link to="/app/courses" className="flex items-center gap-1 justify-self-start text-sm text-label-2 hover:text-label-1"><ArrowLeft className="size-4" />{__('Courses')}</Link>
+                <div className="flex flex-wrap items-center gap-3">
+                    <h1 className="min-w-0 text-2xl font-semibold tracking-tight sm:text-3xl">{course.title}</h1>
+                    <Badge variant={courseStatusVariant[course.status]}>{courseStatusLabels()[course.status]}</Badge>
+                </div>
+                <div className="flex flex-wrap gap-1.5" role="tablist">
+                    {tabs.map(([value, label]) => (
+                        <button
+                            key={value}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === value}
+                            onClick={() => setTab(value)}
+                            className={cn('h-8 rounded-full px-3 text-sm transition-colors duration-150', tab === value ? 'bg-fill-3 text-label-1' : 'text-label-2 hover:bg-fill-1')}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+            </header>
+            {tab === 'programme' && <Programme course={course} coursePath={coursePath} tutorials={data.tutorials} onSaved={setSaved} />}
+            {tab === 'sheet' && <Sheet key={course.updated_at} course={course} base={base} software={data.software} categories={data.categories} onSaved={setSaved} />}
+            {tab === 'publication' && <Publication course={course} coursePath={coursePath} onSaved={setSaved} />}
+        </>
+    );
+}

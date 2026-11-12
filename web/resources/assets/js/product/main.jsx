@@ -17,6 +17,8 @@ import { Billing, Plans, Receipt } from './pages/billing';
 import { Workstations } from './pages/workstations';
 import { Training } from './pages/training';
 import { Library } from './pages/library';
+import { Courses } from './pages/courses';
+import { Course } from './pages/course';
 import { Chat } from './pages/chat';
 import { Inspiration } from './pages/inspiration';
 import { AdminShell } from './admin/shell';
@@ -58,6 +60,8 @@ function App() {
                     <Route path="workstations" element={<Workstations />} />
                     <Route path="training" element={<Training />} />
                     <Route path="library" element={<Library />} />
+                    <Route path="courses" element={<Courses />} />
+                    <Route path="courses/:id" element={<Course />} />
                     <Route path="inspiration" element={<Inspiration />} />
                     <Route path="chat" element={<Chat />} />
                     <Route path="chat/:id" element={<Chat />} />
