@@ -232,7 +232,8 @@ final class CourseFilesTest extends AgentTestCase
         ];
         $other = $this->company('autre');
         foreach ($closed as [$method, $ours, $body]) {
-            self::assertSame(403, $this->request($method, $ours, $this->c->learner, $body)->getStatusCode(), "learner: $method $ours");
+            // A learner reads a file through a course they may follow (palier 2): this one is in a draft.
+            self::assertSame($method === 'GET' ? 404 : 403, $this->request($method, $ours, $this->c->learner, $body)->getStatusCode(), "learner: $method $ours");
             self::assertSame(401, $this->request($method, $ours, null, $body)->getStatusCode(), "anonymous: $method $ours");
             self::assertSame(404, $this->request($method, $ours, $other->creator, $body)->getStatusCode(), "another company, our address: $method $ours");
             if ($method !== 'POST' || !str_ends_with($ours, '/course-files')) {
@@ -313,13 +314,15 @@ final class CourseFilesTest extends AgentTestCase
         self::assertSame(42_000, $ready['duration_ms']);
         self::assertSame('published', $this->json($this->request('PATCH', $coursePath, $this->c->creator, ['status' => 'published']))['data']['status']);
 
-        // A learner and another company play nothing of it.
+        // A learner plays it while its course is published (palier 2); another company plays nothing of it.
         $other = $this->company('autre');
         foreach (["$path/hls/master", "$path/hls/720p", "$path/key"] as $address) {
-            self::assertSame(403, $this->request('GET', $address, $this->c->learner)->getStatusCode(), $address);
+            self::assertSame(200, $this->request('GET', $address, $this->c->learner)->getStatusCode(), $address);
             self::assertSame(404, $this->request('GET', $address, $other->creator)->getStatusCode(), $address);
             self::assertSame(404, $this->request('GET', str_replace($this->c->id(), $other->id(), $address), $other->creator)->getStatusCode(), $address);
         }
+        $this->request('PATCH', $coursePath, $this->c->creator, ['status' => 'draft']);
+        self::assertSame(404, $this->request('GET', "$path/key", $this->c->learner)->getStatusCode(), 'back in draft, closed again');
     }
 
     public function testAVideoTheWorkerCannotPrepareGivesItsPlaceBack(): void

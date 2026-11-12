@@ -196,3 +196,22 @@ La PR 3 du plan est coupée en deux. Celle-ci apporte l'audio, le PDF, les pièc
 **Vérifié dans Chrome (12/11)** : « Fais-moi une formation Word à partir de trois tutos, en deux sections ». Claude a consulté la bibliothèque, repéré deux tutos en double, proposé un plan ; après mon accord, la carte a montré les vrais titres ; au clic, la formation est créée avec le bon programme. « Publie-la » a montré sa carte avec le titre et les 3 leçons ; « Annuler » l'a laissée en brouillon. Brouillon supprimé ensuite.
 
 **Ce qui reste au palier 1** : ton test du palier (une formation complète à la main, puis une seconde depuis la conversation).
+
+## Palier 2, PR 1 : le catalogue et l'accès des salariés (12/11)
+
+**Ce qui est fait**
+- **La règle d'accès** : un salarié lit les contenus d'une leçon (tuto et son guide, vidéo, audio, PDF, ressources) seulement si sa formation est publiée, ou archivée et commencée par lui. Une formation en brouillon, ou un fichier hors formation, donne une erreur 404. Télécharger le fichier d'une leçon demande que le créateur l'ait permis ; une pièce jointe se télécharge toujours. Ce qui modifie reste aux créateurs.
+- **L'inscription** (table `enrollment`) : « Commencer » inscrit la personne, une seule fois, sans validation ; la dernière leçon ouverte y est prévue pour « Reprendre ».
+- **Le catalogue**, dans le menu de tout le monde : recherche, filtres par logiciel, catégorie, niveau et durée ; un badge « Commencée ».
+- **La page d'une formation**, puis ses leçons, avec le lecteur de l'aperçu, devenu commun aux deux.
+- Une formation archivée reste visible pour qui l'a commencée, et disparaît du catalogue des autres.
+
+**Tests** : `CatalogueTest` (tout le monde voit les formations publiées et pas les brouillons ; inscription unique ; archivée gardée par qui l'a commencée ; un salarié lit vidéo, PDF et ressource d'une formation publiée, pas d'un brouillon ni d'un fichier hors formation ; téléchargement selon le créateur ; autre entreprise : rien). `CourseFilesTest` et `MontageTest` ajustés à la nouvelle règle. `WorkspaceIsolationTest` et l'effacement des données comptent la nouvelle table. `phpunit` 1 434 tests, `phpstan`, `phpcs`, traductions : verts.
+
+**Vérifié dans Chrome (12/11)**, sur une formation d'essai supprimée ensuite : le catalogue vide, puis la formation publiée, la page de présentation, « Commencer », qui ouvre la première leçon avec son lecteur, et le badge « Commencée ».
+
+**À signaler**
+- Le filtre Catégorie propose les catégories des formations publiées, pas encore leurs catégories parentes.
+- La vérification dans Chrome s'est faite avec ton compte de propriétaire : la règle propre au rôle Apprenant est couverte par les tests, et le sera par ton essai avec un vrai compte apprenant.
+
+**Reste au palier 2** : le lecteur avec l'avancement et la reprise à la seconde (PR 2), l'accueil et Mes formations (PR 3), les notes (PR 4).

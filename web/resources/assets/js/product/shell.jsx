@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
+    BookOpen, Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -77,6 +77,7 @@ export function ThemeToggle() {
 function navigation(role) {
     return [
         { to: '/app', label: __('Home'), icon: House, end: true },
+        { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
         canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },
         canManage(role) && { to: '/app/invitations', label: __('Invitations'), icon: Mail },
         canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },

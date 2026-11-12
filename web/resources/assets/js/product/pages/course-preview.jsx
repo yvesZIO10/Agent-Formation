@@ -80,7 +80,6 @@ function LessonContent({ lesson, workspace, base }) {
 export function CoursePreview() {
     const { id } = useParams();
     const { role, workspace } = useSession();
-    const [current, setCurrent] = useState(null);
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/courses/${id}`) : null), `${workspace.id}:${id}`);
@@ -97,18 +96,28 @@ export function CoursePreview() {
     if (!data) {
         return null;
     }
-    const course = data.data;
+    const banner = (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-hairline bg-fill-1 px-4 py-2 text-sm" role="status">
+            <span className="flex-1 text-label-2">{__('Preview: the course as your employees will see it. Nothing is recorded.')}</span>
+            <Button asChild variant="outline" size="sm"><Link to={`/app/courses/${data.data.id}`}><ArrowLeft />{__('Back to the builder')}</Link></Button>
+        </div>
+    );
+    return <CourseReader course={data.data} workspace={workspace} banner={banner} />;
+}
+
+/**
+ * A course as a learner follows it: its page, then its lessons one after the
+ * other. The preview records nothing; the catalogue hands `onStart`, which
+ * enrolls and says where to begin.
+ */
+export function CourseReader({ course, workspace, banner = null, startLabel, onStart, initial = null }) {
+    const [current, setCurrent] = useState(initial);
+    const base = `/api/workspaces/${workspace.id}`;
     const lessons = course.sections.flatMap((s) => s.lessons);
     const index = lessons.findIndex((l) => l.id === current);
     const lesson = index >= 0 ? lessons[index] : null;
     const go = (to) => setCurrent(lessons[to]?.id ?? null);
-
-    const banner = (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-hairline bg-fill-1 px-4 py-2 text-sm" role="status">
-            <span className="flex-1 text-label-2">{__('Preview: the course as your employees will see it. Nothing is recorded.')}</span>
-            <Button asChild variant="outline" size="sm"><Link to={`/app/courses/${course.id}`}><ArrowLeft />{__('Back to the builder')}</Link></Button>
-        </div>
-    );
+    const start = () => (onStart ? onStart(setCurrent) : go(0));
 
     // The page of the course, before the first lesson.
     if (!lesson) {
@@ -134,7 +143,7 @@ export function CoursePreview() {
                         </div>
                     </div>
                     <div>
-                        <Button disabled={lessons.length === 0} onClick={() => go(0)}>{__('Start the course')}</Button>
+                        <Button disabled={lessons.length === 0} onClick={start}>{startLabel ?? __('Start the course')}</Button>
                     </div>
                     {course.objectives.length > 0 && (
                         <section className="rounded-lg border border-stroke p-5">

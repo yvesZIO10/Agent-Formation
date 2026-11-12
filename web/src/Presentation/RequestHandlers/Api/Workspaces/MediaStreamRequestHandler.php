@@ -9,6 +9,7 @@ use Agent\Application\MediaPlayback;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Infrastructure\MediaStore;
 use Doctrine\ORM\EntityManagerInterface;
+use Learning\Application\Catalogue;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -32,6 +33,7 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
 {
     public function __construct(
         private WorkspaceAccessControl $ac,
+        private Catalogue $catalogue,
         private EntityManagerInterface $em,
         private MediaPlayback $playback,
         private CompanyLogos $logos,
@@ -41,7 +43,7 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $asset = $this->asset($this->ac, $this->em, $request);
+        $asset = $this->asset($this->ac, $this->em, $request, catalogue: $this->catalogue);
         $name = (string) $request->getAttribute('name');
         $documents = $asset->getPresentation()['documents'] ?? [];
         $part = (string) $request->getAttribute('part');

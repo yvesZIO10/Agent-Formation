@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Application\MediaPlayback;
 use Doctrine\ORM\EntityManagerInterface;
+use Learning\Application\Catalogue;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -20,6 +21,7 @@ class MediaRequestHandler extends MediaApi implements RequestHandlerInterface
 {
     public function __construct(
         private WorkspaceAccessControl $ac,
+        private Catalogue $catalogue,
         private EntityManagerInterface $em,
         private MediaPlayback $playback,
     ) {
@@ -27,7 +29,7 @@ class MediaRequestHandler extends MediaApi implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $asset = $this->asset($this->ac, $this->em, $request, ready: false);
+        $asset = $this->asset($this->ac, $this->em, $request, ready: false, catalogue: $this->catalogue);
 
         return new JsonResponse(['data' => $this->playback->view($asset, $this->base($request))], headers: ['Cache-Control' => 'no-store']);
     }

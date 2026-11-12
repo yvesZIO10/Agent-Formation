@@ -8,6 +8,7 @@ use Agent\Application\GuidePages;
 use Agent\Application\RenderLinks;
 use Agent\Infrastructure\MediaStore;
 use Doctrine\ORM\EntityManagerInterface;
+use Learning\Application\Catalogue;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -27,6 +28,7 @@ class GuidePreviewRequestHandler extends MediaApi implements RequestHandlerInter
 {
     public function __construct(
         private WorkspaceAccessControl $ac,
+        private Catalogue $catalogue,
         private EntityManagerInterface $em,
         private GuidePages $pages,
         private MediaStore $store,
@@ -35,7 +37,7 @@ class GuidePreviewRequestHandler extends MediaApi implements RequestHandlerInter
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $asset = $this->asset($this->ac, $this->em, $request);
+        $asset = $this->asset($this->ac, $this->em, $request, catalogue: $this->catalogue);
         $page = (string) $request->getAttribute('page');
         if (preg_match(RenderLinks::PAGE, $page) !== 1) {
             throw new NotFoundException(param: 'page');
