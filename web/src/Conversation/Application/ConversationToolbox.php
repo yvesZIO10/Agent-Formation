@@ -19,7 +19,8 @@ class ConversationToolbox
     public const CONFIRMED = [
         'validate_scenario',
         'start_recording',
-        'publish_content',
+        'build_course',
+        'publish_course',
         'assign_course',
         'send_to_learners',
     ];

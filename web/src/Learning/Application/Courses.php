@@ -153,7 +153,52 @@ class Courses
         return $this->view($course);
     }
 
-    /** A draft only: what was published is archived, to keep what was learnt on it. */
+    /**
+     * A draft made at once from tutorials of the library, as the conversation
+     * asks it (build_course). Everything is checked before anything is kept:
+     * a wrong tutorial, a title too long, and no course is left half made.
+     *
+     * @param array<string,mixed> $sheet subtitle, description, objectives, level
+     * @param list<array{title: string, tutorials: list<mixed>}> $sections
+     * @return array<string,mixed>
+     */
+    public function assemble(WorkspaceEntity $workspace, UserEntity $by, string $title, array $sheet, array $sections): array
+    {
+        if ($sections === [] || count($sections) > self::SECTIONS_MAX) {
+            throw new InvalidArgumentException('A course has from 1 to ' . self::SECTIONS_MAX . ' sections.');
+        }
+        if (array_sum(array_map(static fn(array $s): int => count($s['tutorials']), $sections)) > self::LESSONS_MAX) {
+            throw new InvalidArgumentException('A course has ' . self::LESSONS_MAX . ' lessons at most.');
+        }
+        $course = new CourseEntity($workspace, $by, $title, 'fr');
+        $course->describe(
+            is_string($sheet['subtitle'] ?? null) ? $sheet['subtitle'] : null,
+            is_string($sheet['description'] ?? null) ? $sheet['description'] : null,
+            is_array($sheet['objectives'] ?? null) ? array_values($sheet['objectives']) : [],
+            [],
+            is_string($sheet['level'] ?? null) ? $sheet['level'] : $course->getLevel(),
+            $course->getLanguage(),
+        );
+        $made = [$course];
+        foreach ($sections as $rank => $s) {
+            $made[] = $section = new CourseSectionEntity($course, $s['title'], $rank);
+            if ($s['tutorials'] === []) {
+                throw new InvalidArgumentException("The section « {$s['title']} » has no tutorial.");
+            }
+            foreach ($s['tutorials'] as $i => $id) {
+                $request = $this->request($id, $workspace);
+                $made[] = $lesson = new LessonEntity($section, LessonEntity::TUTORIAL, $this->tutorialTitle($request), $i);
+                $this->fill($lesson, ['request_id' => $id], true);
+            }
+        }
+        foreach ($made as $entity) {
+            $this->em->persist($entity);
+        }
+        $this->em->flush();
+
+        return $this->view($course);
+    }
+
     /**
      * A copy of a course, a draft, to make another from it: its sheet, its
      * image, its sections and lessons in the same order. The files are shared,
@@ -211,6 +256,7 @@ class Courses
         return $this->view($copy);
     }
 
+    /** A draft only: what was published is archived, to keep what was learnt on it. */
     public function remove(CourseEntity $course): void
     {
         if ($course->getStatus() !== CourseEntity::DRAFT) {

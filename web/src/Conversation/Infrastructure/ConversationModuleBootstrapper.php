@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Conversation\Infrastructure;
 
 use Conversation\Application\ConversationToolbox;
+use Conversation\Application\Tools\BuildCourseTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
+use Conversation\Application\Tools\FindTutorialsTool;
+use Conversation\Application\Tools\PublishCourseTool;
 use Conversation\Application\Tools\GetJobStatusTool;
 use Conversation\Application\Tools\ReadDocumentTool;
 use Conversation\Application\Tools\StartRecordingTool;
@@ -31,6 +34,9 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         WriteDocumentTool::class,
         ReadDocumentTool::class,
         EditVideoTool::class,
+        FindTutorialsTool::class,
+        BuildCourseTool::class,
+        PublishCourseTool::class,
     ];
 
     public function __construct(

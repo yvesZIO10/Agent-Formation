@@ -180,3 +180,19 @@ La PR 3 du plan est coupée en deux. Celle-ci apporte l'audio, le PDF, les pièc
 
 **À signaler**
 - **Le PDF reste téléchargeable par la visionneuse de Chrome**, même quand « Téléchargement autorisé » est désactivé : elle affiche toujours ses boutons Télécharger et Imprimer. Pour vraiment les retirer, il faudrait afficher le PDF avec notre propre lecteur (pdf.js) au palier 2. Même ainsi, un fichier lu dans un navigateur peut toujours être récupéré par quelqu'un de déterminé ; seule la vidéo est chiffrée.
+
+## Palier 1, PR 5 : la formation depuis la conversation (12/11)
+
+**Ce qui est fait**
+- **`find_tutorials`** : Claude lit la bibliothèque (tutos dont la vidéo est prête, hors archivés, et formations), par mots du titre, du logiciel ou de la description. Sans clic : il ne change rien.
+- **`build_course`** : une formation en brouillon à partir de tutos, en sections, avec titre, sous-titre, description, objectifs et niveau. Tout est vérifié avant de créer quoi que ce soit : un tuto inconnu, d'une autre entreprise ou sans vidéo prête, une section vide, un titre trop long, et rien n'est laissé à moitié.
+- **`publish_course`** : la publication, avec les mêmes contrôles que le constructeur (une leçon au moins, vidéos prêtes).
+- **Les deux attendent le clic** sur leur carte (`ConversationToolbox::CONFIRMED`). La carte lit ce qu'elle montre sur la plateforme, pas dans ce que Claude a écrit : les titres réels des tutos, et le titre et le nombre de leçons de la formation à publier. Une fois confirmée, elle donne « Ouvrir la formation ».
+- La consigne de Claude (`createur.md`) dit le déroulé : chercher, proposer un plan, puis la carte ; ne prendre que des tutos trouvés ; publier est une autre décision.
+- `publish_content`, prévu pour publier un tuto seul, sort de la liste des actions à confirmer : un tuto ne se publie plus seul depuis la PR 58.
+
+**Tests** : `CourseToolsTest` (cartes obligatoires, de la recherche à la formation publiée, rien de créé sur une erreur, formation vide refusée, tutos et formations d'une autre entreprise invisibles et refusés, apprenant et admin refusés sur le fil d'un autre). `phpunit` 1 424 tests, `phpstan`, `phpcs`, traductions : verts.
+
+**Vérifié dans Chrome (12/11)** : « Fais-moi une formation Word à partir de trois tutos, en deux sections ». Claude a consulté la bibliothèque, repéré deux tutos en double, proposé un plan ; après mon accord, la carte a montré les vrais titres ; au clic, la formation est créée avec le bon programme. « Publie-la » a montré sa carte avec le titre et les 3 leçons ; « Annuler » l'a laissée en brouillon. Brouillon supprimé ensuite.
+
+**Ce qui reste au palier 1** : ton test du palier (une formation complète à la main, puis une seconde depuis la conversation).

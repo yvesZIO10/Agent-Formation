@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowUp, AudioLines, Captions, Check, Clapperboard, Film, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -28,7 +28,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
  */
 
 /** The actions that wait for a click, as the server lists them (ConversationToolbox::CONFIRMED). */
-const CONFIRMED = new Set(['validate_scenario', 'start_recording', 'publish_content', 'assign_course', 'send_to_learners']);
+const CONFIRMED = new Set(['validate_scenario', 'start_recording', 'build_course', 'publish_course', 'assign_course', 'send_to_learners']);
 
 const toolLabels = () => ({
     create_training_request: __('Tutorial request'),
@@ -39,7 +39,9 @@ const toolLabels = () => ({
     start_rehearsal: __('Rehearsal'),
     validate_scenario: __('Validate the scenario'),
     start_recording: __('Start the recording'),
-    publish_content: __('Publish'),
+    find_tutorials: __('Library searched'),
+    build_course: __('Build the course'),
+    publish_course: __('Publish the course'),
     assign_course: __('Assign the course'),
     send_to_learners: __('Send to the employees'),
 });
@@ -253,8 +255,50 @@ function Markdown({ text }) {
     return <div className="prose-thread break-words" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+/**
+ * What a card about a course will do, read from the platform, not from what
+ * Claude wrote: the titles of the tutorials, the course as it is now.
+ */
+function CourseOfCard({ call, workspace }) {
+    const [known, setKnown] = useState(null);
+    const base = `/api/workspaces/${workspace.id}`;
+    const built = call.name === 'build_course';
+    useEffect(() => {
+        const read = built
+            ? api('GET', `${base}/library`).then((r) => Object.fromEntries(r.data.map((t) => [t.request_id, t.title])))
+            : api('GET', `${base}/courses/${call.input?.course}`).then((r) => r.data);
+        read.then(setKnown).catch(() => setKnown(false));
+    }, [base, built, call.input?.course]);
+
+    if (known === null) {
+        return <Loader2 className="size-4 animate-spin text-label-3" aria-label={__('Loading')} />;
+    }
+    if (!built) {
+        return known
+            ? <p className="text-sm"><span className="font-medium text-label-1">{known.title}</span> <span className="text-label-3">· {__(':n lessons', { n: known.lessons_count })}</span></p>
+            : <p className="text-sm text-destructive">{__('This course does not exist.')}</p>;
+    }
+    return (
+        <div className="grid gap-2 text-sm" data-testid="course-plan">
+            <p className="font-medium text-label-1">{call.input?.title}</p>
+            {(call.input?.sections || []).map((section, i) => (
+                <div key={i}>
+                    <p className="text-label-2">{section.title}</p>
+                    <ol className="ml-5 list-decimal text-label-3">
+                        {(section.tutorials || []).map((id, j) => (
+                            <li key={j} className={cn(known && !known[id] && 'text-destructive')}>
+                                {known ? known[id] || __('Tutorial not found in the library') : id}
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+            ))}
+        </div>
+    );
+}
+
 /** The click of the creator: the only way an action that waits runs. */
-function ConfirmationCard({ call, onDecide }) {
+function ConfirmationCard({ call, onDecide, workspace }) {
     const [busy, setBusy] = useState(null);
     const decide = async (decision) => {
         setBusy(decision);
@@ -268,11 +312,14 @@ function ConfirmationCard({ call, onDecide }) {
 
     if (!pending) {
         const done = call.status === 'done';
+        const opened = done && call.result?.url;
         return (
             <div className="mt-2 flex h-10 items-center gap-2 rounded-xl bg-fill-1/60 px-3 text-sm" data-testid="confirmation">
                 {done ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-label-3" />}
                 <span className="font-medium text-label-1">{toolLabel(call.name)}</span>
                 {call.input?.version && <span className="text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
+                {call.result?.course?.title && <span className="truncate text-label-3">· {call.result.course.title}</span>}
+                {opened && <Link to={call.result.url} className="shrink-0 text-xs text-primary hover:underline">{__('Open the course')}</Link>}
                 <span className={cn('ml-auto text-xs', done ? 'text-label-3' : 'text-destructive')}>
                     {done ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
                 </span>
@@ -294,6 +341,7 @@ function ConfirmationCard({ call, onDecide }) {
             </div>
             {pending && (
                 <>
+                    {COURSE_CARDS.includes(call.name) && <CourseOfCard call={call} workspace={workspace} />}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>
@@ -320,6 +368,9 @@ function ToolChip({ call }) {
         </span>
     );
 }
+
+/** The cards that show the course they make or publish. */
+const COURSE_CARDS = ['build_course', 'publish_course'];
 
 /** The tools whose work opens in the canvas: a card in the thread, as « File created » in Avatawork. */
 const CANVAS_TOOLS = ['write_document', 'update_scenario'];
@@ -463,7 +514,7 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
                 </span>
             )}
             {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
-            {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} />)}
+            {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} workspace={workspace} />)}
             {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
             {finished && message.text && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} />}
         </div>

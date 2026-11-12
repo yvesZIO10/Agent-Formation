@@ -312,7 +312,7 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 | ◐ | 2. Formations et programme | Fait le 11/11 (PR 59) : serveur testé, parcours vérifié dans Chrome ; l'aspect et le glisser à la souris restent à voir par le fondateur |
 | ☑ | 3. Fichiers | Faite le 12/11 : 3a (PR 60) audio, PDF, pièces jointes, image ; 3b (PR 61) vidéo téléversée, préparée et chiffrée comme les tutos. Word, Excel et PowerPoint restent des pièces jointes (décision du 12/11). À ajouter : le nettoyage des envois abandonnés |
 | ☑ | 4. Aperçu et publication | Faite le 12/11 (PR 62) : « Voir comme un apprenant », liste de contrôle, duplication. À décider : un lecteur PDF à nous (pdf.js) pour retirer le bouton Télécharger de Chrome |
-| ☐ | 5. La conversation | |
+| ☑ | 5. La conversation | Faite le 12/11 : `find_tutorials`, `build_course` et `publish_course`, ces deux derniers derrière une carte qui montre les vrais titres |
 
 #### La conception (version 2, validée le 11/11)
 
