@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Clapperboard, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
@@ -19,6 +19,8 @@ import { duration } from './library';
 
 /** The block editor of the documents, for a text lesson: heavy, loaded when one is written. */
 const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
+/** The player of a video sent by the creator, with hls.js: loaded when one is shown. */
+const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
 
 /** No software, no category: Radix refuses an empty value. */
 const NONE = 'none';
@@ -27,12 +29,23 @@ const lessonTypes = () => ({
     tutorial: { label: __('Tutorial of the agent'), icon: FileVideo },
     text: { label: __('Written text'), icon: FileText },
     link: { label: __('Link or embed'), icon: Link2 },
+    video: { label: __('Uploaded video'), icon: Clapperboard },
     audio: { label: __('Audio'), icon: Headphones },
     document: { label: __('PDF document'), icon: File },
 });
 
 /** The kinds of lesson whose content is a file. */
-const WITH_FILE = ['audio', 'document'];
+const WITH_FILE = ['video', 'audio', 'document'];
+
+/** Where a video sent by the creator stands, in a word. */
+function VideoState({ file }) {
+    if (!file || file.status === 'ready') {
+        return null;
+    }
+    return file.status === 'failed'
+        ? <Badge variant="destructive">{__('Video not prepared')}</Badge>
+        : <Badge variant="warning">{__('Video being prepared')}</Badge>;
+}
 
 const lines = (text) => String(text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
 
@@ -322,7 +335,12 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
             return;
         }
         const content = {
-            tutorial: { request_id: picked[0]?.request_id }, text: { body }, link: { url }, audio: { file_id: file?.id, downloadable }, document: { file_id: file?.id, downloadable },
+            tutorial: { request_id: picked[0]?.request_id },
+            text: { body },
+            link: { url },
+            video: { file_id: file?.id },
+            audio: { file_id: file?.id, downloadable },
+            document: { file_id: file?.id, downloadable },
         }[lesson.type];
         const { data } = fresh
             ? await api('POST', `${coursePath}/sections/${section}/lessons`, { type: lesson.type, title, ...content })
@@ -414,22 +432,39 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                     )}
                     {withFile && (
                         <div className="grid gap-3">
+                            {lesson.type === 'video' && file?.status === 'ready' && lesson.file?.id === file.id && (
+                                <Suspense fallback={<Loading />}>
+                                    <VideoFile master={`${base}/course-files/${file.id}/hls/master`} poster={lesson.poster_url} />
+                                </Suspense>
+                            )}
                             {file && (
                                 <p className="flex items-center gap-2 rounded-md bg-fill-1 px-3 py-2 text-sm" data-testid="lesson-file">
                                     <type.icon className="size-4 shrink-0 text-label-2" aria-hidden />
                                     <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                                    <VideoState file={file} />
                                     <span className="text-xs text-label-2">{fileSize(file.size)}</span>
                                 </p>
+                            )}
+                            {file?.status === 'processing' && (
+                                <p className="text-xs text-muted-foreground">{__('The video is being prepared in several qualities. You can save the lesson now: it will be playable in a few minutes.')}</p>
+                            )}
+                            {file?.status === 'failed' && (
+                                <p className="text-xs text-destructive">{__('This video could not be prepared: replace it.')} {file.failure_reason}</p>
                             )}
                             <FileSender
                                 base={base}
                                 kind={lesson.type}
-                                label={file ? __('Replace the file') : lesson.type === 'audio' ? __('Choose an audio file') : __('Choose a PDF')}
+                                label={file ? __('Replace the file') : { video: __('Choose a video'), audio: __('Choose an audio file'), document: __('Choose a PDF') }[lesson.type]}
                                 onSent={sent}
                             />
                             <p className="text-xs text-muted-foreground">
-                                {lesson.type === 'audio' ? __('MP3, M4A, WAV, OGG or AAC, 200 MB at most.') : __('PDF, 100 MB at most.')}
+                                {{
+                                    video: __('MP4, MOV, WEBM or MKV, 2 GB at most.'),
+                                    audio: __('MP3, M4A, WAV, OGG or AAC, 200 MB at most.'),
+                                    document: __('PDF, 100 MB at most.'),
+                                }[lesson.type]}
                             </p>
+                            {lesson.type !== 'video' && (
                             <label className="flex items-center gap-3 text-sm">
                                 <Switch checked={downloadable} onCheckedChange={setDownloadable} />
                                 <span>
@@ -437,6 +472,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                                     <span className="block text-xs text-muted-foreground">{__('Off: the learner reads it in the page only.')}</span>
                                 </span>
                             </label>
+                            )}
                         </div>
                     )}
                     {lesson.type === 'link' && (
@@ -616,6 +652,7 @@ function Programme({ course, base, coursePath, tutorials, onSaved }) {
                                     <Icon className="size-4 shrink-0 text-label-2" aria-hidden />
                                     <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
                                     {lesson.newer_video && <Badge variant="warning">{__('New version')}</Badge>}
+                                    <VideoState file={lesson.type === 'video' ? lesson.file : null} />
                                     {lesson.resources?.length > 0 && <span className="flex items-center gap-0.5 text-xs text-label-3"><Paperclip className="size-3" aria-hidden />{lesson.resources.length}</span>}
                                     {lesson.duration_ms ? <span className="text-xs text-label-3">{duration(lesson.duration_ms)}</span> : null}
                                     <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp /></Button>
@@ -767,6 +804,23 @@ export function Course() {
         setSaved(null);
         return { course: course.data, tutorials: library.data.filter((one) => !one.archived), software: software.data, categories: categories.data };
     }, `${workspace.id}:${id}`);
+
+    // While a video sent by the creator is prepared, the course is read again: its lesson turns playable by itself.
+    const shown = saved ?? data?.course;
+    const preparing = shown?.sections.some((s) => s.lessons.some((l) => l.file?.status === 'processing')) ?? false;
+    useEffect(() => {
+        if (!preparing) {
+            return undefined;
+        }
+        const timer = setInterval(async () => {
+            try {
+                setSaved((await api('GET', coursePath)).data);
+            } catch {
+                // The next turn tries again.
+            }
+        }, 8000);
+        return () => clearInterval(timer);
+    }, [preparing, coursePath]);
 
     if (!allowed) {
         return <Forbidden />;

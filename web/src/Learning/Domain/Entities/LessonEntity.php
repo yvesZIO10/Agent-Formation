@@ -30,9 +30,10 @@ class LessonEntity implements WorkspaceScoped
     public const LINK = 'link';
     public const AUDIO = 'audio';
     public const DOCUMENT = 'document';
-    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT];
+    public const VIDEO = 'video';
+    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO];
     /** The kinds whose content is a file the creator sent. */
-    public const WITH_FILE = [self::AUDIO, self::DOCUMENT];
+    public const WITH_FILE = [self::AUDIO, self::DOCUMENT, self::VIDEO];
 
     public const TITLE_MAX = 120;
     public const BODY_MAX = 60000;
@@ -89,7 +90,7 @@ class LessonEntity implements WorkspaceScoped
     public function __construct(CourseSectionEntity $section, string $type, string $title, int $position)
     {
         if (!in_array($type, self::TYPES, true)) {
-            throw new InvalidArgumentException('A lesson is a tutorial, a text, a link, an audio or a document.');
+            throw new InvalidArgumentException('A lesson is a tutorial, a text, a link, a video, an audio or a document.');
         }
         $this->id = new Id();
         $this->workspace = $section->getWorkspace();
@@ -224,7 +225,9 @@ class LessonEntity implements WorkspaceScoped
         if (!in_array($this->type, self::WITH_FILE, true)) {
             throw new InvalidArgumentException('This lesson has no file.');
         }
-        if (!$file->isReady() || $file->getKind() !== $this->type) {
+        // A video is in a lesson as soon as it is sent: the worker prepares it meanwhile.
+        $sent = $file->isReady() || ($file->getKind() === CourseFileEntity::VIDEO && $file->getStatus() === CourseFileEntity::PROCESSING);
+        if (!$sent || $file->getKind() !== $this->type) {
             throw new InvalidArgumentException("The file of this lesson is a {$this->type}, sent in full.");
         }
         $this->file = $file;
