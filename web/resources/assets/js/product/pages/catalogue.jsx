@@ -122,6 +122,7 @@ export function LearnCourse() {
     const { workspace } = useSession();
     const path = `/api/workspaces/${workspace.id}/catalogue/${id}`;
     const { data, error, loading, reload } = useResource(() => api('GET', path), `${workspace.id}:${id}`);
+    const [now, setNow] = useState(null);
 
     if (loading && !data) {
         return <Loading />;
@@ -131,15 +132,24 @@ export function LearnCourse() {
             ? <EmptyState icon={GraduationCap} title={__('This course is not available')}>{__('It may have been withdrawn by your company.')}</EmptyState>
             : <LoadError error={error} retry={reload} />;
     }
-    const course = data.data;
+    const course = now?.id === data.data.id ? now : data.data;
+    const record = async (lesson, body) => {
+        try {
+            const { data: fresh } = await api('PUT', `${path}/lessons/${lesson}/progress`, body);
+            setNow(fresh);
+        } catch {
+            // The lesson stays readable; its progress is told again at the next step.
+        }
+    };
     const start = async (open) => {
         try {
-            const { data: now } = await api('POST', `${path}/enrollment`);
-            const lessons = now.sections.flatMap((s) => s.lessons);
-            open(now.last_lesson_id ?? lessons[0]?.id ?? null);
+            const { data: begun } = await api('POST', `${path}/enrollment`);
+            setNow(begun);
+            const lessons = begun.sections.flatMap((s) => s.lessons);
+            open(begun.last_lesson_id ?? lessons[0]?.id ?? null);
         } catch (e) {
             toast.error(humanError(e));
         }
     };
-    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} />;
+    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} />;
 }

@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Learning\Application;
 
 use Agent\Domain\Entities\MediaAssetEntity;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\CourseFileEntity;
+use Learning\Domain\Entities\CourseSectionEntity;
 use Learning\Domain\Entities\EnrollmentEntity;
 use Learning\Domain\Entities\LessonEntity;
+use Learning\Domain\Entities\LessonProgressEntity;
 use Learning\Domain\Entities\LessonResourceEntity;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -21,6 +24,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 class Catalogue
 {
+    /** The share of a video, a tutorial or an audio to reach for it to be finished. */
+    public const DONE_AT = 0.9;
+
     public function __construct(
         private EntityManagerInterface $em,
         private Courses $courses,
@@ -55,10 +61,96 @@ class Catalogue
     {
         $enrollment = $this->enrollment($course, $user);
 
+        $progress = [];
+        foreach ($this->progressIn($course, $user) as $one) {
+            $progress[(string) $one->getLesson()->getId()] = [
+                'position_ms' => $one->getPositionMs(),
+                'completed' => $one->getCompletedAt() !== null,
+            ];
+        }
+
         return $this->courses->view($course) + [
             'enrolled' => $enrollment !== null,
             'last_lesson_id' => $enrollment?->getLastLesson() === null ? null : (string) $enrollment->getLastLesson()->getId(),
+            'progress' => $progress,
+            'completed' => $this->finished($course, $user),
         ];
+    }
+
+    /** A lesson of this course, or nothing: a lesson of another course is not reached through this one. */
+    public function lesson(CourseEntity $course, string $id): ?LessonEntity
+    {
+        $lesson = $this->em->getRepository(LessonEntity::class)->find($id);
+
+        return $lesson instanceof LessonEntity && $lesson->getSection()->getCourse() === $course ? $lesson : null;
+    }
+
+    /**
+     * A lesson opened, played to a point, or said finished by its button.
+     * A video, a tutorial or an audio is finished at 90 % reached; a PDF, a
+     * text or a link by the button. Opening a lesson starts the course.
+     */
+    public function record(CourseEntity $course, LessonEntity $lesson, UserEntity $user, ?int $positionMs, bool $done): void
+    {
+        $enrollment = $this->enrollment($course, $user);
+        if ($enrollment === null) {
+            $enrollment = new EnrollmentEntity($course, $user);
+            $this->em->persist($enrollment);
+        }
+        $enrollment->open($lesson);
+
+        $progress = $this->em->getRepository(LessonProgressEntity::class)->findOneBy(['lesson' => $lesson, 'user' => $user]);
+        if ($progress === null) {
+            $progress = new LessonProgressEntity($lesson, $user);
+            $this->em->persist($progress);
+        }
+        if ($positionMs !== null) {
+            $progress->play($positionMs);
+        }
+        $length = $this->lengthOf($lesson);
+        // ponytail: the furthest point reached stands for « seen »; a jump to the end counts. Count the seconds played if that matters.
+        if ($length !== null ? $progress->getReachedMs() >= self::DONE_AT * $length : $done) {
+            $progress->finish();
+        }
+        $this->em->flush();
+
+        $enrollment->complete($this->finished($course, $user) ? ($enrollment->getCompletedAt() ?? new DateTimeImmutable()) : null);
+        $this->em->flush();
+    }
+
+    /** How long a lesson that plays lasts; null for what is finished by its button, or a length unknown. */
+    private function lengthOf(LessonEntity $lesson): ?int
+    {
+        $ms = match ($lesson->getType()) {
+            LessonEntity::TUTORIAL => $lesson->getVideo()?->getDurationMs(),
+            LessonEntity::VIDEO, LessonEntity::AUDIO => $lesson->getFile()?->getDurationMs(),
+            default => null,
+        };
+
+        return $ms > 0 ? (int) $ms : null;
+    }
+
+    /** Every lesson of the course as it is now finished: a lesson added later is still to do. */
+    private function finished(CourseEntity $course, UserEntity $user): bool
+    {
+        $sections = $this->em->getRepository(CourseSectionEntity::class)->findBy(['course' => $course]);
+        $total = $sections === [] ? 0 : count($this->em->getRepository(LessonEntity::class)->findBy(['section' => $sections]));
+        $done = count(array_filter($this->progressIn($course, $user), static fn(LessonProgressEntity $p): bool => $p->getCompletedAt() !== null));
+
+        return $total > 0 && $done >= $total;
+    }
+
+    /**
+     * ponytail: every progress of the person, kept for this course; a query by course if one learns hundreds of courses.
+     *
+     * @return list<LessonProgressEntity>
+     */
+    private function progressIn(CourseEntity $course, UserEntity $user): array
+    {
+        return array_values(array_filter(
+            $this->em->getRepository(LessonProgressEntity::class)->findBy(['user' => $user]),
+            static fn(LessonProgressEntity $p): bool => $p->getLesson()->getSection()->getCourse() === $course,
+        ));
     }
 
     /** « Start »: once, whatever the number of clicks. */

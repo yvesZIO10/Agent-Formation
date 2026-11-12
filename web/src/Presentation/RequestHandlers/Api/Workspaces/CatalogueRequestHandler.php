@@ -24,6 +24,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/catalogue', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/enrollment', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/progress', method: RequestMethod::PUT)]
 class CatalogueRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
 {
@@ -43,7 +44,12 @@ class CatalogueRequestHandler extends WorkspaceApi implements
             return new JsonResponse(['object' => 'list', 'data' => $this->catalogue->all($user)]);
         }
         $course = $this->catalogue->find($request->getAttribute('kid'), $workspace, $user) ?? throw new NotFoundException(param: 'kid');
-        if ($request->getMethod() === RequestMethod::POST->value) {
+        if ($request->getAttribute('lid') !== null) {
+            $lesson = $this->catalogue->lesson($course, (string) $request->getAttribute('lid')) ?? throw new NotFoundException(param: 'lid');
+            $body = (object) $request->getParsedBody();
+            $position = isset($body->position_ms) && is_numeric($body->position_ms) ? (int) $body->position_ms : null;
+            $this->catalogue->record($course, $lesson, $user, $position, ($body->completed ?? false) === true);
+        } elseif ($request->getMethod() === RequestMethod::POST->value) {
             $this->catalogue->enroll($course, $user);
         }
 

@@ -9,7 +9,7 @@ const RELOAD_MS = 4 * 60 * 1000;
  * read by hls.js, as a tutorial, with the native controls. `master` is the
  * address of its playlist of heights on the platform.
  */
-export function VideoFile({ master, poster, className }) {
+export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
     const video = useRef(null);
     const [failed, setFailed] = useState(false);
 
@@ -47,5 +47,27 @@ export function VideoFile({ master, poster, className }) {
         return <p className="rounded-md bg-fill-1 px-3 py-6 text-center text-sm text-muted-foreground">{__('This video cannot be played right now.')}</p>;
     }
     // eslint-disable-next-line jsx-a11y/media-has-caption -- a video sent by the creator comes without subtitles
-    return <video ref={video} controls playsInline poster={poster ?? undefined} className={className ?? 'aspect-video w-full rounded-md bg-black'} />;
+    return (
+        <video
+            ref={video}
+            controls
+            playsInline
+            poster={poster ?? undefined}
+            className={className ?? 'aspect-video w-full rounded-md bg-black'}
+            {...played(startAt, onTime)}
+        />
+    );
+}
+
+/** Where a video or an audio starts, and its time told as it plays and when it stops: for the progress of a lesson. */
+export function played(startAt, onTime) {
+    return {
+        onLoadedMetadata: (e) => {
+            if (startAt > 0) {
+                e.currentTarget.currentTime = startAt / 1000;
+            }
+        },
+        onTimeUpdate: (e) => onTime?.(e.currentTarget.currentTime * 1000),
+        onPause: (e) => onTime?.(e.currentTarget.currentTime * 1000, true),
+    };
 }

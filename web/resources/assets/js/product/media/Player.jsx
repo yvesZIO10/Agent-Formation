@@ -230,7 +230,7 @@ export function VideoSteps({ workspace, mediaId }) {
  * in the canvas (retours d'essai du 10/11). Elsewhere, its steps are listed
  * under it as the chapters of a video site, and its written guide comes on demand.
  */
-export function Player({ workspace, mediaId, layout = 'canvas', onSteps }) {
+export function Player({ workspace, mediaId, layout = 'canvas', onSteps, startAt = 0, onTime }) {
     const base = `/api/workspaces/${workspace.id}/media/${mediaId}`;
     const [media, setMedia] = useState(null);
     const [error, setError] = useState(null);
@@ -382,11 +382,18 @@ export function Player({ workspace, mediaId, layout = 'canvas', onSteps }) {
                     playsInline
                     poster={media.poster_url || undefined}
                     className="aspect-video w-full"
+                    onLoadedMetadata={(e) => {
+                        if (startAt > 0) {
+                            e.currentTarget.currentTime = startAt / 1000;
+                        }
+                    }}
                     onTimeUpdate={(e) => {
                         const ms = e.currentTarget.currentTime * 1000;
                         setTime(ms);
+                        onTime?.(ms);
                         window.dispatchEvent(new CustomEvent(TIME, { detail: { mediaId, ms } }));
                     }}
+                    onPause={(e) => onTime?.(e.currentTarget.currentTime * 1000, true)}
                 >
                     <track kind="subtitles" src={media.subtitles_url} srcLang="fr" label={__('Comments of the steps')} default />
                 </video>
