@@ -165,3 +165,18 @@ La PR 3 du plan est coupée en deux. Celle-ci apporte l'audio, le PDF, les pièc
 **Ce qui reste**
 - Une vidéo de 2 Go n'a pas été essayée : seulement une petite. Le temps de préparation d'une longue vidéo reste à mesurer.
 - Le nettoyage des envois abandonnés, déjà noté à la PR 3a.
+
+## Palier 1, PR 4 : l'aperçu, les contrôles avant publication, la duplication (12/11)
+
+**Ce qui est fait**
+- **« Voir comme un apprenant »** (`/app/courses/{formation}/preview`) : la page de présentation de la formation (titre, sous-titre, niveau, durée, image, ce qu'on apprend, description, prérequis, programme), puis chaque leçon telle que le salarié la verra, avec le programme sur le côté, « Leçon précédente » et « Leçon suivante ». Un bandeau rappelle que c'est un aperçu, et rien n'est enregistré.
+- **Chaque type de leçon s'y lit** : le tuto avec son lecteur, ses étapes et son guide ; la vidéo téléversée ; l'audio ; le PDF dans la page ; le texte mis en forme ; YouTube et Vimeo dans leur lecteur ; une autre page dans un cadre, avec « ouvrez-la dans un nouvel onglet » si elle reste blanche. Les pièces jointes, et le fichier de la leçon s'il est téléchargeable, sont listés dans « Ressources ».
+- **La liste de contrôle avant publication**, dans l'onglet Publication : obligatoire, au moins une leçon et toutes les vidéos prêtes (vérifiés aussi par le serveur) ; conseillé, une description, ce qu'on apprend, une image, aucune section vide, les tutos sur leur dernière version.
+- **« Dupliquer »** : une copie en brouillon, avec sa fiche, son image, ses sections et ses leçons dans le même ordre. Les fichiers sont partagés, comptés une seule fois dans le stockage, et ne partent qu'avec la dernière leçon qui les montre.
+
+**Tests** : `CourseFilesTest::testADuplicatedCourseSharesItsFilesAndKeepsThemWhileOneShowsThem` (copie fidèle, stockage inchangé, fichiers gardés tant qu'une copie les montre, rendus une seule fois ; apprenant 403, autre entreprise 404). `phpunit`, `phpstan`, `phpcs`, traductions et Vite : verts.
+
+**Vérifié dans Chrome (12/11)**, sur une formation d'essai supprimée ensuite : la liste de contrôle, la page de présentation, la leçon tuto (lecteur, étapes, programme), la leçon texte, YouTube, le PDF dans la page avec sa ressource, la duplication puis la suppression de l'original et de la copie, après laquelle le PDF part.
+
+**À signaler**
+- **Le PDF reste téléchargeable par la visionneuse de Chrome**, même quand « Téléchargement autorisé » est désactivé : elle affiche toujours ses boutons Télécharger et Imprimer. Pour vraiment les retirer, il faudrait afficher le PDF avec notre propre lecteur (pdf.js) au palier 2. Même ainsi, un fichier lu dans un navigateur peut toujours être récupéré par quelqu'un de déterminé ; seule la vidéo est chiffrée.

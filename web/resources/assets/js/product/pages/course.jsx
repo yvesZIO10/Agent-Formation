@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, Clapperboard, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Copy, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
@@ -727,7 +727,28 @@ function Publication({ course, coursePath, onSaved }) {
             toast.error(humanError(error));
         }
     };
-    const ready = course.lessons_count > 0;
+    const lessons = course.sections.flatMap((s) => s.lessons);
+    const waiting = lessons.filter((l) => l.type === 'video' && l.file?.status !== 'ready');
+    // What holds the publication back, then what is only advised: as the server checks it, and more.
+    const checks = [
+        { ok: lessons.length > 0, required: true, label: __('One lesson at least') },
+        { ok: waiting.length === 0, required: true, label: waiting.length ? __('Videos not ready: :names', { names: waiting.map((l) => l.title).join(', ') }) : __('Every video is ready') },
+        { ok: Boolean(course.description), label: __('A description') },
+        { ok: course.objectives.length > 0, label: __('What the person will learn') },
+        { ok: course.has_image || Boolean(course.poster_url), label: __('An image') },
+        { ok: course.sections.every((s) => s.lessons.length > 0), label: __('No empty section') },
+        { ok: !lessons.some((l) => l.newer_video), label: __('Tutorials on their latest version') },
+    ];
+    const ready = checks.every((c) => c.ok || !c.required);
+    const duplicate = async () => {
+        try {
+            const { data } = await api('POST', `${coursePath}/duplicate`);
+            toast.success(__('Copy made: it is a draft.'));
+            navigate(`/app/courses/${data.id}`);
+        } catch (error) {
+            toast.error(humanError(error));
+        }
+    };
 
     return (
         <div className="grid max-w-2xl gap-4" data-testid="publication">
@@ -735,6 +756,21 @@ function Publication({ course, coursePath, onSaved }) {
                 <Badge variant={courseStatusVariant[course.status]}>{courseStatusLabels()[course.status]}</Badge>
                 <span className="text-label-2">{contents(course)}</span>
             </p>
+            <ul className="grid gap-1.5 rounded-lg border border-stroke p-4" data-testid="checks" aria-label={__('Before publishing')}>
+                {checks.map((check) => (
+                    <li key={check.label} className="flex items-center gap-2 text-sm">
+                        {check.ok
+                            ? <CircleCheck className="size-4 shrink-0 text-success" aria-hidden />
+                            : <CircleAlert className={cn('size-4 shrink-0', check.required ? 'text-destructive' : 'text-warning')} aria-hidden />}
+                        <span className={cn(!check.ok && 'text-label-1', check.ok && 'text-label-2')}>{check.label}</span>
+                        {!check.ok && <span className="text-xs text-label-3">{check.required ? __('required') : __('advised')}</span>}
+                    </li>
+                ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline"><Link to={`/app/courses/${course.id}/preview`}><Eye />{__('Preview as a learner')}</Link></Button>
+                <Button variant="outline" onClick={duplicate}><Copy />{__('Duplicate')}</Button>
+            </div>
             {course.status === 'published'
                 ? (
                     <>
@@ -749,7 +785,7 @@ function Publication({ course, coursePath, onSaved }) {
                     <>
                         <p className="text-sm text-muted-foreground">
                             {!ready
-                                ? __('Add one lesson at least before you publish.')
+                                ? __('What is required above holds the publication back.')
                                 : course.status === 'archived'
                                     ? __('Archived: it is out of the catalogue. Publish it again to bring it back.')
                                     : __('A draft: only who builds the courses sees it.')}
@@ -788,6 +824,8 @@ export function Course() {
     const { role, workspace } = useSession();
     const [tab, setTab] = useState('programme');
     const [saved, setSaved] = useState(null);
+    // Another course, a copy just made for instance, opens on its programme.
+    useEffect(() => setTab('programme'), [id]);
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
     const coursePath = `${base}/courses/${id}`;

@@ -341,6 +341,52 @@ final class CourseFilesTest extends AgentTestCase
         self::assertSame($before, $this->stored(), 'and not given back twice');
     }
 
+    public function testADuplicatedCourseSharesItsFilesAndKeepsThemWhileOneShowsThem(): void
+    {
+        $course = $this->json($this->request('POST', "$this->base/courses", $this->c->creator, ['title' => 'Modèle']))['data'];
+        $path = "$this->base/courses/{$course['id']}";
+        $this->request('PATCH', $path, $this->c->creator, ['subtitle' => 'Pour tous', 'objectives' => ['Un', 'Deux'], 'level' => 'beginner', 'status' => null]);
+        $upload = static fn(string $bytes): array => ['image' => new UploadedFile((new StreamFactory())->createStream($bytes), strlen($bytes), UPLOAD_ERR_OK, 'image')];
+        $this->request('POST', "$path/image", $this->c->creator, [], [], $upload(CompanyLogoTest::image('png', 320, 180)));
+        $first = $course['sections'][0]['id'];
+        $second = $this->json($this->request('POST', "$path/sections", $this->c->creator, ['title' => 'Suite']))['data']['sections'][1]['id'];
+        $pdf = $this->send('document', 'Procédure.pdf', self::PDF);
+        $view = $this->json($this->request('POST', "$path/sections/$first/lessons", $this->c->creator, ['type' => 'document', 'file_id' => $pdf, 'downloadable' => true]))['data'];
+        $lesson = $view['sections'][0]['lessons'][0]['id'];
+        $zip = $this->send('attachment', 'Modèles.zip', "PK\x03\x04" . str_repeat("\x00", 40));
+        $this->request('POST', "$path/lessons/$lesson/resources", $this->c->creator, ['file_id' => $zip]);
+        $this->request('POST', "$path/sections/$second/lessons", $this->c->creator, ['type' => 'text', 'title' => 'À lire']);
+        $this->request('PATCH', $path, $this->c->creator, ['status' => 'published']);
+        $stored = $this->stored();
+
+        $made = $this->request('POST', "$path/duplicate", $this->c->creator);
+        self::assertSame(201, $made->getStatusCode(), (string) $made->getBody());
+        $copy = $this->json($made)['data'];
+        self::assertSame(
+            ['Modèle (copie)', 'draft', 'Pour tous', ['Un', 'Deux'], 'beginner', true, ['Section 1', 'Suite'], 2],
+            [$copy['title'], $copy['status'], $copy['subtitle'], $copy['objectives'], $copy['level'], $copy['has_image'], array_column($copy['sections'], 'title'), $copy['lessons_count']],
+            'a draft, with its sheet, its image and its programme',
+        );
+        $copied = $copy['sections'][0]['lessons'][0];
+        self::assertSame(['document', $pdf, true, ['Modèles.zip']], [$copied['type'], $copied['file']['id'], $copied['downloadable'], array_column(array_column($copied['resources'], 'file'), 'name')]);
+        self::assertSame($stored, $this->stored(), 'the files are shared, counted once');
+
+        // The original gone, the copy keeps its files; the copy gone, they leave.
+        $this->request('PATCH', $path, $this->c->creator, ['status' => 'draft']);
+        self::assertSame(204, $this->request('DELETE', $path, $this->c->creator)->getStatusCode());
+        self::assertSame(self::PDF, (string) $this->request('GET', "$this->base/course-files/$pdf/content", $this->c->creator)->getBody());
+        self::assertSame($stored, $this->stored());
+        self::assertSame(204, $this->request('DELETE', "$this->base/courses/{$copy['id']}", $this->c->creator)->getStatusCode());
+        self::assertSame(404, $this->request('GET', "$this->base/course-files/$pdf/content", $this->c->creator)->getStatusCode());
+        self::assertSame($stored - strlen(self::PDF) - 44, $this->stored(), 'given back once, when the last lesson went');
+
+        // A learner and another company copy nothing.
+        $again = $this->json($this->request('POST', "$this->base/courses", $this->c->creator, ['title' => 'À nous']))['data']['id'];
+        self::assertSame(403, $this->request('POST', "$this->base/courses/$again/duplicate", $this->c->learner)->getStatusCode());
+        $other = $this->company('autre');
+        self::assertSame(404, $this->request('POST', "/api/workspaces/{$other->id()}/courses/$again/duplicate", $other->creator)->getStatusCode());
+    }
+
     /**
      * A small file sent whole and made ready.
      *
