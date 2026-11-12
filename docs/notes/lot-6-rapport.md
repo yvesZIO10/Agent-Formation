@@ -137,3 +137,31 @@ La PR 3 du plan est coupée en deux. Celle-ci apporte l'audio, le PDF, les pièc
 - **La multi-sélection.** Décision du fondateur : **une leçon par vidéo**, comme Coursera et Udemy. Cocher plusieurs tutos ajoute autant de leçons, dans l'ordre où ils ont été cochés, chacune avec le titre de son tuto. Modifier une leçon existante garde un choix unique.
 
 **Vérifié dans Chrome (12/11)** : le menu placé sous son bouton ; la page de la hauteur exacte de la fenêtre ; la recherche « wikipÉdia » qui trouve « Wikipédia » ; deux tutos cochés dans l'ordre 3e puis 1er, ajoutés comme deux leçons dans cet ordre ; une formation d'essai, supprimée ensuite.
+
+## Palier 1, PR 3b : la vidéo téléversée (12/11)
+
+**Décisions du fondateur (12/11)**
+- **La vidéo envoyée est préparée comme les tutos** : plusieurs qualités, chiffrée, image d'aperçu.
+- **Word, Excel et PowerPoint restent des pièces jointes**, sans conversion : pas de LibreOffice, rien à télécharger. Le créateur peut aussi exporter son document en PDF avant de l'envoyer.
+
+**Ce qui est fait**
+- **Le type de leçon « Vidéo téléversée »** : MP4, MOV, WEBM ou MKV, jusqu'à 2 Go, envoyée par morceaux comme les autres fichiers.
+- **Le préparateur n'a pas changé.** Il vérifie la taille et l'empreinte de ce qu'il télécharge. La plateforme calcule cette empreinte au fil des morceaux, en gardant l'état du calcul entre deux envois ; l'ordre des morceaux est donc imposé. Le préparateur reçoit ainsi exactement le même travail que pour une vidéo de tuto, et ses routes reconnaissent la vidéo d'une formation par son identifiant.
+- **La lecture** passe par la plateforme, comme un tuto : la liste des qualités, une qualité avec ses segments signés pour cinq minutes, la clé servie par la plateforme seulement. Une vidéo n'est jamais remise en entier.
+- **Les états** : « Vidéo en préparation », puis lisible ; après trois essais manqués, « Vidéo non préparée », ses octets effacés et sa place rendue au stockage, une seule fois.
+- **La formation ne se publie pas** tant qu'une de ses vidéos n'est pas prête.
+- **Le constructeur se met à jour seul** pendant la préparation, et montre la vidéo dans la fenêtre de la leçon une fois prête. L'image de la formation, sans image propre, peut venir de sa première vidéo.
+- Migration `Version20261112140000` : sur `course_file`, les morceaux reçus, l'empreinte, ce que le préparateur a fait, la clé chiffrée, les essais.
+
+**Tests**
+- `CourseFilesTest` : une vidéo en deux morceaux, dans l'ordre ; le travail donné au préparateur, avec l'empreinte calculée par la plateforme ; le résultat refusé s'il manque une liste ; la lecture (liste des qualités, segments signés, rien qui pointe ailleurs, clé) ; la publication retenue tant qu'elle n'est pas prête ; trois échecs qui rendent la place une seule fois ; un apprenant (403) et une autre entreprise (404) qui ne lisent rien.
+- Résultats : `phpunit` 1 416 tests OK ; `phpstan` aucune erreur ; `phpcs` aucune erreur ; traductions complètes ; Vite compile.
+
+**Vérifié en vrai, sur la plateforme locale (12/11)**
+- Une vidéo WEBM de 4 secondes, fabriquée par le navigateur, envoyée depuis la fenêtre d'une leçon : « Vidéo en préparation », puis préparée par le vrai préparateur en quelques secondes ; la page s'est mise à jour seule.
+- La vidéo lue dans la fenêtre de la leçon, en 640 × 360, avec son image d'aperçu.
+- La formation d'essai supprimée : la vidéo répond « introuvable ».
+
+**Ce qui reste**
+- Une vidéo de 2 Go n'a pas été essayée : seulement une petite. Le temps de préparation d'une longue vidéo reste à mesurer.
+- Le nettoyage des envois abandonnés, déjà noté à la PR 3a.

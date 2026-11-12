@@ -30,7 +30,7 @@ class MediaJobs
     public const STALE_MINUTES = 30;
     public const MAX_FILES = 3000;
     public const FILE_NAME = '/\A[a-z0-9][a-z0-9_.-]{0,63}\z/';
-    private const LINK_SECONDS = 3600;
+    public const LINK_SECONDS = 3600;
 
     public function __construct(
         private EntityManagerInterface $em,

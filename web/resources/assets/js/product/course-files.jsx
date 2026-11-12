@@ -7,6 +7,7 @@ import { Button } from './ui/button';
 
 /** What each kind of file may be, as the server checks it again from the bytes. */
 export const FILE_KINDS = {
+    video: { accept: '.mp4,.mov,.webm,.mkv,.m4v,video/*', max: 2048 },
     audio: { accept: '.mp3,.m4a,.wav,.ogg,.aac,audio/*', max: 200 },
     document: { accept: '.pdf,application/pdf', max: 100 },
     attachment: { accept: undefined, max: 100 },
@@ -109,6 +110,7 @@ export function FileSender({ base, kind, label, onSent, disabled }) {
         } catch (failure) {
             // What the bytes are did not match what was asked for: said in plain words, by kind.
             const refused = {
+                video: __('This file is not a video (MP4, MOV, WEBM or MKV).'),
                 audio: __('This file is not an audio (MP3, M4A, WAV, OGG or AAC).'),
                 document: __('This file is not a PDF.'),
                 attachment: __('This kind of file is not accepted.'),

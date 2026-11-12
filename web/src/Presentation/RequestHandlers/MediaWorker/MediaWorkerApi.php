@@ -12,6 +12,8 @@ use Presentation\Exceptions\NotFoundException;
 use Presentation\Middlewares\ExceptionMiddleware;
 use Presentation\Middlewares\MediaWorkerMiddleware;
 use Presentation\Middlewares\SecurityHeadersMiddleware;
+use Learning\Application\CourseVideos;
+use Learning\Domain\Entities\CourseFileEntity;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
@@ -38,5 +40,11 @@ abstract class MediaWorkerApi
     protected function job(MediaJobs $jobs, ServerRequestInterface $request): MediaAssetEntity
     {
         return $jobs->find((string) $request->getAttribute('id')) ?? throw new NotFoundException(param: 'id');
+    }
+
+    /** A video of a course being prepared (lot 6), when the id is not one of a video of the agent. */
+    protected function courseVideo(CourseVideos $videos, ServerRequestInterface $request): ?CourseFileEntity
+    {
+        return $videos->find((string) $request->getAttribute('id'));
     }
 }

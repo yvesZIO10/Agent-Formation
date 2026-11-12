@@ -11,6 +11,7 @@ use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Presentation\Exceptions\HttpException;
 use Presentation\Response\JsonResponse;
+use Learning\Application\CourseVideos;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -19,14 +20,19 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '/jobs/[uuid:id]/uploads', method: RequestMethod::POST)]
 class JobUploadsRequestHandler extends MediaWorkerApi implements RequestHandlerInterface
 {
-    public function __construct(private MediaJobs $jobs)
+    public function __construct(private MediaJobs $jobs, private CourseVideos $videos)
     {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $asset = $this->job($this->jobs, $request);
+        $video = $this->jobs->find((string) $request->getAttribute('id')) === null ? $this->courseVideo($this->videos, $request) : null;
         try {
+            if ($video !== null) {
+                return new JsonResponse(['urls' => $this->videos->uploads($video, $this->payload($request)['files'] ?? null)]);
+            }
+            $asset = $this->job($this->jobs, $request);
+
             return new JsonResponse(['urls' => $this->jobs->uploads($asset, $this->payload($request)['files'] ?? null)]);
         } catch (InvalidArgumentException $invalid) {
             throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_files');

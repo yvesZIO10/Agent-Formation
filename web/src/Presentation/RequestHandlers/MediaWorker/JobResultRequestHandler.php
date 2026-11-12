@@ -11,6 +11,7 @@ use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Presentation\Exceptions\HttpException;
 use Presentation\Response\JsonResponse;
+use Learning\Application\CourseVideos;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -22,14 +23,29 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '/jobs/[uuid:id]/[complete|fail:result]', method: RequestMethod::POST)]
 class JobResultRequestHandler extends MediaWorkerApi implements RequestHandlerInterface
 {
-    public function __construct(private MediaJobs $jobs)
+    public function __construct(private MediaJobs $jobs, private CourseVideos $videos)
     {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $asset = $this->job($this->jobs, $request);
         $body = $this->payload($request);
+        $video = $this->jobs->find((string) $request->getAttribute('id')) === null ? $this->courseVideo($this->videos, $request) : null;
+        if ($video !== null) {
+            if ($request->getAttribute('result') === 'fail') {
+                $this->videos->fail($video, mb_substr(is_string($body['reason'] ?? null) ? $body['reason'] : 'Erreur du préparateur de vidéos.', 0, 300));
+
+                return new JsonResponse(['status' => $video->getStatus()]);
+            }
+            try {
+                $this->videos->complete($video, $body);
+            } catch (InvalidArgumentException $invalid) {
+                throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_result');
+            }
+
+            return new JsonResponse(['status' => $video->getStatus()]);
+        }
+        $asset = $this->job($this->jobs, $request);
         if ($request->getAttribute('result') === 'fail') {
             $this->jobs->fail($asset, mb_substr(is_string($body['reason'] ?? null) ? $body['reason'] : 'Erreur du préparateur de vidéos.', 0, 300));
 

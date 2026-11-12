@@ -83,6 +83,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/course-files/[uuid:zid]/complete',
         'GET /api/workspaces/[uuid:id]/course-files/[uuid:zid]/content',
         'DELETE /api/workspaces/[uuid:id]/course-files/[uuid:zid]',
+        'GET /api/workspaces/[uuid:id]/course-files/[uuid:zid]/hls/[:name]',
+        'GET /api/workspaces/[uuid:id]/course-files/[uuid:zid]/key',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/hls/[:name]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide|slides|steps|clips:part]',

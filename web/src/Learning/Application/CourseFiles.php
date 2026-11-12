@@ -32,6 +32,7 @@ class CourseFiles
 
     private const MB = 1024 * 1024;
     private const MAX_BYTES = [
+        CourseFileEntity::VIDEO => 2048 * self::MB,
         CourseFileEntity::AUDIO => 200 * self::MB,
         CourseFileEntity::DOCUMENT => 100 * self::MB,
         CourseFileEntity::ATTACHMENT => 100 * self::MB,
@@ -39,10 +40,12 @@ class CourseFiles
 
     /** What the bytes may be, by kind; an attachment is anything but a programme. */
     private const TYPES = [
+        CourseFileEntity::VIDEO => ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska', 'video/x-m4v', 'video/3gpp'],
         CourseFileEntity::AUDIO => ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'video/mp4', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/aac', 'audio/x-hx-aac-adts'],
         CourseFileEntity::DOCUMENT => ['application/pdf'],
     ];
     private const EXTENSIONS = [
+        CourseFileEntity::VIDEO => ['mp4', 'mov', 'webm', 'mkv', 'm4v'],
         CourseFileEntity::AUDIO => ['mp3', 'm4a', 'wav', 'ogg', 'aac'],
         CourseFileEntity::DOCUMENT => ['pdf'],
     ];
@@ -65,7 +68,7 @@ class CourseFiles
      */
     public function start(WorkspaceEntity $workspace, UserEntity $by, string $kind, string $name, mixed $size, mixed $durationMs = null): array
     {
-        $max = self::MAX_BYTES[$kind] ?? throw new InvalidArgumentException('A file is an audio, a document or an attachment.');
+        $max = self::MAX_BYTES[$kind] ?? throw new InvalidArgumentException('A file is a video, an audio, a document or an attachment.');
         if (!is_int($size) || $size < 1 || $size > $max) {
             throw new InvalidArgumentException('This file is empty or too large: ' . intdiv($max, self::MB) . ' MB at most.');
         }
@@ -90,19 +93,34 @@ class CourseFiles
         return $this->view($file);
     }
 
-    /** One piece of a file being sent: every piece is full but the last, which holds the rest. */
+    /**
+     * One piece of a file being sent, after the one before: every piece is full
+     * but the last, which holds the rest. The hash of the pieces goes on with it.
+     */
     public function part(CourseFileEntity $file, int $number, string $bytes): void
     {
         $uploadId = $file->getUploadId();
-        if ($file->isReady() || $uploadId === null) {
+        if ($file->getStatus() !== CourseFileEntity::UPLOADING || $uploadId === null) {
             throw new InvalidArgumentException('This file is already there.');
         }
         $count = self::parts($file->getSize());
         $expected = $number === $count ? $file->getSize() - ($count - 1) * self::PART_BYTES : self::PART_BYTES;
-        if ($number < 1 || $number > $count || strlen($bytes) !== $expected) {
+        if ($number !== $file->getReceived() + 1) {
+            throw new InvalidArgumentException('Piece ' . ($file->getReceived() + 1) . " of $count is expected.");
+        }
+        if (strlen($bytes) !== $expected) {
             throw new InvalidArgumentException("Piece $number of $count is $expected bytes.");
         }
+        $state = $file->getHashState();
+        $hash = $state === null ? hash_init('sha256') : unserialize((string) base64_decode($state, true), ['allowed_classes' => [\HashContext::class]]);
+        if (!$hash instanceof \HashContext) {
+            throw new InvalidArgumentException('The pieces of this file cannot be followed: send it again.');
+        }
+        hash_update($hash, $bytes);
         $this->store->uploadPart($file->key(), $uploadId, $number, $bytes);
+        // Bytes of its own: kept as text.
+        $file->piece(base64_encode(serialize($hash)));
+        $this->em->flush();
     }
 
     /**
@@ -113,7 +131,7 @@ class CourseFiles
      */
     public function complete(CourseFileEntity $file): array
     {
-        if ($file->isReady()) {
+        if ($file->getStatus() !== CourseFileEntity::UPLOADING) {
             return $this->view($file);
         }
         $uploadId = $file->getUploadId() ?? throw new InvalidArgumentException('This file was not opened.');
@@ -122,6 +140,11 @@ class CourseFiles
             throw new InvalidArgumentException('Pieces of this file are missing.');
         }
         $this->store->complete($file->key(), $uploadId, array_map(static fn(array $part): string => $part['etag'], $parts));
+        $state = $file->getHashState();
+        $hash = $state === null ? null : unserialize((string) base64_decode($state, true), ['allowed_classes' => [\HashContext::class]]);
+        if ($hash instanceof \HashContext) {
+            $file->digest(hash_final($hash));
+        }
 
         $head = $this->store->stream($file->key(), 'bytes=0-65535');
         $mime = $head === null ? '' : (string) (new finfo(FILEINFO_MIME_TYPE))->buffer($head['body']->getContents());
@@ -129,6 +152,7 @@ class CourseFiles
         if ($mime === '' || ($allowed !== null && !in_array($mime, $allowed, true)) || in_array($mime, self::PROGRAMME_TYPES, true)) {
             $this->remove($file);
             throw new InvalidArgumentException(match ($file->getKind()) {
+                CourseFileEntity::VIDEO => 'This file is not a video (MP4, MOV, WEBM or MKV).',
                 CourseFileEntity::AUDIO => 'This file is not an audio (MP3, M4A, WAV, OGG or AAC).',
                 CourseFileEntity::DOCUMENT => 'This file is not a PDF.',
                 default => 'This kind of file is not accepted.',
@@ -147,7 +171,10 @@ class CourseFiles
             $this->store->abort($file->key(), $file->getUploadId());
         }
         $this->store->deletePrefix($file->prefix());
-        $this->quotas->release($file->getWorkspace(), Quota::STORAGE_BYTES, $file->getSize());
+        // A video given up by the worker gave its place back already.
+        if ($file->getStatus() !== CourseFileEntity::FAILED) {
+            $this->quotas->release($file->getWorkspace(), Quota::STORAGE_BYTES, $file->getSize());
+        }
         $this->em->remove($file);
         $this->em->flush();
     }
@@ -188,6 +215,7 @@ class CourseFiles
             'size' => $file->getSize(),
             'duration_ms' => $file->getDurationMs(),
             'status' => $file->getStatus(),
+            'failure_reason' => $file->getFailureReason(),
             'part_size' => self::PART_BYTES,
             'parts' => self::parts($file->getSize()),
         ];

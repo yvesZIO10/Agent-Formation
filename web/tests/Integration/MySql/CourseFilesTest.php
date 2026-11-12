@@ -22,6 +22,9 @@ final class CourseFilesTest extends AgentTestCase
     /** A WAV of one silent second's header: what `finfo` reads as an audio. */
     private const WAV = 'RIFF' . "\x24\x00\x00\x00" . 'WAVEfmt ' . "\x10\x00\x00\x00\x01\x00\x01\x00\x44\xAC\x00\x00\x88\x58\x01\x00\x02\x00\x10\x00" . 'data' . "\x00\x00\x00\x00";
 
+    /** The head of an MP4, what `finfo` reads as a video. */
+    private const MP4 = "\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41\x00\x00\x00\x08free";
+
     private string $base;
 
     protected function setUp(): void
@@ -79,7 +82,9 @@ final class CourseFilesTest extends AgentTestCase
     {
         $before = $this->stored();
         $refusedAtOnce = [
-            ['kind' => 'video', 'name' => 'film.mp4', 'size' => 10],
+            ['kind' => 'video', 'name' => 'film.avi', 'size' => 10],
+            ['kind' => 'video', 'name' => 'long.mp4', 'size' => 2048 * 1024 * 1024 + 1],
+            ['kind' => 'image', 'name' => 'photo.png', 'size' => 10],
             ['kind' => 'document', 'name' => 'notes.docx', 'size' => 10],
             ['kind' => 'audio', 'name' => 'son.pdf', 'size' => 10],
             ['kind' => 'attachment', 'name' => 'installe.exe', 'size' => 10],
@@ -246,6 +251,94 @@ final class CourseFilesTest extends AgentTestCase
 
         self::assertSame($before, $this->stored(), 'nothing of ours moved');
         self::assertSame(self::PDF, (string) $this->request('GET', "$this->base/course-files/$pdf/content", $this->c->creator)->getBody());
+    }
+
+    public function testAVideoIsPreparedByTheWorkerAndPlayedAsATutorial(): void
+    {
+        $worker = ['Authorization' => 'Bearer ' . trim((string) ($_ENV['MEDIA_WORKER_TOKEN'] ?? getenv('MEDIA_WORKER_TOKEN')))];
+        // Two pieces, so that the hash goes on from one request to the next.
+        $bytes = str_pad(self::MP4, CourseFiles::PART_BYTES + 100, "\x00");
+        $before = $this->stored();
+        $file = $this->json($this->request('POST', "$this->base/course-files", $this->c->creator, ['kind' => 'video', 'name' => 'Mot du directeur.mov', 'size' => strlen($bytes)]))['data'];
+        $path = "$this->base/course-files/{$file['id']}";
+        $raw = ['Content-Type' => 'application/octet-stream'];
+        self::assertSame(422, $this->request('PUT', "$path/parts/2", $this->c->creator, substr($bytes, CourseFiles::PART_BYTES), $raw)->getStatusCode(), 'one piece after the other');
+        $this->request('PUT', "$path/parts/1", $this->c->creator, substr($bytes, 0, CourseFiles::PART_BYTES), $raw);
+        $this->request('PUT', "$path/parts/2", $this->c->creator, substr($bytes, CourseFiles::PART_BYTES), $raw);
+        $sent = $this->json($this->request('POST', "$path/complete", $this->c->creator))['data'];
+        self::assertSame(['processing', 'video/mp4'], [$sent['status'], $sent['mime']], 'sent, the worker prepares it');
+        self::assertSame($before + strlen($bytes), $this->stored());
+
+        // In a lesson at once; the course waits for it to be published.
+        $course = $this->json($this->request('POST', "$this->base/courses", $this->c->creator, ['title' => 'En vidéo']))['data'];
+        $coursePath = "$this->base/courses/{$course['id']}";
+        $lesson = $this->json($this->request('POST', "$coursePath/sections/{$course['sections'][0]['id']}/lessons", $this->c->creator, ['type' => 'video', 'file_id' => $file['id']]))['data']['sections'][0]['lessons'][0];
+        self::assertSame(['video', 'Mot du directeur', 'processing', null], [$lesson['type'], $lesson['title'], $lesson['file']['status'], $lesson['poster_url']]);
+        self::assertSame(422, $this->request('PATCH', $coursePath, $this->c->creator, ['status' => 'published'])->getStatusCode(), 'not before its video is ready');
+        self::assertSame(404, $this->request('GET', "$path/hls/master", $this->c->creator)->getStatusCode(), 'nothing to play yet');
+
+        // The worker takes it as a video of the agent: the same job, the hash the platform made.
+        $job = $this->json($this->request('POST', '/api/media-worker/jobs/next', null, '{}', $worker));
+        self::assertSame([$file['id'], 1, strlen($bytes), hash('sha256', $bytes), []], [$job['id'], $job['attempt'], $job['size'], $job['sha256'], $job['chapters']]);
+        self::assertSame($bytes, (string) (new \GuzzleHttp\Client())->get($job['source_url'])->getBody(), 'the source, whole');
+        self::assertSame(204, $this->request('POST', '/api/media-worker/jobs/next', null, '{}', $worker)->getStatusCode(), 'taken once');
+        $urls = $this->json($this->request('POST', "/api/media-worker/jobs/{$file['id']}/uploads", null, ['files' => ['720p.m3u8', '720p_0000.ts', 'poster.jpg']], $worker))['urls'];
+        $http = new \GuzzleHttp\Client();
+        $http->put($urls['720p.m3u8'], ['body' => "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"key\",IV=0x00112233445566778899aabbccddeeff\n#EXTINF:4.0,\n720p_0000.ts\n#EXTINF:4.0,\nhttp://ailleurs.example/vol.ts\n#EXT-X-ENDLIST\n"]);
+        $http->put($urls['720p_0000.ts'], ['body' => 'segment chiffré']);
+        $http->put($urls['poster.jpg'], ['body' => 'jpeg']);
+        $key = random_bytes(16);
+        self::assertSame(422, $this->request('POST', "/api/media-worker/jobs/{$file['id']}/complete", null, ['key' => base64_encode($key), 'renditions' => [['playlist' => 'absent.m3u8', 'height' => 720]]], $worker)->getStatusCode());
+        $done = $this->request('POST', "/api/media-worker/jobs/{$file['id']}/complete", null, [
+            'duration_ms' => 42_000, 'key' => base64_encode($key), 'poster' => 'poster.jpg',
+            'renditions' => [['playlist' => '720p.m3u8', 'height' => 720, 'width' => 1280, 'bandwidth' => 800_000]],
+        ], $worker);
+        self::assertSame(200, $done->getStatusCode(), (string) $done->getBody());
+
+        // Played as a tutorial: the heights, one height with its segments signed, the key from the platform.
+        $master = $this->request('GET', "$path/hls/master", $this->c->creator);
+        self::assertSame("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=1280x720\n720p\n", (string) $master->getBody());
+        self::assertStringContainsString('no-store', $master->getHeaderLine('Cache-Control'));
+        $height = (string) $this->request('GET', "$path/hls/720p", $this->c->creator)->getBody();
+        self::assertStringContainsString("URI=\"$path/key\"", $height);
+        self::assertStringContainsString('X-Amz-Signature', $height);
+        self::assertStringNotContainsString('ailleurs.example', $height, 'nothing in a playlist points elsewhere');
+        self::assertSame($key, (string) $this->request('GET', "$path/key", $this->c->creator)->getBody());
+        self::assertSame(404, $this->request('GET', "$path/hls/1080p", $this->c->creator)->getStatusCode());
+        self::assertSame(404, $this->request('GET', "$path/content", $this->c->creator)->getStatusCode(), 'a video is never handed over whole');
+
+        $ready = $this->json($this->request('GET', $coursePath, $this->c->creator))['data'];
+        self::assertSame(['ready', 42_000], [$ready['sections'][0]['lessons'][0]['file']['status'], $ready['sections'][0]['lessons'][0]['duration_ms']]);
+        self::assertStringContainsString('X-Amz-Signature', (string) $ready['sections'][0]['lessons'][0]['poster_url']);
+        self::assertSame(42_000, $ready['duration_ms']);
+        self::assertSame('published', $this->json($this->request('PATCH', $coursePath, $this->c->creator, ['status' => 'published']))['data']['status']);
+
+        // A learner and another company play nothing of it.
+        $other = $this->company('autre');
+        foreach (["$path/hls/master", "$path/hls/720p", "$path/key"] as $address) {
+            self::assertSame(403, $this->request('GET', $address, $this->c->learner)->getStatusCode(), $address);
+            self::assertSame(404, $this->request('GET', $address, $other->creator)->getStatusCode(), $address);
+            self::assertSame(404, $this->request('GET', str_replace($this->c->id(), $other->id(), $address), $other->creator)->getStatusCode(), $address);
+        }
+    }
+
+    public function testAVideoTheWorkerCannotPrepareGivesItsPlaceBack(): void
+    {
+        $worker = ['Authorization' => 'Bearer ' . trim((string) ($_ENV['MEDIA_WORKER_TOKEN'] ?? getenv('MEDIA_WORKER_TOKEN')))];
+        $before = $this->stored();
+        $id = $this->send('video', 'Abîmée.mp4', self::MP4);
+        foreach ([1, 2, 3] as $attempt) {
+            $job = $this->json($this->request('POST', '/api/media-worker/jobs/next', null, '{}', $worker));
+            self::assertSame([$id, $attempt], [$job['id'], $job['attempt']], 'tried again at once');
+            $this->request('POST', "/api/media-worker/jobs/$id/fail", null, ['reason' => 'ffmpeg : flux illisible'], $worker);
+        }
+        self::assertSame(204, $this->request('POST', '/api/media-worker/jobs/next', null, '{}', $worker)->getStatusCode(), 'given up after the third try');
+        self::assertSame($before, $this->stored(), 'its place given back');
+        $failed = $this->json($this->request('POST', "$this->base/course-files/$id/complete", $this->c->creator))['data'];
+        self::assertSame(['failed', 'ffmpeg : flux illisible'], [$failed['status'], $failed['failure_reason']]);
+
+        self::assertSame(204, $this->request('DELETE', "$this->base/course-files/$id", $this->c->creator)->getStatusCode());
+        self::assertSame($before, $this->stored(), 'and not given back twice');
     }
 
     /**

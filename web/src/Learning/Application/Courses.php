@@ -47,6 +47,7 @@ class Courses
         private MediaStore $store,
         private SecurityAuditTrail $audit,
         private CourseFiles $files,
+        private CourseVideos $videos,
     ) {
     }
 
@@ -123,8 +124,14 @@ class Courses
                 throw new InvalidArgumentException('The state is draft, published or archived.');
             }
             if ($status === CourseEntity::PUBLISHED) {
-                if ($this->lessons($course) === []) {
+                $lessons = $this->lessons($course);
+                if ($lessons === []) {
                     throw new InvalidArgumentException('A course is published with one lesson at least.');
+                }
+                foreach ($lessons as $lesson) {
+                    if ($lesson->getFile() !== null && !$lesson->getFile()->isReady()) {
+                        throw new InvalidArgumentException("The video of « {$lesson->getTitle()} » is not ready: wait for it, or replace it.");
+                    }
                 }
                 $course->publish($user);
             } else {
@@ -565,6 +572,7 @@ class Courses
                     $lesson->link(is_string($input['url'] ?? null) ? $input['url'] : '');
                 }
                 break;
+            case LessonEntity::VIDEO:
             case LessonEntity::AUDIO:
             case LessonEntity::DOCUMENT:
                 if ($new || $given('file_id')) {
@@ -645,6 +653,11 @@ class Courses
         }
         foreach ($lessons as $lesson) {
             $duration += (int) $lesson->getFile()?->getDurationMs();
+            // Without an image of its own, the image of its first video, sent or of the agent.
+            $sent = $lesson->getFile();
+            if ($sent !== null && $sent->getKind() === CourseFileEntity::VIDEO) {
+                $poster ??= $this->videos->posterUrl($sent);
+            }
             $video = $lesson->getVideo();
             if ($video === null) {
                 continue;
@@ -708,6 +721,11 @@ class Courses
                 'file' => $this->files->view($file),
                 'duration_ms' => $file->getDurationMs(),
                 'downloadable' => $lesson->isDownloadable(),
+            ],
+            LessonEntity::VIDEO => $file === null ? [] : [
+                'file' => $this->files->view($file),
+                'duration_ms' => $file->getDurationMs(),
+                'poster_url' => $this->videos->posterUrl($file),
             ],
             default => [],
         });

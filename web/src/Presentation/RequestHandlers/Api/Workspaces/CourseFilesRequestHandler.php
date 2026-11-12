@@ -9,8 +9,10 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Laminas\Diactoros\Response;
+use Laminas\Diactoros\Stream;
 use Learning\Application\CourseFileRefused;
 use Learning\Application\CourseFiles;
+use Learning\Application\CourseVideos;
 use Learning\Domain\Entities\CourseFileEntity;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -35,12 +37,15 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/course-files/[uuid:zid]/complete', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/course-files/[uuid:zid]/content', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/course-files/[uuid:zid]', method: RequestMethod::DELETE)]
+#[Route(path: '/[uuid:id]/course-files/[uuid:zid]/hls/[:name]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/course-files/[uuid:zid]/key', method: RequestMethod::GET)]
 class CourseFilesRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
 {
     public function __construct(
         private WorkspaceAccessControl $ac,
         private CourseFiles $files,
+        private CourseVideos $videos,
     ) {
     }
 
@@ -75,6 +80,9 @@ class CourseFilesRequestHandler extends WorkspaceApi implements
 
                 return new EmptyResponse();
             }
+            if ($request->getAttribute('name') !== null || str_ends_with($path, '/key')) {
+                return $this->stream($file, $request);
+            }
             if (str_ends_with($path, '/complete')) {
                 return new JsonResponse(['data' => $this->files->complete($file)]);
             }
@@ -100,13 +108,46 @@ class CourseFilesRequestHandler extends WorkspaceApi implements
     }
 
     /**
+     * A prepared video, as a tutorial is played: the playlist of its heights,
+     * one height with its segments signed, the key of the segments. Nothing is
+     * cached: the links expire, the key is never stored.
+     */
+    private function stream(CourseFileEntity $file, ServerRequestInterface $request): ResponseInterface
+    {
+        if ($file->getKind() !== CourseFileEntity::VIDEO || !$file->isReady()) {
+            throw new NotFoundException(param: 'zid');
+        }
+        $name = (string) $request->getAttribute('name');
+        $base = preg_replace('#/(hls/[^/]+|key)$#', '', $request->getUri()->getPath());
+        [$body, $type] = match (true) {
+            $name === '' => [$this->videos->key($file), 'application/octet-stream'],
+            $name === 'master' => [$this->videos->master($file), 'application/vnd.apple.mpegurl'],
+            default => [
+                $this->videos->rendition($file, $name, $base . '/key') ?? throw new NotFoundException(param: 'name'),
+                'application/vnd.apple.mpegurl',
+            ],
+        };
+        $stream = new Stream('php://temp', 'wb+');
+        $stream->write($body);
+        $stream->rewind();
+
+        return new Response($stream, 200, [
+            'Content-Type' => $type,
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
+    }
+
+    /**
      * The bytes of a file, whole or the range a player asks for. An audio and
      * a PDF are shown in the page; anything else is a download, shut in a
      * sandbox should a browser open it all the same.
      */
     private function content(CourseFileEntity $file, ServerRequestInterface $request): ResponseInterface
     {
-        if (!$file->isReady()) {
+        // A video is played by its playlists, never handed over whole.
+        if (!$file->isReady() || $file->getKind() === CourseFileEntity::VIDEO) {
             throw new NotFoundException(param: 'zid');
         }
         $range = $request->getHeaderLine('Range');

@@ -153,7 +153,8 @@ final class CoursesTest extends AgentTestCase
             self::assertSame(422, $this->request('PATCH', $path, $this->c->creator, $sheet)->getStatusCode(), json_encode($sheet));
         }
         $lessons = [
-            ['type' => 'video', 'title' => 'Pas encore'],
+            ['type' => 'podcast', 'title' => 'Pas un type'],
+            ['type' => 'video', 'title' => 'Sans fichier'],
             ['type' => 'text', 'title' => ''],
             ['type' => 'tutorial', 'request_id' => $noVideo],
             ['type' => 'tutorial', 'request_id' => 'pas-un-identifiant'],
