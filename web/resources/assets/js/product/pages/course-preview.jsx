@@ -55,7 +55,7 @@ function Sections({ course, lessons, current, onOpen, progress = {} }) {
                                     open ? 'bg-fill-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : 'hover:bg-fill-1',
                                 )}
                             >
-                                {progress[one.id]?.completed
+                                {progress?.[one.id]?.completed
                                     ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Completed')} />
                                     : (
                                         <span className={cn('w-4 shrink-0 pt-px text-right text-xs tabular-nums', open ? 'font-semibold text-primary' : 'text-label-3')}>
