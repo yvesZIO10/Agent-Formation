@@ -45,13 +45,44 @@ class MediaStore
         return (string) $this->bucket;
     }
 
-    public function createUpload(string $key): string
+    public function createUpload(string $key, string $type = 'video/mp4'): string
     {
         $this->ensureBucket();
 
         return (string) $this->client()->createMultipartUpload([
-            'Bucket' => $this->bucket, 'Key' => $key, 'ContentType' => 'video/mp4',
+            'Bucket' => $this->bucket, 'Key' => $key, 'ContentType' => $type,
         ])['UploadId'];
+    }
+
+    /** One part written by the platform itself: a file of a course, sent by the browser piece by piece. */
+    public function uploadPart(string $key, string $uploadId, int $part, string $bytes): void
+    {
+        $this->client()->uploadPart([
+            'Bucket' => $this->bucket, 'Key' => $key, 'UploadId' => $uploadId, 'PartNumber' => $part, 'Body' => $bytes,
+        ]);
+    }
+
+    /**
+     * An object as a stream, whole or one range of it (`bytes=0-1023`), never loaded in memory:
+     * what the platform serves itself, under its own address.
+     *
+     * @return array{body:\Psr\Http\Message\StreamInterface,length:int,range:?string}|null Null when there is none, or no such range.
+     */
+    public function stream(string $key, ?string $range = null): ?array
+    {
+        try {
+            $object = $this->client()->getObject(array_filter(['Bucket' => $this->bucket, 'Key' => $key, 'Range' => $range])
+                // Read as it is sent on: the object is not fetched whole before the first byte leaves.
+                + ['@http' => ['stream' => true]]);
+        } catch (S3Exception) {
+            return null;
+        }
+
+        return [
+            'body' => $object['Body'],
+            'length' => (int) $object['ContentLength'],
+            'range' => isset($object['ContentRange']) ? (string) $object['ContentRange'] : null,
+        ];
     }
 
     /** A link the workstation PUTs one part to, without its token. */

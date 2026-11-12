@@ -74,6 +74,15 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/lessons',
         'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]',
         'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources',
+        'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources/[uuid:xid]',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/image',
+        'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/image',
+        'POST /api/workspaces/[uuid:id]/course-files',
+        'PUT /api/workspaces/[uuid:id]/course-files/[uuid:zid]/parts/[i:part]',
+        'POST /api/workspaces/[uuid:id]/course-files/[uuid:zid]/complete',
+        'GET /api/workspaces/[uuid:id]/course-files/[uuid:zid]/content',
+        'DELETE /api/workspaces/[uuid:id]/course-files/[uuid:zid]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/hls/[:name]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide|slides|steps|clips:part]',
@@ -631,6 +640,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
             '[uuid:kid]' => (string) $this->b->team->getId(),
             '[uuid:nid]' => (string) $this->b->team->getId(),
             '[uuid:lid]' => (string) $this->b->team->getId(),
+            // A resource of a lesson, a file of a course, a piece of one: none in company B either.
+            '[uuid:xid]' => (string) $this->b->team->getId(),
+            '[uuid:zid]' => (string) $this->b->team->getId(),
+            '[i:part]' => '1',
             '[a:software]' => 'word',
             '[uuid:cid]' => (string) $this->conversationB->getId(),
             '[uuid:call]' => (string) $this->callB->getId(),
@@ -690,7 +703,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson',
+            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

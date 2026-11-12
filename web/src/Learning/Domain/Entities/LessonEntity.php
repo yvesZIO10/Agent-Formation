@@ -18,7 +18,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * A lesson of a course (lot 6): one thing to follow, of a kind. A tutorial
  * of the agent points at the video chosen: filmed again, the tutorial does
  * not replace it by itself. A text is written in Markdown; a link is the
- * address of a video or of a page. The kinds with a file come next (PR 3).
+ * address of a video or of a page. An audio or a document is a file the
+ * creator sent.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'lesson')]
@@ -27,7 +28,11 @@ class LessonEntity implements WorkspaceScoped
     public const TUTORIAL = 'tutorial';
     public const TEXT = 'text';
     public const LINK = 'link';
-    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK];
+    public const AUDIO = 'audio';
+    public const DOCUMENT = 'document';
+    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT];
+    /** The kinds whose content is a file the creator sent. */
+    public const WITH_FILE = [self::AUDIO, self::DOCUMENT];
 
     public const TITLE_MAX = 120;
     public const BODY_MAX = 60000;
@@ -66,6 +71,15 @@ class LessonEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: self::URL_MAX, nullable: true)]
     private ?string $url = null;
 
+    /** The file of an audio or a document lesson. The file gone, the lesson goes with it. */
+    #[ORM\ManyToOne(targetEntity: CourseFileEntity::class)]
+    #[ORM\JoinColumn(name: 'course_file_id', onDelete: 'CASCADE')]
+    private ?CourseFileEntity $file = null;
+
+    /** Whether a learner may take the file of the lesson away: read in the page only, by default. */
+    #[ORM\Column(type: Types::BOOLEAN)]
+    private bool $downloadable = false;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
@@ -75,7 +89,7 @@ class LessonEntity implements WorkspaceScoped
     public function __construct(CourseSectionEntity $section, string $type, string $title, int $position)
     {
         if (!in_array($type, self::TYPES, true)) {
-            throw new InvalidArgumentException('A lesson is a tutorial, a text or a link.');
+            throw new InvalidArgumentException('A lesson is a tutorial, a text, a link, an audio or a document.');
         }
         $this->id = new Id();
         $this->workspace = $section->getWorkspace();
@@ -129,6 +143,16 @@ class LessonEntity implements WorkspaceScoped
     public function getUrl(): ?string
     {
         return $this->url;
+    }
+
+    public function getFile(): ?CourseFileEntity
+    {
+        return $this->file;
+    }
+
+    public function isDownloadable(): bool
+    {
+        return $this->downloadable;
     }
 
     public function getCreatedAt(): DateTimeInterface
@@ -191,6 +215,25 @@ class LessonEntity implements WorkspaceScoped
             throw new InvalidArgumentException('The address of a link starts with https://.');
         }
         $this->url = $url;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    /** The file of an audio or a document lesson: ready, and of the kind of the lesson. */
+    public function attach(CourseFileEntity $file): void
+    {
+        if (!in_array($this->type, self::WITH_FILE, true)) {
+            throw new InvalidArgumentException('This lesson has no file.');
+        }
+        if (!$file->isReady() || $file->getKind() !== $this->type) {
+            throw new InvalidArgumentException("The file of this lesson is a {$this->type}, sent in full.");
+        }
+        $this->file = $file;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function allowDownload(bool $downloadable): void
+    {
+        $this->downloadable = $downloadable;
         $this->updatedAt = new DateTimeImmutable();
     }
 

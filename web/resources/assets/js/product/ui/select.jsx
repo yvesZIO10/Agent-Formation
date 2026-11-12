@@ -2,40 +2,47 @@ import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '../lib';
 
-/** options: [{ value, label }]. */
+/**
+ * options: [{ value, label }]. Inside a form, Radix adds a hidden native
+ * select placed in absolute: the box around it keeps it there, or it lands
+ * at the foot of the page and makes the whole window scroll (essai du 12/11).
+ * `className` sizes the box; the trigger fills it.
+ */
 export function Select({ options, className, placeholder, id, 'aria-label': label, ...props }) {
     return (
-        <SelectPrimitive.Root {...props}>
-            <SelectPrimitive.Trigger
-                id={id}
-                aria-label={label}
-                className={cn('flex h-9 w-full items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 disabled:cursor-not-allowed disabled:opacity-60 data-[placeholder]:text-muted-foreground', className)}
-            >
-                <SelectPrimitive.Value placeholder={placeholder} />
-                <SelectPrimitive.Icon><ChevronDown className="size-4 opacity-60" /></SelectPrimitive.Icon>
-            </SelectPrimitive.Trigger>
-            <SelectPrimitive.Portal>
-                <SelectPrimitive.Content
-                    position="popper"
-                    sideOffset={4}
-                    className="motion-menu z-50 max-h-72 min-w-(--radix-select-trigger-width) overflow-hidden rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float"
+        <div className={cn('relative w-full min-w-0', className)}>
+            <SelectPrimitive.Root {...props}>
+                <SelectPrimitive.Trigger
+                    id={id}
+                    aria-label={label}
+                    className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 disabled:cursor-not-allowed disabled:opacity-60 data-[placeholder]:text-muted-foreground"
                 >
-                    <SelectPrimitive.Viewport className="p-1">
-                        {options.map((option) => (
-                            <SelectPrimitive.Item
-                                key={option.value}
-                                value={option.value}
-                                className="relative flex cursor-pointer select-none items-center rounded-md h-9 pl-8 pr-3 text-sm outline-none data-[highlighted]:bg-fill-1"
-                            >
-                                <SelectPrimitive.ItemIndicator className="absolute left-2">
-                                    <Check className="size-4" />
-                                </SelectPrimitive.ItemIndicator>
-                                <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-                            </SelectPrimitive.Item>
-                        ))}
-                    </SelectPrimitive.Viewport>
-                </SelectPrimitive.Content>
-            </SelectPrimitive.Portal>
-        </SelectPrimitive.Root>
+                    <SelectPrimitive.Value placeholder={placeholder} />
+                    <SelectPrimitive.Icon><ChevronDown className="size-4 opacity-60" /></SelectPrimitive.Icon>
+                </SelectPrimitive.Trigger>
+                <SelectPrimitive.Portal>
+                    <SelectPrimitive.Content
+                        position="popper"
+                        sideOffset={4}
+                        className="motion-menu z-50 max-h-72 min-w-(--radix-select-trigger-width) overflow-hidden rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float"
+                    >
+                        <SelectPrimitive.Viewport className="p-1">
+                            {options.map((option) => (
+                                <SelectPrimitive.Item
+                                    key={option.value}
+                                    value={option.value}
+                                    className="relative flex cursor-pointer select-none items-center rounded-md h-9 pl-8 pr-3 text-sm outline-none data-[highlighted]:bg-fill-1"
+                                >
+                                    <SelectPrimitive.ItemIndicator className="absolute left-2">
+                                        <Check className="size-4" />
+                                    </SelectPrimitive.ItemIndicator>
+                                    <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                                </SelectPrimitive.Item>
+                            ))}
+                        </SelectPrimitive.Viewport>
+                    </SelectPrimitive.Content>
+                </SelectPrimitive.Portal>
+            </SelectPrimitive.Root>
+        </div>
     );
 }

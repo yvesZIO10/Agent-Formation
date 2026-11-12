@@ -18,6 +18,7 @@ use Presentation\Response\EmptyResponse;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
 
@@ -31,6 +32,8 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]', method: RequestMethod::DELETE)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/image', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/image', method: RequestMethod::DELETE)]
 class CoursesRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
 {
@@ -62,6 +65,18 @@ class CoursesRequestHandler extends WorkspaceApi implements
 
             $course = $this->courses->find(CourseEntity::class, $request->getAttribute('kid'), $workspace)
                 ?? throw new NotFoundException(param: 'kid');
+            if (str_ends_with($request->getUri()->getPath(), '/image')) {
+                $image = $request->getUploadedFiles()['image'] ?? null;
+                $sent = $method === RequestMethod::POST->value;
+                if ($sent && (!$image instanceof UploadedFileInterface || $image->getError() !== UPLOAD_ERR_OK)) {
+                    throw new InvalidArgumentException('An image is expected.');
+                }
+
+                return new JsonResponse(['data' => $this->courses->illustrate(
+                    $course,
+                    $sent && $image instanceof UploadedFileInterface ? (string) $image->getStream() : null,
+                )]);
+            }
             if ($method === RequestMethod::DELETE->value) {
                 $this->courses->remove($course);
 

@@ -77,6 +77,10 @@ class CourseEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'category_id', onDelete: 'SET NULL')]
     private ?CategoryEntity $category = null;
 
+    /** The image of the course in the bucket, as the platform drew it again: null while it has none. */
+    #[ORM\Column(name: 'image_key', type: Types::STRING, length: 255, nullable: true)]
+    private ?string $imageKey = null;
+
     #[ORM\Column(type: Types::STRING, length: 20)]
     private string $status = self::DRAFT;
 
@@ -162,6 +166,17 @@ class CourseEntity implements WorkspaceScoped
     public function getCategory(): ?CategoryEntity
     {
         return $this->category;
+    }
+
+    public function getImageKey(): ?string
+    {
+        return $this->imageKey;
+    }
+
+    public function illustrate(?string $key): void
+    {
+        $this->imageKey = $key;
+        $this->touch();
     }
 
     public function getStatus(): string
