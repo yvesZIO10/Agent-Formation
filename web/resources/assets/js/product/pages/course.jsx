@@ -1,13 +1,13 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, File, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
 import { api, canSeeTeams, cn, humanError, upload, useResource, useSubmit } from '../lib';
 import { FileSender, fileSize } from '../course-files';
 import { useSession } from '../shell';
-import { Button } from '../ui/button';
+import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Label, Textarea } from '../ui/input';
@@ -185,36 +185,108 @@ function Sheet({ course, base, software, categories, onSaved }) {
     );
 }
 
-/** A tutorial of the library to show in the lesson. */
-function TutorialPicker({ tutorials, chosen, onChoose }) {
+/** « Éléphant » and « elephant » alike, for the search. */
+const folded = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** At most this many tutorials drawn at once: past it, the search narrows them. */
+const SHOWN_MAX = 100;
+
+/**
+ * The tutorials of the library to put in lessons, found by a search on their
+ * title and their software. With `multiple`, several are ticked in the order
+ * they are chosen, and each becomes a lesson; otherwise one is chosen.
+ */
+function TutorialPicker({ tutorials, chosen, multiple, onChange }) {
+    const [query, setQuery] = useState('');
     if (tutorials.length === 0) {
         return <p className="text-sm text-muted-foreground">{__('No tutorial in your library yet. Ask the agent for one in a conversation.')}</p>;
     }
+    const words = folded(query).split(/\s+/).filter(Boolean);
+    const found = tutorials.filter((one) => {
+        const said = folded(`${one.title} ${one.software?.name ?? ''} ${one.description ?? ''}`);
+        return words.every((word) => said.includes(word));
+    });
+    const shown = found.slice(0, SHOWN_MAX);
+    const pick = (one) => {
+        if (!multiple) {
+            onChange([one]);
+            return;
+        }
+        onChange(chosen.some((c) => c.request_id === one.request_id)
+            ? chosen.filter((c) => c.request_id !== one.request_id)
+            : [...chosen, one]);
+    };
+
     return (
-        <ul className="grid max-h-80 gap-1 overflow-y-auto" role="listbox" aria-label={__('Tutorials')}>
-            {tutorials.map((one) => (
-                <li key={one.request_id}>
-                    <button
-                        type="button"
-                        role="option"
-                        aria-selected={chosen === one.request_id}
-                        onClick={() => onChoose(one)}
-                        className={cn(
-                            'flex w-full items-center gap-3 rounded-md p-1.5 text-left text-sm transition-colors duration-150',
-                            chosen === one.request_id ? 'bg-primary/15' : 'hover:bg-fill-1',
-                        )}
-                    >
-                        <span className="relative aspect-video w-24 shrink-0 overflow-hidden rounded bg-fill-2">
-                            {one.poster_url && <img src={one.poster_url} alt="" loading="lazy" className="size-full object-cover" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                            <span className="line-clamp-2 font-medium">{one.title}</span>
-                            <span className="text-xs text-label-2">{duration(one.duration_ms)}</span>
-                        </span>
+        <div className="grid gap-2" data-testid="tutorial-picker">
+            <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={__('Search a tutorial by its title or its software')}
+                    aria-label={__('Search a tutorial')}
+                    autoFocus
+                    className="h-9 w-full rounded-md border border-separator bg-surface pl-9 pr-3 text-sm focus:outline-none focus-visible:border-label-3"
+                />
+            </div>
+            <p className="flex items-center justify-between text-xs text-label-2" aria-live="polite">
+                <span>
+                    {found.length === tutorials.length
+                        ? (tutorials.length === 1 ? __('1 tutorial') : __(':count tutorials', { count: tutorials.length }))
+                        : __(':found of :count tutorials', { found: found.length, count: tutorials.length })}
+                    {found.length > SHOWN_MAX && ` · ${__('the first :max are shown: narrow the search', { max: SHOWN_MAX })}`}
+                </span>
+                {multiple && chosen.length > 0 && (
+                    <button type="button" className="text-label-1 underline-offset-2 hover:underline" onClick={() => onChange([])}>
+                        {__(':count chosen · clear', { count: chosen.length })}
                     </button>
-                </li>
-            ))}
-        </ul>
+                )}
+            </p>
+            {shown.length === 0
+                ? <p className="py-6 text-center text-sm text-muted-foreground">{__('No tutorial matches this search.')}</p>
+                : (
+                    <ul className="grid max-h-80 gap-1 overflow-y-auto" role="listbox" aria-label={__('Tutorials')} aria-multiselectable={multiple || undefined}>
+                        {shown.map((one) => {
+                            const rank = chosen.findIndex((c) => c.request_id === one.request_id);
+                            return (
+                                <li key={one.request_id}>
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        aria-selected={rank >= 0}
+                                        onClick={() => pick(one)}
+                                        className={cn(
+                                            'flex w-full items-center gap-3 rounded-md p-1.5 text-left text-sm transition-colors duration-150',
+                                            rank >= 0 ? 'bg-primary/15' : 'hover:bg-fill-1',
+                                        )}
+                                    >
+                                        {multiple && (
+                                            <span
+                                                className={cn(
+                                                    'grid size-5 shrink-0 place-items-center rounded border text-[11px] font-semibold',
+                                                    rank >= 0 ? 'border-primary bg-primary text-primary-foreground' : 'border-separator',
+                                                )}
+                                                aria-hidden
+                                            >
+                                                {rank >= 0 ? rank + 1 : ''}
+                                            </span>
+                                        )}
+                                        <span className="relative aspect-video w-24 shrink-0 overflow-hidden rounded bg-fill-2">
+                                            {one.poster_url && <img src={one.poster_url} alt="" loading="lazy" className="size-full object-cover" />}
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                            <span className="line-clamp-2 font-medium">{one.title}</span>
+                                            <span className="text-xs text-label-2">{duration(one.duration_ms)}{one.software ? ` · ${one.software.name}` : ''}</span>
+                                        </span>
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+        </div>
     );
 }
 
@@ -222,7 +294,9 @@ function TutorialPicker({ tutorials, chosen, onChoose }) {
 function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, onClose }) {
     const fresh = !lesson.id;
     const withFile = WITH_FILE.includes(lesson.type);
-    const [request, setRequest] = useState(lesson.request_id ?? null);
+    // A new tutorial lesson may take several tutorials, one lesson each; a lesson changed shows one.
+    const [picked, setPicked] = useState(lesson.request_id ? [{ request_id: lesson.request_id, title: lesson.title }] : []);
+    const many = fresh && lesson.type === 'tutorial' && picked.length > 1;
     const [title, setTitle] = useState(lesson.title ?? '');
     const [body, setBody] = useState(lesson.body ?? '');
     const [file, setFile] = useState(lesson.file ?? null);
@@ -235,8 +309,20 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
     }, [base]);
     const type = lessonTypes()[lesson.type];
     const save = useSubmit(async ({ url }) => {
+        if (many) {
+            // One lesson per tutorial, in the order they were ticked, each with the title of its tutorial.
+            let last = null;
+            for (const one of picked) {
+                // eslint-disable-next-line no-await-in-loop -- one after the other: the order is the programme
+                last = await api('POST', `${coursePath}/sections/${section}/lessons`, { type: 'tutorial', request_id: one.request_id });
+                onSaved(last.data);
+            }
+            toast.success(__(':count lessons added.', { count: picked.length }));
+            onClose();
+            return;
+        }
         const content = {
-            tutorial: { request_id: request }, text: { body }, link: { url }, audio: { file_id: file?.id, downloadable }, document: { file_id: file?.id, downloadable },
+            tutorial: { request_id: picked[0]?.request_id }, text: { body }, link: { url }, audio: { file_id: file?.id, downloadable }, document: { file_id: file?.id, downloadable },
         }[lesson.type];
         const { data } = fresh
             ? await api('POST', `${coursePath}/sections/${section}/lessons`, { type: lesson.type, title, ...content })
@@ -286,12 +372,13 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                         <>
                             <TutorialPicker
                                 tutorials={tutorials}
-                                chosen={request}
-                                onChoose={(one) => {
-                                    setRequest(one.request_id);
+                                chosen={picked}
+                                multiple={fresh}
+                                onChange={(list) => {
+                                    setPicked(list);
                                     // The title follows the tutorial until the creator writes their own.
-                                    if (title === '' || tutorials.some((other) => other.title === title)) {
-                                        setTitle(one.title);
+                                    if (list.length === 1 && (title === '' || tutorials.some((other) => other.title === title))) {
+                                        setTitle(list[0].title);
                                     }
                                 }}
                             />
@@ -302,6 +389,9 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                             )}
                         </>
                     )}
+                    {many
+                        ? <p className="text-sm text-muted-foreground">{__('Each tutorial becomes a lesson, with its own title, in the order you ticked them.')}</p>
+                        : (
                     <div className="grid gap-1.5">
                         <Label htmlFor="lesson-title">{__('Lesson title')}</Label>
                         <input
@@ -314,6 +404,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                             className="h-9 rounded-md border border-separator bg-surface px-3 text-sm focus:outline-none focus-visible:border-label-3"
                         />
                     </div>
+                        )}
                     {lesson.type === 'text' && (
                         <div className="flex h-[50dvh] flex-col overflow-hidden rounded-md border border-separator">
                             <Suspense fallback={<Loading />}>
@@ -381,7 +472,9 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                     )}
                     <div className="flex justify-end gap-2">
                         <Button type="button" variant="ghost" onClick={onClose}>{fresh ? __('Cancel') : __('Close')}</Button>
-                        <Button type="submit" busy={save.busy} disabled={(lesson.type === 'tutorial' && !request) || (withFile && !file)}>{fresh ? __('Add the lesson') : __('Save')}</Button>
+                        <Button type="submit" busy={save.busy} disabled={(lesson.type === 'tutorial' && picked.length === 0) || (withFile && !file)}>
+                            {many ? __('Add :count lessons', { count: picked.length }) : fresh ? __('Add the lesson') : __('Save')}
+                        </Button>
                     </div>
                 </form>
             </DialogContent>
@@ -542,8 +635,9 @@ function Programme({ course, base, coursePath, tutorials, onSaved }) {
                     </ul>
                     <footer className="border-t border-hairline p-2">
                         <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="sm"><Plus />{__('Add a lesson')}</Button>
+                            {/* The trigger itself, not a Button inside it: the menu is placed from the element Radix holds. */}
+                            <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                                <Plus />{__('Add a lesson')}
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start">
                                 {Object.entries(types).map(([type, { label, icon: Icon }]) => (

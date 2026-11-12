@@ -125,3 +125,15 @@ La PR 3 du plan est coupée en deux. Celle-ci apporte l'audio, le PDF, les pièc
 - Un envoi abandonné (onglet fermé en cours de route) garde sa place réservée : un nettoyage planifié des envois inachevés est à ajouter.
 - L'aperçu du PDF et le lecteur audio côté apprenant : PR 4 (aperçu) et palier 2.
 - PR 3b : la vidéo téléversée et Word, Excel, PowerPoint.
+
+## Retours du fondateur sur le constructeur (12/11)
+
+**Deux défauts trouvés à l'essai, corrigés**
+- **« Ajouter une leçon » bloquait l'écran.** Le menu s'ouvrait hors de la fenêtre, car le bouton ne lui transmettait pas sa position, et un menu ouvert bloque la page. Le menu est maintenant attaché à son bouton : il s'ouvre juste dessous, et la page se débloque à sa fermeture.
+- **Deux ascenseurs dans la fiche.** Les listes déroulantes ajoutent, dans un formulaire, une copie cachée placée par rapport à la page entière : quatre copies dépassaient en bas de l'écran et allongeaient la fenêtre. Le composant `Select` les garde maintenant dans son propre cadre. La correction vaut pour toutes les pages qui l'utilisent.
+
+**Demandé par le fondateur, fait**
+- **Une recherche** dans le choix des tutos, pensée pour une bibliothèque de 1 000 vidéos : par titre, logiciel et description, sans tenir compte des accents ni des majuscules ; le nombre trouvé est affiché ; au-delà de 100 résultats, la liste invite à préciser la recherche.
+- **La multi-sélection.** Décision du fondateur : **une leçon par vidéo**, comme Coursera et Udemy. Cocher plusieurs tutos ajoute autant de leçons, dans l'ordre où ils ont été cochés, chacune avec le titre de son tuto. Modifier une leçon existante garde un choix unique.
+
+**Vérifié dans Chrome (12/11)** : le menu placé sous son bouton ; la page de la hauteur exacte de la fenêtre ; la recherche « wikipÉdia » qui trouve « Wikipédia » ; deux tutos cochés dans l'ordre 3e puis 1er, ajoutés comme deux leçons dans cet ordre ; une formation d'essai, supprimée ensuite.
