@@ -1,10 +1,11 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, FileText, FileVideo, GripVertical, Link2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, File, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
-import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
+import { api, canSeeTeams, cn, humanError, upload, useResource, useSubmit } from '../lib';
+import { FileSender, fileSize } from '../course-files';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
@@ -12,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Label, Textarea } from '../ui/input';
 import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Switch } from '../ui/switch';
 import { contents, courseStatusLabels, courseStatusVariant } from './courses';
 import { duration } from './library';
 
@@ -25,9 +27,70 @@ const lessonTypes = () => ({
     tutorial: { label: __('Tutorial of the agent'), icon: FileVideo },
     text: { label: __('Written text'), icon: FileText },
     link: { label: __('Link or embed'), icon: Link2 },
+    audio: { label: __('Audio'), icon: Headphones },
+    document: { label: __('PDF document'), icon: File },
 });
 
+/** The kinds of lesson whose content is a file. */
+const WITH_FILE = ['audio', 'document'];
+
 const lines = (text) => String(text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+
+/** The image of the course: chosen, drawn again by the platform, or taken away. */
+function CourseImage({ course, base, onSaved }) {
+    const input = useRef(null);
+    const [busy, setBusy] = useState(false);
+    const send = async (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) {
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error(__('The image is 5 MB at most.'));
+            return;
+        }
+        setBusy(true);
+        try {
+            const form = new FormData();
+            form.append('image', file);
+            onSaved((await upload(`${base}/courses/${course.id}/image`, form)).data);
+        } catch (error) {
+            toast.error(error.status === 422 ? __('The image is a PNG or a JPEG.') : humanError(error));
+        } finally {
+            setBusy(false);
+        }
+    };
+    const remove = async () => {
+        try {
+            onSaved((await api('DELETE', `${base}/courses/${course.id}/image`)).data);
+        } catch (error) {
+            toast.error(humanError(error));
+        }
+    };
+
+    return (
+        <div className="flex flex-wrap items-center gap-4" data-testid="course-image">
+            <div className="relative aspect-video w-48 overflow-hidden rounded-md bg-fill-2">
+                {course.poster_url
+                    ? <img src={course.poster_url} alt="" className="size-full object-cover" />
+                    : <ImagePlus className="absolute inset-0 m-auto size-7 text-label-3" aria-hidden />}
+            </div>
+            <div className="grid gap-1.5">
+                <input ref={input} type="file" accept="image/png,image/jpeg" className="sr-only" tabIndex={-1} onChange={send} data-testid="file-image" />
+                <div className="flex gap-2">
+                    <Button type="button" variant="outline" size="sm" busy={busy} onClick={() => input.current?.click()}>
+                        {course.has_image ? __('Change the image') : __('Choose an image')}
+                    </Button>
+                    {course.has_image && <Button type="button" variant="ghost" size="sm" onClick={remove}>{__('Remove')}</Button>}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                    {course.has_image ? __('PNG or JPEG, 5 MB at most.') : __('PNG or JPEG, 5 MB at most. Without one, the image of the first tutorial is shown.')}
+                </p>
+            </div>
+        </div>
+    );
+}
 
 /** The sheet of the course: what it teaches, for whom, where it is filed. */
 function Sheet({ course, base, software, categories, onSaved }) {
@@ -58,6 +121,7 @@ function Sheet({ course, base, software, categories, onSaved }) {
 
     return (
         <form className="grid max-w-2xl gap-4" onSubmit={save.submit} data-testid="course-sheet">
+            <CourseImage course={course} base={base} onSaved={onSaved} />
             <FormError submission={save} fields={['title']} />
             <Field label={__('Title')} name="title" defaultValue={course.title} required maxLength={120} error={save.error} />
             <Field label={__('Subtitle')} name="subtitle" defaultValue={course.subtitle ?? ''} maxLength={200} hint={__('One line under the title.')} />
@@ -155,20 +219,60 @@ function TutorialPicker({ tutorials, chosen, onChoose }) {
 }
 
 /** A lesson, new (`lesson` is `{ type }`, in `section`) or changed: what it shows depends on its kind. */
-function LessonDialog({ lesson, section, coursePath, tutorials, onSaved, onClose }) {
+function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, onClose }) {
     const fresh = !lesson.id;
+    const withFile = WITH_FILE.includes(lesson.type);
     const [request, setRequest] = useState(lesson.request_id ?? null);
     const [title, setTitle] = useState(lesson.title ?? '');
     const [body, setBody] = useState(lesson.body ?? '');
+    const [file, setFile] = useState(lesson.file ?? null);
+    const [downloadable, setDownloadable] = useState(lesson.downloadable ?? false);
+    const [resources, setResources] = useState(lesson.resources ?? []);
+    // The files sent in this dialog and not yet kept by a save: removed if it closes without one.
+    const unsaved = useRef([]);
+    useEffect(() => () => {
+        unsaved.current.forEach((id) => api('DELETE', `${base}/course-files/${id}`).catch(() => {}));
+    }, [base]);
     const type = lessonTypes()[lesson.type];
     const save = useSubmit(async ({ url }) => {
-        const content = { tutorial: { request_id: request }, text: { body }, link: { url } }[lesson.type];
+        const content = {
+            tutorial: { request_id: request }, text: { body }, link: { url }, audio: { file_id: file?.id, downloadable }, document: { file_id: file?.id, downloadable },
+        }[lesson.type];
         const { data } = fresh
             ? await api('POST', `${coursePath}/sections/${section}/lessons`, { type: lesson.type, title, ...content })
             : await api('PATCH', `${coursePath}/lessons/${lesson.id}`, { title, ...content });
+        // The file of the lesson is kept; one it replaced in this dialog goes.
+        unsaved.current = unsaved.current.filter((id) => id !== file?.id);
         onSaved(data);
         onClose();
     });
+    const sent = (ready) => {
+        unsaved.current.push(ready.id);
+        setFile(ready);
+        if (title === '') {
+            setTitle(ready.name.replace(/\.[^.]+$/, '').slice(0, 120));
+        }
+    };
+    /** An attachment is joined at once: the lesson exists, nothing waits for « Save ». */
+    const join = async (ready) => {
+        try {
+            const { data } = await api('POST', `${coursePath}/lessons/${lesson.id}/resources`, { file_id: ready.id });
+            onSaved(data);
+            setResources(data.sections.flatMap((s) => s.lessons).find((l) => l.id === lesson.id)?.resources ?? []);
+        } catch (error) {
+            api('DELETE', `${base}/course-files/${ready.id}`).catch(() => {});
+            toast.error(humanError(error));
+        }
+    };
+    const unjoin = async (resource) => {
+        try {
+            const { data } = await api('DELETE', `${coursePath}/lessons/${lesson.id}/resources/${resource.id}`);
+            onSaved(data);
+            setResources((now) => now.filter((one) => one.id !== resource.id));
+        } catch (error) {
+            toast.error(humanError(error));
+        }
+    };
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -217,6 +321,33 @@ function LessonDialog({ lesson, section, coursePath, tutorials, onSaved, onClose
                             </Suspense>
                         </div>
                     )}
+                    {withFile && (
+                        <div className="grid gap-3">
+                            {file && (
+                                <p className="flex items-center gap-2 rounded-md bg-fill-1 px-3 py-2 text-sm" data-testid="lesson-file">
+                                    <type.icon className="size-4 shrink-0 text-label-2" aria-hidden />
+                                    <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                                    <span className="text-xs text-label-2">{fileSize(file.size)}</span>
+                                </p>
+                            )}
+                            <FileSender
+                                base={base}
+                                kind={lesson.type}
+                                label={file ? __('Replace the file') : lesson.type === 'audio' ? __('Choose an audio file') : __('Choose a PDF')}
+                                onSent={sent}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                {lesson.type === 'audio' ? __('MP3, M4A, WAV, OGG or AAC, 200 MB at most.') : __('PDF, 100 MB at most.')}
+                            </p>
+                            <label className="flex items-center gap-3 text-sm">
+                                <Switch checked={downloadable} onCheckedChange={setDownloadable} />
+                                <span>
+                                    {__('Download allowed')}
+                                    <span className="block text-xs text-muted-foreground">{__('Off: the learner reads it in the page only.')}</span>
+                                </span>
+                            </label>
+                        </div>
+                    )}
                     {lesson.type === 'link' && (
                         <Field
                             label={__('Address')}
@@ -229,9 +360,28 @@ function LessonDialog({ lesson, section, coursePath, tutorials, onSaved, onClose
                             hint={__('A YouTube or Vimeo video plays in the page. Another page opens in a frame, or in a new tab if its site refuses.')}
                         />
                     )}
+                    {!fresh && (
+                        <section className="grid gap-2 border-t border-hairline pt-4" data-testid="lesson-resources">
+                            <h3 className="font-sans text-sm font-semibold">{__('Attachments')}</h3>
+                            {resources.length > 0 && (
+                                <ul className="divide-y divide-hairline rounded-md border border-separator">
+                                    {resources.map((resource) => (
+                                        <li key={resource.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
+                                            <Paperclip className="size-4 shrink-0 text-label-2" aria-hidden />
+                                            <span className="min-w-0 flex-1 truncate">{resource.file.name}</span>
+                                            <span className="text-xs text-label-2">{fileSize(resource.file.size)}</span>
+                                            <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={__('Remove :name', { name: resource.file.name })} onClick={() => unjoin(resource)}><Trash2 /></Button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                            <FileSender base={base} kind="attachment" label={__('Add an attachment')} onSent={join} />
+                            <p className="text-xs text-muted-foreground">{__('Files the learner takes away: a template, an exercise. 100 MB at most each.')}</p>
+                        </section>
+                    )}
                     <div className="flex justify-end gap-2">
-                        <Button type="button" variant="ghost" onClick={onClose}>{__('Cancel')}</Button>
-                        <Button type="submit" busy={save.busy} disabled={lesson.type === 'tutorial' && !request}>{fresh ? __('Add the lesson') : __('Save')}</Button>
+                        <Button type="button" variant="ghost" onClick={onClose}>{fresh ? __('Cancel') : __('Close')}</Button>
+                        <Button type="submit" busy={save.busy} disabled={(lesson.type === 'tutorial' && !request) || (withFile && !file)}>{fresh ? __('Add the lesson') : __('Save')}</Button>
                     </div>
                 </form>
             </DialogContent>
@@ -240,7 +390,7 @@ function LessonDialog({ lesson, section, coursePath, tutorials, onSaved, onClose
 }
 
 /** The programme: the sections and their lessons, moved by a drag or by the arrows. */
-function Programme({ course, coursePath, tutorials, onSaved }) {
+function Programme({ course, base, coursePath, tutorials, onSaved }) {
     const [editing, setEditing] = useState(null);
     const [renaming, setRenaming] = useState(null);
     const [dragged, setDragged] = useState(null);
@@ -373,6 +523,7 @@ function Programme({ course, coursePath, tutorials, onSaved }) {
                                     <Icon className="size-4 shrink-0 text-label-2" aria-hidden />
                                     <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
                                     {lesson.newer_video && <Badge variant="warning">{__('New version')}</Badge>}
+                                    {lesson.resources?.length > 0 && <span className="flex items-center gap-0.5 text-xs text-label-3"><Paperclip className="size-3" aria-hidden />{lesson.resources.length}</span>}
                                     {lesson.duration_ms ? <span className="text-xs text-label-3">{duration(lesson.duration_ms)}</span> : null}
                                     <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp /></Button>
                                     <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name down', { name: lesson.title })} disabled={index === last && place === section.lessons.length - 1} onClick={() => step(section, place, 1)}><ArrowDown /></Button>
@@ -380,7 +531,7 @@ function Programme({ course, coursePath, tutorials, onSaved }) {
                                     <ConfirmDialog
                                         trigger={<Button variant="ghost" size="icon" className="size-8" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 /></Button>}
                                         title={__('Delete :name?', { name: lesson.title })}
-                                        description={lesson.type === 'tutorial' ? __('The tutorial stays in your library.') : __('What this lesson holds is lost.')}
+                                        description={lesson.type === 'tutorial' ? __('The tutorial stays in your library.') : __('What this lesson holds is lost, its files too.')}
                                         confirm={__('Delete')}
                                         onConfirm={() => call('DELETE', `/lessons/${lesson.id}`)}
                                     />
@@ -422,6 +573,7 @@ function Programme({ course, coursePath, tutorials, onSaved }) {
                     key={editing.lesson.id ?? `new-${editing.lesson.type}`}
                     lesson={editing.lesson}
                     section={editing.section}
+                    base={base}
                     coursePath={coursePath}
                     tutorials={tutorials}
                     onSaved={onSaved}
@@ -562,7 +714,7 @@ export function Course() {
                     ))}
                 </div>
             </header>
-            {tab === 'programme' && <Programme course={course} coursePath={coursePath} tutorials={data.tutorials} onSaved={setSaved} />}
+            {tab === 'programme' && <Programme course={course} base={base} coursePath={coursePath} tutorials={data.tutorials} onSaved={setSaved} />}
             {tab === 'sheet' && <Sheet key={course.updated_at} course={course} base={base} software={data.software} categories={data.categories} onSaved={setSaved} />}
             {tab === 'publication' && <Publication course={course} coursePath={coursePath} onSaved={setSaved} />}
         </>

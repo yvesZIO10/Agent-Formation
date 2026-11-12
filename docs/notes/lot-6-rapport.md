@@ -81,3 +81,47 @@ La conception (version 2) est dans `lot-6-conception.md`, le plan du palier 1 da
 
 **Limite de cette vérification**
 - Les captures d'écran ne passaient pas : j'ai contrôlé par le texte de la page et par des événements simulés. Le glisser-déposer à la vraie souris et l'aspect visuel restent à voir par le fondateur.
+
+## Palier 1, PR 3a : les fichiers des formations (12/11)
+
+La PR 3 du plan est coupée en deux. Celle-ci apporte l'audio, le PDF, les pièces jointes et l'image. La vidéo téléversée et la conversion de Word, Excel et PowerPoint viennent dans la PR 3b, qui touche le préparateur.
+
+**Décision du fondateur (12/11)** : le téléchargement du fichier d'une leçon est au choix du créateur, leçon par leçon. Par défaut, le fichier se lit dans la page seulement. Les pièces jointes sont toujours téléchargeables.
+
+**Ce qui est fait**
+- **Deux tables** (migration `Version20261112090000`) : `course_file`, le fichier envoyé par un créateur, et `lesson_resource`, la pièce jointe d'une leçon. La leçon gagne son fichier et l'autorisation de téléchargement ; la formation gagne son image.
+- **L'envoi par morceaux, à travers la plateforme.** Le navigateur envoie le fichier par morceaux de 8 Mo à la plateforme, qui écrit chaque morceau dans le stockage privé. Aucune adresse du stockage n'est ouverte au navigateur, et il n'y a donc pas besoin de CORS. Une barre montre l'avancement, et l'envoi peut être arrêté.
+- **Le stockage est compté.** La place est réservée avant le premier morceau et rendue quand le fichier part : fichier refusé, remplacé, pièce jointe retirée, leçon, section ou formation supprimée. Un stockage plein répond « Le stockage de votre entreprise est plein ».
+- **Le type est lu dans les octets**, pas dans le nom : un texte nommé `.pdf` est refusé et jeté. Les programmes (`.exe`, `.bat`, `.ps1`…) sont refusés comme pièces jointes, par leur nom et par leur contenu.
+- **Les limites** : audio 200 Mo, PDF 100 Mo, pièce jointe 100 Mo, image 5 Mo.
+- **La lecture** : le fichier est servi sous l'adresse de la plateforme, par plages pour un lecteur audio. Un audio et un PDF s'affichent dans la page ; une pièce jointe est un téléchargement, enfermé dans un bac à sable.
+- **L'image d'une formation** : un PNG ou un JPEG, redessiné par la plateforme en JPEG de 1280 × 720 au plus, jamais servi tel qu'il est arrivé.
+- **Un fichier, une leçon** : supprimer une leçon ne retire jamais le fichier d'une autre.
+- **Les écrans** : les types « Audio » et « Document PDF » dans « Ajouter une leçon », avec l'envoi, la barre d'avancement et l'interrupteur « Téléchargement autorisé » ; les pièces jointes dans la fenêtre d'une leçon ; l'image dans la fiche.
+
+**Routes ajoutées**, sous `/api/workspaces/{id}`
+- `POST /course-files`, `PUT /course-files/{fichier}/parts/{n}`, `POST /course-files/{fichier}/complete`, `GET /course-files/{fichier}/content`, `DELETE /course-files/{fichier}` ;
+- `POST|DELETE /courses/{formation}/lessons/{leçon}/resources` ;
+- `POST|DELETE /courses/{formation}/image`.
+
+**Tests** (`CourseFilesTest`, et les tests transverses)
+- Un fichier de plus d'un morceau est envoyé, compté, relu en entier et par plage, puis supprimé et décompté.
+- Les refus à l'annonce (type, taille, nom) ne comptent rien ; un fichier dont le nom ment est jeté et sa place rendue.
+- Une leçon montre un fichier de son type, dans une seule leçon ; un fichier remplacé part ; la formation supprimée, tout part.
+- L'image est redessinée ; un PDF n'est pas une image.
+- Le plafond de stockage refuse ce qui dépasse et prend ce qui tient.
+- Un apprenant est refusé (403), un anonyme aussi (401), une autre entreprise ne trouve rien (404) et ne peut prendre ni notre fichier ni notre pièce jointe (422).
+- Résultats : `phpunit` 1 410 tests OK ; `phpstan` aucune erreur ; `phpcs` aucune erreur ; traductions complètes ; Vite compile.
+
+**Vérifié dans Chrome, sur la plateforme locale (12/11)**
+- Un PDF de 9 Mo envoyé depuis la fenêtre d'une leçon : deux morceaux, la barre à 0 %, 50 % puis 100 %, le titre pris du nom du fichier.
+- La leçon enregistrée, rouverte, une pièce jointe ajoutée ; le fichier relu par plage, en PDF affichable dans la page.
+- Un faux PDF refusé. Le message était trop vague (« Un problème est survenu ») : corrigé, il dit maintenant « Ce fichier n'est pas un PDF ».
+- L'image envoyée en 1600 × 900, rendue en 1280 × 720, puis retirée.
+- La formation d'essai supprimée : son fichier et sa pièce jointe répondent « introuvable ».
+- Limite : contrôle par le texte de la page et des fichiers fabriqués dans le navigateur, sans capture d'écran.
+
+**Ce qui reste**
+- Un envoi abandonné (onglet fermé en cours de route) garde sa place réservée : un nettoyage planifié des envois inachevés est à ajouter.
+- L'aperçu du PDF et le lecteur audio côté apprenant : PR 4 (aperçu) et palier 2.
+- PR 3b : la vidéo téléversée et Word, Excel, PowerPoint.

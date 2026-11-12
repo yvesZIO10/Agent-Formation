@@ -8,11 +8,14 @@ use Agent\Application\MediaPlayback;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Infrastructure\MediaStore;
 use Doctrine\ORM\EntityManagerInterface;
+use finfo;
 use InvalidArgumentException;
 use Learning\Domain\Entities\CategoryEntity;
 use Learning\Domain\Entities\CourseEntity;
+use Learning\Domain\Entities\CourseFileEntity;
 use Learning\Domain\Entities\CourseSectionEntity;
 use Learning\Domain\Entities\LessonEntity;
+use Learning\Domain\Entities\LessonResourceEntity;
 use Learning\Domain\Entities\SoftwareEntity;
 use Learning\Domain\Entities\TutorialEntity;
 use Shared\Domain\ValueObjects\Id;
@@ -31,12 +34,19 @@ class Courses
     /** A programme stays readable: no more sections and lessons than a person follows. */
     public const SECTIONS_MAX = 50;
     public const LESSONS_MAX = 300;
+    public const RESOURCES_MAX = 20;
+
+    /** The image of a course: sent small, drawn again by the platform, never served as it came. */
+    private const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+    private const IMAGE_WIDTH = 1280;
+    private const IMAGE_HEIGHT = 720;
 
     public function __construct(
         private EntityManagerInterface $em,
         private Library $library,
         private MediaStore $store,
         private SecurityAuditTrail $audit,
+        private CourseFiles $files,
     ) {
     }
 
@@ -142,8 +152,58 @@ class Courses
         if ($course->getStatus() !== CourseEntity::DRAFT) {
             throw new InvalidArgumentException('Only a draft is deleted: archive a course that was published.');
         }
+        $files = $this->filesOf($this->lessons($course));
+        if ($course->getImageKey() !== null) {
+            $this->store->deletePrefix(self::imagePrefix($course));
+        }
         $this->em->remove($course);
         $this->em->flush();
+        // Its sections and lessons left with it in the database: nothing of them is kept in memory.
+        $this->em->clear();
+        $this->sweep($files);
+    }
+
+    /**
+     * The image of the course: a PNG or a JPEG of 5 MB at most, drawn again as a JPEG of 1280 x 720 at most.
+     * Null takes it away.
+     *
+     * @return array<string,mixed>
+     */
+    public function illustrate(CourseEntity $course, ?string $bytes): array
+    {
+        $jpeg = null;
+        if ($bytes !== null) {
+            if ($bytes === '' || strlen($bytes) > self::IMAGE_MAX_BYTES) {
+                throw new InvalidArgumentException('The image is 5 MB at most.');
+            }
+            $type = (string) (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+            $source = in_array($type, ['image/png', 'image/jpeg'], true) ? @imagecreatefromstring($bytes) : false;
+            if ($source === false) {
+                throw new InvalidArgumentException('The image is a PNG or a JPEG.');
+            }
+            [$w, $h] = [imagesx($source), imagesy($source)];
+            $scale = min(1, self::IMAGE_WIDTH / $w, self::IMAGE_HEIGHT / $h);
+            [$nw, $nh] = [max(1, (int) round($w * $scale)), max(1, (int) round($h * $scale))];
+            $image = imagecreatetruecolor($nw, $nh);
+            // A transparent PNG on white, not on black.
+            imagefill($image, 0, 0, (int) imagecolorallocate($image, 255, 255, 255));
+            imagecopyresampled($image, $source, 0, 0, 0, 0, $nw, $nh, $w, $h);
+            ob_start();
+            imagejpeg($image, null, 85);
+            $jpeg = (string) ob_get_clean();
+        }
+        if ($course->getImageKey() !== null) {
+            $this->store->deletePrefix(self::imagePrefix($course));
+        }
+        $key = null;
+        if ($jpeg !== null) {
+            $key = self::imagePrefix($course) . bin2hex(random_bytes(8)) . '.jpg';
+            $this->store->put($key, $jpeg, 'image/jpeg');
+        }
+        $course->illustrate($key);
+        $this->em->flush();
+
+        return $this->view($course);
     }
 
     /** @return array<string,mixed> */
@@ -178,9 +238,14 @@ class Courses
     public function removeSection(CourseSectionEntity $section): array
     {
         $course = $section->getCourse();
+        $files = $this->filesOf(array_filter(
+            $this->lessons($course),
+            static fn(LessonEntity $l): bool => $l->getSection()->getId()->equals($section->getId()),
+        ));
         $this->em->remove($section);
         $course->touch();
         $this->em->flush();
+        $this->sweep($files);
         $this->em->clear();
         $course = $this->em->find(CourseEntity::class, $course->getId()) ?? throw new InvalidArgumentException('The course is gone.');
         // The ranks stay 0, 1, 2…
@@ -210,6 +275,11 @@ class Courses
         if ($title === '' && $type === LessonEntity::TUTORIAL) {
             $title = $this->tutorialTitle($this->request($input['request_id'] ?? null, $course->getWorkspace()));
         }
+        // A lesson made of a file takes its name, without the extension.
+        if ($title === '' && in_array($type, LessonEntity::WITH_FILE, true)) {
+            $named = $this->files->find($input['file_id'] ?? null, $course->getWorkspace());
+            $title = $named === null ? '' : mb_substr(pathinfo($named->getName(), PATHINFO_FILENAME), 0, LessonEntity::TITLE_MAX);
+        }
         $rank = count(array_filter($this->lessons($course), static fn(LessonEntity $l): bool => $l->getSection()->getId()->equals($section->getId())));
         $lesson = new LessonEntity($section, $type, $title, $rank);
         $this->fill($lesson, $input + match ($type) {
@@ -232,10 +302,15 @@ class Courses
         if (array_key_exists('title', $changes)) {
             $lesson->entitle(is_string($changes['title']) ? $changes['title'] : '');
         }
+        $former = $lesson->getFile();
         $this->fill($lesson, $changes, false);
         $course = $lesson->getSection()->getCourse();
         $course->touch();
         $this->em->flush();
+        // A file replaced by another leaves with its place in the storage.
+        if ($former !== null && !$former->getId()->equals($lesson->getFile()?->getId() ?? $former->getId())) {
+            $this->sweep([$former]);
+        }
 
         return $this->view($course);
     }
@@ -245,9 +320,11 @@ class Courses
     {
         $course = $lesson->getSection()->getCourse();
         $section = $lesson->getSection();
+        $files = $this->filesOf([$lesson]);
         $this->em->remove($lesson);
         $course->touch();
         $this->em->flush();
+        $this->sweep($files);
         $rank = 0;
         foreach ($this->lessons($course) as $left) {
             if ($left->getSection()->getId()->equals($section->getId()) && !$left->getId()->equals($lesson->getId())) {
@@ -257,6 +334,93 @@ class Courses
         $this->em->flush();
 
         return $this->view($course);
+    }
+
+    /**
+     * A file to take away, joined to a lesson.
+     *
+     * @return array<string,mixed>
+     */
+    public function addResource(LessonEntity $lesson, mixed $fileId): array
+    {
+        $file = $this->files->find($fileId, $lesson->getWorkspace());
+        if ($file === null || !$file->isReady() || $file->getKind() !== CourseFileEntity::ATTACHMENT) {
+            throw new InvalidArgumentException('This file is not an attachment sent in full.');
+        }
+        if (count($this->em->getRepository(LessonResourceEntity::class)->findBy(['lesson' => $lesson])) >= self::RESOURCES_MAX) {
+            throw new InvalidArgumentException('A lesson has ' . self::RESOURCES_MAX . ' attachments at most.');
+        }
+        if ($this->files->isUsed($file)) {
+            throw new InvalidArgumentException('This file is already joined to a lesson.');
+        }
+        $this->em->persist(new LessonResourceEntity($lesson, $file));
+        $course = $lesson->getSection()->getCourse();
+        $course->touch();
+        $this->em->flush();
+
+        return $this->view($course);
+    }
+
+    /** @return array<string,mixed> */
+    public function removeResource(LessonResourceEntity $resource): array
+    {
+        $course = $resource->getLesson()->getSection()->getCourse();
+        $file = $resource->getFile();
+        $this->em->remove($resource);
+        $course->touch();
+        $this->em->flush();
+        $this->sweep([$file]);
+
+        return $this->view($course);
+    }
+
+    /** A resource of this lesson by its id. */
+    public function resource(mixed $id, LessonEntity $lesson): ?LessonResourceEntity
+    {
+        $found = is_string($id) && preg_match('/^[0-9a-f-]{36}$/i', $id) === 1 ? $this->em->find(LessonResourceEntity::class, new Id($id)) : null;
+
+        return $found !== null && $found->getLesson()->getId()->equals($lesson->getId()) ? $found : null;
+    }
+
+    /**
+     * The files the lessons show or carry: what is to sweep once they are gone.
+     *
+     * @param iterable<LessonEntity> $lessons
+     * @return list<CourseFileEntity>
+     */
+    private function filesOf(iterable $lessons): array
+    {
+        $files = [];
+        foreach ($lessons as $lesson) {
+            if ($lesson->getFile() !== null) {
+                $files[] = $lesson->getFile();
+            }
+            foreach ($this->em->getRepository(LessonResourceEntity::class)->findBy(['lesson' => $lesson]) as $resource) {
+                $files[] = $resource->getFile();
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * The files nothing shows any more leave the bucket and the count of the company.
+     *
+     * @param list<CourseFileEntity> $files
+     */
+    private function sweep(array $files): void
+    {
+        foreach ($files as $file) {
+            $kept = $this->em->find(CourseFileEntity::class, $file->getId());
+            if ($kept !== null && !$this->files->isUsed($kept)) {
+                $this->files->remove($kept);
+            }
+        }
+    }
+
+    private static function imagePrefix(CourseEntity $course): string
+    {
+        return "media/{$course->getWorkspace()->getId()}/course-images/{$course->getId()}/";
     }
 
     /**
@@ -401,6 +565,25 @@ class Courses
                     $lesson->link(is_string($input['url'] ?? null) ? $input['url'] : '');
                 }
                 break;
+            case LessonEntity::AUDIO:
+            case LessonEntity::DOCUMENT:
+                if ($new || $given('file_id')) {
+                    $file = $this->files->find($input['file_id'] ?? null, $lesson->getWorkspace())
+                        ?? throw new InvalidArgumentException('This file does not exist.');
+                    // One file, one lesson: deleting a lesson never takes the file of another.
+                    $same = $lesson->getFile() !== null && $lesson->getFile()->getId()->equals($file->getId());
+                    if (!$same && $this->files->isUsed($file)) {
+                        throw new InvalidArgumentException('This file is already in a lesson.');
+                    }
+                    $lesson->attach($file);
+                }
+                if ($given('downloadable')) {
+                    if (!is_bool($input['downloadable'])) {
+                        throw new InvalidArgumentException('downloadable is true or false.');
+                    }
+                    $lesson->allowDownload($input['downloadable']);
+                }
+                break;
         }
     }
 
@@ -456,13 +639,18 @@ class Courses
         $category = $course->getCategory();
         $duration = 0;
         $poster = null;
+        $image = $course->getImageKey();
+        if ($image !== null) {
+            $poster = $this->store->getUrl($image, MediaPlayback::LINK_SECONDS);
+        }
         foreach ($lessons as $lesson) {
+            $duration += (int) $lesson->getFile()?->getDurationMs();
             $video = $lesson->getVideo();
             if ($video === null) {
                 continue;
             }
             $duration += $video->getDurationMs();
-            // Until a course has its own image (PR 3), the image of its first tutorial.
+            // Without an image of its own, the image of its first tutorial.
             $name = $video->getOutput()['poster'] ?? null;
             $poster ??= is_string($name) ? $this->store->getUrl($video->prefix() . 'hls/' . $name, MediaPlayback::LINK_SECONDS) : null;
         }
@@ -480,6 +668,7 @@ class Courses
             'lessons_count' => count($lessons),
             'duration_ms' => $duration,
             'poster_url' => $poster,
+            'has_image' => $image !== null,
             'published_at' => $course->getPublishedAt()?->getTimestamp(),
             'updated_at' => $course->getUpdatedAt()->getTimestamp(),
         ];
@@ -491,7 +680,18 @@ class Courses
      */
     private function lessonView(LessonEntity $lesson, array $latest): array
     {
-        $view = ['id' => (string) $lesson->getId(), 'type' => $lesson->getType(), 'title' => $lesson->getTitle(), 'duration_ms' => null];
+        $resources = $this->em->getRepository(LessonResourceEntity::class)->findBy(['lesson' => $lesson], ['createdAt' => 'ASC', 'id.value' => 'ASC']);
+        $view = [
+            'id' => (string) $lesson->getId(),
+            'type' => $lesson->getType(),
+            'title' => $lesson->getTitle(),
+            'duration_ms' => null,
+            'resources' => array_map(
+                fn(LessonResourceEntity $r): array => ['id' => (string) $r->getId(), 'file' => $this->files->view($r->getFile())],
+                $resources,
+            ),
+        ];
+        $file = $lesson->getFile();
         $video = $lesson->getVideo();
 
         return array_merge($view, match ($lesson->getType()) {
@@ -504,6 +704,11 @@ class Courses
             ],
             LessonEntity::TEXT => ['body' => (string) $lesson->getBody()],
             LessonEntity::LINK => ['url' => (string) $lesson->getUrl(), 'embed' => self::embed((string) $lesson->getUrl())],
+            LessonEntity::AUDIO, LessonEntity::DOCUMENT => $file === null ? [] : [
+                'file' => $this->files->view($file),
+                'duration_ms' => $file->getDurationMs(),
+                'downloadable' => $lesson->isDownloadable(),
+            ],
             default => [],
         });
     }

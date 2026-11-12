@@ -24,7 +24,7 @@ use User\Domain\Entities\UserEntity;
 
 /**
  * The programme of a course (lot 6, palier 1): its sections, their lessons,
- * and the order of the whole after a drag. Every answer is the course with
+ * the files joined to a lesson, and the order of the whole after a drag. Every answer is the course with
  * its programme, as the builder shows it. A section or a lesson is found
  * under its course only: one of another course is not there.
  */
@@ -35,6 +35,8 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/lessons', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]', method: RequestMethod::DELETE)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources/[uuid:xid]', method: RequestMethod::DELETE)]
 class CourseProgrammeRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
 {
@@ -78,6 +80,11 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
             $order = is_array($body['sections'] ?? null) ? $body['sections'] : [];
             if (str_ends_with($path, '/programme')) {
                 $view = $this->courses->arrange($course, $order);
+            } elseif ($lesson !== null && $request->getAttribute('xid') !== null) {
+                $resource = $this->courses->resource($request->getAttribute('xid'), $lesson) ?? throw new NotFoundException(param: 'xid');
+                $view = $this->courses->removeResource($resource);
+            } elseif ($lesson !== null && str_ends_with($path, '/resources')) {
+                $view = $this->courses->addResource($lesson, $body['file_id'] ?? null);
             } elseif ($lesson !== null) {
                 $view = $delete ? $this->courses->removeLesson($lesson) : $this->courses->editLesson($lesson, $body);
             } elseif ($section !== null && str_ends_with($path, '/lessons')) {
