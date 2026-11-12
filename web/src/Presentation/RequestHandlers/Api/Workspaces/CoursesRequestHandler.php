@@ -32,6 +32,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]', method: RequestMethod::DELETE)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/duplicate', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/image', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/image', method: RequestMethod::DELETE)]
 class CoursesRequestHandler extends WorkspaceApi implements
@@ -65,6 +66,9 @@ class CoursesRequestHandler extends WorkspaceApi implements
 
             $course = $this->courses->find(CourseEntity::class, $request->getAttribute('kid'), $workspace)
                 ?? throw new NotFoundException(param: 'kid');
+            if (str_ends_with($request->getUri()->getPath(), '/duplicate')) {
+                return new JsonResponse(['data' => $this->courses->duplicate($course, $user)], StatusCode::CREATED);
+            }
             if (str_ends_with($request->getUri()->getPath(), '/image')) {
                 $image = $request->getUploadedFiles()['image'] ?? null;
                 $sent = $method === RequestMethod::POST->value;

@@ -154,6 +154,63 @@ class Courses
     }
 
     /** A draft only: what was published is archived, to keep what was learnt on it. */
+    /**
+     * A copy of a course, a draft, to make another from it: its sheet, its
+     * image, its sections and lessons in the same order. The files are shared,
+     * not copied: they count once in the storage, and leave when the last
+     * lesson that shows them goes.
+     *
+     * @return array<string,mixed>
+     */
+    public function duplicate(CourseEntity $course, UserEntity $by): array
+    {
+        $title = mb_substr($course->getTitle(), 0, CourseEntity::TITLE_MAX - 8) . ' (copie)';
+        $copy = new CourseEntity($course->getWorkspace(), $by, $title, $course->getLanguage());
+        $copy->describe(
+            $course->getSubtitle(),
+            $course->getDescription(),
+            $course->getObjectives(),
+            $course->getRequirements(),
+            $course->getLevel(),
+            $course->getLanguage(),
+        );
+        $copy->file($course->getSoftware(), $course->getCategory());
+        $this->em->persist($copy);
+        $image = $course->getImageKey();
+        if ($image !== null) {
+            $key = self::imagePrefix($copy) . bin2hex(random_bytes(8)) . '.jpg';
+            $this->store->put($key, $this->store->read($image), 'image/jpeg');
+            $copy->illustrate($key);
+        }
+
+        $lessons = $this->lessons($course);
+        foreach ($this->sections($course) as $section) {
+            $sectionCopy = new CourseSectionEntity($copy, $section->getTitle(), $section->getPosition());
+            $this->em->persist($sectionCopy);
+            foreach ($lessons as $lesson) {
+                if (!$lesson->getSection()->getId()->equals($section->getId())) {
+                    continue;
+                }
+                $lessonCopy = new LessonEntity($sectionCopy, $lesson->getType(), $lesson->getTitle(), $lesson->getPosition());
+                match (true) {
+                    $lesson->getVideo() !== null => $lessonCopy->show($lesson->getVideo()),
+                    $lesson->getType() === LessonEntity::TEXT => $lessonCopy->write((string) $lesson->getBody()),
+                    $lesson->getType() === LessonEntity::LINK => $lessonCopy->link((string) $lesson->getUrl()),
+                    $lesson->getFile() !== null => $lessonCopy->attach($lesson->getFile()),
+                    default => null,
+                };
+                $lessonCopy->allowDownload($lesson->isDownloadable());
+                $this->em->persist($lessonCopy);
+                foreach ($this->em->getRepository(LessonResourceEntity::class)->findBy(['lesson' => $lesson]) as $resource) {
+                    $this->em->persist(new LessonResourceEntity($lessonCopy, $resource->getFile()));
+                }
+            }
+        }
+        $this->em->flush();
+
+        return $this->view($copy);
+    }
+
     public function remove(CourseEntity $course): void
     {
         if ($course->getStatus() !== CourseEntity::DRAFT) {
