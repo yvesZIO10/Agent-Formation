@@ -12,6 +12,7 @@ import { fileSize } from '../course-files';
 import { contents } from './courses';
 import { duration } from './library';
 import { played } from '../media/VideoFile.jsx';
+import { LessonNotes } from './lesson-notes';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
@@ -56,7 +57,7 @@ function Sections({ course, lessons, current, onOpen, progress = {} }) {
                                 )}
                             >
                                 {progress?.[one.id]?.completed
-                                    ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Completed')} />
+                                    ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Lesson completed')} />
                                     : (
                                         <span className={cn('w-4 shrink-0 pt-px text-right text-xs tabular-nums', open ? 'font-semibold text-primary' : 'text-label-3')}>
                                             {lessons.findIndex((l) => l.id === one.id) + 1}
@@ -210,6 +211,9 @@ export function CoursePreview() {
  */
 export function CourseReader({ course, workspace, banner = null, crumb = null, startLabel, onStart, initial = null, onRecord }) {
     const [current, setCurrent] = useState(initial);
+    // A moment asked by a note: the lesson opens there, its player started again.
+    const [seek, setSeek] = useState(null);
+    const at = useRef(0);
     const top = useRef(null);
     const base = `/api/workspaces/${workspace.id}`;
     const lessons = course.sections.flatMap((s) => s.lessons);
@@ -225,6 +229,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
     const told = useRef(0);
     useEffect(() => {
         told.current = 0;
+        at.current = 0;
         if (current) {
             onRecord?.(current, {});
         }
@@ -299,9 +304,16 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
     const last = index === lessons.length - 1;
     const mine = progress?.[lesson.id];
     // Played again from where it was left, unless it was left at its very end.
-    const startAt = mine && !(lesson.duration_ms && mine.position_ms >= 0.95 * lesson.duration_ms) ? mine.position_ms : 0;
+    const resumeAt = mine && !(lesson.duration_ms && mine.position_ms >= 0.95 * lesson.duration_ms) ? mine.position_ms : 0;
+    const asked = seek?.lesson === lesson.id ? seek : null;
+    const startAt = asked?.at ?? resumeAt;
+    const jump = (id, ms) => {
+        setSeek((s) => ({ lesson: id, at: ms, n: (s?.n ?? 0) + 1 }));
+        setCurrent(id);
+    };
     // Told every ten seconds, when it stops, and as soon as 90 % are reached.
     const onTime = onRecord && ((ms, now = false) => {
+        at.current = ms;
         const due = !mine?.completed && lesson.duration_ms && ms >= 0.9 * lesson.duration_ms;
         if (now || due || Math.abs(ms - told.current) >= 10000) {
             told.current = ms;
@@ -326,7 +338,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                         <p className="text-xs font-medium text-label-3">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
                         <h1 className="text-2xl font-semibold tracking-tight">{lesson.title}</h1>
                     </div>
-                    <LessonContent key={lesson.id} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} />
+                    <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} />
                     {progress && !plays(lesson) && (
                         mine?.completed
                             ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
@@ -346,6 +358,16 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                                 </a>
                             ))}
                         </section>
+                    )}
+                    {onRecord && (
+                        <LessonNotes
+                            path={`${base}/catalogue/${course.id}`}
+                            lesson={lesson}
+                            lessons={lessons}
+                            playing={['tutorial', 'video', 'audio'].includes(lesson.type)}
+                            now={() => at.current}
+                            onJump={jump}
+                        />
                     )}
                     <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
                         {index > 0

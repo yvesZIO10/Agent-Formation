@@ -90,6 +90,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/enrollment',
         'PUT /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/progress',
+        'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes',
+        'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/notes',
+        'PATCH /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes/[uuid:nid]',
+        'DELETE /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes/[uuid:nid]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/hls/[:name]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide|slides|steps|clips:part]',
@@ -710,7 +714,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress',
+            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

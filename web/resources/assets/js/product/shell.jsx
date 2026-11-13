@@ -399,7 +399,8 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
             {canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
             <div className="-mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-2 [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:var(--fill-3)_transparent]">
                 <Navigation role={role} onNavigate={onNavigate} />
-                <Threads onNavigate={onNavigate} />
+                {/* The conversations and their folders, for whoever may hold one: not a learner. */}
+                {canSeeTeams(role) && <Threads onNavigate={onNavigate} />}
             </div>
             <div className="grid gap-1">
                 <CompanySwitcher user={user} reload={reload} />

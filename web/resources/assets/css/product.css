@@ -212,6 +212,8 @@
 .canvas-doc ul[data-type=taskList] li { display: flex; gap: 8px; }
 .canvas-doc .ProseMirror-selectednode { outline: 2px solid var(--accent); }
 .canvas-doc { overflow-wrap: anywhere; }
+/* What to write, while the page is empty. */
+.canvas-doc p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--label-3); }
 /* A wide table scrolls by itself, the document does not (the founder, 08/11). */
 .canvas-doc .tableWrapper { max-width: 100%; overflow-x: auto; margin: 0 0 16px; }
 .canvas-doc table { border-collapse: collapse; font-size: 14px; line-height: 22px; overflow-wrap: normal; }

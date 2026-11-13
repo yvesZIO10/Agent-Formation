@@ -154,19 +154,19 @@ function useAssist(workspace, thread) {
 }
 
 /** The block editor on a Markdown document, as « Modify » opens it in Avatawork's canvas. */
-export function DocumentEditor({ content, onChange, assist, scenario }) {
+export function DocumentEditor({ content, onChange, assist, scenario, autofocus = 'start', placeholder }) {
     const change = useRef(onChange);
     change.current = onChange;
     const editor = useEditor({
         extensions: [
             ...wordExtensions(),
-            Placeholder.configure({ placeholder: __('Write, or type / for a block…') }),
+            Placeholder.configure({ placeholder: placeholder ?? __('Write, or type / for a block…') }),
             SlashCommand.configure({ scenario }),
         ],
         // The same page as when reading, screenshots included: they are left out when the scenario is read back.
         content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
         immediatelyRender: true,
-        autofocus: 'start',
+        autofocus,
         editorProps: { attributes: { class: 'prose-thread canvas-doc min-h-full px-8 py-6 outline-none', 'data-testid': 'canvas-editor' } },
         onUpdate: ({ editor: e }) => change.current(md.serialize(e.getJSON())),
     });
@@ -183,9 +183,18 @@ export function DocumentEditor({ content, onChange, assist, scenario }) {
             <div className="flex h-10 shrink-0 items-center gap-1 border-b border-hairline px-4">
                 <IconButton size="sm" label={__('Undo')} disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></IconButton>
                 <IconButton size="sm" label={__('Redo')} disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()}><Redo2 /></IconButton>
-                <span className="ml-2 text-xs text-label-3">{__('Type / for a block, select text to ask the AI.')}</span>
+                <span className="ml-2 text-xs text-label-3">{assist ? __('Type / for a block, select text to ask the AI.') : __('Type / for a block, select text to format it.')}</span>
             </div>
-            <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+            {/* A click anywhere on the page writes in it, not only on its first line. */}
+            <div
+                className="relative min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden"
+                onMouseDown={(e) => {
+                    if (!e.target.closest('.ProseMirror, button, input, [role=menu], [role=dialog]')) {
+                        e.preventDefault();
+                        editor.commands.focus('end');
+                    }
+                }}
+            >
                 <BubbleBar editor={editor} assist={assist} />
                 <BlockHandle editor={editor} />
                 <EditorContent editor={editor} />
