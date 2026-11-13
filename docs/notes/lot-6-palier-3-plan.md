@@ -40,6 +40,7 @@ Le palier 3 ajoute les quiz aux formations et le déblocage progressif : une le�
 - **Une question à la fois**, avec le chronomètre s'il y en a un.
 - **À la fin** : le score, réussi ou non, puis la correction question par question, avec l'explication.
 - **« Nouvel essai »**, s'il en reste.
+- **Les essais épuisés sans réussite** : le quiz est échoué et la suite reste fermée. Au palier 4, l'admin pourra accorder un essai de plus depuis le suivi.
 - **La sécurité du quiz** :
   - le navigateur ne reçoit jamais les bonnes réponses avant la remise de l'essai ;
   - la note est calculée par le serveur ;
