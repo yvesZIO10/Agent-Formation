@@ -263,3 +263,19 @@ La PR 3 du plan est coupée en deux. Celle-ci apporte l'audio, le PDF, les pièc
 **Pas vu à l'écran** : depuis la relance de Docker Desktop, Chrome n'atteint plus localhost (page d'erreur) alors que l'application répond.
 
 **Le palier 2 est complet.** Reste ton test du palier (`docs/notes/lot-6-palier-2-plan.md`, « Ton test du palier »).
+## Le test du palier 2, fait par Claude (13/11)
+
+Fait avec un vrai compte apprenant (Awa Essai, invitée par la page Invitations, lien lu dans Mailpit), dans le navigateur intégré ; le compte propriétaire est resté connecté dans Chrome.
+
+| Étape | Résultat |
+| --- | --- |
+| Invitation, création du compte | Le menu de l'apprenant : Accueil, Catalogue, Mes formations, Mon compte |
+| Catalogue, « Commencer » | La formation publiée seule ; la leçon 1 s'ouvre, « Terminées : 0 sur 5 » |
+| Moitié de vidéo, page quittée, retour | L'accueil propose « Reprendre » ; il rouvre la leçon 1 à 0:30 |
+| Note à un moment | Note enregistrée à 0:32 ; cliquer 0:32 relance la vidéo à 0:32 |
+| Terminer | Vidéos à 90 %, PDF, texte et lien par le bouton : « 5 sur 5 », la formation passe dans Terminées |
+| Brouillon | Absent du catalogue ; son adresse dit « Cette formation n'est pas disponible » ; l'écran du créateur est refusé |
+
+**Corrigé pendant le test** : le menu de l'apprenant montrait « Dossiers / Nouveau dossier » (les dossiers de conversations, qu'il n'a pas) ; l'onglet et le badge disaient « Terminé » au lieu de « Terminées » et « Terminée ».
+
+**Avant le test** : la vidéo s'élargissait au-delà de sa colonne quand sa qualité montait en 1080p ; corrigé.

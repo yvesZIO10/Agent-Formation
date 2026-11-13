@@ -57,7 +57,7 @@ function Sections({ course, lessons, current, onOpen, progress = {} }) {
                                 )}
                             >
                                 {progress?.[one.id]?.completed
-                                    ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Completed')} />
+                                    ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Lesson completed')} />
                                     : (
                                         <span className={cn('w-4 shrink-0 pt-px text-right text-xs tabular-nums', open ? 'font-semibold text-primary' : 'text-label-3')}>
                                             {lessons.findIndex((l) => l.id === one.id) + 1}

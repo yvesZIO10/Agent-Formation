@@ -54,7 +54,7 @@ export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
             <span className="line-clamp-2 text-sm font-medium text-label-1">{course.title}</span>
             {course.subtitle && <span className="line-clamp-2 text-xs text-label-2">{course.subtitle}</span>}
             <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
-                {course.completed && <Badge variant="success">{__('Completed')}</Badge>}
+                {course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
                 {begun && <Badge variant="success">{__('Started')}</Badge>}
                 <span>{contents(course)}</span>
                 {course.software && <span>· {course.software.name}</span>}

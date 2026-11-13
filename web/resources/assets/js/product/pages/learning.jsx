@@ -99,7 +99,7 @@ export function MyCourses() {
     const tabs = [
         { key: 'going', label: __('In progress'), courses: going, empty: __('No course in progress. Start one from the catalogue.') },
         { key: 'todo', label: __('To do'), courses: todo, empty: __('Nothing to do for now. The courses assigned to you will appear here.') },
-        { key: 'done', label: __('Completed'), courses: done, empty: __('No course completed yet.') },
+        { key: 'done', label: __('Completed courses'), courses: done, empty: __('No course completed yet.') },
     ];
     const shown = tabs.find((t) => t.key === tab);
 
