@@ -153,7 +153,7 @@ final class MontageTest extends AgentTestCase
         $job = $this->json($this->call('/jobs/next'));
         self::assertSame('image/png', (new Client())->get((string) $job['logo_url'])->getHeaderLine('Content-Type'), 'a signed link to the logo');
 
-        self::assertSame(403, $this->request('GET', "$base/guide", $this->c->learner)->getStatusCode(), 'a learner does not, yet (lot 6), as for the video');
+        self::assertSame(404, $this->request('GET', "$base/guide", $this->c->learner)->getStatusCode(), 'a learner reads it only through a published course (lot 6, palier 2)');
         self::assertSame(404, $this->request('GET', "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}/guide", $this->company('autre')->owner)->getStatusCode());
     }
 
@@ -421,7 +421,7 @@ final class MontageTest extends AgentTestCase
         self::assertSame(200, $this->request('GET', "$base/clips", $this->c->creator)->getStatusCode());
         $view = $this->json($this->request('GET', $base, $this->c->creator))['data']['presentation'];
         self::assertSame(['ready', "$base/slides", "$base/steps"], [$view['render'], $view['exports']['slides'], $view['exports']['steps']]);
-        self::assertSame(403, $this->request('GET', "$base/slides", $this->c->learner)->getStatusCode(), 'a learner does not, yet (lot 6)');
+        self::assertSame(404, $this->request('GET', "$base/slides", $this->c->learner)->getStatusCode(), 'a learner reads it only through a published course (lot 6, palier 2)');
         self::assertSame(404, $this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id/slides", $this->company('autre')->owner)->getStatusCode());
     }
 

@@ -98,6 +98,9 @@ function LayoutPicker({ step, layout, chosen, onChange }) {
     );
 }
 
+/** The title of a step without « Étape 3 · », said apart above it. */
+const stepTitle = (title) => (title || '').replace(/^Étape \d+ · /u, '');
+
 function Steps({ chapters, current, onSeek, layouts, chosen, onLayout }) {
     const list = useRef(null);
     useEffect(() => {
@@ -119,22 +122,55 @@ function Steps({ chapters, current, onSeek, layouts, chosen, onLayout }) {
                         <button
                             type="button"
                             onClick={() => onSeek(c.start_ms)}
-                            className={cn('flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm transition-colors duration-150 hover:bg-fill-1', onLayout && 'pb-8', current?.step === c.step && 'bg-fill-1')}
+                            title={c.title}
+                            className={cn(
+                                'relative flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-fill-1',
+                                onLayout && 'pb-8',
+                                current?.step === c.step && 'bg-fill-1 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary',
+                            )}
                             aria-current={current?.step === c.step ? 'step' : undefined}
                         >
-                            {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="h-10 w-[72px] shrink-0 rounded object-cover" />}
-                            <span className="min-w-0 flex-1">
-                                <span className={cn('block', current?.step === c.step ? 'font-medium text-label-1' : 'text-label-1')}>{c.title}</span>
-                                <span className="flex gap-2 text-xs text-label-3">
-                                    <span className="tabular-nums">{clock(c.start_ms)}</span>
-                                    {c.comment && <span className="line-clamp-2">{c.comment}</span>}
+                            <span className="relative h-[54px] w-24 shrink-0 overflow-hidden rounded-md bg-fill-2">
+                                {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="size-full object-cover" />}
+                                {/* The time on the picture, as on a video site: the text keeps its own column. */}
+                                <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[11px] leading-4 text-white tabular-nums">{clock(c.start_ms)}</span>
+                            </span>
+                            <span className="grid min-w-0 flex-1 gap-0.5">
+                                <span className="text-xs font-medium text-label-3">{__('Step :n', { n: c.step })}</span>
+                                <span className={cn('line-clamp-2 text-sm leading-5', current?.step === c.step ? 'font-medium text-label-1' : 'text-label-1')}>
+                                    {stepTitle(c.title)}
                                 </span>
+                                {c.comment && <span className="line-clamp-2 text-xs leading-[18px] text-label-2">{c.comment}</span>}
                             </span>
                         </button>
                     </li>
                 ))}
             </ol>
         </nav>
+    );
+}
+
+/** The steps under a video, as the chapters of a video site: a time and a title per line, nothing that looks like a section. */
+function Chapters({ chapters, current, onSeek }) {
+    return (
+        <ol className="grid gap-px py-1" aria-label={__('Steps')} data-testid="video-chapters">
+            {chapters.map((c) => {
+                const on = current?.step === c.step;
+                return (
+                    <li key={c.step}>
+                        <button
+                            type="button"
+                            onClick={() => onSeek(c.start_ms)}
+                            aria-current={on ? 'step' : undefined}
+                            className={cn('flex w-full items-baseline gap-3 rounded-md px-2 py-1 text-left text-sm transition-colors duration-150 hover:bg-fill-1', on && 'bg-fill-1')}
+                        >
+                            <span className="w-10 shrink-0 text-primary tabular-nums">{clock(c.start_ms)}</span>
+                            <span className={cn('min-w-0 text-label-1', on && 'font-medium')}>{stepTitle(c.title)}</span>
+                        </button>
+                    </li>
+                );
+            })}
+        </ol>
     );
 }
 
@@ -191,8 +227,8 @@ export function VideoSteps({ workspace, mediaId }) {
  * chosen automatically or by hand, its speed, its subtitles (the comment of
  * each step until the voice-over), and one chapter per filmed step on its bar.
  * In the thread it stays light: the video, and a button that opens its steps
- * in the canvas (retours d'essai du 10/11). In the canvas, its steps are a
- * table of contents on the left, and its written guide comes on demand.
+ * in the canvas (retours d'essai du 10/11). Elsewhere, its steps are listed
+ * under it as the chapters of a video site, and its written guide comes on demand.
  */
 export function Player({ workspace, mediaId, layout = 'canvas', onSteps }) {
     const base = `/api/workspaces/${workspace.id}/media/${mediaId}`;
@@ -357,7 +393,14 @@ export function Player({ workspace, mediaId, layout = 'canvas', onSteps }) {
             </div>
 
             {/* The chapters on a bar of their own. */}
-            {media.chapters.length > 1 && <div className="relative h-1.5 w-full rounded-full bg-fill-2" aria-hidden>
+            {media.chapters.length > 1 && <div
+                className="relative h-1.5 w-full cursor-pointer rounded-full bg-fill-2"
+                aria-hidden
+                onClick={(e) => {
+                    const box = e.currentTarget.getBoundingClientRect();
+                    seek(((e.clientX - box.left) / box.width) * duration);
+                }}
+            >
                 <div className="absolute inset-y-0 left-0 rounded-full bg-primary/60" style={{ width: `${Math.min(100, (100 * time) / duration)}%` }} />
                 {media.chapters.slice(1).map((c) => (
                     <span key={c.step} className="absolute inset-y-0 w-0.5 bg-surface" style={{ left: `${(100 * c.start_ms) / duration}%` }} />
@@ -395,6 +438,9 @@ export function Player({ workspace, mediaId, layout = 'canvas', onSteps }) {
                         <ListVideo />{__('Steps')}
                     </button>
                 )}
+                {!inThread && current && (
+                    <span className="min-w-0 flex-1 truncate px-2 text-sm text-label-2" data-testid="video-current-step">{stepTitle(current.title)}</span>
+                )}
                 {!inThread && media.guide && (
                     <button
                         type="button"
@@ -413,15 +459,11 @@ export function Player({ workspace, mediaId, layout = 'canvas', onSteps }) {
     if (inThread) {
         return <div data-testid="video-player">{screen}</div>;
     }
-    // In the canvas: the steps on the left when there is room, under the video otherwise.
+    // Elsewhere: the video at full width, its steps under it as chapters.
     return (
-        <div className="@container" data-testid="video-player">
-            <div className="grid gap-4 @2xl:grid-cols-[minmax(220px,280px)_1fr]">
-                <div className="order-2 @2xl:order-1 @2xl:sticky @2xl:top-0 @2xl:max-h-[calc(100vh-150px)] @2xl:self-start">
-                    {media.chapters.length > 0 && <Steps chapters={media.chapters} current={current} onSeek={seek} />}
-                </div>
-                <div className="order-1 @2xl:order-2">{screen}</div>
-            </div>
+        <div className="grid gap-2" data-testid="video-player">
+            {screen}
+            {media.chapters.length > 0 && <Chapters chapters={media.chapters} current={current} onSeek={seek} />}
         </div>
     );
 }

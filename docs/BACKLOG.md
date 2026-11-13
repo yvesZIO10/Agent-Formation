@@ -296,8 +296,8 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 
 | | Palier | État |
 | --- | --- | --- |
-| ◐ | 1. Construire et publier | Plan validé le 11/11. PR 1 sur 5, la Bibliothèque, faite (PR 58) |
-| ☐ | 2. Apprendre | |
+| ☑ | 1. Construire et publier | Les 5 PR faites (58 à 63). Reste ton test du palier |
+| ◐ | 2. Apprendre | Plan validé le 12/11 (`docs/notes/lot-6-palier-2-plan.md`). PR 1 sur 4, catalogue et accès, faite |
 | ☐ | 3. Quiz et règles | |
 | ☐ | 4. Attribuer, suivre, attester | |
 | ☐ | 5. Communauté | |

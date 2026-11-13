@@ -1,0 +1,145 @@
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { GraduationCap, Search } from 'lucide-react';
+import { toast } from 'sonner';
+import { __ } from '../../base/translate';
+import { EmptyState, LoadError, Loading, PageHeader } from '../common';
+import { api, humanError, useResource } from '../lib';
+import { useSession } from '../shell';
+import { Input } from '../ui/input';
+import { Badge } from '../ui/misc';
+import { Select } from '../ui/select';
+import { contents } from './courses';
+import { CourseReader } from './course-preview';
+
+const ALL = 'all';
+const levelLabels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
+const lengths = () => [
+    { value: 'short', label: __('Less than 30 min'), fits: (ms) => ms < 30 * 60_000 },
+    { value: 'medium', label: __('30 min to 2 h'), fits: (ms) => ms >= 30 * 60_000 && ms <= 120 * 60_000 },
+    { value: 'long', label: __('More than 2 h'), fits: (ms) => ms > 120 * 60_000 },
+];
+
+/** Lower case, without accents: « Écran » is found by « ecran ». */
+const folded = (text) => (text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** The options of a filter, from the courses themselves: nothing offered leads to an empty list. */
+function optionsOf(courses, pick) {
+    const seen = new Map();
+    courses.forEach((course) => {
+        const one = pick(course);
+        if (one) {
+            seen.set(one.id, one.name);
+        }
+    });
+    return [...seen].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** The courses of the company one may follow (lot 6, palier 2), for every member. */
+export function Catalogue() {
+    const { workspace } = useSession();
+    const [query, setQuery] = useState('');
+    const [filters, setFilters] = useState({ software: ALL, category: ALL, level: ALL, length: ALL });
+    const { data, error, loading, reload } = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue`), workspace.id);
+    const all = data?.data ?? [];
+
+    const software = useMemo(() => optionsOf(all, (c) => c.software), [all]);
+    const categories = useMemo(() => optionsOf(all, (c) => c.category), [all]);
+    const words = folded(query).split(/\s+/).filter(Boolean);
+    const length = lengths().find((l) => l.value === filters.length);
+    const courses = all.filter((c) => {
+        const said = folded(`${c.title} ${c.subtitle ?? ''} ${c.software?.name ?? ''} ${c.category?.name ?? ''}`);
+        return words.every((w) => said.includes(w))
+            && (filters.software === ALL || c.software?.id === filters.software)
+            && (filters.category === ALL || c.category?.id === filters.category)
+            && (filters.level === ALL || c.level === filters.level)
+            && (!length || length.fits(c.duration_ms || 0));
+    });
+    const set = (key) => (value) => setFilters((now) => ({ ...now, [key]: value }));
+
+    return (
+        <>
+            <PageHeader title={__('Catalogue')} description={__('The courses of your company: start one, and pick it up where you left it.')} />
+            {loading && !data && <Loading />}
+            {error && <LoadError error={error} retry={reload} />}
+            {data && all.length === 0 && (
+                <EmptyState icon={GraduationCap} title={__('No course yet')}>
+                    {__('The courses your company publishes appear here.')}
+                </EmptyState>
+            )}
+            {all.length > 0 && (
+                <>
+                    <div className="mb-5 flex flex-wrap gap-2">
+                        <div className="relative min-w-56 flex-1">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                            <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={__('Search a course')} aria-label={__('Search a course')} className="pl-9" />
+                        </div>
+                        {software.length > 0 && (
+                            <Select className="w-full sm:w-44" aria-label={__('Software')} value={filters.software} onValueChange={set('software')} options={[{ value: ALL, label: __('All software') }, ...software]} />
+                        )}
+                        {categories.length > 0 && (
+                            <Select className="w-full sm:w-44" aria-label={__('Category')} value={filters.category} onValueChange={set('category')} options={[{ value: ALL, label: __('All categories') }, ...categories]} />
+                        )}
+                        <Select className="w-full sm:w-44" aria-label={__('Level')} value={filters.level} onValueChange={set('level')} options={Object.entries(levelLabels()).map(([value, label]) => ({ value, label }))} />
+                        <Select className="w-full sm:w-44" aria-label={__('Duration')} value={filters.length} onValueChange={set('length')} options={[{ value: ALL, label: __('Any duration') }, ...lengths()]} />
+                    </div>
+                    {courses.length === 0
+                        ? <p className="text-sm text-muted-foreground">{__('No course matches.')}</p>
+                        : (
+                            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="catalogue">
+                                {courses.map((course) => (
+                                    <li key={course.id}>
+                                        <Link
+                                            to={`/app/learn/${course.id}`}
+                                            className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            <div className="relative aspect-video overflow-hidden rounded-md bg-fill-2">
+                                                {course.poster_url
+                                                    ? <img src={course.poster_url} alt="" loading="lazy" className="size-full object-cover" />
+                                                    : <GraduationCap className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
+                                            </div>
+                                            <span className="line-clamp-2 text-sm font-medium text-label-1">{course.title}</span>
+                                            {course.subtitle && <span className="line-clamp-2 text-xs text-label-2">{course.subtitle}</span>}
+                                            <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
+                                                {course.enrolled && <Badge variant="success">{__('Started')}</Badge>}
+                                                <span>{contents(course)}</span>
+                                                {course.software && <span>· {course.software.name}</span>}
+                                            </span>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                </>
+            )}
+        </>
+    );
+}
+
+/** One course of the catalogue: its page, « Start » or « Resume », then its lessons. */
+export function LearnCourse() {
+    const { id } = useParams();
+    const { workspace } = useSession();
+    const path = `/api/workspaces/${workspace.id}/catalogue/${id}`;
+    const { data, error, loading, reload } = useResource(() => api('GET', path), `${workspace.id}:${id}`);
+
+    if (loading && !data) {
+        return <Loading />;
+    }
+    if (error) {
+        return error.status === 404
+            ? <EmptyState icon={GraduationCap} title={__('This course is not available')}>{__('It may have been withdrawn by your company.')}</EmptyState>
+            : <LoadError error={error} retry={reload} />;
+    }
+    const course = data.data;
+    const start = async (open) => {
+        try {
+            const { data: now } = await api('POST', `${path}/enrollment`);
+            const lessons = now.sections.flatMap((s) => s.lessons);
+            open(now.last_lesson_id ?? lessons[0]?.id ?? null);
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} />;
+}

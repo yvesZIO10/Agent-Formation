@@ -20,6 +20,7 @@ import { Library } from './pages/library';
 import { Courses } from './pages/courses';
 import { Course } from './pages/course';
 import { CoursePreview } from './pages/course-preview';
+import { Catalogue, LearnCourse } from './pages/catalogue';
 import { Chat } from './pages/chat';
 import { Inspiration } from './pages/inspiration';
 import { AdminShell } from './admin/shell';
@@ -64,6 +65,8 @@ function App() {
                     <Route path="courses" element={<Courses />} />
                     <Route path="courses/:id" element={<Course />} />
                     <Route path="courses/:id/preview" element={<CoursePreview />} />
+                    <Route path="catalogue" element={<Catalogue />} />
+                    <Route path="learn/:id" element={<LearnCourse />} />
                     <Route path="inspiration" element={<Inspiration />} />
                     <Route path="chat" element={<Chat />} />
                     <Route path="chat/:id" element={<Chat />} />

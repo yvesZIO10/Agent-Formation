@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Workspaces;
+
+use Easy\Http\Message\RequestMethod;
+use Easy\Router\Attributes\Route;
+use Learning\Application\Catalogue;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\NotFoundException;
+use Presentation\Response\JsonResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use User\Domain\Entities\UserEntity;
+
+/**
+ * The catalogue of the company (lot 6, palier 2), for every member: the
+ * courses one may follow, one of them, and « Start ». A draft, or a course
+ * of another company, is a 404 as a course that does not exist.
+ */
+#[Route(path: '/[uuid:id]/catalogue', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/catalogue/[uuid:kid]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/enrollment', method: RequestMethod::POST)]
+class CatalogueRequestHandler extends WorkspaceApi implements
+    RequestHandlerInterface
+{
+    public function __construct(
+        private WorkspaceAccessControl $ac,
+        private Catalogue $catalogue,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var UserEntity */
+        $user = $request->getAttribute(UserEntity::class);
+        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+
+        if ($request->getAttribute('kid') === null) {
+            return new JsonResponse(['object' => 'list', 'data' => $this->catalogue->all($user)]);
+        }
+        $course = $this->catalogue->find($request->getAttribute('kid'), $workspace, $user) ?? throw new NotFoundException(param: 'kid');
+        if ($request->getMethod() === RequestMethod::POST->value) {
+            $this->catalogue->enroll($course, $user);
+        }
+
+        return new JsonResponse(['data' => $this->catalogue->view($course, $user)], headers: ['Cache-Control' => 'no-store']);
+    }
+}

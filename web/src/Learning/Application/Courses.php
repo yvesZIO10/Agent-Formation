@@ -774,6 +774,8 @@ class Courses
         return [
             'id' => (string) $course->getId(),
             'title' => $course->getTitle(),
+            'subtitle' => $course->getSubtitle(),
+            'level' => $course->getLevel(),
             'status' => $course->getStatus(),
             'software' => $software === null ? null : ['id' => (string) $software->getId(), 'name' => $software->getName(), 'kind' => $software->getKind()->value],
             'category' => $category === null ? null : [

@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\Stream;
 use Learning\Application\CourseFileRefused;
+use Learning\Application\Catalogue;
 use Learning\Application\CourseFiles;
 use Learning\Application\CourseVideos;
 use Learning\Domain\Entities\CourseFileEntity;
@@ -24,6 +25,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 /**
  * The files of the courses (lot 6, palier 1): announced, sent piece by piece
@@ -46,6 +48,7 @@ class CourseFilesRequestHandler extends WorkspaceApi implements
         private WorkspaceAccessControl $ac,
         private CourseFiles $files,
         private CourseVideos $videos,
+        private Catalogue $catalogue,
     ) {
     }
 
@@ -56,7 +59,19 @@ class CourseFilesRequestHandler extends WorkspaceApi implements
         $method = $request->getMethod();
         $path = $request->getUri()->getPath();
 
-        $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        // Reading a file is open to a learner, through a lesson they may follow; the rest is for creators.
+        $reads = $method === RequestMethod::GET->value;
+        $workspace = $this->ac->getGrantedWorkspace($reads ? Permission::WORKSPACE_READ : Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        if ($reads && $this->ac->roleOf($user, $workspace) === WorkspaceMembershipRole::LEARNER) {
+            $file = $this->files->find($request->getAttribute('zid'), $workspace);
+            if ($file === null || !$this->catalogue->shows($file, $user)) {
+                throw new NotFoundException(param: 'zid');
+            }
+            $away = $file->getKind() === CourseFileEntity::ATTACHMENT || isset($request->getQueryParams()['download']);
+            if ($away && !$this->catalogue->downloadable($file, $user)) {
+                throw new HttpException(message: 'This file is read in the page only.', statusCode: StatusCode::FORBIDDEN, errorCode: 'not_downloadable');
+            }
+        }
 
         try {
             if ($request->getAttribute('zid') === null) {
