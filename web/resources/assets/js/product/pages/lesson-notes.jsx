@@ -1,11 +1,26 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
+import { markdownToHtml } from '../../base/markdown';
+import { Loading } from '../common';
 import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
-import { Textarea } from '../ui/input';
+
+// The editor of the documents and of the text lessons, in Markdown: it comes with the first note written.
+const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
+
+/** The editor in a box of its own, as in a text lesson. */
+function Editor({ content, onChange, placeholder, autofocus = false }) {
+    return (
+        <div className="flex h-56 flex-col overflow-hidden rounded-md border border-separator" data-testid="note-editor">
+            <Suspense fallback={<Loading />}>
+                <DocumentEditor content={content} onChange={onChange} autofocus={autofocus} placeholder={placeholder} />
+            </Suspense>
+        </div>
+    );
+}
 
 /** « 1:05 », the moment of a note. */
 const clock = (ms) => {
@@ -40,14 +55,21 @@ function Note({ note, title, onJump, onSave, onRemove }) {
                 {editing
                     ? (
                         <div className="grid flex-1 gap-2">
-                            <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} aria-label={__('Note')} autoFocus />
+                            <Editor content={note.body} onChange={setBody} autofocus="end" />
                             <div className="flex gap-2">
                                 <Button size="sm" onClick={save} disabled={!body.trim()}>{__('Save')}</Button>
                                 <Button size="sm" variant="ghost" onClick={() => { setBody(note.body); setEditing(false); }}>{__('Cancel')}</Button>
                             </div>
                         </div>
                     )
-                    : <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-label-1">{note.body}</p>}
+                    : (
+                        <div
+                            className="prose-thread min-w-0 flex-1 text-sm"
+                            // The Markdown is sanitised by markdownToHtml, as in a text lesson.
+                            // eslint-disable-next-line react/no-danger
+                            dangerouslySetInnerHTML={{ __html: markdownToHtml(note.body) }}
+                        />
+                    )}
                 {!editing && (
                     <span className="flex opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
                         <IconButton size="sm" label={__('Edit')} onClick={() => setEditing(true)}><Pencil /></IconButton>
@@ -69,6 +91,8 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump }) {
     const [all, setAll] = useState(false);
     const [body, setBody] = useState('');
     const [busy, setBusy] = useState(false);
+    // A new editor, empty, after each note added.
+    const [fresh, setFresh] = useState(0);
 
     useEffect(() => {
         let alive = true;
@@ -85,6 +109,7 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump }) {
             const { data } = await api('POST', `${path}/lessons/${lesson.id}/notes`, { body, at_ms: playing ? Math.round(now()) : null });
             setNotes((list) => [...list, data]);
             setBody('');
+            setFresh((n) => n + 1);
         } catch (error) {
             toast.error(humanError(error));
         } finally {
@@ -140,14 +165,11 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump }) {
                 </div>
             </div>
             <form onSubmit={add} className="grid gap-2">
-                <Textarea
-                    value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && body.trim() && add(e)}
-                    rows={2}
-                    maxLength={5000}
+                <Editor
+                    key={`${lesson.id}:${fresh}`}
+                    content=""
+                    onChange={setBody}
                     placeholder={playing ? __('A note at this moment of the video…') : __('A note on this lesson…')}
-                    aria-label={__('New note')}
                 />
                 <Button type="submit" size="sm" className="justify-self-start" disabled={busy || !body.trim()}>
                     {playing ? __('Add at this moment of the video') : __('Add the note')}

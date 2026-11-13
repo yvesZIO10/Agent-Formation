@@ -154,19 +154,19 @@ function useAssist(workspace, thread) {
 }
 
 /** The block editor on a Markdown document, as « Modify » opens it in Avatawork's canvas. */
-export function DocumentEditor({ content, onChange, assist, scenario }) {
+export function DocumentEditor({ content, onChange, assist, scenario, autofocus = 'start', placeholder }) {
     const change = useRef(onChange);
     change.current = onChange;
     const editor = useEditor({
         extensions: [
             ...wordExtensions(),
-            Placeholder.configure({ placeholder: __('Write, or type / for a block…') }),
+            Placeholder.configure({ placeholder: placeholder ?? __('Write, or type / for a block…') }),
             SlashCommand.configure({ scenario }),
         ],
         // The same page as when reading, screenshots included: they are left out when the scenario is read back.
         content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
         immediatelyRender: true,
-        autofocus: 'start',
+        autofocus,
         editorProps: { attributes: { class: 'prose-thread canvas-doc min-h-full px-8 py-6 outline-none', 'data-testid': 'canvas-editor' } },
         onUpdate: ({ editor: e }) => change.current(md.serialize(e.getJSON())),
     });
