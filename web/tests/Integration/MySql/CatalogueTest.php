@@ -114,6 +114,11 @@ final class CatalogueTest extends AgentTestCase
         self::assertSame($document, $now['last_lesson_id']);
         self::assertNotNull($this->connection()->fetchOne('SELECT completed_at FROM enrollment'));
         self::assertSame([], $this->json($this->request('GET', $path, $this->c->creator))['data']['progress'], 'one person, one progress');
+        [$mine] = $this->json($this->request('GET', "$this->base/catalogue", $this->c->learner))['data'];
+        self::assertSame([2, true, $document], [$mine['done'], $mine['completed'], $mine['last_lesson_id']], 'my courses, as the list says');
+        self::assertIsInt($mine['last_seen_at']);
+        [$theirs] = $this->json($this->request('GET', "$this->base/catalogue", $this->c->creator))['data'];
+        self::assertSame([0, false, null, null], [$theirs['done'], $theirs['completed'], $theirs['last_lesson_id'], $theirs['last_seen_at']]);
 
         // A lesson added after: the course is to finish again.
         $this->request('POST', "$this->base/courses/{$course['id']}/sections/{$course['sections'][0]['id']}/lessons", $this->c->creator, ['type' => 'text', 'title' => 'Ajout', 'body' => 'Encore']);
