@@ -297,7 +297,7 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 | | Palier | État |
 | --- | --- | --- |
 | ☑ | 1. Construire et publier | Les 5 PR faites (58 à 63). Reste ton test du palier |
-| ◐ | 2. Apprendre | Plan validé le 12/11 (`docs/notes/lot-6-palier-2-plan.md`). PR 1 (catalogue et accès), PR 2 (lecteur, avancement, reprise) et PR 3 (accueil, Mes formations) faites |
+| ☑ | 2. Apprendre | Les 4 PR faites (65 à 68) : catalogue et accès, lecteur et avancement, accueil et Mes formations, notes. Reste ton test du palier |
 | ☐ | 3. Quiz et règles | |
 | ☐ | 4. Attribuer, suivre, attester | |
 | ☐ | 5. Communauté | |

@@ -132,6 +132,35 @@ final class CatalogueTest extends AgentTestCase
         self::assertSame(2, (int) $this->connection()->fetchOne('SELECT COUNT(*) FROM lesson_progress'));
     }
 
+    public function testPersonalNotesAreTheirAuthorsAlone(): void
+    {
+        [$course] = $this->course('Publiée', publish: true);
+        $path = "$this->base/catalogue/{$course['id']}";
+        [$tutorial, $document] = array_column($this->json($this->request('GET', $path, $this->c->learner))['data']['sections'][0]['lessons'], 'id');
+
+        $made = $this->request('POST', "$path/lessons/$document/notes", $this->c->learner, ['body' => '  Relire la page 2  ']);
+        self::assertSame(201, $made->getStatusCode(), (string) $made->getBody());
+        $this->request('POST', "$path/lessons/$tutorial/notes", $this->c->learner, ['body' => 'Le menu Insertion', 'at_ms' => 4200]);
+        self::assertSame(400, $this->request('POST', "$path/lessons/$tutorial/notes", $this->c->learner, ['body' => '   '])->getStatusCode());
+
+        $notes = $this->json($this->request('GET', "$path/notes", $this->c->learner))['data'];
+        self::assertSame([['Le menu Insertion', 4200, $tutorial], ['Relire la page 2', null, $document]], array_map(static fn(array $n): array => [$n['body'], $n['at_ms'], $n['lesson_id']], $notes), 'in the order of the course');
+        self::assertSame([], $this->json($this->request('GET', "$path/notes", $this->c->creator))['data'], 'nobody reads my notes');
+
+        $note = "$path/notes/{$notes[0]['id']}";
+        foreach (['PATCH' => ['body' => 'Volé'], 'DELETE' => []] as $method => $body) {
+            self::assertSame(404, $this->request($method, $note, $this->c->creator, $body)->getStatusCode(), "another's note: $method");
+        }
+        self::assertSame('Le menu Insertion, onglet Tableau', $this->json($this->request('PATCH', $note, $this->c->learner, ['body' => 'Le menu Insertion, onglet Tableau']))['data']['body']);
+        self::assertSame(204, $this->request('DELETE', $note, $this->c->learner)->getStatusCode());
+        self::assertSame(1, (int) $this->connection()->fetchOne('SELECT COUNT(*) FROM lesson_note'));
+
+        [$draft] = $this->course('Brouillon');
+        $draftLesson = $this->json($this->request('GET', "$this->base/courses/{$draft['id']}", $this->c->creator))['data']['sections'][0]['lessons'][0]['id'];
+        self::assertSame(404, $this->request('POST', "$this->base/catalogue/{$draft['id']}/lessons/$draftLesson/notes", $this->c->learner, ['body' => 'x'])->getStatusCode());
+        self::assertSame(404, $this->request('POST', "$path/lessons/$draftLesson/notes", $this->c->learner, ['body' => 'x'])->getStatusCode(), 'a lesson of another course');
+    }
+
     public function testAnotherCompanyFindsNothingOfOurs(): void
     {
         [$course, $video, $pdf] = $this->course('Publiée', publish: true);
@@ -141,6 +170,7 @@ final class CatalogueTest extends AgentTestCase
         self::assertSame([], $this->json($this->request('GET', "/api/workspaces/{$other->id()}/catalogue", $other->learner))['data']);
         foreach ([
             ['GET', "/catalogue/{$course['id']}"], ['POST', "/catalogue/{$course['id']}/enrollment"], ['PUT', "/catalogue/{$course['id']}/lessons/$lesson/progress"],
+            ['GET', "/catalogue/{$course['id']}/notes"], ['POST', "/catalogue/{$course['id']}/lessons/$lesson/notes"],
             ['GET', "/media/$video"], ['GET', "/media/$video/key"], ['GET', "/course-files/$pdf/content"],
         ] as [$method, $end]) {
             self::assertSame(404, $this->request($method, $this->base . $end, $other->learner)->getStatusCode(), "our address: $end");
