@@ -46,7 +46,27 @@ class Catalogue
             static fn(array $c): bool => $c['status'] === CourseEntity::PUBLISHED || ($c['status'] === CourseEntity::ARCHIVED && isset($begun[$c['id']])),
         );
 
-        return array_values(array_map(static fn(array $c): array => $c + ['enrolled' => isset($begun[$c['id']])], $open));
+        // Where this person is in each course: lessons finished, and when last seen.
+        $done = [];
+        $seen = [];
+        foreach ($this->em->getRepository(LessonProgressEntity::class)->findBy(['user' => $user]) as $progress) {
+            $id = (string) $progress->getLesson()->getSection()->getCourse()->getId();
+            $done[$id] = ($done[$id] ?? 0) + ($progress->getCompletedAt() === null ? 0 : 1);
+            $seen[$id] = max($seen[$id] ?? 0, $progress->getUpdatedAt()->getTimestamp());
+        }
+
+        return array_values(array_map(static function (array $c) use ($begun, $done, $seen): array {
+            $enrollment = $begun[$c['id']] ?? null;
+            $finished = $done[$c['id']] ?? 0;
+
+            return $c + [
+                'enrolled' => $enrollment !== null,
+                'done' => $finished,
+                'completed' => $enrollment !== null && $c['lessons_count'] > 0 && $finished >= $c['lessons_count'],
+                'last_lesson_id' => $enrollment?->getLastLesson() === null ? null : (string) $enrollment->getLastLesson()->getId(),
+                'last_seen_at' => $seen[$c['id']] ?? $enrollment?->getStartedAt()->getTimestamp(),
+            ];
+        }, $open));
     }
 
     public function find(mixed $id, WorkspaceEntity $workspace, UserEntity $user): ?CourseEntity
@@ -220,14 +240,14 @@ class Catalogue
         return $this->em->getRepository(EnrollmentEntity::class)->findOneBy(['course' => $course, 'user' => $user]);
     }
 
-    /** @return array<string,true> The ids of the courses this person began. */
+    /** @return array<string,EnrollmentEntity> The courses this person began, by their id. */
     private function begun(UserEntity $user): array
     {
-        $ids = [];
+        $begun = [];
         foreach ($this->em->getRepository(EnrollmentEntity::class)->findBy(['user' => $user]) as $enrollment) {
-            $ids[(string) $enrollment->getCourse()->getId()] = true;
+            $begun[(string) $enrollment->getCourse()->getId()] = $enrollment;
         }
 
-        return $ids;
+        return $begun;
     }
 }

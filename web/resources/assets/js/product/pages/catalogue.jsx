@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { GraduationCap, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -33,6 +33,47 @@ function optionsOf(courses, pick) {
         }
     });
     return [...seen].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** Where « Resume » leads: the lesson opened last, or the page of the course. */
+export const resumeTo = (course) => `/app/learn/${course.id}${course.last_lesson_id ? `?lesson=${course.last_lesson_id}` : ''}`;
+
+/** A course as a card: its image, its title, what it holds, and how far one is in it once begun. */
+export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
+    const begun = course.enrolled && !course.completed;
+    return (
+        <Link
+            to={to}
+            className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+            <div className="relative aspect-video overflow-hidden rounded-md bg-fill-2">
+                {course.poster_url
+                    ? <img src={course.poster_url} alt="" loading="lazy" className="size-full object-cover" />
+                    : <GraduationCap className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
+            </div>
+            <span className="line-clamp-2 text-sm font-medium text-label-1">{course.title}</span>
+            {course.subtitle && <span className="line-clamp-2 text-xs text-label-2">{course.subtitle}</span>}
+            <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
+                {course.completed && <Badge variant="success">{__('Completed')}</Badge>}
+                {begun && <Badge variant="success">{__('Started')}</Badge>}
+                <span>{contents(course)}</span>
+                {course.software && <span>· {course.software.name}</span>}
+            </span>
+            {begun && <Progress done={course.done} total={course.lessons_count} />}
+        </Link>
+    );
+}
+
+/** « 2 of 5 », and its bar. */
+export function Progress({ done, total }) {
+    return (
+        <span className="grid gap-1">
+            <span className="h-1 overflow-hidden rounded-full bg-fill-2">
+                <span className="block h-full rounded-full bg-primary" style={{ width: `${total ? (100 * done) / total : 0}%` }} />
+            </span>
+            <span className="text-xs text-label-3">{__('Completed: :done of :total', { done, total })}</span>
+        </span>
+    );
 }
 
 /** The courses of the company one may follow (lot 6, palier 2), for every member. */
@@ -87,27 +128,7 @@ export function Catalogue() {
                         ? <p className="text-sm text-muted-foreground">{__('No course matches.')}</p>
                         : (
                             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="catalogue">
-                                {courses.map((course) => (
-                                    <li key={course.id}>
-                                        <Link
-                                            to={`/app/learn/${course.id}`}
-                                            className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        >
-                                            <div className="relative aspect-video overflow-hidden rounded-md bg-fill-2">
-                                                {course.poster_url
-                                                    ? <img src={course.poster_url} alt="" loading="lazy" className="size-full object-cover" />
-                                                    : <GraduationCap className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
-                                            </div>
-                                            <span className="line-clamp-2 text-sm font-medium text-label-1">{course.title}</span>
-                                            {course.subtitle && <span className="line-clamp-2 text-xs text-label-2">{course.subtitle}</span>}
-                                            <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
-                                                {course.enrolled && <Badge variant="success">{__('Started')}</Badge>}
-                                                <span>{contents(course)}</span>
-                                                {course.software && <span>· {course.software.name}</span>}
-                                            </span>
-                                        </Link>
-                                    </li>
-                                ))}
+                                {courses.map((course) => <li key={course.id}><CourseCard course={course} /></li>)}
                             </ul>
                         )}
                 </>
@@ -123,6 +144,7 @@ export function LearnCourse() {
     const path = `/api/workspaces/${workspace.id}/catalogue/${id}`;
     const { data, error, loading, reload } = useResource(() => api('GET', path), `${workspace.id}:${id}`);
     const [now, setNow] = useState(null);
+    const [search] = useSearchParams();
 
     if (loading && !data) {
         return <Loading />;
@@ -151,5 +173,5 @@ export function LearnCourse() {
             toast.error(humanError(e));
         }
     };
-    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} />;
+    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} initial={search.get('lesson')} />;
 }

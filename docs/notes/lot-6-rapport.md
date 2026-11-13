@@ -234,3 +234,19 @@ La PR 3 du plan est coupée en deux. Celle-ci apporte l'audio, le PDF, les pièc
 - « Vu » se mesure au point le plus loin atteint : sauter à la fin d'une vidéo la termine. Compter les secondes réellement lues est possible si tu le veux.
 
 **Reste au palier 2** : l'accueil et Mes formations (PR 3), les notes (PR 4).
+
+## Palier 2, PR 3 : l'accueil et Mes formations (13/11)
+
+**Ce qui est fait**
+- **L'accueil**, pour tout le monde : « Reprenez là où vous vous êtes arrêté » sur la dernière formation ouverte (son avancement, « Reprendre » qui rouvre la leçon à la seconde), les autres formations en cours, les nouveautés du catalogue. Le propriétaire et l'admin gardent leur liste de démarrage au-dessus.
+- **Mes formations**, dans le menu de tout le monde : trois onglets, En cours, À faire, Terminées, avec leur nombre. Une carte en cours montre sa barre d'avancement et mène à la leçon où reprendre.
+- La liste du catalogue porte, pour chaque personne, les leçons terminées, la dernière leçon ouverte et le moment de la dernière visite : l'accueil et Mes formations s'en servent, sans nouvelle adresse.
+
+**Tests** : `CatalogueTest` vérifie ce que la liste dit de chacun (2 leçons terminées, formation terminée et dernière leçon pour l'apprenant ; rien pour un autre membre).
+
+**Vérifié** : la compilation et le déploiement. Chrome affichait une page d'erreur sur localhost alors que l'application répondait : l'accueil et Mes formations n'ont pas été vus à l'écran.
+
+**À trancher**
+- **« À faire »** : sans les attributions (palier 4), cet onglet ne reçoit qu'une formation où l'on s'est inscrit sans ouvrir de leçon, ce qui arrive peu. Il se remplira avec les formations attribuées. Je propose de le laisser ainsi d'ici là.
+
+**Reste au palier 2** : les notes personnelles (PR 4).

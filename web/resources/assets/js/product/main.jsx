@@ -21,6 +21,7 @@ import { Courses } from './pages/courses';
 import { Course } from './pages/course';
 import { CoursePreview } from './pages/course-preview';
 import { Catalogue, LearnCourse } from './pages/catalogue';
+import { MyCourses } from './pages/learning';
 import { Chat } from './pages/chat';
 import { Inspiration } from './pages/inspiration';
 import { AdminShell } from './admin/shell';
@@ -67,6 +68,7 @@ function App() {
                     <Route path="courses/:id/preview" element={<CoursePreview />} />
                     <Route path="catalogue" element={<Catalogue />} />
                     <Route path="learn/:id" element={<LearnCourse />} />
+                    <Route path="my-courses" element={<MyCourses />} />
                     <Route path="inspiration" element={<Inspiration />} />
                     <Route path="chat" element={<Chat />} />
                     <Route path="chat/:id" element={<Chat />} />

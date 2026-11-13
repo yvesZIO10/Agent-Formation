@@ -6,6 +6,7 @@ import { api, canManage, cn, dateOf, roleLabels, useResource, useSubmit } from '
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Badge, Card } from '../ui/misc';
+import { LearningHome } from './learning';
 
 function Step({ done, title, children, to, action, icon: Icon, disabled }) {
     return (
@@ -106,17 +107,13 @@ export function Home() {
             {workspace.is_personal
                 ? <CreateCompany />
                 : canManage(role)
-                    ? <Setup workspace={workspace} role={role} />
-                    : (
-                        <Card className="p-6">
-                            <h2 className="text-lg font-semibold">{__('Your space is ready')}</h2>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                {role === 'creator'
-                                    ? __('You can consult the teams of your company.')
-                                    : __('Your administrator has added you to :company. The trainings assigned to you will appear here.', { company: workspace.name })}
-                            </p>
-                        </Card>
-                    )}
+                    ? (
+                        <div className="grid gap-8">
+                            <Setup workspace={workspace} role={role} />
+                            <LearningHome quiet />
+                        </div>
+                    )
+                    : <LearningHome />}
         </>
     );
 }
