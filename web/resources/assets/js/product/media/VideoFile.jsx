@@ -53,7 +53,7 @@ export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
             controls
             playsInline
             poster={poster ?? undefined}
-            className={className ?? 'aspect-video w-full rounded-md bg-black'}
+            className={className ?? 'aspect-video w-full min-w-0 max-w-full rounded-md bg-black object-contain'}
             {...played(startAt, onTime)}
         />
     );

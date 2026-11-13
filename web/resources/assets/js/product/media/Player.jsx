@@ -381,7 +381,7 @@ export function Player({ workspace, mediaId, layout = 'canvas', onSteps, startAt
                     controls
                     playsInline
                     poster={media.poster_url || undefined}
-                    className="aspect-video w-full"
+                    className="aspect-video w-full max-w-full bg-black object-contain"
                     onLoadedMetadata={(e) => {
                         if (startAt > 0) {
                             e.currentTarget.currentTime = startAt / 1000;
@@ -468,7 +468,8 @@ export function Player({ workspace, mediaId, layout = 'canvas', onSteps, startAt
     }
     // Elsewhere: the video at full width, its steps under it as chapters.
     return (
-        <div className="grid gap-2" data-testid="video-player">
+        // min-w-0: the width of the column, not of the video, whatever its height of the moment.
+        <div className="grid min-w-0 gap-2" data-testid="video-player">
             {screen}
             {media.chapters.length > 0 && <Chapters chapters={media.chapters} current={current} onSeek={seek} />}
         </div>
