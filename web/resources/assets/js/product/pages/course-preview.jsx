@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, File, FileText, FileVideo, GraduationCap, Headphones, Link2, Paperclip } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, File, FileText, FileVideo, GraduationCap, Headphones, Link2, Paperclip } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
@@ -11,6 +11,7 @@ import { Badge } from '../ui/misc';
 import { fileSize } from '../course-files';
 import { contents } from './courses';
 import { duration } from './library';
+import { played } from '../media/VideoFile.jsx';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
@@ -27,17 +28,12 @@ function sectionLine(lessons) {
     return total ? `${count} · ${duration(total)}` : count;
 }
 
-/**
- * The programme beside a lesson, as on a course site: numbered lessons under
- * their section, what each is and how long it lasts, the one open marked. It
- * stays in view while the lesson scrolls.
- */
 /** What a lesson is: a link that plays a video is a video. */
 const kindOf = (lesson) => (lesson.type === 'link' && lesson.embed ? __('Video') : kinds()[lesson.type] ?? '');
 const iconOf = (lesson) => (lesson.type === 'link' && lesson.embed ? Clapperboard : icons[lesson.type] ?? FileText);
 
 /** Numbered lessons under their section, what each is and how long it lasts, the one open marked. */
-function Sections({ course, lessons, current, onOpen }) {
+function Sections({ course, lessons, current, onOpen, progress = {} }) {
     return course.sections.map((section, s) => (
         <section key={section.id} className={cn('py-2', s > 0 && 'border-t border-hairline')}>
             <div className="px-4 pb-1">
@@ -59,9 +55,13 @@ function Sections({ course, lessons, current, onOpen }) {
                                     open ? 'bg-fill-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : 'hover:bg-fill-1',
                                 )}
                             >
-                                <span className={cn('w-5 shrink-0 pt-px text-right text-xs tabular-nums', open ? 'font-semibold text-primary' : 'text-label-3')}>
-                                    {lessons.findIndex((l) => l.id === one.id) + 1}
-                                </span>
+                                {progress?.[one.id]?.completed
+                                    ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Completed')} />
+                                    : (
+                                        <span className={cn('w-4 shrink-0 pt-px text-right text-xs tabular-nums', open ? 'font-semibold text-primary' : 'text-label-3')}>
+                                            {lessons.findIndex((l) => l.id === one.id) + 1}
+                                        </span>
+                                    )}
                                 <span className="grid min-w-0 flex-1 gap-0.5">
                                     <span className={cn('line-clamp-2 text-sm leading-5 text-label-1', open && 'font-medium')}>{one.title}</span>
                                     <span className="flex items-center gap-1.5 text-xs text-label-3">
@@ -80,7 +80,7 @@ function Sections({ course, lessons, current, onOpen }) {
 }
 
 /** The programme beside a lesson: it stays in view while the lesson scrolls, the open lesson in sight. */
-function Programme({ course, lessons, current, onOpen }) {
+function Programme({ course, lessons, current, onOpen, progress }) {
     const list = useRef(null);
     useEffect(() => {
         list.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' });
@@ -90,31 +90,48 @@ function Programme({ course, lessons, current, onOpen }) {
             <div className="border-b border-hairline px-4 py-3">
                 <h2 className="font-sans text-sm font-semibold">{__('Course content')}</h2>
                 <p className="text-xs text-label-3">{sectionLine(lessons)}</p>
+                {progress && <Done lessons={lessons} progress={progress} />}
             </div>
             <div ref={list} className="max-h-[calc(100dvh-10rem)] overflow-y-auto">
-                <Sections course={course} lessons={lessons} current={current} onOpen={onOpen} />
+                <Sections course={course} lessons={lessons} current={current} onOpen={onOpen} progress={progress} />
             </div>
         </nav>
     );
 }
 
+/** « 2 of 5 lessons completed », and its bar. */
+function Done({ lessons, progress }) {
+    const done = lessons.filter((l) => progress[l.id]?.completed).length;
+    return (
+        <div className="mt-2 grid gap-1" data-testid="course-progress">
+            <div className="h-1.5 overflow-hidden rounded-full bg-fill-2">
+                <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${lessons.length ? (100 * done) / lessons.length : 0}%` }} />
+            </div>
+            <p className="text-xs text-label-2">{__('Completed: :done of :total', { done, total: lessons.length })}</p>
+        </div>
+    );
+}
+
+/** A lesson that plays: finished by watching it, not by a button, when its length is known. */
+const plays = (lesson) => ['tutorial', 'video', 'audio'].includes(lesson.type) && lesson.duration_ms > 0;
+
 const levelLabels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
 
 /** What a lesson shows, as the learner will see it. */
-function LessonContent({ lesson, workspace, base }) {
+function LessonContent({ lesson, workspace, base, startAt = 0, onTime }) {
     const fileUrl = lesson.file ? `${base}/course-files/${lesson.file.id}/content` : null;
     switch (lesson.type) {
         case 'tutorial':
             return lesson.video_id
-                ? <Suspense fallback={<Loading />}><Player workspace={workspace} mediaId={lesson.video_id} /></Suspense>
+                ? <Suspense fallback={<Loading />}><Player workspace={workspace} mediaId={lesson.video_id} startAt={startAt} onTime={onTime} /></Suspense>
                 : null;
         case 'video':
             return lesson.file?.status === 'ready'
-                ? <Suspense fallback={<Loading />}><VideoFile master={`${base}/course-files/${lesson.file.id}/hls/master`} poster={lesson.poster_url} /></Suspense>
+                ? <Suspense fallback={<Loading />}><VideoFile master={`${base}/course-files/${lesson.file.id}/hls/master`} poster={lesson.poster_url} startAt={startAt} onTime={onTime} /></Suspense>
                 : <p className="rounded-md bg-fill-1 px-4 py-10 text-center text-sm text-muted-foreground">{__('This video is still being prepared.')}</p>;
         case 'audio':
             // eslint-disable-next-line jsx-a11y/media-has-caption -- an audio sent by the creator comes without a transcript
-            return <audio controls preload="metadata" src={fileUrl} className="w-full" />;
+            return <audio controls preload="metadata" src={fileUrl} className="w-full" {...played(startAt, onTime)} />;
         case 'document':
             return <iframe src={fileUrl} title={lesson.title} className="h-[70dvh] w-full rounded-md border border-separator bg-white" />;
         case 'text':
@@ -191,7 +208,7 @@ export function CoursePreview() {
  * other. The preview records nothing; the catalogue hands `onStart`, which
  * enrolls and says where to begin.
  */
-export function CourseReader({ course, workspace, banner = null, crumb = null, startLabel, onStart, initial = null }) {
+export function CourseReader({ course, workspace, banner = null, crumb = null, startLabel, onStart, initial = null, onRecord }) {
     const [current, setCurrent] = useState(initial);
     const top = useRef(null);
     const base = `/api/workspaces/${workspace.id}`;
@@ -204,6 +221,15 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
     useEffect(() => {
         top.current?.scrollIntoView({ block: 'start' });
     }, [current]);
+    // A lesson opened is where « Resume » leads.
+    const told = useRef(0);
+    useEffect(() => {
+        told.current = 0;
+        if (current) {
+            onRecord?.(current, {});
+        }
+    }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
+    const progress = onRecord ? course.progress ?? {} : null;
 
     // The page of the course, before the first lesson.
     if (!lesson) {
@@ -260,7 +286,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                         <h2 className="mb-1 font-sans text-base font-semibold">{__('Programme')}</h2>
                         <p className="mb-3 text-sm text-label-3">{sectionLine(lessons)}</p>
                         <div className="overflow-hidden rounded-xl border border-stroke">
-                            <Sections course={course} lessons={lessons} current={null} onOpen={setCurrent} />
+                            <Sections course={course} lessons={lessons} current={null} onOpen={setCurrent} progress={progress ?? {}} />
                         </div>
                     </section>
                 </article>
@@ -271,6 +297,17 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
     // A lesson: its content, the programme beside it, the one before and after.
     const downloadable = lesson.downloadable && lesson.file;
     const last = index === lessons.length - 1;
+    const mine = progress?.[lesson.id];
+    // Played again from where it was left, unless it was left at its very end.
+    const startAt = mine && !(lesson.duration_ms && mine.position_ms >= 0.95 * lesson.duration_ms) ? mine.position_ms : 0;
+    // Told every ten seconds, when it stops, and as soon as 90 % are reached.
+    const onTime = onRecord && ((ms, now = false) => {
+        const due = !mine?.completed && lesson.duration_ms && ms >= 0.9 * lesson.duration_ms;
+        if (now || due || Math.abs(ms - told.current) >= 10000) {
+            told.current = ms;
+            onRecord(lesson.id, { position_ms: Math.round(ms) });
+        }
+    });
     return (
         <div ref={top} className="scroll-mt-6">
             {banner}
@@ -289,7 +326,12 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                         <p className="text-xs font-medium text-label-3">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
                         <h1 className="text-2xl font-semibold tracking-tight">{lesson.title}</h1>
                     </div>
-                    <LessonContent key={lesson.id} lesson={lesson} workspace={workspace} base={base} />
+                    <LessonContent key={lesson.id} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} />
+                    {progress && !plays(lesson) && (
+                        mine?.completed
+                            ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
+                            : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>
+                    )}
                     {(downloadable || lesson.resources?.length > 0) && (
                         <section className="grid gap-2 rounded-xl border border-stroke p-4">
                             <h2 className="font-sans text-sm font-semibold">{__('Resources')}</h2>
@@ -326,7 +368,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                             )}
                     </div>
                 </div>
-                <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} />
+                <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} />
             </div>
         </div>
     );

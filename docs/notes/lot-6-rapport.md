@@ -215,3 +215,22 @@ La PR 3 du plan est coupée en deux. Celle-ci apporte l'audio, le PDF, les pièc
 - La vérification dans Chrome s'est faite avec ton compte de propriétaire : la règle propre au rôle Apprenant est couverte par les tests, et le sera par ton essai avec un vrai compte apprenant.
 
 **Reste au palier 2** : le lecteur avec l'avancement et la reprise à la seconde (PR 2), l'accueil et Mes formations (PR 3), les notes (PR 4).
+
+## Palier 2, PR 2 : le lecteur avec l'avancement et la reprise (13/11)
+
+**Ce qui est fait**
+- **L'avancement de chaque leçon** (table `lesson_progress`) : la seconde où reprendre, le point le plus loin atteint, le moment où la leçon est terminée.
+- **Une leçon est terminée** : un tuto, une vidéo ou un audio à 90 % atteints ; un PDF, un texte ou un lien par le bouton « Marquer comme terminée ». Le bouton ne termine pas une vidéo : seule la lecture le fait.
+- **La reprise à la seconde** : la position est envoyée toutes les dix secondes, à la pause et dès les 90 %. « Reprendre » rouvre la dernière leçon ouverte, à la seconde où elle a été laissée (au début si elle avait été vue jusqu'au bout).
+- **Les coches** dans le programme, et « Terminées : 2 sur 5 » avec sa barre. Ouvrir une leçon inscrit la personne à la formation.
+- **Une formation est terminée** quand toutes ses leçons le sont, telles qu'elles sont maintenant : une leçon ajoutée ensuite est à faire.
+- Les étapes d'un tuto s'affichent sous la vidéo comme les chapitres de YouTube (une ligne par étape : l'heure, puis le titre) ; un clic sur la barre des étapes déplace la lecture.
+
+**Tests** : `CatalogueTest` (la seconde gardée, 90 % de 9 s, une vidéo non terminée par le bouton, le PDF par le bouton, la formation terminée puis rouverte par une leçon ajoutée, l'avancement propre à chacun, brouillon et leçon d'une autre formation en 404, autre entreprise en 404). `WorkspaceIsolationTest` et l'effacement des données comptent la nouvelle table. `phpunit` 1 437 tests, `phpstan`, traductions : verts ; `phpcs` sans erreur.
+
+**Vérifié dans Chrome**, sur la formation d'essai : la leçon 1 terminée en lisant jusqu'à 57 s sur 58 ; la leçon 2 laissée à 0:15, la page rechargée, « Reprendre » rouvre la leçon 2 à 0:16 ; le PDF terminé par le bouton, « 2 sur 5 ». Les captures d'écran de Chrome ne répondaient plus : la mise en page du bouton et des coches n'a pas été vue à l'écran.
+
+**À signaler**
+- « Vu » se mesure au point le plus loin atteint : sauter à la fin d'une vidéo la termine. Compter les secondes réellement lues est possible si tu le veux.
+
+**Reste au palier 2** : l'accueil et Mes formations (PR 3), les notes (PR 4).

@@ -44,6 +44,7 @@ final class PrivacyDatabaseEraser
         'media_asset',
         'tutorial',
         'enrollment',
+        'lesson_progress',
         'lesson_resource',
         'lesson',
         'course_file',
