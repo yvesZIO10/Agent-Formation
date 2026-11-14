@@ -298,7 +298,7 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 | --- | --- | --- |
 | ☑ | 1. Construire et publier | Les 5 PR faites (58 à 63). Reste ton test du palier |
 | ☑ | 2. Apprendre | Les 4 PR faites (65 à 68) : catalogue et accès, lecteur et avancement, accueil et Mes formations, notes. Reste ton test du palier |
-| ☑ | 3. Quiz et règles | Les 4 PR faites : le quiz et son éditeur (70), l'IA et la conversation (71), passer le quiz (72), le déblocage progressif (en revue). Reste ton test du palier |
+| ☑ | 3. Quiz et règles | Les 4 PR faites (70 à 73), et le test du palier joué le 14/11 : les cinq étapes passent. Deux défauts de l'éditeur de texte trouvés et corrigés (PR 75) |
 | ☐ | 4. Attribuer, suivre, attester | |
 | ☐ | 5. Communauté | |
 | ☐ | 6. Place de marché | |

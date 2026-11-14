@@ -383,3 +383,30 @@ Fait avec un vrai compte apprenant (Awa Essai, invitée par la page Invitations,
 **Corrigé : la réponse après le clic.** Claude ne voit pas le clic sur une carte. Après avoir coupé l'option, il en parlait encore au futur. Désormais, la plateforme le lui dit en premier dans le résultat de toute action confirmée, quel que soit l'outil : « Le créateur a cliqué sur Confirmer : c'est fait ». Après la réactivation, la réponse disait : « Le déblocage progressif est réactivé, car vous avez confirmé sur la carte ». Les tests de la conversation et de la voix le vérifient.
 
 **Ce qui reste :** accorder un essai de plus à un apprenant bloqué, qui viendra avec le suivi du palier 4. Il reste aussi ton test du palier 3.
+
+## Test du palier 3, joué par Claude à la demande du fondateur (14/11)
+
+C'est le test du plan, en cinq étapes. Le créateur était dans Chrome, avec le compte du fondateur. La salariée était Awa, dans un vrai Chrome piloté à part. Tout s'est fait à la souris et au clavier, avec une capture à chaque étape.
+
+1. **Le quiz après un tuto, écrit par l'IA, puis corrigé.**
+   - La formation « Test palier 3 (à supprimer) » contient le tuto « Créer un tableau dans Word », un quiz et une leçon de texte.
+   - « Écrire le quiz avec l'IA » a produit 8 questions, toutes tirées du tuto.
+   - J'ai corrigé la question 3 en ajoutant la réponse « Tableau ». La correction est bien enregistrée.
+2. **Le déblocage progressif activé dans la Fiche, puis la publication.** Le message de publication est le bon.
+3. **En salariée :**
+   - le quiz et la leçon de texte portent un cadenas ;
+   - un clic sur une leçon fermée ne l'ouvre pas, et son adresse affiche « Cette leçon est encore fermée » ;
+   - le serveur refuse les quatre accès tentés : terminer la leçon, lire le quiz, ouvrir un essai, écrire une note.
+4. **Le quiz :**
+   - le tuto vu jusqu'au bout ouvre le quiz ;
+   - un premier essai raté (0 %) montre la correction, « Essais restants : 2 » et « Nouvel essai », et la leçon suivante reste fermée ;
+   - un second essai réussit (100 %) et ouvre la leçon suivante.
+   - Après la leçon de texte, la formation est terminée.
+5. **La conversation :**
+   - la demande d'ajouter une question a fait apparaître la carte avec ses boutons, et le serveur n'a rien changé avant le clic ;
+   - après le clic, le quiz compte 9 questions, la correction de la question 3 est gardée, et la réponse de Claude est au passé.
+   - Awa reste « réussi » après cet ajout.
+
+**Deux défauts trouvés, corrigés dans la PR 75.** Tous deux existaient avant ce palier.
+- **Dans la fenêtre d'une leçon de texte, un clic dans la zone vide ne plaçait pas le curseur.** Le texte tapé ensuite se perdait : la leçon a d'abord été publiée vide.
+- **Le curseur partait du texte au lieu du titre.**
