@@ -30,6 +30,7 @@ class Catalogue
     public function __construct(
         private EntityManagerInterface $em,
         private Courses $courses,
+        private QuizAttempts $attempts,
     ) {
     }
 
@@ -130,7 +131,7 @@ class Catalogue
         $length = $this->lengthOf($lesson);
         // ponytail: the furthest point reached stands for « seen »; a jump to the end counts. Count the seconds played if that matters.
         // A quiz is finished by being passed (palier 3, PR 3), never by the button.
-        $byButton = $done && $lesson->getType() !== LessonEntity::QUIZ;
+        $byButton = $lesson->getType() === LessonEntity::QUIZ ? $this->attempts->passed($lesson, $user) : $done;
         if ($length !== null ? $progress->getReachedMs() >= self::DONE_AT * $length : $byButton) {
             $progress->finish();
         }

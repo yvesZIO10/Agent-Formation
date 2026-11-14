@@ -320,8 +320,36 @@ Fait avec un vrai compte apprenant (Awa Essai, invitée par la page Invitations,
   - les droits du créateur, de l'apprenant et d'une autre entreprise ;
   - que l'outil s'exécute tout de suite sur un brouillon, et demande un clic une fois la formation publiée.
 
-**Écart avec le plan, à valider :** `set_course_rules` passe à la PR 4, avec la colonne `progressive` qu'il change. Elle n'existe pas encore.
+**Écart avec le plan, validé le 14/11 :** `set_course_rules` passe à la PR 4, avec la colonne `progressive` qu'il change.
 
 **Ce qui reste :**
 - Rien ne limite le nombre d'appels à l'IA par créateur. Une limite par minute s'ajoutera si l'usage le demande.
 - Le passage du quiz (PR 3) et le déblocage progressif (PR 4).
+
+## Palier 3, PR 3 : passer le quiz (14/11)
+
+**Ce qui est fait**
+- **Une question à la fois**, avec la barre d'avancement, « Précédente » et « Suivante », puis « Remettre ».
+- **Le chronomètre**, s'il y en a un :
+  - c'est le serveur qui donne le temps restant, ce qui évite les écarts avec l'horloge du navigateur ;
+  - à zéro, les réponses sont remises d'elles-mêmes ;
+  - le serveur accorde 10 secondes de marge ; au-delà, l'essai compte pour 0, et la correction le dit.
+- **Les questions n'arrivent qu'au début d'un essai, jamais avec leurs réponses.** C'est le serveur qui note. La correction, avec les bonnes réponses et les explications, n'arrive qu'une fois l'essai remis.
+- **La correction se lit question par question** : la réponse donnée, la bonne réponse et l'explication. « Nouvel essai » apparaît s'il en reste.
+- **Les essais sont comptés.** Une fois épuisés, le serveur refuse d'en ouvrir un autre. Un essai laissé ouvert après la fin du chronomètre est fermé à 0 au retour de l'apprenant.
+- **Un quiz réussi termine sa leçon**, et le reste même si le quiz change ensuite.
+- **Le créateur passe le quiz dans l'aperçu** : le serveur le note et ne garde rien.
+- **La table `quiz_attempt`** garde de chaque essai la note, le résultat, les réponses et la correction telle qu'elle a été donnée. Elle sert déjà au suivi du palier 4. Elle est ajoutée à l'effacement des données et au test d'isolation, avec les quatre routes.
+- **Les tests** sont dans `QuizAttemptsTest` :
+  - les réponses ne partent jamais avant la remise ;
+  - la notation, y compris les espaces en trop dans un texte à trous ;
+  - les essais épuisés et un essai remis deux fois ;
+  - le chronomètre, avec et sans retard, et un essai abandonné ;
+  - les droits : un brouillon, une autre entreprise, l'essai d'une autre personne ;
+  - l'aperçu, qui ne garde rien.
+
+**Essayé dans Chrome** : un essai à 75 %, non réussi, puis un essai à 100 %. La leçon est alors terminée, et il ne reste plus d'essai. L'aperçu du créateur a aussi été essayé.
+
+**Pas encore vérifié** : la mise en page à l'œil. Les captures d'écran de Chrome ne répondaient pas, je n'ai lu que le texte des pages.
+
+**Ce qui reste :** le déblocage progressif et `set_course_rules` (PR 4). Accorder un essai de plus attend le suivi du palier 4.

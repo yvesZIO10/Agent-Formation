@@ -76,6 +76,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]',
         'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/quiz-draft',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz/check',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources',
         'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources/[uuid:xid]',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/duplicate',
@@ -92,6 +93,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/enrollment',
         'PUT /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/progress',
+        'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/quiz',
+        'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/quiz/attempts',
+        'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/quiz/attempts/[uuid:aid]',
         'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/notes',
         'PATCH /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes/[uuid:nid]',
@@ -716,7 +720,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question',
+            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

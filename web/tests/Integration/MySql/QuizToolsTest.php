@@ -112,7 +112,7 @@ final class QuizToolsTest extends AgentTestCase
         self::assertFalse($failed, json_encode($read) ?: '');
         $lessons = $read['sections'][0]['lessons'];
         self::assertSame(['text', 'link', 'text', 'quiz'], array_column($lessons, 'type'));
-        self::assertSame(['Vérifions', [$question]], [$lessons[3]['title'], $lessons[3]['quiz']['questions']], 'its questions, right answers in, for the creator');
+        self::assertSame(['Vérifions', [$question]], [$lessons[3]['title'], array_map(static fn(array $q): array => array_diff_key($q, ['id' => 0]), $lessons[3]['quiz']['questions'])], 'its questions, right answers in, for the creator');
 
         // Adding a question is giving the whole list again.
         $second = ['type' => 'true_false', 'prompt' => 'Ctrl + P imprime.', 'choices' => [], 'answers' => [true], 'explanation' => ''];
