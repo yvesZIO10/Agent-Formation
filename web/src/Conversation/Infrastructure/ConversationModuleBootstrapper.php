@@ -21,6 +21,7 @@ use Conversation\Application\Tools\EditVideoTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
 use Conversation\Application\Tools\WriteDocumentTool;
+use Conversation\Application\Tools\WhoIsLateTool;
 use Conversation\Application\Tools\WriteQuizTool;
 use Override;
 use Psr\Container\ContainerInterface;
@@ -47,6 +48,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         SetCourseRulesTool::class,
         BuildPathTool::class,
         AssignCourseTool::class,
+        WhoIsLateTool::class,
     ];
 
     public function __construct(

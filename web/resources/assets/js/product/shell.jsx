@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Bell, BookMarked, BookOpen, CalendarClock, Route as RouteIcon, Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
+    Bell, BookMarked, BookOpen, CalendarClock, ChartNoAxesColumn, Route as RouteIcon, Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -87,6 +87,7 @@ function navigation(role) {
         canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
         canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
         canSeeTeams(role) && { to: '/app/assignments', label: __('Assignments'), icon: CalendarClock },
+        canSeeTeams(role) && { to: '/app/tracking', label: __('Tracking'), icon: ChartNoAxesColumn },
         canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
         canSeeTeams(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
         canManage(role) && { to: '/app/company', label: __('Company'), icon: Building2 },
@@ -392,6 +393,9 @@ export function UserMenu({ user, role }) {
 
 /** What a line of the bell says, in the language of whoever reads it. */
 function noticeOf(n) {
+    if (n.kind === 'quiz_grant') {
+        return [__('One attempt more: :title', { title: n.title }), __('The quiz is open to you again.')];
+    }
     if (n.kind === 'assignment') {
         return [__('To follow: :title', { title: n.title }), n.body ? __('By :date', { date: new Date(`${n.body}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' }) }) : null];
     }

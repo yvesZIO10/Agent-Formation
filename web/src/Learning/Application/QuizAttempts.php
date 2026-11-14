@@ -9,6 +9,7 @@ use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Learning\Domain\Entities\LessonEntity;
 use Learning\Domain\Entities\QuizAttemptEntity;
+use Learning\Domain\Entities\QuizAttemptGrantEntity;
 use Learning\Domain\Entities\QuizEntity;
 use Learning\Domain\Entities\QuizQuestionEntity;
 use RuntimeException;
@@ -47,6 +48,8 @@ class QuizAttempts
         $done = array_values(array_filter($attempts, static fn(QuizAttemptEntity $a): bool => !$a->isOpen()));
         $last = end($done) ?: null;
         $max = $quiz->getAttemptsMax();
+        // The attempts granted one by one by who follows the person (palier 4, PR 3) come on top.
+        $max = $max === null ? null : $max + $this->granted($quiz, $user);
 
         return $this->quizzes->rules($quiz) + [
             'attempts_used' => count($attempts),
@@ -156,6 +159,29 @@ class QuizAttempts
             is_array($given) => array_slice(array_values(array_filter($given, 'is_int')), 0, QuizQuestionEntity::CHOICES_MAX),
             default => null,
         };
+    }
+
+    /**
+     * One attempt more on a quiz whose attempts are spent and not passed, granted by who follows
+     * the person; refused otherwise: there is nothing to reopen.
+     *
+     * @throws RuntimeException
+     */
+    public function grant(LessonEntity $lesson, UserEntity $user, UserEntity $by): void
+    {
+        $state = $this->state($lesson, $user);
+        // An attempt still open is not a blocked quiz: the person is taking it.
+        if ($state['passed'] || $state['open'] !== null || $state['attempts_left'] !== 0) {
+            throw new RuntimeException('This quiz is not blocked for this person: there is no attempt to grant.');
+        }
+        $this->em->persist(new QuizAttemptGrantEntity($this->quizzes->of($lesson), $user, $by));
+        $this->em->flush();
+    }
+
+    /** The attempts granted to a person on a quiz. */
+    public function granted(QuizEntity $quiz, UserEntity $user): int
+    {
+        return $this->em->getRepository(QuizAttemptGrantEntity::class)->count(['quiz' => $quiz, 'user' => $user]);
     }
 
     /** Whether a person passed the quiz of a lesson, once at least. */

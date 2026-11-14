@@ -130,6 +130,17 @@ class Assignments
     public function mine(UserEntity $user, WorkspaceEntity $workspace): array
     {
         $this->reach($user, $workspace);
+
+        return $this->due($user);
+    }
+
+    /**
+     * The same, read only: nobody reached nor told, for who follows the person.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function due(UserEntity $user): array
+    {
         $courses = array_column($this->catalogue->all($user), null, 'id');
         $paths = array_column($this->paths->published($user), null, 'id');
         $today = (new DateTimeImmutable())->format('Y-m-d');
