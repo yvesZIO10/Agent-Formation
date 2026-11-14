@@ -40,10 +40,15 @@ function QuizLine({ quiz, person, base, reload }) {
             setBusy(false);
         }
     };
-    const attempts = quiz.allowed === null ? __(':used attempts', { used: quiz.used }) : __(':used of :allowed attempts', { used: quiz.used, allowed: quiz.allowed });
+    // « 1 essai sur 3 », « 2 essais sur 3 »: the word agrees with the attempts used.
+    const one = quiz.used <= 1;
+    const attempts = quiz.allowed === null
+        ? (one ? __(':used attempt', { used: quiz.used }) : __(':used attempts', { used: quiz.used }))
+        : (one ? __(':used of :allowed attempt', { used: quiz.used, allowed: quiz.allowed }) : __(':used of :allowed attempts', { used: quiz.used, allowed: quiz.allowed }));
     return (
         <li className="flex flex-wrap items-center gap-2 py-2 text-sm">
-            <span className="min-w-0 flex-1 truncate text-label-1">{quiz.title}</span>
+            {/* On a phone the title has the whole line, the score and the badges go under it. */}
+            <span className="min-w-0 basis-full break-words text-label-1 sm:flex-1 sm:basis-auto sm:truncate">{quiz.title}</span>
             <span className="tabular-nums text-label-2">{quiz.best_percent === null ? '—' : `${quiz.best_percent} %`} · {attempts}</span>
             {quiz.passed && <Badge variant="success">{__('Passed')}</Badge>}
             {quiz.blocked && <Badge variant="destructive">{__('Attempts spent')}</Badge>}
@@ -64,7 +69,7 @@ function PersonDetail({ person, rows, teams, base, reload, onClose }) {
                             {rows.map((row) => (
                                 <li key={`${row.kind}:${row.id}`} className="grid gap-2 rounded-lg border border-stroke p-3">
                                     <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="min-w-0 flex-1 truncate font-medium">{row.title}</span>
+                                        <span className="min-w-0 basis-full break-words font-medium sm:flex-1 sm:basis-auto sm:truncate">{row.title}</span>
                                         {row.kind === 'path' && <Badge variant="outline">{__('Path')}</Badge>}
                                         <Status row={row} />
                                     </div>
@@ -113,7 +118,7 @@ function Counts({ rows }) {
     return (
         <span className="flex flex-wrap items-center gap-1.5">
             {going > 0 && <Badge variant="outline">{__(':n in progress', { n: going })}</Badge>}
-            {finished > 0 && <Badge variant="success">{__(':n finished', { n: finished })}</Badge>}
+            {finished > 0 && <Badge variant="success">{finished === 1 ? __('1 finished') : __(':n finished', { n: finished })}</Badge>}
             {late > 0 && <Badge variant="destructive">{__(':n late', { n: late })}</Badge>}
             {rows.length > 0 && going + finished + late === 0 && <Badge variant="outline">{__('Not started')}</Badge>}
         </span>
