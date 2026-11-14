@@ -375,4 +375,11 @@ Fait avec un vrai compte apprenant (Awa Essai, invitée par la page Invitations,
 - la vidéo de la leçon 1 vue jusqu'au bout, et la leçon 2 qui s'ouvre aussitôt ;
 - l'option coupée depuis la conversation, avec la carte de confirmation, puis plus aucun cadenas.
 
+**Vu ensuite avec l'apprenante d'essai (Awa), sur ordinateur et sur mobile :**
+- la page « Cette leçon est encore fermée », ouverte par l'adresse de la leçon ;
+- le bouton « Leçon suivante » fermé, avec son cadenas ;
+- depuis sa page, le serveur renvoie seulement le titre et le type d'une leçon fermée, et refuse l'avancement et le quiz (403 `lesson_locked`).
+
+**Corrigé : la réponse après le clic.** Claude ne voit pas le clic sur une carte. Après avoir coupé l'option, il en parlait encore au futur. Désormais, la plateforme le lui dit en premier dans le résultat de toute action confirmée, quel que soit l'outil : « Le créateur a cliqué sur Confirmer : c'est fait ». Après la réactivation, la réponse disait : « Le déblocage progressif est réactivé, car vous avez confirmé sur la carte ». Les tests de la conversation et de la voix le vérifient.
+
 **Ce qui reste :** accorder un essai de plus à un apprenant bloqué, qui viendra avec le suivi du palier 4. Il reste aussi ton test du palier 3.
