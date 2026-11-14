@@ -295,3 +295,33 @@ Fait avec un vrai compte apprenant (Awa Essai, invitée par la page Invitations,
 **Écart avec le plan :** la table `quiz_attempt` arrive avec la PR 3, là où elle sert.
 
 **Ce qui reste :** l'écriture par l'IA et les outils de la conversation (PR 2), le passage du quiz (PR 3) et le déblocage progressif (PR 4). Dans le lecteur, un quiz n'affiche pour l'instant que son nombre de questions et ses règles.
+
+**Corrigé à l'essai dans Chrome :** les réponses d'une question vrai ou faux s'affichaient « Oui » et « Non », elles disent maintenant « Vrai » et « Faux ». Un message de refus restait en haut d'un long formulaire, hors de vue : il défile maintenant jusqu'à l'écran, et ce correctif vaut pour tous les formulaires.
+
+## Palier 3, PR 2 : le quiz écrit par l'IA et par la conversation (14/11)
+
+**Ce qui est fait**
+- **Le bouton « Écrire le quiz avec l'IA »** est dans l'éditeur du quiz. Haiku propose 8 questions de types mélangés. Elles s'ajoutent à la suite de celles déjà écrites, et rien n'est gardé avant « Enregistrer ».
+- **Haiku lit seulement les leçons placées avant le quiz dans sa section** :
+  - d'un tuto, la voix off telle qu'elle est dite, corrections comprises ;
+  - d'une leçon de texte, son texte.
+  - Une vidéo téléversée, un audio, un PDF ou un lien n'apportent pas de texte. Une section qui n'en a pas d'autres reçoit un message clair.
+- **Une question que la plateforme refuserait est écartée**, et les autres sont gardées. Si Haiku ne répond pas, l'écran le dit et propose d'écrire les questions à la main.
+- **La route** : `POST …/sections/{id}/quiz-draft`. Elle est rattachée à la section, pour qu'un quiz pas encore enregistré puisse aussi être écrit. Seul qui construit la formation y a accès, dans son entreprise.
+- **Deux outils dans la conversation** :
+  - `read_course` lit le programme avec ses identifiants, et les quiz avec leurs bonnes réponses. Il est réservé au créateur du fil.
+  - `write_quiz` ajoute une leçon de quiz à la fin d'une section, ou remplace le quiz d'une leçon. Les questions viennent de la conversation, ou de l'IA avec `generate`.
+- **La confirmation par bouton** :
+  - `write_quiz` attend le clic seulement si la formation est publiée. Le serveur en juge d'après la formation enregistrée, jamais d'après ce que Claude écrit.
+  - Le fil ne tient plus de liste des actions confirmées : le serveur dit lui-même si une carte attend un clic.
+- **Les tests** sont dans `QuizToolsTest`. Ils vérifient :
+  - que l'IA ne lit pas les leçons placées après le quiz et ne garde rien ;
+  - le refus d'une section sans texte, et l'échec de l'IA ;
+  - les droits du créateur, de l'apprenant et d'une autre entreprise ;
+  - que l'outil s'exécute tout de suite sur un brouillon, et demande un clic une fois la formation publiée.
+
+**Écart avec le plan, à valider :** `set_course_rules` passe à la PR 4, avec la colonne `progressive` qu'il change. Elle n'existe pas encore.
+
+**Ce qui reste :**
+- Rien ne limite le nombre d'appels à l'IA par créateur. Une limite par minute s'ajoutera si l'usage le demande.
+- Le passage du quiz (PR 3) et le déblocage progressif (PR 4).

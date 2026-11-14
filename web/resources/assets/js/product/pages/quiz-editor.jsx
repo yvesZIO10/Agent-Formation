@@ -1,5 +1,8 @@
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowDown, ArrowUp, Loader2, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { __ } from '../../base/translate';
+import { humanError } from '../lib';
 import { Button } from '../ui/button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Select } from '../ui/select';
@@ -142,10 +145,25 @@ function Question({ question, rank, count, onChange, onMove, onRemove }) {
 }
 
 /** The editor of a quiz: its rules and its questions. `value` is what `quizValue` gives; the dialog saves it. */
-export function QuizEditor({ value, onChange }) {
+export function QuizEditor({ value, onChange, onWrite }) {
     const set = (patch) => onChange({ ...value, ...patch });
     const questions = value.questions;
     const put = (list) => set({ questions: list });
+    const [writing, setWriting] = useState(false);
+    // The AI proposes; its questions come after the ones written, to change before saving.
+    const write = async () => {
+        setWriting(true);
+        try {
+            const { data } = await onWrite();
+            const written = data.questions.map(keyed);
+            onChange({ ...value, questions: [...questions, ...written].slice(0, 50) });
+            toast.success(__(':count questions written: read them, change them, then save.', { count: written.length }));
+        } catch (error) {
+            toast.error(humanError(error));
+        } finally {
+            setWriting(false);
+        }
+    };
 
     return (
         <div className="grid gap-4" data-testid="quiz-editor">
@@ -198,10 +216,19 @@ export function QuizEditor({ value, onChange }) {
                 ))}
             </ol>
             {questions.length < 50 && (
-                <Button type="button" variant="outline" className="justify-self-start" onClick={() => put([...questions, keyed(blankQuestion('single'))])}>
-                    <Plus />{__('Add a question')}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" onClick={() => put([...questions, keyed(blankQuestion('single'))])}>
+                        <Plus />{__('Add a question')}
+                    </Button>
+                    {onWrite && (
+                        <Button type="button" variant="outline" onClick={write} disabled={writing}>
+                            {writing ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                            {writing ? __('Writing the questions…') : __('Write the quiz with the AI')}
+                        </Button>
+                    )}
+                </div>
             )}
+            {onWrite && <p className="text-xs text-label-3">{__('The AI writes from the tutorials and texts placed before the quiz in its section.')}</p>}
         </div>
     );
 }

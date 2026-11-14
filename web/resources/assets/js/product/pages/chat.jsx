@@ -27,8 +27,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
  * tab stops nothing, and coming back reads on from the last event.
  */
 
-/** The actions that wait for a click, as the server lists them (ConversationToolbox::CONFIRMED). */
-const CONFIRMED = new Set(['validate_scenario', 'start_recording', 'build_course', 'publish_course', 'assign_course', 'send_to_learners']);
 
 const toolLabels = () => ({
     create_training_request: __('Tutorial request'),
@@ -42,6 +40,8 @@ const toolLabels = () => ({
     find_tutorials: __('Library searched'),
     build_course: __('Build the course'),
     publish_course: __('Publish the course'),
+    read_course: __('Course read'),
+    write_quiz: __('Write the quiz'),
     assign_course: __('Assign the course'),
     send_to_learners: __('Send to the employees'),
 });
@@ -297,6 +297,24 @@ function CourseOfCard({ call, workspace }) {
     );
 }
 
+/** What a quiz written in the thread will hold: its questions, or the AI that writes them. */
+function QuizOfCard({ input }) {
+    const questions = Array.isArray(input?.questions) ? input.questions : null;
+    return (
+        <div className="grid gap-1 text-sm" data-testid="quiz-plan">
+            {questions
+                ? (
+                    <ol className="ml-5 list-decimal text-label-2">
+                        {questions.slice(0, 10).map((q, i) => <li key={i} className="truncate">{q.prompt}</li>)}
+                        {questions.length > 10 && <li className="list-none text-label-3">{__('and :n more', { n: questions.length - 10 })}</li>}
+                    </ol>
+                )
+                : input?.generate && <p className="text-label-2">{__('The AI writes the questions from the lessons before the quiz.')}</p>}
+            <p className="text-xs text-label-3">{__('The course is published: its learners see the change at once.')}</p>
+        </div>
+    );
+}
+
 /** The click of the creator: the only way an action that waits runs. */
 function ConfirmationCard({ call, onDecide, workspace }) {
     const [busy, setBusy] = useState(null);
@@ -342,6 +360,7 @@ function ConfirmationCard({ call, onDecide, workspace }) {
             {pending && (
                 <>
                     {COURSE_CARDS.includes(call.name) && <CourseOfCard call={call} workspace={workspace} />}
+                    {call.name === 'write_quiz' && <QuizOfCard input={call.input} />}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>
@@ -370,7 +389,7 @@ function ToolChip({ call }) {
 }
 
 /** The cards that show the course they make or publish. */
-const COURSE_CARDS = ['build_course', 'publish_course'];
+const COURSE_CARDS = ['build_course', 'publish_course', 'write_quiz'];
 
 /** The tools whose work opens in the canvas: a card in the thread, as « File created » in Avatawork. */
 const CANVAS_TOOLS = ['write_document', 'update_scenario'];
@@ -1018,7 +1037,8 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
 /** The messages of a thread as the server gives them, each call marked if it waits for a click. */
 const fromServer = (thread) => thread.messages.map((m) => ({
     ...m,
-    tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: CONFIRMED.has(call.name) })),
+    // The server says it: a tool may wait for a click on a published course only (write_quiz).
+    tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: call.confirm === true })),
 }));
 
 function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tick, request, onLive, onOpen }) {

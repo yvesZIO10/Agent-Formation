@@ -10,6 +10,7 @@ use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Learning\Application\Courses;
 use Learning\Application\Quizzes;
+use Learning\Application\QuizWriter;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\CourseSectionEntity;
 use Learning\Domain\Entities\LessonEntity;
@@ -21,6 +22,7 @@ use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use RuntimeException;
 use User\Domain\Entities\UserEntity;
 
 /**
@@ -34,6 +36,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/lessons', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/quiz-draft', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz', method: RequestMethod::GET)]
@@ -46,6 +49,7 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
         private WorkspaceAccessControl $ac,
         private Courses $courses,
         private Quizzes $quizzes,
+        private QuizWriter $writer,
     ) {
     }
 
@@ -84,6 +88,25 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
                 throw new NotFoundException(param: 'lid');
             }
             return new JsonResponse(['data' => $this->quizzes->view($lesson)]);
+        }
+
+        // Questions written by the AI from the lessons before the quiz (`lesson`) or before the end of
+        // the section, for its editor: nothing is kept until the creator saves.
+        if ($section !== null && str_ends_with($path, '/quiz-draft')) {
+            $before = null;
+            if (isset($body['lesson'])) {
+                $before = $this->courses->find(LessonEntity::class, $body['lesson'], $workspace);
+                if ($before === null || !$before->getSection()->getId()->equals($section->getId())) {
+                    throw new NotFoundException(param: 'lesson');
+                }
+            }
+            try {
+                return new JsonResponse(['data' => ['questions' => $this->writer->draft($section, $before)]]);
+            } catch (InvalidArgumentException $invalid) {
+                throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_programme');
+            } catch (RuntimeException $failed) {
+                throw new HttpException(message: $failed->getMessage(), statusCode: StatusCode::SERVICE_UNAVAILABLE, errorCode: 'quiz_not_written');
+            }
         }
 
         try {

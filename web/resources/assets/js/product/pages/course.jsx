@@ -441,7 +441,16 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                             </Suspense>
                         </div>
                     )}
-                    {isQuiz && (quiz ? <QuizEditor value={quiz} onChange={setQuiz} /> : <Loading />)}
+                    {isQuiz && (quiz
+                        ? (
+                            <QuizEditor
+                                value={quiz}
+                                onChange={setQuiz}
+                                // Written from the lessons before it in its section; a new quiz goes at its end.
+                                onWrite={() => api('POST', `${coursePath}/sections/${section}/quiz-draft`, fresh ? {} : { lesson: lesson.id })}
+                            />
+                        )
+                        : <Loading />)}
                     {withFile && (
                         <div className="grid gap-3">
                             {lesson.type === 'video' && file?.status === 'ready' && lesson.file?.id === file.id && (
@@ -669,7 +678,7 @@ function Programme({ course, base, coursePath, tutorials, onSaved }) {
                                     {lesson.duration_ms ? <span className="text-xs text-label-3">{duration(lesson.duration_ms)}</span> : null}
                                     <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp /></Button>
                                     <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name down', { name: lesson.title })} disabled={index === last && place === section.lessons.length - 1} onClick={() => step(section, place, 1)}><ArrowDown /></Button>
-                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson })}><Pencil /></Button>
+                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson, section: section.id })}><Pencil /></Button>
                                     <ConfirmDialog
                                         trigger={<Button variant="ghost" size="icon" className="size-8" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 /></Button>}
                                         title={__('Delete :name?', { name: lesson.title })}

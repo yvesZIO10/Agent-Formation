@@ -9,6 +9,7 @@ use Conversation\Application\Tools\BuildCourseTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\FindTutorialsTool;
 use Conversation\Application\Tools\PublishCourseTool;
+use Conversation\Application\Tools\ReadCourseTool;
 use Conversation\Application\Tools\GetJobStatusTool;
 use Conversation\Application\Tools\ReadDocumentTool;
 use Conversation\Application\Tools\StartRecordingTool;
@@ -17,6 +18,7 @@ use Conversation\Application\Tools\EditVideoTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
 use Conversation\Application\Tools\WriteDocumentTool;
+use Conversation\Application\Tools\WriteQuizTool;
 use Override;
 use Psr\Container\ContainerInterface;
 use Shared\Infrastructure\BootstrapperInterface;
@@ -37,6 +39,8 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         FindTutorialsTool::class,
         BuildCourseTool::class,
         PublishCourseTool::class,
+        ReadCourseTool::class,
+        WriteQuizTool::class,
     ];
 
     public function __construct(
