@@ -60,7 +60,7 @@ function Choices({ question, onChange }) {
                         checked={question.answers.includes(i)}
                         onChange={() => tick(i)}
                         aria-label={__('Right answer')}
-                        className="size-4 accent-[var(--primary)]"
+                        className="size-4 accent-primary"
                     />
                     <Input
                         value={choice}
@@ -115,7 +115,7 @@ function Question({ question, rank, count, onChange, onMove, onRemove }) {
                 <div className="flex gap-4 text-sm" role="radiogroup" aria-label={__('Right answer')}>
                     {[[true, __('True (quiz)')], [false, __('False (quiz)')]].map(([value, label]) => (
                         <label key={label} className="flex items-center gap-2">
-                            <input type="radio" checked={question.answers[0] === value} onChange={() => change({ answers: [value] })} className="size-4 accent-[var(--primary)]" />
+                            <input type="radio" checked={question.answers[0] === value} onChange={() => change({ answers: [value] })} className="size-4 accent-primary" />
                             {label}
                         </label>
                     ))}

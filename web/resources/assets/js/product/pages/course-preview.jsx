@@ -326,7 +326,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
     return (
         <div ref={top} className="scroll-mt-6">
             {banner}
-            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" data-testid="lesson-preview">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" data-testid="lesson-preview">
                 <div className="grid min-w-0 content-start gap-4">
                     <nav aria-label={__('You are here')} className="flex min-w-0 items-center gap-1 text-sm text-label-2">
                         {crumb && (
@@ -372,7 +372,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                             onJump={jump}
                         />
                     )}
-                    <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
                         {index > 0
                             ? <Button variant="ghost" onClick={() => go(index - 1)}><ChevronLeft />{__('Previous lesson')}</Button>
                             : <span />}

@@ -114,7 +114,7 @@ function Answer({ question, value, onChange }) {
                         name={question.id}
                         checked={ticked(option)}
                         onChange={() => tick(option)}
-                        className="size-4 shrink-0 accent-[var(--primary)]"
+                        className="size-4 shrink-0 accent-primary"
                     />
                     <span className="min-w-0 break-words">{label}</span>
                 </label>
