@@ -9,7 +9,7 @@ import { api, cn, humanError, upload } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
-import { Badge, badge } from '../ui/misc';
+import { Badge, badgeLink } from '../ui/misc';
 import { InspirationButton } from './inspiration';
 import { templates } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
@@ -339,7 +339,7 @@ function ConfirmationCard({ call, onDecide, workspace }) {
                 {call.input?.version && <span className="text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
                 {call.result?.course?.title && <span className="truncate text-label-3">· {call.result.course.title}</span>}
                 {opened && (
-                    <Link to={call.result.url} className={cn(badge({ variant: 'outline' }), 'shrink-0 bg-surface text-label-1 transition-colors duration-150 hover:bg-fill-1')}>
+                    <Link to={call.result.url} className={badgeLink}>
                         {__('Open the course')}<ArrowUpRight className="size-3" aria-hidden />
                     </Link>
                 )}
@@ -862,7 +862,7 @@ function ComposerPanel({ items, active, onChoose, onHover }) {
     return (
         <div
             ref={panel}
-            className={cn('motion-menu absolute inset-x-0 z-20 overflow-y-auto rounded-2xl border border-stroke bg-surface p-1.5 shadow-float', place.above ? 'bottom-full mb-2' : 'top-full mt-2')}
+            className={cn('motion-menu scroll-rounded absolute inset-x-0 z-20 overflow-y-auto rounded-2xl bg-surface px-1.5 shadow-float ring-1 ring-stroke [--scroll-corner:1rem]', place.above ? 'bottom-full mb-2' : 'top-full mt-2')}
             style={{ maxHeight: place.height }}
             data-state="open"
             role="listbox"

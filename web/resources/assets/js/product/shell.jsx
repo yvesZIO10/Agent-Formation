@@ -14,7 +14,7 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import { IconButton } from './ui/icon-button';
-import { Alert } from './ui/misc';
+import { Alert, badgeLink } from './ui/misc';
 
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
@@ -537,7 +537,7 @@ export function Frame({ sidebar, home, other, bare, wide, children }) {
                     <main
                         id="content"
                         className={cn(
-                            'flex min-h-0 flex-1 flex-col bg-surface lg:rounded-lg lg:border lg:border-hairline',
+                            'flex min-h-0 flex-1 flex-col bg-surface lg:scroll-rounded lg:rounded-lg lg:ring-1 lg:ring-hairline lg:[--scroll-corner:0.5rem]',
                             bare ? 'overflow-hidden' : 'overflow-y-auto',
                         )}
                     >
@@ -578,7 +578,7 @@ export function AppShell() {
                             <Mail />
                             <span>
                                 {__('Your e-mail address is not confirmed yet.')}{' '}
-                                <Link className="underline" to="/app/account">{__('Confirm it')}</Link>
+                                <Link className={badgeLink} to="/app/account">{__('Confirm it')}</Link>
                             </span>
                         </Alert>
                     )}

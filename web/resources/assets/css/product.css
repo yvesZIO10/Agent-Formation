@@ -224,3 +224,17 @@
 .canvas-doc th, .canvas-doc td { border: 1px solid var(--separator); padding: 6px 10px; text-align: left; vertical-align: top; min-width: 60px; }
 .canvas-doc th { background: var(--fill-1); font-weight: 600; }
 .canvas-doc th p, .canvas-doc td p { margin: 0; }
+
+/*
+ * A rounded box that scrolls (a dialog, a menu, the sheet of the page): its
+ * scrollbar, and the arrows at its ends (base.css), stay clear of the corners.
+ * A scrollbar is drawn inside the border, so a transparent border, top and
+ * bottom, as tall as the corner keeps it there; the line of the box is a ring,
+ * which follows the corners. --scroll-corner is the radius of the box.
+ */
+@utility scroll-rounded {
+  border-style: solid;
+  border-color: transparent;
+  border-inline-width: 0;
+  border-block-width: var(--scroll-corner, 0.75rem);
+}

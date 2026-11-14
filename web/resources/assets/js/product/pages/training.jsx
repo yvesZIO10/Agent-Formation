@@ -92,7 +92,7 @@ const keys = (value = '') => value.split('+').map((key) => key.charAt(0).toUpper
 /** The agent's guide, step by step. A step the agent added, unseen in the demonstration, is flagged for the expert. */
 function Scenario({ scenario }) {
     if (!Array.isArray(scenario.etapes)) {
-        return <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(scenario, null, 2)}</pre>;
+        return <pre className="scroll-rounded max-h-96 overflow-auto rounded-md bg-muted px-3 text-xs [--scroll-corner:0.5rem]">{JSON.stringify(scenario, null, 2)}</pre>;
     }
     const added = scenario.etapes.filter((step) => step.ajoutee).length;
     const irreversible = scenario.etapes.some((step) => step.irreversible);

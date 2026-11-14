@@ -4,11 +4,11 @@ import { ArrowLeft, Check, Copy, Pencil, RefreshCw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, FormError, LoadError, Loading, PageHeader } from '../common';
-import { dateOf, humanError, useResource, useSubmit } from '../lib';
+import { cn, dateOf, humanError, useResource, useSubmit } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
 import { Label, Textarea } from '../ui/input';
-import { Alert, Badge, Card } from '../ui/misc';
+import { Alert, Badge, Card, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
 import {
@@ -45,7 +45,7 @@ function Record({ path, back, children }) {
 }
 
 const Back = ({ to, label }) => (
-    <Link to={to} className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-label-1">
+    <Link to={to} className={cn(badgeLink, 'mb-2')}>
         <ArrowLeft className="size-4" aria-hidden />{label}
     </Link>
 );
@@ -380,7 +380,7 @@ function SubscriptionSummary({ subscription }) {
         <Facts
             items={[
                 [__('Status'), <Status key="s" status={subscription.status} labels={subscriptionStatusLabels()} />],
-                [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className="hover:underline">{plan.title}</Link>],
+                [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className={badgeLink}>{plan.title}</Link>],
                 [__('Billing cycle'), billingCycleLabels()[plan.billing_cycle] || plan.billing_cycle],
                 [__('Price'), subscription.order ? price(subscription.order.total, subscription.order.currency.code) : __('Given without any charge')],
                 subscription.cancel_at ? [__('Ends on'), dateOf(subscription.cancel_at)] : subscription.renew_at && [__('Renews on'), dateOf(subscription.renew_at)],
@@ -414,7 +414,7 @@ export function WorkspaceScreen() {
                                         <Facts
                                             items={[
                                                 [__('Created on'), dateOf(company.created_at)],
-                                                company.owner && [__('Owner'), <Link key="o" to={`/admin/users/${company.owner.id}`} className="hover:underline">{company.owner.first_name} {company.owner.last_name}</Link>],
+                                                company.owner && [__('Owner'), <Link key="o" to={`/admin/users/${company.owner.id}`} className={badgeLink}>{company.owner.first_name} {company.owner.last_name}</Link>],
                                                 address && [__('Billing address'), [address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')],
                                             ]}
                                         />
@@ -671,7 +671,7 @@ export function SnapshotScreen() {
                             <Section title={__('Details')}>
                                 <Facts
                                     items={[
-                                        [__('Plan'), snapshot.plan ? <Link key="p" to={`/admin/plans/${snapshot.plan.id}`} className="hover:underline">{snapshot.plan.title}</Link> : __('Deleted')],
+                                        [__('Plan'), snapshot.plan ? <Link key="p" to={`/admin/plans/${snapshot.plan.id}`} className={badgeLink}>{snapshot.plan.title}</Link> : __('Deleted')],
                                         [__('Billing cycle'), billingCycleLabels()[snapshot.billing_cycle] || snapshot.billing_cycle],
                                         [__('Price'), price(snapshot.price)],
                                         [__('Member limit'), unlimited(snapshot.member_cap)],
@@ -733,8 +733,8 @@ export function SubscriptionScreen() {
                                     <Facts
                                         items={[
                                             [__('Status'), <Status key="s" status={sub.status} labels={subscriptionStatusLabels()} />],
-                                            sub.workspace && [__('Company'), <Link key="w" to={`/admin/workspaces/${sub.workspace.id}`} className="hover:underline">{sub.workspace.name}</Link>],
-                                            [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className="hover:underline">{plan.title}</Link>],
+                                            sub.workspace && [__('Company'), <Link key="w" to={`/admin/workspaces/${sub.workspace.id}`} className={badgeLink}>{sub.workspace.name}</Link>],
+                                            [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className={badgeLink}>{plan.title}</Link>],
                                             [__('Billing cycle'), billingCycleLabels()[plan.billing_cycle] || plan.billing_cycle],
                                             [__('Started on'), dateOf(sub.created_at)],
                                             sub.trial_period_days > 0 && [__('Trial'), __(':count days', { count: sub.trial_period_days })],
@@ -753,7 +753,7 @@ export function SubscriptionScreen() {
                                         ? (
                                             <Facts
                                                 items={[
-                                                    [__('Order'), <Link key="o" to={`/admin/orders/${sub.order.id}`} className="hover:underline">{dateOf(sub.order.created_at)}</Link>],
+                                                    [__('Order'), <Link key="o" to={`/admin/orders/${sub.order.id}`} className={badgeLink}>{dateOf(sub.order.created_at)}</Link>],
                                                     [__('Status'), <Status key="s" status={sub.order.status} labels={orderStatusLabels()} />],
                                                     [__('Total'), price(sub.order.total, sub.order.currency.code)],
                                                 ]}
@@ -803,8 +803,8 @@ export function OrderScreen() {
                                     <Facts
                                         items={[
                                             [__('Status'), <Status key="s" status={order.status} labels={orderStatusLabels()} />],
-                                            order.workspace && [__('Company'), <Link key="w" to={`/admin/workspaces/${order.workspace.id}`} className="hover:underline">{order.workspace.name}</Link>],
-                                            [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${order.plan.id}`} className="hover:underline">{order.plan.title}</Link>],
+                                            order.workspace && [__('Company'), <Link key="w" to={`/admin/workspaces/${order.workspace.id}`} className={badgeLink}>{order.workspace.name}</Link>],
+                                            [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${order.plan.id}`} className={badgeLink}>{order.plan.title}</Link>],
                                             [__('Billing cycle'), billingCycleLabels()[order.plan.billing_cycle] || order.plan.billing_cycle],
                                             [__('Created on'), dateOf(order.created_at)],
                                             order.payment_gateway && [__('Payment'), order.payment_gateway],
@@ -817,7 +817,7 @@ export function OrderScreen() {
                                         items={[
                                             [__('Subtotal'), price(order.subtotal, code)],
                                             order.discount > 0 && [__('Discount'), `−${price(order.discount, code)}`],
-                                            order.coupon && [__('Coupon'), <Link key="c" to={`/admin/coupons/${order.coupon.id}`} className="hover:underline">{order.coupon.code}</Link>],
+                                            order.coupon && [__('Coupon'), <Link key="c" to={`/admin/coupons/${order.coupon.id}`} className={badgeLink}>{order.coupon.code}</Link>],
                                             [__('Total'), price(order.total, code)],
                                         ]}
                                     />

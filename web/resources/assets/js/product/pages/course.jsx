@@ -11,7 +11,7 @@ import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Label, Textarea } from '../ui/input';
-import { Badge } from '../ui/misc';
+import { Badge, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { contents, courseStatusLabels, courseStatusVariant } from './courses';
@@ -262,7 +262,7 @@ function TutorialPicker({ tutorials, chosen, multiple, onChange }) {
                     {found.length > SHOWN_MAX && ` · ${__('the first :max are shown: narrow the search', { max: SHOWN_MAX })}`}
                 </span>
                 {multiple && chosen.length > 0 && (
-                    <button type="button" className="text-label-1 underline-offset-2 hover:underline" onClick={() => onChange([])}>
+                    <button type="button" className={badgeLink} onClick={() => onChange([])}>
                         {__(':count chosen · clear', { count: chosen.length })}
                     </button>
                 )}
@@ -909,7 +909,7 @@ export function Course() {
     return (
         <>
             <header className="mb-6 grid gap-3">
-                <Link to="/app/courses" className="flex items-center gap-1 justify-self-start text-sm text-label-2 hover:text-label-1"><ArrowLeft className="size-4" />{__('Courses')}</Link>
+                <Link to="/app/courses" className={cn(badgeLink, 'justify-self-start')}><ArrowLeft className="size-3" />{__('Courses')}</Link>
                 <div className="flex flex-wrap items-center gap-3">
                     <h1 className="min-w-0 text-2xl font-semibold tracking-tight sm:text-3xl">{course.title}</h1>
                     <Badge variant={courseStatusVariant[course.status]}>{courseStatusLabels()[course.status]}</Badge>

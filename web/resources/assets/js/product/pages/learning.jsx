@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { GraduationCap, Play } from 'lucide-react';
+import { ArrowRight, GraduationCap, Play } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading, PageHeader } from '../common';
 import { api, cn, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
+import { badgeLink } from '../ui/misc';
 import { CourseCard, Progress, resumeTo } from './catalogue';
 
 /** The catalogue as this person stands in it: begun, finished, new. */
@@ -74,7 +75,7 @@ export function LearningHome({ quiet = false }) {
                 <section className="grid gap-3">
                     <div className="flex items-baseline justify-between gap-3">
                         <h2 className="font-sans text-base font-semibold">{__('In progress')}</h2>
-                        <Link to="/app/my-courses" className="text-sm text-label-2 hover:text-label-1">{__('My courses')}</Link>
+                        <Link to="/app/my-courses" className={badgeLink}>{__('My courses')}<ArrowRight className="size-3" aria-hidden /></Link>
                     </div>
                     <Grid courses={others.slice(0, 3)} resume />
                 </section>
@@ -83,7 +84,7 @@ export function LearningHome({ quiet = false }) {
                 <section className="grid gap-3">
                     <div className="flex items-baseline justify-between gap-3">
                         <h2 className="font-sans text-base font-semibold">{__('New in the catalogue')}</h2>
-                        <Link to="/app/catalogue" className="text-sm text-label-2 hover:text-label-1">{__('The whole catalogue')}</Link>
+                        <Link to="/app/catalogue" className={badgeLink}>{__('The whole catalogue')}<ArrowRight className="size-3" aria-hidden /></Link>
                     </div>
                     <Grid courses={fresh.slice(0, 3)} />
                 </section>

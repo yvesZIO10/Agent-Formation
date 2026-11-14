@@ -7,7 +7,7 @@ import { Forbidden, LoadError, Loading } from '../common';
 import { api, canSeeTeams, cn, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
-import { Badge } from '../ui/misc';
+import { Badge, badgeLink } from '../ui/misc';
 import { fileSize } from '../course-files';
 import { contents } from './courses';
 import { duration } from './library';
@@ -169,8 +169,8 @@ function LessonContent({ lesson, workspace, base, startAt = 0, onTime, quizOf })
                         referrerPolicy="no-referrer"
                         className="h-[70dvh] w-full rounded-md border border-separator bg-white"
                     />
-                    <a href={lesson.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 justify-self-start text-sm text-label-2 hover:text-label-1">
-                        <ExternalLink className="size-4" />{__('If the page stays blank, open it in a new tab')}
+                    <a href={lesson.url} target="_blank" rel="noopener noreferrer" className={cn(badgeLink, 'justify-self-start')}>
+                        <ExternalLink className="size-3" />{__('If the page stays blank, open it in a new tab')}
                     </a>
                 </div>
             );
@@ -249,8 +249,8 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
             <div ref={top} className="scroll-mt-6">
                 {banner}
                 {crumb && (
-                    <Link to={crumb.to} className="mb-4 inline-flex items-center gap-1 text-sm text-label-2 hover:text-label-1">
-                        <ArrowLeft className="size-4" />{crumb.label}
+                    <Link to={crumb.to} className={cn(badgeLink, 'mb-4')}>
+                        <ArrowLeft className="size-3" />{crumb.label}
                     </Link>
                 )}
                 <article className="grid gap-8" data-testid="course-preview">
@@ -360,16 +360,16 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                             : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>
                     )}
                     {(downloadable || lesson.resources?.length > 0) && (
-                        <section className="grid gap-2 rounded-xl border border-stroke p-4">
-                            <h2 className="font-sans text-sm font-semibold">{__('Resources')}</h2>
+                        <section className="flex flex-wrap items-center gap-2 rounded-xl border border-stroke p-4">
+                            <h2 className="w-full font-sans text-sm font-semibold">{__('Resources')}</h2>
                             {downloadable && (
-                                <a href={`${base}/course-files/${lesson.file.id}/content?download=1`} className="flex items-center gap-2 text-sm hover:underline">
-                                    <Download className="size-4 text-label-2" />{lesson.file.name}<span className="text-xs text-label-3">{fileSize(lesson.file.size)}</span>
+                                <a href={`${base}/course-files/${lesson.file.id}/content?download=1`} className={cn(badgeLink, 'max-w-full')}>
+                                    <Download className="size-3 text-label-2" /><span className="truncate">{lesson.file.name}</span><span className="font-normal text-label-3">{fileSize(lesson.file.size)}</span>
                                 </a>
                             )}
                             {lesson.resources?.map((resource) => (
-                                <a key={resource.id} href={`${base}/course-files/${resource.file.id}/content`} className="flex items-center gap-2 text-sm hover:underline">
-                                    <Paperclip className="size-4 text-label-2" />{resource.file.name}<span className="text-xs text-label-3">{fileSize(resource.file.size)}</span>
+                                <a key={resource.id} href={`${base}/course-files/${resource.file.id}/content`} className={cn(badgeLink, 'max-w-full')}>
+                                    <Paperclip className="size-3 text-label-2" /><span className="truncate">{resource.file.name}</span><span className="font-normal text-label-3">{fileSize(resource.file.size)}</span>
                                 </a>
                             ))}
                         </section>

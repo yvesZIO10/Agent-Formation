@@ -12,7 +12,7 @@ import { api, cn, dateTimeOf, upload, useResource, useSubmit } from '../lib';
 import { IconButton } from '../ui/icon-button';
 import { Button } from '../ui/button';
 import { Input, Label, Textarea } from '../ui/input';
-import { Alert, Badge, Card } from '../ui/misc';
+import { Alert, Badge, Card, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
 import { adminApi } from './lib';
@@ -700,7 +700,7 @@ const useSettings = () => useResource(() => adminApi('GET', '/settings'));
 
 function Back({ to = '/admin/settings', label = __('Settings') }) {
     return (
-        <Link to={to} className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-label-1">
+        <Link to={to} className={cn(badgeLink, 'mb-2')}>
             <ArrowLeft className="size-4" aria-hidden />{label}
         </Link>
     );
