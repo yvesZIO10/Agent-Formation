@@ -273,6 +273,7 @@ function PathOfCard({ input, workspace }) {
         <div className="grid gap-2 text-sm" data-testid="path-plan">
             <p className="font-medium text-label-1">{input?.title}</p>
             <p className="text-label-2">{input?.ordered ? __('In order: a course opens once the one before is finished.') : __('The order is a suggestion.')}</p>
+            {input?.publish && <p className="text-label-2">{__('Published once you confirm: every member sees it in the catalogue.')}</p>}
             <ol className="ml-5 list-decimal text-label-3">
                 {(input?.courses || []).map((id, i) => (
                     <li key={i} className={cn(names && !names[id] && 'text-destructive')}>{names ? names[id] || __('This course does not exist.') : id}</li>
@@ -387,10 +388,12 @@ function ConfirmationCard({ call, onDecide, workspace }) {
                 {done ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-label-3" />}
                 <span className="font-medium text-label-1">{toolLabel(call.name)}</span>
                 {call.input?.version && <span className="text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
-                {call.result?.course?.title && <span className="truncate text-label-3">· {call.result.course.title}</span>}
+                {(call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title) && (
+                    <span className="truncate text-label-3">· {call.result?.course?.title || call.result?.path?.title || call.result.assignment.item.title}</span>
+                )}
                 {opened && (
                     <Link to={call.result.url} className={badgeLink}>
-                        {__('Open the course')}<ArrowUpRight className="size-3" aria-hidden />
+                        {{ build_path: __('Open the path'), assign_course: __('See the assignments') }[call.name] ?? __('Open the course')}<ArrowUpRight className="size-3" aria-hidden />
                     </Link>
                 )}
                 <span className={cn('ml-auto text-xs', done ? 'text-label-3' : 'text-destructive')}>
