@@ -324,10 +324,12 @@ export function LearnPath() {
                             <span className="grid min-w-0 flex-1">
                                 <span className="truncate text-sm font-medium text-label-1">{course.title}</span>
                                 <span className="text-xs text-label-2">{contents(course)}</span>
+                                {/* Under the title, not beside it: on a phone the title keeps its width. */}
+                                {course.locked && <span className="text-xs text-label-3">{__('Opens once the course before is finished')}</span>}
                             </span>
-                            {course.locked && <span className="flex items-center gap-1 text-xs text-label-3"><Lock className="size-4" aria-hidden />{__('Opens once the course before is finished')}</span>}
+                            {course.locked && <Lock className="size-4 shrink-0 text-label-3" aria-label={__('Locked')} />}
                             {!course.locked && course.completed && <Badge variant="success">{__('Course finished')}</Badge>}
-                            {!course.locked && !course.completed && course.enrolled && <Badge variant="outline">{__(':done of :count lessons', { done: course.done, count: course.lessons_count })}</Badge>}
+                            {!course.locked && !course.completed && course.enrolled && <Badge variant="outline">{course.lessons_count === 1 ? __(':done of 1 lesson', { done: course.done }) : __(':done of :count lessons', { done: course.done, count: course.lessons_count })}</Badge>}
                         </>
                     );
                     return (

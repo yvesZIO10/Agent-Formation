@@ -355,8 +355,12 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                         ? (
                             <div className="grid justify-items-start gap-3 rounded-xl border border-stroke px-5 py-6" data-testid="lesson-locked">
                                 <p className="flex items-center gap-2 font-medium"><Lock className="size-4 text-label-2" aria-hidden />{__('This lesson is still closed')}</p>
-                                <p className="text-sm text-label-2">{__('It opens once the lesson before is finished, and a quiz once it is passed.')}</p>
-                                {index > 0 && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
+                                <p className="text-sm text-label-2">
+                                    {course.waiting_for
+                                        ? __('Opens once « :course » is finished, in your path.', { course: course.waiting_for })
+                                        : __('It opens once the lesson before is finished, and a quiz once it is passed.')}
+                                </p>
+                                {index > 0 && !course.waiting_for && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
                             </div>
                         )
                         : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} />}

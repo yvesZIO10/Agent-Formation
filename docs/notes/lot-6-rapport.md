@@ -439,5 +439,7 @@ C'est le test du plan, en cinq étapes. Le créateur était dans Chrome, avec le
 
 **Décidé (15/11, « Applique partout ») :** l'ordre d'un parcours vaut partout. Une formation qui attend la précédente porte « Après … » dans le catalogue. Sa page dit laquelle terminer, et « Commencer » est grisé. Le serveur refuse l'inscription (403 `course_locked`), la leçon, le quiz, les notes et les fichiers. Une formation déjà commencée ou terminée reste ouverte (décidé le 15/11 : « Laisse-la ouverte »).
 
+**Contrôle à l'écran (15/11)** : côté créateur dans Chrome, un brouillon est refusé dans un parcours publié. On ajoute « Essai verrou », on le monte en 2e place, on retire « Essai visuel », et l'ordre tient au rechargement. Côté Awa, sur ordinateur et sur mobile : la carte « Après … » apparaît, « Commencer » est grisé, et l'inscription et la leçon sont refusées (403). Elle termine « Essai réel quiz » par les écrans (tuto jusqu'au bout, texte, quiz réussi à 100 %) : « Essai verrou » s'ouvre et se lit. Trois défauts corrigés : le message de la leçon ouverte par son adresse parlait de la leçon précédente ; sur mobile, le cadenas écrasait le titre dans le parcours ; on lisait « 1 sur 1 leçons ».
+
 
 **Ce qui reste :** les attributions et les notifications (PR 2), le suivi (PR 3), les relances (PR 4) et les attestations (PR 5).
