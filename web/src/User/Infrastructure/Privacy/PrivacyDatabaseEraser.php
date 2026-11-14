@@ -51,6 +51,7 @@ final class PrivacyDatabaseEraser
         'notification',
         'learning_path_item',
         'learning_path',
+        'quiz_attempt_grant',
         'quiz_attempt',
         'quiz_question',
         'quiz',

@@ -469,4 +469,19 @@ C'est le test du plan, en cinq étapes. Le créateur était dans Chrome, avec le
 
 **Aucun composant natif (15/11, demande du fondateur)** : nos primitives remplacent tout ce que dessinait le navigateur. Un calendrier (`DatePicker`, `DateField`) pour l'échéance et la validité d'un coupon ; une palette (`ColorPicker`) pour le style de l'entreprise et l'apparence du super-admin ; un champ nombre avec nos − et + (`NumberInput`, choisi seul par `Field`) ; des cases et radios dessinées par nous (connexion, abonnement, éditeur et lecteur de quiz) ; un bouton pour les images des logos. Tout contrôlé à l'écran, en clair et en sombre, au clavier pour le calendrier.
 
-**Ce qui reste :** le suivi et « accorder un essai de plus » (PR 3), les relances (PR 4), les attestations (PR 5). Données d'essai ajoutées : le parcours « Prise en main Word (à supprimer) », deux attributions à l'équipe « Yves Sieni », Awa dans cette équipe.
+**Ce qui reste :** le suivi et « accorder un essai de plus » (PR 3), les relances (PR 4), les attestations (PR 5).
+
+## Palier 4, PR 3 : le suivi (15/11)
+
+**Décidé par le fondateur (15/11)** : « accorder un essai de plus » par le créateur ou l'admin, +1 par clic, noté et annoncé par la cloche ; le meilleur score et le nombre d'essais ; le détail d'une personne par formation, avec chaque quiz.
+
+**Ce qui est livré**
+- **La page Suivi** (créateur, admin, propriétaire) : filtre par équipe ; quatre compteurs (personnes suivies, en cours, terminé, en retard) ; onglets Personnes, Formations, Parcours. Le détail d'une personne : chaque formation et parcours, son état, son échéance, son avancement, et chaque quiz (« 85 % · 2 essais sur 3 », Validé ou Essais épuisés). Le détail d'une formation : qui la suit et où chacun en est.
+- **Accorder un essai** sur un quiz épuisé (table `quiz_attempt_grant` : qui, quand) ; la personne prévenue par la cloche ; refusé tant qu'un essai est en cours, ou si le quiz n'est pas bloqué.
+- **L'export CSV** : une ligne par personne, formation et quiz ; BOM et point-virgule pour Excel en français. Les e-mails pour qui gère les membres seulement, à l'écran comme dans l'export.
+- **`who_is_late`** dans le fil, en lecture seule, par équipe si on la nomme.
+- **Tests** : `TrackingTest`, 2 tests ; isolation et effacement à jour. La suite complète passe (1 518 tests), phpstan et phpcs propres.
+
+**Essayé à l'écran** : la page dans Chrome (compteurs, onglets, détails, filtre) ; une formation « Essai suivi (à supprimer) » au quiz d'un seul essai, ratée par Awa ; « Accorder un essai » depuis le suivi ; Awa voit « Essais restants : 1 » et la cloche « Un essai de plus » ; l'export lu ; la page sur mobile ; `who_is_late` dans un fil. Corrigés en route : un second essai pouvait être accordé pendant l'essai en cours ; « 1 essais » et « terminé(s) » ; les titres coupés dans le détail sur mobile.
+
+**Ce qui reste :** les relances (PR 4) et les attestations (PR 5). Données d'essai ajoutées : la formation « Essai suivi (à supprimer) », l'essai raté et l'essai accordé d'Awa, un fil « Qui est en retard ». Données d'essai ajoutées : le parcours « Prise en main Word (à supprimer) », deux attributions à l'équipe « Yves Sieni », Awa dans cette équipe.

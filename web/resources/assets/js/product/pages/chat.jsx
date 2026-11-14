@@ -44,6 +44,7 @@ const toolLabels = () => ({
     write_quiz: __('Write the quiz'),
     set_course_rules: __('Change the rules of the course'),
     build_path: __('Build the path'),
+    who_is_late: __('Who is late'),
     assign_course: __('Assign the course'),
     send_to_learners: __('Send to the employees'),
 });
