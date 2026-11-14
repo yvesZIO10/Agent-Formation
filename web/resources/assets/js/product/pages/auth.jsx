@@ -7,6 +7,7 @@ import { api, boot, humanError, roleLabels, useResource, useSubmit } from '../li
 import { Logo, logout, ThemeToggle } from '../shell';
 import { Button } from '../ui/button';
 import { Alert, Card, badgeLink } from '../ui/misc';
+import { Checkbox } from '../ui/switch';
 
 /** Only a path of this site: the query string comes from anywhere. */
 function safeRedirect(path) {
@@ -112,7 +113,7 @@ export function Login() {
                 <Field label={__('Password')} name="password" type="password" required autoComplete="current-password" />
                 <div className="flex items-center justify-between gap-4 text-sm">
                     <label className="flex items-center gap-2">
-                        <input type="checkbox" name="remember" className="size-4 accent-primary" />
+                        <Checkbox name="remember" />
                         {__('Stay signed in')}
                     </label>
                     <Link className={badgeLink} to="/recovery">{__('Forgot password?')}</Link>

@@ -7,8 +7,9 @@ import { ConfirmDialog, EmptyState, ErrorAlert, Forbidden, FormError, LoadError,
 import { api, cn, dateOf, gigabytes, humanError, money, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
-import { Input, Label } from '../ui/input';
+import { Label, NumberInput } from '../ui/input';
 import { Alert, Badge, Card, Progress } from '../ui/misc';
+import { Checkbox } from '../ui/switch';
 
 const cycleLabel = (cycle) => ({
     monthly: __('per month'),
@@ -52,12 +53,12 @@ function SeatInputs({ creators, learners, setCreators, setLearners, min }) {
         <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
                 <Label htmlFor="creator_seats">{__('Creator seats')}</Label>
-                <Input id="creator_seats" type="number" min={min.creator} max={1000} value={creators} onChange={(event) => setCreators(Number(event.target.value))} />
+                <NumberInput id="creator_seats" min={min.creator} max={1000} value={creators} onChange={(event) => setCreators(Number(event.target.value))} />
                 <p className="text-xs text-muted-foreground">{__('The owner, the admins and the creators: they make tutorials.')}</p>
             </div>
             <div className="grid gap-1.5">
                 <Label htmlFor="learner_seats">{__('Learner seats')}</Label>
-                <Input id="learner_seats" type="number" min={min.learner} max={100000} value={learners} onChange={(event) => setLearners(Number(event.target.value))} />
+                <NumberInput id="learner_seats" min={min.learner} max={100000} value={learners} onChange={(event) => setLearners(Number(event.target.value))} />
                 <p className="text-xs text-muted-foreground">{__('The employees who follow the tutorials.')}</p>
             </div>
         </div>
@@ -193,26 +194,26 @@ function Minutes({ minutes, reload }) {
                     <form className="flex flex-wrap items-end gap-3" onSubmit={purchase.submit}>
                         <div className="grid gap-1.5">
                             <Label htmlFor="buy_minutes">{__('Minutes to buy')}</Label>
-                            <Input id="buy_minutes" type="number" min={1} max={100000} value={buy} onChange={(event) => setBuy(Number(event.target.value))} className="w-32" />
+                            <NumberInput id="buy_minutes" min={1} max={100000} value={buy} onChange={(event) => setBuy(Number(event.target.value))} className="w-32" />
                         </div>
                         <Button type="submit" busy={purchase.busy} disabled={buy < 1}>{__('Pay :amount', { amount: money(buy * minutes.extra_minute_price) })}</Button>
                         <FormError submission={purchase} />
                     </form>
                     <form className="grid gap-3" onSubmit={save.submit}>
                         <label className="flex items-center gap-2 text-sm">
-                            <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+                            <Checkbox checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
                             {__('Use the minutes in advance when a creator has used theirs')}
                         </label>
                         <div className="grid gap-1.5 sm:max-w-xs">
                             <Label htmlFor="credit_limit">{__('Monthly cap for the company (min)')}</Label>
-                            <Input id="credit_limit" type="number" min={0} value={limit} placeholder={__('No cap')} onChange={(event) => setLimit(event.target.value)} />
+                            <NumberInput id="credit_limit" min={0} value={limit} placeholder={__('No cap')} onChange={(event) => setLimit(event.target.value)} />
                         </div>
                         <div className="grid gap-2">
                             <p className="text-sm font-medium">{__('Monthly cap per person (min)')}</p>
                             {people.map((person) => (
                                 <div key={person.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                                     <label htmlFor={`limit_${person.id}`}>{person.name}</label>
-                                    <Input id={`limit_${person.id}`} type="number" min={0} className="w-32" value={limits[person.id]} placeholder={__('No cap')} onChange={(event) => setLimits({ ...limits, [person.id]: event.target.value })} />
+                                    <NumberInput id={`limit_${person.id}`} min={0} className="w-44" value={limits[person.id]} placeholder={__('No cap')} onChange={(event) => setLimits({ ...limits, [person.id]: event.target.value })} />
                                 </div>
                             ))}
                         </div>
