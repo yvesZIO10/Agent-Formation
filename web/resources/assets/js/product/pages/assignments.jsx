@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CalendarClock, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, DateField, EmptyState, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -10,10 +10,11 @@ import { Dialog, DialogContent } from '../ui/dialog';
 import { Label } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
+import { longDay } from '../ui/date-picker';
 import { Switch } from '../ui/switch';
 
 /** « 31 décembre 2026 », from « 2026-12-31 »: a day, whatever the time zone. */
-export const dayOf = (day) => (day ? new Date(`${day}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' }) : '—');
+export const dayOf = (day) => longDay(day) || '—';
 
 const today = () => new Date().toLocaleDateString('sv');
 
@@ -45,7 +46,7 @@ function Plan({ submission, due = '', mandatory: initial = true }) {
                 <Switch id="mandatory" checked={mandatory} onCheckedChange={setMandatory} />
                 <input type="hidden" name="mandatory" value={mandatory ? '1' : ''} />
             </div>
-            <Field label={mandatory ? __('Due date') : __('Due date (optional)')} name="due_on" type="date" min={today()} defaultValue={due} required={mandatory} error={submission.error} />
+            <DateField label={mandatory ? __('Due date') : __('Due date (optional)')} name="due_on" defaultValue={due} min={today()} clearable={!mandatory} error={submission.error} />
         </>
     );
 }
@@ -54,12 +55,24 @@ const plan = ({ due_on, mandatory }) => ({ due_on: due_on || null, mandatory: ma
 
 function CreateAssignment({ base, reload }) {
     const [open, setOpen] = useState(false);
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <Button onClick={() => setOpen(true)}>{__('New assignment')}</Button>
+            <DialogContent title={__('New assignment')} description={__('A published course or path, to a person, a team or the whole company.')}>
+                {/* Inside the window: closed, its choices and its error go with it; opened again, it starts afresh. */}
+                <NewAssignmentForm base={base} done={() => { setOpen(false); reload(); }} />
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function NewAssignmentForm({ base, done }) {
     const [what, setWhat] = useState('');
     const [target, setTarget] = useState('team');
     const [who, setWho] = useState('');
-    const { data } = useResource(() => (open ? Promise.all([
+    const { data } = useResource(() => Promise.all([
         api('GET', `${base}/courses`), api('GET', `${base}/paths`), api('GET', `${base}/teams`), api('GET', base),
-    ]) : null), `${base}:${open}`);
+    ]), base);
     const [courses, paths, teams, company] = data ?? [];
     const items = [
         ...(paths?.data ?? []).filter((p) => p.status === 'published').map((p) => ({ value: `path:${p.id}`, label: __('Path: :title', { title: p.title }) })),
@@ -78,62 +91,59 @@ function CreateAssignment({ base, reload }) {
             ...(target === 'team' ? { team: who } : target === 'user' ? { user: who } : {}),
             ...plan(values),
         });
-        setOpen(false);
-        setWhat('');
-        setWho('');
         toast.success(__('Assigned: the people are enrolled and told.'));
-        reload();
+        done();
     });
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <Button onClick={() => setOpen(true)}>{__('New assignment')}</Button>
-            <DialogContent title={__('New assignment')} description={__('A published course or path, to a person, a team or the whole company.')}>
-                <form className="grid gap-4" onSubmit={submission.submit}>
-                    <FormError submission={submission} fields={['due_on']} />
-                    <div className="grid gap-1.5">
-                        <Label>{__('What to follow')}</Label>
-                        <Select aria-label={__('What to follow')} value={what} onValueChange={setWhat} placeholder={data ? __('Choose a course or a path') : __('Loading')} options={items} />
-                    </div>
-                    <div className="grid gap-1.5">
-                        <Label>{__('To whom')}</Label>
-                        <Select
-                            aria-label={__('To whom')}
-                            value={target}
-                            onValueChange={(value) => { setTarget(value); setWho(''); }}
-                            options={[{ value: 'team', label: __('A team') }, { value: 'user', label: __('A person') }, { value: 'company', label: __('The whole company') }]}
-                        />
-                        {target !== 'company' && (
-                            <Select aria-label={target === 'team' ? __('Team') : __('Person')} value={who} onValueChange={setWho} placeholder={target === 'team' ? __('Choose a team') : __('Choose a person')} options={people} />
-                        )}
-                    </div>
-                    <Plan submission={submission} />
-                    <Button type="submit" busy={submission.busy} disabled={!what || (target !== 'company' && !who)} className="justify-self-end">{__('Assign')}</Button>
-                </form>
-            </DialogContent>
-        </Dialog>
+        <form className="grid gap-4" onSubmit={submission.submit}>
+            <FormError submission={submission} fields={['due_on']} />
+            <div className="grid gap-1.5">
+                <Label>{__('What to follow')}</Label>
+                <Select aria-label={__('What to follow')} value={what} onValueChange={setWhat} placeholder={data ? __('Choose a course or a path') : __('Loading')} options={items} />
+            </div>
+            <div className="grid gap-1.5">
+                <Label>{__('To whom')}</Label>
+                <Select
+                    aria-label={__('To whom')}
+                    value={target}
+                    onValueChange={(value) => { setTarget(value); setWho(''); }}
+                    options={[{ value: 'team', label: __('A team') }, { value: 'user', label: __('A person') }, { value: 'company', label: __('The whole company') }]}
+                />
+                {target !== 'company' && (
+                    <Select aria-label={target === 'team' ? __('Team') : __('Person')} value={who} onValueChange={setWho} placeholder={target === 'team' ? __('Choose a team') : __('Choose a person')} options={people} />
+                )}
+            </div>
+            <Plan submission={submission} />
+            <Button type="submit" busy={submission.busy} disabled={!what || (target !== 'company' && !who)} className="justify-self-end">{__('Assign')}</Button>
+        </form>
     );
 }
 
 function EditAssignment({ base, assignment, reload }) {
     const [open, setOpen] = useState(false);
-    const submission = useSubmit(async (values) => {
-        await api('PATCH', `${base}/assignments/${assignment.id}`, plan(values));
-        setOpen(false);
-        toast.success(__('Assignment changed.'));
-        reload();
-    });
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <Button variant="ghost" size="icon" aria-label={__('Change the due date of :title', { title: assignment.item.title })} onClick={() => setOpen(true)}><Pencil /></Button>
             <DialogContent title={assignment.item.title} description={__('Its due date and its kind, for everyone it reaches.')}>
-                <form className="grid gap-4" onSubmit={submission.submit}>
-                    <FormError submission={submission} fields={['due_on']} />
-                    <Plan submission={submission} due={assignment.due_on ?? ''} mandatory={assignment.mandatory} />
-                    <Button type="submit" busy={submission.busy} className="justify-self-end">{__('Save')}</Button>
-                </form>
+                <EditAssignmentForm base={base} assignment={assignment} done={() => { setOpen(false); reload(); }} />
             </DialogContent>
         </Dialog>
+    );
+}
+
+function EditAssignmentForm({ base, assignment, done }) {
+    const submission = useSubmit(async (values) => {
+        await api('PATCH', `${base}/assignments/${assignment.id}`, plan(values));
+        toast.success(__('Assignment changed.'));
+        done();
+    });
+    return (
+        <form className="grid gap-4" onSubmit={submission.submit}>
+            <FormError submission={submission} fields={['due_on']} />
+            <Plan submission={submission} due={assignment.due_on ?? ''} mandatory={assignment.mandatory} />
+            <Button type="submit" busy={submission.busy} className="justify-self-end">{__('Save')}</Button>
+        </form>
     );
 }
 
