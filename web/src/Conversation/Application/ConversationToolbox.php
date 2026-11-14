@@ -41,9 +41,27 @@ class ConversationToolbox
         $this->tools[$tool->name()] = $tool;
     }
 
-    public function needsConfirmation(string $name): bool
+    /**
+     * A tool of the list always waits; one that says when (a quiz of a published course) waits then,
+     * judged by the server on what is stored, never on what Claude claims.
+     *
+     * @param array<string,mixed> $input
+     */
+    public function needsConfirmation(string $name, ?ConversationEntity $conversation = null, array $input = []): bool
     {
-        return in_array($name, self::CONFIRMED, true);
+        if (in_array($name, self::CONFIRMED, true)) {
+            return true;
+        }
+        $tool = $this->tools[$name] ?? null;
+        if (!$tool instanceof ConfirmedWhen || $conversation === null) {
+            return false;
+        }
+        try {
+            return $tool->needsConfirmation($conversation, $input);
+        } catch (Throwable) {
+            // In doubt, a click.
+            return true;
+        }
     }
 
     /** @return list<array<string,mixed>> */

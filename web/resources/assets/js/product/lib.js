@@ -94,6 +94,7 @@ export function humanError(error) {
         team_name_taken: __('A team already has this name.'),
         request_not_proposed: __('This request has already been decided, or has no scenario yet.'),
         owned_workspace_cap: __('You have reached the number of companies your account can own.'),
+        quiz_not_written: __('The AI could not write the quiz this time. Try again in a moment, or write the questions yourself.'),
         payment_gateway_error: __('The payment could not be started. No money was taken: try again in a moment.'),
         unexpected_error: __('Something went wrong on our side. Try again in a moment.'),
     };

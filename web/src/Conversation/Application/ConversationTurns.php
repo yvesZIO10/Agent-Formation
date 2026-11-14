@@ -448,7 +448,7 @@ class ConversationTurns
                 (string) ($block['id'] ?? ''),
                 $name,
                 is_array($block['input'] ?? null) ? $block['input'] : [],
-                $this->toolbox->needsConfirmation($name),
+                $this->toolbox->needsConfirmation($name, $conversation, is_array($block['input'] ?? null) ? $block['input'] : []),
             );
             $this->em->persist($call);
             if ($call->isPending()) {
@@ -532,7 +532,7 @@ class ConversationTurns
     ): ConversationToolCallEntity {
         $message = $this->message($conversation, MessageRole::ASSISTANT, []);
         $message->finish([['type' => 'tool_use', 'id' => $callId, 'name' => $name, 'input' => $input]], MessageStatus::COMPLETE, $model, $inputTokens, $outputTokens);
-        $call = new ConversationToolCallEntity($message, $callId, $name, $input, $this->toolbox->needsConfirmation($name));
+        $call = new ConversationToolCallEntity($message, $callId, $name, $input, $this->toolbox->needsConfirmation($name, $conversation, $input));
         $this->em->persist($call);
         $conversation->touch();
         $this->em->flush();
@@ -692,6 +692,8 @@ class ConversationTurns
             'input' => $call->getInput(),
             'status' => $call->getStatus()->value,
             'result' => $call->getResult(),
+            // A card: it waits for a click, or was clicked.
+            'confirm' => $call->isPending() || $call->getDecidedAt() !== null,
         ];
     }
 

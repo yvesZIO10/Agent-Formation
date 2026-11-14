@@ -75,6 +75,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]',
         'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]',
         'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/quiz-draft',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources',
         'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources/[uuid:xid]',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/duplicate',
