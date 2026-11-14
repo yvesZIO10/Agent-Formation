@@ -299,7 +299,7 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 | ☑ | 1. Construire et publier | Les 5 PR faites (58 à 63). Reste ton test du palier |
 | ☑ | 2. Apprendre | Les 4 PR faites (65 à 68) : catalogue et accès, lecteur et avancement, accueil et Mes formations, notes. Reste ton test du palier |
 | ☑ | 3. Quiz et règles | Les 4 PR faites (70 à 73), et le test du palier joué le 14/11 : les cinq étapes passent. Deux défauts de l'éditeur de texte trouvés et corrigés (PR 75) |
-| ☐ | 4. Attribuer, suivre, attester | |
+| ☐ | 4. Attribuer, suivre, attester | Plan en revue (docs/notes/lot-6-palier-4-plan.md) : 5 PR, parcours, attributions et notifications, suivi, relances, attestations |
 | ☐ | 5. Communauté | |
 | ☐ | 6. Place de marché | |
 | ☐ | 7. Super-admin et finitions | |
