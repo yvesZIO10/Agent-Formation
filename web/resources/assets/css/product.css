@@ -152,6 +152,11 @@
     cursor: pointer;
   }
 
+  /* A tab reads on one line: a long name widens it, never folds it in two. */
+  [role="tab"] {
+    white-space: nowrap;
+  }
+
   button:disabled,
   [aria-disabled="true"] {
     cursor: not-allowed;
