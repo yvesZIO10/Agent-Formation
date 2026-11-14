@@ -14,6 +14,7 @@ use Learning\Domain\Entities\CategoryEntity;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\CourseFileEntity;
 use Learning\Domain\Entities\CourseSectionEntity;
+use Learning\Domain\Entities\LearningPathEntity;
 use Learning\Domain\Entities\LessonEntity;
 use Learning\Domain\Entities\LessonResourceEntity;
 use Learning\Domain\Entities\SoftwareEntity;
@@ -593,9 +594,9 @@ class Courses
     }
 
     /**
-     * A course, a section or a lesson of this company by its id.
+     * A course, a section, a lesson or a path of this company by its id.
      *
-     * @template T of CourseEntity|CourseSectionEntity|LessonEntity
+     * @template T of CourseEntity|CourseSectionEntity|LessonEntity|LearningPathEntity
      * @param class-string<T> $class
      * @return T|null
      */

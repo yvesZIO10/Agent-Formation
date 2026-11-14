@@ -410,3 +410,33 @@ C'est le test du plan, en cinq étapes. Le créateur était dans Chrome, avec le
 **Deux défauts trouvés, corrigés dans la PR 75.** Tous deux existaient avant ce palier.
 - **Dans la fenêtre d'une leçon de texte, un clic dans la zone vide ne plaçait pas le curseur.** Le texte tapé ensuite se perdait : la leçon a d'abord été publiée vide.
 - **Le curseur partait du texte au lieu du titre.**
+
+## Palier 4, PR 1 : les parcours (15/11)
+
+**Ce qui est fait**
+- **Les tables** `learning_path` et `learning_path_item` : un parcours, ses formations et leur ordre. Elles sont ajoutées à l'effacement des données et au test d'isolation, avec les huit routes.
+- **Construire un parcours** : une entrée « Parcours » dans le menu de qui construit les formations, avec la liste et un éditeur. L'éditeur permet :
+  - de régler le titre et la description ;
+  - d'activer « Formations dans l'ordre » ;
+  - d'ajouter, de monter, de descendre et de retirer des formations ;
+  - de publier, de dépublier, d'archiver ou de supprimer le parcours.
+- **Les règles du serveur** :
+  - un parcours se publie avec au moins une formation, et toutes ses formations doivent être publiées ;
+  - un parcours publié ne prend que des formations publiées ;
+  - une formation archivée, une formation d'une autre entreprise ou un doublon sont refusés ;
+  - un parcours publié se retire avant d'être supprimé, et ses formations restent ;
+  - les refus s'affichent en français.
+- **Côté apprenant** :
+  - les parcours publiés s'affichent en tête du catalogue ;
+  - la page d'un parcours montre son avancement (« Terminées : 1 sur 3 »), « Commencer » ou « Reprendre » la prochaine formation, puis chaque formation avec son état ;
+  - si l'ordre est imposé, la formation suivante porte un cadenas tant que la précédente n'est pas terminée ;
+  - une formation déjà terminée reste ouverte, et une formation dépubliée sort du parcours de l'apprenant.
+- **Les tests** sont dans `LearningPathsTest` : 3 tests et 36 assertions. La suite complète passe (1 491 tests). phpstan et phpcs ne signalent aucune erreur.
+
+**Essayé à l'écran**
+- Comme créateur, dans Chrome : création du parcours, ajout de trois formations, refus de publier avec une formation en brouillon, retrait du brouillon, ordre imposé, publication.
+- Comme apprenante (Awa), sur ordinateur et sur mobile : le parcours dans le catalogue, puis sa page. La deuxième formation porte un cadenas, et la troisième, déjà terminée, reste ouverte. Pas de débordement, pas d'erreur.
+
+**À valider :** le cadenas d'un parcours ordonné s'affiche dans le parcours seulement. Chaque salarié voit tout le catalogue (décision du palier 2), donc la formation reste ouverte depuis le catalogue. Pour la fermer aussi depuis le catalogue, le cadenas devrait s'appliquer partout dès qu'un parcours l'impose.
+
+**Ce qui reste :** les attributions et les notifications (PR 2), le suivi (PR 3), les relances (PR 4) et les attestations (PR 5).

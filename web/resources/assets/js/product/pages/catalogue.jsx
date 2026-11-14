@@ -12,6 +12,7 @@ import { Select } from '../ui/select';
 import { contents } from './courses';
 import { CourseReader } from './course-preview';
 import { learnerQuiz } from './quiz-player';
+import { PathCards } from './paths';
 
 const ALL = 'all';
 const levelLabels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
@@ -83,6 +84,7 @@ export function Catalogue() {
     const [query, setQuery] = useState('');
     const [filters, setFilters] = useState({ software: ALL, category: ALL, level: ALL, length: ALL });
     const { data, error, loading, reload } = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue`), workspace.id);
+    const listed = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue/paths`), workspace.id);
     const all = data?.data ?? [];
 
     const software = useMemo(() => optionsOf(all, (c) => c.software), [all]);
@@ -98,10 +100,19 @@ export function Catalogue() {
             && (!length || length.fits(c.duration_ms || 0));
     });
     const set = (key) => (value) => setFilters((now) => ({ ...now, [key]: value }));
+    // The search box below them is for the courses: the paths, above, stay all shown.
+    const paths = listed.data?.data ?? [];
 
     return (
         <>
             <PageHeader title={__('Catalogue')} description={__('The courses of your company: start one, and pick it up where you left it.')} />
+            {/* The paths first: courses in an order, the way the company advises. */}
+            {paths.length > 0 && (
+                <section className="mb-8 grid gap-3">
+                    <h2 className="font-sans text-base font-semibold">{__('Paths')}</h2>
+                    <PathCards paths={paths} />
+                </section>
+            )}
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && all.length === 0 && (
