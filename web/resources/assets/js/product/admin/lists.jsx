@@ -61,7 +61,7 @@ function Toolbar({ filters, sorts, params, setParams }) {
                 <Select
                     key={filter.name}
                     aria-label={filter.label}
-                    className="sm:w-48"
+                    className="sm:w-auto sm:min-w-48 sm:max-w-72"
                     value={params.get(filter.name) || ALL}
                     onValueChange={(value) => set(filter.name, value)}
                     options={filter.options}
@@ -70,7 +70,7 @@ function Toolbar({ filters, sorts, params, setParams }) {
             {sorts.length > 0 && (
                 <Select
                     aria-label={__('Sort')}
-                    className="sm:w-48"
+                    className="sm:w-auto sm:min-w-48 sm:max-w-72"
                     value={params.get('sort') || sorts[0].value}
                     onValueChange={(value) => set('sort', value === sorts[0].value ? null : value)}
                     options={sorts}
