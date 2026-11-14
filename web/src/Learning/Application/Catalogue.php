@@ -346,7 +346,7 @@ class Catalogue
 
     /**
      * The course this one waits for, in an ordered path published, or null: a course opens once
-     * the one before it in each such path is finished, and stays open once itself finished.
+     * the one before it in each such path is finished; a course already begun stays open.
      */
     public function waitsFor(CourseEntity $course, UserEntity $user): ?string
     {
@@ -383,7 +383,7 @@ class Catalogue
             if ($row === null) {
                 continue;
             }
-            if ($before !== null && !$before['completed'] && !$row['completed']) {
+            if ($before !== null && !$before['completed'] && !$row['enrolled']) {
                 $waiting[$row['id']] ??= (string) $before['title'];
             }
             $before = $row;

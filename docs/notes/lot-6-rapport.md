@@ -437,8 +437,7 @@ C'est le test du plan, en cinq étapes. Le créateur était dans Chrome, avec le
 - Comme créateur, dans Chrome : création du parcours, ajout de trois formations, refus de publier avec une formation en brouillon, retrait du brouillon, ordre imposé, publication.
 - Comme apprenante (Awa), sur ordinateur et sur mobile : le parcours dans le catalogue, puis sa page. La deuxième formation porte un cadenas, et la troisième, déjà terminée, reste ouverte. Pas de débordement, pas d'erreur.
 
-**Décidé (15/11, « Applique partout ») :** l'ordre d'un parcours vaut partout. Une formation qui attend la précédente porte « Après … » dans le catalogue. Sa page dit laquelle terminer, et « Commencer » est grisé. Le serveur refuse l'inscription (403 `course_locked`), la leçon, le quiz, les notes et les fichiers. Une formation déjà terminée reste ouverte.
+**Décidé (15/11, « Applique partout ») :** l'ordre d'un parcours vaut partout. Une formation qui attend la précédente porte « Après … » dans le catalogue. Sa page dit laquelle terminer, et « Commencer » est grisé. Le serveur refuse l'inscription (403 `course_locked`), la leçon, le quiz, les notes et les fichiers. Une formation déjà commencée ou terminée reste ouverte (décidé le 15/11 : « Laisse-la ouverte »).
 
-**À valider :** une formation déjà commencée avant qu'un parcours ordonné ne la place après une autre se ferme aussi (vu sur Awa, 1 leçon sur 2). On peut la laisser ouverte si tu préfères.
 
 **Ce qui reste :** les attributions et les notifications (PR 2), le suivi (PR 3), les relances (PR 4) et les attestations (PR 5).

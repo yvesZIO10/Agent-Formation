@@ -82,7 +82,10 @@ final class LearningPathsTest extends AgentTestCase
 
         self::assertSame(404, $this->request('GET', $follow, $this->c->learner)->getStatusCode(), 'a draft path is not followed');
         self::assertSame([], $this->json($this->request('GET', "$this->base/catalogue/paths", $this->c->learner))['data']);
+        // The admin began the second course before the path was published: it stays open to them.
+        $this->request('POST', "$this->base/catalogue/$second/enrollment", $this->c->admin);
         $this->request('PATCH', $path, $this->c->creator, ['status' => 'published', 'ordered' => true]);
+        self::assertNull($this->json($this->request('GET', "$this->base/catalogue/$second", $this->c->admin))['data']['waiting_for'], 'a course begun stays open');
 
         $listed = $this->json($this->request('GET', "$this->base/catalogue/paths", $this->c->learner))['data'];
         self::assertSame([[$created, 2, 0, false]], array_map(static fn(array $p): array => [$p['id'], $p['courses_count'], $p['courses_done'], $p['completed']], $listed));
