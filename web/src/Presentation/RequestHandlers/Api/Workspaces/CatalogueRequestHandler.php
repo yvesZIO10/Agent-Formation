@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Learning\Application\Catalogue;
+use Learning\Application\LessonLocked;
+use Learning\Domain\Entities\CourseEntity;
+use Learning\Domain\Entities\LessonEntity;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -45,7 +50,7 @@ class CatalogueRequestHandler extends WorkspaceApi implements
         }
         $course = $this->catalogue->find($request->getAttribute('kid'), $workspace, $user) ?? throw new NotFoundException(param: 'kid');
         if ($request->getAttribute('lid') !== null) {
-            $lesson = $this->catalogue->lesson($course, (string) $request->getAttribute('lid')) ?? throw new NotFoundException(param: 'lid');
+            $lesson = $this->lessonFor($course, $request, $user) ?? throw new NotFoundException(param: 'lid');
             $body = (object) $request->getParsedBody();
             $position = isset($body->position_ms) && is_numeric($body->position_ms) ? (int) $body->position_ms : null;
             $this->catalogue->record($course, $lesson, $user, $position, ($body->completed ?? false) === true);
@@ -54,5 +59,15 @@ class CatalogueRequestHandler extends WorkspaceApi implements
         }
 
         return new JsonResponse(['data' => $this->catalogue->view($course, $user)], headers: ['Cache-Control' => 'no-store']);
+    }
+
+    /** A lesson of the course, refused while it is still closed to this person (progressive unlocking). */
+    private function lessonFor(CourseEntity $course, ServerRequestInterface $request, UserEntity $user): ?LessonEntity
+    {
+        try {
+            return $this->catalogue->lesson($course, (string) $request->getAttribute('lid'), $user);
+        } catch (LessonLocked $locked) {
+            throw new HttpException(message: $locked->getMessage(), statusCode: StatusCode::FORBIDDEN, errorCode: 'lesson_locked');
+        }
     }
 }

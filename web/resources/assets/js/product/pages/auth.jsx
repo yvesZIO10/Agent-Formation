@@ -6,7 +6,7 @@ import { ErrorAlert, Field, FormError, Loading } from '../common';
 import { api, boot, humanError, roleLabels, useResource, useSubmit } from '../lib';
 import { Logo, logout, ThemeToggle } from '../shell';
 import { Button } from '../ui/button';
-import { Alert, Card } from '../ui/misc';
+import { Alert, Card, badgeLink } from '../ui/misc';
 
 /** Only a path of this site: the query string comes from anywhere. */
 function safeRedirect(path) {
@@ -101,7 +101,7 @@ export function Login() {
     return (
         <Page
             title={__('Sign in')}
-            footer={boot.signup && <>{__('New here?')} <Link className="text-primary underline" to="/signup">{__('Register your company')}</Link></>}
+            footer={boot.signup && <>{__('New here?')} <Link className={badgeLink} to="/signup">{__('Register your company')}</Link></>}
         >
             <form className="grid gap-4" onSubmit={submission.submit}>
                 {params.get('error') === 'sso' && <ErrorAlert>{__('The connection with this provider failed. Try again or use your password.')}</ErrorAlert>}
@@ -115,7 +115,7 @@ export function Login() {
                         <input type="checkbox" name="remember" className="size-4 accent-primary" />
                         {__('Stay signed in')}
                     </label>
-                    <Link className="text-primary underline" to="/recovery">{__('Forgot password?')}</Link>
+                    <Link className={badgeLink} to="/recovery">{__('Forgot password?')}</Link>
                 </div>
                 {captcha.element}
                 <Button type="submit" busy={submission.busy}>{__('Sign in')}</Button>
@@ -137,7 +137,7 @@ export function Signup() {
         <Page
             title={__('Register your company')}
             description={__('You will be its owner. Choose a plan next, then invite your colleagues.')}
-            footer={<>{__('Already registered?')} <Link className="text-primary underline" to="/login">{__('Sign in')}</Link></>}
+            footer={<>{__('Already registered?')} <Link className={badgeLink} to="/login">{__('Sign in')}</Link></>}
         >
             <form className="grid gap-4" onSubmit={submission.submit}>
                 {taken
@@ -183,7 +183,7 @@ export function Recovery() {
 
     if (sent) {
         return (
-            <Page title={__('Check your inbox')} footer={<Link className="text-primary underline" to="/login">{__('Back to sign in')}</Link>}>
+            <Page title={__('Check your inbox')} footer={<Link className={badgeLink} to="/login">{__('Back to sign in')}</Link>}>
                 <Alert variant="success"><MailCheck /><span>{__('If an account exists for this address, a link to choose a new password is on its way.')}</span></Alert>
             </Page>
         );
@@ -193,7 +193,7 @@ export function Recovery() {
         <Page
             title={__('Forgot password')}
             description={__('Enter your address: we will send you a link to choose a new password.')}
-            footer={<Link className="text-primary underline" to="/login">{__('Back to sign in')}</Link>}
+            footer={<Link className={badgeLink} to="/login">{__('Back to sign in')}</Link>}
         >
             <form className="grid gap-4" onSubmit={submission.submit}>
                 <FormError submission={submission} />
@@ -215,7 +215,7 @@ export function Reset() {
 
     if (done) {
         return (
-            <Page title={__('Password changed')} footer={<Link className="text-primary underline" to="/login">{__('Sign in')}</Link>}>
+            <Page title={__('Password changed')} footer={<Link className={badgeLink} to="/login">{__('Sign in')}</Link>}>
                 <Alert variant="success"><CircleCheck /><span>{__('You can now sign in with your new password.')}</span></Alert>
             </Page>
         );
@@ -339,7 +339,7 @@ export function Invitation() {
                 description={error.status === 404
                     ? __('It has expired or has already been used. Ask your administrator for a new one.')
                     : humanError(error)}
-                footer={<Link className="text-primary underline" to="/login">{__('Back to sign in')}</Link>}
+                footer={<Link className={badgeLink} to="/login">{__('Back to sign in')}</Link>}
             />
         );
     }

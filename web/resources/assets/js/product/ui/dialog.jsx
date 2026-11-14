@@ -11,7 +11,7 @@ const Overlay = () => <DialogPrimitive.Overlay className="motion-fade fixed inse
 
 function Close() {
     return (
-        <DialogPrimitive.Close className="absolute right-3 top-3 rounded-sm p-1 opacity-70 hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <DialogPrimitive.Close className="absolute right-3 top-0 rounded-sm p-1 opacity-70 hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <X className="size-4" />
             <span className="sr-only">{__('Close')}</span>
         </DialogPrimitive.Close>
@@ -23,7 +23,7 @@ export function DialogContent({ className, title, description, children }) {
         <DialogPrimitive.Portal>
             <Overlay />
             <DialogPrimitive.Content
-                className={cn('fixed left-1/2 top-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto motion-menu rounded-xl border border-stroke bg-surface p-6 text-label-1 shadow-float', className)}
+                className={cn('fixed left-1/2 top-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto motion-menu scroll-rounded rounded-xl bg-surface px-6 py-3 text-label-1 shadow-float ring-1 ring-stroke', className)}
             >
                 <div className="grid gap-1 pr-6">
                     <DialogPrimitive.Title className="font-serif text-xl font-semibold">{title}</DialogPrimitive.Title>

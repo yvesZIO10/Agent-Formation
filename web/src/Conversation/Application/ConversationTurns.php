@@ -36,6 +36,9 @@ class ConversationTurns
 {
     public const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
+    /** What Claude reads first in the result of a card the creator confirmed. */
+    public const CLICKED = ['confirmed' => 'Le créateur a cliqué sur Confirmer : c\'est fait, la carte n\'attend plus rien. Dis ce qui a été fait, au passé.'];
+
     /** What GPT reads, at the voice, for a call that waits for the click. */
     public const WAITING_FOR_CLICK = ['waiting' => 'La carte est affichée : le créateur doit cliquer sur Confirmer. Un « oui » dit à voix haute ne vaut pas confirmation.'];
 
@@ -201,7 +204,8 @@ class ConversationTurns
         $conversation = $call->getConversation();
         if ($confirmed) {
             [$result, $failed] = $this->toolbox->call($call->getName(), $conversation, $user, $call->getInput());
-            $call->complete($result, $failed);
+            // Claude does not see the click: said first, it does not speak of the card as still waiting.
+            $call->complete($failed ? $result : self::CLICKED + $result, $failed);
         }
         $this->audit($call, $user);
         $this->em->flush();

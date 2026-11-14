@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
-import { Building2, CircleCheck, CreditCard, Package, Receipt, Repeat, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, Building2, CircleCheck, CreditCard, Package, Receipt, Repeat, Sparkles, Users } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { PageHeader } from '../common';
 import { dateOf, useResource } from '../lib';
 import { Button } from '../ui/button';
-import { Badge, Card, Skeleton } from '../ui/misc';
+import { Badge, Card, Skeleton, badgeLink } from '../ui/misc';
 import { adminApi, orderStatusLabels, price, statusVariant, subscriptionStatusLabels } from './lib';
 import { useAdmin } from './shell';
 
@@ -62,7 +62,7 @@ function Recent({ title, path, to, row }) {
         <Card className="flex flex-col">
             <div className="flex items-center justify-between px-4 pt-4 pb-2">
                 <h2 className="font-semibold">{title}</h2>
-                <Button asChild variant="ghost" size="sm"><Link to={to}>{__('See all')}</Link></Button>
+                <Link to={to} className={badgeLink}>{__('See all')}<ArrowRight className="size-3" aria-hidden /></Link>
             </div>
             {!data && <div className="grid gap-2 p-4">{[1, 2, 3].map((n) => <Skeleton key={n} className="h-10" />)}</div>}
             {data && data.data.length === 0 && <p className="px-4 pb-4 text-sm text-muted-foreground">{__('Nothing yet.')}</p>}

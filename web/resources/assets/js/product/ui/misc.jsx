@@ -2,7 +2,7 @@ import * as ProgressPrimitive from '@radix-ui/react-progress';
 import { cva } from 'class-variance-authority';
 import { cn } from '../lib';
 
-const badge = cva('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium whitespace-nowrap', {
+export const badge = cva('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium whitespace-nowrap', {
     variants: {
         variant: {
             default: 'bg-fill-2 text-label-2',
@@ -14,6 +14,12 @@ const badge = cva('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs
     },
     defaultVariants: { variant: 'default' },
 });
+
+/**
+ * An action or a link that is not a full button: a badge that clicks, never a link in bare text
+ * (the founder, 14/11). For a Link, an a or a button.
+ */
+export const badgeLink = cn(badge({ variant: 'outline' }), 'shrink-0 bg-surface text-label-1 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring');
 
 export const Badge = ({ className, variant, ...props }) => (
     <span className={cn(badge({ variant }), className)} {...props} />

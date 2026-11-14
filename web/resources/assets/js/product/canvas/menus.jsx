@@ -76,7 +76,7 @@ const SlashList = forwardRef(function SlashList({ items, command }, ref) {
         return null;
     }
     return (
-        <div className="motion-menu max-h-80 w-60 overflow-y-auto rounded-xl border border-stroke bg-surface p-1 shadow-float" data-state="open" role="listbox" data-testid="slash-menu">
+        <div className="motion-menu scroll-rounded max-h-80 w-60 overflow-y-auto rounded-xl bg-surface px-1 shadow-float ring-1 ring-stroke" data-state="open" role="listbox" data-testid="slash-menu">
             {items.map((item, index) => (
                 <button
                     key={item.key}
@@ -265,7 +265,7 @@ function AiPanel({ editor, ai, setAi, assist }) {
                 </>
             ) : (
                 <div className="grid gap-2 p-2">
-                    <div className="max-h-64 overflow-y-auto rounded-md bg-fill-1 px-3 py-2 text-sm" aria-live="polite">
+                    <div className="scroll-rounded max-h-64 overflow-y-auto rounded-md bg-fill-1 px-3 text-sm [--scroll-corner:0.5rem]" aria-live="polite">
                         {ai.phase === 'error'
                             ? <p className="text-destructive">{ai.error || __('The AI could not answer.')}</p>
                             : ai.result

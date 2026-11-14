@@ -8,7 +8,7 @@ import { api, canManage, dateOf, humanError, roleLabels, useResource } from '../
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Label, Textarea } from '../ui/input';
-import { Alert, Badge, Card } from '../ui/misc';
+import { Alert, Badge, Card, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 
 /** Roles the actor can give: strictly below their own, as the server enforces. */
@@ -226,7 +226,7 @@ export function Invitations() {
                     <Mail />
                     <span>
                         {__('Invitations open once the subscription is paid.')}{' '}
-                        {role === 'owner' && <Link className="underline" to="/app/billing/plans">{__('Choose a plan')}</Link>}
+                        {role === 'owner' && <Link className={badgeLink} to="/app/billing/plans">{__('Choose a plan')}</Link>}
                     </span>
                 </Alert>
             )}

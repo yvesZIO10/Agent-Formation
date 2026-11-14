@@ -8,6 +8,7 @@ use Agent\Infrastructure\ClaudeRelay;
 use Ai\Domain\Entities\AiModelEntity;
 use Conversation\Application\ConversationTool;
 use Conversation\Application\ConversationToolbox;
+use Conversation\Application\ConversationTurns;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Infrastructure\AfterResponse;
 use Conversation\Infrastructure\Whisper;
@@ -197,6 +198,8 @@ final class ConversationTest extends HttpTestCase
         $result = end($next['messages'])['content'][0];
         self::assertSame(['type' => 'tool_result', 'tool_use_id' => 'toolu_1'], ['type' => $result['type'], 'tool_use_id' => $result['tool_use_id']]);
         self::assertFalse($result['is_error']);
+        $told = json_decode((string) $result['content'], true);
+        self::assertSame(ConversationTurns::CLICKED['confirmed'], array_values(is_array($told) ? $told : [])[0] ?? null, 'Claude is told first that the creator clicked');
         $after = $this->events($id);
         self::assertSame('complete', end($after)['data']['status']);
 

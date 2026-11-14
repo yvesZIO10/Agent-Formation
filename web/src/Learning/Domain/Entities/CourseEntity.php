@@ -69,6 +69,10 @@ class CourseEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 10)]
     private string $language;
 
+    /** Progressive unlocking (lot 6, palier 3): a lesson opens once the one before is finished, a quiz passed. */
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $progressive = false;
+
     #[ORM\ManyToOne(targetEntity: SoftwareEntity::class)]
     #[ORM\JoinColumn(name: 'software_id', onDelete: 'SET NULL')]
     private ?SoftwareEntity $software = null;
@@ -270,6 +274,17 @@ class CourseEntity implements WorkspaceScoped
     }
 
     /** Its programme changed: the course did. */
+    public function isProgressive(): bool
+    {
+        return $this->progressive;
+    }
+
+    public function unlockProgressively(bool $on): void
+    {
+        $this->progressive = $on;
+        $this->touch();
+    }
+
     public function touch(): void
     {
         $this->updatedAt = new DateTimeImmutable();

@@ -1,13 +1,13 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Paperclip } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Lock, Paperclip } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
 import { api, canSeeTeams, cn, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
-import { Badge } from '../ui/misc';
+import { Badge, badgeLink } from '../ui/misc';
 import { fileSize } from '../course-files';
 import { contents } from './courses';
 import { duration } from './library';
@@ -52,18 +52,21 @@ function Sections({ course, lessons, current, onOpen, progress = {} }) {
                                 type="button"
                                 aria-current={open ? 'step' : undefined}
                                 onClick={() => onOpen(one.id)}
+                                disabled={one.locked}
+                                title={one.locked ? __('Opens once the lesson before is finished.') : undefined}
                                 className={cn(
-                                    'relative flex w-full items-start gap-3 px-4 py-2 text-left transition-colors duration-150',
-                                    open ? 'bg-fill-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : 'hover:bg-fill-1',
+                                    'relative flex w-full items-start gap-3 px-4 py-2 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
+                                    open ? 'bg-fill-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : 'hover:bg-fill-1 disabled:hover:bg-transparent',
                                 )}
                             >
-                                {progress?.[one.id]?.completed
+                                {one.locked && <Lock className="mt-0.5 size-4 shrink-0 text-label-3" aria-label={__('Locked')} />}
+                                {!one.locked && (progress?.[one.id]?.completed
                                     ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Lesson completed')} />
                                     : (
                                         <span className={cn('w-4 shrink-0 pt-px text-right text-xs tabular-nums', open ? 'font-semibold text-primary' : 'text-label-3')}>
                                             {lessons.findIndex((l) => l.id === one.id) + 1}
                                         </span>
-                                    )}
+                                    ))}
                                 <span className="grid min-w-0 flex-1 gap-0.5">
                                     <span className={cn('line-clamp-2 text-sm leading-5 text-label-1', open && 'font-medium')}>{one.title}</span>
                                     <span className="flex items-center gap-1.5 text-xs text-label-3">
@@ -166,8 +169,8 @@ function LessonContent({ lesson, workspace, base, startAt = 0, onTime, quizOf })
                         referrerPolicy="no-referrer"
                         className="h-[70dvh] w-full rounded-md border border-separator bg-white"
                     />
-                    <a href={lesson.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 justify-self-start text-sm text-label-2 hover:text-label-1">
-                        <ExternalLink className="size-4" />{__('If the page stays blank, open it in a new tab')}
+                    <a href={lesson.url} target="_blank" rel="noopener noreferrer" className={cn(badgeLink, 'justify-self-start')}>
+                        <ExternalLink className="size-3" />{__('If the page stays blank, open it in a new tab')}
                     </a>
                 </div>
             );
@@ -233,7 +236,8 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
     useEffect(() => {
         told.current = 0;
         at.current = 0;
-        if (current) {
+        // A lesson still closed is not opened: the platform would refuse it.
+        if (current && !lessons.find((l) => l.id === current)?.locked) {
             onRecord?.(current, {});
         }
     }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -245,8 +249,8 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
             <div ref={top} className="scroll-mt-6">
                 {banner}
                 {crumb && (
-                    <Link to={crumb.to} className="mb-4 inline-flex items-center gap-1 text-sm text-label-2 hover:text-label-1">
-                        <ArrowLeft className="size-4" />{crumb.label}
+                    <Link to={crumb.to} className={cn(badgeLink, 'mb-4')}>
+                        <ArrowLeft className="size-3" />{crumb.label}
                     </Link>
                 )}
                 <article className="grid gap-8" data-testid="course-preview">
@@ -341,28 +345,36 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                         <p className="text-xs font-medium text-label-3">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
                         <h1 className="text-2xl font-semibold tracking-tight">{lesson.title}</h1>
                     </div>
-                    <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} />
-                    {progress && !plays(lesson) && lesson.type !== 'quiz' && (
+                    {lesson.locked
+                        ? (
+                            <div className="grid justify-items-start gap-3 rounded-xl border border-stroke px-5 py-6" data-testid="lesson-locked">
+                                <p className="flex items-center gap-2 font-medium"><Lock className="size-4 text-label-2" aria-hidden />{__('This lesson is still closed')}</p>
+                                <p className="text-sm text-label-2">{__('It opens once the lesson before is finished, and a quiz once it is passed.')}</p>
+                                {index > 0 && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
+                            </div>
+                        )
+                        : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} />}
+                    {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && (
                         mine?.completed
                             ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
                             : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>
                     )}
                     {(downloadable || lesson.resources?.length > 0) && (
-                        <section className="grid gap-2 rounded-xl border border-stroke p-4">
-                            <h2 className="font-sans text-sm font-semibold">{__('Resources')}</h2>
+                        <section className="flex flex-wrap items-center gap-2 rounded-xl border border-stroke p-4">
+                            <h2 className="w-full font-sans text-sm font-semibold">{__('Resources')}</h2>
                             {downloadable && (
-                                <a href={`${base}/course-files/${lesson.file.id}/content?download=1`} className="flex items-center gap-2 text-sm hover:underline">
-                                    <Download className="size-4 text-label-2" />{lesson.file.name}<span className="text-xs text-label-3">{fileSize(lesson.file.size)}</span>
+                                <a href={`${base}/course-files/${lesson.file.id}/content?download=1`} className={cn(badgeLink, 'max-w-full')}>
+                                    <Download className="size-3 text-label-2" /><span className="truncate">{lesson.file.name}</span><span className="font-normal text-label-3">{fileSize(lesson.file.size)}</span>
                                 </a>
                             )}
                             {lesson.resources?.map((resource) => (
-                                <a key={resource.id} href={`${base}/course-files/${resource.file.id}/content`} className="flex items-center gap-2 text-sm hover:underline">
-                                    <Paperclip className="size-4 text-label-2" />{resource.file.name}<span className="text-xs text-label-3">{fileSize(resource.file.size)}</span>
+                                <a key={resource.id} href={`${base}/course-files/${resource.file.id}/content`} className={cn(badgeLink, 'max-w-full')}>
+                                    <Paperclip className="size-3 text-label-2" /><span className="truncate">{resource.file.name}</span><span className="font-normal text-label-3">{fileSize(resource.file.size)}</span>
                                 </a>
                             ))}
                         </section>
                     )}
-                    {onRecord && (
+                    {onRecord && !lesson.locked && (
                         <LessonNotes
                             path={`${base}/catalogue/${course.id}`}
                             lesson={lesson}
@@ -382,13 +394,17 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                                 <button
                                     type="button"
                                     onClick={() => go(index + 1)}
-                                    className="group flex min-w-0 max-w-[60%] items-center gap-3 rounded-lg bg-primary px-4 py-2 text-left text-primary-foreground transition-colors duration-150 hover:bg-primary/90"
+                                    disabled={lessons[index + 1].locked}
+                                    title={lessons[index + 1].locked ? __('Opens once the lesson before is finished.') : undefined}
+                                    className="group flex min-w-0 max-w-[60%] items-center gap-3 rounded-lg bg-primary px-4 py-2 text-left text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     <span className="grid min-w-0">
                                         <span className="text-xs opacity-80">{__('Next lesson')}</span>
                                         <span className="truncate text-sm font-medium">{lessons[index + 1].title}</span>
                                     </span>
-                                    <ChevronRight className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
+                                    {lessons[index + 1].locked
+                                        ? <Lock className="size-4 shrink-0" aria-label={__('Locked')} />
+                                        : <ChevronRight className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />}
                                 </button>
                             )}
                     </div>

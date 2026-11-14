@@ -15,10 +15,11 @@ export function Select({ options, className, placeholder, id, 'aria-label': labe
                 <SelectPrimitive.Trigger
                     id={id}
                     aria-label={label}
-                    className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 disabled:cursor-not-allowed disabled:opacity-60 data-[placeholder]:text-muted-foreground"
+                    className="flex h-9 w-full items-center justify-between gap-2 whitespace-nowrap rounded-md border border-separator bg-surface px-3 text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 disabled:cursor-not-allowed disabled:opacity-60 data-[placeholder]:text-muted-foreground"
                 >
-                    <SelectPrimitive.Value placeholder={placeholder} />
-                    <SelectPrimitive.Icon><ChevronDown className="size-4 opacity-60" /></SelectPrimitive.Icon>
+                    {/* One line, read from the left: a long choice is cut, never wrapped and centred. */}
+                    <span className="min-w-0 flex-1 truncate text-left"><SelectPrimitive.Value placeholder={placeholder} /></span>
+                    <SelectPrimitive.Icon className="shrink-0"><ChevronDown className="size-4 opacity-60" /></SelectPrimitive.Icon>
                 </SelectPrimitive.Trigger>
                 <SelectPrimitive.Portal>
                     <SelectPrimitive.Content

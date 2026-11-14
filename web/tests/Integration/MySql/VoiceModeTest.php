@@ -173,7 +173,7 @@ final class VoiceModeTest extends AgentTestCase
         $answer = $this->json($click);
         self::assertFalse($answer['answering'], 'Claude is not asked after a card of the voice.');
         self::assertSame('done', $answer['tool_call']['status']);
-        self::assertSame(['ok' => true], $answer['tool_call']['result']);
+        self::assertSame(ConversationTurns::CLICKED + ['ok' => true], $answer['tool_call']['result'], 'the click said first');
         self::assertSame(['validate_scenario'], $this->ran);
         $before = count($this->eventTypes($id));
         $this->service(AfterResponse::class)->run();
@@ -189,7 +189,7 @@ final class VoiceModeTest extends AgentTestCase
                 }
             }
         }
-        self::assertSame([['ok' => true]], $results);
+        self::assertSame([ConversationTurns::CLICKED + ['ok' => true]], $results);
         $this->assertValidHistory($id);
     }
 

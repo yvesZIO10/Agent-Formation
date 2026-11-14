@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, AudioLines, Captions, Check, Clapperboard, Film, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, AudioLines, Captions, Check, Clapperboard, Film, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -9,7 +9,7 @@ import { api, cn, humanError, upload } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
-import { Badge } from '../ui/misc';
+import { Badge, badgeLink } from '../ui/misc';
 import { InspirationButton } from './inspiration';
 import { templates } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
@@ -42,6 +42,7 @@ const toolLabels = () => ({
     publish_course: __('Publish the course'),
     read_course: __('Course read'),
     write_quiz: __('Write the quiz'),
+    set_course_rules: __('Change the rules of the course'),
     assign_course: __('Assign the course'),
     send_to_learners: __('Send to the employees'),
 });
@@ -337,7 +338,11 @@ function ConfirmationCard({ call, onDecide, workspace }) {
                 <span className="font-medium text-label-1">{toolLabel(call.name)}</span>
                 {call.input?.version && <span className="text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
                 {call.result?.course?.title && <span className="truncate text-label-3">· {call.result.course.title}</span>}
-                {opened && <Link to={call.result.url} className="shrink-0 text-xs text-primary hover:underline">{__('Open the course')}</Link>}
+                {opened && (
+                    <Link to={call.result.url} className={badgeLink}>
+                        {__('Open the course')}<ArrowUpRight className="size-3" aria-hidden />
+                    </Link>
+                )}
                 <span className={cn('ml-auto text-xs', done ? 'text-label-3' : 'text-destructive')}>
                     {done ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
                 </span>
@@ -361,6 +366,11 @@ function ConfirmationCard({ call, onDecide, workspace }) {
                 <>
                     {COURSE_CARDS.includes(call.name) && <CourseOfCard call={call} workspace={workspace} />}
                     {call.name === 'write_quiz' && <QuizOfCard input={call.input} />}
+                    {call.name === 'set_course_rules' && (
+                        <p className="text-sm text-label-2">
+                            {call.input?.progressive ? __('Progressive unlocking on: a lesson opens once the one before is finished.') : __('Progressive unlocking off: every lesson is open.')}
+                        </p>
+                    )}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>
@@ -389,7 +399,7 @@ function ToolChip({ call }) {
 }
 
 /** The cards that show the course they make or publish. */
-const COURSE_CARDS = ['build_course', 'publish_course', 'write_quiz'];
+const COURSE_CARDS = ['build_course', 'publish_course', 'write_quiz', 'set_course_rules'];
 
 /** The tools whose work opens in the canvas: a card in the thread, as « File created » in Avatawork. */
 const CANVAS_TOOLS = ['write_document', 'update_scenario'];
@@ -852,7 +862,7 @@ function ComposerPanel({ items, active, onChoose, onHover }) {
     return (
         <div
             ref={panel}
-            className={cn('motion-menu absolute inset-x-0 z-20 overflow-y-auto rounded-2xl border border-stroke bg-surface p-1.5 shadow-float', place.above ? 'bottom-full mb-2' : 'top-full mt-2')}
+            className={cn('motion-menu scroll-rounded absolute inset-x-0 z-20 overflow-y-auto rounded-2xl bg-surface px-1.5 shadow-float ring-1 ring-stroke [--scroll-corner:1rem]', place.above ? 'bottom-full mb-2' : 'top-full mt-2')}
             style={{ maxHeight: place.height }}
             data-state="open"
             role="listbox"
