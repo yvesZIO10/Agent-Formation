@@ -279,3 +279,19 @@ Fait avec un vrai compte apprenant (Awa Essai, invitée par la page Invitations,
 **Corrigé pendant le test** : le menu de l'apprenant montrait « Dossiers / Nouveau dossier » (les dossiers de conversations, qu'il n'a pas) ; l'onglet et le badge disaient « Terminé » au lieu de « Terminées » et « Terminée ».
 
 **Avant le test** : la vidéo s'élargissait au-delà de sa colonne quand sa qualité montait en 1080p ; corrigé.
+## Palier 3, PR 1 : le quiz et son éditeur (14/11)
+
+**Ce qui est fait**
+- **Le quiz est un type de leçon.** Il a deux tables : `quiz` pour les règles (seuil de 80 % par défaut, chronomètre et nombre d'essais en option) et `quiz_question`.
+- **Quatre types de questions :** choix unique, choix multiple, vrai ou faux, texte à trous (« ___ », plusieurs réponses acceptées). Chaque question a une explication facultative.
+- **L'éditeur** est dans la fenêtre de la leçon du constructeur. On y règle les paramètres, on ajoute, retire ou déplace les questions, et on enregistre le quiz entier avec la leçon.
+- **Un quiz faux est refusé en entier**, et rien n'en est gardé.
+- **La publication est refusée tant qu'un quiz n'a aucune question.** La duplication d'une formation copie ses quiz, et la suppression d'une leçon emporte son quiz.
+- **Les bonnes réponses ne se lisent que par** `GET …/lessons/{id}/quiz`, réservé à qui construit la formation. Le programme et le catalogue ne donnent que les règles et le nombre de questions. Le test vérifie que l'apprenant ne reçoit ni les questions ni les réponses.
+- **Un quiz ne se termine pas par le bouton « Marquer comme terminée ».** Il se terminera quand il sera réussi (PR 3).
+- **Les refus du constructeur s'affichent en français** quand la traduction existe. Avant, l'écran disait « Une erreur est survenue ».
+- **Les tests** sont dans `QuizzesTest`, avec `quiz` et `quiz_question` ajoutées au test d'isolation entre entreprises et à l'effacement des données. Les 1 451 tests passent, et phpstan ne signale rien.
+
+**Écart avec le plan :** la table `quiz_attempt` arrive avec la PR 3, là où elle sert.
+
+**Ce qui reste :** l'écriture par l'IA et les outils de la conversation (PR 2), le passage du quiz (PR 3) et le déblocage progressif (PR 4). Dans le lecteur, un quiz n'affiche pour l'instant que son nombre de questions et ses règles.

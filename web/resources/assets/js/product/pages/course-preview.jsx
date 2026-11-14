@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, File, FileText, FileVideo, GraduationCap, Headphones, Link2, Paperclip } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Paperclip } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
@@ -17,10 +17,10 @@ import { LessonNotes } from './lesson-notes';
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
 
-const icons = { tutorial: FileVideo, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File };
+const icons = { tutorial: FileVideo, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks };
 
 /** What a lesson is, in the words of who learns. */
-const kinds = () => ({ tutorial: __('Video'), video: __('Video'), audio: __('Audio'), document: __('PDF'), text: __('Reading'), link: __('Link') });
+const kinds = () => ({ tutorial: __('Video'), video: __('Video'), audio: __('Audio'), document: __('PDF'), text: __('Reading'), link: __('Link'), quiz: __('Quiz') });
 
 /** « 3 lessons · 12 min », for a section. */
 function sectionLine(lessons) {
@@ -168,6 +168,18 @@ function LessonContent({ lesson, workspace, base, startAt = 0, onTime }) {
                     <a href={lesson.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 justify-self-start text-sm text-label-2 hover:text-label-1">
                         <ExternalLink className="size-4" />{__('If the page stays blank, open it in a new tab')}
                     </a>
+                </div>
+            );
+        case 'quiz':
+            // Taken one question at a time in PR 3 of palier 3: what it asks, for now.
+            return (
+                <div className="grid gap-1 rounded-xl border border-stroke px-5 py-6" data-testid="quiz-summary">
+                    <p className="flex items-center gap-2 font-medium"><ListChecks className="size-4 text-primary" aria-hidden />{__(':count questions', { count: lesson.quiz?.questions_count ?? 0 })}</p>
+                    <p className="text-sm text-label-2">
+                        {__('Passed at :percent %', { percent: lesson.quiz?.pass_percent ?? 80 })}
+                        {lesson.quiz?.time_limit_s ? ` · ${__(':minutes min', { minutes: Math.round(lesson.quiz.time_limit_s / 60) })}` : ''}
+                        {lesson.quiz?.attempts_max ? ` · ${__(':count attempts', { count: lesson.quiz.attempts_max })}` : ''}
+                    </p>
                 </div>
             );
         default:
@@ -339,7 +351,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                         <h1 className="text-2xl font-semibold tracking-tight">{lesson.title}</h1>
                     </div>
                     <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} />
-                    {progress && !plays(lesson) && (
+                    {progress && !plays(lesson) && lesson.type !== 'quiz' && (
                         mine?.completed
                             ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
                             : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>

@@ -129,7 +129,9 @@ class Catalogue
         }
         $length = $this->lengthOf($lesson);
         // ponytail: the furthest point reached stands for « seen »; a jump to the end counts. Count the seconds played if that matters.
-        if ($length !== null ? $progress->getReachedMs() >= self::DONE_AT * $length : $done) {
+        // A quiz is finished by being passed (palier 3, PR 3), never by the button.
+        $byButton = $done && $lesson->getType() !== LessonEntity::QUIZ;
+        if ($length !== null ? $progress->getReachedMs() >= self::DONE_AT * $length : $byButton) {
             $progress->finish();
         }
         $this->em->flush();

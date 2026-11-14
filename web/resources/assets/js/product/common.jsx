@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, ShieldOff } from 'lucide-react';
 import { __ } from '../base/translate';
 import { humanError, useSubmit } from './lib';
@@ -34,10 +34,13 @@ export function Field({ label, name, hint, error, ...props }) {
 
 /** A form-wide error, unless the field already shows it. */
 export function FormError({ submission, fields = [] }) {
+    // Brought into view each time: in a long form (a quiz) the button that failed is far below it.
+    const shown = useRef(null);
+    useEffect(() => shown.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), [submission.error]);
     if (!submission.error || fields.includes(submission.error.param)) {
         return null;
     }
-    return <ErrorAlert>{submission.message}</ErrorAlert>;
+    return <div ref={shown}><ErrorAlert>{submission.message}</ErrorAlert></div>;
 }
 
 export const ErrorAlert = ({ children }) => (

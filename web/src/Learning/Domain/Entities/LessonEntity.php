@@ -31,7 +31,9 @@ class LessonEntity implements WorkspaceScoped
     public const AUDIO = 'audio';
     public const DOCUMENT = 'document';
     public const VIDEO = 'video';
-    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO];
+    /** Its questions and rules are in its QuizEntity (palier 3). */
+    public const QUIZ = 'quiz';
+    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ];
     /** The kinds whose content is a file the creator sent. */
     public const WITH_FILE = [self::AUDIO, self::DOCUMENT, self::VIDEO];
 
@@ -90,7 +92,7 @@ class LessonEntity implements WorkspaceScoped
     public function __construct(CourseSectionEntity $section, string $type, string $title, int $position)
     {
         if (!in_array($type, self::TYPES, true)) {
-            throw new InvalidArgumentException('A lesson is a tutorial, a text, a link, a video, an audio or a document.');
+            throw new InvalidArgumentException('A lesson is a tutorial, a text, a link, a video, an audio, a document or a quiz.');
         }
         $this->id = new Id();
         $this->workspace = $section->getWorkspace();
