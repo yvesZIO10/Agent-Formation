@@ -445,7 +445,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                     {lesson.type === 'text' && (
                         <div className="flex h-[50dvh] flex-col overflow-hidden rounded-md border border-separator">
                             <Suspense fallback={<Loading />}>
-                                <DocumentEditor content={lesson.body ?? ''} onChange={setBody} />
+                                <DocumentEditor content={lesson.body ?? ''} onChange={setBody} autofocus={false} />
                             </Suspense>
                         </div>
                     )}
