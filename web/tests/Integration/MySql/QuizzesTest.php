@@ -90,7 +90,8 @@ final class QuizzesTest extends AgentTestCase
         $copied = $copy['sections'][0]['lessons'][1];
         self::assertNotSame($lesson, $copied['id']);
         $theCopy = $this->json($this->request('GET', "$this->base/courses/{$copy['id']}/lessons/{$copied['id']}/quiz", $this->c->creator))['data'];
-        self::assertSame([$again['questions'], 75], [$theCopy['questions'], $theCopy['pass_percent']]);
+        $bare = static fn(array $questions): array => array_map(static fn(array $q): array => array_diff_key($q, ['id' => 0]), $questions);
+        self::assertSame([$bare($again['questions']), 75], [$bare($theCopy['questions']), $theCopy['pass_percent']]);
 
         // The lesson gone, its quiz and its questions go with it.
         $this->request('DELETE', "$this->base/courses/{$copy['id']}/lessons/{$copied['id']}", $this->c->creator);

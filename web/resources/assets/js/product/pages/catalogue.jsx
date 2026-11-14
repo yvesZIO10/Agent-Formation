@@ -11,6 +11,7 @@ import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
 import { contents } from './courses';
 import { CourseReader } from './course-preview';
+import { learnerQuiz } from './quiz-player';
 
 const ALL = 'all';
 const levelLabels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
@@ -173,5 +174,5 @@ export function LearnCourse() {
             toast.error(humanError(e));
         }
     };
-    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} initial={search.get('lesson')} />;
+    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} />;
 }

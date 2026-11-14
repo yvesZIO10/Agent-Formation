@@ -183,7 +183,7 @@ export function DocumentEditor({ content, onChange, assist, scenario, autofocus 
             <div className="flex h-10 shrink-0 items-center gap-1 border-b border-hairline px-4">
                 <IconButton size="sm" label={__('Undo')} disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></IconButton>
                 <IconButton size="sm" label={__('Redo')} disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()}><Redo2 /></IconButton>
-                <span className="ml-2 text-xs text-label-3">{assist ? __('Type / for a block, select text to ask the AI.') : __('Type / for a block, select text to format it.')}</span>
+                <span className="ml-2 min-w-0 truncate text-xs text-label-3">{assist ? __('Type / for a block, select text to ask the AI.') : __('Type / for a block, select text to format it.')}</span>
             </div>
             {/* A click anywhere on the page writes in it, not only on its first line. */}
             <div

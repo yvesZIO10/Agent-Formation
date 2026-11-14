@@ -13,6 +13,7 @@ import { contents } from './courses';
 import { duration } from './library';
 import { played } from '../media/VideoFile.jsx';
 import { LessonNotes } from './lesson-notes';
+import { QuizPlayer, previewQuiz } from './quiz-player';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
@@ -119,7 +120,7 @@ const plays = (lesson) => ['tutorial', 'video', 'audio'].includes(lesson.type) &
 const levelLabels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
 
 /** What a lesson shows, as the learner will see it. */
-function LessonContent({ lesson, workspace, base, startAt = 0, onTime }) {
+function LessonContent({ lesson, workspace, base, startAt = 0, onTime, quizOf }) {
     const fileUrl = lesson.file ? `${base}/course-files/${lesson.file.id}/content` : null;
     switch (lesson.type) {
         case 'tutorial':
@@ -171,17 +172,7 @@ function LessonContent({ lesson, workspace, base, startAt = 0, onTime }) {
                 </div>
             );
         case 'quiz':
-            // Taken one question at a time in PR 3 of palier 3: what it asks, for now.
-            return (
-                <div className="grid gap-1 rounded-xl border border-stroke px-5 py-6" data-testid="quiz-summary">
-                    <p className="flex items-center gap-2 font-medium"><ListChecks className="size-4 text-primary" aria-hidden />{__(':count questions', { count: lesson.quiz?.questions_count ?? 0 })}</p>
-                    <p className="text-sm text-label-2">
-                        {__('Passed at :percent %', { percent: lesson.quiz?.pass_percent ?? 80 })}
-                        {lesson.quiz?.time_limit_s ? ` · ${__(':minutes min', { minutes: Math.round(lesson.quiz.time_limit_s / 60) })}` : ''}
-                        {lesson.quiz?.attempts_max ? ` · ${__(':count attempts', { count: lesson.quiz.attempts_max })}` : ''}
-                    </p>
-                </div>
-            );
+            return <QuizPlayer quizOf={quizOf} lessonId={lesson.id} />;
         default:
             return null;
     }
@@ -213,7 +204,7 @@ export function CoursePreview() {
             <Button asChild variant="outline" size="sm"><Link to={`/app/courses/${data.data.id}`}><ArrowLeft />{__('Back to the builder')}</Link></Button>
         </div>
     );
-    return <CourseReader course={data.data} workspace={workspace} banner={banner} />;
+    return <CourseReader course={data.data} workspace={workspace} banner={banner} quizOf={previewQuiz(`${base}/courses/${data.data.id}`)} />;
 }
 
 /**
@@ -221,7 +212,7 @@ export function CoursePreview() {
  * other. The preview records nothing; the catalogue hands `onStart`, which
  * enrolls and says where to begin.
  */
-export function CourseReader({ course, workspace, banner = null, crumb = null, startLabel, onStart, initial = null, onRecord }) {
+export function CourseReader({ course, workspace, banner = null, crumb = null, startLabel, onStart, initial = null, onRecord, quizOf }) {
     const [current, setCurrent] = useState(initial);
     // A moment asked by a note: the lesson opens there, its player started again.
     const [seek, setSeek] = useState(null);
@@ -335,7 +326,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
     return (
         <div ref={top} className="scroll-mt-6">
             {banner}
-            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" data-testid="lesson-preview">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" data-testid="lesson-preview">
                 <div className="grid min-w-0 content-start gap-4">
                     <nav aria-label={__('You are here')} className="flex min-w-0 items-center gap-1 text-sm text-label-2">
                         {crumb && (
@@ -350,7 +341,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                         <p className="text-xs font-medium text-label-3">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
                         <h1 className="text-2xl font-semibold tracking-tight">{lesson.title}</h1>
                     </div>
-                    <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} />
+                    <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} />
                     {progress && !plays(lesson) && lesson.type !== 'quiz' && (
                         mine?.completed
                             ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
@@ -381,7 +372,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                             onJump={jump}
                         />
                     )}
-                    <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
                         {index > 0
                             ? <Button variant="ghost" onClick={() => go(index - 1)}><ChevronLeft />{__('Previous lesson')}</Button>
                             : <span />}

@@ -210,4 +210,39 @@ class QuizQuestionEntity implements WorkspaceScoped
     {
         return $this->position;
     }
+
+    /**
+     * Whether what was answered is right: the rank chosen, the ranks ticked (all of them, no
+     * more), true or false, or the word written — without case, accents or spaces too many.
+     */
+    public function isRight(mixed $given): bool
+    {
+        return match ($this->type) {
+            self::SINGLE => is_int($given) && $given === $this->answers[0],
+            self::MULTIPLE => is_array($given) && self::ranks($given) === $this->answers,
+            self::TRUE_FALSE => is_bool($given) && $given === $this->answers[0],
+            self::BLANK => is_string($given) && in_array(self::fold($given), array_map(self::fold(...), array_map('strval', $this->answers)), true),
+            default => false,
+        };
+    }
+
+    /**
+     * @param array<mixed> $given
+     * @return list<int>
+     */
+    private static function ranks(array $given): array
+    {
+        $ranks = array_values(array_unique(array_filter($given, 'is_int')));
+        sort($ranks);
+
+        return $ranks;
+    }
+
+    /** « Créer  un Tableau » and « creer un tableau » are the same answer. */
+    public static function fold(string $text): string
+    {
+        $bare = (string) preg_replace('/\p{Mn}+/u', '', (string) \Normalizer::normalize(mb_strtolower(trim($text)), \Normalizer::FORM_D));
+
+        return (string) preg_replace('/\s+/u', ' ', $bare);
+    }
 }

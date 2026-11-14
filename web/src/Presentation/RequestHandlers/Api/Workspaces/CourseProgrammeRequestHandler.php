@@ -10,6 +10,7 @@ use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Learning\Application\Courses;
 use Learning\Application\Quizzes;
+use Learning\Application\QuizAttempts;
 use Learning\Application\QuizWriter;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\CourseSectionEntity;
@@ -40,6 +41,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz/check', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources/[uuid:xid]', method: RequestMethod::DELETE)]
 class CourseProgrammeRequestHandler extends WorkspaceApi implements
@@ -50,6 +52,7 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
         private Courses $courses,
         private Quizzes $quizzes,
         private QuizWriter $writer,
+        private QuizAttempts $attempts,
     ) {
     }
 
@@ -83,6 +86,16 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
         }
 
         // The quiz with its right answers, for its editor: who builds the course only.
+        if ($lesson !== null && str_ends_with($path, '/quiz/check')) {
+            if ($lesson->getType() !== LessonEntity::QUIZ) {
+                throw new NotFoundException(param: 'lid');
+            }
+            // The preview of the creator: marked as an attempt of a learner, nothing kept.
+            $quiz = $this->quizzes->of($lesson);
+            [$correction, $score] = $this->attempts->mark($quiz, is_array($body['answers'] ?? null) ? $body['answers'] : []);
+
+            return new JsonResponse(['data' => ['score_percent' => $score, 'passed' => $score >= $quiz->getPassPercent(), 'correction' => $correction]]);
+        }
         if ($lesson !== null && str_ends_with($path, '/quiz')) {
             if ($lesson->getType() !== LessonEntity::QUIZ) {
                 throw new NotFoundException(param: 'lid');

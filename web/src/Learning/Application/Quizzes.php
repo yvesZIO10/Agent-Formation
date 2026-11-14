@@ -102,7 +102,8 @@ class Quizzes
         $quiz = $this->of($lesson);
 
         return $this->rules($quiz) + [
-            'questions' => array_map(static fn(QuizQuestionEntity $q): array => self::question($q), $this->questions($quiz)),
+            // With their id: the preview of the creator hands its answers in by question, as a learner.
+            'questions' => array_map(static fn(QuizQuestionEntity $q): array => ['id' => (string) $q->getId()] + self::question($q), $this->questions($quiz)),
         ];
     }
 
