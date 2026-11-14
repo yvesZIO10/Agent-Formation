@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Copy, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Copy, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
@@ -16,6 +16,7 @@ import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { contents, courseStatusLabels, courseStatusVariant } from './courses';
 import { duration } from './library';
+import { QuizEditor, quizInput, quizValue } from './quiz-editor';
 
 /** The block editor of the documents, for a text lesson: heavy, loaded when one is written. */
 const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
@@ -32,6 +33,7 @@ const lessonTypes = () => ({
     video: { label: __('Uploaded video'), icon: Clapperboard },
     audio: { label: __('Audio'), icon: Headphones },
     document: { label: __('PDF document'), icon: File },
+    quiz: { label: __('Quiz'), icon: ListChecks },
 });
 
 /** The kinds of lesson whose content is a file. */
@@ -315,6 +317,14 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
     const [file, setFile] = useState(lesson.file ?? null);
     const [downloadable, setDownloadable] = useState(lesson.downloadable ?? false);
     const [resources, setResources] = useState(lesson.resources ?? []);
+    // The questions of a quiz are read by its editor only: the programme carries its rules alone.
+    const isQuiz = lesson.type === 'quiz';
+    const [quiz, setQuiz] = useState(isQuiz && fresh ? quizValue(null) : null);
+    useEffect(() => {
+        if (isQuiz && !fresh) {
+            api('GET', `${coursePath}/lessons/${lesson.id}/quiz`).then(({ data }) => setQuiz(quizValue(data)), (error) => toast.error(humanError(error)));
+        }
+    }, [isQuiz, fresh, coursePath, lesson.id]);
     // The files sent in this dialog and not yet kept by a save: removed if it closes without one.
     const unsaved = useRef([]);
     useEffect(() => () => {
@@ -341,6 +351,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
             video: { file_id: file?.id },
             audio: { file_id: file?.id, downloadable },
             document: { file_id: file?.id, downloadable },
+            quiz: { quiz: quiz && quizInput(quiz) },
         }[lesson.type];
         const { data } = fresh
             ? await api('POST', `${coursePath}/sections/${section}/lessons`, { type: lesson.type, title, ...content })
@@ -382,7 +393,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent
                 title={fresh ? type.label : __('Edit the lesson')}
-                className={lesson.type === 'text' ? 'max-w-3xl' : undefined}
+                className={lesson.type === 'text' || isQuiz ? 'max-w-3xl' : undefined}
             >
                 <form className="grid gap-4" onSubmit={save.submit} data-testid="lesson-dialog">
                     <FormError submission={save} />
@@ -430,6 +441,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                             </Suspense>
                         </div>
                     )}
+                    {isQuiz && (quiz ? <QuizEditor value={quiz} onChange={setQuiz} /> : <Loading />)}
                     {withFile && (
                         <div className="grid gap-3">
                             {lesson.type === 'video' && file?.status === 'ready' && lesson.file?.id === file.id && (
@@ -508,7 +520,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                     )}
                     <div className="flex justify-end gap-2">
                         <Button type="button" variant="ghost" onClick={onClose}>{fresh ? __('Cancel') : __('Close')}</Button>
-                        <Button type="submit" busy={save.busy} disabled={(lesson.type === 'tutorial' && picked.length === 0) || (withFile && !file)}>
+                        <Button type="submit" busy={save.busy} disabled={(lesson.type === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz)}>
                             {many ? __('Add :count lessons', { count: picked.length }) : fresh ? __('Add the lesson') : __('Save')}
                         </Button>
                     </div>

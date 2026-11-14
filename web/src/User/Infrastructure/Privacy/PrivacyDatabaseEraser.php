@@ -46,6 +46,8 @@ final class PrivacyDatabaseEraser
         'enrollment',
         'lesson_progress',
         'lesson_note',
+        'quiz_question',
+        'quiz',
         'lesson_resource',
         'lesson',
         'course_file',

@@ -48,6 +48,7 @@ class Courses
         private SecurityAuditTrail $audit,
         private CourseFiles $files,
         private CourseVideos $videos,
+        private Quizzes $quizzes,
     ) {
     }
 
@@ -129,6 +130,9 @@ class Courses
                     throw new InvalidArgumentException('A course is published with one lesson at least.');
                 }
                 foreach ($lessons as $lesson) {
+                    if ($lesson->getType() === LessonEntity::QUIZ && $this->quizzes->questions($this->quizzes->of($lesson)) === []) {
+                        throw new InvalidArgumentException('A quiz has no question yet: write its questions before publishing.');
+                    }
                     if ($lesson->getFile() !== null && !$lesson->getFile()->isReady()) {
                         throw new InvalidArgumentException("The video of « {$lesson->getTitle()} » is not ready: wait for it, or replace it.");
                     }
@@ -242,6 +246,7 @@ class Courses
                     $lesson->getType() === LessonEntity::TEXT => $lessonCopy->write((string) $lesson->getBody()),
                     $lesson->getType() === LessonEntity::LINK => $lessonCopy->link((string) $lesson->getUrl()),
                     $lesson->getFile() !== null => $lessonCopy->attach($lesson->getFile()),
+                    $lesson->getType() === LessonEntity::QUIZ => $this->quizzes->copy($lesson, $lessonCopy),
                     default => null,
                 };
                 $lessonCopy->allowDownload($lesson->isDownloadable());
@@ -384,6 +389,9 @@ class Courses
         // A tutorial lesson takes the title of its tutorial when none is given.
         if ($title === '' && $type === LessonEntity::TUTORIAL) {
             $title = $this->tutorialTitle($this->request($input['request_id'] ?? null, $course->getWorkspace()));
+        }
+        if ($title === '' && $type === LessonEntity::QUIZ) {
+            $title = 'Quiz';
         }
         // A lesson made of a file takes its name, without the extension.
         if ($title === '' && in_array($type, LessonEntity::WITH_FILE, true)) {
@@ -675,6 +683,11 @@ class Courses
                     $lesson->link(is_string($input['url'] ?? null) ? $input['url'] : '');
                 }
                 break;
+            case LessonEntity::QUIZ:
+                if ($new || $given('quiz')) {
+                    $this->quizzes->write($lesson, is_array($input['quiz'] ?? null) ? $input['quiz'] : []);
+                }
+                break;
             case LessonEntity::VIDEO:
             case LessonEntity::AUDIO:
             case LessonEntity::DOCUMENT:
@@ -821,6 +834,8 @@ class Courses
                 'newer_video' => ($latest[(string) $video->getTrainingRequest()->getId()] ?? '') !== (string) $video->getId(),
             ],
             LessonEntity::TEXT => ['body' => (string) $lesson->getBody()],
+            // Its rules only: the questions and their answers are read by the editor alone (Quizzes::view).
+            LessonEntity::QUIZ => ['quiz' => $this->quizzes->rules($this->quizzes->of($lesson))],
             LessonEntity::LINK => ['url' => (string) $lesson->getUrl(), 'embed' => self::embed((string) $lesson->getUrl())],
             LessonEntity::AUDIO, LessonEntity::DOCUMENT => $file === null ? [] : [
                 'file' => $this->files->view($file),

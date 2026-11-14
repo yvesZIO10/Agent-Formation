@@ -130,6 +130,12 @@ export function humanError(error) {
             ? __('This password is too common: choose another one.')
             : __('Use at least 8 characters, different from your e-mail address.');
     }
+    // A rule of the builder (invalid_programme, invalid_course…) says what is wrong in English: told again in French when known,
+    // the rank of a question of a quiz kept aside.
+    if (error.status === 422 && error.code?.startsWith('invalid_') && error.message) {
+        const [, n, what] = error.message.match(/^Question (\d+): (.*)$/) ?? [];
+        return n ? __('Question :n: :what', { n, what: __(what) }) : __(error.message);
+    }
     return error.param ? __('Check this field: it is empty or too long.') : codes.unexpected_error;
 }
 

@@ -9,6 +9,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Learning\Application\Courses;
+use Learning\Application\Quizzes;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\CourseSectionEntity;
 use Learning\Domain\Entities\LessonEntity;
@@ -24,7 +25,7 @@ use User\Domain\Entities\UserEntity;
 
 /**
  * The programme of a course (lot 6, palier 1): its sections, their lessons,
- * the files joined to a lesson, and the order of the whole after a drag. Every answer is the course with
+ * the files joined to a lesson, the quiz of a quiz lesson for its editor, and the order of the whole after a drag. Every answer is the course with
  * its programme, as the builder shows it. A section or a lesson is found
  * under its course only: one of another course is not there.
  */
@@ -35,6 +36,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/lessons', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]', method: RequestMethod::DELETE)]
+#[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources/[uuid:xid]', method: RequestMethod::DELETE)]
 class CourseProgrammeRequestHandler extends WorkspaceApi implements
@@ -43,6 +45,7 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
     public function __construct(
         private WorkspaceAccessControl $ac,
         private Courses $courses,
+        private Quizzes $quizzes,
     ) {
     }
 
@@ -73,6 +76,14 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
             if ($lesson === null || !$lesson->getSection()->getCourse()->getId()->equals($course->getId())) {
                 throw new NotFoundException(param: 'lid');
             }
+        }
+
+        // The quiz with its right answers, for its editor: who builds the course only.
+        if ($lesson !== null && str_ends_with($path, '/quiz')) {
+            if ($lesson->getType() !== LessonEntity::QUIZ) {
+                throw new NotFoundException(param: 'lid');
+            }
+            return new JsonResponse(['data' => $this->quizzes->view($lesson)]);
         }
 
         try {
