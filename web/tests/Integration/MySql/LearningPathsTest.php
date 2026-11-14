@@ -89,8 +89,19 @@ final class LearningPathsTest extends AgentTestCase
         $view = $this->json($this->request('GET', $follow, $this->c->learner))['data'];
         self::assertSame([[$first, false], [$second, true]], array_map(static fn(array $c): array => [$c['id'], $c['locked']], $view['courses']), 'ordered: the second waits for the first');
 
+        // The order holds everywhere: in the catalogue, on the page of the course, and at every way in.
+        $catalogue = array_column($this->json($this->request('GET', "$this->base/catalogue", $this->c->learner))['data'], null, 'id');
+        self::assertSame([null, 'Insérer un tableau'], [$catalogue[$first]['waiting_for'], $catalogue[$second]['waiting_for']]);
+        $page = $this->json($this->request('GET', "$this->base/catalogue/$second", $this->c->learner))['data'];
+        self::assertSame(['Insérer un tableau', true], [$page['waiting_for'], $page['sections'][0]['lessons'][0]['locked'] ?? false]);
+        $enrolled = $this->request('POST', "$this->base/catalogue/$second/enrollment", $this->c->learner);
+        self::assertSame([403, 'course_locked'], [$enrolled->getStatusCode(), $this->json($enrolled)['code'] ?? null]);
+        $lesson = $page['sections'][0]['lessons'][0]['id'];
+        self::assertSame(403, $this->request('PUT', "$this->base/catalogue/$second/lessons/$lesson/progress", $this->c->learner, ['completed' => true])->getStatusCode());
+
         // The first finished: the second opens.
         $this->finish($first);
+        self::assertNull($this->json($this->request('GET', "$this->base/catalogue/$second", $this->c->learner))['data']['waiting_for']);
         $view = $this->json($this->request('GET', $follow, $this->c->learner))['data'];
         self::assertSame([false, false], array_column($view['courses'], 'locked'));
         self::assertSame([1, false], [$view['courses_done'], $view['completed']]);

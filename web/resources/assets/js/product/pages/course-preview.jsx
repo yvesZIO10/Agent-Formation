@@ -264,8 +264,14 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                                 <span>{contents(course)}</span>
                                 {course.software && <span>· {course.software.name}</span>}
                             </p>
-                            <div className="pt-2">
-                                <Button className="h-10 px-6" disabled={lessons.length === 0} onClick={start}>{startLabel ?? __('Start the course')}</Button>
+                            <div className="grid justify-items-start gap-2 pt-2">
+                                <Button className="h-10 px-6" disabled={lessons.length === 0 || Boolean(course.waiting_for)} onClick={start}>{startLabel ?? __('Start the course')}</Button>
+                                {course.waiting_for && (
+                                    <p className="flex items-center gap-2 text-sm text-label-2" data-testid="course-waiting">
+                                        <Lock className="size-4 shrink-0" aria-hidden />
+                                        {__('Opens once « :course » is finished, in your path.', { course: course.waiting_for })}
+                                    </p>
+                                )}
                             </div>
                         </div>
                         <div className="relative aspect-video overflow-hidden rounded-xl bg-fill-2">

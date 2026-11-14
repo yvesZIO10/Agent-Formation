@@ -55,7 +55,11 @@ class CatalogueRequestHandler extends WorkspaceApi implements
             $position = isset($body->position_ms) && is_numeric($body->position_ms) ? (int) $body->position_ms : null;
             $this->catalogue->record($course, $lesson, $user, $position, ($body->completed ?? false) === true);
         } elseif ($request->getMethod() === RequestMethod::POST->value) {
-            $this->catalogue->enroll($course, $user);
+            try {
+                $this->catalogue->enroll($course, $user);
+            } catch (LessonLocked $locked) {
+                throw new HttpException(message: $locked->getMessage(), statusCode: StatusCode::FORBIDDEN, errorCode: 'course_locked');
+            }
         }
 
         return new JsonResponse(['data' => $this->catalogue->view($course, $user)], headers: ['Cache-Control' => 'no-store']);

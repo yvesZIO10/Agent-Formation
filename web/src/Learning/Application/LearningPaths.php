@@ -212,17 +212,11 @@ class LearningPaths
      */
     private function learnerView(LearningPathEntity $path, array $mine, bool $withCourses): array
     {
-        $courses = [];
-        $before = true;
-        foreach ($this->coursesOf($path) as $course) {
-            $row = $mine[(string) $course->getId()] ?? null;
-            if ($row === null) {
-                continue;
-            }
-            $locked = $path->isOrdered() && !$before && !$row['completed'];
-            $courses[] = $row + ['locked' => $locked];
-            $before = (bool) $row['completed'];
-        }
+        // Whether a course is closed comes from the catalogue: the order of a path holds everywhere.
+        $courses = array_values(array_filter(array_map(
+            static fn(CourseEntity $course): ?array => $mine[(string) $course->getId()] ?? null,
+            $this->coursesOf($path),
+        )));
         $done = count(array_filter($courses, static fn(array $c): bool => (bool) $c['completed']));
         $view = [
             'id' => (string) $path->getId(),

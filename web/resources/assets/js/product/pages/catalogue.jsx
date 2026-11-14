@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { GraduationCap, Search } from 'lucide-react';
+import { GraduationCap, Lock, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading, PageHeader } from '../common';
@@ -56,8 +56,9 @@ export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
             <span className="line-clamp-2 text-sm font-medium text-label-1">{course.title}</span>
             {course.subtitle && <span className="line-clamp-2 text-xs text-label-2">{course.subtitle}</span>}
             <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
+                {course.waiting_for && <Badge variant="outline" className="max-w-full"><Lock className="size-3 shrink-0" aria-hidden /><span className="truncate">{__('After :course', { course: course.waiting_for })}</span></Badge>}
                 {course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
-                {begun && <Badge variant="success">{__('Started')}</Badge>}
+                {begun && !course.waiting_for && <Badge variant="success">{__('Started')}</Badge>}
                 <span>{contents(course)}</span>
                 {course.software && <span>· {course.software.name}</span>}
             </span>
