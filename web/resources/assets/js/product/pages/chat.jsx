@@ -42,6 +42,7 @@ const toolLabels = () => ({
     publish_course: __('Publish the course'),
     read_course: __('Course read'),
     write_quiz: __('Write the quiz'),
+    set_course_rules: __('Change the rules of the course'),
     assign_course: __('Assign the course'),
     send_to_learners: __('Send to the employees'),
 });
@@ -361,6 +362,11 @@ function ConfirmationCard({ call, onDecide, workspace }) {
                 <>
                     {COURSE_CARDS.includes(call.name) && <CourseOfCard call={call} workspace={workspace} />}
                     {call.name === 'write_quiz' && <QuizOfCard input={call.input} />}
+                    {call.name === 'set_course_rules' && (
+                        <p className="text-sm text-label-2">
+                            {call.input?.progressive ? __('Progressive unlocking on: a lesson opens once the one before is finished.') : __('Progressive unlocking off: every lesson is open.')}
+                        </p>
+                    )}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>
@@ -389,7 +395,7 @@ function ToolChip({ call }) {
 }
 
 /** The cards that show the course they make or publish. */
-const COURSE_CARDS = ['build_course', 'publish_course', 'write_quiz'];
+const COURSE_CARDS = ['build_course', 'publish_course', 'write_quiz', 'set_course_rules'];
 
 /** The tools whose work opens in the canvas: a card in the thread, as « File created » in Avatawork. */
 const CANVAS_TOOLS = ['write_document', 'update_scenario'];

@@ -110,7 +110,7 @@ function CourseImage({ course, base, onSaved }) {
 /** The sheet of the course: what it teaches, for whom, where it is filed. */
 function Sheet({ course, base, software, categories, onSaved }) {
     const [chosen, setChosen] = useState({
-        software: course.software?.id ?? NONE, category: course.category?.id ?? NONE, level: course.level, language: course.language,
+        software: course.software?.id ?? NONE, category: course.category?.id ?? NONE, level: course.level, language: course.language, progressive: course.progressive,
     });
     const save = useSubmit(async ({ title, subtitle, description, objectives, requirements }) => {
         const { data } = await api('PATCH', `${base}/courses/${course.id}`, {
@@ -123,6 +123,7 @@ function Sheet({ course, base, software, categories, onSaved }) {
             language: chosen.language,
             software_id: chosen.software === NONE ? null : chosen.software,
             category_id: chosen.category === NONE ? null : chosen.category,
+            progressive: chosen.progressive,
         });
         onSaved(data);
         toast.success(__('Course saved.'));
@@ -195,6 +196,13 @@ function Sheet({ course, base, software, categories, onSaved }) {
                     />
                 </div>
             </div>
+            <label className="flex items-start gap-3 rounded-lg border border-stroke p-3 text-sm">
+                <Switch checked={chosen.progressive} onCheckedChange={choose('progressive')} className="mt-0.5" />
+                <span>
+                    <span className="font-medium">{__('Progressive unlocking')}</span>
+                    <span className="block text-xs text-muted-foreground">{__('A lesson opens once the one before is finished, and a quiz once it is passed. Off, every lesson is open.')}</span>
+                </span>
+            </label>
             <Button type="submit" busy={save.busy} className="justify-self-start">{__('Save')}</Button>
         </form>
     );

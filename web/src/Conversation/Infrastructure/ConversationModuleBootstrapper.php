@@ -10,6 +10,7 @@ use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\FindTutorialsTool;
 use Conversation\Application\Tools\PublishCourseTool;
 use Conversation\Application\Tools\ReadCourseTool;
+use Conversation\Application\Tools\SetCourseRulesTool;
 use Conversation\Application\Tools\GetJobStatusTool;
 use Conversation\Application\Tools\ReadDocumentTool;
 use Conversation\Application\Tools\StartRecordingTool;
@@ -41,6 +42,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         PublishCourseTool::class,
         ReadCourseTool::class,
         WriteQuizTool::class,
+        SetCourseRulesTool::class,
     ];
 
     public function __construct(

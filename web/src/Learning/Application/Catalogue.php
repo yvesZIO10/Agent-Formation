@@ -90,7 +90,20 @@ class Catalogue
             ];
         }
 
-        return $this->courses->view($course) + [
+        // A lesson still closed shows its title and kind only: what it holds comes once it opens.
+        $locked = $this->locked($course, $user);
+        $view = $this->courses->view($course);
+        foreach ($view['sections'] as &$section) {
+            foreach ($section['lessons'] as &$lesson) {
+                if (isset($locked[$lesson['id']])) {
+                    $lesson = array_intersect_key($lesson, array_flip(['id', 'type', 'title', 'duration_ms'])) + ['locked' => true];
+                }
+            }
+            unset($lesson);
+        }
+        unset($section);
+
+        return $view + [
             'enrolled' => $enrollment !== null,
             'last_lesson_id' => $enrollment?->getLastLesson() === null ? null : (string) $enrollment->getLastLesson()->getId(),
             'progress' => $progress,
@@ -98,12 +111,54 @@ class Catalogue
         ];
     }
 
-    /** A lesson of this course, or nothing: a lesson of another course is not reached through this one. */
-    public function lesson(CourseEntity $course, string $id): ?LessonEntity
+    /**
+     * A lesson of this course, or nothing: a lesson of another course is not reached through this one.
+     * Asked for a person, a lesson still closed to them is refused.
+     *
+     * @throws LessonLocked
+     */
+    public function lesson(CourseEntity $course, string $id, ?UserEntity $user = null): ?LessonEntity
     {
         $lesson = $this->em->getRepository(LessonEntity::class)->find($id);
+        if (!$lesson instanceof LessonEntity || $lesson->getSection()->getCourse() !== $course) {
+            return null;
+        }
+        if ($user !== null && isset($this->locked($course, $user)[$id])) {
+            throw new LessonLocked();
+        }
 
-        return $lesson instanceof LessonEntity && $lesson->getSection()->getCourse() === $course ? $lesson : null;
+        return $lesson;
+    }
+
+    /**
+     * The lessons still closed to a person, by id, when the course unlocks progressively: a lesson
+     * opens once the one before is finished (a quiz passed). The first is open, and so is a lesson
+     * already finished, the option set after.
+     *
+     * @return array<string,true>
+     */
+    public function locked(CourseEntity $course, UserEntity $user): array
+    {
+        if (!$course->isProgressive()) {
+            return [];
+        }
+        $done = [];
+        foreach ($this->progressIn($course, $user) as $progress) {
+            if ($progress->getCompletedAt() !== null) {
+                $done[(string) $progress->getLesson()->getId()] = true;
+            }
+        }
+        $locked = [];
+        $before = true;
+        foreach ($this->courses->lessons($course) as $lesson) {
+            $id = (string) $lesson->getId();
+            if (!$before && !isset($done[$id])) {
+                $locked[$id] = true;
+            }
+            $before = isset($done[$id]);
+        }
+
+        return $locked;
     }
 
     /**
@@ -201,12 +256,20 @@ class Catalogue
     public function shows(MediaAssetEntity|CourseFileEntity $content, UserEntity $user): bool
     {
         foreach ($this->lessonsOf($content) as $lesson) {
-            if ($this->readable($lesson->getSection()->getCourse(), $user)) {
+            if ($this->opens($lesson, $user)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /** A lesson a person may read: its course readable, and the lesson not still closed to them. */
+    private function opens(LessonEntity $lesson, UserEntity $user): bool
+    {
+        $course = $lesson->getSection()->getCourse();
+
+        return $this->readable($course, $user) && !isset($this->locked($course, $user)[(string) $lesson->getId()]);
     }
 
     /** A file a person may take away: a resource, or the file of a lesson the creator let go. */
@@ -216,7 +279,7 @@ class Catalogue
             return $this->shows($file, $user);
         }
         foreach ($this->lessonsOf($file) as $lesson) {
-            if ($lesson->getFile() === $file && $lesson->isDownloadable() && $this->readable($lesson->getSection()->getCourse(), $user)) {
+            if ($lesson->getFile() === $file && $lesson->isDownloadable() && $this->opens($lesson, $user)) {
                 return true;
             }
         }

@@ -94,6 +94,7 @@ export function humanError(error) {
         team_name_taken: __('A team already has this name.'),
         request_not_proposed: __('This request has already been decided, or has no scenario yet.'),
         owned_workspace_cap: __('You have reached the number of companies your account can own.'),
+        lesson_locked: __('This lesson opens once the one before is finished.'),
         quiz_no_attempt_left: __('No attempt left for this quiz.'),
         quiz_attempt_closed: __('This attempt is already handed in. Reload the page to see its result.'),
         quiz_empty: __('This quiz has no question yet.'),

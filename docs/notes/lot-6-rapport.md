@@ -353,3 +353,26 @@ Fait avec un vrai compte apprenant (Awa Essai, invitée par la page Invitations,
 **Pas encore vérifié** : la mise en page à l'œil. Les captures d'écran de Chrome ne répondaient pas, je n'ai lu que le texte des pages.
 
 **Ce qui reste :** le déblocage progressif et `set_course_rules` (PR 4). Accorder un essai de plus attend le suivi du palier 4.
+
+## Palier 3, PR 4 : le déblocage progressif (14/11)
+
+**Ce qui est fait**
+- **Une option de la formation, désactivée par défaut**, réglée dans la Fiche avec « Déblocage progressif ». Activée, une leçon ne s'ouvre qu'une fois la précédente terminée, et un quiz qu'une fois réussi.
+- **Ce qui reste ouvert** : la première leçon, et toute leçon déjà terminée avant l'activation de l'option.
+- **Le serveur refuse le contenu d'une leçon fermée**, à chaque endroit où l'apprenant peut l'atteindre :
+  - la formation renvoie seulement le titre et le type de la leçon, sans texte, lien, vidéo, fichier ni ressource ;
+  - l'avancement, le bouton « Terminée », le quiz et les notes répondent 403 `lesson_locked` ;
+  - la vidéo du tuto, le PDF, l'audio, la vidéo téléversée et les ressources jointes répondent 404.
+- **Le lecteur** affiche un cadenas sur les leçons fermées. Il ne les ouvre pas et désactive « Leçon suivante ». Ouverte par son adresse, une leçon fermée affiche « Cette leçon est encore fermée ».
+- **Un quiz réussi, ou une vidéo vue jusqu'au bout, ouvre la leçon suivante** tout de suite, sans recharger la page.
+- **Le constructeur et son aperçu voient toutes les leçons ouvertes.** La copie d'une formation garde l'option.
+- **L'outil `set_course_rules`** active ou coupe l'option. Il demande un clic seulement si la formation est publiée. `read_course` indique l'état de l'option.
+- **Les tests** sont dans `CourseRulesTest` : 3 tests, 96 assertions.
+
+**Essayé dans Chrome avec le compte du fondateur :**
+- l'option activée dans la Fiche ;
+- le cadenas sur la leçon 2 ; cliquer dessus ne fait rien ;
+- la vidéo de la leçon 1 vue jusqu'au bout, et la leçon 2 qui s'ouvre aussitôt ;
+- l'option coupée depuis la conversation, avec la carte de confirmation, puis plus aucun cadenas.
+
+**Ce qui reste :** accorder un essai de plus à un apprenant bloqué, qui viendra avec le suivi du palier 4. Il reste aussi ton test du palier 3.

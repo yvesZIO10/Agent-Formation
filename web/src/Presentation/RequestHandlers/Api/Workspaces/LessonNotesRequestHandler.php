@@ -9,9 +9,13 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Learning\Application\Catalogue;
+use Learning\Application\LessonLocked;
 use Learning\Application\LessonNotes;
+use Learning\Domain\Entities\CourseEntity;
+use Learning\Domain\Entities\LessonEntity;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Response\EmptyResponse;
 use Presentation\Response\JsonResponse;
@@ -50,7 +54,7 @@ class LessonNotesRequestHandler extends WorkspaceApi implements
 
         try {
             if ($request->getAttribute('lid') !== null) {
-                $lesson = $this->catalogue->lesson($course, (string) $request->getAttribute('lid')) ?? throw new NotFoundException(param: 'lid');
+                $lesson = $this->lessonFor($course, $request, $user) ?? throw new NotFoundException(param: 'lid');
 
                 return new JsonResponse(['data' => $this->notes->add($lesson, $user, $body->body ?? null, $body->at_ms ?? null)], StatusCode::CREATED);
             }
@@ -69,5 +73,15 @@ class LessonNotesRequestHandler extends WorkspaceApi implements
         }
 
         return new JsonResponse(['object' => 'list', 'data' => $this->notes->of($course, $user)], headers: ['Cache-Control' => 'no-store']);
+    }
+
+    /** A lesson of the course, refused while it is still closed to this person (progressive unlocking). */
+    private function lessonFor(CourseEntity $course, ServerRequestInterface $request, UserEntity $user): ?LessonEntity
+    {
+        try {
+            return $this->catalogue->lesson($course, (string) $request->getAttribute('lid'), $user);
+        } catch (LessonLocked $locked) {
+            throw new HttpException(message: $locked->getMessage(), statusCode: StatusCode::FORBIDDEN, errorCode: 'lesson_locked');
+        }
     }
 }

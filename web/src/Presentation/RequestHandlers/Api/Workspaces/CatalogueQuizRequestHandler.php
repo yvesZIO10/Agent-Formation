@@ -8,7 +8,9 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Learning\Application\Catalogue;
+use Learning\Application\LessonLocked;
 use Learning\Application\QuizAttempts;
+use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\LessonEntity;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -51,7 +53,7 @@ class CatalogueQuizRequestHandler extends WorkspaceApi implements
         $user = $request->getAttribute(UserEntity::class);
         $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
         $course = $this->catalogue->find($request->getAttribute('kid'), $workspace, $user) ?? throw new NotFoundException(param: 'kid');
-        $lesson = $this->catalogue->lesson($course, (string) $request->getAttribute('lid'));
+        $lesson = $this->lessonFor($course, $request, $user);
         if ($lesson === null || $lesson->getType() !== LessonEntity::QUIZ) {
             throw new NotFoundException(param: 'lid');
         }
@@ -81,5 +83,15 @@ class CatalogueQuizRequestHandler extends WorkspaceApi implements
             ['data' => $this->attempts->state($lesson, $user), 'course' => $this->catalogue->view($course, $user)],
             headers: ['Cache-Control' => 'no-store'],
         );
+    }
+
+    /** A lesson of the course, refused while it is still closed to this person (progressive unlocking). */
+    private function lessonFor(CourseEntity $course, ServerRequestInterface $request, UserEntity $user): ?LessonEntity
+    {
+        try {
+            return $this->catalogue->lesson($course, (string) $request->getAttribute('lid'), $user);
+        } catch (LessonLocked $locked) {
+            throw new HttpException(message: $locked->getMessage(), statusCode: StatusCode::FORBIDDEN, errorCode: 'lesson_locked');
+        }
     }
 }

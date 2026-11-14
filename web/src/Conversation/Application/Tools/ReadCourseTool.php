@@ -59,6 +59,7 @@ final class ReadCourseTool extends TrainingTool
             'id' => $view['id'],
             'title' => $view['title'],
             'status' => $view['status'],
+            'progressive' => $view['progressive'],
             'sections' => array_map(fn(array $s): array => [
                 'id' => $s['id'],
                 'title' => $s['title'],

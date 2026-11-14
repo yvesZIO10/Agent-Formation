@@ -108,6 +108,9 @@ class Courses
                 (string) $text('language', $course->getLanguage()),
             );
         }
+        if (array_key_exists('progressive', $changes)) {
+            $course->unlockProgressively(is_bool($changes['progressive']) ? $changes['progressive'] : throw new InvalidArgumentException('progressive is true or false.'));
+        }
         if (array_key_exists('software_id', $changes) || array_key_exists('category_id', $changes)) {
             $workspace = $course->getWorkspace();
             $course->file(
@@ -224,6 +227,7 @@ class Courses
             $course->getLanguage(),
         );
         $copy->file($course->getSoftware(), $course->getCategory());
+        $copy->unlockProgressively($course->isProgressive());
         $this->em->persist($copy);
         $image = $course->getImageKey();
         if ($image !== null) {
@@ -619,6 +623,7 @@ class Courses
             'requirements' => $course->getRequirements(),
             'level' => $course->getLevel(),
             'language' => $course->getLanguage(),
+            'progressive' => $course->isProgressive(),
             'sections' => array_map(fn(CourseSectionEntity $s): array => [
                 'id' => (string) $s->getId(),
                 'title' => $s->getTitle(),
@@ -641,7 +646,7 @@ class Courses
      *
      * @return list<LessonEntity>
      */
-    private function lessons(CourseEntity $course): array
+    public function lessons(CourseEntity $course): array
     {
         $sections = $this->sections($course);
         if ($sections === []) {
