@@ -264,8 +264,14 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                                 <span>{contents(course)}</span>
                                 {course.software && <span>· {course.software.name}</span>}
                             </p>
-                            <div className="pt-2">
-                                <Button className="h-10 px-6" disabled={lessons.length === 0} onClick={start}>{startLabel ?? __('Start the course')}</Button>
+                            <div className="grid justify-items-start gap-2 pt-2">
+                                <Button className="h-10 px-6" disabled={lessons.length === 0 || Boolean(course.waiting_for)} onClick={start}>{startLabel ?? __('Start the course')}</Button>
+                                {course.waiting_for && (
+                                    <p className="flex items-center gap-2 text-sm text-label-2" data-testid="course-waiting">
+                                        <Lock className="size-4 shrink-0" aria-hidden />
+                                        {__('Opens once « :course » is finished, in your path.', { course: course.waiting_for })}
+                                    </p>
+                                )}
                             </div>
                         </div>
                         <div className="relative aspect-video overflow-hidden rounded-xl bg-fill-2">
@@ -349,8 +355,12 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                         ? (
                             <div className="grid justify-items-start gap-3 rounded-xl border border-stroke px-5 py-6" data-testid="lesson-locked">
                                 <p className="flex items-center gap-2 font-medium"><Lock className="size-4 text-label-2" aria-hidden />{__('This lesson is still closed')}</p>
-                                <p className="text-sm text-label-2">{__('It opens once the lesson before is finished, and a quiz once it is passed.')}</p>
-                                {index > 0 && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
+                                <p className="text-sm text-label-2">
+                                    {course.waiting_for
+                                        ? __('Opens once « :course » is finished, in your path.', { course: course.waiting_for })
+                                        : __('It opens once the lesson before is finished, and a quiz once it is passed.')}
+                                </p>
+                                {index > 0 && !course.waiting_for && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
                             </div>
                         )
                         : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} />}

@@ -11,6 +11,8 @@ use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\CourseFileEntity;
 use Learning\Domain\Entities\CourseSectionEntity;
 use Learning\Domain\Entities\EnrollmentEntity;
+use Learning\Domain\Entities\LearningPathEntity;
+use Learning\Domain\Entities\LearningPathItemEntity;
 use Learning\Domain\Entities\LessonEntity;
 use Learning\Domain\Entities\LessonProgressEntity;
 use Learning\Domain\Entities\LessonResourceEntity;
@@ -35,11 +37,24 @@ class Catalogue
     }
 
     /**
-     * The published courses of the company, and the archived ones this person began.
+     * The published courses of the company, and the archived ones this person began; a course
+     * still waiting in an ordered path tells which course it waits for, and is closed.
      *
      * @return list<array<string,mixed>>
      */
     public function all(UserEntity $user): array
+    {
+        $rows = $this->rows($user);
+        $waiting = $this->waiting($rows);
+
+        return array_map(static fn(array $c): array => $c + [
+            'waiting_for' => $waiting[$c['id']] ?? null,
+            'locked' => isset($waiting[$c['id']]),
+        ], $rows);
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function rows(UserEntity $user): array
     {
         $begun = $this->begun($user);
         $open = array_filter(
@@ -104,6 +119,7 @@ class Catalogue
         unset($section);
 
         return $view + [
+            'waiting_for' => $this->waitsFor($course, $user),
             'enrolled' => $enrollment !== null,
             'last_lesson_id' => $enrollment?->getLastLesson() === null ? null : (string) $enrollment->getLastLesson()->getId(),
             'progress' => $progress,
@@ -124,7 +140,7 @@ class Catalogue
             return null;
         }
         if ($user !== null && isset($this->locked($course, $user)[$id])) {
-            throw new LessonLocked();
+            throw $this->waitsFor($course, $user) === null ? new LessonLocked() : new LessonLocked(LessonLocked::COURSE);
         }
 
         return $lesson;
@@ -139,6 +155,10 @@ class Catalogue
      */
     public function locked(CourseEntity $course, UserEntity $user): array
     {
+        // A course waiting in an ordered path is closed whole, whatever the way in.
+        if ($this->waitsFor($course, $user) !== null) {
+            return array_fill_keys(array_map(static fn(LessonEntity $l): string => (string) $l->getId(), $this->courses->lessons($course)), true);
+        }
         if (!$course->isProgressive()) {
             return [];
         }
@@ -231,9 +251,16 @@ class Catalogue
         ));
     }
 
-    /** « Start »: once, whatever the number of clicks. */
+    /**
+     * « Start »: once, whatever the number of clicks; refused while the course waits in a path.
+     *
+     * @throws LessonLocked
+     */
     public function enroll(CourseEntity $course, UserEntity $user): void
     {
+        if ($this->waitsFor($course, $user) !== null) {
+            throw new LessonLocked(LessonLocked::COURSE);
+        }
         if ($this->enrollment($course, $user) === null) {
             $this->em->persist(new EnrollmentEntity($course, $user));
             $this->em->flush();
@@ -315,5 +342,53 @@ class Catalogue
         }
 
         return $begun;
+    }
+
+    /**
+     * The course this one waits for, in an ordered path published, or null: a course opens once
+     * the one before it in each such path is finished; a course already begun stays open.
+     */
+    public function waitsFor(CourseEntity $course, UserEntity $user): ?string
+    {
+        $inPath = $this->em->getRepository(LearningPathItemEntity::class)->count(['course' => $course]) > 0;
+
+        // ponytail: the whole catalogue of the person, for one course in a path; a query per path if catalogues grow large.
+        return $inPath ? ($this->waiting($this->rows($user))[(string) $course->getId()] ?? null) : null;
+    }
+
+    /**
+     * The courses still closed by an ordered path, with the title of the one each waits for.
+     * Only the courses this person may read count: one they cannot read is passed over.
+     *
+     * @param list<array<string,mixed>> $rows
+     * @return array<string,string>
+     */
+    private function waiting(array $rows): array
+    {
+        /** @var list<LearningPathItemEntity> $items */
+        $items = $this->em->createQueryBuilder()->select('i')->from(LearningPathItemEntity::class, 'i')->join('i.path', 'p')
+            ->where('p.status = :published')->andWhere('p.ordered = :ordered')
+            ->setParameter('published', LearningPathEntity::PUBLISHED)->setParameter('ordered', true)
+            ->orderBy('p.id.value')->addOrderBy('i.position')->getQuery()->getResult();
+        $byId = array_column($rows, null, 'id');
+        $waiting = [];
+        $path = null;
+        $before = null;
+        foreach ($items as $item) {
+            if ($item->getPath() !== $path) {
+                $path = $item->getPath();
+                $before = null;
+            }
+            $row = $byId[(string) $item->getCourse()->getId()] ?? null;
+            if ($row === null) {
+                continue;
+            }
+            if ($before !== null && !$before['completed'] && !$row['enrolled']) {
+                $waiting[$row['id']] ??= (string) $before['title'];
+            }
+            $before = $row;
+        }
+
+        return $waiting;
     }
 }

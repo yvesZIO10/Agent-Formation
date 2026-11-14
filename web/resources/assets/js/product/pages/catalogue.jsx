@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { GraduationCap, Search } from 'lucide-react';
+import { GraduationCap, Lock, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading, PageHeader } from '../common';
@@ -12,6 +12,7 @@ import { Select } from '../ui/select';
 import { contents } from './courses';
 import { CourseReader } from './course-preview';
 import { learnerQuiz } from './quiz-player';
+import { PathCards } from './paths';
 
 const ALL = 'all';
 const levelLabels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
@@ -55,8 +56,9 @@ export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
             <span className="line-clamp-2 text-sm font-medium text-label-1">{course.title}</span>
             {course.subtitle && <span className="line-clamp-2 text-xs text-label-2">{course.subtitle}</span>}
             <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
+                {course.waiting_for && <Badge variant="outline" className="max-w-full"><Lock className="size-3 shrink-0" aria-hidden /><span className="truncate">{__('After :course', { course: course.waiting_for })}</span></Badge>}
                 {course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
-                {begun && <Badge variant="success">{__('Started')}</Badge>}
+                {begun && !course.waiting_for && <Badge variant="success">{__('Started')}</Badge>}
                 <span>{contents(course)}</span>
                 {course.software && <span>· {course.software.name}</span>}
             </span>
@@ -83,6 +85,7 @@ export function Catalogue() {
     const [query, setQuery] = useState('');
     const [filters, setFilters] = useState({ software: ALL, category: ALL, level: ALL, length: ALL });
     const { data, error, loading, reload } = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue`), workspace.id);
+    const listed = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue/paths`), workspace.id);
     const all = data?.data ?? [];
 
     const software = useMemo(() => optionsOf(all, (c) => c.software), [all]);
@@ -98,10 +101,19 @@ export function Catalogue() {
             && (!length || length.fits(c.duration_ms || 0));
     });
     const set = (key) => (value) => setFilters((now) => ({ ...now, [key]: value }));
+    // The search box below them is for the courses: the paths, above, stay all shown.
+    const paths = listed.data?.data ?? [];
 
     return (
         <>
             <PageHeader title={__('Catalogue')} description={__('The courses of your company: start one, and pick it up where you left it.')} />
+            {/* The paths first: courses in an order, the way the company advises. */}
+            {paths.length > 0 && (
+                <section className="mb-8 grid gap-3">
+                    <h2 className="font-sans text-base font-semibold">{__('Paths')}</h2>
+                    <PathCards paths={paths} />
+                </section>
+            )}
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && all.length === 0 && (

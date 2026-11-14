@@ -1,0 +1,347 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, GraduationCap, Lock, Plus, Route as PathIcon, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { __ } from '../../base/translate';
+import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
+import { useSession } from '../shell';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent } from '../ui/dialog';
+import { Label, Textarea } from '../ui/input';
+import { Badge, badgeLink } from '../ui/misc';
+import { Select } from '../ui/select';
+import { Switch } from '../ui/switch';
+import { contents, courseStatusLabels, courseStatusVariant } from './courses';
+import { duration } from './library';
+
+const pathStatusLabels = () => ({ draft: __('Draft'), published: __('Published path'), archived: __('Archived path') });
+
+/** « 3 formations · 12:34 ». */
+const pathContents = (path) => {
+    const courses = path.courses_count === 1 ? __('1 course') : __(':count courses', { count: path.courses_count });
+    return path.duration_ms ? `${courses} · ${duration(path.duration_ms)}` : courses;
+};
+
+function Poster({ url }) {
+    return (
+        <div className="relative aspect-video overflow-hidden rounded-md bg-fill-2">
+            {url
+                ? <img src={url} alt="" loading="lazy" className="size-full object-cover" />
+                : <PathIcon className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
+        </div>
+    );
+}
+
+function CreatePath({ base }) {
+    const [open, setOpen] = useState(false);
+    const navigate = useNavigate();
+    const submission = useSubmit(async ({ title }) => {
+        const { data } = await api('POST', `${base}/paths`, { title });
+        navigate(`/app/paths/${data.id}`);
+    });
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <Button onClick={() => setOpen(true)}>{__('New path')}</Button>
+            <DialogContent title={__('New path')} description={__('Give it a title. You then choose its courses, in their order.')}>
+                <form className="grid gap-4" onSubmit={submission.submit}>
+                    <FormError submission={submission} fields={['title']} />
+                    <Field label={__('Path title')} name="title" required maxLength={120} autoFocus placeholder={__('Getting started with Word')} error={submission.error} />
+                    <Button type="submit" busy={submission.busy} className="justify-self-end">{__('Create the path')}</Button>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/** The paths of the company, for who builds the courses. */
+export function Paths() {
+    const { role, workspace } = useSession();
+    const allowed = canSeeTeams(role);
+    const base = `/api/workspaces/${workspace.id}`;
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/paths`) : null), workspace.id);
+
+    if (!allowed) {
+        return <><PageHeader title={__('Paths')} /><Forbidden /></>;
+    }
+    const paths = data?.data ?? [];
+    const labels = pathStatusLabels();
+
+    return (
+        <>
+            <PageHeader title={__('Paths')} description={__('Courses in an order, for a role or a team: assign them next.')}>
+                <CreatePath base={base} />
+            </PageHeader>
+            {loading && !data && <Loading />}
+            {error && <LoadError error={error} retry={reload} />}
+            {data && paths.length === 0 && (
+                <EmptyState icon={PathIcon} title={__('No path yet')}>
+                    {__('A path puts published courses in an order: the first steps of a newcomer, a whole software.')}
+                </EmptyState>
+            )}
+            {paths.length > 0 && (
+                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="paths">
+                    {paths.map((path) => (
+                        <li key={path.id}>
+                            <Link to={`/app/paths/${path.id}`} className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                <Poster url={path.poster_url} />
+                                <span className="line-clamp-2 text-sm font-medium text-label-1">{path.title}</span>
+                                <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
+                                    <Badge variant={courseStatusVariant[path.status]}>{labels[path.status]}</Badge>
+                                    <span>{pathContents(path)}</span>
+                                    {path.ordered && <span>· {__('In order')}</span>}
+                                </span>
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </>
+    );
+}
+
+/** A path for who builds it: its sheet, its courses in their order, its state. */
+export function PathBuilder() {
+    const { id } = useParams();
+    const { role, workspace } = useSession();
+    const navigate = useNavigate();
+    const allowed = canSeeTeams(role);
+    const base = `/api/workspaces/${workspace.id}`;
+    const path = `${base}/paths/${id}`;
+    const { data, error, loading, reload } = useResource(() => (allowed ? Promise.all([api('GET', path), api('GET', `${base}/courses`)]) : null), `${workspace.id}:${id}`);
+    const [now, setNow] = useState(null);
+    const [adding, setAdding] = useState('');
+
+    const sheet = useSubmit(async ({ title, description }) => {
+        const { data: saved } = await api('PATCH', path, { title, description, ordered: (now ?? data[0].data).ordered });
+        setNow(saved);
+        toast.success(__('Path saved.'));
+    });
+
+    if (!allowed) {
+        return <Forbidden />;
+    }
+    if (loading && !data) {
+        return <Loading />;
+    }
+    if (error) {
+        return <LoadError error={error} retry={reload} />;
+    }
+    if (!data) {
+        return null;
+    }
+    const current = now ?? data[0].data;
+    const courses = current.courses;
+    const offered = data[1].data.filter((c) => c.status !== 'archived' && !courses.some((one) => one.id === c.id));
+    const courseLabels = courseStatusLabels();
+
+    const act = async (doing, done) => {
+        try {
+            setNow(await doing());
+            if (done) {
+                toast.success(done);
+            }
+        } catch (failure) {
+            toast.error(humanError(failure));
+        }
+    };
+    const arrange = (ids) => act(async () => (await api('PUT', `${path}/courses`, { courses: ids })).data);
+    const ids = courses.map((c) => c.id);
+    const move = (rank, by) => {
+        const list = [...ids];
+        [list[rank], list[rank + by]] = [list[rank + by], list[rank]];
+        arrange(list);
+    };
+    const state = (status, done) => act(async () => (await api('PATCH', path, { status })).data, done);
+
+    return (
+        <div className="grid gap-6">
+            <header className="grid gap-3">
+                <Link to="/app/paths" className={cn(badgeLink, 'justify-self-start')}><ArrowLeft className="size-3" />{__('Paths')}</Link>
+                <div className="flex flex-wrap items-center gap-3">
+                    <h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1>
+                    <Badge variant={courseStatusVariant[current.status]}>{pathStatusLabels()[current.status]}</Badge>
+                </div>
+            </header>
+
+            <form className="grid max-w-2xl gap-4" onSubmit={sheet.submit} data-testid="path-sheet">
+                <FormError submission={sheet} fields={['title']} />
+                <Field label={__('Title')} name="title" defaultValue={current.title} required maxLength={120} error={sheet.error} />
+                <div className="grid gap-1.5">
+                    <Label htmlFor="path-description">{__('Description')}</Label>
+                    <Textarea id="path-description" name="description" rows={3} maxLength={4000} defaultValue={current.description ?? ''} placeholder={__('Who it is for, and what they will be able to do.')} />
+                </div>
+                <label className="flex items-start gap-3 rounded-lg border border-stroke p-3 text-sm">
+                    <Switch checked={current.ordered} onCheckedChange={(ordered) => act(async () => (await api('PATCH', path, { ordered })).data)} className="mt-0.5" />
+                    <span>
+                        <span className="font-medium">{__('Courses in order')}</span>
+                        <span className="block text-xs text-muted-foreground">{__('A course opens once the one before is finished. Off, the order is a suggestion.')}</span>
+                    </span>
+                </label>
+                <Button type="submit" variant="outline" busy={sheet.busy} className="justify-self-start">{__('Save')}</Button>
+            </form>
+
+            <section className="grid max-w-2xl gap-3" data-testid="path-courses">
+                <h2 className="font-sans text-base font-semibold">{__('Courses of the path')}</h2>
+                {courses.length === 0 && <p className="text-sm text-muted-foreground">{__('No course yet. A path is published with one course at least.')}</p>}
+                <ol className="grid gap-2">
+                    {courses.map((course, rank) => (
+                        <li key={course.id} className="flex items-center gap-3 rounded-lg border border-stroke px-3 py-2">
+                            <span className="w-5 text-right text-sm tabular-nums text-label-3">{rank + 1}</span>
+                            <span className="grid min-w-0 flex-1">
+                                <span className="truncate text-sm font-medium">{course.title}</span>
+                                <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
+                                    <Badge variant={courseStatusVariant[course.status]}>{courseLabels[course.status]}</Badge>{contents(course)}
+                                </span>
+                            </span>
+                            <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name up', { name: course.title })} disabled={rank === 0} onClick={() => move(rank, -1)}><ArrowUp /></Button>
+                            <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name down', { name: course.title })} disabled={rank === courses.length - 1} onClick={() => move(rank, 1)}><ArrowDown /></Button>
+                            <Button variant="ghost" size="icon" className="size-8" aria-label={__('Take :name out of the path', { name: course.title })} onClick={() => arrange(ids.filter((one) => one !== course.id))}><Trash2 /></Button>
+                        </li>
+                    ))}
+                </ol>
+                {offered.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Select
+                            className="sm:max-w-sm"
+                            aria-label={__('Course to add')}
+                            placeholder={__('Choose a course')}
+                            value={adding}
+                            onValueChange={setAdding}
+                            options={offered.map((c) => ({ value: c.id, label: c.status === 'published' ? c.title : `${c.title} (${courseLabels[c.status]})` }))}
+                        />
+                        <Button variant="outline" disabled={!adding} onClick={() => { arrange([...ids, adding]); setAdding(''); }}><Plus />{__('Add to the path')}</Button>
+                    </div>
+                )}
+            </section>
+
+            <section className="grid max-w-2xl gap-3">
+                <h2 className="font-sans text-base font-semibold">{__('Publication')}</h2>
+                <p className="text-sm text-muted-foreground">
+                    {current.status === 'published'
+                        ? __('This path is published: your employees find it in their catalogue.')
+                        : __('A path is published once each of its courses is.')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                    {current.status === 'published'
+                        ? (
+                            <>
+                                <Button variant="outline" onClick={() => state('draft', __('The path is a draft again.'))}>{__('Unpublish')}</Button>
+                                <Button variant="outline" onClick={() => state('archived', __('Path archived.'))}>{__('Archive')}</Button>
+                            </>
+                        )
+                        : (
+                            <>
+                                <ConfirmDialog
+                                    trigger={<Button disabled={courses.length === 0}>{__('Publish')}</Button>}
+                                    title={__('Publish :name?', { name: current.title })}
+                                    description={__('Everyone in your company will be able to follow it.')}
+                                    confirm={__('Publish')}
+                                    destructive={false}
+                                    onConfirm={() => state('published', __('Path published.'))}
+                                />
+                                <ConfirmDialog
+                                    trigger={<Button variant="outline" className="text-destructive">{__('Delete the path')}</Button>}
+                                    title={__('Delete :name?', { name: current.title })}
+                                    description={__('Its courses stay, and so does what your employees learnt on them.')}
+                                    confirm={__('Delete')}
+                                    onConfirm={async () => {
+                                        await api('DELETE', path);
+                                        navigate('/app/paths');
+                                    }}
+                                />
+                            </>
+                        )}
+                </div>
+            </section>
+        </div>
+    );
+}
+
+/** The published paths, as cards of the catalogue. */
+export function PathCards({ paths }) {
+    return (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="catalogue-paths">
+            {paths.map((path) => (
+                <li key={path.id}>
+                    <Link to={`/app/learn/paths/${path.id}`} className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <Poster url={path.poster_url} />
+                        <span className="line-clamp-2 text-sm font-medium text-label-1">{path.title}</span>
+                        <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
+                            <Badge variant="outline">{__('Path')}</Badge>
+                            <span>{pathContents(path)}</span>
+                            {path.completed
+                                ? <Badge variant="success">{__('Finished')}</Badge>
+                                : path.started && <span>· {__(':done of :count finished', { done: path.courses_done, count: path.courses_count })}</span>}
+                        </span>
+                    </Link>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/** A path as a learner follows it: its courses in their order, where they are, what is still closed. */
+export function LearnPath() {
+    const { id } = useParams();
+    const { workspace } = useSession();
+    const { data, error, loading, reload } = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue/paths/${id}`), `${workspace.id}:${id}`);
+
+    if (loading && !data) {
+        return <Loading />;
+    }
+    if (error) {
+        return <LoadError error={error} retry={reload} />;
+    }
+    const path = data.data;
+    const next = path.courses.find((c) => !c.completed && !c.locked);
+
+    return (
+        <div className="grid gap-6" data-testid="learn-path">
+            <Link to="/app/catalogue" className={cn(badgeLink, 'justify-self-start')}><ArrowLeft className="size-3" />{__('Catalogue')}</Link>
+            <header className="grid gap-2">
+                <p className="text-xs font-medium text-label-3">{__('Path')}</p>
+                <h1 className="text-2xl font-semibold tracking-tight">{path.title}</h1>
+                {path.description && <p className="max-w-2xl whitespace-pre-line text-sm text-label-2">{path.description}</p>}
+                <div className="flex flex-wrap items-center gap-3 text-sm text-label-2">
+                    <span>{pathContents(path)}</span>
+                    {path.ordered && <Badge variant="outline">{__('In order')}</Badge>}
+                </div>
+                <div className="grid max-w-md gap-1">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-fill-2"><div className="h-full bg-primary" style={{ width: `${path.courses_count ? (100 * path.courses_done) / path.courses_count : 0}%` }} /></div>
+                    <span className="text-xs text-label-3">{__('Finished: :done of :count', { done: path.courses_done, count: path.courses_count })}</span>
+                </div>
+                {path.completed
+                    ? <p className="flex items-center gap-2 text-sm font-medium text-success"><CheckCircle2 className="size-4" />{__('Path finished')}</p>
+                    : next && <Button asChild className="justify-self-start"><Link to={`/app/learn/${next.id}`}>{next.enrolled ? __('Resume :name', { name: next.title }) : __('Start :name', { name: next.title })}</Link></Button>}
+            </header>
+            <ol className="grid max-w-3xl gap-2">
+                {path.courses.map((course, rank) => {
+                    const body = (
+                        <>
+                            <span className="w-5 shrink-0 text-right text-sm tabular-nums text-label-3">{rank + 1}</span>
+                            <span className="grid min-w-0 flex-1">
+                                <span className="truncate text-sm font-medium text-label-1">{course.title}</span>
+                                <span className="text-xs text-label-2">{contents(course)}</span>
+                                {/* Under the title, not beside it: on a phone the title keeps its width. */}
+                                {course.locked && <span className="text-xs text-label-3">{__('Opens once the course before is finished')}</span>}
+                            </span>
+                            {course.locked && <Lock className="size-4 shrink-0 text-label-3" aria-label={__('Locked')} />}
+                            {!course.locked && course.completed && <Badge variant="success">{__('Course finished')}</Badge>}
+                            {!course.locked && !course.completed && course.enrolled && <Badge variant="outline">{course.lessons_count === 1 ? __(':done of 1 lesson', { done: course.done }) : __(':done of :count lessons', { done: course.done, count: course.lessons_count })}</Badge>}
+                        </>
+                    );
+                    return (
+                        <li key={course.id}>
+                            {course.locked
+                                ? <div className="flex items-center gap-3 rounded-lg border border-stroke px-3 py-3 opacity-70" aria-disabled="true">{body}</div>
+                                : <Link to={`/app/learn/${course.id}`} className="flex items-center gap-3 rounded-lg border border-stroke px-3 py-3 transition-colors duration-150 hover:bg-fill-1">{body}</Link>}
+                        </li>
+                    );
+                })}
+            </ol>
+            {path.courses.length === 0 && <EmptyState icon={GraduationCap} title={__('Nothing to follow yet')}>{__('The courses of this path are not open to you.')}</EmptyState>}
+        </div>
+    );
+}
