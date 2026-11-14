@@ -189,7 +189,9 @@ export function DocumentEditor({ content, onChange, assist, scenario, autofocus 
             <div
                 className="relative min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden"
                 onMouseDown={(e) => {
-                    if (!e.target.closest('.ProseMirror, button, input, [role=menu], [role=dialog]')) {
+                    // Only what is inside the page counts: the editor sits in a dialog (a lesson), and that dialog is no reason to ignore the click.
+                    const own = e.target.closest('.ProseMirror, button, input, [role=menu], [role=dialog]');
+                    if (!own || !e.currentTarget.contains(own)) {
                         e.preventDefault();
                         editor.commands.focus('end');
                     }
