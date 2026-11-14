@@ -21,8 +21,9 @@ export function PageHeader({ title, description, children }) {
 
 export function Field({ label, name, hint, error, ...props }) {
     const invalid = error && error.param === name;
+    // From the top: beside a taller neighbour in a grid, the label and its field stay together.
     return (
-        <div className="grid gap-1.5">
+        <div className="grid content-start gap-1.5">
             <Label htmlFor={name}>{label}</Label>
             <Input id={name} name={name} aria-invalid={invalid || undefined} {...props} />
             {invalid
