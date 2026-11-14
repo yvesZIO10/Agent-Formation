@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
+use Learning\Application\Assignments;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Resources\Api\WorkspaceResource;
@@ -31,6 +32,7 @@ class AcceptInvitationRequestHandler extends WorkspaceApi implements
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher,
+        private Assignments $assignments,
     ) {
     }
 
@@ -71,6 +73,9 @@ class AcceptInvitationRequestHandler extends WorkspaceApi implements
                 errorCode: $th instanceof SeatsExhaustedException ? 'seats_exhausted' : 'member_cap_reached',
             );
         }
+
+        // What the whole company was given reaches whoever joins it.
+        $this->assignments->reach($user, $ws);
 
         return new JsonResponse(new WorkspaceResource($ws));
     }

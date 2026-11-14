@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
+use Learning\Application\Assignments;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\NotFoundException;
@@ -28,6 +29,7 @@ class TeamMembersRequestHandler extends WorkspaceApi implements
     public function __construct(
         private WorkspaceAccessControl $ac,
         private Validator $validator,
+        private Assignments $assignments,
     ) {
     }
 
@@ -59,10 +61,13 @@ class TeamMembersRequestHandler extends WorkspaceApi implements
         $payload = $request->getParsedBody();
 
         try {
-            $team->addUser($ws->getMember(new Id($payload->user_id)));
+            $member = $ws->getMember(new Id($payload->user_id));
         } catch (WorkspaceUserNotFoundException $th) {
             throw new NotFoundException(param: 'user_id', previous: $th);
         }
+        $team->addUser($member);
+        // What the team was given reaches whoever joins it, with the same due date.
+        $this->assignments->reach($member, $ws);
 
         return new JsonResponse(new TeamResource($team));
     }

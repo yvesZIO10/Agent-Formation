@@ -43,6 +43,7 @@ const toolLabels = () => ({
     read_course: __('Course read'),
     write_quiz: __('Write the quiz'),
     set_course_rules: __('Change the rules of the course'),
+    build_path: __('Build the path'),
     assign_course: __('Assign the course'),
     send_to_learners: __('Send to the employees'),
 });
@@ -260,6 +261,55 @@ function Markdown({ text }) {
  * What a card about a course will do, read from the platform, not from what
  * Claude wrote: the titles of the tutorials, the course as it is now.
  */
+/** The path build_path makes: its title, its courses by their names, in their order, and whether it is imposed. */
+function PathOfCard({ input, workspace }) {
+    const [names, setNames] = useState(null);
+    useEffect(() => {
+        api('GET', `/api/workspaces/${workspace.id}/courses`)
+            .then((r) => setNames(Object.fromEntries(r.data.map((c) => [c.id, c.title]))))
+            .catch(() => setNames({}));
+    }, [workspace.id]);
+    return (
+        <div className="grid gap-2 text-sm" data-testid="path-plan">
+            <p className="font-medium text-label-1">{input?.title}</p>
+            <p className="text-label-2">{input?.ordered ? __('In order: a course opens once the one before is finished.') : __('The order is a suggestion.')}</p>
+            <ol className="ml-5 list-decimal text-label-3">
+                {(input?.courses || []).map((id, i) => (
+                    <li key={i} className={cn(names && !names[id] && 'text-destructive')}>{names ? names[id] || __('This course does not exist.') : id}</li>
+                ))}
+            </ol>
+        </div>
+    );
+}
+
+/** What assign_course gives, to whom, and by when: read from the server, never from what Claude says of it. */
+function AssignOfCard({ input, workspace }) {
+    const [item, setItem] = useState(null);
+    const base = `/api/workspaces/${workspace.id}`;
+    useEffect(() => {
+        const read = input?.course ? api('GET', `${base}/courses/${input.course}`) : api('GET', `${base}/paths/${input?.path}`);
+        read.then((r) => setItem(r.data)).catch(() => setItem(false));
+    }, [base, input?.course, input?.path]);
+    const to = input?.target === 'company'
+        ? __('The whole company')
+        : input?.target === 'team' ? __('Team :name', { name: input?.team ?? '' }) : input?.user;
+    return (
+        <div className="grid gap-1 text-sm" data-testid="assign-plan">
+            {item === null
+                ? <Loader2 className="size-4 animate-spin text-label-3" aria-label={__('Loading')} />
+                : item
+                    ? <p><span className="font-medium text-label-1">{item.title}</span> <span className="text-label-3">· {input?.path ? __('Path') : __('Course')}</span></p>
+                    : <p className="text-destructive">{__('This course or path does not exist.')}</p>}
+            <p className="text-label-2">{__('To: :who', { who: to })}</p>
+            <p className="text-label-2">
+                {input?.mandatory
+                    ? __('Mandatory, to finish by :date', { date: input?.due_on ? new Date(`${input.due_on}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' }) : '—' })
+                    : __('Advised')}
+            </p>
+        </div>
+    );
+}
+
 function CourseOfCard({ call, workspace }) {
     const [known, setKnown] = useState(null);
     const base = `/api/workspaces/${workspace.id}`;
@@ -371,6 +421,8 @@ function ConfirmationCard({ call, onDecide, workspace }) {
                             {call.input?.progressive ? __('Progressive unlocking on: a lesson opens once the one before is finished.') : __('Progressive unlocking off: every lesson is open.')}
                         </p>
                     )}
+                    {call.name === 'build_path' && <PathOfCard input={call.input} workspace={workspace} />}
+                    {call.name === 'assign_course' && <AssignOfCard input={call.input} workspace={workspace} />}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>

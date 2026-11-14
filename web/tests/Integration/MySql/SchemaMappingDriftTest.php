@@ -14,7 +14,7 @@ use Doctrine\ORM\Tools\SchemaValidator;
  */
 final class SchemaMappingDriftTest extends MySqlTestCase
 {
-    private const RAW_SQL_TABLES = '/\A(ALTER TABLE|DROP TABLE) `?(privacy_|security_|workspace_usage|member_usage|usage_credit)/';
+    private const RAW_SQL_TABLES = '/\A(ALTER TABLE|DROP TABLE) `?(privacy_|security_|workspace_usage|member_usage|usage_credit|notification)/';
 
     public function testMappingIsInternallyConsistent(): void
     {
