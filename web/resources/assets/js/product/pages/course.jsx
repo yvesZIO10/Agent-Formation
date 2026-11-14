@@ -795,7 +795,7 @@ function Publication({ course, coursePath, onSaved }) {
             {course.status === 'published'
                 ? (
                     <>
-                        <p className="text-sm text-muted-foreground">{__('This course is published. Your employees will find it in their space, which comes next.')}</p>
+                        <p className="text-sm text-muted-foreground">{__('This course is published: your employees find it in their catalogue.')}</p>
                         <div className="flex flex-wrap gap-2">
                             <Button variant="outline" onClick={() => move('draft', __('The course is a draft again.'))}>{__('Unpublish')}</Button>
                             <Button variant="outline" onClick={() => move('archived', __('Course archived.'))}>{__('Archive')}</Button>
