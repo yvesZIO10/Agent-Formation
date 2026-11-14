@@ -2,7 +2,7 @@ import * as ProgressPrimitive from '@radix-ui/react-progress';
 import { cva } from 'class-variance-authority';
 import { cn } from '../lib';
 
-const badge = cva('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium whitespace-nowrap', {
+export const badge = cva('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium whitespace-nowrap', {
     variants: {
         variant: {
             default: 'bg-fill-2 text-label-2',

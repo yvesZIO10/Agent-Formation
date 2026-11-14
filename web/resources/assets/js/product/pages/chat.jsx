@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, AudioLines, Captions, Check, Clapperboard, Film, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, AudioLines, Captions, Check, Clapperboard, Film, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -9,7 +9,7 @@ import { api, cn, humanError, upload } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
-import { Badge } from '../ui/misc';
+import { Badge, badge } from '../ui/misc';
 import { InspirationButton } from './inspiration';
 import { templates } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
@@ -338,7 +338,11 @@ function ConfirmationCard({ call, onDecide, workspace }) {
                 <span className="font-medium text-label-1">{toolLabel(call.name)}</span>
                 {call.input?.version && <span className="text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
                 {call.result?.course?.title && <span className="truncate text-label-3">· {call.result.course.title}</span>}
-                {opened && <Link to={call.result.url} className="shrink-0 text-xs text-primary hover:underline">{__('Open the course')}</Link>}
+                {opened && (
+                    <Link to={call.result.url} className={cn(badge({ variant: 'outline' }), 'shrink-0 bg-surface text-label-1 transition-colors duration-150 hover:bg-fill-1')}>
+                        {__('Open the course')}<ArrowUpRight className="size-3" aria-hidden />
+                    </Link>
+                )}
                 <span className={cn('ml-auto text-xs', done ? 'text-label-3' : 'text-destructive')}>
                     {done ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
                 </span>
