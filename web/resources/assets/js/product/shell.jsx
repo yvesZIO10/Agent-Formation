@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    BookMarked, BookOpen, Route as RouteIcon, Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
+    Bell, BookMarked, BookOpen, CalendarClock, Route as RouteIcon, Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -86,6 +86,7 @@ function navigation(role) {
         canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
         canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
         canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
+        canSeeTeams(role) && { to: '/app/assignments', label: __('Assignments'), icon: CalendarClock },
         canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
         canSeeTeams(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
         canManage(role) && { to: '/app/company', label: __('Company'), icon: Building2 },
@@ -389,6 +390,74 @@ export function UserMenu({ user, role }) {
     );
 }
 
+/** What a line of the bell says, in the language of whoever reads it. */
+function noticeOf(n) {
+    if (n.kind === 'assignment') {
+        return [__('To follow: :title', { title: n.title }), n.body ? __('By :date', { date: new Date(`${n.body}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' }) }) : null];
+    }
+    return [n.title, n.body];
+}
+
+/** The bell (lot 6, palier 4): the latest lines, the unread counted; opened, they are read. */
+function Notifications({ workspace, onNavigate }) {
+    const navigate = useNavigate();
+    const path = `/api/workspaces/${workspace.id}/notifications`;
+    const { data, reload } = useResource(() => api('GET', path), workspace.id);
+    // ponytail: asked again every minute while the page is open; a push channel if the bell must ring at once.
+    useEffect(() => {
+        const timer = setInterval(() => reload(), 60_000);
+        return () => clearInterval(timer);
+    }, [reload]);
+    const lines = data?.data ?? [];
+    const unread = data?.unread ?? 0;
+    const wide = window.matchMedia('(min-width: 640px)').matches;
+    const open = async (opened) => {
+        if (!opened || unread === 0) {
+            return;
+        }
+        try {
+            await api('POST', `${path}/read`, {});
+            reload();
+        } catch {
+            // Still unread: the bell says so at the next look.
+        }
+    };
+
+    return (
+        <DropdownMenu onOpenChange={open}>
+            <DropdownMenuTrigger
+                aria-label={unread ? __('Notifications, :n unread', { n: unread }) : __('Notifications')}
+                className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-label-2 transition-colors duration-300 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-[18px]"
+                data-testid="bell"
+            >
+                <Bell aria-hidden />
+                {unread > 0 && (
+                    <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-white tabular-nums">{unread > 9 ? '9+' : unread}</span>
+                )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+                align="end"
+                // Beside its icon, on the page; on a phone there is no room beside it: above.
+                side={wide ? 'right' : 'top'}
+                sideOffset={12}
+                className="scroll-rounded border-transparent ring-1 ring-stroke max-h-[min(70vh,34rem)] min-h-80 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto"
+            >
+                <DropdownMenuLabel>{__('Notifications')}</DropdownMenuLabel>
+                {lines.length === 0 && <p className="px-2 py-3 text-sm text-label-3">{__('Nothing new.')}</p>}
+                {lines.slice(0, 20).map((n) => {
+                    const [title, detail] = noticeOf(n);
+                    return (
+                        <DropdownMenuItem key={n.id} onSelect={() => { onNavigate?.(); navigate(n.href); }} className="grid h-auto items-start gap-0.5 py-2">
+                            <span className={cn('line-clamp-2 text-sm', !n.read && 'font-medium')}>{title}</span>
+                            {detail && <span className="text-xs text-label-3">{detail}</span>}
+                        </DropdownMenuItem>
+                    );
+                })}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 function SidebarContent({ session, onNavigate, onCollapse }) {
     const { user, role, reload } = session;
     return (
@@ -407,6 +476,7 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
                 <CompanySwitcher user={user} reload={reload} />
                 <div className="flex items-center gap-1">
                     <UserMenu user={user} role={role} />
+                    {session.workspace && !session.workspace.is_personal && <Notifications workspace={session.workspace} onNavigate={onNavigate} />}
                     <ThemeToggle />
                 </div>
             </div>

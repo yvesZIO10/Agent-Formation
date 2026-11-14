@@ -4,9 +4,9 @@ import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { humanError } from '../lib';
 import { Button } from '../ui/button';
-import { Input, Label, Textarea } from '../ui/input';
+import { Input, Label, NumberInput, Textarea } from '../ui/input';
 import { Select } from '../ui/select';
-import { Switch } from '../ui/switch';
+import { Checkbox, Radio, Switch } from '../ui/switch';
 
 /** Each question has a key of its own in the page, for React; the platform ignores it. */
 let keys = 0;
@@ -55,13 +55,9 @@ function Choices({ question, onChange }) {
             {question.choices.map((choice, i) => (
                 // eslint-disable-next-line react/no-array-index-key -- a choice is its rank
                 <div key={i} className="flex items-center gap-2">
-                    <input
-                        type={multiple ? 'checkbox' : 'radio'}
-                        checked={question.answers.includes(i)}
-                        onChange={() => tick(i)}
-                        aria-label={__('Right answer')}
-                        className="size-4 accent-primary"
-                    />
+                    {multiple
+                        ? <Checkbox checked={question.answers.includes(i)} onChange={() => tick(i)} aria-label={__('Right answer')} />
+                        : <Radio checked={question.answers.includes(i)} onChange={() => tick(i)} aria-label={__('Right answer')} />}
                     <Input
                         value={choice}
                         onChange={(e) => onChange({ choices: question.choices.map((c, j) => (j === i ? e.target.value : c)) })}
@@ -115,7 +111,7 @@ function Question({ question, rank, count, onChange, onMove, onRemove }) {
                 <div className="flex gap-4 text-sm" role="radiogroup" aria-label={__('Right answer')}>
                     {[[true, __('True (quiz)')], [false, __('False (quiz)')]].map(([value, label]) => (
                         <label key={label} className="flex items-center gap-2">
-                            <input type="radio" checked={question.answers[0] === value} onChange={() => change({ answers: [value] })} className="size-4 accent-primary" />
+                            <Radio checked={question.answers[0] === value} onChange={() => change({ answers: [value] })} />
                             {label}
                         </label>
                     ))}
@@ -170,7 +166,7 @@ export function QuizEditor({ value, onChange, onWrite }) {
             <div className="grid gap-3 rounded-lg bg-fill-1 p-3 sm:grid-cols-3">
                 <div className="grid gap-1.5">
                     <Label htmlFor="quiz-pass">{__('Pass mark (%)')}</Label>
-                    <Input id="quiz-pass" type="number" min={1} max={100} value={value.pass_percent} onChange={(e) => set({ pass_percent: whole(e.target.value) ?? 0 })} />
+                    <NumberInput id="quiz-pass" min={1} max={100} value={value.pass_percent} onChange={(e) => set({ pass_percent: whole(e.target.value) ?? 0 })} />
                 </div>
                 <div className="grid content-start gap-1.5">
                     <label className="flex items-center gap-2 text-sm font-medium">
@@ -179,7 +175,7 @@ export function QuizEditor({ value, onChange, onWrite }) {
                     </label>
                     {value.time_limit_s !== null && (
                         <div className="flex items-center gap-2 text-sm">
-                            <Input type="number" min={1} max={240} value={Math.round(value.time_limit_s / 60)} onChange={(e) => set({ time_limit_s: (whole(e.target.value) ?? 0) * 60 })} aria-label={__('Minutes')} className="w-20" />
+                            <NumberInput min={1} max={240} value={Math.round(value.time_limit_s / 60)} onChange={(e) => set({ time_limit_s: (whole(e.target.value) ?? 0) * 60 })} aria-label={__('Minutes')} className="w-32" />
                             {__('minutes')}
                         </div>
                     )}
@@ -191,7 +187,7 @@ export function QuizEditor({ value, onChange, onWrite }) {
                     </label>
                     {value.attempts_max !== null && (
                         <div className="flex items-center gap-2 text-sm">
-                            <Input type="number" min={1} max={20} value={value.attempts_max} onChange={(e) => set({ attempts_max: whole(e.target.value) ?? 0 })} aria-label={__('Attempts')} className="w-20" />
+                            <NumberInput min={1} max={20} value={value.attempts_max} onChange={(e) => set({ attempts_max: whole(e.target.value) ?? 0 })} aria-label={__('Attempts')} className="w-32" />
                             {__('attempts')}
                         </div>
                     )}

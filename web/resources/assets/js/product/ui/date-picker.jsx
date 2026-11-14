@@ -1,0 +1,170 @@
+import { useEffect, useRef, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { __ } from '../../base/translate';
+import { cn } from '../lib';
+import { IconButton } from './icon-button';
+import { badgeLink } from './misc';
+import { Popover, PopoverContent, PopoverTrigger } from './popover';
+
+/** « 2026-11-20 » and back, in the local day: never a time zone in between. */
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parse = (day) => {
+    const [y, m, d] = (day || '').split('-').map(Number);
+    return y && m && d ? new Date(y, m - 1, d) : null;
+};
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const lang = () => document.documentElement.lang || 'fr';
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The day as it is read: « 20 novembre 2026 ». */
+export const longDay = (day) => {
+    const d = parse(day);
+    return d ? d.toLocaleDateString(lang(), { dateStyle: 'long' }) : '';
+};
+
+/**
+ * A day to choose, on our own calendar: no date field of the browser (the founder, 15/11).
+ * In a form, the day leaves under `name` as « YYYY-MM-DD », or empty. Controlled by
+ * `value`/`onChange`, or left to itself from `defaultValue`. `min`/`max` close the days
+ * outside; the arrows of the keyboard move a day or a week, Page Up/Down a month.
+ */
+export function DatePicker({ id, name, value, defaultValue = '', onChange, min, max, placeholder, clearable = true, className, 'aria-invalid': invalid, 'aria-label': label }) {
+    const [own, setOwn] = useState(defaultValue);
+    const day = value ?? own;
+    const [open, setOpen] = useState(false);
+    const choose = (next) => {
+        if (value === undefined) {
+            setOwn(next);
+        }
+        onChange?.(next);
+    };
+
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger
+                id={id}
+                type="button"
+                aria-label={label}
+                aria-invalid={invalid || undefined}
+                className={cn(
+                    'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-left text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 aria-invalid:border-destructive data-[state=open]:border-label-3',
+                    className,
+                )}
+            >
+                <span className={cn('min-w-0 flex-1 truncate', !day && 'text-label-4')}>{day ? longDay(day) : (placeholder ?? __('Choose a date'))}</span>
+                <CalendarDays className="size-4 shrink-0 text-label-3" aria-hidden />
+            </PopoverTrigger>
+            {name && <input type="hidden" name={name} value={day} />}
+            <PopoverContent
+                className="w-[19rem]"
+                // Opened, the focus lands on the chosen day (or today): the arrows move from there.
+                onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.querySelector('[data-day][tabindex="0"]')?.focus(); }}
+            >
+                <Calendar
+                    day={day}
+                    min={min}
+                    max={max}
+                    onPick={(next) => { choose(next); setOpen(false); }}
+                    onClear={clearable && day ? () => { choose(''); setOpen(false); } : null}
+                />
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+function Calendar({ day, min, max, onPick, onClear }) {
+    const today = iso(new Date());
+    const start = parse(day) ?? parse(min && min > today ? min : today);
+    const [month, setMonth] = useState(new Date(start.getFullYear(), start.getMonth(), 1));
+    const [focused, setFocused] = useState(iso(start));
+    const grid = useRef(null);
+    const moved = useRef(false);
+
+    // The focus follows the day the keyboard moves to; at the opening, the bubble puts it on the chosen one.
+    useEffect(() => {
+        if (moved.current) {
+            grid.current?.querySelector(`[data-day="${focused}"]`)?.focus();
+        }
+    }, [focused, month]);
+
+    const closed = (d) => (min && d < min) || (max && d > max);
+    const move = (to) => {
+        moved.current = true;
+        const next = iso(to);
+        setFocused(next);
+        if (to.getMonth() !== month.getMonth() || to.getFullYear() !== month.getFullYear()) {
+            setMonth(new Date(to.getFullYear(), to.getMonth(), 1));
+        }
+    };
+    const shiftMonth = (n) => {
+        moved.current = true;
+        const target = new Date(month.getFullYear(), month.getMonth() + n, 1);
+        setMonth(target);
+        const f = parse(focused);
+        const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+        setFocused(iso(new Date(target.getFullYear(), target.getMonth(), Math.min(f.getDate(), last))));
+    };
+    const keys = (e) => {
+        const f = parse(focused);
+        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+        if (step) {
+            e.preventDefault();
+            move(addDays(f, step));
+        } else if (e.key === 'PageUp' || e.key === 'PageDown') {
+            e.preventDefault();
+            shiftMonth(e.key === 'PageUp' ? -1 : 1);
+        }
+    };
+
+    // Six weeks from the Monday before the 1st: the grid never jumps in height.
+    const first = addDays(month, -((month.getDay() + 6) % 7));
+    const days = Array.from({ length: 42 }, (_, i) => addDays(first, i));
+    const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(lang(), { weekday: 'short' }).replace('.', ''));
+    const title = capital(month.toLocaleDateString(lang(), { month: 'long', year: 'numeric' }));
+
+    return (
+        <div className="grid gap-3" data-testid="calendar">
+            <div className="flex items-center justify-between">
+                <IconButton size="sm" label={__('Previous month')} tooltip="top" onClick={() => shiftMonth(-1)}><ChevronLeft /></IconButton>
+                <p className="text-sm font-semibold" aria-live="polite">{title}</p>
+                <IconButton size="sm" label={__('Next month')} tooltip="top" onClick={() => shiftMonth(1)}><ChevronRight /></IconButton>
+            </div>
+            <div role="grid" aria-label={title} ref={grid} onKeyDown={keys} className="grid grid-cols-7 gap-0.5 text-center">
+                {weekdays.map((w) => <span key={w} role="columnheader" className="pb-1 text-xs font-medium text-label-3">{w}</span>)}
+                {days.map((d) => {
+                    const value = iso(d);
+                    const out = d.getMonth() !== month.getMonth();
+                    const shut = closed(value);
+                    const chosen = value === day;
+                    return (
+                        <button
+                            key={value}
+                            type="button"
+                            role="gridcell"
+                            data-day={value}
+                            tabIndex={value === focused ? 0 : -1}
+                            disabled={shut}
+                            aria-selected={chosen}
+                            aria-label={longDay(value)}
+                            onClick={() => onPick(value)}
+                            onFocus={() => setFocused(value)}
+                            className={cn(
+                                'mx-auto grid size-9 place-items-center rounded-md text-sm tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                chosen ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-fill-1',
+                                !chosen && value === today && 'font-semibold ring-1 ring-stroke',
+                                !chosen && out && 'text-label-4',
+                                shut && 'cursor-not-allowed opacity-35 hover:bg-transparent',
+                            )}
+                        >
+                            {d.getDate()}
+                        </button>
+                    );
+                })}
+            </div>
+            <div className="flex items-center justify-between gap-2">
+                {onClear ? <button type="button" className={badgeLink} onClick={onClear}>{__('Clear')}</button> : <span />}
+                <button type="button" className={badgeLink} disabled={closed(today)} onClick={() => onPick(today)}>{__('Today')}</button>
+            </div>
+        </div>
+    );
+}

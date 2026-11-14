@@ -9,6 +9,8 @@ export const DropdownMenuContent = ({ className, ...props }) => (
     <Menu.Portal>
         <Menu.Content
             sideOffset={4}
+            // Never against the edge of the screen: 8 px of air, as the gutter of the pages.
+            collisionPadding={8}
             className={cn('motion-menu z-50 min-w-48 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float', className)}
             {...props}
         />

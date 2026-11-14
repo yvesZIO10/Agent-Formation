@@ -6,7 +6,7 @@ import { ConfirmDialog, EmptyState, LoadError, Loading, PageHeader } from '../co
 import { cn, dateTimeOf, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
-import { Input, Label, Textarea } from '../ui/input';
+import { Input, Label, NumberInput, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
@@ -126,7 +126,7 @@ function ModelDialog({ model, plans, onClose, reload }) {
                     )}
                     <div className="grid gap-1.5 sm:w-40">
                         <Label htmlFor="model-position">{__('Order in the lists')}</Label>
-                        <Input id="model-position" type="number" value={form.position} onChange={(e) => set({ position: e.target.value })} />
+                        <NumberInput id="model-position" value={form.position} onChange={(e) => set({ position: e.target.value })} />
                     </div>
                     <label className="flex cursor-pointer items-center gap-3 text-sm">
                         <Switch checked={form.enabled} onCheckedChange={(enabled) => set({ enabled })} />

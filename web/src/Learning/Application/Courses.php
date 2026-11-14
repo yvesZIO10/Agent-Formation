@@ -10,6 +10,7 @@ use Agent\Infrastructure\MediaStore;
 use Doctrine\ORM\EntityManagerInterface;
 use finfo;
 use InvalidArgumentException;
+use Learning\Domain\Entities\AssignmentEntity;
 use Learning\Domain\Entities\CategoryEntity;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\CourseFileEntity;
@@ -594,9 +595,9 @@ class Courses
     }
 
     /**
-     * A course, a section, a lesson or a path of this company by its id.
+     * A course, a section, a lesson, a path or an assignment of this company by its id.
      *
-     * @template T of CourseEntity|CourseSectionEntity|LessonEntity|LearningPathEntity
+     * @template T of CourseEntity|CourseSectionEntity|LessonEntity|LearningPathEntity|AssignmentEntity
      * @param class-string<T> $class
      * @return T|null
      */

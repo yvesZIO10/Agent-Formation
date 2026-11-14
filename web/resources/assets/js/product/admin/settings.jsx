@@ -11,7 +11,8 @@ import { getCsrfToken } from '../../helpers';
 import { api, cn, dateTimeOf, upload, useResource, useSubmit } from '../lib';
 import { IconButton } from '../ui/icon-button';
 import { Button } from '../ui/button';
-import { Input, Label, Textarea } from '../ui/input';
+import { ColorPicker } from '../ui/color-picker';
+import { Input, Label, NumberInput, Textarea } from '../ui/input';
 import { Alert, Badge, Card, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
@@ -107,6 +108,18 @@ function CopyBox({ value }) {
     );
 }
 
+/** An image to send, chosen by our button: the file field of the browser stays hidden. */
+function ImagePicker({ id, value, onChange }) {
+    const input = useRef(null);
+    return (
+        <span className="flex min-w-0 items-center gap-3">
+            <input ref={input} id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon" className="sr-only" tabIndex={-1} onChange={(e) => onChange(e.target.files[0] || null)} />
+            <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>{__('Choose an image')}</Button>
+            <span className="min-w-0 truncate text-sm text-label-2">{value?.name ?? __('No image chosen')}</span>
+        </span>
+    );
+}
+
 function FieldInput({ field, value, onChange, ctx }) {
     const id = `f-${field.key}`;
     const placeholder = typeof field.placeholder === 'function' ? field.placeholder(ctx) : field.placeholder;
@@ -131,7 +144,7 @@ function FieldInput({ field, value, onChange, ctx }) {
             input = <Textarea {...common} rows={field.rows || 3} maxLength={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
             break;
         case 'number':
-            input = <Input {...common} type="number" min={field.min} max={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
+            input = <NumberInput {...common} min={field.min} max={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
             break;
         case 'select': {
             const options = typeof field.options === 'function' ? field.options(ctx) : field.options;
@@ -142,12 +155,7 @@ function FieldInput({ field, value, onChange, ctx }) {
             input = <SecretInput id={id} value={value} onChange={onChange} placeholder={field.placeholder} />;
             break;
         case 'color':
-            input = (
-                <div className="flex items-center gap-2">
-                    <input type="color" aria-label={field.label} value={/^#[0-9a-f]{6}$/i.test(value) ? value : (field.placeholder || '#000000')} onChange={(e) => onChange(e.target.value)} className="size-9 shrink-0 cursor-pointer rounded-md border border-separator bg-surface p-1" />
-                    <Input {...common} value={value} onChange={(e) => onChange(e.target.value)} pattern="^#([A-Fa-f0-9]{6})$" maxLength={7} className="font-mono" />
-                </div>
-            );
+            input = <ColorPicker id={id} value={value} onChange={onChange} placeholder={field.placeholder} clearable={!field.required} aria-label={field.label} />;
             break;
         case 'copy':
             input = <CopyBox value={field.value(ctx)} />;
@@ -157,7 +165,7 @@ function FieldInput({ field, value, onChange, ctx }) {
             input = (
                 <div className="flex flex-wrap items-center gap-3">
                     {current && <img src={current} alt="" className="h-10 max-w-32 rounded border border-stroke bg-fill-1 object-contain p-1" />}
-                    <input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon" onChange={(e) => onChange(e.target.files[0] || null)} className="text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-separator file:bg-surface file:px-3 file:py-1.5 file:text-sm" />
+                    <ImagePicker id={id} value={value} onChange={onChange} />
                 </div>
             );
             break;

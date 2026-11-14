@@ -5,6 +5,7 @@ import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHea
 import { api, canManage, upload, useResource, useSubmit } from '../lib';
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
+import { ColorPicker } from '../ui/color-picker';
 import { Label } from '../ui/input';
 import { Card } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -190,7 +191,7 @@ function GuideStyle({ company }) {
                             ))}
                         </div>
                         {theme.background === 'solid' && (
-                            <input type="color" value={theme.color} onChange={(e) => set({ color: e.target.value })} className="h-9 w-16 cursor-pointer rounded-lg border border-stroke bg-surface" aria-label={__('Background colour')} />
+                            <ColorPicker value={theme.color} onChange={(color) => set({ color })} aria-label={__('Background colour')} />
                         )}
                     </div>
                     <div className="grid gap-2">
@@ -205,7 +206,7 @@ function GuideStyle({ company }) {
                         <Label>{__('Accent')}</Label>
                         <div className="flex items-center gap-3">
                             <Segmented label={__('Accent')} value={theme.accent ? 'own' : 'logo'} onChange={(v) => set({ accent: v === 'own' ? (theme.accent || '#1d4b3e') : null })} options={[['logo', __('From the logo')], ['own', __('Chosen')]]} />
-                            {theme.accent && <input type="color" value={theme.accent} onChange={(e) => set({ accent: e.target.value })} className="h-9 w-16 cursor-pointer rounded-lg border border-stroke bg-surface" aria-label={__('Accent colour')} />}
+                            {theme.accent && <ColorPicker value={theme.accent} onChange={(accent) => set({ accent })} aria-label={__('Accent colour')} />}
                         </div>
                     </div>
                     <Button busy={busy} onClick={save} className="justify-self-start">{__('Save the style')}</Button>

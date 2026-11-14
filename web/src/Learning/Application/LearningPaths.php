@@ -277,8 +277,8 @@ class LearningPaths
         return $this->em->getRepository(LearningPathItemEntity::class)->findBy(['path' => $path], ['position' => 'ASC', 'id.value' => 'ASC']);
     }
 
-    /** @return list<CourseEntity> */
-    private function coursesOf(LearningPathEntity $path): array
+    /** @return list<CourseEntity> its courses, in their order */
+    public function coursesOf(LearningPathEntity $path): array
     {
         return array_map(static fn(LearningPathItemEntity $item): CourseEntity => $item->getCourse(), $this->items($path));
     }

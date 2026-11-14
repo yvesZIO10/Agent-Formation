@@ -443,3 +443,30 @@ C'est le test du plan, en cinq étapes. Le créateur était dans Chrome, avec le
 
 
 **Ce qui reste :** les attributions et les notifications (PR 2), le suivi (PR 3), les relances (PR 4) et les attestations (PR 5).
+
+## Palier 4, PR 2 : les attributions et la cloche (15/11)
+
+**Décidé par le fondateur (15/11)** : une attribution à une équipe ou à toute l'entreprise suit ses membres ; elle inscrit l'apprenant d'office ; il est prévenu par la cloche et par un e-mail court.
+
+**Ce qui est livré**
+- **Les attributions** (tables `assignment` et `assignment_notice`) : une formation ou un parcours publié, à une personne, une équipe ou toute l'entreprise, obligatoire avec une échéance ou conseillé.
+  - Qui l'a est lu au moment où on le demande : l'arrivant dans l'équipe la reçoit, avec la même échéance ; celui qui part la perd, son avancement gardé.
+  - Chaque personne touchée est inscrite et prévenue une seule fois : à l'attribution, à son arrivée dans l'équipe, à son arrivée dans l'entreprise, et au plus tard quand elle ouvre ses formations.
+  - Un parcours ordonné inscrit à sa première formation ; les suivantes s'ouvrent une à une.
+  - Refusés : un brouillon, la formation d'une autre entreprise, obligatoire sans échéance, une échéance passée, une personne ou une équipe d'ailleurs, un doublon.
+- **La page Attributions** (créateur, admin, propriétaire) : la liste, une nouvelle attribution, l'échéance modifiée, le retrait.
+- **Côté apprenant** : « À faire » sur l'accueil et dans Mes formations, avec Obligatoire ou Conseillé, l'échéance, « En retard depuis le … », l'avancement.
+- **La cloche** : la table `notification` enfin créée, une icône dans le menu avec le nombre de non lues, un panneau à droite de l'icône (au-dessus sur mobile). Ouvert, tout est lu.
+- **L'e-mail** « Un parcours à suivre » ou « Une formation à suivre », avec l'échéance et le lien.
+- **Dans le fil** : `build_path` assemble un parcours (publier attend un clic) ; `assign_course` attribue, toujours après un clic. Les cartes montrent les formations, la cible et l'échéance lues sur le serveur.
+- **Tests** : `AssignmentsTest`, 5 tests et 79 assertions ; isolation et effacement à jour. La suite complète passe (1 510 tests), phpstan et phpcs propres.
+
+**Essayé à l'écran**
+- Toi, dans Chrome : « Parcours Word » attribué à l'équipe « Yves Sieni », obligatoire, avant le 16/11. Ta cloche, ton « À faire » et ton e-mail.
+- Awa ajoutée à l'équipe depuis la page Équipes : elle reçoit l'e-mail sur-le-champ, la cloche, « À faire » sur l'accueil et dans Mes formations, sur ordinateur et sur mobile.
+- Le fil : « Assemble un parcours… publie-le, puis attribue-le à l'équipe Yves Sieni en obligatoire au 20/11 ». Deux cartes, deux clics, Claude répond au passé, 2 personnes inscrites et prévenues.
+- Corrigés en route : le panneau de la cloche, plus haut que large et à droite de l'icône (ta demande) ; une bande grise en haut du panneau ; 8 px d'air au bord de l'écran pour tous les menus ; la carte du parcours dit qu'il sera publié ; les liens « Ouvrir le parcours » et « Voir les attributions ».
+
+**Aucun composant natif (15/11, demande du fondateur)** : nos primitives remplacent tout ce que dessinait le navigateur. Un calendrier (`DatePicker`, `DateField`) pour l'échéance et la validité d'un coupon ; une palette (`ColorPicker`) pour le style de l'entreprise et l'apparence du super-admin ; un champ nombre avec nos − et + (`NumberInput`, choisi seul par `Field`) ; des cases et radios dessinées par nous (connexion, abonnement, éditeur et lecteur de quiz) ; un bouton pour les images des logos. Tout contrôlé à l'écran, en clair et en sombre, au clavier pour le calendrier.
+
+**Ce qui reste :** le suivi et « accorder un essai de plus » (PR 3), les relances (PR 4), les attestations (PR 5). Données d'essai ajoutées : le parcours « Prise en main Word (à supprimer) », deux attributions à l'équipe « Yves Sieni », Awa dans cette équipe.

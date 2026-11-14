@@ -6,6 +6,7 @@ import { LoadError, Loading } from '../common';
 import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { Checkbox, Radio } from '../ui/switch';
 
 /**
  * The quiz of a course for a learner: its API, by lesson. The answers of a
@@ -109,13 +110,9 @@ function Answer({ question, value, onChange }) {
                         ticked(option) ? 'border-primary bg-primary/5' : 'border-stroke hover:bg-fill-1',
                     )}
                 >
-                    <input
-                        type={multiple ? 'checkbox' : 'radio'}
-                        name={question.id}
-                        checked={ticked(option)}
-                        onChange={() => tick(option)}
-                        className="size-4 shrink-0 accent-primary"
-                    />
+                    {multiple
+                        ? <Checkbox name={question.id} checked={ticked(option)} onChange={() => tick(option)} />
+                        : <Radio name={question.id} checked={ticked(option)} onChange={() => tick(option)} />}
                     <span className="min-w-0 break-words">{label}</span>
                 </label>
             ))}

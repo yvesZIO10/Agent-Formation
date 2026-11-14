@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Copy, Pencil, RefreshCw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, FormError, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, DateField, EmptyState, Field, FormError, LoadError, Loading, PageHeader } from '../common';
 import { cn, dateOf, humanError, useResource, useSubmit } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
@@ -954,8 +954,8 @@ function CouponForm({ coupon }) {
                     <div className="sm:col-span-2">
                         <Toggle label={__('Active')} hint={__('An inactive coupon is refused at payment.')} checked={model.active} onChange={(active) => setModel({ ...model, active })} />
                     </div>
-                    <Field label={__('Valid from')} name="starts_at" type="date" value={model.starts_at} onChange={set('starts_at')} error={submission.error} hint={__('Empty to start at once.')} />
-                    <Field label={__('Valid until')} name="expires_at" type="date" value={model.expires_at} onChange={set('expires_at')} error={submission.error} hint={__('Empty for no end.')} />
+                    <DateField label={__('Valid from')} name="starts_at" value={model.starts_at ?? ''} onChange={(day) => setModel({ ...model, starts_at: day })} error={submission.error} hint={__('Empty to start at once.')} />
+                    <DateField label={__('Valid until')} name="expires_at" value={model.expires_at ?? ''} onChange={(day) => setModel({ ...model, expires_at: day })} error={submission.error} hint={__('Empty for no end.')} />
                     <Field
                         label={__('Payments discounted')}
                         name="cycle_count"

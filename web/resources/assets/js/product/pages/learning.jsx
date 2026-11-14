@@ -1,29 +1,66 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, GraduationCap, Play } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight, GraduationCap, Play, Route as PathIcon } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading, PageHeader } from '../common';
 import { api, cn, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
-import { badgeLink } from '../ui/misc';
+import { Badge, badgeLink } from '../ui/misc';
+import { DueBadges } from './assignments';
 import { CourseCard, Progress, resumeTo } from './catalogue';
 
-/** The catalogue as this person stands in it: begun, finished, new. */
+/** The catalogue as this person stands in it: begun, finished, new; and what was given to them to follow. */
 function useMine() {
     const { workspace } = useSession();
-    const resource = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue`), workspace.id);
-    const all = resource.data?.data ?? [];
+    const resource = useResource(() => Promise.all([
+        api('GET', `/api/workspaces/${workspace.id}/catalogue`),
+        api('GET', `/api/workspaces/${workspace.id}/assignments/mine`),
+    ]), workspace.id);
+    const all = resource.data?.[0].data ?? [];
+    const assigned = resource.data?.[1].data ?? [];
+    const given = new Set(assigned.filter((a) => a.kind === 'course').map((a) => a.id));
     const recent = (a, b) => (b.last_seen_at ?? 0) - (a.last_seen_at ?? 0);
     return {
         ...resource,
         all,
-        // Begun and a lesson opened: in progress. Begun and nothing opened: to do, as an assigned course will be (palier 4).
-        going: all.filter((c) => c.enrolled && !c.completed && c.last_lesson_id).sort(recent),
-        todo: all.filter((c) => c.enrolled && !c.completed && !c.last_lesson_id).sort(recent),
+        // Begun and a lesson opened, or begun by one's own click: in progress. Given and not opened yet: to do.
+        going: all.filter((c) => c.enrolled && !c.completed && (c.last_lesson_id || !given.has(c.id))).sort(recent),
+        todo: assigned.filter((a) => !a.completed),
         done: all.filter((c) => c.completed).sort(recent),
         fresh: all.filter((c) => !c.enrolled).sort((a, b) => (b.published_at ?? 0) - (a.published_at ?? 0)),
     };
+}
+
+/** A course or a path given to follow: its image, its title, mandatory or advised, by when, how far. */
+function AssignedCard({ item }) {
+    const course = item.kind === 'course' ? item.course : null;
+    const to = course ? resumeTo(course) : `/app/learn/paths/${item.id}`;
+    const done = course ? course.done : item.path.courses_done;
+    const total = course ? course.lessons_count : item.path.courses_count;
+    return (
+        <Link to={to} className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <div className="relative aspect-video overflow-hidden rounded-md bg-fill-2">
+                {item.poster_url
+                    ? <img src={item.poster_url} alt="" loading="lazy" className="size-full object-cover" />
+                    : (course ? <GraduationCap className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden /> : <PathIcon className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />)}
+            </div>
+            <span className="line-clamp-2 text-sm font-medium text-label-1">{item.title}</span>
+            <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
+                {!course && <Badge variant="outline">{__('Path')}</Badge>}
+                <DueBadges mandatory={item.mandatory} due={item.due_on} overdue={item.overdue} completed={item.completed} />
+            </span>
+            {done > 0 && <Progress done={done} total={total} />}
+        </Link>
+    );
+}
+
+function Assigned({ items }) {
+    return (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="assigned">
+            {items.map((item) => <li key={`${item.kind}:${item.id}`}><AssignedCard item={item} /></li>)}
+        </ul>
+    );
 }
 
 function Grid({ courses, resume = false }) {
@@ -36,7 +73,7 @@ function Grid({ courses, resume = false }) {
 
 /** On the home page, for everyone (lot 6, palier 2): pick up the last course, the ones in progress, what is new. */
 export function LearningHome({ quiet = false }) {
-    const { data, error, loading, reload, going, fresh } = useMine();
+    const { data, error, loading, reload, going, todo, fresh } = useMine();
     if (loading && !data) {
         return <Loading />;
     }
@@ -44,7 +81,7 @@ export function LearningHome({ quiet = false }) {
         return <LoadError error={error} retry={reload} />;
     }
     const [last, ...others] = going;
-    if (!last && fresh.length === 0) {
+    if (!last && fresh.length === 0 && todo.length === 0) {
         // Nothing to learn yet: who manages has the setup to look at, who learns is told what comes.
         return quiet ? null : (
             <EmptyState icon={GraduationCap} title={__('No course yet')}>
@@ -54,6 +91,15 @@ export function LearningHome({ quiet = false }) {
     }
     return (
         <div className="grid gap-8" data-testid="learning-home">
+            {todo.length > 0 && (
+                <section className="grid gap-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                        <h2 className="font-sans text-base font-semibold">{__('To do')}</h2>
+                        <Link to="/app/my-courses?tab=todo" className={badgeLink}>{__('Everything to do')}<ArrowRight className="size-3" aria-hidden /></Link>
+                    </div>
+                    <Assigned items={todo.slice(0, 3)} />
+                </section>
+            )}
             {last && (
                 <section className="grid gap-4 rounded-xl border border-stroke p-4 sm:grid-cols-[16rem_minmax(0,1fr)] sm:items-center" data-testid="resume">
                     <div className="relative aspect-video overflow-hidden rounded-lg bg-fill-2">
@@ -96,10 +142,11 @@ export function LearningHome({ quiet = false }) {
 /** The courses of this person, in three tabs: in progress, to do, completed. */
 export function MyCourses() {
     const { data, error, loading, reload, going, todo, done } = useMine();
-    const [tab, setTab] = useState('going');
+    const [search] = useSearchParams();
+    const [tab, setTab] = useState(search.get('tab') === 'todo' ? 'todo' : 'going');
     const tabs = [
         { key: 'going', label: __('In progress'), courses: going, empty: __('No course in progress. Start one from the catalogue.') },
-        { key: 'todo', label: __('To do'), courses: todo, empty: __('Nothing to do for now. The courses assigned to you will appear here.') },
+        { key: 'todo', label: __('To do'), courses: todo, empty: __('Nothing to do for now. The courses assigned to you will appear here.'), assigned: true },
         { key: 'done', label: __('Completed courses'), courses: done, empty: __('No course completed yet.') },
     ];
     const shown = tabs.find((t) => t.key === tab);
@@ -131,7 +178,7 @@ export function MyCourses() {
                     <div role="tabpanel" data-testid={`my-courses-${tab}`}>
                         {shown.courses.length === 0
                             ? <p className="text-sm text-muted-foreground">{shown.empty}</p>
-                            : <Grid courses={shown.courses} resume={tab !== 'done'} />}
+                            : shown.assigned ? <Assigned items={shown.courses} /> : <Grid courses={shown.courses} resume={tab !== 'done'} />}
                     </div>
                 </>
             )}

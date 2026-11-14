@@ -19,6 +19,7 @@ import { Training } from './pages/training';
 import { Library } from './pages/library';
 import { Courses } from './pages/courses';
 import { LearnPath, PathBuilder, Paths } from './pages/paths';
+import { Assignments } from './pages/assignments';
 import { Course } from './pages/course';
 import { CoursePreview } from './pages/course-preview';
 import { Catalogue, LearnCourse } from './pages/catalogue';
@@ -69,6 +70,7 @@ function App() {
                     <Route path="courses/:id/preview" element={<CoursePreview />} />
                     <Route path="paths" element={<Paths />} />
                     <Route path="paths/:id" element={<PathBuilder />} />
+                    <Route path="assignments" element={<Assignments />} />
                     <Route path="catalogue" element={<Catalogue />} />
                     <Route path="learn/paths/:id" element={<LearnPath />} />
                     <Route path="learn/:id" element={<LearnCourse />} />

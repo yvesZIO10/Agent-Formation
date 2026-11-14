@@ -3,8 +3,9 @@ import { CircleAlert, ShieldOff } from 'lucide-react';
 import { __ } from '../base/translate';
 import { humanError, useSubmit } from './lib';
 import { Button } from './ui/button';
+import { DatePicker } from './ui/date-picker';
 import { Dialog, DialogClose, DialogContent } from './ui/dialog';
-import { Input, Label } from './ui/input';
+import { Input, Label, NumberInput } from './ui/input';
 import { Alert, Card, Skeleton } from './ui/misc';
 
 export function PageHeader({ title, description, children }) {
@@ -25,7 +26,24 @@ export function Field({ label, name, hint, error, ...props }) {
     return (
         <div className="grid content-start gap-1.5">
             <Label htmlFor={name}>{label}</Label>
-            <Input id={name} name={name} aria-invalid={invalid || undefined} {...props} />
+            {props.type === 'number'
+                // Our − and +, never the arrows of the browser.
+                ? <NumberInput id={name} name={name} aria-invalid={invalid || undefined} {...{ ...props, type: undefined }} />
+                : <Input id={name} name={name} aria-invalid={invalid || undefined} {...props} />}
+            {invalid
+                ? <p className="text-xs text-destructive">{humanError(error)}</p>
+                : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        </div>
+    );
+}
+
+/** A day, as Field: its label, our calendar (never the browser's), its hint or its error. */
+export function DateField({ label, name, hint, error, ...props }) {
+    const invalid = error && error.param === name;
+    return (
+        <div className="grid content-start gap-1.5">
+            <Label htmlFor={name}>{label}</Label>
+            <DatePicker id={name} name={name} aria-invalid={invalid || undefined} {...props} />
             {invalid
                 ? <p className="text-xs text-destructive">{humanError(error)}</p>
                 : hint && <p className="text-xs text-muted-foreground">{hint}</p>}

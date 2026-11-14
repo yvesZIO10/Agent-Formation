@@ -1,0 +1,24 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{{ path ? 'Un parcours' : 'Une formation' }} à suivre : {{ title }}{% endblock %}
+
+{% block content %}
+	<div>
+		Bonjour {{ first_name }},
+
+		<p>
+			{{ company }} vous a attribué {{ path ? 'le parcours' : 'la formation' }} <strong>{{ title }}</strong>.
+			{% if mandatory %}
+				C'est obligatoire : à terminer avant le <strong>{{ due }}</strong> inclus.
+			{% elseif due %}
+				C'est conseillé, idéalement avant le {{ due }}.
+			{% else %}
+				C'est conseillé.
+			{% endif %}
+		</p>
+
+		<p>
+			<a href="{{ url }}" class="button">{{ path ? 'Ouvrir le parcours' : 'Ouvrir la formation' }}</a>
+		</p>
+	</div>
+{% endblock %}

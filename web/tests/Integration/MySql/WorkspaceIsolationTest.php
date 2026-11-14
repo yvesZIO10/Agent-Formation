@@ -85,6 +85,13 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'PUT /api/workspaces/[uuid:id]/paths/[uuid:pid]/courses',
         'GET /api/workspaces/[uuid:id]/catalogue/paths',
         'GET /api/workspaces/[uuid:id]/catalogue/paths/[uuid:pid]',
+        'GET /api/workspaces/[uuid:id]/assignments',
+        'POST /api/workspaces/[uuid:id]/assignments',
+        'PATCH /api/workspaces/[uuid:id]/assignments/[uuid:aid]',
+        'DELETE /api/workspaces/[uuid:id]/assignments/[uuid:aid]',
+        'GET /api/workspaces/[uuid:id]/assignments/mine',
+        'GET /api/workspaces/[uuid:id]/notifications',
+        'POST /api/workspaces/[uuid:id]/notifications/read',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources',
         'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources/[uuid:xid]',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/duplicate',
@@ -728,7 +735,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item',
+            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item', 'assignment', 'assignment_notice', 'notification',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(
