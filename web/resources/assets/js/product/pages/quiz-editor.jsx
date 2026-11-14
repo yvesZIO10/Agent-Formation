@@ -110,7 +110,7 @@ function Question({ question, rank, count, onChange, onMove, onRemove }) {
             {['single', 'multiple'].includes(question.type) && <Choices question={question} onChange={change} />}
             {question.type === 'true_false' && (
                 <div className="flex gap-4 text-sm" role="radiogroup" aria-label={__('Right answer')}>
-                    {[[true, __('True')], [false, __('False')]].map(([value, label]) => (
+                    {[[true, __('True (quiz)')], [false, __('False (quiz)')]].map(([value, label]) => (
                         <label key={label} className="flex items-center gap-2">
                             <input type="radio" checked={question.answers[0] === value} onChange={() => change({ answers: [value] })} className="size-4 accent-[var(--primary)]" />
                             {label}
