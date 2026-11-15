@@ -605,3 +605,23 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 **Pas fait, à dire si besoin** : modifier ou retirer sa question ou sa réponse (le masquage vient avec la modération, PR 4).
 
 **Ce qui reste** : la modération (PR 4). Données d'essai ajoutées : deux questions d'Awa sur « Essai visuel », ta réponse, deux fils de conversation.
+
+## Palier 5, PR 4 : la modération (15/11)
+
+**Décidé par le fondateur (15/11)** : publication tout de suite, puis signalement et masquage. Appliqué tel que proposé : le créateur, l'admin et le propriétaire masquent et rétablissent ; rien ne se supprime sans trace ; un message masqué reste visible de son seul auteur, marqué comme masqué.
+
+**Ce qui est livré**
+- **Signaler** un avis, une question ou une réponse d'un autre : un bouton « Signaler », un motif (offensant, publicité, hors sujet, faux, autre) et des détails facultatifs. Une fois par personne ; l'auteur ne sait pas qui l'a signalé. L'équipe formation est prévenue par la cloche au premier signalement.
+- **À modérer**, une entrée du menu de l'équipe, deux onglets. **Signalés** : le message, la formation, son auteur, chaque signalement avec son motif ; « Le garder » clôt les signalements, « Masquer » demande pourquoi. **Masqués** : qui, quand et pourquoi, et « Rétablir ».
+- **Un message masqué** disparaît pour tous, sauf pour son auteur, qui voit « Masqué par la modération : vous seul le voyez encore. » Un avis masqué ne compte plus dans la moyenne ; une réponse retenue masquée remet la question dans « Questions à traiter » ; une question masquée ne reçoit plus de réponse.
+- **La trace** : chaque geste (masquer, rétablir, garder) est écrit dans `moderation_log`, avec qui, quand et pourquoi.
+- **Tables** `content_report` et `moderation_log`. Le genre du message est libre : le signalement d'une étape de tuto (C6) y entrera sans refonte. Effacement, dérive du schéma et cloisonnement à jour.
+- **Tests** : `ModerationTest`, 3 tests (signalement et refus, une fois par personne, cloche, file, masquage avec motif, vu de son seul auteur, rétablissement et trace ; réponse retenue masquée, avis masqué hors de la moyenne, « Le garder » ; un apprenant ne modère rien ; autre entreprise). La suite complète passe (1 589 tests), phpstan et phpcs propres.
+
+**Essayé à l'écran** : Awa signale ta réponse sous sa question (« Faux ou trompeur ») ; elle arrive dans « À modérer » et ta cloche sonne ; tu la masques avec un motif ; Awa ne la voit plus et sa question attend de nouveau ; toi, son auteur, tu la vois marquée masquée ; tu la rétablis depuis « Masqués ». Les détails d'un signalement n'ont pas été saisis à l'écran (un clic est parti trop tôt) : ils sont couverts par le test.
+
+**Corrigé en route** : l'onglet affichait « Signalé » au singulier (clé partagée avec le bouton) ; il dit « Signalés ».
+
+**Pas fait, à dire si besoin** : prévenir l'auteur quand son message est masqué ; masquer directement un message sans signalement.
+
+**Le palier 5 est fini.** Les six étapes du test sont passées à l'écran le 15/11. Données d'essai ajoutées : le signalement d'Awa et sa trace.

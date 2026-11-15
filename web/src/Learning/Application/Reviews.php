@@ -62,13 +62,15 @@ class Reviews
      */
     public function of(CourseEntity $course, UserEntity $viewer): array
     {
-        $reviews = $this->list($course, $viewer);
+        $all = $this->list($course, $viewer);
+        // A review hidden by the moderation is shown to its author alone, and counts no more.
+        $reviews = array_values(array_filter($all, static fn(array $r): bool => !$r['hidden']));
         $stars = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
         foreach ($reviews as $review) {
             $stars[$review['rating']]++;
         }
         $count = count($reviews);
-        $mine = array_values(array_filter($reviews, static fn(array $r): bool => $r['mine']))[0] ?? null;
+        $mine = array_values(array_filter($all, static fn(array $r): bool => $r['mine']))[0] ?? null;
 
         return [
             'average' => $count === 0 ? null : round(array_sum(array_column($reviews, 'rating')) / $count, 1),
@@ -88,11 +90,11 @@ class Reviews
     public function list(CourseEntity $course, ?UserEntity $viewer = null): array
     {
         $rows = $this->db->fetchAllAssociative(
-            'SELECT r.id, r.user_id, r.rating, r.body, r.reply, r.reply_by, r.replied_at, r.created_at, r.updated_at, u.first_name, u.last_name
+            'SELECT r.id, r.user_id, r.rating, r.body, r.reply, r.reply_by, r.replied_at, r.hidden_at, r.created_at, r.updated_at, u.first_name, u.last_name
              FROM course_review r JOIN user u ON u.id = r.user_id
-             WHERE r.course_id = ? AND r.hidden_at IS NULL ORDER BY r.created_at DESC, r.id DESC',
-            [self::bytes($course)],
-            [ParameterType::BINARY],
+             WHERE r.course_id = ? AND (r.hidden_at IS NULL OR r.user_id = ?) ORDER BY r.created_at DESC, r.id DESC',
+            [self::bytes($course), $viewer?->getId()->getValue()->getBytes() ?? ''],
+            [ParameterType::BINARY, ParameterType::BINARY],
         );
         $me = $viewer === null ? null : $viewer->getId()->getValue()->getBytes();
         $reviews = array_map(static fn(array $row): array => [
@@ -101,6 +103,7 @@ class Reviews
             'body' => $row['body'],
             'author' => self::signature((string) $row['first_name'], (string) $row['last_name']),
             'mine' => $row['user_id'] === $me,
+            'hidden' => $row['hidden_at'] !== null,
             'created_at' => (int) $row['created_at'],
             'updated_at' => (int) $row['updated_at'],
             'reply' => $row['reply'] === null ? null : ['body' => $row['reply'], 'by' => $row['reply_by'], 'at' => (int) $row['replied_at']],

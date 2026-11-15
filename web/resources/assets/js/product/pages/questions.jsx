@@ -11,6 +11,7 @@ import { Button } from '../ui/button';
 import { Input, Label } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Editor } from './lesson-notes';
+import { HiddenNote, ReportButton } from './moderation';
 
 const when = (s) => new Date(s * 1000).toLocaleDateString(document.documentElement.lang, { dateStyle: 'medium' });
 /** « 1:05 », the second of the video where it was asked. */
@@ -59,6 +60,7 @@ function QuestionRow({ question, onOpen, course = false }) {
             <button type="button" onClick={() => onOpen(question)} className="grid w-full gap-1 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 hover:bg-fill-1" data-testid="question-row">
                 <span className="flex items-start gap-2">
                     <span className="min-w-0 flex-1 break-words text-sm font-medium">{question.title}</span>
+                    {question.hidden && <span className="shrink-0 text-xs text-warning">{__('Hidden')}</span>}
                     {question.solved && <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Answered')} />}
                 </span>
                 {question.excerpt && <span className="line-clamp-2 text-xs text-label-2">{question.excerpt}</span>}
@@ -124,7 +126,9 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
                     <Where question={question} onJump={onJump} />
                     <span>{question.author} · {when(question.created_at)}</span>
                 </span>
+                {question.hidden && <HiddenNote />}
                 {question.body && <Markdown text={question.body} />}
+                {!question.mine && <span className="justify-self-start"><ReportButton path={path} kind="question" id={question.id} /></span>}
             </div>
             <div className="grid gap-1">
                 <h4 className="text-sm font-semibold">
@@ -139,21 +143,25 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
                                 <span>{when(a.created_at)}</span>
                                 {a.accepted && <span className="inline-flex items-center gap-1 font-medium text-primary"><CheckCircle2 className="size-3.5" aria-hidden />{__('Answer kept')}</span>}
                             </span>
+                            {a.hidden && <HiddenNote />}
                             <Markdown text={a.body} />
-                            {question.can_accept && (
-                                <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => keep(a.accepted ? null : a.id)}>
-                                    {a.accepted ? __('No longer keep it') : <><CheckCircle2 />{__('Keep this answer')}</>}
-                                </Button>
-                            )}
+                            <span className="flex flex-wrap items-center gap-1">
+                                {question.can_accept && !a.hidden && (
+                                    <Button variant="ghost" size="sm" onClick={() => keep(a.accepted ? null : a.id)}>
+                                        {a.accepted ? __('No longer keep it') : <><CheckCircle2 />{__('Keep this answer')}</>}
+                                    </Button>
+                                )}
+                                {!a.mine && <ReportButton path={path} kind="answer" id={a.id} />}
+                            </span>
                         </li>
                     ))}
                 </ul>
             </div>
-            <div className="grid gap-2">
+            {!question.hidden && (<div className="grid gap-2">
                 <Label>{__('Your answer')}</Label>
                 <Editor key={`${id}:${round}`} content="" onChange={setBody} placeholder={__('Explain, point to a lesson or a moment.')} />
                 <Button size="sm" className="justify-self-start" busy={busy} disabled={!body.trim()} onClick={send}>{__('Publish the answer')}</Button>
-            </div>
+            </div>)}
         </div>
     );
 }
