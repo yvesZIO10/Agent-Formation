@@ -12,7 +12,7 @@ import { IconButton } from '../ui/icon-button';
 const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
 
 /** The editor in a box of its own, as in a text lesson. */
-function Editor({ content, onChange, placeholder, autofocus = false }) {
+export function Editor({ content, onChange, placeholder, autofocus = false }) {
     return (
         <div className="flex h-56 flex-col overflow-hidden rounded-md border border-separator" data-testid="note-editor">
             <Suspense fallback={<Loading />}>

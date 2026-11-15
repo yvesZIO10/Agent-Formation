@@ -546,3 +546,21 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 **Pas vu** : l'avertissement d'échéance passée sur une carte (il faudrait que Claude se trompe de nouveau).
 
 **Données d'essai ajoutées** : les formations « P4 · 1 » à « P4 · 5 », les parcours « Parcours P4 test », « Parcours P4 conversation » et « Parcours P4 conversation 2 », leurs attributions, les avancements et attestations d'Awa, deux fils de conversation. Toutes portent « (à supprimer) ».
+
+## Palier 5, PR 1 : les annonces (15/11)
+
+**Décidé par le fondateur (15/11)** : un e-mail pour une annonce (et, plus tard, pour la réponse retenue) ; le reste par la cloche. Plan du palier : `docs/notes/lot-6-palier-5-plan.md`.
+
+**Ce qui est livré**
+- **Écrire une annonce** : un onglet Annonces dans le constructeur de la formation (créateur, admin, propriétaire). Un titre et un texte mis en forme, comme une leçon de texte ; la modifier ou la retirer. Une modification ne prévient personne de nouveau.
+- **Prévenir** : à la publication, chaque inscrit (sauf l'auteur) reçoit la cloche « Annonce : … » et un e-mail court « Annonce : … » avec le lien vers la formation.
+- **Lire** : sur la page de la formation, avant le programme ; dans le lecteur, sous le programme, la dernière annonce (« Voir les N annonces »). Rien ne s'affiche tant qu'il n'y en a pas.
+- **Dans le fil** : `post_announcement`, toujours après un clic. La carte montre la formation lue sur le serveur et le texte tel que les inscrits le liront.
+- **Table** `course_announcement` ; effacement, dérive du schéma et cloisonnement à jour. L'e-mail part par un événement, comme celui d'une attribution.
+- **Tests** : `AnnouncementsTest`, 3 tests (cloche et e-mail une seule fois, lecture par l'apprenant, modification silencieuse, retrait ; refus, apprenant, brouillon, autre entreprise ; le fil avec clic, l'apprenant refusé, une formation d'ailleurs). La suite complète passe (1 552 tests), phpstan et phpcs propres.
+
+**Essayé à l'écran** : l'annonce « Nouvelle vidéo de connexion » écrite dans le constructeur de « P4 · 1 » ; e-mail et cloche d'Awa ; la page de la formation et le lecteur côté Awa, en sombre et sur mobile ; une annonce publiée depuis le fil, après un clic.
+
+**Corrigé en route** : dans le lecteur, à 1024 px de large, la vidéo débordait de 44 px sur la colonne de droite (sa grille prenait la largeur de la barre de boutons). Le défaut existait avant ; la colonne est maintenant bornée, et la barre passe à la ligne.
+
+**Ce qui reste** : les avis (PR 2), le forum de questions (PR 3), la modération (PR 4). Données d'essai ajoutées : deux annonces sur « P4 · 1 » et « P4 · 2 », un fil de conversation.

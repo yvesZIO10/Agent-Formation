@@ -12,6 +12,7 @@ import { fileSize } from '../course-files';
 import { contents } from './courses';
 import { duration } from './library';
 import { played } from '../media/VideoFile.jsx';
+import { CourseAnnouncements } from './announcements';
 import { LessonNotes } from './lesson-notes';
 import { QuizPlayer, previewQuiz } from './quiz-player';
 
@@ -300,6 +301,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                             <ul className="list-disc pl-5 text-sm text-label-2">{course.requirements.map((line) => <li key={line}>{line}</li>)}</ul>
                         </section>
                     )}
+                    {onRecord && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} />}
                     <section>
                         <h2 className="mb-1 font-sans text-base font-semibold">{__('Programme')}</h2>
                         <p className="mb-3 text-sm text-label-3">{sectionLine(lessons)}</p>
@@ -419,7 +421,10 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                             )}
                     </div>
                 </div>
-                <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} />
+                <div className="grid min-w-0 content-start gap-6">
+                    <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} />
+                    {onRecord && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />}
+                </div>
             </div>
         </div>
     );

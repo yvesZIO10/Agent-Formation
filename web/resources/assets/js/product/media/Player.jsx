@@ -374,7 +374,7 @@ export function Player({ workspace, mediaId, layout = 'canvas', onSteps, startAt
 
     const inThread = layout === 'thread';
     const screen = (
-        <div className="grid min-w-0 content-start gap-2">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
             <div className="overflow-hidden rounded-xl bg-black">
                 <video
                     ref={video}

@@ -6,6 +6,7 @@ namespace Conversation\Infrastructure;
 
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\Tools\AssignCourseTool;
+use Conversation\Application\Tools\PostAnnouncementTool;
 use Conversation\Application\Tools\BuildCourseTool;
 use Conversation\Application\Tools\BuildPathTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
@@ -49,6 +50,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         BuildPathTool::class,
         AssignCourseTool::class,
         WhoIsLateTool::class,
+        PostAnnouncementTool::class,
     ];
 
     public function __construct(
