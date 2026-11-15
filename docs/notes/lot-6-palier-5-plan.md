@@ -19,6 +19,8 @@ Le test du palier, tiré du backlog : un salarié pose une question, tu réponds
 
 ## Ce que je propose, à valider
 
+**Validé le 15/11** : les avis après une leçon terminée ; la publication tout de suite, avec signalement et masquage ; tout inscrit répond ; un e-mail pour une annonce et pour la réponse retenue. Les autres lignes restent à confirmer.
+
 | Sujet | Ma proposition |
 | --- | --- |
 | **Qui peut laisser un avis** | Une personne inscrite qui a terminé au moins une leçon. Une note de 1 à 5 étoiles, et un texte facultatif. Un seul avis par personne, qu'elle peut modifier ou retirer |
