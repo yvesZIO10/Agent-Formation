@@ -46,11 +46,11 @@ function Days({ moment, options, value, onChange }) {
 }
 
 /** The e-mail as the learner reads it, the fields filled with an example. */
-function Preview({ subject, body }) {
-    const due = new Date(Date.now() + 3 * 86400000).toLocaleDateString('fr-FR');
+function Preview({ moment, subject, body }) {
+    const due = new Date(Date.now() + (moment === 'before' ? 3 : -2) * 86400000).toLocaleDateString('fr-FR');
     const fill = (text) => FIELDS.reduce((t, f, i) => t.replaceAll(f, ['Awa', __('Getting started with Word'), due][i]), text);
     return (
-        <div className="grid content-start gap-3 rounded-xl border border-hairline bg-fill-1 p-4" data-testid="reminder-preview">
+        <div className="grid content-start gap-3 self-start rounded-xl border border-hairline bg-fill-1 p-4 lg:sticky lg:top-4" data-testid="reminder-preview">
             <p className="text-xs text-label-3">{__('Preview, with an example')}</p>
             <div className="grid gap-3 rounded-lg border border-stroke bg-surface p-4">
                 <p className="text-sm"><span className="text-label-3">{__('Subject:')}</span> <span className="font-medium">{fill(subject)}</span></p>
@@ -188,10 +188,10 @@ export function Reminders({ company }) {
                     </div>
                     <Button busy={busy} onClick={save} className="justify-self-start">{__('Save the reminders')}</Button>
                 </div>
-                <Preview subject={rule[subjectKey]} body={rule[bodyKey]} />
+                <Preview moment={moment} subject={rule[subjectKey]} body={rule[bodyKey]} />
             </div>
             <div className="mt-8 grid gap-3">
-                <h3 className="text-base font-semibold">{__('Sent')}</h3>
+                <h3 className="text-base font-semibold">{__('History of the sends')}</h3>
                 <History rows={data.history} />
             </div>
         </Card>
