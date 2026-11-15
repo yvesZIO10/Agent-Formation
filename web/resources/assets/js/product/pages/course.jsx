@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
 import { CourseAnnouncementsEditor } from './announcements';
+import { CourseReviewsEditor } from './reviews';
 import { api, canSeeTeams, cn, humanError, upload, useResource, useSubmit } from '../lib';
 import { FileSender, fileSize } from '../course-files';
 import { useSession } from '../shell';
@@ -905,7 +906,7 @@ export function Course() {
 
     // What the last change answered is the course: no second read.
     const course = saved ?? data.course;
-    const tabs = [['programme', __('Programme')], ['sheet', __('Sheet')], ['publication', __('Publication')], ['announcements', __('Announcements')]];
+    const tabs = [['programme', __('Programme')], ['sheet', __('Sheet')], ['publication', __('Publication')], ['announcements', __('Announcements')], ['reviews', __('Reviews')]];
 
     return (
         <>
@@ -934,6 +935,7 @@ export function Course() {
             {tab === 'sheet' && <Sheet key={course.updated_at} course={course} base={base} software={data.software} categories={data.categories} onSaved={setSaved} />}
             {tab === 'publication' && <Publication course={course} coursePath={coursePath} onSaved={setSaved} />}
             {tab === 'announcements' && <CourseAnnouncementsEditor coursePath={coursePath} published={course.status === 'published'} />}
+            {tab === 'reviews' && <CourseReviewsEditor coursePath={coursePath} />}
         </>
     );
 }

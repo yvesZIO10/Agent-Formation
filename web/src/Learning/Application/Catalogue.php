@@ -33,6 +33,7 @@ class Catalogue
         private EntityManagerInterface $em,
         private Courses $courses,
         private QuizAttempts $attempts,
+        private Reviews $reviews,
     ) {
     }
 
@@ -46,10 +47,12 @@ class Catalogue
     {
         $rows = $this->rows($user);
         $waiting = $this->waiting($rows);
+        $ratings = $this->reviews->ratings(array_column($rows, 'id'));
 
         return array_map(static fn(array $c): array => $c + [
             'waiting_for' => $waiting[$c['id']] ?? null,
             'locked' => isset($waiting[$c['id']]),
+            'rating' => $ratings[$c['id']] ?? null,
         ], $rows);
     }
 
@@ -124,6 +127,7 @@ class Catalogue
             'last_lesson_id' => $enrollment?->getLastLesson() === null ? null : (string) $enrollment->getLastLesson()->getId(),
             'progress' => $progress,
             'completed' => $this->finished($course, $user),
+            'rating' => $this->reviews->ratings([(string) $course->getId()])[(string) $course->getId()] ?? null,
         ];
     }
 

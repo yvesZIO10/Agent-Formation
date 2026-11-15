@@ -405,6 +405,9 @@ function noticeOf(n) {
     if (n.kind === 'overdue') {
         return [__('Late: :title', { title: n.title }), __('It was due on :date', { date: day(n.body) })];
     }
+    if (n.kind === 'review_reply') {
+        return [__('Answer to your review: :title', { title: n.title }), n.body ? __('By :name', { name: n.body }) : null];
+    }
     if (n.kind === 'announcement') {
         return [__('Announcement: :title', { title: n.title }), n.body ? __('In « :course »', { course: n.body }) : null];
     }
