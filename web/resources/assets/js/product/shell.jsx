@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Bell, BookMarked, BookOpen, CalendarClock, ChartNoAxesColumn, Route as RouteIcon, Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
+    Award, Bell, BookMarked, BookOpen, CalendarClock, ChartNoAxesColumn, Route as RouteIcon, Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -79,6 +79,7 @@ function navigation(role) {
         { to: '/app', label: __('Home'), icon: House, end: true },
         { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
         { to: '/app/my-courses', label: __('My courses'), icon: BookMarked },
+        { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
         canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },
         canManage(role) && { to: '/app/invitations', label: __('Invitations'), icon: Mail },
         canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
@@ -88,6 +89,7 @@ function navigation(role) {
         canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
         canSeeTeams(role) && { to: '/app/assignments', label: __('Assignments'), icon: CalendarClock },
         canSeeTeams(role) && { to: '/app/tracking', label: __('Tracking'), icon: ChartNoAxesColumn },
+        canManage(role) && { to: '/app/certificates/company', label: __('Certificates'), icon: ShieldCheck },
         canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
         canSeeTeams(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
         canManage(role) && { to: '/app/company', label: __('Company'), icon: Building2 },
@@ -402,6 +404,9 @@ function noticeOf(n) {
     }
     if (n.kind === 'overdue') {
         return [__('Late: :title', { title: n.title }), __('It was due on :date', { date: day(n.body) })];
+    }
+    if (n.kind === 'certificate') {
+        return [__('Certificate obtained: :title', { title: n.title }), __('It is in My certificates.')];
     }
     if (n.kind === 'assignment') {
         return [__('To follow: :title', { title: n.title }), n.body ? __('By :date', { date: new Date(`${n.body}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' }) }) : null];

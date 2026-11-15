@@ -97,6 +97,12 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/tracking/quiz-grants',
         'GET /api/workspaces/[uuid:id]/reminders',
         'PUT /api/workspaces/[uuid:id]/reminders',
+        'GET /api/workspaces/[uuid:id]/certificates/mine',
+        'GET /api/workspaces/[uuid:id]/certificates',
+        'PUT /api/workspaces/[uuid:id]/certificates/template',
+        'GET /api/workspaces/[uuid:id]/certificates/preview',
+        'POST /api/workspaces/[uuid:id]/certificates/[uuid:cid]/[revoke|restore:action]',
+        'GET /api/workspaces/[uuid:id]/certificates/[uuid:cid]/pdf',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources',
         'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources/[uuid:xid]',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/duplicate',
@@ -255,6 +261,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/media-worker/jobs/[uuid:id]/[complete|fail:result]',
         // A page of a guide for the worker's Chromium: only by its signed link, 404 otherwise (GuideRenderTest).
         'GET /render/[uuid:id]/[:page]',
+        // The public check of a certificate: valid or revoked, the name, the course, the date (CertificatesTest).
+        'GET /verifier',
+        'GET /verifier/[*:code]',
         'POST /api/auth/basic',
         'POST /api/auth/invitation',
         'POST /api/auth/invitation/signup',
@@ -740,12 +749,12 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item', 'assignment', 'assignment_notice', 'notification', 'quiz_attempt_grant', 'reminder_rule', 'reminder_log',
+            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item', 'assignment', 'assignment_notice', 'notification', 'quiz_attempt_grant', 'reminder_rule', 'reminder_log', 'certificate_template', 'certificate',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(
                 "SELECT * FROM $table WHERE workspace_id = ?" . match ($table) {
-                    'workspace_usage', 'reminder_rule' => '',
+                    'workspace_usage', 'reminder_rule', 'certificate_template' => '',
                     'conversation_event' => ' ORDER BY seq',
                     default => ' ORDER BY id',
                 },

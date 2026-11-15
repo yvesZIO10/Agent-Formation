@@ -14,6 +14,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Laminas\Diactoros\Stream;
+use Learning\Application\Certificates;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Middlewares\ExceptionMiddleware;
 use Presentation\Response\Response;
@@ -37,6 +38,7 @@ class RenderRequestHandler implements RequestHandlerInterface
         private GuidePages $pages,
         private MediaStore $store,
         private WorkspaceScope $scope,
+        private Certificates $certificates,
     ) {
     }
 
@@ -48,7 +50,13 @@ class RenderRequestHandler implements RequestHandlerInterface
         if (!RenderLinks::valid($id, $page, $query['e'] ?? null, $query['s'] ?? null)) {
             throw new NotFoundException();
         }
-        // The signature names one video: it is read whatever the company, as the worker does.
+        // The signature names one video, or one certificate: it is read whatever the company, as the worker does.
+        if ($page === Certificates::PAGE) {
+            $html = $this->scope->global(fn(): ?string => $this->certificates->render($id)) ?? throw new NotFoundException();
+
+            return self::html($html, 'https://none.invalid');
+        }
+
         return $this->scope->global(function () use ($id, $page): ResponseInterface {
             $asset = $this->em->find(MediaAssetEntity::class, new Id($id));
             if (!$asset instanceof MediaAssetEntity || $asset->getStatus() !== MediaAssetEntity::READY) {
