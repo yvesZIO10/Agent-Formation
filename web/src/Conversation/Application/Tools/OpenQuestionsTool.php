@@ -32,7 +32,7 @@ final class OpenQuestionsTool extends TrainingTool
             'name' => $this->name(),
             'description' => "Liste les questions des apprenants qui attendent encore une réponse retenue, la plus ancienne d'abord : "
                 . "la formation, la leçon, qui l'a posée, quand, et combien de réponses elle a déjà. Lecture seule, rien ne change. "
-                . "On y répond sur la page Questions.",
+                . "On y répond sur la page Questions, dont le lien s'affiche de lui-même sous l'outil : ne recopie aucun chemin.",
             'input_schema' => $this->schema([]),
         ];
     }

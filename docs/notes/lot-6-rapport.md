@@ -593,8 +593,15 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 - **Tables** `course_question` et `course_answer` (avec `hidden_at`, prêtes pour la modération) ; effacement, dérive du schéma et cloisonnement à jour.
 - **Tests** : `QuestionsTest`, 4 tests (refus sans inscription, refus des questions invalides, cloches et lien, réponse de l'admin, réponse retenue avec e-mail une seule fois, file à traiter, recherche, qui retient ; brouillon et autre entreprise ; outil en lecture seule). La suite complète passe (1 580 tests), phpstan et phpcs propres.
 
-**Essayé à l'écran** : Awa pose une question sur « Essai visuel », à 0:28 de la vidéo ; le fil s'ouvre avec le moment cliquable. Le côté équipe formation (Questions à traiter, répondre, retenir) est couvert par les tests et reste à essayer avec ton compte.
+**Essai complet à l'écran (15/11)**, avec ton compte et celui d'Awa :
+1. Awa pose une question sur « Essai visuel », à 0:28 de la vidéo : ta cloche sonne, elle est dans « Questions à traiter ».
+2. Tu réponds (« Équipe formation ») puis tu retiens la réponse : la liste devient « Rien à traiter ».
+3. Awa reçoit deux cloches et l'e-mail « Réponse à votre question : … » (vu dans Mailpit) ; le lien de la cloche ouvre la leçon, la vidéo à 0:28, la question ouverte avec la réponse retenue.
+4. Awa pose une seconde question ; dans ton fil, « Quelles questions attendent une réponse ? » la liste, sans clic.
+5. Le lecteur en mobile et en sombre : rien ne déborde.
+
+**Corrigé en route** : l'assistant recopiait le chemin « /app/questions » en texte nu. La ligne de l'outil porte maintenant un lien « Voir les questions » (et « Voir le suivi » pour `who_is_late`), et l'outil dit à l'assistant de ne recopier aucun chemin.
 
 **Pas fait, à dire si besoin** : modifier ou retirer sa question ou sa réponse (le masquage vient avec la modération, PR 4).
 
-**Ce qui reste** : la modération (PR 4). Données d'essai ajoutées : la question d'Awa « Où se trouve le bouton Enregistrer ? (à supprimer) ».
+**Ce qui reste** : la modération (PR 4). Données d'essai ajoutées : deux questions d'Awa sur « Essai visuel », ta réponse, deux fils de conversation.
