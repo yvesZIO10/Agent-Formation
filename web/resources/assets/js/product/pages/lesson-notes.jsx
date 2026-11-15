@@ -86,7 +86,7 @@ function Note({ note, title, onJump, onSave, onRemove }) {
  * lesson, at the moment of the video when it plays; a moment clicked plays it
  * again. Seen by their author alone.
  */
-export function LessonNotes({ path, lesson, lessons, playing, now, onJump }) {
+export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare = false }) {
     const [notes, setNotes] = useState([]);
     const [all, setAll] = useState(false);
     const [body, setBody] = useState('');
@@ -146,9 +146,9 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump }) {
     const titleOf = (id) => lessons.find((l) => l.id === id)?.title;
 
     return (
-        <section className="grid gap-3 rounded-xl border border-stroke p-4" data-testid="lesson-notes">
+        <section className={cn('grid gap-3', !bare && 'rounded-xl border border-stroke p-4')} data-testid="lesson-notes">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-sans text-sm font-semibold">{__('My notes')}</h2>
+                {bare ? <p className="text-xs text-label-3">{__('Seen by you alone.')}</p> : <h2 className="font-sans text-sm font-semibold">{__('My notes')}</h2>}
                 <div className="flex rounded-lg bg-fill-1 p-0.5 text-xs" role="tablist" aria-label={__('My notes')}>
                     {[[false, __('This lesson')], [true, __('Whole course')]].map(([value, label]) => (
                         <button

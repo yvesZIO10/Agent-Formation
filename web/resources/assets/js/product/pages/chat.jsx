@@ -48,6 +48,7 @@ const toolLabels = () => ({
     assign_course: __('Assign the course'),
     send_to_learners: __('Send to the employees'),
     post_announcement: __('Publish the announcement'),
+    open_questions: __('Questions waiting'),
 });
 
 const toolLabel = (name) => toolLabels()[name] || name;

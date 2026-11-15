@@ -15,6 +15,7 @@ import { played } from '../media/VideoFile.jsx';
 import { CourseAnnouncements } from './announcements';
 import { CourseReviews, RatingLine } from './reviews';
 import { LessonNotes } from './lesson-notes';
+import { LessonQuestions } from './questions';
 import { QuizPlayer, previewQuiz } from './quiz-player';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
@@ -217,10 +218,12 @@ export function CoursePreview() {
  * other. The preview records nothing; the catalogue hands `onStart`, which
  * enrolls and says where to begin.
  */
-export function CourseReader({ course, workspace, banner = null, crumb = null, startLabel, onStart, initial = null, onRecord, quizOf }) {
+export function CourseReader({ course, workspace, banner = null, crumb = null, startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
     const [current, setCurrent] = useState(initial);
-    // A moment asked by a note: the lesson opens there, its player started again.
-    const [seek, setSeek] = useState(null);
+    // A moment asked by a note or a question: the lesson opens there, its player started again.
+    const [seek, setSeek] = useState(initial && initialAt !== null ? { lesson: initial, at: initialAt, n: 0 } : null);
+    // Beside a lesson: the questions of the course, or one's own notes.
+    const [pane, setPane] = useState('questions');
     const at = useRef(0);
     const top = useRef(null);
     const base = `/api/workspaces/${workspace.id}`;
@@ -390,14 +393,45 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                         </section>
                     )}
                     {onRecord && !lesson.locked && (
-                        <LessonNotes
-                            path={`${base}/catalogue/${course.id}`}
-                            lesson={lesson}
-                            lessons={lessons}
-                            playing={['tutorial', 'video', 'audio'].includes(lesson.type)}
-                            now={() => at.current}
-                            onJump={jump}
-                        />
+                        <section className="grid gap-3 rounded-xl border border-stroke p-4">
+                            <div role="tablist" aria-label={__('Beside the lesson')} className="flex gap-1 border-b border-hairline">
+                                {[['questions', __('Questions')], ['notes', __('My notes')]].map(([key, label]) => (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={pane === key}
+                                        onClick={() => setPane(key)}
+                                        className={cn('-mb-px border-b-2 px-3 pb-2 text-sm transition-colors duration-150', pane === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                            {pane === 'questions'
+                                ? (
+                                    <LessonQuestions
+                                        key={lesson.id}
+                                        path={`${base}/catalogue/${course.id}`}
+                                        lesson={lesson}
+                                        playing={plays(lesson)}
+                                        now={() => at.current}
+                                        onJump={jump}
+                                        initial={lesson.id === initial ? question : null}
+                                    />
+                                )
+                                : (
+                                    <LessonNotes
+                                        path={`${base}/catalogue/${course.id}`}
+                                        lesson={lesson}
+                                        lessons={lessons}
+                                        playing={['tutorial', 'video', 'audio'].includes(lesson.type)}
+                                        now={() => at.current}
+                                        onJump={jump}
+                                        bare
+                                    />
+                                )}
+                        </section>
                     )}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
                         {index > 0

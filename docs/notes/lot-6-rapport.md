@@ -579,3 +579,22 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 **Essayé à l'écran** : Awa donne 4 étoiles et un texte sur « P4 · 1 » ; la carte du catalogue affiche « ★ 4,0 (1) » ; tu réponds depuis l'onglet Avis ; Awa reçoit la cloche et voit la réponse, sur ordinateur et sur mobile, en sombre.
 
 **Ce qui reste** : le forum de questions (PR 3), la modération (PR 4). Données d'essai ajoutées : l'avis d'Awa sur « P4 · 1 » et ta réponse.
+
+## Palier 5, PR 3 : le forum de questions (15/11)
+
+**Décidé par le fondateur (15/11)** : tout inscrit répond ; un e-mail seulement pour la réponse retenue. Appliqué tel que proposé : la question se rattache à la leçon et à la seconde de la vidéo ; la réponse retenue est marquée par l'auteur de la question ou par l'équipe formation (créateur, admin, propriétaire).
+
+**Ce qui est livré**
+- **Dans le lecteur**, sous la leçon : deux onglets, Questions et Mes notes. Questions : celles de la leçon ou de toute la formation, une recherche (titre, texte et réponses), « Poser une question » (un titre, des détails facultatifs, rattachée à la leçon et, pour une vidéo, à la seconde en cours). Une question ouverte montre son texte, ses réponses (la retenue en tête, « Équipe formation » sur celles de l'équipe), le moment cliquable qui rejoue la vidéo, et le champ pour répondre.
+- **Questions à traiter** : une entrée Questions dans le menu (créateur, admin, propriétaire), celles sans réponse retenue, la plus ancienne d'abord ; on y ouvre une question, on répond, on retient une réponse.
+- **Prévenir** : la cloche au créateur de la formation, aux admins et au propriétaire à chaque question ; à l'auteur de la question à chaque réponse ; quand une réponse est retenue, la cloche à son auteur et la cloche plus un e-mail à l'auteur de la question. Le lien ramène à la leçon, à la seconde, la question ouverte.
+- **Refus** : poser ou répondre sans être inscrit (403), retenir une réponse sans être l'auteur ni l'équipe (403).
+- **Dans la conversation** : `open_questions`, en lecture seule, sans clic.
+- **Tables** `course_question` et `course_answer` (avec `hidden_at`, prêtes pour la modération) ; effacement, dérive du schéma et cloisonnement à jour.
+- **Tests** : `QuestionsTest`, 4 tests (refus sans inscription, refus des questions invalides, cloches et lien, réponse de l'admin, réponse retenue avec e-mail une seule fois, file à traiter, recherche, qui retient ; brouillon et autre entreprise ; outil en lecture seule). La suite complète passe (1 580 tests), phpstan et phpcs propres.
+
+**Essayé à l'écran** : Awa pose une question sur « Essai visuel », à 0:28 de la vidéo ; le fil s'ouvre avec le moment cliquable. Le côté équipe formation (Questions à traiter, répondre, retenir) est couvert par les tests et reste à essayer avec ton compte.
+
+**Pas fait, à dire si besoin** : modifier ou retirer sa question ou sa réponse (le masquage vient avec la modération, PR 4).
+
+**Ce qui reste** : la modération (PR 4). Données d'essai ajoutées : la question d'Awa « Où se trouve le bouton Enregistrer ? (à supprimer) ».
