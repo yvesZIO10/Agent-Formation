@@ -306,8 +306,8 @@ export function CompanyCertificates() {
                                                 <PdfLink certificate={c} base={base} />
                                                 <a className={badgeLink} href={c.verify_url} target="_blank" rel="noreferrer"><ExternalLink className="size-3.5" />{__('Public page')}</a>
                                                 {c.revoked
-                                                    ? <Button size="sm" variant="outline" onClick={() => restore(c)}><RotateCcw />{__('Restore the certificate')}</Button>
-                                                    : <Button size="sm" variant="outline" onClick={() => setRevoking(c)}>{__('Revoke')}</Button>}
+                                                    ? <button type="button" className={badgeLink} onClick={() => restore(c)}><RotateCcw className="size-3.5" />{__('Restore the certificate')}</button>
+                                                    : <button type="button" className={cn(badgeLink, 'text-destructive')} onClick={() => setRevoking(c)}><ShieldX className="size-3.5" />{__('Revoke')}</button>}
                                             </div>
                                         </li>
                                     ))}

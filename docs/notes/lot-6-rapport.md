@@ -519,8 +519,8 @@ C'est le test du plan, en cinq étapes. Le créateur était dans Chrome, avec le
 - **Tables** `certificate` et `certificate_template`. Effacement, dérive du schéma et cloisonnement à jour.
 - **Tests** : `CertificatesTest`, 2 tests (délivrance une fois, parcours, cloche, impression par le worker et ses refus, PDF lu par son titulaire et par l'admin seulement, page publique, révocation et rétablissement, modèle figé à la délivrance, droits, autre entreprise). Les tests de cloisonnement, du worker et du rendu passent (496 tests). phpstan et phpcs propres.
 
-**Essayé** : le cron a délivré d'office trois attestations à Awa pour ses formations déjà terminées, et le vrai media-worker en a fait les PDF. L'attestation imprimée (A4 paysage), la page publique sur mobile, en clair et en sombre, et un code inconnu. Corrigés en route : le texte tassé en haut de l'attestation ; un champ « Phrase » trop haut.
+**Essayé** : le cron a délivré d'office trois attestations à Awa pour ses formations déjà terminées, et le vrai media-worker en a fait les PDF. L'attestation imprimée (A4 paysage), la page publique sur mobile, en clair et en sombre, et un code inconnu. Dans Chrome, la page Attestations : l'aperçu suit la saisie du signataire, une attestation révoquée avec son motif puis rétablie, la liste en mobile 390 px et en sombre ; le PDF fabriqué par le worker, une seule page. Mes attestations vide sur ton compte. Corrigés en route : le texte tassé en haut de l'attestation ; un champ « Phrase » trop haut ; « Révoquer » plus haut que les pastilles voisines.
 
 **À noter** : le titre est libre, mais « Décernée à » reste au féminin (attestation). Les créateurs ne voient pas la page Attestations : elle est réservée à l'admin et au propriétaire, comme les relances.
 
-**Ce qui reste** : le contrôle à l'écran de Mes attestations et de la page Attestations dans Chrome ; ton test du palier 4.
+**Ce qui reste** : Mes attestations remplie, vue par Awa (non vue : il faut sa session) ; ton test du palier 4.
