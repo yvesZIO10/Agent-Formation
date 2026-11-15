@@ -16,6 +16,7 @@ use Cron\Infrastructure\Listeners\RetireMedia;
 use Cron\Infrastructure\Listeners\SaveLastRun;
 use Easy\EventDispatcher\Attributes\Listener;
 use Easy\EventDispatcher\Priority;
+use Learning\Application\Reminders;
 
 #[Listener(RenewSubscriptions::class)]
 #[Listener(RemindExpiringSubscriptions::class)]
@@ -26,6 +27,7 @@ use Easy\EventDispatcher\Priority;
 #[Listener(ErasePreviews::class)]
 #[Listener(RetireMedia::class)]
 #[Listener(ProcessPrivacyErasureRequests::class)]
+#[Listener(Reminders::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker
 // running after a longer pause must not mark its own recovery as interrupted.
 #[Listener(SaveLastRun::class, Priority::HIGH)]

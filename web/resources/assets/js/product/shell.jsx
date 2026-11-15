@@ -396,6 +396,13 @@ function noticeOf(n) {
     if (n.kind === 'quiz_grant') {
         return [__('One attempt more: :title', { title: n.title }), __('The quiz is open to you again.')];
     }
+    const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' });
+    if (n.kind === 'due_soon') {
+        return [__('Due soon: :title', { title: n.title }), __('By :date', { date: day(n.body) })];
+    }
+    if (n.kind === 'overdue') {
+        return [__('Late: :title', { title: n.title }), __('It was due on :date', { date: day(n.body) })];
+    }
     if (n.kind === 'assignment') {
         return [__('To follow: :title', { title: n.title }), n.body ? __('By :date', { date: new Date(`${n.body}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' }) }) : null];
     }

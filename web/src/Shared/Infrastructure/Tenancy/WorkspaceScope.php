@@ -19,6 +19,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * - global(): payment webhooks and callbacks, reading an invitation by its
  *   token, deleting one's own account, reading a workstation by its token and
  *   a pairing code by its hash, a page of a guide by its signed link (render).
+ *
+ * within() is the way back in, for a task of the cron that works company by company.
  */
 class WorkspaceScope
 {
@@ -78,6 +80,28 @@ class WorkspaceScope
             return $access();
         } finally {
             $this->isGlobal = $wasGlobal;
+            $this->apply();
+        }
+    }
+
+    /**
+     * As if inside this workspace, nobody's memberships read, then back to how it was: the cron, company by company.
+     *
+     * @template T
+     * @param callable():T $access
+     * @return T
+     */
+    public function within(WorkspaceEntity $workspace, callable $access): mixed
+    {
+        [$was, $wasGlobal] = [$this->workspace, $this->isGlobal];
+        $this->workspace = $workspace->getId();
+        $this->isGlobal = false;
+        $this->apply();
+
+        try {
+            return $access();
+        } finally {
+            [$this->workspace, $this->isGlobal] = [$was, $wasGlobal];
             $this->apply();
         }
     }

@@ -485,3 +485,22 @@ C'est le test du plan, en cinq étapes. Le créateur était dans Chrome, avec le
 **Essayé à l'écran** : la page dans Chrome (compteurs, onglets, détails, filtre) ; une formation « Essai suivi (à supprimer) » au quiz d'un seul essai, ratée par Awa ; « Accorder un essai » depuis le suivi ; Awa voit « Essais restants : 1 » et la cloche « Un essai de plus » ; l'export lu ; la page sur mobile ; `who_is_late` dans un fil. Corrigés en route : un second essai pouvait être accordé pendant l'essai en cours ; « 1 essais » et « terminé(s) » ; les titres coupés dans le détail sur mobile.
 
 **Ce qui reste :** les relances (PR 4) et les attestations (PR 5). Données d'essai ajoutées : la formation « Essai suivi (à supprimer) », l'essai raté et l'essai accordé d'Awa, un fil « Qui est en retard ». Données d'essai ajoutées : le parcours « Prise en main Word (à supprimer) », deux attributions à l'équipe « Yves Sieni », Awa dans cette équipe.
+
+## Palier 4, PR 4 : les relances (15/11)
+
+**Décidé par le fondateur (14/11)** : l'admin règle les jours, avant l'échéance et après si la personne est en retard ; il réécrit l'objet et le texte d'un modèle fourni, avec des champs ; chaque envoi est noté.
+
+**Ce qui est livré**
+- **La section Relances de la page Entreprise** (admin, propriétaire) : un interrupteur ; les jours avant l'échéance (7, 3, 2, 1, le jour même) et de retard (1, 3, 7, 14), cinq au plus de chaque ; deux e-mails, « avant » et « de retard », avec `{prénom}`, `{formation}`, `{échéance}` insérés au curseur ; « Texte fourni » remet le modèle ; l'aperçu de l'e-mail rempli d'un exemple ; l'historique des envois (date, personne, formation, moment, envoyée ou non).
+- **L'envoi** : une tâche du cron, une fois par jour à partir de 8 h (heure du serveur, UTC), pour les attributions obligatoires non terminées. Chaque relance est écrite dans `reminder_log` avant de partir : une clé unique (personne, formation, échéance, moment, jour) garantit qu'elle ne part qu'une fois. Enregistrer le réglage fait relire l'entreprise le jour même, sans renvoyer ce qui est parti. Un e-mail qui échoue est noté « Non envoyée ».
+- **La cloche** : « Échéance proche » ou « En retard », au même moment que l'e-mail.
+- **Tables** `reminder_rule` et `reminder_log` ; `WorkspaceScope::within()` pour que le cron lise chaque entreprise dans son propre cloisonnement.
+- **Tests** : `RemindersTest`, 2 tests (jours choisis, une seule fois, champs remplis, conseillé non relancé, échec noté, relances coupées, droits, refus, autre entreprise) ; isolation et effacement à jour. phpstan et phpcs propres. Dans la suite complète, `ConversationTest` a échoué une fois (401), puis passé seul (27/27) : intermittent, sans lien.
+
+**À valider par toi** : deux modèles plutôt qu'un (le texte « avant » ne convient pas au retard) ; les jours par défaut (3 et 1 avant, 1 et 7 de retard, relances actives) ; l'heure d'envoi, 8 h UTC.
+
+**Essayé à l'écran** : la section dans Chrome ; un champ inséré au curseur dans l'objet ; l'aperçu suit la saisie ; « Texte fourni » ; un jour décoché, enregistré (« Relances enregistrées ») ; mobile 390 px sans débordement ; thème sombre. Corrigés en route : l'aperçu s'étirait sur toute la hauteur ; le titre de l'historique disait « Envoyée » ; l'exemple de retard montrait une date à venir.
+
+**Pas encore vu** : un envoi réel par le cron. Il partira de lui-même à 8 h UTC : le « Parcours Word » de l'équipe « Yves Sieni » arrive à échéance le 16/11, la relance « 1 jour avant » ira à toi et à Awa s'il n'est pas terminé (Mailpit, cloche, historique).
+
+**Ce qui reste :** les attestations (PR 5).
