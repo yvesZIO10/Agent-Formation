@@ -625,3 +625,23 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 **Pas fait, à dire si besoin** : prévenir l'auteur quand son message est masqué ; masquer directement un message sans signalement.
 
 **Le palier 5 est fini.** Les six étapes du test sont passées à l'écran le 15/11. Données d'essai ajoutées : le signalement d'Awa et sa trace.
+
+## Palier 6, PR 1 : mettre en vente (15/11)
+
+**Décidé par le fondateur (11/11 et 15/11)** : validation par le super-admin avant la mise en ligne ; commission, remboursements et rythme des reversements réglés dans le super-admin ; frais Paystack à la charge de l'entreprise. Appliqué tel que proposé : le créateur prépare la fiche, le propriétaire ou l'admin l'envoie ; un prix changé en ligne ne repasse pas en validation.
+
+**Ce qui est livré**
+- **L'onglet Vente** du constructeur : le prix en francs CFA (500 à 5 000 000), la catégorie de la place de marché, le texte de la vitrine (repris de la description), les leçons en aperçu libre (au moins une gardée pour les acheteurs), et « Forum et annonces ouverts aux acheteurs ». L'état de la fiche et le motif de la plateforme. « Envoyer à la validation », puis « Retirer la demande » ou « Retirer de la vente », réservés au propriétaire et aux admins.
+- **Le super-admin, Place de marché** : « À valider » (la fiche, le programme, les leçons en aperçu) avec « Mettre en ligne » ou « Refuser » avec un motif ; « En vente » avec « Retirer de la vente » et un motif ; « Catégories » sur deux niveaux, communes à toutes les entreprises.
+- **Réglages, Facturation, Place de marché** : la commission (0 à 50 %), le délai de remboursement (0 à 60 jours) et le rythme des reversements (chaque semaine ou chaque mois), contrôlés côté serveur. Ils serviront aux PR 3 et 5.
+- **La cloche** de l'équipe à chaque décision ; son lien ouvre l'onglet Vente.
+- **Tables** `listing` et `market_category` ; effacement, dérive du schéma et cloisonnement à jour.
+- **Tests** : `ListingsTest`, 3 tests (fiche vierge, prix, catégorie et leçons refusés, le créateur n'envoie pas, refus avec motif et cloche, mise en ligne, nouveau prix sans revalidation, retrait ; une formation brouillon n'est pas vendue ; catégories sur deux niveaux ; l'administration fermée à une entreprise ; autre entreprise). La suite complète passe (1 610 tests), phpstan et phpcs propres.
+
+**Essayé à l'écran**, avec ton compte : deux catégories créées ; la fiche de « Essai visuel » remplie (15 000 F CFA, Word, une leçon en aperçu, forum ouvert) et envoyée ; mise en ligne dans « À valider » ; ta cloche « En vente » ouvre l'onglet Vente.
+
+**Corrigé en route** : un lien vers un onglet du constructeur (`?tab=sale`) ouvrait toujours le Programme.
+
+**À faire de ton côté** : régler la commission, le délai de remboursement et le rythme dans Réglages, Facturation (les valeurs affichées, 20 %, 14 jours et chaque mois, sont mes propositions et ne sont pas enregistrées).
+
+**Ce qui reste** : la vitrine publique (PR 2), le compte acheteur et l'achat (PR 3), le panier (PR 4), les revenus et reversements (PR 5), les coupons (PR 6). Données d'essai ajoutées : les catégories « Bureautique (à supprimer) » et « Word (à supprimer) », et « Essai visuel (à supprimer) » en vente.

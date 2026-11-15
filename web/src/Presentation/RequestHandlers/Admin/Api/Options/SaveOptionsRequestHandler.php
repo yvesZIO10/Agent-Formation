@@ -67,6 +67,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
 
         $payload = (object) $payloadValues;
         $this->normalizeBillingOptions($payload);
+        $this->normalizeMarketOptions($payload);
         $this->normalizeServerSettings($payload);
 
         foreach ((array) $payload as $key => $value) {
@@ -126,6 +127,32 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
                 'billing'
             );
         }
+    }
+
+    /**
+     * The market place (lot 6, palier 6): a commission of 0 to 50 %, a refund window of 0 (none) to 60 days,
+     * payouts every week or every month.
+     */
+    private function normalizeMarketOptions(object $payload): void
+    {
+        if (!isset($payload->market)) {
+            return;
+        }
+        $market = (array) $payload->market;
+        $rules = ['commission_percent' => [0, 50], 'refund_days' => [0, 60]];
+        foreach ($rules as $key => [$low, $high]) {
+            if (array_key_exists($key, $market)) {
+                $value = $market[$key];
+                if (!is_numeric($value) || (float) $value < $low || (float) $value > $high) {
+                    throw new UnprocessableEntityException("Give a value from {$low} to {$high}.", "market.{$key}");
+                }
+                $market[$key] = $key === 'refund_days' ? (int) $value : round((float) $value, 2);
+            }
+        }
+        if (array_key_exists('payout_every', $market) && !in_array($market['payout_every'], ['week', 'month'], true)) {
+            throw new UnprocessableEntityException('Payouts go every week or every month.', 'market.payout_every');
+        }
+        $payload->market = $market;
     }
 
     /**
