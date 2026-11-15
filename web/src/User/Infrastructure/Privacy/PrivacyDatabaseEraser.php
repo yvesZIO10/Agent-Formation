@@ -54,6 +54,8 @@ final class PrivacyDatabaseEraser
         'quiz_attempt_grant',
         'reminder_rule',
         'reminder_log',
+        'certificate_template',
+        'certificate',
         'quiz_attempt',
         'quiz_question',
         'quiz',

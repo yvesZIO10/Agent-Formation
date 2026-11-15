@@ -11,6 +11,7 @@ use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Presentation\Exceptions\HttpException;
 use Presentation\Response\JsonResponse;
+use Learning\Application\Certificates;
 use Learning\Application\CourseVideos;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -23,7 +24,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '/jobs/[uuid:id]/[complete|fail:result]', method: RequestMethod::POST)]
 class JobResultRequestHandler extends MediaWorkerApi implements RequestHandlerInterface
 {
-    public function __construct(private MediaJobs $jobs, private CourseVideos $videos)
+    public function __construct(private MediaJobs $jobs, private CourseVideos $videos, private Certificates $certificates)
     {
     }
 
@@ -31,6 +32,21 @@ class JobResultRequestHandler extends MediaWorkerApi implements RequestHandlerIn
     {
         $body = $this->payload($request);
         $video = $this->jobs->find((string) $request->getAttribute('id')) === null ? $this->courseVideo($this->videos, $request) : null;
+        $certificate = $video === null && $this->jobs->find((string) $request->getAttribute('id')) === null ? $this->certificates->job((string) $request->getAttribute('id')) : null;
+        if ($certificate !== null) {
+            if ($request->getAttribute('result') === 'fail') {
+                $this->certificates->fail($certificate);
+
+                return new JsonResponse(['status' => 'pending']);
+            }
+            try {
+                $this->certificates->complete($certificate);
+            } catch (InvalidArgumentException $invalid) {
+                throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_result');
+            }
+
+            return new JsonResponse(['status' => 'ready']);
+        }
         if ($video !== null) {
             if ($request->getAttribute('result') === 'fail') {
                 $this->videos->fail($video, mb_substr(is_string($body['reason'] ?? null) ? $body['reason'] : 'Erreur du préparateur de vidéos.', 0, 300));

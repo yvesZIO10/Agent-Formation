@@ -504,3 +504,23 @@ C'est le test du plan, en cinq étapes. Le créateur était dans Chrome, avec le
 **Pas encore vu** : un envoi réel par le cron. Il partira de lui-même à 8 h UTC : le « Parcours Word » de l'équipe « Yves Sieni » arrive à échéance le 16/11, la relance « 1 jour avant » ira à toi et à Awa s'il n'est pas terminé (Mailpit, cloche, historique).
 
 **Ce qui reste :** les attestations (PR 5).
+
+## Palier 4, PR 5 : les attestations (15/11)
+
+**Décidé par le fondateur (15/11)** : le modèle de l'entreprise règle le titre, la phrase, le nom et la fonction du signataire ; le logo et les couleurs viennent de son style. Les formations et parcours déjà terminés reçoivent leur attestation d'office, à la date de fin. La révocation est réversible (« Rétablir »), avec le motif, qui et quand, et une formation ne donne jamais une seconde attestation. Le PDF est fabriqué une fois, à la délivrance, et ne change plus.
+
+**Ce qui est livré**
+- **La délivrance** : une tâche du cron, chaque minute, délivre une attestation par formation terminée et une par parcours publié dont toutes les formations publiées sont terminées. « Mes attestations » délivre aussi sur-le-champ ce qui manque. Une clé unique (personne, formation ou parcours) garantit qu'il n'y en a qu'une. La cloche prévient « Attestation obtenue » si la fin date de moins d'un jour (pas pour l'ancien, délivré d'office).
+- **Le PDF** : le media-worker l'imprime avec Chromium, comme le guide, depuis une page signée pour une heure. A4 paysage : une bande aux couleurs de l'entreprise avec son logo, le titre, « Décernée à », le nom, la phrase, la formation, la date, le signataire, le code et le lien de vérification. Aucune modification du media-worker : il connaissait déjà les pages signées. Le fichier est rangé avec les médias de l'entreprise, effacé avec elle.
+- **Le code** : 12 signes (sans 0, O, 1 ni I), par exemple `BQGR-B5NP-PQYL`. Environ 60 bits, impossible à deviner.
+- **La page publique** `/verifier/{code}`, sans connexion : « Attestation valide » ou « Attestation révoquée », le nom, la formation ou le parcours, la date. Rien d'autre. Un champ pour saisir un code ; un code inconnu répond 404. Non indexée, en clair et en sombre.
+- **Mes attestations** (tout le monde) : chaque attestation, son état, son code, « Ouvrir le PDF », « Copier le lien de vérification ». Une attestation révoquée n'est plus remise à son titulaire.
+- **Attestations** (admin, propriétaire) : le modèle avec son aperçu en direct, pour une formation ou un parcours ; la liste de toutes les attestations ; « Révoquer » avec un motif, « Rétablir ».
+- **Tables** `certificate` et `certificate_template`. Effacement, dérive du schéma et cloisonnement à jour.
+- **Tests** : `CertificatesTest`, 2 tests (délivrance une fois, parcours, cloche, impression par le worker et ses refus, PDF lu par son titulaire et par l'admin seulement, page publique, révocation et rétablissement, modèle figé à la délivrance, droits, autre entreprise). Les tests de cloisonnement, du worker et du rendu passent (496 tests). phpstan et phpcs propres.
+
+**Essayé** : le cron a délivré d'office trois attestations à Awa pour ses formations déjà terminées, et le vrai media-worker en a fait les PDF. L'attestation imprimée (A4 paysage), la page publique sur mobile, en clair et en sombre, et un code inconnu. Dans Chrome, la page Attestations : l'aperçu suit la saisie du signataire, une attestation révoquée avec son motif puis rétablie, la liste en mobile 390 px et en sombre ; le PDF fabriqué par le worker, une seule page. Mes attestations vide sur ton compte, puis remplie dans la session d'Awa (navigateur intégré) : trois cartes, une révoquée, PDF reçu (200) pour une valide et refusé (404) pour la révoquée, mobile sans débordement. Corrigés en route : le texte tassé en haut de l'attestation ; un champ « Phrase » trop haut ; « Révoquer » plus haut que les pastilles voisines ; les cartes de Mes attestations à l'étroit sur deux colonnes (une seule colonne sous 1280 px).
+
+**À noter** : le titre est libre, mais « Décernée à » reste au féminin (attestation). Les créateurs ne voient pas la page Attestations : elle est réservée à l'admin et au propriétaire, comme les relances.
+
+**Ce qui reste** : ton test du palier 4.

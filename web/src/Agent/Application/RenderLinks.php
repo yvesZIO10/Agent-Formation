@@ -20,14 +20,20 @@ final class RenderLinks
     /** The path of a page, signed: the worker puts its own address in front. */
     public static function path(MediaAssetEntity $asset, string $page, ?int $now = null): string
     {
+        return self::signed((string) $asset->getId(), $page, $now);
+    }
+
+    /** The same for anything else the worker prints, a certificate (lot 6) for one. */
+    public static function signed(string $id, string $page, ?int $now = null): string
+    {
         $expires = ($now ?? time()) + self::SECONDS;
 
-        return "/render/{$asset->getId()}/{$page}?e={$expires}&s=" . self::signature((string) $asset->getId(), $page, $expires);
+        return "/render/{$id}/{$page}?e={$expires}&s=" . self::signature($id, $page, $expires);
     }
 
     public static function valid(string $asset, string $page, mixed $expires, mixed $signature, ?int $now = null): bool
     {
-        if (preg_match(self::PAGE, $page) !== 1 || !is_numeric($expires) || !is_string($signature) || (int) $expires < ($now ?? time())) {
+        if ((preg_match(self::PAGE, $page) !== 1 && $page !== 'certificate') || !is_numeric($expires) || !is_string($signature) || (int) $expires < ($now ?? time())) {
             return false;
         }
         $expected = self::signature($asset, $page, (int) $expires);
