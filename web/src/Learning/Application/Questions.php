@@ -41,9 +41,10 @@ class Questions
      */
     public function of(CourseEntity $course, UserEntity $viewer, ?string $lesson = null, ?string $search = null): array
     {
-        $where = 'q.course_id = ? AND q.hidden_at IS NULL';
-        $params = [self::bytes($course)];
-        $types = [ParameterType::BINARY];
+        // A question hidden by the moderation is shown to its author alone.
+        $where = 'q.course_id = ? AND (q.hidden_at IS NULL OR q.user_id = ?)';
+        $params = [self::bytes($course), $viewer->getId()->getValue()->getBytes()];
+        $types = [ParameterType::BINARY, ParameterType::BINARY];
         if ($lesson !== null && Uuid::isValid($lesson)) {
             $where .= ' AND q.lesson_id = ?';
             $params[] = Uuid::fromString($lesson)->getBytes();
@@ -86,9 +87,9 @@ class Questions
     public function thread(CourseEntity $course, string $id, UserEntity $viewer, bool $builds): ?array
     {
         $row = Uuid::isValid($id) ? $this->db->fetchAssociative(
-            self::SUMMARY . ' WHERE q.course_id = ? AND q.id = ? AND q.hidden_at IS NULL',
-            [self::bytes($course), Uuid::fromString($id)->getBytes()],
-            [ParameterType::BINARY, ParameterType::BINARY],
+            self::SUMMARY . ' WHERE q.course_id = ? AND q.id = ? AND (q.hidden_at IS NULL OR q.user_id = ?)',
+            [self::bytes($course), Uuid::fromString($id)->getBytes(), $viewer->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
         ) : false;
         if ($row === false) {
             return null;
@@ -101,15 +102,16 @@ class Questions
             'author' => Reviews::signature((string) $a['first_name'], (string) $a['last_name']),
             'staff' => self::staff($a),
             'mine' => $a['user_id'] === $me,
+            'hidden' => $a['hidden_at'] !== null,
             'accepted' => $a['id'] === $row['accepted_answer_id'],
             'created_at' => (int) $a['created_at'],
         ], $this->db->fetchAllAssociative(
-            'SELECT a.id, a.user_id, a.body, a.created_at, u.first_name, u.last_name, m.role, w.owner_id = a.user_id AS owner
+            'SELECT a.id, a.user_id, a.body, a.hidden_at, a.created_at, u.first_name, u.last_name, m.role, w.owner_id = a.user_id AS owner
              FROM course_answer a JOIN user u ON u.id = a.user_id JOIN workspace w ON w.id = a.workspace_id
              LEFT JOIN workspace_membership m ON m.workspace_id = a.workspace_id AND m.user_id = a.user_id
-             WHERE a.question_id = ? AND a.hidden_at IS NULL ORDER BY a.created_at ASC, a.id ASC',
-            [$row['id']],
-            [ParameterType::BINARY],
+             WHERE a.question_id = ? AND (a.hidden_at IS NULL OR a.user_id = ?) ORDER BY a.created_at ASC, a.id ASC',
+            [$row['id'], $me],
+            [ParameterType::BINARY, ParameterType::BINARY],
         ));
         usort($answers, static fn(array $a, array $b): int => $b['accepted'] <=> $a['accepted']);
 
@@ -161,17 +163,8 @@ class Questions
             'updated_at' => $now,
         ], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'course_id' => ParameterType::BINARY, 'lesson_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY]);
 
-        $people = $this->db->fetchFirstColumn(
-            "SELECT m.user_id FROM workspace_membership m WHERE m.workspace_id = ? AND m.role = 'admin' AND m.status = 'active'
-             UNION SELECT w.owner_id FROM workspace w WHERE w.id = ? AND w.owner_id IS NOT NULL",
-            [self::workspace($course), self::workspace($course)],
-            [ParameterType::BINARY, ParameterType::BINARY],
-        );
-        if ($course->getCreatedBy() !== null) {
-            $people[] = $course->getCreatedBy()->getId()->getValue()->getBytes();
-        }
         $me = $user->getId()->getValue()->getBytes();
-        foreach (array_unique(array_filter($people, static fn(mixed $p): bool => is_string($p) && $p !== $me)) as $person) {
+        foreach (array_diff(self::team($this->db, $course), [$me]) as $person) {
             $this->notifications->notify(Uuid::fromBytes($person)->toString(), (string) $course->getWorkspace()->getId(), 'question', $title, "/app/questions?course={$course->getId()}&question={$id}", $course->getTitle());
         }
 
@@ -240,6 +233,27 @@ class Questions
         }
     }
 
+    /**
+     * Who is told of what the learners write: who built the course, the admins and the owner.
+     *
+     * @return list<string> their ids, as bytes
+     */
+    public static function team(Connection $db, CourseEntity $course): array
+    {
+        $workspace = self::workspace($course);
+        $people = $db->fetchFirstColumn(
+            "SELECT m.user_id FROM workspace_membership m WHERE m.workspace_id = ? AND m.role = 'admin' AND m.status = 'active'
+             UNION SELECT w.owner_id FROM workspace w WHERE w.id = ? AND w.owner_id IS NOT NULL",
+            [$workspace, $workspace],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($course->getCreatedBy() !== null) {
+            $people[] = $course->getCreatedBy()->getId()->getValue()->getBytes();
+        }
+
+        return array_values(array_unique(array_filter($people, 'is_string')));
+    }
+
     /** Enrolled in the course: who may ask and answer from the catalogue. */
     public function follows(CourseEntity $course, UserEntity $user): bool
     {
@@ -250,7 +264,7 @@ class Questions
         ) !== false;
     }
 
-    private const SUMMARY = 'SELECT q.id, q.course_id, q.lesson_id, q.at_ms, q.user_id, q.title, q.body, q.accepted_answer_id, q.created_at, q.updated_at,
+    private const SUMMARY = 'SELECT q.id, q.course_id, q.lesson_id, q.at_ms, q.user_id, q.title, q.body, q.accepted_answer_id, q.hidden_at, q.created_at, q.updated_at,
         u.first_name, u.last_name, c.title AS course_title, l.title AS lesson_title,
         (SELECT COUNT(*) FROM course_answer a WHERE a.question_id = q.id AND a.hidden_at IS NULL) AS answers
         FROM course_question q JOIN user u ON u.id = q.user_id JOIN course c ON c.id = q.course_id LEFT JOIN lesson l ON l.id = q.lesson_id';
@@ -272,6 +286,7 @@ class Questions
             'mine' => $row['user_id'] === $viewer->getId()->getValue()->getBytes(),
             'answers' => (int) $row['answers'],
             'solved' => $row['accepted_answer_id'] !== null,
+            'hidden' => $row['hidden_at'] !== null,
             'created_at' => (int) $row['created_at'],
             'updated_at' => (int) $row['updated_at'],
         ];

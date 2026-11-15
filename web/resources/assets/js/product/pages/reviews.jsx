@@ -7,6 +7,7 @@ import { api, cn, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Label, Textarea } from '../ui/input';
 import { Card } from '../ui/misc';
+import { HiddenNote, ReportButton } from './moderation';
 
 const number = (n) => new Intl.NumberFormat(document.documentElement.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
 const when = (s) => new Date(s * 1000).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' });
@@ -99,6 +100,7 @@ function Review({ review, children = null }) {
                 {review.mine && <span className="text-xs text-primary">{__('Your review')}</span>}
                 <span className="text-xs text-label-3">{when(review.updated_at)}</span>
             </div>
+            {review.hidden && <HiddenNote />}
             {review.body && <p className="whitespace-pre-line break-words text-sm text-label-2">{review.body}</p>}
             {review.reply && (
                 <div className="ml-3 grid gap-1 border-l-2 border-primary/40 pl-3">
@@ -183,7 +185,11 @@ export function CourseReviews({ path }) {
             {state.can_review
                 ? <MyReview key={state.mine?.id ?? 'new'} mine={state.mine} path={reviews} onSaved={(d) => { setFresh(d); reload(); }} />
                 : !state.mine && <p className="text-sm text-label-3">{__('Finish a lesson to give your review.')}</p>}
-            {others.length > 0 && <ul className="grid divide-y divide-hairline">{others.map((r) => <Review key={r.id} review={r} />)}</ul>}
+            {others.length > 0 && (
+                <ul className="grid divide-y divide-hairline">
+                    {others.map((r) => <Review key={r.id} review={r}><span className="justify-self-start"><ReportButton path={path} kind="review" id={r.id} /></span></Review>)}
+                </ul>
+            )}
         </section>
     );
 }
