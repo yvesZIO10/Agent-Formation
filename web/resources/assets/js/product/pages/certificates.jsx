@@ -76,7 +76,7 @@ export function MyCertificates() {
                 </EmptyState>
             )}
             {rows.length > 0 && (
-                <ul className="grid gap-4 md:grid-cols-2" data-testid="my-certificates">
+                <ul className="grid gap-4 xl:grid-cols-2" data-testid="my-certificates">
                     {rows.map((c) => (
                         <li key={c.id}>
                             <Card className={cn('grid h-full gap-4 p-5', c.revoked && 'opacity-80')}>
