@@ -524,3 +524,25 @@ C'est le test du plan, en cinq étapes. Le créateur était dans Chrome, avec le
 **À noter** : le titre est libre, mais « Décernée à » reste au féminin (attestation). Les créateurs ne voient pas la page Attestations : elle est réservée à l'admin et au propriétaire, comme les relances.
 
 **Ce qui reste** : ton test du palier 4.
+
+## Test du palier 4, joué par Claude à la demande du fondateur (15/11)
+
+Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur intégré avec celui d'Awa (apprenante), sans raccourci par la base.
+
+| Étape | Résultat |
+| --- | --- |
+| 1. Un parcours de 5 tutos avec un quiz, ordre imposé, attribué à une équipe en obligatoire | ✅ Cinq formations faites dans le constructeur, un tuto de la bibliothèque chacune, la cinquième avec un quiz de 8 questions écrit par l'IA. « Parcours P4 test (à supprimer) », dans l'ordre, publié, attribué à l'équipe Yves Sieni (2 personnes). Échéance au 16/11 et non à 2 jours : avec une relance « 1 jour avant », c'est la seule façon de la voir partir aujourd'hui |
+| 2. Le membre voit le parcours dans « À faire » et la cloche le prévient | ✅ « À faire » d'Awa : Parcours, Obligatoire, avant le 16 novembre. Cloche « À suivre : Parcours P4 test ». E-mail « Un parcours à suivre » à Awa et à toi |
+| 3. Une relance à 1 jour avant : l'e-mail part et apparaît dans l'historique | ✅ Relances enregistrées, le cron l'a envoyée dans la minute (11 h 39) à Awa et à toi ; la relance du matin de « Parcours Word » n'est pas repartie. L'historique de la page Entreprise montre les deux envois |
+| 4. Le membre termine le parcours, obtient l'attestation, son code se vérifie | ✅ Awa : les cinq formations dans l'ordre (cadenas levés un à un), le quiz réussi à 100 %. Six attestations délivrées (cinq formations, le parcours). PDF du parcours : « PARCOURS », « Terminé le 15/11/2026 ». `/verifier/LMAE-S9DH-QGHP` : « Attestation valide » |
+| 5. Le suivi : qui a terminé, qui est en retard ; l'export CSV | ✅ avec un défaut corrigé. Onglet Parcours : « 2 personnes, 1 terminé » ; l'export a la ligne de chacun. **Défaut** : la colonne « Terminé le » d'un parcours restait vide |
+| 6. Dans un seul fil, assembler un parcours et l'attribuer à une équipe | ✅ avec un défaut corrigé. **Défaut** : « avant le 20/11 » est devenu le 20 novembre **2025** sur la carte : Claude ne connaissait pas la date du jour. Annulé sans confirmer. Rejoué après correction : deux cartes, deux clics, échéance au 20/11/2026, 2 personnes inscrites et prévenues |
+
+**Corrigé (PR de ce test)**
+- Claude reçoit la date du jour dans le fil écrit et dans la voix ; une date sans année est la prochaine à venir.
+- La carte d'attribution prévient quand l'échéance est déjà passée (« le clic sera refusé ») ; le serveur la refusait déjà.
+- Le suivi date un parcours terminé du jour où sa dernière formation l'a été, à l'écran et dans l'export.
+
+**Pas vu** : l'avertissement d'échéance passée sur une carte (il faudrait que Claude se trompe de nouveau).
+
+**Données d'essai ajoutées** : les formations « P4 · 1 » à « P4 · 5 », les parcours « Parcours P4 test », « Parcours P4 conversation » et « Parcours P4 conversation 2 », leurs attributions, les avancements et attestations d'Awa, deux fils de conversation. Toutes portent « (à supprimer) ».

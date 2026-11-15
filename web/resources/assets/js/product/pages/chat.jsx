@@ -308,6 +308,9 @@ function AssignOfCard({ input, workspace }) {
                     ? __('Mandatory, to finish by :date', { date: input?.due_on ? new Date(`${input.due_on}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' }) : '—' })
                     : __('Advised')}
             </p>
+            {input?.due_on && input.due_on < new Date().toLocaleDateString('sv-SE') && (
+                <p className="text-destructive">{__('This due date is already past: the click will be refused. Ask for another one.')}</p>
+            )}
         </div>
     );
 }

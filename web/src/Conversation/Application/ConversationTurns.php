@@ -353,7 +353,7 @@ class ConversationTurns
         $body = [
             'model' => $model->getModelKey(),
             'max_tokens' => 8000,
-            'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md'),
+            'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today(),
             'messages' => $this->history($conversation),
             'stream' => true,
         ];
@@ -752,5 +752,17 @@ class ConversationTurns
     private function readable(Throwable $e): string
     {
         return $e instanceof RuntimeException ? $e->getMessage() : 'Une erreur est survenue pendant la réponse.';
+    }
+
+    /**
+     * The day, which Claude does not know (test du palier 4 : « avant le 20/11 » became 2025): a date written
+     * without its year is the next one to come.
+     */
+    public static function today(?\DateTimeImmutable $now = null): string
+    {
+        $now ??= new \DateTimeImmutable();
+
+        return "\n\n# Aujourd'hui\n\nNous sommes le " . $now->format('d/m/Y') . ' (' . $now->format('Y-m-d') . ').'
+            . ' Une date donnée sans année est la prochaine à venir : jamais une date passée.';
     }
 }

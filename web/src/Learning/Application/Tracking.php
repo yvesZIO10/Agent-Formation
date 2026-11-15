@@ -78,7 +78,12 @@ class Tracking
                 if (!$path['started'] && $given === null) {
                     continue;
                 }
-                $rows[] = $this->row($id, 'path', $path, $given, $path['courses_done'], $path['courses_count']) + ['completed_at' => null, 'quizzes' => []];
+                // A path is finished the day its last course is (test du palier 4 : the date stayed empty).
+                $ends = array_map(static fn(string $course): ?int => $finished["$id:$course"] ?? null, $path['course_ids']);
+                $rows[] = $this->row($id, 'path', $path, $given, $path['courses_done'], $path['courses_count']) + [
+                    'completed_at' => $path['completed'] && $ends !== [] ? max($ends) : null,
+                    'quizzes' => [],
+                ];
             }
         }
 
