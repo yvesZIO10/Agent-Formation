@@ -229,6 +229,7 @@ class LearningPaths
             'poster_url' => $courses[0]['poster_url'] ?? null,
             'started' => array_filter($courses, static fn(array $c): bool => (bool) $c['enrolled']) !== [],
             'completed' => $courses !== [] && $done === count($courses),
+            'course_ids' => array_column($courses, 'id'),
         ];
 
         return $withCourses ? $view + ['courses' => $courses] : $view;

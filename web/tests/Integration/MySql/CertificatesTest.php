@@ -47,6 +47,11 @@ final class CertificatesTest extends AgentTestCase
         $mine = $this->json($this->request('GET', "$this->base/certificates/mine", $this->c->learner))['data'];
         self::assertEqualsCanonicalizing([['course', 'Insérer un tableau'], ['course', 'Mettre en forme'], ['path', 'Bien démarrer avec Word']], array_map(static fn(array $c): array => [$c['kind'], $c['title']], $mine));
         $byTitle = array_column($mine, null, 'title');
+        // The tracking dates the path with its last course (test du palier 4 : the date stayed empty).
+        $rows = $this->json($this->request('GET', "$this->base/tracking", $this->c->admin))['data']['rows'];
+        $row = array_values(array_filter($rows, static fn(array $r): bool => $r['kind'] === 'path' && $r['id'] === $path))[0];
+        self::assertTrue($row['completed']);
+        self::assertSame(date('Y-m-d'), date('Y-m-d', (int) $row['completed_at']));
         $certificate = $byTitle['Insérer un tableau'];
 
         // The worker prints it: the signed page, the one file it may write, the PDF checked in the storage.
