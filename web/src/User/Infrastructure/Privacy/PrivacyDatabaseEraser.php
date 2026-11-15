@@ -57,6 +57,7 @@ final class PrivacyDatabaseEraser
         'certificate_template',
         'certificate',
         'course_announcement',
+        'course_review',
         'quiz_attempt',
         'quiz_question',
         'quiz',

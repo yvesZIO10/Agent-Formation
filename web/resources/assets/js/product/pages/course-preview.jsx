@@ -13,6 +13,7 @@ import { contents } from './courses';
 import { duration } from './library';
 import { played } from '../media/VideoFile.jsx';
 import { CourseAnnouncements } from './announcements';
+import { CourseReviews, RatingLine } from './reviews';
 import { LessonNotes } from './lesson-notes';
 import { QuizPlayer, previewQuiz } from './quiz-player';
 
@@ -264,6 +265,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                                 <Badge>{levelLabels()[course.level] ?? course.level}</Badge>
                                 <span>{contents(course)}</span>
                                 {course.software && <span>· {course.software.name}</span>}
+                                {course.rating && <a href="#avis" className="hover:text-label-1"><RatingLine rating={course.rating} /></a>}
                             </p>
                             <div className="grid justify-items-start gap-2 pt-2">
                                 <Button className="h-10 px-6" disabled={lessons.length === 0 || Boolean(course.waiting_for)} onClick={start}>{startLabel ?? __('Start the course')}</Button>
@@ -309,6 +311,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                             <Sections course={course} lessons={lessons} current={null} onOpen={setCurrent} progress={progress ?? {}} />
                         </div>
                     </section>
+                    {onRecord && <CourseReviews path={`${base}/catalogue/${course.id}`} />}
                 </article>
             </div>
         );

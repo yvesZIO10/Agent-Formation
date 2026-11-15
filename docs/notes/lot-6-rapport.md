@@ -564,3 +564,18 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 **Corrigé en route** : dans le lecteur, à 1024 px de large, la vidéo débordait de 44 px sur la colonne de droite (sa grille prenait la largeur de la barre de boutons). Le défaut existait avant ; la colonne est maintenant bornée, et la barre passe à la ligne.
 
 **Ce qui reste** : les avis (PR 2), le forum de questions (PR 3), la modération (PR 4). Données d'essai ajoutées : deux annonces sur « P4 · 1 » et « P4 · 2 », un fil de conversation.
+
+## Palier 5, PR 2 : les avis et les notes (15/11)
+
+**Décidé par le fondateur (15/11)** : un avis dès qu'une leçon est terminée ; publié tout de suite (le signalement et le masquage viennent avec la modération, PR 4). Appliqué tel que proposé : signé du prénom et de l'initiale, une réponse du créateur sous l'avis.
+
+**Ce qui est livré**
+- **Donner son avis** sur la page de la formation : 1 à 5 étoiles (nos propres boutons, au clavier comme à la souris), un texte facultatif de 2 000 caractères. Un avis par personne : le modifier, le retirer. Refusé (403) tant qu'aucune leçon n'est terminée ; la page dit « Terminez une leçon pour donner votre avis ».
+- **La note** : la moyenne et le nombre d'avis sur chaque carte du catalogue (« ★ 4,0 (1) ») et en tête de la page de la formation ; la moyenne, les étoiles et la répartition de 5 à 1 au-dessus des avis.
+- **Répondre** : un onglet Avis dans le constructeur (créateur, admin, propriétaire), avec une réponse sous chaque avis, modifiable ou retirée. L'auteur de l'avis est prévenu par la cloche à la première réponse. La réponse reste quand l'avis est réécrit.
+- **Table** `course_review` (avec `hidden_at`, prête pour la modération) ; effacement, dérive du schéma et cloisonnement à jour.
+- **Tests** : `ReviewsTest`, 2 tests (refus avant une leçon, refus des notes invalides, signature, un seul avis, moyenne au catalogue et sur la page, répartition, réponse et cloche, réponse gardée, retrait ; autre entreprise). La suite complète passe (1 564 tests), phpstan et phpcs propres.
+
+**Essayé à l'écran** : Awa donne 4 étoiles et un texte sur « P4 · 1 » ; la carte du catalogue affiche « ★ 4,0 (1) » ; tu réponds depuis l'onglet Avis ; Awa reçoit la cloche et voit la réponse, sur ordinateur et sur mobile, en sombre.
+
+**Ce qui reste** : le forum de questions (PR 3), la modération (PR 4). Données d'essai ajoutées : l'avis d'Awa sur « P4 · 1 » et ta réponse.

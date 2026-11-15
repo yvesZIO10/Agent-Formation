@@ -13,6 +13,7 @@ import { contents } from './courses';
 import { CourseReader } from './course-preview';
 import { learnerQuiz } from './quiz-player';
 import { PathCards } from './paths';
+import { RatingLine } from './reviews';
 
 const ALL = 'all';
 const levelLabels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
@@ -55,6 +56,7 @@ export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
             </div>
             <span className="line-clamp-2 text-sm font-medium text-label-1">{course.title}</span>
             {course.subtitle && <span className="line-clamp-2 text-xs text-label-2">{course.subtitle}</span>}
+            <RatingLine rating={course.rating} />
             <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
                 {course.waiting_for && <Badge variant="outline" className="max-w-full"><Lock className="size-3 shrink-0" aria-hidden /><span className="truncate">{__('After :course', { course: course.waiting_for })}</span></Badge>}
                 {course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
