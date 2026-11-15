@@ -23,6 +23,7 @@ import { Assignments } from './pages/assignments';
 import { Tracking } from './pages/tracking';
 import { QuestionsToHandle } from './pages/questions';
 import { ModerationQueue } from './pages/moderation';
+import { MarketAdmin } from './admin/market';
 import { CompanyCertificates, MyCertificates } from './pages/certificates';
 import { Course } from './pages/course';
 import { CoursePreview } from './pages/course-preview';
@@ -115,6 +116,7 @@ function App() {
                     <Route path="coupons" element={<CouponsList />} />
                     <Route path="coupons/new" element={<CouponScreen />} />
                     <Route path="coupons/:id" element={<CouponScreen />} />
+                    <Route path="market" element={<MarketAdmin />} />
                     <Route path="models" element={<Models />} />
                     <Route path="settings" element={<SettingsIndex />} />
                     <Route path="settings/*" element={<SettingsScreen />} />

@@ -410,6 +410,12 @@ function noticeOf(n) {
     if (n.kind === 'review_reply') {
         return [__('Answer to your review: :title', { title: n.title }), n.body ? __('By :name', { name: n.body }) : null];
     }
+    if (n.kind === 'listing_live') {
+        return [__('On sale: :title', { title: n.title }), __('The platform put it in the shop window.')];
+    }
+    if (n.kind === 'listing_rejected' || n.kind === 'listing_withdrawn') {
+        return [n.kind === 'listing_rejected' ? __('Sale refused: :title', { title: n.title }) : __('Withdrawn from the sale: :title', { title: n.title }), n.body];
+    }
     if (n.kind === 'report') {
         return [__('A message is reported: :title', { title: n.title }), __('It waits in To moderate.')];
     }

@@ -508,6 +508,20 @@ const PAGES = () => ({
                 ],
             },
             {
+                title: __('Market place'),
+                fields: [
+                    { key: 'market.commission_percent', type: 'number', min: 0, max: 50, step: 'any', required: true, default: '20', label: __('Commission (%)'), hint: __('Kept by the platform on each sale, before the payout to the company.') },
+                    { key: 'market.refund_days', type: 'number', min: 0, max: 60, required: true, default: '14', label: __('Days to ask for a refund'), hint: __('0 for no refund. A sale is paid out once this window has passed.') },
+                    {
+                        key: 'market.payout_every',
+                        type: 'select',
+                        label: __('Payouts'),
+                        default: 'month',
+                        options: opts([['week', __('Every week')], ['month', __('Every month')]]),
+                    },
+                ],
+            },
+            {
                 title: __('Plans given automatically'),
                 fields: [
                     {

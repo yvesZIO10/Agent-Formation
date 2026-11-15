@@ -1,11 +1,12 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Copy, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
 import { CourseAnnouncementsEditor } from './announcements';
 import { CourseReviewsEditor } from './reviews';
+import { CourseSale } from './sale';
 import { api, canSeeTeams, cn, humanError, upload, useResource, useSubmit } from '../lib';
 import { FileSender, fileSize } from '../course-files';
 import { useSession } from '../shell';
@@ -853,10 +854,11 @@ function Publication({ course, coursePath, onSaved }) {
 export function Course() {
     const { id } = useParams();
     const { role, workspace } = useSession();
-    const [tab, setTab] = useState('programme');
+    const [search] = useSearchParams();
+    const [tab, setTab] = useState(search.get('tab') ?? 'programme');
     const [saved, setSaved] = useState(null);
     // Another course, a copy just made for instance, opens on its programme.
-    useEffect(() => setTab('programme'), [id]);
+    useEffect(() => setTab(search.get('tab') ?? 'programme'), [id]); // eslint-disable-line react-hooks/exhaustive-deps
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
     const coursePath = `${base}/courses/${id}`;
@@ -906,7 +908,7 @@ export function Course() {
 
     // What the last change answered is the course: no second read.
     const course = saved ?? data.course;
-    const tabs = [['programme', __('Programme')], ['sheet', __('Sheet')], ['publication', __('Publication')], ['announcements', __('Announcements')], ['reviews', __('Reviews')]];
+    const tabs = [['programme', __('Programme')], ['sheet', __('Sheet')], ['publication', __('Publication')], ['announcements', __('Announcements')], ['reviews', __('Reviews')], ['sale', __('Sale')]];
 
     return (
         <>
@@ -936,6 +938,7 @@ export function Course() {
             {tab === 'publication' && <Publication course={course} coursePath={coursePath} onSaved={setSaved} />}
             {tab === 'announcements' && <CourseAnnouncementsEditor coursePath={coursePath} published={course.status === 'published'} />}
             {tab === 'reviews' && <CourseReviewsEditor coursePath={coursePath} />}
+            {tab === 'sale' && <CourseSale coursePath={coursePath} course={course} />}
         </>
     );
 }
