@@ -1,0 +1,18 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}Annonce : {{ title }}{% endblock %}
+
+{% block content %}
+	<div>
+		Bonjour {{ first_name }},
+
+		<p>
+			{{ author }} a publié une annonce dans la formation <strong>{{ course }}</strong> :
+			<strong>{{ title }}</strong>.
+		</p>
+
+		<p>
+			<a href="{{ url }}" class="button">Lire l'annonce</a>
+		</p>
+	</div>
+{% endblock %}

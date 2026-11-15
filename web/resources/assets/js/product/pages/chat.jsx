@@ -47,6 +47,7 @@ const toolLabels = () => ({
     who_is_late: __('Who is late'),
     assign_course: __('Assign the course'),
     send_to_learners: __('Send to the employees'),
+    post_announcement: __('Publish the announcement'),
 });
 
 const toolLabel = (name) => toolLabels()[name] || name;
@@ -284,6 +285,32 @@ function PathOfCard({ input, workspace }) {
     );
 }
 
+/** The announcement to publish: the course read from the server, the text as everyone enrolled will read it. */
+function AnnouncementOfCard({ input, workspace }) {
+    const [course, setCourse] = useState(null);
+    useEffect(() => {
+        api('GET', `/api/workspaces/${workspace.id}/courses/${input?.course}`).then((r) => setCourse(r.data)).catch(() => setCourse(false));
+    }, [workspace.id, input?.course]);
+    return (
+        <div className="grid gap-2 text-sm" data-testid="announcement-plan">
+            {course === null
+                ? <Loader2 className="size-4 animate-spin text-label-3" aria-label={__('Loading')} />
+                : course
+                    ? <p className="text-label-2">{__('In « :course », to everyone enrolled, by the bell and by e-mail.', { course: course.title })}</p>
+                    : <p className="text-destructive">{__('This course does not exist.')}</p>}
+            <div className="grid gap-1 rounded-lg border border-stroke p-3">
+                <p className="font-medium text-label-1">{input?.title}</p>
+                <div
+                    className="prose-thread min-w-0 break-words text-label-2"
+                    // The Markdown is sanitised by markdownToHtml, as everywhere in the thread.
+                    // eslint-disable-next-line react/no-danger
+                    dangerouslySetInnerHTML={{ __html: markdownToHtml(input?.body ?? '') }}
+                />
+            </div>
+        </div>
+    );
+}
+
 /** What assign_course gives, to whom, and by when: read from the server, never from what Claude says of it. */
 function AssignOfCard({ input, workspace }) {
     const [item, setItem] = useState(null);
@@ -392,8 +419,8 @@ function ConfirmationCard({ call, onDecide, workspace }) {
                 {done ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-label-3" />}
                 <span className="font-medium text-label-1">{toolLabel(call.name)}</span>
                 {call.input?.version && <span className="text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
-                {(call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title) && (
-                    <span className="truncate text-label-3">· {call.result?.course?.title || call.result?.path?.title || call.result.assignment.item.title}</span>
+                {(call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result?.announcement?.title) && (
+                    <span className="truncate text-label-3">· {call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result.announcement.title}</span>
                 )}
                 {opened && (
                     <Link to={call.result.url} className={badgeLink}>
@@ -430,6 +457,7 @@ function ConfirmationCard({ call, onDecide, workspace }) {
                     )}
                     {call.name === 'build_path' && <PathOfCard input={call.input} workspace={workspace} />}
                     {call.name === 'assign_course' && <AssignOfCard input={call.input} workspace={workspace} />}
+                    {call.name === 'post_announcement' && <AnnouncementOfCard input={call.input} workspace={workspace} />}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>

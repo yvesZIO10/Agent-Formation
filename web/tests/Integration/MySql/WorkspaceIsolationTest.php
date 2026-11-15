@@ -103,6 +103,11 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/certificates/preview',
         'POST /api/workspaces/[uuid:id]/certificates/[uuid:cid]/[revoke|restore:action]',
         'GET /api/workspaces/[uuid:id]/certificates/[uuid:cid]/pdf',
+        'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/announcements',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/announcements',
+        'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/announcements/[uuid:aid]',
+        'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/announcements/[uuid:aid]',
+        'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/announcements',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources',
         'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/resources/[uuid:xid]',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/duplicate',
@@ -749,7 +754,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item', 'assignment', 'assignment_notice', 'notification', 'quiz_attempt_grant', 'reminder_rule', 'reminder_log', 'certificate_template', 'certificate',
+            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item', 'assignment', 'assignment_notice', 'notification', 'quiz_attempt_grant', 'reminder_rule', 'reminder_log', 'certificate_template', 'certificate', 'course_announcement',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

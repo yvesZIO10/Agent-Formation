@@ -22,6 +22,7 @@ class ConversationToolbox
         'build_course',
         'publish_course',
         'assign_course',
+        'post_announcement',
         'send_to_learners',
     ];
 
