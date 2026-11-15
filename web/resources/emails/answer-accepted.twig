@@ -1,0 +1,18 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}Réponse à votre question : {{ title }}{% endblock %}
+
+{% block content %}
+	<div>
+		Bonjour {{ first_name }},
+
+		<p>
+			Votre question <strong>{{ title }}</strong>, dans la formation <strong>{{ course }}</strong>,
+			a maintenant sa réponse retenue.
+		</p>
+
+		<p>
+			<a href="{{ url }}" class="button">Lire la réponse</a>
+		</p>
+	</div>
+{% endblock %}

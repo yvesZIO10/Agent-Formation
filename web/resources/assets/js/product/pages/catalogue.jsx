@@ -188,5 +188,5 @@ export function LearnCourse() {
             toast.error(humanError(e));
         }
     };
-    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} />;
+    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} initialAt={search.get('at') === null ? null : Number(search.get('at'))} question={search.get('question')} />;
 }

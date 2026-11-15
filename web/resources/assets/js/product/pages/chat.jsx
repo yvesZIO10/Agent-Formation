@@ -48,6 +48,7 @@ const toolLabels = () => ({
     assign_course: __('Assign the course'),
     send_to_learners: __('Send to the employees'),
     post_announcement: __('Publish the announcement'),
+    open_questions: __('Questions waiting'),
 });
 
 const toolLabel = (name) => toolLabels()[name] || name;
@@ -481,9 +482,15 @@ function ToolChip({ call }) {
                 : call.status === 'failed' ? <CircleAlert className="size-3.5 text-destructive" /> : <CircleCheck className="size-3.5 text-success" />}
             {toolLabel(call.name)}
             {call.status === 'failed' && <span className="text-destructive">· {__('failed')}</span>}
+            {PAGE_TOOLS[call.name] && call.status === 'done' && call.result?.url && (
+                <Link to={call.result.url} className={cn(badgeLink, 'ml-1')}>{PAGE_TOOLS[call.name]()}<ArrowUpRight className="size-3" aria-hidden /></Link>
+            )}
         </span>
     );
 }
+
+/** The read-only tools whose page opens from their line. */
+const PAGE_TOOLS = { open_questions: () => __('See the questions'), who_is_late: () => __('See the tracking') };
 
 /** The cards that show the course they make or publish. */
 const COURSE_CARDS = ['build_course', 'publish_course', 'write_quiz', 'set_course_rules'];

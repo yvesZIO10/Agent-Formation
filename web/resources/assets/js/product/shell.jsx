@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Bell, BookMarked, BookOpen, CalendarClock, ChartNoAxesColumn, Route as RouteIcon, Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
+    Award, Bell, BookMarked, BookOpen, CalendarClock, ChartNoAxesColumn, Route as RouteIcon, Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageCircleQuestion, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -89,6 +89,7 @@ function navigation(role) {
         canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
         canSeeTeams(role) && { to: '/app/assignments', label: __('Assignments'), icon: CalendarClock },
         canSeeTeams(role) && { to: '/app/tracking', label: __('Tracking'), icon: ChartNoAxesColumn },
+        canSeeTeams(role) && { to: '/app/questions', label: __('Questions'), icon: MessageCircleQuestion },
         canManage(role) && { to: '/app/certificates/company', label: __('Certificates'), icon: ShieldCheck },
         canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
         canSeeTeams(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
@@ -407,6 +408,18 @@ function noticeOf(n) {
     }
     if (n.kind === 'review_reply') {
         return [__('Answer to your review: :title', { title: n.title }), n.body ? __('By :name', { name: n.body }) : null];
+    }
+    if (n.kind === 'question') {
+        return [__('New question: :title', { title: n.title }), n.body ? __('In « :course »', { course: n.body }) : null];
+    }
+    if (n.kind === 'question_answer') {
+        return [__('Answer to your question: :title', { title: n.title }), n.body ? __('By :name', { name: n.body }) : null];
+    }
+    if (n.kind === 'question_solved') {
+        return [__('Your question has its answer: :title', { title: n.title }), n.body ? __('Kept by :name', { name: n.body }) : null];
+    }
+    if (n.kind === 'answer_accepted') {
+        return [__('Your answer was kept: :title', { title: n.title }), n.body ? __('In « :course »', { course: n.body }) : null];
     }
     if (n.kind === 'announcement') {
         return [__('Announcement: :title', { title: n.title }), n.body ? __('In « :course »', { course: n.body }) : null];
