@@ -1,0 +1,13 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{{ subject }}{% endblock %}
+
+{% block content %}
+	<div>
+		<p>{{ body|nl2br }}</p>
+
+		<p>
+			<a href="{{ url }}" class="button">{{ path ? 'Ouvrir le parcours' : 'Ouvrir la formation' }}</a>
+		</p>
+	</div>
+{% endblock %}

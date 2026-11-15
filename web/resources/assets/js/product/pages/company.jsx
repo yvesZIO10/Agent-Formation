@@ -9,6 +9,7 @@ import { ColorPicker } from '../ui/color-picker';
 import { Label } from '../ui/input';
 import { Card } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Reminders } from './reminders';
 
 function Transfer({ company, reload }) {
     const [target, setTarget] = useState('');
@@ -264,6 +265,7 @@ export function Company() {
                     </Card>
                     <Logo company={company} reload={reload} />
                     <GuideStyle company={company} />
+                    <Reminders company={company} />
                     {role === 'owner' && <Transfer company={company} reload={async () => { await reloadSession(); await reload(); }} />}
                     <Card className="p-5 sm:p-6">
                         <h2 className="text-lg font-semibold text-destructive">{role === 'owner' ? __('Delete the company') : __('Leave the company')}</h2>

@@ -340,7 +340,7 @@ class Assignments
      *
      * @return list<UserEntity>
      */
-    private function members(WorkspaceEntity $workspace): array
+    public function members(WorkspaceEntity $workspace): array
     {
         $members = [(string) $workspace->getOwner()->getId() => $workspace->getOwner()];
         foreach ($workspace->getUsers() as $user) {
