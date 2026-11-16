@@ -14,6 +14,7 @@ use Billing\Infrastructure\Payments\WebhookEventRegistry;
 use Billing\Infrastructure\Payments\WebhookHandlerInterface;
 use JsonException;
 use Learning\Application\Purchases;
+use Learning\Application\Refunds;
 use Override;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -35,6 +36,7 @@ class PaystackWebhookHandler implements WebhookHandlerInterface
         private PaymentWebhookEventRepositoryInterface $events,
         private WebhookEventRegistry $registry,
         private Purchases $purchases,
+        private Refunds $refunds,
     ) {
     }
 
@@ -59,6 +61,10 @@ class PaystackWebhookHandler implements WebhookHandlerInterface
         try {
             if (($event->event ?? null) === 'charge.success') {
                 $this->paid($event->data->reference ?? null);
+            }
+            // A refund of the market place, done or failed at Paystack.
+            if (in_array($event->event ?? null, ['refund.processed', 'refund.failed'], true)) {
+                $this->refunds->settled($event->data->id ?? null, $event->event === 'refund.processed');
             }
         } catch (PaymentException $error) {
             // No 200: Paystack retries, and the event is not recorded as seen.

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Eye, FolderTree, Pencil, Plus, Store, Trash2, X } from 'lucide-react';
+import { Check, Eye, FolderTree, Pencil, Plus, RotateCcw, Store, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -175,6 +175,83 @@ function Categories() {
     );
 }
 
+/** The refunds asked by the buyers (decided on 16/11): granted, Paystack refunds; or refused with a reason. */
+function Refunds({ onChange }) {
+    const { data, error, loading, reload } = useResource(() => adminApi('GET', '/market/refunds'), 'market-refunds');
+    const [fresh, setFresh] = useState(null);
+    const state = fresh ?? data?.data;
+    const decide = async (item, decision, reason = null) => {
+        try {
+            setFresh((await adminApi('POST', `/market/refunds/${item.id}/${decision}`, { reason })).data);
+            onChange();
+            toast.success(decision === 'grant' ? __('Refunded: Paystack sends the money back, the buyer is told.') : __('Refused: the buyer reads why.'));
+            return true;
+        } catch (e) {
+            toast.error(humanError(e));
+            return false;
+        }
+    };
+    const statuses = () => ({ refused: __('Refused'), sent: __('Refund sent'), processed: __('Refunded'), failed: __('Failed at Paystack') });
+    if (loading && !data) {
+        return <Loading />;
+    }
+    if (error) {
+        return <LoadError error={error} retry={reload} />;
+    }
+    if (!state) {
+        return null;
+    }
+    return (
+        <div className="grid gap-4" data-testid="refunds">
+            <p className="text-sm text-label-2">
+                {state.days === 0
+                    ? __('No refund: the delay is 0 days, under Settings, Billing.')
+                    : __('A buyer asks within :days days of the purchase, while less than half of the course is followed.', { days: state.days })}
+            </p>
+            {state.requested.length === 0 && <EmptyState icon={RotateCcw} title={__('No refund to decide')}>{__('A refund a buyer asks comes here.')}</EmptyState>}
+            {state.requested.map((item) => (
+                <Card key={item.id} className="grid gap-3 p-4 sm:p-5" data-testid="refund">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="grid min-w-0 gap-1">
+                            <h3 className="break-words font-sans text-base font-semibold">{item.title}</h3>
+                            <p className="text-xs text-label-3">
+                                {item.company} · {item.buyer} ({item.email}) · {__('Bought on :date', { date: when(item.paid_at) })} · {__(':n % followed', { n: item.finished })}
+                            </p>
+                        </div>
+                        <span className="text-lg font-semibold tabular-nums">{price(item.price)}</span>
+                    </div>
+                    <p className="rounded-lg bg-fill-1 px-3 py-2 text-sm">{item.reason}</p>
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <ReasonButton label={__('Refuse')} title={__('Refuse this refund?')} description={__('The buyer keeps the course and reads your reason by e-mail.')} onSend={(reason) => decide(item, 'refuse', reason)} />
+                        <ConfirmDialog
+                            trigger={<Button size="sm"><RotateCcw />{__('Refund')}</Button>}
+                            title={__('Refund :price to :buyer?', { price: price(item.price), buyer: item.buyer })}
+                            description={__('Paystack sends the money back. The course leaves the buyer, its certificate is revoked, and the sale leaves the next payout. This cannot be undone.')}
+                            confirm={__('Refund')}
+                            onConfirm={() => decide(item, 'grant')}
+                        />
+                    </div>
+                </Card>
+            ))}
+            {state.decided.length > 0 && (
+                <Card className="p-2">
+                    <h3 className="px-2 py-1.5 font-sans text-sm font-semibold">{__('Decided')}</h3>
+                    <ul className="grid divide-y divide-hairline">
+                        {state.decided.map((item) => (
+                            <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-2 text-sm">
+                                <span className="min-w-0 flex-1 truncate">{item.title} · {item.buyer}</span>
+                                <span className="tabular-nums">{price(item.price)}</span>
+                                <span className={cn('text-xs font-medium', item.status === 'refused' || item.status === 'failed' ? 'text-destructive' : 'text-label-2')}>{statuses()[item.status]}</span>
+                                <span className="text-xs text-label-3">{item.decided_by}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </Card>
+            )}
+        </div>
+    );
+}
+
 /** « Place de marché » (lot 6, palier 6, PR 1): the courses to check, those on sale, the categories. */
 export function MarketAdmin() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/market/listings'), 'market-listings');
@@ -191,8 +268,11 @@ export function MarketAdmin() {
             return false;
         }
     };
-    const tabs = [['submitted', __('To check'), queue?.submitted.length], ['live', __('On sale'), queue?.live.length], ['categories', __('Categories')]];
-    const items = tab === 'categories' ? [] : queue?.[tab] ?? [];
+    // The refunds waiting for a decision, counted on their tab: the super-admin sees one is asked.
+    const asked = useResource(() => adminApi('GET', '/market/refunds'), 'market-refunds-count');
+    const tabs = [['submitted', __('To check'), queue?.submitted.length], ['live', __('On sale'), queue?.live.length], ['refunds', __('Refunds'), asked.data?.data.requested.length], ['categories', __('Categories')]];
+    const sheets = tab === 'submitted' || tab === 'live';
+    const items = sheets ? queue?.[tab] ?? [] : [];
     return (
         <>
             <PageHeader title={__('Market place')} description={__('The courses the companies put on sale: checked here before they go online. The commission, refunds and payouts are under Settings, Billing.')} />
@@ -212,9 +292,10 @@ export function MarketAdmin() {
                     ))}
                 </div>
                 {tab === 'categories' && <Categories />}
-                {tab !== 'categories' && loading && !data && <Loading />}
-                {tab !== 'categories' && error && <LoadError error={error} retry={reload} />}
-                {tab !== 'categories' && queue && items.length === 0 && (
+                {tab === 'refunds' && <Refunds onChange={asked.reload} />}
+                {sheets && loading && !data && <Loading />}
+                {sheets && error && <LoadError error={error} retry={reload} />}
+                {sheets && queue && items.length === 0 && (
                     <EmptyState icon={Store} title={tab === 'submitted' ? __('Nothing to check') : __('Nothing on sale yet')}>
                         {tab === 'submitted' ? __('A course a company submits comes here.') : __('The courses you put online come here.')}
                     </EmptyState>

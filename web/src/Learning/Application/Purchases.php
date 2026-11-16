@@ -197,12 +197,13 @@ class Purchases
     {
         $rows = $this->db->fetchAllAssociative(
             "SELECT i.course_id, i.workspace_id, i.title, i.price, p.paid_at, w.name AS company, l.community_open,
-                    e.completed_at, x.id AS certificate_id, x.code AS certificate_code, x.pdf AS certificate_pdf
+                    e.completed_at, rf.status AS refund_status, rf.refusal AS refund_refusal, x.id AS certificate_id, x.code AS certificate_code, x.pdf AS certificate_pdf
              FROM purchase_item i
              JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid'
              JOIN workspace w ON w.id = i.workspace_id
              LEFT JOIN listing l ON l.id = i.listing_id
              LEFT JOIN enrollment e ON e.course_id = i.course_id AND e.user_id = p.user_id
+             LEFT JOIN purchase_refund rf ON rf.purchase_item_id = i.id
              LEFT JOIN certificate x ON x.item_kind = 'course' AND x.item_id = i.course_id AND x.user_id = p.user_id AND x.revoked_at IS NULL
              WHERE p.user_id = ? AND i.course_id IS NOT NULL
              ORDER BY p.paid_at DESC, i.id ASC",
@@ -219,6 +220,8 @@ class Purchases
             'paid_at' => (int) $row['paid_at'],
             'community_open' => (bool) $row['community_open'],
             'completed' => $row['completed_at'] !== null,
+            // Asked, granted or refused (decided on 16/11): what My purchases says of it.
+            'refund' => $row['refund_status'] === null ? null : ['status' => $row['refund_status'], 'refusal' => $row['refund_refusal']],
             'certificate' => $row['certificate_id'] === null ? null : ['id' => Uuid::fromBytes($row['certificate_id'])->toString(), 'code' => $row['certificate_code'], 'pdf' => $row['certificate_pdf']],
         ], $rows);
     }
@@ -227,7 +230,7 @@ class Purchases
     public function owns(string $user, string $course): bool
     {
         return (bool) $this->db->fetchOne(
-            "SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid' WHERE p.user_id = ? AND i.course_id = ? LIMIT 1",
+            "SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid' WHERE p.user_id = ? AND i.course_id = ? AND " . PurchaseAccess::NOT_REFUNDED . ' LIMIT 1',
             [$user, $course],
             [ParameterType::BINARY, ParameterType::BINARY],
         );

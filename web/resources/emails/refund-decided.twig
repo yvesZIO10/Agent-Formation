@@ -1,0 +1,27 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{% if granted %}Remboursement accordé : {{ course }}{% else %}Remboursement refusé : {{ course }}{% endif %}{% endblock %}
+
+{% block content %}
+	<div>
+		Bonjour {{ first_name }},
+
+		{% if granted %}
+			<p>
+				Votre demande de remboursement de la formation <strong>{{ course }}</strong> est accordée.
+				Les {{ price }} reviennent sur le moyen de paiement utilisé, sous quelques jours selon votre banque ou votre opérateur.
+				La formation n'est plus dans vos achats.
+			</p>
+		{% else %}
+			<p>
+				Votre demande de remboursement de la formation <strong>{{ course }}</strong> n'est pas accordée.
+			</p>
+			<p>Motif : {{ reason }}</p>
+			<p>La formation reste dans vos achats.</p>
+		{% endif %}
+
+		<p>
+			<a href="{{ url }}" class="button">Voir mes achats</a>
+		</p>
+	</div>
+{% endblock %}

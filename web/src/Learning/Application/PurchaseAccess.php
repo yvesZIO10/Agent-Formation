@@ -18,6 +18,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 class PurchaseAccess
 {
+    /** A line refunded, or being refunded, opens nothing any more; `i` is the line of the purchase. */
+    public const NOT_REFUNDED = "NOT EXISTS (SELECT 1 FROM purchase_refund rf WHERE rf.purchase_item_id = i.id AND rf.status IN ('sent', 'processed'))";
+
     public function __construct(private Connection $db)
     {
     }
@@ -40,7 +43,7 @@ class PurchaseAccess
 
         return (bool) $this->db->fetchOne(
             "SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid'
-             WHERE p.user_id = ? AND i.workspace_id = ?" . ($courseId === null ? '' : ' AND i.course_id = ?') . ' LIMIT 1',
+             WHERE p.user_id = ? AND i.workspace_id = ? AND " . self::NOT_REFUNDED . ($courseId === null ? '' : ' AND i.course_id = ?') . ' LIMIT 1',
             $params,
             $types,
         );

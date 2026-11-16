@@ -123,6 +123,28 @@ class Paystack implements OffsitePaymentGatewayInterface
         return $url;
     }
 
+    /**
+     * A refund of a purchase of the market place, of this amount in CFA francs: what Paystack calls it. Done or not
+     * is told later by its webhook.
+     *
+     * @throws PaymentException When Paystack does not take it.
+     */
+    public function refund(string $reference, int $francs, string $note): string
+    {
+        [, $answer] = $this->client->send('POST', '/refund', [
+            'transaction' => $reference,
+            'amount' => $francs * self::SUBUNITS,
+            'currency' => CurrencyCode::XOF->value,
+            'merchant_note' => mb_substr($note, 0, 200),
+        ]);
+        $id = $answer->data->id ?? null;
+        if (($answer->status ?? null) !== true || !is_scalar($id)) {
+            throw new PaymentException('Paystack refused the refund');
+        }
+
+        return (string) $id;
+    }
+
     /** CFA francs, from the subunits Paystack counts in. */
     public static function francs(int $subunits): int
     {

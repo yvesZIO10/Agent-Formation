@@ -106,10 +106,24 @@ abstract class PaystackTestCase extends HttpTestCase
             $this->service(\Billing\Domain\Repositories\PaymentWebhookEventRepositoryInterface::class),
             $this->service(\Billing\Infrastructure\Payments\WebhookEventRegistry::class),
             $purchases,
+            $this->refunds(),
         ));
     }
 
     protected SubscriptionRenewalService $renewals;
+
+    /** The refunds of the market place, through this Paystack. */
+    protected function refunds(): \Learning\Application\Refunds
+    {
+        $refunds = new \Learning\Application\Refunds(
+            $this->service(\Doctrine\DBAL\Connection::class),
+            $this->service(Paystack::class),
+            $this->service(\Psr\EventDispatcher\EventDispatcherInterface::class),
+        );
+        $this->service(Application::class)->set(\Learning\Application\Refunds::class, $refunds);
+
+        return $refunds;
+    }
 
     /** @return array<string,mixed> */
     protected function world(): array

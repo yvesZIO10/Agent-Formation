@@ -300,7 +300,7 @@ class Catalogue
     private function hasBought(CourseEntity $course, UserEntity $user): bool
     {
         return (bool) $this->em->getConnection()->fetchOne(
-            "SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid' WHERE i.course_id = ? AND p.user_id = ? LIMIT 1",
+            "SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid' WHERE i.course_id = ? AND p.user_id = ? AND " . PurchaseAccess::NOT_REFUNDED . ' LIMIT 1',
             [$course->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes()],
             [ParameterType::BINARY, ParameterType::BINARY],
         );

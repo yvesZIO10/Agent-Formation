@@ -94,7 +94,7 @@ class Reviews
             'SELECT r.id, r.user_id, r.rating, r.body, r.reply, r.reply_by, r.replied_at, r.hidden_at, r.created_at, r.updated_at, u.first_name, u.last_name
              FROM course_review r JOIN user u ON u.id = r.user_id
              WHERE r.course_id = ? AND (r.hidden_at IS NULL OR r.user_id = ?)' . ($buyersOnly ? "
-               AND EXISTS (SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid' WHERE i.course_id = r.course_id AND p.user_id = r.user_id)" : '') . '
+               AND EXISTS (SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid' WHERE i.course_id = r.course_id AND p.user_id = r.user_id AND " . PurchaseAccess::NOT_REFUNDED . ')' : '') . '
              ORDER BY r.created_at DESC, r.id DESC',
             [self::bytes($course), $viewer?->getId()->getValue()->getBytes() ?? ''],
             [ParameterType::BINARY, ParameterType::BINARY],
