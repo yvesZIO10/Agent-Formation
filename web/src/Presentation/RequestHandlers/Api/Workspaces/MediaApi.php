@@ -35,8 +35,11 @@ abstract class MediaApi extends WorkspaceApi
         if (!$user instanceof UserEntity) {
             throw new NotFoundException(param: 'mid');
         }
-        $workspace = $ac->getGrantedWorkspace($catalogue === null ? Permission::TRAINING_REQUEST : Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
-        $learner = $ac->roleOf($user, $workspace) === WorkspaceMembershipRole::LEARNER;
+        $workspace = $catalogue === null
+            ? $ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'))
+            : $ac->getLearningWorkspace($user, $request->getAttribute('id'));
+        // A buyer of the market place, with no role in the company, reads as a learner (lot 6, palier 6, PR 3).
+        $learner = in_array($ac->roleOf($user, $workspace), [null, WorkspaceMembershipRole::LEARNER], true);
         $asset = $em->find(MediaAssetEntity::class, new Id($request->getAttribute('mid')));
         if (
             !$asset instanceof MediaAssetEntity

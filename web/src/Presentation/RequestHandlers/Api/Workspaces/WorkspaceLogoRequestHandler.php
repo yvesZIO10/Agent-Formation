@@ -45,11 +45,10 @@ class WorkspaceLogoRequestHandler extends WorkspaceApi implements RequestHandler
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
         $method = $request->getMethod();
-        $workspace = $this->ac->getGrantedWorkspace(
-            $method === 'GET' ? Permission::WORKSPACE_READ : Permission::WORKSPACE_MANAGE,
-            $user,
-            $request->getAttribute('id'),
-        );
+        // Read by its members, and by the buyers of its courses on the market place (lot 6, palier 6, PR 3).
+        $workspace = $method === 'GET'
+            ? $this->ac->getLearningWorkspace($user, $request->getAttribute('id'))
+            : $this->ac->getGrantedWorkspace(Permission::WORKSPACE_MANAGE, $user, $request->getAttribute('id'));
 
         if ($method === 'GET') {
             $png = $this->logos->png($workspace) ?? throw new NotFoundException(param: 'logo');

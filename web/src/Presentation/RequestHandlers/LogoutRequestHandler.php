@@ -42,7 +42,7 @@ class LogoutRequestHandler extends AbstractRequestHandler implements
                 (string) $user->getId()->getValue(),
                 'session',
                 (string) $user->getId()->getValue(),
-                (string) $user->getCurrentWorkspace()->getId()->getValue(),
+                (string) $user->getCurrentWorkspace()?->getId()->getValue(),
             );
         }
 

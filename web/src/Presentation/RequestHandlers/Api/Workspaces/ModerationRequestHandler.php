@@ -52,7 +52,7 @@ class ModerationRequestHandler extends WorkspaceApi implements
         try {
             $kid = $request->getAttribute('kid');
             if ($kid !== null) {
-                $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+                $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'), $request->getAttribute('kid'));
                 $role = $this->ac->roleOf($user, $workspace);
                 $course = $role !== null && $role !== WorkspaceMembershipRole::LEARNER
                     ? $this->courses->find(CourseEntity::class, $kid, $workspace)

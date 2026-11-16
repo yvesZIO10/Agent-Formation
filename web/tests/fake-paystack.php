@@ -122,6 +122,8 @@ if (preg_match('~\A/transaction/verify/(.+)\z~', $path, $match) === 1) {
         'currency' => 'XOF',
         'channel' => 'card',
         'paid_at' => '2026-11-01T09:15:02.000Z',
+        // What Paystack keeps, in subunits: 3,5 % here unless the world says otherwise.
+        'fees' => $transaction['fees'] ?? (int) round($transaction['amount'] * 0.035),
         'customer' => ['id' => 181873746, 'email' => 'paid-with@agent-formation.test'],
         'authorization' => [
             'authorization_code' => 'AUTH_fake12345',

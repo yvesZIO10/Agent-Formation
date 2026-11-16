@@ -108,7 +108,7 @@ class UpdateUserRequestHandler extends UserApi implements
                 $actor ? (string) $actor->getId()->getValue() : null,
                 'account',
                 (string) $user->getId()->getValue(),
-                (string) $user->getCurrentWorkspace()->getId()->getValue(),
+                (string) $user->getCurrentWorkspace()?->getId()->getValue(),
                 [
                     'role_changed' => property_exists($payload, 'role'),
                     'status_changed' => property_exists($payload, 'status'),

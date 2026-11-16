@@ -83,7 +83,7 @@ function Captcha({ onToken }) {
     return boot.recaptcha ? <div ref={box} /> : null;
 }
 
-function useCaptcha() {
+export function useCaptcha() {
     const [token, setToken] = useState('');
     return {
         field: boot.recaptcha ? { 'captcha-token': token } : {},

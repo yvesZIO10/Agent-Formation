@@ -137,7 +137,7 @@ class BasicAuthRequestHandler extends AuthApi implements
             (string) $user->getId()->getValue(),
             'account',
             (string) $user->getId()->getValue(),
-            (string) $user->getCurrentWorkspace()->getId()->getValue(),
+            (string) $user->getCurrentWorkspace()?->getId()->getValue(),
             [
                 'method' => 'password',
                 'reason' => $reason,

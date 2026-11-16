@@ -9,6 +9,7 @@ use Shared\Infrastructure\I18n\LocaleSettings;
 use User\Application\Commands\CreateUserCommand;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Events\UserCreatedEvent;
+use User\Domain\ValueObjects\AccountOrigin;
 use User\Domain\Exceptions\EmailTakenException;
 use User\Domain\Repositories\UserRepositoryInterface;
 use User\Domain\ValueObjects\Language;
@@ -40,7 +41,8 @@ class CreateUserCommandHandler
         $user = new UserEntity(
             email: $cmd->email,
             firstName: $cmd->firstName,
-            lastName: $cmd->lastName
+            lastName: $cmd->lastName,
+            accountOrigin: $cmd->buyer ? AccountOrigin::BUYER : AccountOrigin::LOCAL,
         );
 
         if ($cmd->password) {
@@ -91,7 +93,7 @@ class CreateUserCommandHandler
             $user->verifyEmail($token);
         }
 
-        if ($cmd->workspaceName !== null) {
+        if ($cmd->workspaceName !== null && $user->getCurrentWorkspace() !== null) {
             $user->getCurrentWorkspace()
                 ->setName(new Name($cmd->workspaceName))
                 ->classifyAs(WorkspaceKind::SHARED);

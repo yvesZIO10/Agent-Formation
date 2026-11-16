@@ -61,8 +61,11 @@ class CourseFilesRequestHandler extends WorkspaceApi implements
 
         // Reading a file is open to a learner, through a lesson they may follow; the rest is for creators.
         $reads = $method === RequestMethod::GET->value;
-        $workspace = $this->ac->getGrantedWorkspace($reads ? Permission::WORKSPACE_READ : Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
-        if ($reads && $this->ac->roleOf($user, $workspace) === WorkspaceMembershipRole::LEARNER) {
+        $workspace = $reads
+            ? $this->ac->getLearningWorkspace($user, $request->getAttribute('id'))
+            : $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        // A buyer of the market place, with no role in the company, reads as a learner (lot 6, palier 6, PR 3).
+        if ($reads && in_array($this->ac->roleOf($user, $workspace), [null, WorkspaceMembershipRole::LEARNER], true)) {
             $file = $this->files->find($request->getAttribute('zid'), $workspace);
             if ($file === null || !$this->catalogue->shows($file, $user)) {
                 throw new NotFoundException(param: 'zid');

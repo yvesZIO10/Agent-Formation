@@ -25,6 +25,7 @@ import { QuestionsToHandle } from './pages/questions';
 import { ModerationQueue } from './pages/moderation';
 import { MarketAdmin } from './admin/market';
 import { MarketCourse, MarketHome } from './pages/market';
+import { BoughtCourse, BuyerSignup, MyPurchases } from './pages/purchases';
 import { CompanyCertificates, MyCertificates } from './pages/certificates';
 import { Course } from './pages/course';
 import { CoursePreview } from './pages/course-preview';
@@ -65,6 +66,9 @@ function App() {
                 <Route path="/invitations/:token" element={<Invitation />} />
                 <Route path="/formations" element={<MarketHome />} />
                 <Route path="/formations/:id" element={<MarketCourse />} />
+                <Route path="/formations/inscription" element={<BuyerSignup />} />
+                <Route path="/formations/mes-achats" element={<MyPurchases />} />
+                <Route path="/formations/mes-achats/:workspace/:id" element={<BoughtCourse />} />
                 <Route path="/app" element={<AppShell />}>
                     <Route index element={<Home />} />
                     <Route path="members" element={<Members />} />

@@ -60,9 +60,9 @@ class Reviews
      *
      * @return array<string,mixed>
      */
-    public function of(CourseEntity $course, UserEntity $viewer): array
+    public function of(CourseEntity $course, ?UserEntity $viewer, bool $buyersOnly = false): array
     {
-        $all = $this->list($course, $viewer);
+        $all = $this->list($course, $viewer, $buyersOnly);
         // A review hidden by the moderation is shown to its author alone, and counts no more.
         $reviews = array_values(array_filter($all, static fn(array $r): bool => !$r['hidden']));
         $stars = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
@@ -77,22 +77,25 @@ class Reviews
             'count' => $count,
             'stars' => array_map(static fn(int $star, int $n): array => ['star' => $star, 'count' => $n], array_keys($stars), $stars),
             'mine' => $mine,
-            'can_review' => $this->mayReview($course, $viewer),
+            'can_review' => $viewer !== null && $this->mayReview($course, $viewer),
             'reviews' => $reviews,
         ];
     }
 
     /**
-     * The reviews of a course, the person's own first, then the latest.
+     * The reviews of a course, the person's own first, then the latest; on the market place, those of its buyers
+     * only (lot 6, palier 6, PR 3).
      *
      * @return list<array<string,mixed>>
      */
-    public function list(CourseEntity $course, ?UserEntity $viewer = null): array
+    public function list(CourseEntity $course, ?UserEntity $viewer = null, bool $buyersOnly = false): array
     {
         $rows = $this->db->fetchAllAssociative(
             'SELECT r.id, r.user_id, r.rating, r.body, r.reply, r.reply_by, r.replied_at, r.hidden_at, r.created_at, r.updated_at, u.first_name, u.last_name
              FROM course_review r JOIN user u ON u.id = r.user_id
-             WHERE r.course_id = ? AND (r.hidden_at IS NULL OR r.user_id = ?) ORDER BY r.created_at DESC, r.id DESC',
+             WHERE r.course_id = ? AND (r.hidden_at IS NULL OR r.user_id = ?)' . ($buyersOnly ? "
+               AND EXISTS (SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid' WHERE i.course_id = r.course_id AND p.user_id = r.user_id)" : '') . '
+             ORDER BY r.created_at DESC, r.id DESC',
             [self::bytes($course), $viewer?->getId()->getValue()->getBytes() ?? ''],
             [ParameterType::BINARY, ParameterType::BINARY],
         );

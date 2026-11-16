@@ -100,6 +100,35 @@ class Paystack implements OffsitePaymentGatewayInterface
         return $this->uris->createUri($url);
     }
 
+    /**
+     * A payment of the market place (lot 6, palier 6, PR 3): its page at Paystack, for an amount in CFA francs.
+     * Its outcome is read by verify(), never from what comes back in the URL.
+     *
+     * @throws PaymentException When Paystack does not start it.
+     */
+    public function startTransaction(string $reference, string $email, int $francs, string $callbackUrl): string
+    {
+        [, $answer] = $this->client->send('POST', '/transaction/initialize', [
+            'amount' => $francs * self::SUBUNITS,
+            'email' => $email,
+            'currency' => CurrencyCode::XOF->value,
+            'reference' => $reference,
+            'callback_url' => $callbackUrl,
+        ]);
+        $url = $answer->data->authorization_url ?? null;
+        if (($answer->status ?? null) !== true || !is_string($url)) {
+            throw new PaymentException('Paystack refused to start the payment');
+        }
+
+        return $url;
+    }
+
+    /** CFA francs, from the subunits Paystack counts in. */
+    public static function francs(int $subunits): int
+    {
+        return intdiv($subunits, self::SUBUNITS);
+    }
+
     /** @param array<string,mixed> $params Ignored: only the verification API decides. */
     #[Override]
     public function completePurchase(OrderEntity $order, array $params = []): string

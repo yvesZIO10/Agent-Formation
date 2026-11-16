@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Bell, Flag, BookMarked, BookOpen, CalendarClock, ChartNoAxesColumn, Route as RouteIcon, Building2, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Folder, GraduationCap, LibraryBig, FolderPlus, Lightbulb, MoreHorizontal, Pencil, Pin, PinOff, Trash2, House, LogOut, Mail, Menu, MessageCircleQuestion, MessageSquarePlus, MonitorSmartphone, Moon, PanelLeft, ShieldCheck, Sun, UserRound, Users, UsersRound,
+    Award, Bell, BookMarked, BookOpen, Building2, CalendarClock, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Flag, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, Menu, MessageCircleQuestion, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Route as RouteIcon, ShieldCheck, ShoppingBag, Sun, Trash2, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -80,6 +80,8 @@ function navigation(role) {
         { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
         { to: '/app/my-courses', label: __('My courses'), icon: BookMarked },
         { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
+        // What one bought on the market place, outside the company (lot 6, palier 6, PR 3).
+        { to: '/formations/mes-achats', label: __('My purchases'), icon: ShoppingBag },
         canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },
         canManage(role) && { to: '/app/invitations', label: __('Invitations'), icon: Mail },
         canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },

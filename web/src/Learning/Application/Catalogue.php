@@ -6,6 +6,7 @@ namespace Learning\Application;
 
 use Agent\Domain\Entities\MediaAssetEntity;
 use DateTimeImmutable;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\CourseFileEntity;
@@ -273,11 +274,36 @@ class Catalogue
 
     public function readable(CourseEntity $course, UserEntity $user): bool
     {
+        // Who is not of the company reads only a course they bought on the market place (lot 6, palier 6, PR 3),
+        // published or archived since: what was paid stays theirs.
+        if (!$this->isMember($course, $user)) {
+            return $this->hasBought($course, $user);
+        }
+
         return match ($course->getStatus()) {
             CourseEntity::PUBLISHED => true,
             CourseEntity::ARCHIVED => $this->enrollment($course, $user) !== null,
             default => false,
         };
+    }
+
+    private function isMember(CourseEntity $course, UserEntity $user): bool
+    {
+        return (bool) $this->em->getConnection()->fetchOne(
+            // Its owner, or a member.
+            'SELECT 1 FROM workspace w WHERE w.id = ? AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = w.id AND m.user_id = ?))',
+            [$course->getWorkspace()->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+    }
+
+    private function hasBought(CourseEntity $course, UserEntity $user): bool
+    {
+        return (bool) $this->em->getConnection()->fetchOne(
+            "SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid' WHERE i.course_id = ? AND p.user_id = ? LIMIT 1",
+            [$course->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
     }
 
     /**

@@ -50,7 +50,7 @@ class CertificatesRequestHandler extends WorkspaceApi implements
         $cid = $request->getAttribute('cid');
 
         if (str_ends_with($path, '/mine') || str_ends_with($path, '/pdf')) {
-            $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+            $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
             if (str_ends_with($path, '/mine')) {
                 // What was finished and has no certificate yet is delivered now, without waiting for the cron.
                 $this->certificates->deliver($user->getId());

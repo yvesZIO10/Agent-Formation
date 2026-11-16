@@ -10,6 +10,7 @@ use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Learning\Application\Announcements;
 use Learning\Application\Catalogue;
+use Learning\Application\PurchaseAccess;
 use Learning\Application\Courses;
 use Learning\Domain\Entities\CourseEntity;
 use Presentation\AccessControls\Permission;
@@ -40,6 +41,7 @@ class AnnouncementsRequestHandler extends WorkspaceApi implements
         private Courses $courses,
         private Catalogue $catalogue,
         private Announcements $announcements,
+        private PurchaseAccess $purchases,
     ) {
     }
 
@@ -50,10 +52,12 @@ class AnnouncementsRequestHandler extends WorkspaceApi implements
         $kid = $request->getAttribute('kid');
 
         if (str_contains($request->getUri()->getPath(), '/catalogue/')) {
-            $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+            $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'), $request->getAttribute('kid'));
             $course = $this->catalogue->find($kid, $workspace, $user) ?? throw new NotFoundException(param: 'kid');
+            // A buyer of the market place reads them when the sheet of sale opens them (lot 6, palier 6, PR 3).
+            $reads = $this->ac->roleOf($user, $workspace) !== null || $this->purchases->communityOpen($course);
 
-            return new JsonResponse(['object' => 'list', 'data' => $this->announcements->of($course)], headers: ['Cache-Control' => 'no-store']);
+            return new JsonResponse(['object' => 'list', 'data' => $reads ? $this->announcements->of($course) : []], headers: ['Cache-Control' => 'no-store']);
         }
 
         $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));

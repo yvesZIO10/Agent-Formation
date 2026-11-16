@@ -43,11 +43,12 @@ class CatalogueRequestHandler extends WorkspaceApi implements
     {
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
-
         if ($request->getAttribute('kid') === null) {
+            $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+
             return new JsonResponse(['object' => 'list', 'data' => $this->catalogue->all($user)]);
         }
+        $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'), $request->getAttribute('kid'));
         $course = $this->catalogue->find($request->getAttribute('kid'), $workspace, $user) ?? throw new NotFoundException(param: 'kid');
         if ($request->getAttribute('lid') !== null) {
             $lesson = $this->lessonFor($course, $request, $user) ?? throw new NotFoundException(param: 'lid');
