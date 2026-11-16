@@ -30,6 +30,8 @@ class UserJwt
     public const TTL_LONG = 604800; // 7 days
     /** A short session lasts 2 h after the last activity, never more than this after logging in (t28). */
     public const SHORT_SESSION_MAX = 43200; // 12 hours
+    /** Seconds a clock may lag behind the one that signed the token. */
+    private const CLOCK_SKEW = 60;
 
     private DateTimeInterface $expiresAt;
     private ?string $csrfHash;
@@ -50,7 +52,16 @@ class UserJwt
     public static function createFromJwtString(string $jwt): UserJwt
     {
         $key = new Key(env('JWT_TOKEN'), 'HS256');
-        $payload = JWT::decode($jwt, $key);
+        // A clock stepped back a second (a VM resyncing) made the library refuse a token
+        // just signed: « iat » after now, 401 at random in the suite. The 60 s accepted
+        // below apply to the library too; the leeway is static, so it is put back.
+        $leeway = JWT::$leeway;
+        JWT::$leeway = max($leeway, self::CLOCK_SKEW);
+        try {
+            $payload = JWT::decode($jwt, $key);
+        } finally {
+            JWT::$leeway = $leeway;
+        }
 
         if (!isset($payload->exp) || !is_numeric($payload->exp)) {
             throw new UnexpectedValueException('JWT expiration claim is required.');
@@ -68,7 +79,7 @@ class UserJwt
             );
         }
 
-        if ((int) $payload->iat > time() + 60) {
+        if ((int) $payload->iat > time() + self::CLOCK_SKEW) {
             throw new UnexpectedValueException('JWT issued-at claim is invalid.');
         }
 

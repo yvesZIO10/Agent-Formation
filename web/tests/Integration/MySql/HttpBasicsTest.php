@@ -30,6 +30,20 @@ final class HttpBasicsTest extends HttpTestCase
         self::assertSame('login@epsilon.test', $this->json($account)['email']);
     }
 
+    /** A clock a few seconds behind the one that signed (a VM resyncing) refused the token: 401 at random. */
+    public function testATokenSignedByAClockSlightlyAheadOpensTheAccount(): void
+    {
+        $user = $this->user('horloge@epsilon.test');
+        $this->em()->flush();
+        $ahead = new \Presentation\Jwt\UserJwt($user, issuedAt: time() + 5);
+
+        $account = $this->request('GET', '/api/account', null, headers: ['Authorization' => 'Bearer ' . $ahead->getJwtString()]);
+        self::assertSame(200, $account->getStatusCode(), (string) $account->getBody());
+
+        $farAhead = new \Presentation\Jwt\UserJwt($user, issuedAt: time() + 120);
+        self::assertSame(401, $this->request('GET', '/api/account', null, headers: ['Authorization' => 'Bearer ' . $farAhead->getJwtString()])->getStatusCode());
+    }
+
     public function testAccountWithoutTokenIsRefused(): void
     {
         self::assertSame(401, $this->request('GET', '/api/account', null)->getStatusCode());
