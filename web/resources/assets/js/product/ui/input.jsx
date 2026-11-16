@@ -80,7 +80,8 @@ export function NumberInput({ className, value, defaultValue, onChange, min, max
                 onKeyDown={keys}
                 disabled={disabled}
                 aria-invalid={invalid || undefined}
-                className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm tabular-nums text-label-1 placeholder:text-label-4 focus:outline-none disabled:cursor-not-allowed"
+                // w-0: the box of the browser (20 characters) no longer widens the field beyond its column.
+                className="h-full w-0 min-w-0 flex-1 bg-transparent px-3 text-sm tabular-nums text-label-1 placeholder:text-label-4 focus:outline-none disabled:cursor-not-allowed"
                 {...props}
             />
             <button type="button" tabIndex={-1} className={stepper} aria-label={__('Decrease')} disabled={disabled || (low !== null && n !== null && n <= low)} onClick={() => bump(-1)}><Minus /></button>

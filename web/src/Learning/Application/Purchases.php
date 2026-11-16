@@ -34,6 +34,7 @@ class Purchases
         private Connection $db,
         private Paystack $paystack,
         private CanonicalPublicUrl $urls,
+        private Coupons $coupons,
         #[Inject('option.market.commission_percent')]
         private mixed $commission = null,
     ) {
@@ -47,7 +48,7 @@ class Purchases
      * @throws InvalidArgumentException when a course cannot be bought by this person
      * @throws PaymentException when Paystack does not start the payment
      */
-    public function start(UserEntity $buyer, mixed $listings): array
+    public function start(UserEntity $buyer, mixed $listings, mixed $coupon = null): array
     {
         $ids = is_array($listings) ? array_values(array_unique(array_filter($listings, static fn(mixed $id): bool => is_string($id) && Uuid::isValid($id)))) : [];
         if ($ids === [] || count($ids) !== count($listings) || count($ids) > 20) {
@@ -77,16 +78,24 @@ class Purchases
         $id = Uuid::uuid7();
         $reference = 'buy-' . $id->toString();
         $now = time();
-        $total = array_sum(array_map(static fn(array $row): int => (int) $row['price'], $rows));
-        $this->db->transactional(function () use ($id, $me, $reference, $total, $now, $rows): void {
+        // A coupon, typed in the basket, lowers what is paid (PR 6).
+        $prices = [];
+        foreach ($rows as $row) {
+            $prices[Uuid::fromBytes($row['id'])->toString()] = (int) $row['price'];
+        }
+        $priced = $this->coupons->apply($prices, $coupon);
+        $total = array_sum(array_column($priced, 'price'));
+        $this->db->transactional(function () use ($id, $me, $reference, $total, $now, $rows, $priced): void {
             $this->db->insert('purchase', [
                 'id' => $id->getBytes(), 'user_id' => $me, 'reference' => $reference, 'status' => self::PENDING, 'total' => $total, 'created_at' => $now,
             ], ['id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY]);
             foreach ($rows as $row) {
+                $line = $priced[Uuid::fromBytes($row['id'])->toString()];
                 $this->db->insert('purchase_item', [
                     'id' => Uuid::uuid7()->getBytes(), 'purchase_id' => $id->getBytes(), 'workspace_id' => $row['workspace_id'],
-                    'course_id' => $row['course_id'], 'listing_id' => $row['id'], 'title' => $row['title'], 'price' => (int) $row['price'], 'created_at' => $now,
-                ], ['id' => ParameterType::BINARY, 'purchase_id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'course_id' => ParameterType::BINARY, 'listing_id' => ParameterType::BINARY]);
+                    'course_id' => $row['course_id'], 'listing_id' => $row['id'], 'title' => $row['title'], 'price' => $line['price'],
+                    'list_price' => $line['list_price'], 'coupon_id' => $line['coupon'] === null ? null : Uuid::fromString($line['coupon'])->getBytes(), 'created_at' => $now,
+                ], ['id' => ParameterType::BINARY, 'purchase_id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'course_id' => ParameterType::BINARY, 'listing_id' => ParameterType::BINARY, 'coupon_id' => ParameterType::BINARY]);
             }
         });
 
@@ -135,6 +144,12 @@ class Purchases
             if ($done !== 1) {
                 return;
             }
+            // A coupon used counts once paid (PR 6).
+            $this->db->executeStatement(
+                'UPDATE listing_coupon c JOIN purchase_item i ON i.coupon_id = c.id SET c.uses = c.uses + 1 WHERE i.purchase_id = ?',
+                [$row['id']],
+                [ParameterType::BINARY],
+            );
             // What was paid leaves the basket (PR 4).
             $this->db->executeStatement(
                 'DELETE b FROM basket_item b JOIN purchase_item i ON i.listing_id = b.listing_id WHERE i.purchase_id = ? AND b.user_id = ?',

@@ -782,3 +782,42 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 - en mobile, le logo passait sur deux lignes.
 
 **Ce qui reste** : les revenus et reversements (PR 5), puis les coupons (PR 6). Avant la PR 5, il faut vérifier que Paystack Transfers est activé pour les francs CFA sur ton compte.
+
+## Palier 6, PR 6 : les coupons (16/11)
+
+**Décidé par le fondateur (16/11)** :
+- le code se saisit dans le panier, et « Acheter maintenant » ajoute la formation au panier puis ouvre le panier ;
+- une réduction va de 1 à 90 % : Paystack n'encaisse pas 0 F ;
+- les coupons se créent comme la fiche de vente, par le propriétaire, un admin ou un créateur, sans validation du super-admin.
+
+**Ce qui est livré**
+- **La section Coupons** dans l'onglet Vente, dès que la fiche est enregistrée. On y crée un code (3 à 32 lettres, chiffres ou tirets, mis en capitales), une réduction de 1 à 90 %, un dernier jour (notre calendrier) et un nombre d'utilisations si on le veut.
+  - Chaque coupon s'affiche avec ses utilisations et « Plus valable » une fois passé ou épuisé.
+  - On le supprime avec une confirmation.
+  - Un code est unique par formation.
+- **Dans le panier**, on saisit le code et on clique « Appliquer ».
+  - Le prix d'origine apparaît barré, avec le prix réduit et le nouveau total.
+  - Un code faux, passé ou épuisé est refusé en français.
+  - Le coupon se retire d'un clic.
+  - « Payer » envoie le code avec le paiement ; la plateforme recalcule tout et ne croit rien du navigateur.
+- **Le prix payé est le prix réduit**, arrondi au franc en faveur de l'acheteur. La ligne de l'achat garde le prix d'origine et le coupon. La commission se calcule sur ce qui est payé.
+- **Une utilisation n'est comptée qu'une fois le paiement reçu.** Un coupon supprimé ne change rien aux achats déjà faits avec lui.
+- **Table** `listing_coupon` ; deux colonnes ajoutées à `purchase_item` (prix d'origine, coupon). Effacement, dérive du schéma et cloisonnement à jour.
+- **Tests** : `CouponsTest`, 3 tests.
+  - Ce qui est refusé à la création : code court ou avec espaces, 0 % ou plus de 90 %, réduction en texte, jour passé, aucune utilisation, code en double.
+  - Un apprenant et une autre entreprise n'y accèdent pas.
+  - Le prix réduit, seulement sur la formation du coupon.
+  - Le paiement de 15 050 F pour 15 000 F à −33 % plus 5 000 F, avec la commission de 2 010 F.
+  - L'utilisation comptée ; le coupon épuisé refusé à l'acheteur suivant ; le coupon supprimé sans effet sur l'achat ; le coupon passé son dernier jour.
+  - phpstan et phpcs sont propres.
+
+**Essayé à l'écran** :
+- Dans ton onglet Vente d'« Essai visuel », j'ai créé le coupon ESSAI30, à −30 % et 5 utilisations. Il s'affiche avec « 0 sur 5 utilisé(s) ».
+  - L'onglet Chrome ne recevait plus les clics ni les captures d'écran. J'ai donc rempli les champs par l'événement de saisie de la page : la création est vérifiée, pas la saisie au clavier dans Chrome.
+- En visiteur, « Acheter maintenant » mène au panier. ESSAI30 y donne 10 500 F au lieu de 15 000 F barrés, et un code faux affiche son refus.
+
+**À signaler** :
+- **Un échec isolé revient dans chaque suite complète locale depuis la PR 3** : un test différent à chaque fois, refusé comme non connecté (401), qui passe seul. La CI de GitHub est passée verte pour les PR 92 et 93. Je propose d'en chercher la cause à part.
+- **Données d'essai ajoutées en local** : le coupon ESSAI30 sur « Essai visuel ». Je ne le supprime qu'avec ton accord.
+
+**Ce qui reste du palier 6** : les revenus et reversements (PR 5), en attente de la réponse de Paystack sur les virements en francs CFA, puis les remboursements (PR 5 bis).

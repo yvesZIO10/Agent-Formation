@@ -67,8 +67,13 @@ class ShopWindowRequestHandler extends AbstractRequestHandler implements Request
         // The cards of a visitor's basket, kept in their browser (PR 4).
         if (str_ends_with($request->getUri()->getPath(), '/cards')) {
             $ids = $request->getQueryParams()['ids'] ?? '';
+            try {
+                $cards = $this->market->cards(is_string($ids) ? explode(',', $ids) : [], $request->getQueryParams()['coupon'] ?? null);
+            } catch (\InvalidArgumentException $invalid) {
+                throw new \Presentation\Exceptions\HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_coupon');
+            }
 
-            return new JsonResponse(['data' => $this->market->cards(is_string($ids) ? explode(',', $ids) : [])], headers: ['Cache-Control' => 'no-store']);
+            return new JsonResponse(['data' => $cards], headers: ['Cache-Control' => 'no-store']);
         }
         if ($lid === null) {
             $query = $request->getQueryParams();

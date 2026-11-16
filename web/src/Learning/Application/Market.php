@@ -44,6 +44,7 @@ class Market
         private Listings $listings,
         private Reviews $reviews,
         private PurchaseAccess $purchases,
+        private Coupons $coupons,
     ) {
     }
 
@@ -123,12 +124,14 @@ class Market
     }
 
     /**
-     * The cards of these sheets, in their order, those still on sale only: what a basket shows (PR 4).
+     * The cards of these sheets, in their order, those still on sale only: what a basket shows (PR 4); with a
+     * coupon, the price it lowers to and the price it was taken from (PR 6).
      *
      * @param mixed $ids the sheets of sale, by id
      * @return list<array<string,mixed>>
+     * @throws \InvalidArgumentException when a coupon is given and fits none of them
      */
-    public function cards(mixed $ids): array
+    public function cards(mixed $ids, mixed $coupon = null): array
     {
         $ids = is_array($ids) ? array_slice(array_values(array_unique(array_filter($ids, static fn(mixed $id): bool => is_string($id) && Uuid::isValid($id)))), 0, Basket::MAX) : [];
         if ($ids === []) {
@@ -150,8 +153,9 @@ class Market
                 $cards[] = $card;
             }
         }
+        $priced = $this->coupons->apply(array_column($cards, 'price', 'id'), $coupon);
 
-        return $cards;
+        return array_map(static fn(array $card): array => array_merge($card, $priced[$card['id']]), $cards);
     }
 
     /**

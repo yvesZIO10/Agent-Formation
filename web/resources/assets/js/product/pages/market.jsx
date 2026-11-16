@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Building2, Check, GraduationCap, LogOut, Search, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
@@ -177,6 +177,7 @@ export function MarketCourse() {
     const lessons = course?.sections.flatMap((s) => s.lessons) ?? [];
     const first = lessons.find((l) => !l.locked);
     const [buying, setBuying] = useState(false);
+    const navigate = useNavigate();
     const [adding, setAdding] = useState(false);
     const basket = useBasket();
     const inBasket = basket?.courses.some((c) => c.id === course?.id);
@@ -192,14 +193,12 @@ export function MarketCourse() {
         }
     };
     // Signed in: the purchase, then the page of Paystack. Otherwise an account first, back here after.
+    // Bought through the basket, where a coupon is typed and the total seen (decided on 16/11).
     const buy = async () => {
-        if (!boot.signed_in) {
-            window.location.href = `/formations/inscription?redirect=${encodeURIComponent(window.location.pathname)}`;
-            return;
-        }
         setBuying(true);
         try {
-            window.location.href = (await api('POST', '/api/market/purchases', { listings: [course.id] })).data.url;
+            await addToBasket(course.id);
+            navigate('/formations/panier');
         } catch (e) {
             toast.error(humanError(e));
             setBuying(false);
