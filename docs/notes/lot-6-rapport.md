@@ -645,3 +645,31 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 **À faire de ton côté** : régler la commission, le délai de remboursement et le rythme dans Réglages, Facturation (les valeurs affichées, 20 %, 14 jours et chaque mois, sont mes propositions et ne sont pas enregistrées).
 
 **Ce qui reste** : la vitrine publique (PR 2), le compte acheteur et l'achat (PR 3), le panier (PR 4), les revenus et reversements (PR 5), les coupons (PR 6). Données d'essai ajoutées : les catégories « Bureautique (à supprimer) » et « Word (à supprimer) », et « Essai visuel (à supprimer) » en vente.
+
+## Palier 6, PR 2 : la vitrine publique (16/11)
+
+**Ce qui est livré**
+- **La vitrine, sans connexion**, à l'adresse `/formations` : les formations en vente, des plus récentes aux plus anciennes ; la recherche dans le titre, le sous-titre et le texte de vitrine ; les catégories de la place de marché, une catégorie principale montrant aussi ses sous-catégories. Chaque carte donne l'image, le titre, l'entreprise, le niveau, le nombre de leçons, la durée et le prix.
+- **La page d'une formation**, `/formations/{id}` : l'entreprise qui vend, avec son logo, et le prix ; la présentation (le texte de vitrine), les objectifs, les prérequis, le programme. Les leçons en aperçu libre portent la mention « Aperçu libre » et se suivent entières : vidéo de l'agent, vidéo téléversée, PDF, audio, texte, lien, et leurs ressources. Les autres montrent leur titre seul, avec un cadenas et « S'ouvre à l'achat de la formation ». Un quiz n'est jamais en aperçu : il se passe une fois la formation achetée.
+- **Ce qui n'est montré que si la fiche est en ligne et la formation publiée.** Une fiche retirée, ou une formation archivée, disparaît aussitôt, ainsi que tout ce qui s'y lit.
+- **Signé ou non, la même vitrine** ; l'en-tête propose « Se connecter » ou « Mon espace ».
+- **Côté serveur**, l'API publique `/api/market` reprend les adresses de l'intérieur de l'entreprise (`/media`, `/course-files`), pour réutiliser le lecteur tel quel. Le serveur sert une vidéo ou un fichier seulement s'il appartient à une leçon en aperçu de cette formation. Les documents mis en scène (diaporama, captures, animations) restent internes. La lecture des vidéos et des fichiers est passée dans deux traits partagés avec l'intérieur, sans changement pour l'entreprise.
+- **Tests** : `MarketTest`, 3 tests.
+  - Seules les fiches en ligne et leurs formations publiées s'affichent ; une fiche retirée ou une formation archivée est introuvable.
+  - La recherche, un « % » compris comme un caractère, les catégories sur deux niveaux.
+  - Une leçon en aperçu se lit entière ; une leçon fermée ne montre que son titre ; le diaporama est refusé.
+  - Une leçon ouverte puis refermée devient inaccessible ; un PDF non libéré par son créateur n'est pas téléchargeable.
+  - Rien d'une autre formation ni d'une autre entreprise ne passe par la vitrine.
+  - Les onze nouvelles routes sont classées comme publiques dans `WorkspaceIsolationTest`. La suite complète passe (1 613 tests) ; phpstan et phpcs sont propres.
+
+**Essayé à l'écran** (navigateur intégré) : l'accueil montre « Essai visuel » à 15 000 F CFA. La catégorie Bureautique fait apparaître Word. Une recherche sans résultat affiche « Aucune formation trouvée ». La page montre « Vendue par » avec le logo, le prix et le programme, avec une seule leçon en aperçu. Cette vidéo se lit, avec sa clé de chiffrement, toutes ses requêtes passant par `/api/market`. Sans cookie, la page et l'API répondent, le diaporama et une fiche inconnue renvoient 404, et les leçons fermées ne livrent que leur titre.
+
+**Corrigé en route** : le champ de recherche affichait la croix native du navigateur ; c'est maintenant notre champ.
+
+**À signaler** :
+- **L'adresse publique `/formations`** est un choix de ma part, en français pour les acheteurs. Dis-moi si tu en veux une autre.
+- **Il n'y a pas de bouton d'achat** : la page dit « L'achat en ligne ouvre bientôt » jusqu'à la PR 3.
+- **Les avis d'acheteurs** n'existent pas encore. Ceux des salariés restent internes et ne sont jamais montrés.
+- **La vitrine montre 60 formations au plus** ; une pagination viendra quand il y en aura davantage.
+
+**Ce qui reste** : le compte acheteur et l'achat (PR 3), le panier (PR 4), les revenus et reversements (PR 5), les coupons (PR 6).

@@ -286,6 +286,18 @@ final class WorkspaceIsolationTest extends HttpTestCase
         // The public check of a certificate: valid or revoked, the name, the course, the date (CertificatesTest).
         'GET /verifier',
         'GET /verifier/[*:code]',
+        // The public shop window: only the courses put online, their lessons open to all (MarketTest).
+        'GET /[locale:locale]?/formations',
+        'GET /[locale:locale]?/formations/[uuid:id]',
+        'GET /api/market',
+        'GET /api/market/courses/[uuid:lid]',
+        'GET /api/market/courses/[uuid:lid]/logo',
+        'GET /api/market/courses/[uuid:lid]/media/[uuid:mid]',
+        'GET /api/market/courses/[uuid:lid]/media/[uuid:mid]/hls/[:name]',
+        'GET /api/market/courses/[uuid:lid]/media/[uuid:mid]/[key|subtitles|guide:part]',
+        'GET /api/market/courses/[uuid:lid]/course-files/[uuid:zid]/content',
+        'GET /api/market/courses/[uuid:lid]/course-files/[uuid:zid]/hls/[:name]',
+        'GET /api/market/courses/[uuid:lid]/course-files/[uuid:zid]/key',
         'POST /api/auth/basic',
         'POST /api/auth/invitation',
         'POST /api/auth/invitation/signup',

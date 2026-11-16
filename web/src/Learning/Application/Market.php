@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Learning\Application;
+
+use Agent\Domain\Entities\MediaAssetEntity;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use Doctrine\ORM\EntityManagerInterface;
+use Learning\Domain\Entities\CourseEntity;
+use Learning\Domain\Entities\CourseFileEntity;
+use Learning\Domain\Entities\LessonEntity;
+use Learning\Domain\Entities\LessonResourceEntity;
+use Ramsey\Uuid\Uuid;
+use Shared\Domain\ValueObjects\Id;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * The public shop window of the market place (lot 6, palier 6, PR 2), read with no sign-in: the courses on sale
+ * (a sheet put online by the super-admin, its course published), searched and by category, and the page of one.
+ * Of its lessons, those open to all are read whole; the others show their title only. A quiz is never open: it is
+ * taken once bought. Each company is entered for its own course only, as the cron does, company by company.
+ */
+class Market
+{
+    /** ponytail: one page of cards, each course read whole; a paging cursor once the shop holds more. */
+    private const CARDS_MAX = 60;
+
+    /** The sheets online whose course is published, with their category. */
+    private const LIVE = "SELECT l.*, m.name AS category_name FROM listing l
+        JOIN course c ON c.id = l.course_id AND c.status = 'published'
+        LEFT JOIN market_category m ON m.id = l.market_category_id
+        WHERE l.status = 'live'";
+
+    public function __construct(
+        private Connection $db,
+        private EntityManagerInterface $em,
+        private WorkspaceScope $scope,
+        private Courses $courses,
+        private Listings $listings,
+    ) {
+    }
+
+    /**
+     * The categories, and the courses on sale, the newest online first: searched in the title, the subtitle and
+     * the text of the shop window; in a category, its sub-categories with it.
+     *
+     * @return array{categories: list<array<string,mixed>>, courses: list<array<string,mixed>>}
+     */
+    public function home(string $search, ?string $category): array
+    {
+        $where = '';
+        $params = [];
+        $types = [];
+        $search = mb_substr(trim($search), 0, 100);
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '%_\\') . '%';
+            $where .= ' AND (c.title LIKE ? OR c.subtitle LIKE ? OR l.pitch LIKE ?)';
+            array_push($params, $like, $like, $like);
+            array_push($types, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING);
+        }
+        if ($category !== null && Uuid::isValid($category)) {
+            $where .= ' AND (m.id = ? OR m.parent_id = ?)';
+            $bytes = Uuid::fromString($category)->getBytes();
+            array_push($params, $bytes, $bytes);
+            array_push($types, ParameterType::BINARY, ParameterType::BINARY);
+        }
+        $rows = $this->db->fetchAllAssociative(
+            self::LIVE . $where . ' ORDER BY l.decided_at DESC, l.id DESC LIMIT ' . self::CARDS_MAX,
+            $params,
+            $types,
+        );
+
+        return [
+            'categories' => $this->listings->categories(),
+            'courses' => array_values(array_filter(array_map(fn(array $row): ?array => $this->inside($row, fn(CourseEntity $course): array => $this->card($course, $row, $this->courses->view($course))), $rows))),
+        ];
+    }
+
+    /**
+     * The page of a course on sale, read through sold().
+     *
+     * @param array<string,mixed> $row
+     * @return array<string,mixed>
+     */
+    public function page(CourseEntity $course, array $row): array
+    {
+        $open = self::open($row);
+        $view = $this->courses->view($course);
+        foreach ($view['sections'] as &$section) {
+            foreach ($section['lessons'] as &$lesson) {
+                unset($lesson['request_id']);
+                if (!isset($open[$lesson['id']]) || $lesson['type'] === LessonEntity::QUIZ) {
+                    $lesson = array_intersect_key($lesson, array_flip(['id', 'type', 'title', 'duration_ms'])) + ['locked' => true];
+                }
+            }
+            unset($lesson);
+        }
+        unset($section);
+        $workspace = $course->getWorkspace();
+        $id = Uuid::fromBytes($row['id'])->toString();
+
+        return array_merge($view, $this->card($course, $row, $view), [
+            'on_sale' => true,
+            'pitch' => $row['pitch'],
+            'category' => $row['category_name'] === null ? null : ['id' => Uuid::fromBytes($row['market_category_id'])->toString(), 'name' => $row['category_name']],
+            'company' => [
+                'name' => $workspace->getName()->value,
+                'logo_url' => $workspace->getLogoKey() === null ? null : "/api/market/courses/{$id}/logo",
+            ],
+            // The buyers' reviews come with the purchase (PR 3); those of the employees stay inside.
+            'rating' => null,
+        ]);
+    }
+
+    /**
+     * Inside the company that sells this course, a reading of it, or null when it is not on sale.
+     *
+     * @template T
+     * @param callable(CourseEntity, array<string,mixed>): T $read
+     * @return T|null
+     */
+    public function sold(string $id, callable $read): mixed
+    {
+        if (!Uuid::isValid($id)) {
+            return null;
+        }
+        $row = $this->db->fetchAssociative(self::LIVE . ' AND l.id = ?', [Uuid::fromString($id)->getBytes()], [ParameterType::BINARY]);
+
+        return $row === false ? null : $this->inside($row, $read);
+    }
+
+    /**
+     * A video of a lesson open to all of this course; nothing else of the company.
+     *
+     * @param array<string,mixed> $row
+     */
+    public function video(CourseEntity $course, array $row, string $id): ?MediaAssetEntity
+    {
+        $asset = Uuid::isValid($id) ? $this->em->find(MediaAssetEntity::class, new Id($id)) : null;
+        if (!$asset instanceof MediaAssetEntity || $asset->getStatus() !== MediaAssetEntity::READY) {
+            return null;
+        }
+        foreach ($this->openLessons($course, $row) as $lesson) {
+            if ($lesson->getVideo() === $asset) {
+                return $asset;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A file of a lesson open to all of this course, or one of its resources. The file of the lesson is taken
+     * away only when its creator let it go.
+     *
+     * @param array<string,mixed> $row
+     */
+    public function file(CourseEntity $course, array $row, string $id, bool $away): ?CourseFileEntity
+    {
+        $file = Uuid::isValid($id) ? $this->em->find(CourseFileEntity::class, new Id($id)) : null;
+        if (!$file instanceof CourseFileEntity || !$file->getWorkspace()->getId()->equals($course->getWorkspace()->getId())) {
+            return null;
+        }
+        foreach ($this->openLessons($course, $row) as $lesson) {
+            if ($lesson->getFile() === $file && (!$away || $lesson->isDownloadable())) {
+                return $file;
+            }
+            if ($this->em->getRepository(LessonResourceEntity::class)->findOneBy(['lesson' => $lesson, 'file' => $file]) !== null) {
+                return $file;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @param array<string,mixed> $view
+     * @return array<string,mixed>
+     */
+    private function card(CourseEntity $course, array $row, array $view): array
+    {
+        return [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'price' => (int) $row['price'],
+            'company' => $course->getWorkspace()->getName()->value,
+            'category' => $row['category_name'],
+        ] + array_intersect_key($view, array_flip(['title', 'subtitle', 'level', 'lessons_count', 'duration_ms', 'poster_url']));
+    }
+
+    /**
+     * @template T
+     * @param array<string,mixed> $row
+     * @param callable(CourseEntity, array<string,mixed>): T $read
+     * @return T|null
+     */
+    private function inside(array $row, callable $read): mixed
+    {
+        $workspace = $this->scope->global(fn(): ?WorkspaceEntity => $this->em->find(WorkspaceEntity::class, new Id(Uuid::fromBytes($row['workspace_id'])->toString())));
+        if (!$workspace instanceof WorkspaceEntity) {
+            return null;
+        }
+
+        return $this->scope->within($workspace, function () use ($row, $read): mixed {
+            $course = $this->em->find(CourseEntity::class, new Id(Uuid::fromBytes($row['course_id'])->toString()));
+
+            return $course instanceof CourseEntity ? $read($course, $row) : null;
+        });
+    }
+
+    /**
+     * The lessons open to all: chosen on the sheet, a quiz never.
+     *
+     * @param array<string,mixed> $row
+     * @return list<LessonEntity>
+     */
+    private function openLessons(CourseEntity $course, array $row): array
+    {
+        $open = self::open($row);
+
+        return array_values(array_filter(
+            $this->courses->lessons($course),
+            static fn(LessonEntity $l): bool => isset($open[(string) $l->getId()]) && $l->getType() !== LessonEntity::QUIZ,
+        ));
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @return array<string,true>
+     */
+    private static function open(array $row): array
+    {
+        $ids = json_decode((string) $row['preview_lessons'], true);
+
+        return array_fill_keys(is_array($ids) ? array_filter($ids, 'is_string') : [], true);
+    }
+}

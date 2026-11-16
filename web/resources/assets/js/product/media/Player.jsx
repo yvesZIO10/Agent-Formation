@@ -230,8 +230,8 @@ export function VideoSteps({ workspace, mediaId }) {
  * in the canvas (retours d'essai du 10/11). Elsewhere, its steps are listed
  * under it as the chapters of a video site, and its written guide comes on demand.
  */
-export function Player({ workspace, mediaId, layout = 'canvas', onSteps, startAt = 0, onTime }) {
-    const base = `/api/workspaces/${workspace.id}/media/${mediaId}`;
+export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`, mediaId, layout = 'canvas', onSteps, startAt = 0, onTime }) {
+    const base = `${apiBase}/media/${mediaId}`;
     const [media, setMedia] = useState(null);
     const [error, setError] = useState(null);
     const [levels, setLevels] = useState([]);
