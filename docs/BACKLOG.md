@@ -301,7 +301,7 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 | ☑ | 3. Quiz et règles | Les 4 PR faites (70 à 73), et le test du palier joué le 14/11 : les cinq étapes passent. Deux défauts de l'éditeur de texte trouvés et corrigés (PR 75) |
 | ☑ | 4. Attribuer, suivre, attester | Les 5 PR faites (77 à 81) : parcours, attributions et cloche, suivi et export, relances (premier envoi réel vu le 15/11 à 8 h), attestations et page publique `/verifier/{code}`. Test du palier joué le 15/11 : les six étapes passent ; trois défauts trouvés et corrigés (PR 83) |
 | ☑ | 5. Communauté | Les 4 PR faites (85, 86, 87 et celle de la modération) : annonces, avis et notes, forum de questions, modération. Les six étapes du test jouées à l'écran le 15/11 : elles passent ; un lien en texte nu dans le fil corrigé |
-| ☐ | 6. Place de marché | |
+| ☐ | 6. Place de marché | En cours : mise en vente (PR 90) et vitrine publique `/formations` (PR 2) faites ; restent l'achat, le panier, les reversements, les coupons |
 | ☐ | 7. Super-admin et finitions | |
 
 **Le palier 1, PR par PR**

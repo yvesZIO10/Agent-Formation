@@ -24,6 +24,7 @@ import { Tracking } from './pages/tracking';
 import { QuestionsToHandle } from './pages/questions';
 import { ModerationQueue } from './pages/moderation';
 import { MarketAdmin } from './admin/market';
+import { MarketCourse, MarketHome } from './pages/market';
 import { CompanyCertificates, MyCertificates } from './pages/certificates';
 import { Course } from './pages/course';
 import { CoursePreview } from './pages/course-preview';
@@ -62,6 +63,8 @@ function App() {
                 <Route path="/recovery" element={<Recovery />} />
                 <Route path="/recovery/:id" element={<Reset />} />
                 <Route path="/invitations/:token" element={<Invitation />} />
+                <Route path="/formations" element={<MarketHome />} />
+                <Route path="/formations/:id" element={<MarketCourse />} />
                 <Route path="/app" element={<AppShell />}>
                     <Route index element={<Home />} />
                     <Route path="members" element={<Members />} />

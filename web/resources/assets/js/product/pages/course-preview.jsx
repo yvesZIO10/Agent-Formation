@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Lock, Paperclip } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Lock, Paperclip } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
@@ -56,7 +56,7 @@ function Sections({ course, lessons, current, onOpen, progress = {} }) {
                                 aria-current={open ? 'step' : undefined}
                                 onClick={() => onOpen(one.id)}
                                 disabled={one.locked}
-                                title={one.locked ? __('Opens once the lesson before is finished.') : undefined}
+                                title={one.locked ? closedTitle(course) : undefined}
                                 className={cn(
                                     'relative flex w-full items-start gap-3 px-4 py-2 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
                                     open ? 'bg-fill-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : 'hover:bg-fill-1 disabled:hover:bg-transparent',
@@ -76,6 +76,7 @@ function Sections({ course, lessons, current, onOpen, progress = {} }) {
                                         <Icon className="size-3.5" aria-hidden />
                                         {kindOf(one)}
                                         {one.duration_ms ? <span>· {duration(one.duration_ms)}</span> : null}
+                                        {course.on_sale && !one.locked && <span className="inline-flex items-center gap-1 font-medium text-primary">· <Eye className="size-3" aria-hidden />{__('Open to all')}</span>}
                                     </span>
                                 </span>
                             </button>
@@ -86,6 +87,9 @@ function Sections({ course, lessons, current, onOpen, progress = {} }) {
         </section>
     ));
 }
+
+/** Why a lesson cannot be opened yet: the lesson before, or, on the market place, the purchase. */
+const closedTitle = (course) => (course.on_sale ? __('Opens once the course is bought.') : __('Opens once the lesson before is finished.'));
 
 /** The programme beside a lesson: it stays in view while the lesson scrolls, the open lesson in sight. */
 function Programme({ course, lessons, current, onOpen, progress }) {
@@ -131,7 +135,7 @@ function LessonContent({ lesson, workspace, base, startAt = 0, onTime, quizOf })
     switch (lesson.type) {
         case 'tutorial':
             return lesson.video_id
-                ? <Suspense fallback={<Loading />}><Player workspace={workspace} mediaId={lesson.video_id} startAt={startAt} onTime={onTime} /></Suspense>
+                ? <Suspense fallback={<Loading />}><Player apiBase={base} mediaId={lesson.video_id} startAt={startAt} onTime={onTime} /></Suspense>
                 : null;
         case 'video':
             return lesson.file?.status === 'ready'
@@ -218,7 +222,7 @@ export function CoursePreview() {
  * other. The preview records nothing; the catalogue hands `onStart`, which
  * enrolls and says where to begin.
  */
-export function CourseReader({ course, workspace, banner = null, crumb = null, startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
+export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, banner = null, crumb = null, startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
     const [current, setCurrent] = useState(initial);
     // A moment asked by a note or a question: the lesson opens there, its player started again.
     const [seek, setSeek] = useState(initial && initialAt !== null ? { lesson: initial, at: initialAt, n: 0 } : null);
@@ -226,7 +230,6 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
     const [pane, setPane] = useState('questions');
     const at = useRef(0);
     const top = useRef(null);
-    const base = `/api/workspaces/${workspace.id}`;
     const lessons = course.sections.flatMap((s) => s.lessons);
     const index = lessons.findIndex((l) => l.id === current);
     const lesson = index >= 0 ? lessons[index] : null;
@@ -294,10 +297,14 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                             </ul>
                         </section>
                     )}
-                    {course.description && (
+                    {(course.pitch || course.description) && (
                         <section>
                             <h2 className="mb-2 font-sans text-base font-semibold">{__('About this course')}</h2>
-                            <p className="whitespace-pre-line text-sm leading-6 text-label-2">{course.description}</p>
+                            {course.pitch
+                                // The text of the shop window, in Markdown, sanitised by markdownToHtml.
+                                // eslint-disable-next-line react/no-danger
+                                ? <div className="prose-thread max-w-none text-sm" dangerouslySetInnerHTML={{ __html: markdownToHtml(course.pitch) }} />
+                                : <p className="whitespace-pre-line text-sm leading-6 text-label-2">{course.description}</p>}
                         </section>
                     )}
                     {course.requirements.length > 0 && (
@@ -307,7 +314,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                         </section>
                     )}
                     {onRecord && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} />}
-                    <section>
+                    <section id="programme" className="scroll-mt-6">
                         <h2 className="mb-1 font-sans text-base font-semibold">{__('Programme')}</h2>
                         <p className="mb-3 text-sm text-label-3">{sectionLine(lessons)}</p>
                         <div className="overflow-hidden rounded-xl border border-stroke">
@@ -364,11 +371,13 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                             <div className="grid justify-items-start gap-3 rounded-xl border border-stroke px-5 py-6" data-testid="lesson-locked">
                                 <p className="flex items-center gap-2 font-medium"><Lock className="size-4 text-label-2" aria-hidden />{__('This lesson is still closed')}</p>
                                 <p className="text-sm text-label-2">
-                                    {course.waiting_for
-                                        ? __('Opens once « :course » is finished, in your path.', { course: course.waiting_for })
-                                        : __('It opens once the lesson before is finished, and a quiz once it is passed.')}
+                                    {course.on_sale
+                                        ? __('It opens once the course is bought. The lessons marked « Open to all » are read for free.')
+                                        : course.waiting_for
+                                            ? __('Opens once « :course » is finished, in your path.', { course: course.waiting_for })
+                                            : __('It opens once the lesson before is finished, and a quiz once it is passed.')}
                                 </p>
-                                {index > 0 && !course.waiting_for && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
+                                {index > 0 && !course.waiting_for && !course.on_sale && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
                             </div>
                         )
                         : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} />}
@@ -444,7 +453,7 @@ export function CourseReader({ course, workspace, banner = null, crumb = null, s
                                     type="button"
                                     onClick={() => go(index + 1)}
                                     disabled={lessons[index + 1].locked}
-                                    title={lessons[index + 1].locked ? __('Opens once the lesson before is finished.') : undefined}
+                                    title={lessons[index + 1].locked ? closedTitle(course) : undefined}
                                     className="group flex min-w-0 max-w-[60%] items-center gap-3 rounded-lg bg-primary px-4 py-2 text-left text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     <span className="grid min-w-0">
