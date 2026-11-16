@@ -18,6 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '/[locale:locale]?/formations', method: RequestMethod::GET)]
 #[Route(path: '/[locale:locale]?/formations/[uuid:id]', method: RequestMethod::GET)]
 #[Route(path: '/[locale:locale]?/formations/inscription', method: RequestMethod::GET)]
+#[Route(path: '/[locale:locale]?/formations/panier', method: RequestMethod::GET)]
 #[Route(path: '/[locale:locale]?/formations/mes-achats', method: RequestMethod::GET)]
 #[Route(path: '/[locale:locale]?/formations/mes-achats/[uuid:workspace]/[uuid:course]', method: RequestMethod::GET)]
 class MarketViewRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface

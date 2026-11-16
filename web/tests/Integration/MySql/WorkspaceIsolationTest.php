@@ -237,6 +237,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         // One's own purchases of the market place, and « Buy now » (PurchaseAccessTest, PurchasePaymentTest).
         'GET /api/market/purchases',
         'POST /api/market/purchases',
+        // One's own basket (BasketTest).
+        'GET /api/market/basket',
+        'PUT /api/market/basket',
+        'DELETE /api/market/basket/[uuid:lid]',
         'GET /api/account',
         'POST /api/account',
         'PUT /api/account',
@@ -296,6 +300,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/market/courses/[uuid:lid]',
         'GET /api/market/courses/[uuid:lid]/logo',
         'GET /api/market/courses/[uuid:lid]/reviews',
+        'GET /api/market/cards',
+        'GET /[locale:locale]?/formations/panier',
         'GET /[locale:locale]?/formations/inscription',
         'GET /[locale:locale]?/formations/mes-achats',
         'GET /[locale:locale]?/formations/mes-achats/[uuid:workspace]/[uuid:course]',

@@ -750,3 +750,35 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 - **Données d'essai ajoutées en local** : le compte fictif Moussa Essai (`acheteur.essai@example.test`, mot de passe dans mon scratchpad) et son achat d'« Essai visuel ». Je ne les supprime qu'avec ton accord.
 
 **Ce qui reste** : le panier (PR 4), les revenus et reversements (PR 5), les coupons (PR 6).
+
+## Palier 6, PR 4 : le panier (16/11)
+
+**Ce qui est livré**
+- **« Ajouter au panier »** sur la page d'une formation. Une fois ajoutée, le bouton devient « Dans le panier », et un compteur apparaît dans l'en-tête de la vitrine.
+- **La page Panier** (`/formations/panier`) : les formations gardées, avec leur image, l'entreprise et le prix ; « Retirer du panier » ; le total, puis « Payer », qui fait un seul paiement Paystack pour tout le panier. Un visiteur crée d'abord son compte et revient sur son panier.
+- **Le panier d'un visiteur** reste dans son navigateur. À la connexion ou à l'inscription, il rejoint son compte.
+- **Le panier d'un compte** est gardé par la plateforme, dans la table `basket_item`, dans l'ordre des ajouts et jusqu'à 20 formations. Il suit l'acheteur d'un appareil à l'autre.
+- **Ce qui sort du panier** :
+  - une formation payée ;
+  - une formation déjà achetée ;
+  - une formation retirée de la vente ou dont la formation n'est plus publiée.
+- **Ce qui n'y entre jamais** : une formation de sa propre entreprise.
+- **Tests** : `BasketTest`.
+  - Le panier d'un visiteur ne décrit que ce qui est encore en vente, dans son ordre.
+  - Le panier d'un compte : un ajout en double n'est compté qu'une fois, le retrait marche, et chacun ne voit que son propre panier.
+  - Un salarié ne met pas une formation de son entreprise.
+  - Le paiement en une fois vide le panier de ce qui est payé ; une formation achetée n'y revient pas.
+  - Une formation retirée de la vente sort du panier.
+  - La suite complète passe (1 631 tests) ; phpstan et phpcs sont propres.
+
+**Essayé à l'écran** (navigateur intégré, en sombre et en mobile ; le thème clair n'a pas été vérifié) :
+- En visiteur, « Ajouter au panier » fait passer le compteur à 1, et la page Panier affiche la formation, 15 000 F CFA et « Payer ».
+- Moussa Essai se connecte depuis le panier. Son panier du navigateur rejoint son compte, et « Essai visuel », qu'il a déjà acheté, en sort : « Votre panier est vide ».
+- « Se déconnecter » reste sur la vitrine.
+
+**Corrigé en route** :
+- « 1 formations » au singulier ;
+- en mobile, le bandeau du vendeur se chevauchait ; le prix et les boutons passent maintenant à la ligne ;
+- en mobile, le logo passait sur deux lignes.
+
+**Ce qui reste** : les revenus et reversements (PR 5), puis les coupons (PR 6). Avant la PR 5, il faut vérifier que Paystack Transfers est activé pour les francs CFA sur ton compte.

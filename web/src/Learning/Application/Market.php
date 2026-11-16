@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Learning\Application;
 
 use Agent\Domain\Entities\MediaAssetEntity;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
@@ -119,6 +120,38 @@ class Market
             'course_id' => (string) $course->getId(),
             'bought' => $viewer !== null && $this->purchases->bought($viewer, $workspace, (string) $course->getId()),
         ]);
+    }
+
+    /**
+     * The cards of these sheets, in their order, those still on sale only: what a basket shows (PR 4).
+     *
+     * @param mixed $ids the sheets of sale, by id
+     * @return list<array<string,mixed>>
+     */
+    public function cards(mixed $ids): array
+    {
+        $ids = is_array($ids) ? array_slice(array_values(array_unique(array_filter($ids, static fn(mixed $id): bool => is_string($id) && Uuid::isValid($id)))), 0, Basket::MAX) : [];
+        if ($ids === []) {
+            return [];
+        }
+        $found = $this->db->fetchAllAssociative(
+            self::LIVE . ' AND l.id IN (?)',
+            [array_map(static fn(string $id): string => Uuid::fromString($id)->getBytes(), $ids)],
+            [ArrayParameterType::BINARY],
+        );
+        $rows = [];
+        foreach ($found as $row) {
+            $rows[Uuid::fromBytes($row['id'])->toString()] = $row;
+        }
+        $cards = [];
+        foreach ($ids as $id) {
+            $card = isset($rows[$id]) ? $this->inside($rows[$id], fn(CourseEntity $course): array => $this->card($course, $rows[$id], $this->courses->view($course))) : null;
+            if ($card !== null) {
+                $cards[] = $card;
+            }
+        }
+
+        return $cards;
     }
 
     /**
