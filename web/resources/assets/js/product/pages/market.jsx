@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Building2, GraduationCap, Search, Store } from 'lucide-react';
+import { ArrowLeft, Building2, GraduationCap, LogOut, Search, ShoppingBag, Store } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
-import { api, boot, cn, useResource } from '../lib';
+import { api, boot, cn, humanError, useResource } from '../lib';
 import { Logo, ThemeToggle } from '../shell';
+import { IconButton } from '../ui/icon-button';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Card } from '../ui/misc';
@@ -14,8 +16,14 @@ import { CourseReader } from './course-preview';
 
 const levels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
 
-/** The frame of the shop window, signed in or not: the logo, the theme, the way in. */
-function Frame({ children }) {
+/** Signed out from the shop window, one stays on it. */
+const signOut = async () => {
+    await api('POST', '/logout').catch(() => {});
+    window.location.href = '/formations';
+};
+
+/** The frame of the shop window, signed in or not: the logo, the theme, the way in, the purchases. */
+export function Frame({ children }) {
     return (
         <div className="min-h-dvh bg-background">
             <header className="border-b border-hairline">
@@ -23,11 +31,16 @@ function Frame({ children }) {
                     <Link to="/formations" aria-label={__('All the courses')}><Logo /></Link>
                     <div className="flex items-center gap-2">
                         <ThemeToggle />
-                        <Button asChild variant={boot.signed_in ? 'outline' : 'default'} size="sm">
-                            {boot.signed_in
-                                ? <a href="/app">{__('My space')}</a>
-                                : <a href={`/login?redirect=${encodeURIComponent(window.location.pathname)}`}>{__('Sign in')}</a>}
-                        </Button>
+                        {boot.signed_in
+                            ? (
+                                <>
+                                    <Button asChild variant="ghost" size="sm"><Link to="/formations/mes-achats"><ShoppingBag />{__('My purchases')}</Link></Button>
+                                    {/* A buyer has no company: their space is their purchases. */}
+                                    {!boot.buyer_only && <Button asChild variant="outline" size="sm"><a href="/app">{__('My space')}</a></Button>}
+                                    <IconButton size="sm" label={__('Sign out')} onClick={signOut}><LogOut /></IconButton>
+                                </>
+                            )
+                            : <Button asChild size="sm"><a href={`/login?redirect=${encodeURIComponent(window.location.pathname)}`}>{__('Sign in')}</a></Button>}
                     </div>
                 </div>
             </header>
@@ -154,6 +167,21 @@ export function MarketCourse() {
     const course = data?.data;
     const lessons = course?.sections.flatMap((s) => s.lessons) ?? [];
     const first = lessons.find((l) => !l.locked);
+    const [buying, setBuying] = useState(false);
+    // Signed in: the purchase, then the page of Paystack. Otherwise an account first, back here after.
+    const buy = async () => {
+        if (!boot.signed_in) {
+            window.location.href = `/formations/inscription?redirect=${encodeURIComponent(window.location.pathname)}`;
+            return;
+        }
+        setBuying(true);
+        try {
+            window.location.href = (await api('POST', '/api/market/purchases', { listings: [course.id] })).data.url;
+        } catch (e) {
+            toast.error(humanError(e));
+            setBuying(false);
+        }
+    };
 
     let body;
     if (loading && !data) {
@@ -178,9 +206,11 @@ export function MarketCourse() {
                         <span className="truncate text-sm font-medium">{course.company.name}</span>
                     </span>
                 </span>
-                <span className="grid justify-items-end">
+                <span className="flex items-center gap-4">
                     <span className="text-xl font-semibold tabular-nums" data-testid="market-price">{price(course.price)}</span>
-                    <span className="text-xs text-label-3">{__('Buying opens soon.')}</span>
+                    {course.bought
+                        ? <Button asChild variant="outline"><Link to={`/formations/mes-achats/${course.workspace_id}/${course.course_id}`}>{__('Open the course')}</Link></Button>
+                        : <Button busy={buying} onClick={buy} data-testid="market-buy">{__('Buy now')}</Button>}
                 </span>
             </Card>
         );

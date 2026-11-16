@@ -15,6 +15,7 @@ use Laminas\Diactoros\Stream;
 use Learning\Application\CourseFiles;
 use Learning\Application\CourseVideos;
 use Learning\Application\Market;
+use Learning\Application\Reviews;
 use Learning\Domain\Entities\CourseEntity;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\RequestHandlers\AbstractRequestHandler;
@@ -25,6 +26,7 @@ use Presentation\Response\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use User\Domain\Entities\UserEntity;
 
 /**
  * The public shop window of the market place (lot 6, palier 6, PR 2), with no sign-in: the courses on sale, the
@@ -35,6 +37,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '', method: RequestMethod::GET)]
 #[Route(path: '/courses/[uuid:lid]', method: RequestMethod::GET)]
 #[Route(path: '/courses/[uuid:lid]/logo', method: RequestMethod::GET)]
+#[Route(path: '/courses/[uuid:lid]/reviews', method: RequestMethod::GET)]
 #[Route(path: '/courses/[uuid:lid]/media/[uuid:mid]', method: RequestMethod::GET)]
 #[Route(path: '/courses/[uuid:lid]/media/[uuid:mid]/hls/[:name]', method: RequestMethod::GET)]
 #[Route(path: '/courses/[uuid:lid]/media/[uuid:mid]/[key|subtitles|guide:part]', method: RequestMethod::GET)]
@@ -53,6 +56,7 @@ class ShopWindowRequestHandler extends AbstractRequestHandler implements Request
         private MediaStore $store,
         private CourseFiles $files,
         private CourseVideos $videos,
+        private Reviews $reviews,
     ) {
     }
 
@@ -95,6 +99,10 @@ class ShopWindowRequestHandler extends AbstractRequestHandler implements Request
 
                 return $this->stream($file, $request);
             }
+            if (str_ends_with($path, '/reviews')) {
+                // The reviews of the buyers only, read by anyone: those of the employees stay inside.
+                return new JsonResponse(['data' => $this->reviews->of($course, null, buyersOnly: true)], headers: ['Cache-Control' => 'no-store']);
+            }
             if (str_ends_with($path, '/logo')) {
                 $png = $this->logos->png($course->getWorkspace()) ?? throw new NotFoundException(param: 'logo');
                 $stream = new Stream('php://temp', 'wb+');
@@ -109,7 +117,9 @@ class ShopWindowRequestHandler extends AbstractRequestHandler implements Request
                 ]);
             }
 
-            return new JsonResponse(['data' => $this->market->page($course, $row)], headers: ['Cache-Control' => 'no-store']);
+            $viewer = $request->getAttribute(UserEntity::class);
+
+            return new JsonResponse(['data' => $this->market->page($course, $row, $viewer instanceof UserEntity ? $viewer : null)], headers: ['Cache-Control' => 'no-store']);
         }) ?? throw new NotFoundException(param: 'lid');
     }
 }

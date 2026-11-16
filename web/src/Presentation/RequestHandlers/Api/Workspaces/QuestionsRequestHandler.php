@@ -9,6 +9,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Learning\Application\Catalogue;
+use Learning\Application\PurchaseAccess;
 use Learning\Application\Courses;
 use Learning\Application\QuestionRefused;
 use Learning\Application\Questions;
@@ -42,6 +43,7 @@ class QuestionsRequestHandler extends WorkspaceApi implements
         private Courses $courses,
         private Catalogue $catalogue,
         private Questions $questions,
+        private PurchaseAccess $purchases,
     ) {
     }
 
@@ -56,12 +58,13 @@ class QuestionsRequestHandler extends WorkspaceApi implements
             return new JsonResponse(['object' => 'list', 'data' => $this->questions->open($workspace, $user)], headers: ['Cache-Control' => 'no-store']);
         }
 
-        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+        $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'), $request->getAttribute('kid'));
         $role = $this->ac->roleOf($user, $workspace);
         $builds = $role !== null && $role !== WorkspaceMembershipRole::LEARNER;
         // Who builds the courses answers an archived one too, enrolled or not.
         $course = $builds ? $this->courses->find(CourseEntity::class, $kid, $workspace) : $this->catalogue->find($kid, $workspace, $user);
-        if (!$course instanceof CourseEntity) {
+        // A buyer of the market place reaches the forum when the sheet of sale opens it (lot 6, palier 6, PR 3).
+        if (!$course instanceof CourseEntity || ($role === null && !$this->purchases->communityOpen($course))) {
             throw new NotFoundException(param: 'kid');
         }
         $qid = $request->getAttribute('qid');

@@ -48,7 +48,7 @@ class LessonNotesRequestHandler extends WorkspaceApi implements
     {
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+        $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'), $request->getAttribute('kid'));
         $course = $this->catalogue->find($request->getAttribute('kid'), $workspace, $user) ?? throw new NotFoundException(param: 'kid');
         $body = (object) $request->getParsedBody();
 

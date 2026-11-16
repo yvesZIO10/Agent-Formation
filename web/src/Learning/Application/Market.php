@@ -15,6 +15,7 @@ use Learning\Domain\Entities\LessonResourceEntity;
 use Ramsey\Uuid\Uuid;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
+use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -40,6 +41,8 @@ class Market
         private WorkspaceScope $scope,
         private Courses $courses,
         private Listings $listings,
+        private Reviews $reviews,
+        private PurchaseAccess $purchases,
     ) {
     }
 
@@ -80,12 +83,12 @@ class Market
     }
 
     /**
-     * The page of a course on sale, read through sold().
+     * The page of a course on sale, read through sold(); for who is signed in, whether they bought it.
      *
      * @param array<string,mixed> $row
      * @return array<string,mixed>
      */
-    public function page(CourseEntity $course, array $row): array
+    public function page(CourseEntity $course, array $row, ?UserEntity $viewer = null): array
     {
         $open = self::open($row);
         $view = $this->courses->view($course);
@@ -110,8 +113,11 @@ class Market
                 'name' => $workspace->getName()->value,
                 'logo_url' => $workspace->getLogoKey() === null ? null : "/api/market/courses/{$id}/logo",
             ],
-            // The buyers' reviews come with the purchase (PR 3); those of the employees stay inside.
-            'rating' => null,
+            // The reviews of the buyers only (PR 3): those of the employees stay inside.
+            'rating' => ($reviews = $this->reviews->of($course, null, buyersOnly: true))['count'] === 0 ? null : ['average' => $reviews['average'], 'count' => $reviews['count']],
+            'workspace_id' => (string) $workspace->getId(),
+            'course_id' => (string) $course->getId(),
+            'bought' => $viewer !== null && $this->purchases->bought($viewer, $workspace, (string) $course->getId()),
         ]);
     }
 

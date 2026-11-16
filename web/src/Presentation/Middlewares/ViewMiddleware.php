@@ -95,7 +95,11 @@ class ViewMiddleware implements MiddlewareInterface
             $this->optionResolver->resolve('option.billing.currency') ?: 'XOF'
         );
 
-        if ($user) {
+        // Signed in, with a company or as a buyer of the market place (lot 6, palier 6, PR 3).
+        $data['signed_in'] = $user instanceof UserEntity;
+        $data['buyer_only'] = $user instanceof UserEntity && $user->getCurrentWorkspace() === null;
+        // A buyer has no company: the shop window draws their pages, not the shell.
+        if ($user && $user->getCurrentWorkspace() !== null) {
             $userExtend = ['private', 'preferences'];
             $workspaceExtend = ['private'];
             $path = $request->getUri()->getPath();

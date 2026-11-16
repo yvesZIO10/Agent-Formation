@@ -13,6 +13,7 @@ use Billing\Infrastructure\Payments\Exceptions\WebhookException;
 use Billing\Infrastructure\Payments\WebhookEventRegistry;
 use Billing\Infrastructure\Payments\WebhookHandlerInterface;
 use JsonException;
+use Learning\Application\Purchases;
 use Override;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -33,6 +34,7 @@ class PaystackWebhookHandler implements WebhookHandlerInterface
         private SubscriptionRenewalService $renewals,
         private PaymentWebhookEventRepositoryInterface $events,
         private WebhookEventRegistry $registry,
+        private Purchases $purchases,
     ) {
     }
 
@@ -83,6 +85,12 @@ class PaystackWebhookHandler implements WebhookHandlerInterface
     private function paid(mixed $reference): void
     {
         if (!is_string($reference)) {
+            return;
+        }
+
+        // A purchase of the market place (lot 6, palier 6, PR 3).
+        if (preg_match('/\Abuy-([0-9a-f-]{36})\z/D', $reference, $match) === 1) {
+            $this->purchases->settle($match[1]);
             return;
         }
 

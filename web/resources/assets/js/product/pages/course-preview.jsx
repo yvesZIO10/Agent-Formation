@@ -222,12 +222,13 @@ export function CoursePreview() {
  * other. The preview records nothing; the catalogue hands `onStart`, which
  * enrolls and says where to begin.
  */
-export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, banner = null, crumb = null, startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
+export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, community = true, banner = null, crumb = null, startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
     const [current, setCurrent] = useState(initial);
     // A moment asked by a note or a question: the lesson opens there, its player started again.
     const [seek, setSeek] = useState(initial && initialAt !== null ? { lesson: initial, at: initialAt, n: 0 } : null);
     // Beside a lesson: the questions of the course, or one's own notes.
-    const [pane, setPane] = useState('questions');
+    // The forum and the announcements may be closed to the buyers of the market place: their notes stay.
+    const [pane, setPane] = useState(community ? 'questions' : 'notes');
     const at = useRef(0);
     const top = useRef(null);
     const lessons = course.sections.flatMap((s) => s.lessons);
@@ -313,7 +314,7 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                             <ul className="list-disc pl-5 text-sm text-label-2">{course.requirements.map((line) => <li key={line}>{line}</li>)}</ul>
                         </section>
                     )}
-                    {onRecord && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} />}
+                    {onRecord && community && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} />}
                     <section id="programme" className="scroll-mt-6">
                         <h2 className="mb-1 font-sans text-base font-semibold">{__('Programme')}</h2>
                         <p className="mb-3 text-sm text-label-3">{sectionLine(lessons)}</p>
@@ -321,7 +322,8 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                             <Sections course={course} lessons={lessons} current={null} onOpen={setCurrent} progress={progress ?? {}} />
                         </div>
                     </section>
-                    {onRecord && <CourseReviews path={`${base}/catalogue/${course.id}`} />}
+                    {/* On the market place, the reviews of the buyers, read by anyone. */}
+                    {(onRecord || course.on_sale) && <CourseReviews path={onRecord ? `${base}/catalogue/${course.id}` : base} readOnly={!onRecord} />}
                 </article>
             </div>
         );
@@ -404,7 +406,7 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                     {onRecord && !lesson.locked && (
                         <section className="grid gap-3 rounded-xl border border-stroke p-4">
                             <div role="tablist" aria-label={__('Beside the lesson')} className="flex gap-1 border-b border-hairline">
-                                {[['questions', __('Questions')], ['notes', __('My notes')]].map(([key, label]) => (
+                                {[...(community ? [['questions', __('Questions')]] : []), ['notes', __('My notes')]].map(([key, label]) => (
                                     <button
                                         key={key}
                                         type="button"
@@ -469,7 +471,7 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                 </div>
                 <div className="grid min-w-0 content-start gap-6">
                     <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} />
-                    {onRecord && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />}
+                    {onRecord && community && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />}
                 </div>
             </div>
         </div>

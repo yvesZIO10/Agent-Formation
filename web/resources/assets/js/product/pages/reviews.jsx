@@ -168,7 +168,7 @@ function MyReview({ mine, path, onSaved }) {
  * The reviews on the page of a course (lot 6, palier 5, PR 2): the average and its stars, one's own review
  * once a lesson is finished, then the others.
  */
-export function CourseReviews({ path }) {
+export function CourseReviews({ path, readOnly = false }) {
     const reviews = `${path}/reviews`;
     const { data, reload } = useResource(() => api('GET', reviews), reviews);
     const [fresh, setFresh] = useState(null);
@@ -177,6 +177,10 @@ export function CourseReviews({ path }) {
         return null;
     }
     const others = state.reviews.filter((r) => !r.mine);
+    // On the shop window, with no review yet, nothing to show.
+    if (readOnly && state.count === 0) {
+        return null;
+    }
     return (
         <section id="avis" className="grid scroll-mt-6 gap-4" data-testid="course-reviews">
             <h2 className="font-sans text-base font-semibold">{__('Reviews')}</h2>
@@ -184,10 +188,10 @@ export function CourseReviews({ path }) {
             {state.mine && <ul><Review review={state.mine} /></ul>}
             {state.can_review
                 ? <MyReview key={state.mine?.id ?? 'new'} mine={state.mine} path={reviews} onSaved={(d) => { setFresh(d); reload(); }} />
-                : !state.mine && <p className="text-sm text-label-3">{__('Finish a lesson to give your review.')}</p>}
+                : !state.mine && !readOnly && <p className="text-sm text-label-3">{__('Finish a lesson to give your review.')}</p>}
             {others.length > 0 && (
                 <ul className="grid divide-y divide-hairline">
-                    {others.map((r) => <Review key={r.id} review={r}><span className="justify-self-start"><ReportButton path={path} kind="review" id={r.id} /></span></Review>)}
+                    {others.map((r) => <Review key={r.id} review={r}>{!readOnly && <span className="justify-self-start"><ReportButton path={path} kind="review" id={r.id} /></span>}</Review>)}
                 </ul>
             )}
         </section>

@@ -234,6 +234,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
 
     /** About the caller alone: they run with the B header and show nothing of B. */
     private const OWN = [
+        // One's own purchases of the market place, and « Buy now » (PurchaseAccessTest, PurchasePaymentTest).
+        'GET /api/market/purchases',
+        'POST /api/market/purchases',
         'GET /api/account',
         'POST /api/account',
         'PUT /api/account',
@@ -292,6 +295,12 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/market',
         'GET /api/market/courses/[uuid:lid]',
         'GET /api/market/courses/[uuid:lid]/logo',
+        'GET /api/market/courses/[uuid:lid]/reviews',
+        'GET /[locale:locale]?/formations/inscription',
+        'GET /[locale:locale]?/formations/mes-achats',
+        'GET /[locale:locale]?/formations/mes-achats/[uuid:workspace]/[uuid:course]',
+        // The way back from Paystack: the purchase read from Paystack, nothing from the URL (PurchasePaymentTest).
+        'GET /purchase-callback/[uuid:id]',
         'GET /api/market/courses/[uuid:lid]/media/[uuid:mid]',
         'GET /api/market/courses/[uuid:lid]/media/[uuid:mid]/hls/[:name]',
         'GET /api/market/courses/[uuid:lid]/media/[uuid:mid]/[key|subtitles|guide:part]',
@@ -783,7 +792,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item', 'assignment', 'assignment_notice', 'notification', 'quiz_attempt_grant', 'reminder_rule', 'reminder_log', 'certificate_template', 'certificate', 'course_announcement', 'course_question', 'course_answer', 'course_review', 'content_report', 'moderation_log', 'listing',
+            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item', 'assignment', 'assignment_notice', 'notification', 'quiz_attempt_grant', 'reminder_rule', 'reminder_log', 'certificate_template', 'certificate', 'course_announcement', 'course_question', 'course_answer', 'course_review', 'content_report', 'moderation_log', 'listing', 'purchase_item',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(

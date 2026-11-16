@@ -41,6 +41,9 @@ class CreateUserCommand
     /** The company signing up: its first workspace, shared from the start. */
     public ?string $workspaceName = null;
 
+    /** A buyer of the market place has no company: none is made for them. */
+    public bool $buyer = false;
+
     public function __construct(
         string $email,
         string $firstName,

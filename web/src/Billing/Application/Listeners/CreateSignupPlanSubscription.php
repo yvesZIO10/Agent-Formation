@@ -28,7 +28,11 @@ class CreateSignupPlanSubscription
         }
 
         $user = $event->user;
-        $ws = $user->getOwnedWorkspaces()[0];
+        $ws = $user->getOwnedWorkspaces()[0] ?? null;
+        // A buyer of the market place has no company to subscribe.
+        if ($ws === null) {
+            return;
+        }
 
         $cmd = new CreateSubscriptionCommand($ws, $this->planId);
         if ($this->trialPeriodDays > 0) {

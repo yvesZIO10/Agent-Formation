@@ -91,12 +91,20 @@ abstract class PaystackTestCase extends HttpTestCase
             $this->service(\Psr\Log\LoggerInterface::class),
         );
         $app->set(SubscriptionRenewalService::class, $this->renewals);
+        // The purchases of the market place pay through this Paystack too.
+        $purchases = new \Learning\Application\Purchases(
+            $this->service(\Doctrine\DBAL\Connection::class),
+            $paystack,
+            $this->service(\Presentation\Security\CanonicalPublicUrl::class),
+        );
+        $app->set(\Learning\Application\Purchases::class, $purchases);
         $app->set(PaystackWebhookHandler::class, new PaystackWebhookHandler(
             $client,
             $this->service(\Billing\Application\Services\OrderPaymentService::class),
             $this->renewals,
             $this->service(\Billing\Domain\Repositories\PaymentWebhookEventRepositoryInterface::class),
             $this->service(\Billing\Infrastructure\Payments\WebhookEventRegistry::class),
+            $purchases,
         ));
     }
 

@@ -9,6 +9,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Learning\Application\Catalogue;
+use Learning\Application\Purchases;
 use Learning\Application\Courses;
 use Learning\Application\ReviewRefused;
 use Learning\Application\Reviews;
@@ -54,7 +55,7 @@ class ReviewsRequestHandler extends WorkspaceApi implements
 
         try {
             if (str_contains($request->getUri()->getPath(), '/catalogue/')) {
-                $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+                $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'), $request->getAttribute('kid'));
                 $course = $this->catalogue->find($kid, $workspace, $user) ?? throw new NotFoundException(param: 'kid');
                 if ($method === RequestMethod::PUT->value) {
                     $this->reviews->save($course, $user, $body);
@@ -62,7 +63,8 @@ class ReviewsRequestHandler extends WorkspaceApi implements
                     $this->reviews->remove($course, $user);
                 }
 
-                return new JsonResponse(['data' => $this->reviews->of($course, $user)], headers: ['Cache-Control' => 'no-store']);
+                // A buyer of the market place reads the reviews of the buyers only: those of the employees stay inside.
+                return new JsonResponse(['data' => $this->reviews->of($course, $user, buyersOnly: $this->ac->roleOf($user, $workspace) === null)], headers: ['Cache-Control' => 'no-store']);
             }
 
             $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));

@@ -169,7 +169,7 @@ class AuthCallbackRequestHandler extends AbstractRequestHandler implements
                 (string) $user->getId()->getValue(),
                 'account',
                 (string) $user->getId()->getValue(),
-                (string) $user->getCurrentWorkspace()->getId()->getValue(),
+                (string) $user->getCurrentWorkspace()?->getId()->getValue(),
                 ['provider' => $this->safeProvider($providerKey)],
             );
             return (new RedirectResponse('/app/account?linked=' . rawurlencode($providerKey)))
@@ -208,7 +208,7 @@ class AuthCallbackRequestHandler extends AbstractRequestHandler implements
             (string) $user->getId()->getValue(),
             'account',
             (string) $user->getId()->getValue(),
-            (string) $user->getCurrentWorkspace()->getId()->getValue(),
+            (string) $user->getCurrentWorkspace()?->getId()->getValue(),
             [
                 'method' => 'oauth',
                 'provider' => $this->safeProvider($providerKey),

@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Learning\Application;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use Learning\Domain\Entities\CourseEntity;
+use Ramsey\Uuid\Uuid;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * What a purchase of the market place opens (lot 6, palier 6, PR 3), apart from the payment so that the access
+ * rules need nothing of Paystack: a course paid opens to its buyer, and only it; its forum and its announcements
+ * when its sheet of sale opens them.
+ */
+class PurchaseAccess
+{
+    public function __construct(private Connection $db)
+    {
+    }
+
+    /**
+     * Whether this person bought and paid this course; with no course, any course of this company: the videos and
+     * files are then opened lesson by lesson, by the catalogue.
+     */
+    public function bought(UserEntity $buyer, WorkspaceEntity $workspace, ?string $courseId = null): bool
+    {
+        if ($courseId !== null && !Uuid::isValid($courseId)) {
+            return false;
+        }
+        $params = [$buyer->getId()->getValue()->getBytes(), $workspace->getId()->getValue()->getBytes()];
+        $types = [ParameterType::BINARY, ParameterType::BINARY];
+        if ($courseId !== null) {
+            $params[] = Uuid::fromString($courseId)->getBytes();
+            $types[] = ParameterType::BINARY;
+        }
+
+        return (bool) $this->db->fetchOne(
+            "SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid'
+             WHERE p.user_id = ? AND i.workspace_id = ?" . ($courseId === null ? '' : ' AND i.course_id = ?') . ' LIMIT 1',
+            $params,
+            $types,
+        );
+    }
+
+    /** Whether the buyers of this course reach its forum and its announcements: the option of its sheet. */
+    public function communityOpen(CourseEntity $course): bool
+    {
+        return (bool) $this->db->fetchOne('SELECT community_open FROM listing WHERE course_id = ?', [$course->getId()->getValue()->getBytes()], [ParameterType::BINARY]);
+    }
+}

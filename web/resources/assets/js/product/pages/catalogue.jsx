@@ -152,10 +152,14 @@ export function Catalogue() {
     );
 }
 
-/** One course of the catalogue: its page, « Start » or « Resume », then its lessons. */
-export function LearnCourse() {
+/**
+ * One course of the catalogue: its page, « Start » or « Resume », then its lessons. A buyer of the market place
+ * reads it the same way, outside the shell: the company that sells it, where to go back, whether its forum is open.
+ */
+export function LearnCourse({ workspaceId = null, crumb = null, community = true }) {
     const { id } = useParams();
-    const { workspace } = useSession();
+    const session = useSession();
+    const workspace = workspaceId ? { id: workspaceId } : session.workspace;
     const path = `/api/workspaces/${workspace.id}/catalogue/${id}`;
     const { data, error, loading, reload } = useResource(() => api('GET', path), `${workspace.id}:${id}`);
     const [now, setNow] = useState(null);
@@ -166,7 +170,7 @@ export function LearnCourse() {
     }
     if (error) {
         return error.status === 404
-            ? <EmptyState icon={GraduationCap} title={__('This course is not available')}>{__('It may have been withdrawn by your company.')}</EmptyState>
+            ? <EmptyState icon={GraduationCap} title={__('This course is not available')}>{workspaceId ? __('It is not among your purchases.') : __('It may have been withdrawn by your company.')}</EmptyState>
             : <LoadError error={error} retry={reload} />;
     }
     const course = now?.id === data.data.id ? now : data.data;
@@ -188,5 +192,5 @@ export function LearnCourse() {
             toast.error(humanError(e));
         }
     };
-    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={{ to: '/app/catalogue', label: __('Catalogue') }} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} initialAt={search.get('at') === null ? null : Number(search.get('at'))} question={search.get('question')} />;
+    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={crumb ?? { to: '/app/catalogue', label: __('Catalogue') }} community={community} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} initialAt={search.get('at') === null ? null : Number(search.get('at'))} question={search.get('question')} />;
 }

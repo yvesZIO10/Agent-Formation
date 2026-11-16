@@ -6,6 +6,7 @@ namespace Presentation\AccessControls;
 
 use Easy\Http\Message\StatusCode;
 use Exception;
+use Learning\Application\PurchaseAccess;
 use LogicException;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
@@ -25,7 +26,29 @@ class WorkspaceAccessControl
         private Dispatcher $dispatcher,
         private WorkspaceMembershipRepositoryInterface $memberships,
         private WorkspaceScope $scope,
+        private PurchaseAccess $purchases,
     ) {
+    }
+
+    /**
+     * For the screens of the learner: a member of the company, or a buyer of the market place (lot 6, palier 6,
+     * PR 3) who paid this course; with no course (a video, a file, a certificate), any course of this company, the
+     * catalogue then opening its contents lesson by lesson. Anyone else gets a 404, as for a company that does not
+     * exist.
+     */
+    public function getLearningWorkspace(UserEntity $user, ?string $workspace, ?string $courseId = null): WorkspaceEntity
+    {
+        try {
+            return $this->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $workspace);
+        } catch (NotFoundException $none) {
+            $found = $workspace === null ? null : $this->getWorkspace($workspace);
+            if ($found === null || !$this->purchases->bought($user, $found, $courseId)) {
+                throw $none;
+            }
+            $this->scope->enter($found, $user);
+
+            return $found;
+        }
     }
 
     /**

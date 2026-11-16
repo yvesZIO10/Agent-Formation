@@ -673,3 +673,80 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 - **La vitrine montre 60 formations au plus** ; une pagination viendra quand il y en aura davantage.
 
 **Ce qui reste** : le compte acheteur et l'achat (PR 3), le panier (PR 4), les revenus et reversements (PR 5), les coupons (PR 6).
+
+## Palier 6, PR 3 : le compte acheteur et l'achat (16/11)
+
+**Décidé par le fondateur (16/11)** :
+- l'espace de l'acheteur vit dans la vitrine, jamais dans `/app` ;
+- un salarié achète avec son compte, et ses achats s'ajoutent à Mes achats, avec un lien dans le menu de son espace ;
+- l'e-mail est vérifié avant de payer selon le réglage du site ;
+- l'essai à l'écran passe par un faux Paystack local.
+
+**Ce qui est livré**
+- **Le compte acheteur, sans entreprise** : l'inscription se fait depuis la vitrine, à l'adresse `/formations/inscription`, avec le prénom, le nom, l'e-mail et le mot de passe. Aucune entreprise « Personal » n'est créée.
+  - Un acheteur qui ouvre `/app` est renvoyé vers Mes achats.
+  - L'en-tête de la vitrine propose Mes achats, Mon espace pour qui a une entreprise, et Se déconnecter, qui reste sur la vitrine.
+- **« Acheter maintenant »** sur la page d'une formation.
+  - Un visiteur crée d'abord son compte et revient sur la page.
+  - Un compte connecté passe au paiement Paystack, en francs CFA, sous la référence `buy-{id}`.
+  - Le paiement est lu auprès de Paystack, jamais dans l'adresse de retour. Il est appliqué une seule fois, par le retour ou par le webhook, dans n'importe quel ordre.
+  - Un montant différent de celui dû est refusé, et Paystack réessaie.
+- **Ce qui ne peut pas s'acheter est refusé** :
+  - une formation déjà achetée ;
+  - une formation de sa propre entreprise ;
+  - une formation retirée de la vente ;
+  - un achat sans être connecté.
+- **Chaque ligne de l'achat** garde :
+  - son prix ;
+  - la commission de la plateforme ;
+  - sa part des frais Paystack, lus sur la transaction et partagés au prorata des prix. L'arrondi va sur la dernière ligne, pour que les parts fassent le total.
+- **Mes achats** (`/formations/mes-achats`) :
+  - les formations payées, l'entreprise qui vend, la date et le prix ;
+  - « Ouvrir la formation », ou « Relire » une fois finie ;
+  - l'attestation une fois imprimée, avec sa page publique `/verifier/{code}` ;
+  - le message de retour du paiement : reçu, en cours de confirmation, ou échoué.
+- **La nouvelle règle d'accès** : un achat payé ouvre cette formation, et elle seule, à son acheteur. Il la lit par les mêmes écrans que les salariés : lecteur, vidéos, fichiers, quiz, notes, avis, signalement et attestation.
+  - Rien d'autre de l'entreprise ne lui est ouvert : ni ses autres formations, ni son catalogue, ses parcours, ses membres, son suivi, ses questions à traiter ou ses notifications.
+  - Le forum et les annonces s'ouvrent à l'acheteur seulement si la fiche de vente le permet.
+  - Une formation achetée puis archivée reste lisible par son acheteur.
+- **Les avis sur la vitrine** sont ceux des acheteurs seulement, avec leur note moyenne. Dans le lecteur, l'acheteur ne lit aussi que ceux des acheteurs ; les salariés voient tous les avis.
+- **Tables** `purchase` et `purchase_item`, ajoutées à l'effacement, au contrôle de dérive du schéma et au test de cloisonnement.
+- **Tests** :
+  - `PurchaseAccessTest`, 3 tests :
+    - la formation achetée s'ouvre, avec sa vidéo et son PDF, mais pas l'autre formation, le catalogue, les membres ou le suivi ;
+    - un acheteur qui n'a pas payé et une autre entreprise n'y accèdent pas ;
+    - le forum et les annonces suivent la fiche ;
+    - les avis des acheteurs restent séparés ;
+    - l'attestation et son PDF sont remis au seul acheteur.
+  - `PurchasePaymentTest`, 4 tests, contre le faux Paystack :
+    - l'inscription sans entreprise ;
+    - deux formations de deux entreprises payées en une fois, avec les frais partagés (525 F et 175 F pour 700 F de frais) et la commission ;
+    - le retour avant confirmation ;
+    - le webhook rejoué, appliqué une seule fois ;
+    - un paiement échoué ou d'un mauvais montant ;
+    - ce qui ne peut pas s'acheter.
+  - phpstan et phpcs sont propres.
+
+**Essayé à l'écran** (navigateur intégré, faux Paystack local branché le temps de l'essai, puis débranché) :
+- Awa, salariée de ton entreprise, veut acheter « Essai visuel ». Le refus s'affiche en français.
+- Déconnecté, « Acheter maintenant » mène à l'inscription acheteur. Moussa Essai, compte fictif, s'inscrit et revient sur la page.
+- Moussa achète ; le faux Paystack demande 15 000 XOF. Payé, il arrive sur Mes achats avec « Paiement reçu ».
+- Toutes les leçons lui sont ouvertes. La deuxième vidéo, qui n'était pas en aperçu, se lit, et le forum est présent.
+- La vente est enregistrée : 15 000 F, commission 3 000 F.
+
+**Corrigé en route** :
+- le refus d'achat s'affichait comme une erreur de la plateforme ;
+- le logo du guide écrit était refusé à un acheteur ;
+- « Se déconnecter » quittait la vitrine ;
+- le contrôle d'accès créait Paystack trop tôt, ce qui cassait les paiements dans la suite de tests ;
+- le propriétaire d'une entreprise n'était pas reconnu comme membre par la nouvelle règle.
+
+**À signaler** :
+- **La commission vaut 20 % tant que tu n'en as pas réglé une** dans Réglages, Facturation. Elle est figée sur chaque vente au moment du paiement.
+- **Les frais Paystack valaient 0 pendant l'essai** : le faux Paystack lancé pour l'essai venait d'une image ancienne, qui ne renvoie pas de frais. Les tests couvrent leur partage, et le vrai Paystack les donne.
+- **Sur l'app locale, le retour de Paystack arrive sur `127.0.0.1:8000`**, l'adresse publique réglée, alors que tu navigues sur `localhost:8000` ; tu t'y retrouves donc déconnecté. En production, l'adresse est la même partout.
+- **Aucun reçu par e-mail** n'est encore envoyé à l'acheteur. Je peux l'ajouter dans la PR 5, avec les ventes.
+- **La suite complète passe, à un test près** : à chaque passage, un test différent, sans lien avec l'achat, échoue avec un 401 (attestations, montage, conversation). Chacun passe seul, et une suite complète est passée entièrement (1 624 tests). Ces échecs viennent de la session de test, pas de cette PR ; je les note pour plus tard.
+- **Données d'essai ajoutées en local** : le compte fictif Moussa Essai (`acheteur.essai@example.test`, mot de passe dans mon scratchpad) et son achat d'« Essai visuel ». Je ne les supprime qu'avec ton accord.
+
+**Ce qui reste** : le panier (PR 4), les revenus et reversements (PR 5), les coupons (PR 6).
