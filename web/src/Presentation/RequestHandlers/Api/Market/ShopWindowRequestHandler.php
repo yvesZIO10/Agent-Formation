@@ -35,6 +35,7 @@ use User\Domain\Entities\UserEntity;
  */
 #[Path('/api/market')]
 #[Route(path: '', method: RequestMethod::GET)]
+#[Route(path: '/cards', method: RequestMethod::GET)]
 #[Route(path: '/courses/[uuid:lid]', method: RequestMethod::GET)]
 #[Route(path: '/courses/[uuid:lid]/logo', method: RequestMethod::GET)]
 #[Route(path: '/courses/[uuid:lid]/reviews', method: RequestMethod::GET)]
@@ -63,6 +64,12 @@ class ShopWindowRequestHandler extends AbstractRequestHandler implements Request
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $lid = $request->getAttribute('lid');
+        // The cards of a visitor's basket, kept in their browser (PR 4).
+        if (str_ends_with($request->getUri()->getPath(), '/cards')) {
+            $ids = $request->getQueryParams()['ids'] ?? '';
+
+            return new JsonResponse(['data' => $this->market->cards(is_string($ids) ? explode(',', $ids) : [])], headers: ['Cache-Control' => 'no-store']);
+        }
         if ($lid === null) {
             $query = $request->getQueryParams();
 

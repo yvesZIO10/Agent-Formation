@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Building2, GraduationCap, LogOut, Search, ShoppingBag, Store } from 'lucide-react';
+import { ArrowLeft, Building2, Check, GraduationCap, LogOut, Search, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
 import { api, boot, cn, humanError, useResource } from '../lib';
@@ -13,6 +13,7 @@ import { Card } from '../ui/misc';
 import { price } from '../admin/lib';
 import { duration } from './library';
 import { CourseReader } from './course-preview';
+import { addToBasket, useBasket } from './basket';
 
 const levels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
 
@@ -24,17 +25,25 @@ const signOut = async () => {
 
 /** The frame of the shop window, signed in or not: the logo, the theme, the way in, the purchases. */
 export function Frame({ children }) {
+    const basket = useBasket();
+    const count = basket?.courses.length ?? 0;
     return (
         <div className="min-h-dvh bg-background">
             <header className="border-b border-hairline">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-                    <Link to="/formations" aria-label={__('All the courses')}><Logo /></Link>
+                    <Link to="/formations" aria-label={__('All the courses')}><Logo className="whitespace-nowrap" /></Link>
                     <div className="flex items-center gap-2">
                         <ThemeToggle />
+                        <Button asChild variant="ghost" size="sm">
+                            <Link to="/formations/panier" aria-label={__('Basket')} data-testid="basket-link">
+                                <ShoppingCart />
+                                {count > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-foreground">{count}</span>}
+                            </Link>
+                        </Button>
                         {boot.signed_in
                             ? (
                                 <>
-                                    <Button asChild variant="ghost" size="sm"><Link to="/formations/mes-achats"><ShoppingBag />{__('My purchases')}</Link></Button>
+                                    <Button asChild variant="ghost" size="sm"><Link to="/formations/mes-achats" aria-label={__('My purchases')}><ShoppingBag /><span className="hidden sm:inline">{__('My purchases')}</span></Link></Button>
                                     {/* A buyer has no company: their space is their purchases. */}
                                     {!boot.buyer_only && <Button asChild variant="outline" size="sm"><a href="/app">{__('My space')}</a></Button>}
                                     <IconButton size="sm" label={__('Sign out')} onClick={signOut}><LogOut /></IconButton>
@@ -168,6 +177,20 @@ export function MarketCourse() {
     const lessons = course?.sections.flatMap((s) => s.lessons) ?? [];
     const first = lessons.find((l) => !l.locked);
     const [buying, setBuying] = useState(false);
+    const [adding, setAdding] = useState(false);
+    const basket = useBasket();
+    const inBasket = basket?.courses.some((c) => c.id === course?.id);
+    const add = async () => {
+        setAdding(true);
+        try {
+            await addToBasket(course.id);
+            toast.success(__('Added to the basket.'));
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setAdding(false);
+        }
+    };
     // Signed in: the purchase, then the page of Paystack. Otherwise an account first, back here after.
     const buy = async () => {
         if (!boot.signed_in) {
@@ -197,7 +220,7 @@ export function MarketCourse() {
     } else if (course) {
         const seller = (
             <Card className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3" data-testid="market-seller">
-                <span className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="flex min-w-[12rem] flex-1 items-center gap-3">
                     {course.company.logo_url
                         ? <img src={course.company.logo_url} alt="" className="h-8 w-auto max-w-24 object-contain" />
                         : <Building2 className="size-5 shrink-0 text-label-3" aria-hidden />}
@@ -206,11 +229,18 @@ export function MarketCourse() {
                         <span className="truncate text-sm font-medium">{course.company.name}</span>
                     </span>
                 </span>
-                <span className="flex items-center gap-4">
-                    <span className="text-xl font-semibold tabular-nums" data-testid="market-price">{price(course.price)}</span>
+                <span className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:gap-4">
+                    <span className="mr-auto text-xl font-semibold tabular-nums sm:mr-0" data-testid="market-price">{price(course.price)}</span>
                     {course.bought
                         ? <Button asChild variant="outline"><Link to={`/formations/mes-achats/${course.workspace_id}/${course.course_id}`}>{__('Open the course')}</Link></Button>
-                        : <Button busy={buying} onClick={buy} data-testid="market-buy">{__('Buy now')}</Button>}
+                        : (
+                            <>
+                                {inBasket
+                                    ? <Button asChild variant="outline"><Link to="/formations/panier"><Check />{__('In the basket')}</Link></Button>
+                                    : <Button variant="outline" busy={adding} onClick={add} data-testid="market-add">{__('Add to the basket')}</Button>}
+                                <Button busy={buying} onClick={buy} data-testid="market-buy">{__('Buy now')}</Button>
+                            </>
+                        )}
                 </span>
             </Card>
         );

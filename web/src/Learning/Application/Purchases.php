@@ -135,6 +135,12 @@ class Purchases
             if ($done !== 1) {
                 return;
             }
+            // What was paid leaves the basket (PR 4).
+            $this->db->executeStatement(
+                'DELETE b FROM basket_item b JOIN purchase_item i ON i.listing_id = b.listing_id WHERE i.purchase_id = ? AND b.user_id = ?',
+                [$row['id'], $row['user_id']],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
             $items = $this->db->fetchAllAssociative('SELECT id, price FROM purchase_item WHERE purchase_id = ? ORDER BY id', [$row['id']], [ParameterType::BINARY]);
             foreach (self::shares($fees, array_map(static fn(array $i): int => (int) $i['price'], $items)) as $n => $share) {
                 $this->db->update('purchase_item', [
@@ -202,7 +208,8 @@ class Purchases
         ], $rows);
     }
 
-    private function owns(string $user, string $course): bool
+    /** Whether this person, by id, bought and paid this course, by id. */
+    public function owns(string $user, string $course): bool
     {
         return (bool) $this->db->fetchOne(
             "SELECT 1 FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid' WHERE p.user_id = ? AND i.course_id = ? LIMIT 1",
@@ -211,7 +218,8 @@ class Purchases
         );
     }
 
-    private function isMember(string $user, string $workspace): bool
+    /** Whether this person, by id, is of this company, by id: its owner or a member. */
+    public function isMember(string $user, string $workspace): bool
     {
         // Its owner, or a member.
         return (bool) $this->db->fetchOne(
