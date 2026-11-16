@@ -1,9 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Award, CheckCircle2, Clock, Download, GraduationCap, ShoppingBag, XCircle } from 'lucide-react';
+import { Award, CheckCircle2, Clock, Download, GraduationCap, RotateCcw, ShoppingBag, XCircle } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, ErrorAlert, Field, FormError, LoadError, Loading } from '../common';
-import { api, boot, dateOf, useResource, useSubmit } from '../lib';
+import { api, boot, dateOf, humanError, useResource, useSubmit } from '../lib';
+import { Dialog, DialogContent } from '../ui/dialog';
+import { Label, Textarea } from '../ui/input';
 import { Button } from '../ui/button';
 import { Card, badgeLink } from '../ui/misc';
 import { price } from '../admin/lib';
@@ -103,12 +106,66 @@ function PaymentNote({ status }) {
     );
 }
 
+/** Where a refund asked stands, as the buyer reads it (decided on 16/11). */
+function RefundState({ refund }) {
+    const states = {
+        requested: [Clock, 'text-label-2', __('Refund asked: the platform answers you by e-mail.')],
+        sent: [RotateCcw, 'text-label-2', __('Refunded: the money comes back on your means of payment within a few days.')],
+        processed: [RotateCcw, 'text-label-2', __('Refunded.')],
+        failed: [XCircle, 'text-destructive', __('The refund did not go through at Paystack: the platform takes it up again.')],
+        refused: [XCircle, 'text-destructive', __('Refund refused: « :reason »', { reason: refund.refusal ?? '' })],
+    };
+    const [Icon, tone, text] = states[refund.status] ?? states.requested;
+    return <p className={`flex items-start gap-1.5 pt-1 text-xs ${tone}`} data-testid="refund-state"><Icon className="mt-px size-3.5 shrink-0" aria-hidden />{text}</p>;
+}
+
+/** « Ask for a refund », with a reason: within the delay, while less than half of the course is followed. */
+function RefundButton({ item, onDone }) {
+    const [open, setOpen] = useState(false);
+    const [reason, setReason] = useState('');
+    const [busy, setBusy] = useState(false);
+    const send = async () => {
+        setBusy(true);
+        try {
+            onDone((await api('POST', '/api/market/purchases/refunds', { course_id: item.course_id, reason })).data);
+            setOpen(false);
+            toast.success(__('Refund asked: the platform answers you by e-mail.'));
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <>
+            <Button variant="ghost" size="sm" onClick={() => setOpen(true)}><RotateCcw />{__('Ask for a refund')}</Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent
+                    title={__('Ask for a refund of « :course »?', { course: item.title })}
+                    description={__('Possible until :date, while you have followed less than half of the course. Refunded, the course leaves your purchases and its certificate is revoked.', { date: dateOf(item.refund_until) })}
+                >
+                    <div className="grid gap-2">
+                        <Label htmlFor="refund-reason">{__('Why? The platform reads it.')}</Label>
+                        <Textarea id="refund-reason" value={reason} maxLength={1000} autoFocus onChange={(e) => setReason(e.target.value)} className="min-h-24" />
+                    </div>
+                    <div className="flex justify-end gap-2 pb-3">
+                        <Button variant="ghost" onClick={() => setOpen(false)}>{__('Cancel')}</Button>
+                        <Button busy={busy} disabled={!reason.trim()} onClick={send}>{__('Send the request')}</Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
 /** « My purchases »: the courses bought, open to their buyer, with their certificate once finished. */
 export function MyPurchases() {
     const signedIn = useSignedIn();
     const [params] = useSearchParams();
     const { data, error, loading, reload } = useResource(() => (signedIn ? api('GET', '/api/market/purchases') : null), 'purchases');
-    const items = data?.data ?? [];
+    const [fresh, setFresh] = useState(null);
+    const items = fresh ?? data?.data ?? [];
+    const refunded = (item) => ['sent', 'processed'].includes(item.refund?.status);
 
     return (
         <Frame>
@@ -133,7 +190,8 @@ export function MyPurchases() {
                                 <div className="grid min-w-0 flex-1 gap-0.5">
                                     <h2 className="truncate font-sans text-base font-semibold">{item.title}</h2>
                                     <p className="text-xs text-label-2">{item.company} · {__('Bought on :date for :price', { date: dateOf(item.paid_at), price: price(item.price) })}</p>
-                                    {item.certificate && (
+                                    {item.refund && <RefundState refund={item.refund} />}
+                                    {item.certificate && !refunded(item) && (
                                         <span className="flex flex-wrap items-center gap-2 pt-1">
                                             {/* Printed a moment after the last lesson: its PDF comes then. */}
                                             {item.certificate.pdf === 'ready' && (
@@ -147,9 +205,14 @@ export function MyPurchases() {
                                         </span>
                                     )}
                                 </div>
-                                <Button asChild variant={item.completed ? 'outline' : 'default'}>
-                                    <Link to={`/formations/mes-achats/${item.workspace_id}/${item.course_id}`}>{item.completed ? __('Read again') : __('Open the course')}</Link>
-                                </Button>
+                                {!refunded(item) && (
+                                    <span className="flex flex-wrap items-center gap-2">
+                                        {item.refundable && <RefundButton item={item} onDone={setFresh} />}
+                                        <Button asChild variant={item.completed ? 'outline' : 'default'}>
+                                            <Link to={`/formations/mes-achats/${item.workspace_id}/${item.course_id}`}>{item.completed ? __('Read again') : __('Open the course')}</Link>
+                                        </Button>
+                                    </span>
+                                )}
                             </Card>
                         </li>
                     ))}

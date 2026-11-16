@@ -9,7 +9,9 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Path;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
+use Billing\Infrastructure\Payments\Exceptions\PaymentException;
 use Learning\Application\Listings;
+use Learning\Application\Refunds;
 use Presentation\Exceptions\HttpException;
 use Presentation\RequestHandlers\Admin\Api\AdminApi;
 use Presentation\Response\JsonResponse;
@@ -25,6 +27,8 @@ use User\Domain\Entities\UserEntity;
 #[Path('/market')]
 #[Route(path: '/listings', method: RequestMethod::GET)]
 #[Route(path: '/listings/[uuid:lid]/[approve|reject|withdraw:decision]', method: RequestMethod::POST)]
+#[Route(path: '/refunds', method: RequestMethod::GET)]
+#[Route(path: '/refunds/[uuid:rid]/[grant|refuse:decision]', method: RequestMethod::POST)]
 #[Route(path: '/categories', method: RequestMethod::GET)]
 #[Route(path: '/categories', method: RequestMethod::POST)]
 #[Route(path: '/categories/[uuid:cid]', method: RequestMethod::PATCH)]
@@ -33,6 +37,7 @@ class MarketRequestHandler extends AdminApi implements RequestHandlerInterface
 {
     public function __construct(
         private Listings $listings,
+        private Refunds $refunds,
     ) {
     }
 
@@ -45,6 +50,18 @@ class MarketRequestHandler extends AdminApi implements RequestHandlerInterface
         $method = $request->getMethod();
 
         try {
+            // The refunds asked by the buyers: granted, Paystack refunds; or refused with a reason.
+            if (str_contains($request->getUri()->getPath(), '/market/refunds')) {
+                if ($request->getAttribute('decision') !== null) {
+                    try {
+                        $this->refunds->decide((string) $request->getAttribute('rid'), (string) $request->getAttribute('decision'), $body['reason'] ?? null, $user);
+                    } catch (PaymentException) {
+                        throw new HttpException(message: 'Paystack did not take the refund. Nothing changed: try again in a moment.', statusCode: StatusCode::BAD_GATEWAY, errorCode: 'payment_gateway_error');
+                    }
+                }
+
+                return new JsonResponse(['data' => $this->refunds->queue() + ['days' => $this->refunds->days()]], headers: ['Cache-Control' => 'no-store']);
+            }
             if (str_contains($request->getUri()->getPath(), '/market/listings')) {
                 if ($request->getAttribute('decision') !== null) {
                     $this->listings->decide((string) $request->getAttribute('lid'), (string) $request->getAttribute('decision'), $body['reason'] ?? null, $user);

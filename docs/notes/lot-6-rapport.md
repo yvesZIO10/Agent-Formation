@@ -821,3 +821,44 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 - **Données d'essai ajoutées en local** : le coupon ESSAI30 sur « Essai visuel ». Je ne le supprime qu'avec ton accord.
 
 **Ce qui reste du palier 6** : les revenus et reversements (PR 5), en attente de la réponse de Paystack sur les virements en francs CFA, puis les remboursements (PR 5 bis).
+
+## Palier 6, les remboursements (16/11)
+
+**Décidé par le fondateur (16/11)** :
+- l'acheteur demande dans le délai, et seulement s'il a terminé moins de la moitié des leçons ;
+- remboursée, son attestation est révoquée ;
+- il est averti par e-mail et dans Mes achats.
+
+**Ce qui est livré**
+- **« Demander un remboursement »** dans Mes achats, tant que la demande est possible. Une fenêtre rappelle la date limite, la règle de la moitié et ce qu'entraîne le remboursement ; l'acheteur y écrit son motif.
+- **Mes achats affiche où en est la demande** : demandé, remboursée, échec chez Paystack, ou refusé avec ton motif. Une formation remboursée n'a plus de bouton pour l'ouvrir, ni d'attestation.
+- **Le super-admin, Place de marché, Remboursements.** L'onglet compte les demandes en attente. Chacune montre l'acheteur et son e-mail, la formation, l'entreprise, le prix, la date d'achat, la part suivie et le motif.
+  - « Rembourser » demande une confirmation, puis Paystack rembourse la ligne. La formation est retirée à l'acheteur et son attestation révoquée (« Formation remboursée. »).
+  - « Refuser » demande un motif.
+  - Les demandes décidées restent listées dessous.
+- **Si Paystack refuse le remboursement, rien ne change** ; le super-admin peut réessayer. Le webhook de Paystack marque ensuite le remboursement comme fait ou échoué.
+- **Le délai** est celui des Réglages, Facturation : 14 jours tant que tu n'en as pas réglé un, et 0 veut dire aucun remboursement.
+- **Une formation remboursée** ne s'ouvre plus. Elle peut être rachetée. L'avis de son acheteur ne compte plus parmi les avis d'acheteurs de la vitrine. La vente sortira du prochain reversement (PR 5).
+- **Table** `purchase_refund`.
+- **Tests** : `RefundsTest`, 3 tests.
+  - La demande, avec un motif et une seule fois.
+  - Seul le super-admin décide.
+  - Le remboursement de 15 000 F demandé à Paystack ; la formation fermée ; l'e-mail « Remboursement accordé » ; le webhook « fait ».
+  - Le refus avec motif et son e-mail.
+  - Pas de remboursement passé la moitié des leçons ni passé 14 jours.
+  - Paystack qui refuse ne change rien.
+  - L'attestation révoquée, et sa page publique qui le dit.
+  - La suite complète passe (1 649 tests) ; phpstan et phpcs sont propres.
+
+**Essayé à l'écran** :
+- Moussa Essai demande le remboursement d'« Essai visuel », avec la date limite du 30 novembre.
+- Dans ton super-admin, la demande apparaît avec 20 % suivi et son motif. Je l'ai refusée avec un motif : les clics passaient par la page, l'onglet Chrome ne les recevant pas.
+- Moussa a reçu l'e-mail « Remboursement refusé », avec le motif, dans Mailpit, et Mes achats affiche le refus.
+- Le cas « Rembourser » n'a pas été essayé à l'écran : il appelle Paystack, et le faux Paystack n'était pas branché. Les tests le couvrent.
+
+**À signaler** :
+- **Le remboursement en francs CFA** est à confirmer par Paystack : c'est la question 4 du message que je t'ai proposé.
+- **Le super-admin n'est pas prévenu par e-mail d'une nouvelle demande** : il la voit au compteur de l'onglet. Dis-moi si tu veux un e-mail.
+- **Données d'essai ajoutées en local** : la demande refusée de Moussa Essai.
+
+**Ce qui reste du palier 6** : les revenus et reversements (PR 5), en attente de la réponse de Paystack.

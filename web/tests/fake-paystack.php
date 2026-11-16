@@ -109,6 +109,20 @@ if ($path === '/transaction/charge_authorization') {
     ]]);
 }
 
+if ($path === '/refund') {
+    if (($state['refuse_refund'] ?? false) === true) {
+        $reply(400, ['status' => false, 'message' => 'Refund cannot be processed']);
+    }
+    $id = 3018284 + count($state['refunds'] ?? []);
+    $state['refunds'][] = ['id' => $id, 'transaction' => $body['transaction'], 'amount' => $body['amount']];
+    $reply(200, ['status' => true, 'message' => 'Refund has been queued for processing', 'data' => [
+        'id' => $id,
+        'amount' => $body['amount'],
+        'currency' => $body['currency'] ?? 'XOF',
+        'status' => 'pending',
+    ]]);
+}
+
 if (preg_match('~\A/transaction/verify/(.+)\z~', $path, $match) === 1) {
     $transaction = $state['transactions'][rawurldecode($match[1])] ?? null;
     if ($transaction === null) {

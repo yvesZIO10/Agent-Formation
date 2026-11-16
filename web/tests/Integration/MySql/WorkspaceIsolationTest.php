@@ -240,6 +240,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         // One's own purchases of the market place, and « Buy now » (PurchaseAccessTest, PurchasePaymentTest).
         'GET /api/market/purchases',
         'POST /api/market/purchases',
+        'POST /api/market/purchases/refunds',
         // One's own basket (BasketTest).
         'GET /api/market/basket',
         'PUT /api/market/basket',
