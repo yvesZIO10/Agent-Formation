@@ -38,7 +38,7 @@ class PurchasesRequestHandler extends Api implements RequestHandlerInterface
         $user = $request->getAttribute(UserEntity::class);
         if ($request->getMethod() === RequestMethod::POST->value) {
             try {
-                return new JsonResponse(['data' => $this->purchases->start($user, $this->payload($request)['listings'] ?? null)], StatusCode::CREATED);
+                return new JsonResponse(['data' => $this->purchases->start($user, $this->payload($request)['listings'] ?? null, $this->payload($request)['coupon'] ?? null)], StatusCode::CREATED);
             } catch (InvalidArgumentException $refused) {
                 throw new HttpException(message: $refused->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_purchase');
             } catch (PaymentException) {

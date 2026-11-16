@@ -96,6 +96,7 @@ abstract class PaystackTestCase extends HttpTestCase
             $this->service(\Doctrine\DBAL\Connection::class),
             $paystack,
             $this->service(\Presentation\Security\CanonicalPublicUrl::class),
+            $this->service(\Learning\Application\Coupons::class),
         );
         $app->set(\Learning\Application\Purchases::class, $purchases);
         $app->set(PaystackWebhookHandler::class, new PaystackWebhookHandler(

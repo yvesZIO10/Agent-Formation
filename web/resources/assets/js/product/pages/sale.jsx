@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { CircleAlert, CircleCheck, Clock, Eye, Send, Store, Undo2 } from 'lucide-react';
+import { CircleAlert, CircleCheck, Clock, Eye, Plus, Send, Store, TicketPercent, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, LoadError, Loading } from '../common';
 import { api, cn, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
-import { Label, NumberInput } from '../ui/input';
+import { Input, Label, NumberInput } from '../ui/input';
+import { DatePicker, longDay } from '../ui/date-picker';
+import { IconButton } from '../ui/icon-button';
 import { Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
@@ -31,6 +33,95 @@ function State({ listing }) {
                 {text && <p className="text-sm text-label-2">{text}</p>}
                 {listing.reason && <p className="text-sm text-label-2">{__('The platform says: « :reason »', { reason: listing.reason })}</p>}
             </div>
+        </Card>
+    );
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * The coupons of the course (lot 6, palier 6, PR 6): a code, a reduction from 1 to 90 %, a last day and a number
+ * of uses if wanted. The buyer types the code in the basket.
+ */
+function Coupons({ path }) {
+    const { data, reload } = useResource(() => api('GET', `${path}/coupons`), `${path}/coupons`);
+    const [form, setForm] = useState({ code: '', percent: '', ends_on: '', max_uses: '' });
+    const [busy, setBusy] = useState(false);
+    const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+    const items = data?.data ?? [];
+    const add = async () => {
+        setBusy(true);
+        try {
+            await api('POST', `${path}/coupons`, {
+                code: form.code,
+                percent: Number(form.percent),
+                ends_on: form.ends_on || null,
+                max_uses: form.max_uses === '' ? null : Number(form.max_uses),
+            });
+            setForm({ code: '', percent: '', ends_on: '', max_uses: '' });
+            reload();
+            toast.success(__('Coupon made: the buyers type it in their basket.'));
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setBusy(false);
+        }
+    };
+    const remove = async (coupon) => {
+        try {
+            await api('DELETE', `${path}/coupons/${coupon.id}`);
+            reload();
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+    return (
+        <Card className="grid gap-4 p-4 sm:p-5" data-testid="coupons">
+            <div className="grid gap-1">
+                <h3 className="flex items-center gap-2 font-sans text-sm font-semibold"><TicketPercent className="size-4 text-label-2" aria-hidden />{__('Coupons')}</h3>
+                <p className="text-xs text-label-3">{__('A code that lowers the price, typed by the buyer in their basket. From 1 to 90 %; a last day and a number of uses if you want.')}</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)_8rem_auto] lg:items-end">
+                <div className="grid gap-2">
+                    <Label htmlFor="coupon-code">{__('Code')}</Label>
+                    <Input id="coupon-code" value={form.code} maxLength={32} placeholder="RENTREE20" onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })} />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="coupon-percent">{__('Reduction (%)')}</Label>
+                    <NumberInput id="coupon-percent" min={1} max={90} step={1} value={form.percent} onChange={(e) => set({ percent: e.target.value })} placeholder="20" />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="coupon-end">{__('Last day')}</Label>
+                    <DatePicker id="coupon-end" value={form.ends_on} min={today()} onChange={(v) => set({ ends_on: v })} placeholder={__('No end')} />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="coupon-uses">{__('Uses')}</Label>
+                    <NumberInput id="coupon-uses" min={1} max={100000} step={1} value={form.max_uses} onChange={(e) => set({ max_uses: e.target.value })} placeholder={__('No limit')} />
+                </div>
+                <Button busy={busy} disabled={form.code.length < 3 || form.percent === ''} onClick={add}><Plus />{__('Make')}</Button>
+            </div>
+            {items.length > 0 && (
+                <ul className="grid divide-y divide-hairline rounded-lg border border-hairline">
+                    {items.map((coupon) => (
+                        <li key={coupon.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm">
+                            <span className="rounded bg-fill-2 px-2 py-0.5 font-mono text-xs font-semibold">{coupon.code}</span>
+                            <span className="font-medium tabular-nums">−{coupon.percent} %</span>
+                            <span className="text-xs text-label-2">{coupon.ends_on ? __('Until :date', { date: longDay(coupon.ends_on) }) : __('No end')}</span>
+                            <span className="text-xs tabular-nums text-label-2">{coupon.max_uses === null ? __(':n used', { n: coupon.uses }) : __(':n of :max used', { n: coupon.uses, max: coupon.max_uses })}</span>
+                            {!coupon.valid && <span className="text-xs font-medium text-destructive">{__('No longer valid')}</span>}
+                            <span className="ml-auto">
+                                <ConfirmDialog
+                                    trigger={<IconButton size="sm" label={__('Delete')}><Trash2 /></IconButton>}
+                                    title={__('Delete the coupon « :code »?', { code: coupon.code })}
+                                    description={__('Buyers can no longer use it. The purchases made with it keep their price.')}
+                                    confirm={__('Delete')}
+                                    onConfirm={() => remove(coupon)}
+                                />
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </Card>
     );
 }
@@ -146,6 +237,8 @@ export function CourseSale({ coursePath, course }) {
                     <Button variant={changed ? 'default' : 'outline'} busy={busy === 'save'} disabled={!changed} onClick={save}>{__('Save the sheet')}</Button>
                 </div>
             </Card>
+            {/* Coupons hang on a saved sheet. */}
+            {listing.id && <Coupons path={path} />}
             <div className="flex flex-wrap items-center justify-end gap-3">
                 {!listing.may_submit && <p className="text-sm text-label-3">{__('The owner or an admin of the company sends the course to be checked.')}</p>}
                 {listing.may_submit && course.status !== 'published' && <p className="text-sm text-label-3">{__('Publish the course first.')}</p>}
