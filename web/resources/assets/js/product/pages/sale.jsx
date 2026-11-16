@@ -81,24 +81,26 @@ function Coupons({ path }) {
                 <h3 className="flex items-center gap-2 font-sans text-sm font-semibold"><TicketPercent className="size-4 text-label-2" aria-hidden />{__('Coupons')}</h3>
                 <p className="text-xs text-label-3">{__('A code that lowers the price, typed by the buyer in their basket. From 1 to 90 %; a last day and a number of uses if you want.')}</p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)_8rem_auto] lg:items-end">
-                <div className="grid gap-2">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid min-w-0 content-start gap-2">
                     <Label htmlFor="coupon-code">{__('Code')}</Label>
                     <Input id="coupon-code" value={form.code} maxLength={32} placeholder="RENTREE20" onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })} />
                 </div>
-                <div className="grid gap-2">
+                <div className="grid min-w-0 content-start gap-2">
                     <Label htmlFor="coupon-percent">{__('Reduction (%)')}</Label>
                     <NumberInput id="coupon-percent" min={1} max={90} step={1} value={form.percent} onChange={(e) => set({ percent: e.target.value })} placeholder="20" />
                 </div>
-                <div className="grid gap-2">
+                <div className="grid min-w-0 content-start gap-2">
                     <Label htmlFor="coupon-end">{__('Last day')}</Label>
                     <DatePicker id="coupon-end" value={form.ends_on} min={today()} onChange={(v) => set({ ends_on: v })} placeholder={__('No end')} />
                 </div>
-                <div className="grid gap-2">
+                <div className="grid min-w-0 content-start gap-2">
                     <Label htmlFor="coupon-uses">{__('Uses')}</Label>
                     <NumberInput id="coupon-uses" min={1} max={100000} step={1} value={form.max_uses} onChange={(e) => set({ max_uses: e.target.value })} placeholder={__('No limit')} />
                 </div>
-                <Button busy={busy} disabled={form.code.length < 3 || form.percent === ''} onClick={add}><Plus />{__('Make')}</Button>
+            </div>
+            <div className="flex justify-end">
+                <Button busy={busy} disabled={form.code.length < 3 || form.percent === ''} onClick={add}><Plus />{__('Make the coupon')}</Button>
             </div>
             {items.length > 0 && (
                 <ul className="grid divide-y divide-hairline rounded-lg border border-hairline">
@@ -190,12 +192,12 @@ export function CourseSale({ coursePath, course }) {
             <State listing={listing} />
             <Card className="grid gap-5 p-4 sm:p-5">
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="grid gap-2">
+                    <div className="grid content-start gap-2">
                         <Label htmlFor="sale-price">{__('Price (CFA francs)')}</Label>
                         <NumberInput id="sale-price" min={500} max={5000000} step={500} value={form.price} onChange={(e) => set({ price: e.target.value })} placeholder="15000" />
                         {form.price !== '' && <p className="text-xs text-label-3">{__('The buyer pays :price, all included.', { price: francs(Number(form.price)) })}</p>}
                     </div>
-                    <div className="grid gap-2">
+                    <div className="grid content-start gap-2">
                         <Label>{__('Category of the market place')}</Label>
                         <Select
                             aria-label={__('Category of the market place')}
