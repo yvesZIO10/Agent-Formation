@@ -302,7 +302,7 @@ Plan approuvé le 10/11 : trois PR, dans l'ordre.
 | ☑ | 4. Attribuer, suivre, attester | Les 5 PR faites (77 à 81) : parcours, attributions et cloche, suivi et export, relances (premier envoi réel vu le 15/11 à 8 h), attestations et page publique `/verifier/{code}`. Test du palier joué le 15/11 : les six étapes passent ; trois défauts trouvés et corrigés (PR 83) |
 | ☑ | 5. Communauté | Les 4 PR faites (85, 86, 87 et celle de la modération) : annonces, avis et notes, forum de questions, modération. Les six étapes du test jouées à l'écran le 15/11 : elles passent ; un lien en texte nu dans le fil corrigé |
 | ☑ | 6. Place de marché | Les 7 PR faites (90 à 94, 96, et celle des reversements) : mise en vente, vitrine publique `/formations`, compte acheteur et achat, panier, coupons, remboursements, revenus et reversements par Paystack Transfers. Reste ton test du palier, et côté Paystack : garder les fonds en solde pour les virements |
-| ☐ | 7. Super-admin et finitions | |
+| ☐ | 7. Super-admin et finitions | En cours : plan validé (PR 98) ; tableau de bord (PR 1) fait ; restent la modération, les modèles par défaut, le responsable d'équipe, l'apparence et le support |
 
 **Le palier 1, PR par PR**
 

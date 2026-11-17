@@ -8,7 +8,7 @@ import { cn, dateOf, humanError, useResource, useSubmit } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
 import { Label, Textarea } from '../ui/input';
-import { Alert, Badge, Card, badgeLink } from '../ui/misc';
+import { Alert, Badge, Card, Skeleton, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
 import {
@@ -389,6 +389,30 @@ function SubscriptionSummary({ subscription }) {
     );
 }
 
+/** What the company does with the platform (lot 6, palier 7, PR 1): its courses, learners and sales. */
+function CompanyFigures({ id }) {
+    const { data } = useResource(() => adminApi('GET', `/dashboard/figures/${id}`), `figures-${id}`);
+    const f = data?.data;
+    return (
+        <Section title={__('Learning and market place')}>
+            {f
+                ? (
+                    <Facts
+                        items={[
+                            [__('Courses published'), f.courses],
+                            [__('Active learners'), `${f.active} · ${__('over 30 days')}`],
+                            [__('Courses finished'), f.completed],
+                            [__('Courses on sale'), f.on_sale],
+                            [__('Market sales'), price(f.sold, 'XOF')],
+                            [__('Commission kept'), price(f.commission, 'XOF')],
+                        ]}
+                    />
+                )
+                : <Skeleton className="h-32" />}
+        </Section>
+    );
+}
+
 export function WorkspaceScreen() {
     const { id } = useParams();
     const { user: me } = useAdmin();
@@ -421,6 +445,7 @@ export function WorkspaceScreen() {
                                         <Kind key={company.kind + String(company.kind_review_required)} company={company} onDone={onDone} />
                                     </div>
                                 </Section>
+                                <CompanyFigures id={company.id} />
                                 <Section
                                     title={__('Subscription')}
                                     action={company.subscription && <Button asChild variant="ghost" size="sm"><Link to={`/admin/subscriptions/${company.subscription.id}`}>{__('See the details')}</Link></Button>}
