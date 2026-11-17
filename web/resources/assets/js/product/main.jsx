@@ -27,6 +27,7 @@ import { MarketAdmin } from './admin/market';
 import { MarketCourse, MarketHome } from './pages/market';
 import { BoughtCourse, BuyerSignup, MyPurchases } from './pages/purchases';
 import { BasketPage } from './pages/basket';
+import { Sales } from './pages/sales';
 import { CompanyCertificates, MyCertificates } from './pages/certificates';
 import { Course } from './pages/course';
 import { CoursePreview } from './pages/course-preview';
@@ -94,6 +95,7 @@ function App() {
                     <Route path="my-courses" element={<MyCourses />} />
                     <Route path="certificates" element={<MyCertificates />} />
                     <Route path="certificates/company" element={<CompanyCertificates />} />
+                    <Route path="sales" element={<Sales />} />
                     <Route path="inspiration" element={<Inspiration />} />
                     <Route path="chat" element={<Chat />} />
                     <Route path="chat/:id" element={<Chat />} />

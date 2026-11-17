@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Eye, FolderTree, Pencil, Plus, RotateCcw, Store, Trash2, X } from 'lucide-react';
+import { Banknote, Check, Eye, FolderTree, Pencil, Play, Plus, RotateCcw, Store, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -9,7 +9,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { IconButton } from '../ui/icon-button';
 import { Input, Label } from '../ui/input';
-import { Card } from '../ui/misc';
+import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { adminApi, price } from './lib';
 
@@ -175,6 +175,71 @@ function Categories() {
     );
 }
 
+/** The payouts to the companies (PR 5): sent at each payout date by Paystack Transfers; a failed one sent again. */
+function Payouts() {
+    const { data, error, loading, reload } = useResource(() => adminApi('GET', '/market/payouts'), 'market-payouts');
+    const [fresh, setFresh] = useState(null);
+    const items = fresh ?? data?.data;
+    const call = async (path, done) => {
+        try {
+            setFresh((await adminApi('POST', path, {})).data);
+            toast.success(done);
+            return true;
+        } catch (e) {
+            toast.error(humanError(e));
+            return false;
+        }
+    };
+    const states = () => ({ sent: [__('Transfer sent'), 'warning'], success: [__('Received'), 'success'], failed: [__('Failed'), 'destructive'] });
+    if (loading && !data) {
+        return <Loading />;
+    }
+    if (error) {
+        return <LoadError error={error} retry={reload} />;
+    }
+    return (
+        <div className="grid gap-4" data-testid="payouts">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="max-w-xl text-sm text-label-2">
+                    {data.every === 'week' ? __('Every week') : __('Every month')}
+                    {', '}
+                    {__('what is due to each company leaves by Paystack Transfers, once its refund delay is past. The Paystack balance must hold it: settlements to your own account are paid first.')}
+                </p>
+                <ConfirmDialog
+                    trigger={<Button size="sm" variant="outline"><Play />{__('Pay now')}</Button>}
+                    title={__('Send what is due now?')}
+                    description={__('Each company with an account receives by Paystack Transfers what is due to it today, from the Paystack balance. Real money leaves.')}
+                    confirm={__('Send')}
+                    onConfirm={() => call('/market/payouts/run', __('Done: the payouts due are sent.'))}
+                />
+            </div>
+            {items.length === 0 && <EmptyState icon={Banknote} title={__('No payout yet')}>{__('The payouts to the companies come here.')}</EmptyState>}
+            {items.length > 0 && (
+                <Card className="p-2">
+                    <ul className="grid divide-y divide-hairline">
+                        {items.map((item) => {
+                            const [label, variant] = states()[item.status] ?? [item.status, 'default'];
+                            return (
+                                <li key={item.id} className="grid gap-1 px-2 py-2 text-sm">
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                        <span className="w-28 shrink-0 text-label-2">{when(item.created_at)}</span>
+                                        <span className="min-w-0 flex-1 truncate font-medium">{item.company}</span>
+                                        <span className="truncate text-xs text-label-2">{item.recipient}</span>
+                                        <span className="tabular-nums">{price(item.amount)}</span>
+                                        <Badge variant={variant}>{label}</Badge>
+                                        {item.status === 'failed' && <Button size="sm" variant="outline" onClick={() => call(`/market/payouts/${item.id}/retry`, __('Sent again.'))}><RotateCcw />{__('Send again')}</Button>}
+                                    </div>
+                                    {item.failure && <p className="text-xs text-destructive">{__(item.failure)}</p>}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </Card>
+            )}
+        </div>
+    );
+}
+
 /** The refunds asked by the buyers (decided on 16/11): granted, Paystack refunds; or refused with a reason. */
 function Refunds({ onChange }) {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/market/refunds'), 'market-refunds');
@@ -270,7 +335,7 @@ export function MarketAdmin() {
     };
     // The refunds waiting for a decision, counted on their tab: the super-admin sees one is asked.
     const asked = useResource(() => adminApi('GET', '/market/refunds'), 'market-refunds-count');
-    const tabs = [['submitted', __('To check'), queue?.submitted.length], ['live', __('On sale'), queue?.live.length], ['refunds', __('Refunds'), asked.data?.data.requested.length], ['categories', __('Categories')]];
+    const tabs = [['submitted', __('To check'), queue?.submitted.length], ['live', __('On sale'), queue?.live.length], ['refunds', __('Refunds'), asked.data?.data.requested.length], ['payouts', __('Payouts')], ['categories', __('Categories')]];
     const sheets = tab === 'submitted' || tab === 'live';
     const items = sheets ? queue?.[tab] ?? [] : [];
     return (
@@ -293,6 +358,7 @@ export function MarketAdmin() {
                 </div>
                 {tab === 'categories' && <Categories />}
                 {tab === 'refunds' && <Refunds onChange={asked.reload} />}
+                {tab === 'payouts' && <Payouts />}
                 {sheets && loading && !data && <Loading />}
                 {sheets && error && <LoadError error={error} retry={reload} />}
                 {sheets && queue && items.length === 0 && (
