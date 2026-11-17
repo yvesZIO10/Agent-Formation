@@ -308,6 +308,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/market/courses/[uuid:lid]/logo',
         'GET /api/market/courses/[uuid:lid]/reviews',
         'GET /api/market/cards',
+        // « Signaler cette formation », open to every visitor: a course on sale only, 5 an hour (PlatformModerationTest).
+        'POST /api/market/courses/[uuid:lid]/report',
         'GET /[locale:locale]?/formations/panier',
         'GET /[locale:locale]?/formations/inscription',
         'GET /[locale:locale]?/formations/mes-achats',

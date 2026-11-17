@@ -24,6 +24,7 @@ import { Tracking } from './pages/tracking';
 import { QuestionsToHandle } from './pages/questions';
 import { ModerationQueue } from './pages/moderation';
 import { MarketAdmin } from './admin/market';
+import { PlatformModeration } from './admin/moderation';
 import { MarketCourse, MarketHome } from './pages/market';
 import { BoughtCourse, BuyerSignup, MyPurchases } from './pages/purchases';
 import { BasketPage } from './pages/basket';
@@ -128,6 +129,7 @@ function App() {
                     <Route path="coupons/new" element={<CouponScreen />} />
                     <Route path="coupons/:id" element={<CouponScreen />} />
                     <Route path="market" element={<MarketAdmin />} />
+                    <Route path="moderation" element={<PlatformModeration />} />
                     <Route path="models" element={<Models />} />
                     <Route path="settings" element={<SettingsIndex />} />
                     <Route path="settings/*" element={<SettingsScreen />} />

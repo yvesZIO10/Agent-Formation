@@ -14,6 +14,7 @@ import { price } from '../admin/lib';
 import { duration } from './library';
 import { CourseReader } from './course-preview';
 import { addToBasket, useBasket } from './basket';
+import { ReportButton } from './moderation';
 
 const levels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
 
@@ -244,15 +245,29 @@ export function MarketCourse() {
             </Card>
         );
         body = (
-            <CourseReader
-                key={course.id}
-                course={course}
-                base={`/api/market/courses/${course.id}`}
-                banner={seller}
-                crumb={{ to: '/formations', label: __('All the courses') }}
-                startLabel={first ? __('Watch the free preview') : __('See the programme')}
-                onStart={(open) => (first ? open(first.id) : document.getElementById('programme')?.scrollIntoView({ behavior: 'smooth' }))}
-            />
+            <>
+                <CourseReader
+                    key={course.id}
+                    course={course}
+                    base={`/api/market/courses/${course.id}`}
+                    banner={seller}
+                    crumb={{ to: '/formations', label: __('All the courses') }}
+                    startLabel={first ? __('Watch the free preview') : __('See the programme')}
+                    onStart={(open) => (first ? open(first.id) : document.getElementById('programme')?.scrollIntoView({ behavior: 'smooth' }))}
+                />
+                {/* Open to every visitor, signed in or not (palier 7, PR 2): the super-admin alone reads it. */}
+                <div className="mt-8 flex justify-center" data-testid="market-report">
+                    <ReportButton
+                        url={`/api/market/courses/${course.id}/report`}
+                        choices={['offensive', 'misleading', 'rights', 'other']}
+                        label={__('Report this course')}
+                        title={__('Report this course')}
+                        description={__('The team of the platform reads your report and decides. The company is not told who reported it.')}
+                        thanks={__('Thank you: the team of the platform will look at it.')}
+                        doneLabel={__('Course reported')}
+                    />
+                </div>
+            </>
         );
     }
 
