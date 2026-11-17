@@ -1,8 +1,10 @@
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Building2, CircleCheck, CreditCard, Package, Receipt, Repeat, Sparkles, Users } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Building2, CircleCheck, CreditCard, Package, Receipt, Repeat, Search, Sparkles, Users } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { PageHeader } from '../common';
-import { dateOf, useResource } from '../lib';
+import { cn, dateOf, useResource } from '../lib';
+import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { Badge, Card, Skeleton, badgeLink } from '../ui/misc';
 import { adminApi, orderStatusLabels, price, statusVariant, subscriptionStatusLabels } from './lib';
@@ -75,6 +77,103 @@ function Recent({ title, path, to, row }) {
     );
 }
 
+/** One figure of the learning or of the market place. */
+function Figure({ label, value, hint }) {
+    return (
+        <Card className="grid content-start gap-1 p-4">
+            <span className="text-sm text-muted-foreground">{label}</span>
+            <span className="font-serif text-2xl font-semibold tabular-nums">{value}</span>
+            {hint && <span className="text-xs text-label-3">{hint}</span>}
+        </Card>
+    );
+}
+
+const columns = () => [
+    ['name', __('Company'), false],
+    ['members', __('Members'), true],
+    ['courses', __('Courses published'), true],
+    ['active', __('Active learners'), true],
+    ['completed', __('Courses finished'), true],
+    ['on_sale', __('On sale'), true],
+    ['sold', __('Market sales'), true],
+    ['commission', __('Commission'), true],
+];
+
+/**
+ * The learning and the market place of the whole platform, then each company, sorted as asked (lot 6, palier 7, PR 1).
+ */
+function Learning() {
+    const { data } = useResource(() => adminApi('GET', '/dashboard/figures'), 'dashboard-figures');
+    const [sort, setSort] = useState(['active', 'desc']);
+    const [search, setSearch] = useState('');
+    const companies = useMemo(() => {
+        const rows = (data?.data.companies ?? []).filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()));
+        const [key, way] = sort;
+        return [...rows].sort((a, b) => (key === 'name' ? a.name.localeCompare(b.name) : a[key] - b[key]) * (way === 'asc' ? 1 : -1));
+    }, [data, sort, search]);
+    if (!data) {
+        return <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">{[1, 2, 3, 4].map((n) => <Skeleton key={n} className="h-24" />)}</div>;
+    }
+    const p = data.data.platform;
+    const days = data.data.active_days;
+    const sortBy = (key) => setSort(([k, way]) => [key, k === key && way === 'desc' ? 'asc' : 'desc']);
+    return (
+        <section className="mb-6 grid gap-3" data-testid="platform-figures">
+            <h2 className="font-semibold">{__('Learning and market place')}</h2>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Figure label={__('Companies that train')} value={p.teaching} hint={__(':n published courses', { n: p.courses })} />
+                <Figure label={__('Active learners')} value={p.active} hint={__('Over the last :days days', { days })} />
+                <Figure label={__('Courses finished')} value={p.completed} hint={__(':n over the last :days days', { n: p.completed_recent, days })} />
+                <Figure label={__('Courses on sale')} value={p.on_sale} hint={__(':n sales', { n: p.sales })} />
+                <Figure label={__('Sold on the market place')} value={price(p.sold, 'XOF')} hint={__('Refunds deducted')} />
+                <Figure label={__('Commission kept')} value={price(p.commission, 'XOF')} />
+                <Figure label={__('To be paid to the companies')} value={price(p.due, 'XOF')} hint={__('Past the refund delay')} />
+                <Figure label={__('Paid to the companies')} value={price(p.paid_out, 'XOF')} />
+            </div>
+            <Card className="overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-2">
+                    <h3 className="font-semibold">{__('Companies')}</h3>
+                    <div className="relative w-full max-w-64">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={__('Search a company')} aria-label={__('Search a company')} className="pl-8" />
+                    </div>
+                </div>
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm" data-testid="companies-figures">
+                        <thead className="text-xs text-label-3">
+                            <tr className="border-b border-hairline">
+                                {columns().map(([key, label, numeric]) => (
+                                    <th key={key} className={cn('px-3 py-2 font-medium', numeric ? 'text-right' : 'text-left')} aria-sort={sort[0] === key ? (sort[1] === 'asc' ? 'ascending' : 'descending') : undefined}>
+                                        <button type="button" onClick={() => sortBy(key)} className={cn('inline-flex items-center gap-1 hover:text-label-1', sort[0] === key && 'text-label-1')}>
+                                            {label}
+                                            {sort[0] === key && (sort[1] === 'asc' ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />)}
+                                        </button>
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-hairline">
+                            {companies.map((c) => (
+                                <tr key={c.id}>
+                                    <td className="px-3 py-2"><Link to={`/admin/workspaces/${c.id}`} className="block max-w-56 truncate font-medium hover:underline">{c.name}</Link></td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{c.members}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{c.courses}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{c.active}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{c.completed}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{c.on_sale}</td>
+                                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{price(c.sold, 'XOF')}</td>
+                                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{price(c.commission, 'XOF')}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                    {companies.length === 0 && <p className="px-4 py-6 text-center text-sm text-muted-foreground">{__('No company found.')}</p>}
+                </div>
+            </Card>
+        </section>
+    );
+}
+
 export function Dashboard() {
     const { user } = useAdmin();
     return (
@@ -87,6 +186,7 @@ export function Dashboard() {
                 <Stat icon={Repeat} label={__('Active subscriptions')} path="/subscriptions/count?status=active" to="/admin/subscriptions?status=active" />
                 <Stat icon={Receipt} label={__('Completed orders')} path="/orders/count?status=completed" to="/admin/orders?status=completed" />
             </div>
+            <Learning />
             <div className="grid gap-4 lg:grid-cols-3">
                 <Recent
                     title={__('New users')}

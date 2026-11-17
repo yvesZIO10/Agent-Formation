@@ -917,3 +917,29 @@ Tu as choisi **Transfers, comme prévu**.
 **À signaler** : l'essai a laissé en local un compte de reversement fictif sur ton entreprise, au nom d'un destinataire du faux Paystack, et la vente de Moussa Essai devient due le 30 novembre. Si la tâche planifiée tourne en local d'ici là, elle tenterait un virement auprès du vrai Paystack, qui ne connaît pas ce destinataire : il échouerait sans rien verser. Je supprime ce compte fictif si tu me le dis.
 
 **Le palier 6 est fait** : mise en vente, vitrine, achat, panier, coupons, remboursements, revenus et reversements.
+
+## Palier 7, PR 1 : le tableau de bord du super-admin (17/11)
+
+**Ce qui est livré**
+- **Le tableau de bord du super-admin** a une nouvelle section, « Formation et place de marché ». Elle compte :
+  - les entreprises qui forment, avec leurs formations publiées ;
+  - les apprenants actifs sur les 30 derniers jours ;
+  - les formations terminées, dont celles des 30 derniers jours ;
+  - les formations en vente et le nombre de ventes ;
+  - le montant vendu, remboursements déduits, et la commission gardée ;
+  - ce qui est à reverser aux entreprises, et ce qui leur a déjà été reversé.
+- **Le tableau des entreprises**, les plus actives d'abord.
+  - Colonnes : membres, formations publiées, apprenants actifs, formations terminées, en vente, ventes, commission.
+  - On le trie en cliquant sur un titre de colonne et on cherche une entreprise par son nom.
+  - Chaque nom ouvre la fiche de l'entreprise.
+- **La fiche d'une entreprise** a désormais sa section « Formation et place de marché », avec ces mêmes chiffres.
+- **Côté serveur** : `GET /admin/api/dashboard/figures` et `/dashboard/figures/{id}`, réservés au super-admin. Les chiffres sont lus en SQL direct, et un remboursement accordé les fait baisser.
+- **Tests** : `DashboardFiguresTest`.
+  - Les chiffres de la plateforme et de deux entreprises, l'une active et l'autre non.
+  - Une formation en brouillon n'est pas comptée, ni une vente remboursée.
+  - L'ordre par activité ; la fiche d'une entreprise ; une entreprise inconnue renvoie 404 ; un propriétaire est refusé (401).
+  - La suite complète passe (1 671 tests) ; phpstan et phpcs sont propres.
+
+**Corrigé en route** : deux clés de traduction existaient déjà avec un autre sens (« Sales » vaut « Commercial », « Published courses » vaut « Publiées ») ; j'en ai pris d'autres.
+
+**Ce qui reste du palier 7** : la modération du super-admin (PR 2), les modèles par défaut (PR 3), le responsable d'équipe (PR 4), l'apparence (PR 5) et le support (PR 6).
