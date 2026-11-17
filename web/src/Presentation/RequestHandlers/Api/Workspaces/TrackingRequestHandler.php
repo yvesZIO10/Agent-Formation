@@ -9,6 +9,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Learning\Application\Courses;
 use Learning\Application\QuizAttempts;
+use Learning\Application\Reminders;
 use Learning\Application\Tracking;
 use Learning\Domain\Entities\LessonEntity;
 use Presentation\AccessControls\Permission;
@@ -24,6 +25,7 @@ use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Notifications\Notifications;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\TeamEntity;
 use Workspace\Domain\Exceptions\WorkspaceUserNotFoundException;
 
 /**
@@ -43,6 +45,7 @@ class TrackingRequestHandler extends WorkspaceApi implements
         private Courses $courses,
         private QuizAttempts $attempts,
         private Notifications $notifications,
+        private Reminders $reminders,
     ) {
     }
 
@@ -50,7 +53,10 @@ class TrackingRequestHandler extends WorkspaceApi implements
     {
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        // Who builds the courses follows the whole company; a learner marked lead, their teams (palier 7, PR 4).
+        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+        $teams = $this->ac->followedTeams($user, $workspace);
+        $manager = $this->ac->canManageWorkspace($user, $workspace);
         $path = $request->getUri()->getPath();
 
         if (str_ends_with($path, '/quiz-grants')) {
@@ -64,6 +70,9 @@ class TrackingRequestHandler extends WorkspaceApi implements
             } catch (WorkspaceUserNotFoundException | \InvalidArgumentException $missing) {
                 throw new NotFoundException(param: 'user', previous: $missing);
             }
+            if ($teams !== null && array_filter($teams, static fn(TeamEntity $team): bool => $team->hasMember($learner->getId())) === []) {
+                throw new NotFoundException(param: 'user');
+            }
             try {
                 $this->attempts->grant($lesson, $learner, $user);
             } catch (RuntimeException $refused) {
@@ -75,12 +84,17 @@ class TrackingRequestHandler extends WorkspaceApi implements
             return new JsonResponse(['data' => $this->attempts->state($lesson, $learner)['attempts_left']], StatusCode::CREATED);
         }
 
-        $report = $this->tracking->report($workspace, $this->ac->canManageWorkspace($user, $workspace));
+        $report = $this->tracking->report($workspace, $manager, $teams);
         if (str_ends_with($path, '/export')) {
             return new DownloadResponse($this->csv($report), 'suivi-' . date('Y-m-d') . '.csv', headers: ['Content-Type' => 'text/csv; charset=utf-8']);
         }
+        // The reminders sent, to the people followed; their e-mail, to who manages the members only.
+        $reminders = array_map(
+            static fn(array $sent): array => ['email' => $manager ? $sent['email'] : null] + $sent,
+            $this->reminders->history($workspace, 100, $teams === null ? null : array_column($report['people'], 'id')),
+        );
 
-        return new JsonResponse(['data' => $report], headers: ['Cache-Control' => 'no-store']);
+        return new JsonResponse(['data' => $report + ['reminders' => $reminders, 'scope' => $teams === null ? 'company' : 'teams']], headers: ['Cache-Control' => 'no-store']);
     }
 
     /**

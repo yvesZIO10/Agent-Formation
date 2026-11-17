@@ -99,6 +99,38 @@ class TeamEntity implements WorkspaceScoped
         }
     }
 
+    /** Marked lead, or no longer: a member of the team only; false for anyone else. */
+    public function setLead(Id $userId, bool $lead): bool
+    {
+        $membership = $this->membershipOf($userId);
+        $membership?->lead($lead);
+
+        return $membership !== null;
+    }
+
+    public function hasMember(Id $userId): bool
+    {
+        return $this->membershipOf($userId) !== null;
+    }
+
+    public function isLedBy(Id $userId): bool
+    {
+        return $this->membershipOf($userId)?->isLead() === true;
+    }
+
+    /** @return list<string> the ids of its leads */
+    public function getLeadIds(): array
+    {
+        $ids = [];
+        foreach ($this->memberships as $membership) {
+            if ($membership->isLead()) {
+                $ids[] = (string) $membership->getUser()->getId();
+            }
+        }
+
+        return $ids;
+    }
+
     public function removeUser(Id $userId): void
     {
         $membership = $this->membershipOf($userId);

@@ -44,9 +44,71 @@ class Assignments
      *
      * @return list<array<string,mixed>>
      */
-    public function all(): array
+    /**
+     * Every assignment of the company; or, for a lead (palier 7, PR 4), those aimed at their teams or their members.
+     *
+     * @param list<TeamEntity>|null $teams
+     * @return list<array<string,mixed>>
+     */
+    public function all(?array $teams = null): array
     {
-        return array_map(fn(AssignmentEntity $a): array => $this->view($a), $this->assignments());
+        return array_values(array_map(
+            fn(AssignmentEntity $a): array => $this->view($a),
+            array_filter($this->assignments(), fn(AssignmentEntity $a): bool => $this->within($a, $teams)),
+        ));
+    }
+
+    /**
+     * Whether a lead reaches this assignment: aimed at one of their teams, or at a member of one; never the whole
+     * company. Anyone who follows the whole company (null) reaches all.
+     *
+     * @param list<TeamEntity>|null $teams
+     */
+    public function within(AssignmentEntity $assignment, ?array $teams): bool
+    {
+        if ($teams === null) {
+            return true;
+        }
+        $team = $assignment->getTeam();
+        $user = $assignment->getUser();
+
+        return match ($assignment->getTarget()) {
+            AssignmentEntity::TEAM => $team !== null && in_array($team, $teams, true),
+            AssignmentEntity::PERSON => $user !== null && array_filter($teams, fn(TeamEntity $t): bool => $this->inTeam($t, $user)) !== [],
+            default => false,
+        };
+    }
+
+    /**
+     * What can be assigned, and to whom: the courses and paths published; the teams and the people, all of them,
+     * or those of the teams a lead leads. The e-mails, to who manages the members only.
+     *
+     * @param list<TeamEntity>|null $teams
+     * @return array{items: list<array<string,string>>, teams: list<array<string,string>>, people: list<array<string,?string>>}
+     */
+    public function choices(WorkspaceEntity $workspace, ?array $teams, bool $withEmails): array
+    {
+        $items = [];
+        foreach ($this->paths->all() as $path) {
+            if ($path['status'] === CourseEntity::PUBLISHED) {
+                $items[] = ['kind' => 'path', 'id' => $path['id'], 'title' => $path['title']];
+            }
+        }
+        foreach ($this->em->getRepository(CourseEntity::class)->findBy(['workspace' => $workspace, 'status' => CourseEntity::PUBLISHED], ['title' => 'ASC']) as $course) {
+            $items[] = ['kind' => 'course', 'id' => (string) $course->getId(), 'title' => $course->getTitle()];
+        }
+        $people = [];
+        foreach ($this->members($workspace) as $user) {
+            if ($teams === null || array_filter($teams, fn(TeamEntity $t): bool => $this->inTeam($t, $user)) !== []) {
+                $people[] = ['id' => (string) $user->getId(), 'name' => $this->nameOf($user), 'email' => $withEmails ? $user->getEmail()?->value : null];
+            }
+        }
+
+        return [
+            'items' => $items,
+            'teams' => array_map(static fn(TeamEntity $t): array => ['id' => (string) $t->getId(), 'name' => $t->getName()->value], $teams ?? iterator_to_array($workspace->getTeams(), false)),
+            'people' => $people,
+        ];
     }
 
     public function find(mixed $id, WorkspaceEntity $workspace): ?AssignmentEntity
@@ -58,10 +120,13 @@ class Assignments
      * A new assignment: a published course or path, to a person (an id or an e-mail), a team (an id
      * or a name) or the whole company; mandatory with a due date, or advised. Its people are reached at once.
      *
+     * A lead assigns to one of their teams or one of its members only (palier 7, PR 4).
+     *
      * @param array<string,mixed> $input
+     * @param list<TeamEntity>|null $teams
      * @return array<string,mixed>
      */
-    public function create(WorkspaceEntity $workspace, UserEntity $by, array $input): array
+    public function create(WorkspaceEntity $workspace, UserEntity $by, array $input, ?array $teams = null): array
     {
         $item = $this->itemOf($workspace, $input);
         $to = match ($input['target'] ?? null) {
@@ -71,6 +136,9 @@ class Assignments
             default => throw new InvalidArgumentException('Assign to a person, a team or the whole company.'),
         };
         [$dueOn, $mandatory] = $this->planOf($input);
+        if ($teams !== null && ($to === null || ($to instanceof TeamEntity ? !in_array($to, $teams, true) : array_filter($teams, fn(TeamEntity $t): bool => $this->inTeam($t, $to)) === []))) {
+            throw new InvalidArgumentException('Assign to one of your teams or one of its members.');
+        }
         foreach ($this->assignments() as $one) {
             if ($one->getItem() === $item && $one->getTarget() === ($input['target'] ?? null) && ($one->getUser() ?? $one->getTeam()) === $to) {
                 throw new InvalidArgumentException('This is already assigned to them: change its due date instead.');

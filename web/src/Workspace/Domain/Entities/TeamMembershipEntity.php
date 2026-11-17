@@ -39,6 +39,10 @@ final class TeamMembershipEntity implements WorkspaceScoped
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeImmutable $createdAt;
 
+    /** The lead of the team (lot 6, palier 7, PR 4): follows it and assigns to it, keeping their role. */
+    #[ORM\Column(name: 'is_lead', type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $lead = false;
+
     public function __construct(
         TeamEntity $team,
         WorkspaceEntity $workspace,
@@ -56,5 +60,15 @@ final class TeamMembershipEntity implements WorkspaceScoped
     public function getUser(): UserEntity
     {
         return $this->user;
+    }
+
+    public function isLead(): bool
+    {
+        return $this->lead;
+    }
+
+    public function lead(bool $lead): void
+    {
+        $this->lead = $lead;
     }
 }

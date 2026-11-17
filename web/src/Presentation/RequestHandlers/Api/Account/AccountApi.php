@@ -33,6 +33,8 @@ class AccountApi extends Api implements RequestHandlerInterface
                 'api_key',
             ]))->jsonSerialize(),
             'workspace_role' => $user->getCurrentWorkspace()?->roleOf($user)?->value,
+            // The teams this person leads in the company shown: their tracking and their assignments.
+            'team_leads' => array_map(static fn($team): string => (string) $team->getId(), $user->getCurrentWorkspace()?->teamsLedBy($user->getId()) ?? []),
         ]);
     }
 }

@@ -8,8 +8,9 @@ import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
 import { Label } from '../ui/input';
-import { Card } from '../ui/misc';
+import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Switch } from '../ui/switch';
 
 function CreateTeam({ workspace, reload }) {
     const [open, setOpen] = useState(false);
@@ -68,7 +69,28 @@ function TeamPanel({ team, people, editable, workspace, reload, close }) {
                         <ul className="divide-y divide-border rounded-md border border-border">
                             {team.members.map((member) => (
                                 <li key={member.id} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
-                                    <span className="truncate">{member.name}</span>
+                                    <span className="min-w-0 flex-1 truncate">{member.name}</span>
+                                    {/* The lead of the team follows it and assigns to it, keeping their role (lot 6, palier 7, PR 4). */}
+                                    {editable
+                                        ? (
+                                            <label className="flex shrink-0 items-center gap-2 text-xs text-label-2">
+                                                {__('Lead')}
+                                                <Switch
+                                                    checked={(team.leads ?? []).includes(member.id)}
+                                                    aria-label={__(':name leads the team', { name: member.name })}
+                                                    onCheckedChange={async (lead) => {
+                                                        try {
+                                                            await api('PUT', `${path}/members/${member.id}/lead`, { lead });
+                                                            await reload();
+                                                            toast.success(lead ? __(':name now follows the team and assigns to it.', { name: member.name }) : __(':name no longer leads the team.', { name: member.name }));
+                                                        } catch (error) {
+                                                            toast.error(humanError(error));
+                                                        }
+                                                    }}
+                                                />
+                                            </label>
+                                        )
+                                        : (team.leads ?? []).includes(member.id) && <Badge>{__('Lead')}</Badge>}
                                     {editable && (
                                         <Button
                                             variant="ghost"

@@ -3,7 +3,7 @@ import { CalendarClock, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, DateField, EmptyState, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
-import { api, canSeeTeams, humanError, useResource, useSubmit } from '../lib';
+import { api, canFollow, canSeeTeams, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
@@ -53,35 +53,31 @@ function Plan({ submission, due = '', mandatory: initial = true }) {
 
 const plan = ({ due_on, mandatory }) => ({ due_on: due_on || null, mandatory: mandatory === '1' });
 
-function CreateAssignment({ base, reload }) {
+function CreateAssignment({ base, reload, whole }) {
     const [open, setOpen] = useState(false);
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <Button onClick={() => setOpen(true)}>{__('New assignment')}</Button>
-            <DialogContent title={__('New assignment')} description={__('A published course or path, to a person, a team or the whole company.')}>
+            <DialogContent title={__('New assignment')} description={whole ? __('A published course or path, to a person, a team or the whole company.') : __('A published course or path, to one of your teams or one of its members.')}>
                 {/* Inside the window: closed, its choices and its error go with it; opened again, it starts afresh. */}
-                <NewAssignmentForm base={base} done={() => { setOpen(false); reload(); }} />
+                <NewAssignmentForm base={base} whole={whole} done={() => { setOpen(false); reload(); }} />
             </DialogContent>
         </Dialog>
     );
 }
 
-function NewAssignmentForm({ base, done }) {
+function NewAssignmentForm({ base, whole, done }) {
     const [what, setWhat] = useState('');
     const [target, setTarget] = useState('team');
     const [who, setWho] = useState('');
-    const { data } = useResource(() => Promise.all([
-        api('GET', `${base}/courses`), api('GET', `${base}/paths`), api('GET', `${base}/teams`), api('GET', base),
-    ]), base);
-    const [courses, paths, teams, company] = data ?? [];
-    const items = [
-        ...(paths?.data ?? []).filter((p) => p.status === 'published').map((p) => ({ value: `path:${p.id}`, label: __('Path: :title', { title: p.title }) })),
-        ...(courses?.data ?? []).filter((c) => c.status === 'published').map((c) => ({ value: `course:${c.id}`, label: c.title })),
-    ];
+    // What may be assigned, and to whom: the whole company, or the teams a lead leads (lot 6, palier 7, PR 4).
+    const { data } = useResource(() => api('GET', `${base}/assignments/choices`), base);
+    const choices = data?.data;
+    const items = (choices?.items ?? []).map((i) => ({ value: `${i.kind}:${i.id}`, label: i.kind === 'path' ? __('Path: :title', { title: i.title }) : i.title }));
     const people = target === 'team'
-        ? (teams?.data ?? []).map((t) => ({ value: t.id, label: t.name }))
-        // The owner, then the members; their e-mail is shown to those who manage the members only.
-        : [company?.owner, ...(company?.users ?? [])].filter(Boolean).map((u) => ({ value: u.id, label: u.email ? `${u.name} · ${u.email}` : u.name }));
+        ? (choices?.teams ?? []).map((t) => ({ value: t.id, label: t.name }))
+        // Their e-mail is shown to those who manage the members only.
+        : (choices?.people ?? []).map((u) => ({ value: u.id, label: u.email ? `${u.name} · ${u.email}` : u.name }));
 
     const submission = useSubmit(async (values) => {
         const [kind, id] = what.split(':');
@@ -108,7 +104,7 @@ function NewAssignmentForm({ base, done }) {
                     aria-label={__('To whom')}
                     value={target}
                     onValueChange={(value) => { setTarget(value); setWho(''); }}
-                    options={[{ value: 'team', label: __('A team') }, { value: 'user', label: __('A person') }, { value: 'company', label: __('The whole company') }]}
+                    options={[{ value: 'team', label: __('A team') }, { value: 'user', label: __('A person') }, whole && { value: 'company', label: __('The whole company') }].filter(Boolean)}
                 />
                 {target !== 'company' && (
                     <Select aria-label={target === 'team' ? __('Team') : __('Person')} value={who} onValueChange={setWho} placeholder={target === 'team' ? __('Choose a team') : __('Choose a person')} options={people} />
@@ -153,8 +149,10 @@ const targetOf = (a) => (a.target === 'company'
 
 /** The assignments of the company, for who builds the courses (lot 6, palier 4). */
 export function Assignments() {
-    const { role, workspace } = useSession();
-    const allowed = canSeeTeams(role);
+    const { role, leads, workspace } = useSession();
+    const allowed = canFollow(role, leads);
+    // A learner marked lead assigns to their teams only.
+    const whole = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/assignments`) : null), workspace.id);
 
@@ -165,8 +163,8 @@ export function Assignments() {
 
     return (
         <>
-            <PageHeader title={__('Assignments')} description={__('Who follows what, and by when. A team’s assignment follows its members.')}>
-                <CreateAssignment base={base} reload={reload} />
+            <PageHeader title={__('Assignments')} description={whole ? __('Who follows what, and by when. A team’s assignment follows its members.') : __('What your teams follow, and by when. A team’s assignment follows its members.')}>
+                <CreateAssignment base={base} whole={whole} reload={reload} />
             </PageHeader>
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}

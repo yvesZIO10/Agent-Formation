@@ -3,7 +3,7 @@ import { ChartNoAxesColumn, Download, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
-import { api, canSeeTeams, cn, dateOf, humanError, useResource } from '../lib';
+import { api, canFollow, cn, dateOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
@@ -127,8 +127,9 @@ function Counts({ rows }) {
 
 /** Who follows what, for who builds and assigns the courses (lot 6, palier 4). */
 export function Tracking() {
-    const { role, workspace } = useSession();
-    const allowed = canSeeTeams(role);
+    const { role, leads, workspace } = useSession();
+    // Who builds the courses follows the company; a member marked lead, their teams (lot 6, palier 7, PR 4).
+    const allowed = canFollow(role, leads);
     const base = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/tracking`) : null), workspace.id);
     const [team, setTeam] = useState(ALL);
@@ -143,6 +144,7 @@ export function Tracking() {
     const people = (report?.people ?? []).filter((p) => team === ALL || p.teams.includes(team));
     const byId = Object.fromEntries(people.map((p) => [p.id, p]));
     const rows = (report?.rows ?? []).filter((r) => byId[r.user]);
+    const reminders = (report?.reminders ?? []).filter((r) => team === ALL || byId[r.user]);
     const items = Object.values(rows.reduce((all, r) => {
         const key = `${r.kind}:${r.id}`;
         (all[key] ??= { key, kind: r.kind, id: r.id, title: r.title, rows: [] }).rows.push(r);
@@ -152,6 +154,7 @@ export function Tracking() {
         { key: 'people', label: __('People'), count: people.length },
         { key: 'course', label: __('Courses'), count: items.filter((i) => i.kind === 'course').length },
         { key: 'path', label: __('Paths'), count: items.filter((i) => i.kind === 'path').length },
+        { key: 'reminders', label: __('Reminders sent'), count: reminders.length },
     ];
     const tiles = [
         [__('People followed'), new Set(rows.map((r) => r.user)).size],
@@ -162,7 +165,7 @@ export function Tracking() {
 
     return (
         <>
-            <PageHeader title={__('Tracking')} description={__('Who has begun, who has finished, who is late, and how the quizzes went.')}>
+            <PageHeader title={__('Tracking')} description={report?.scope === 'teams' ? __('Your teams: who has begun, who has finished, who is late, and how the quizzes went.') : __('Who has begun, who has finished, who is late, and how the quizzes went.')}>
                 <Button variant="outline" asChild>
                     <a href={`${base}/tracking/export`} download><Download />{__('Export as CSV')}</a>
                 </Button>
@@ -188,17 +191,21 @@ export function Tracking() {
                             </Card>
                         ))}
                     </div>
-                    <div>
-                        <div role="tablist" aria-label={__('Tracking')} className="mb-4 flex gap-1 border-b border-hairline">
+                    <div className="min-w-0">
+                        {/* Four tabs: on a phone they scroll, the page stays its width. */}
+                        <div role="tablist" aria-label={__('Tracking')} className="mb-4 flex gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
                             {tabs.map((t) => (
                                 <button
                                     key={t.key}
                                     type="button"
                                     role="tab"
                                     aria-selected={tab === t.key}
-                                    onClick={() => setTab(t.key)}
+                                    onClick={(e) => {
+                                        setTab(t.key);
+                                        e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+                                    }}
                                     className={cn(
-                                        '-mb-px border-b-2 px-3 py-2 text-sm transition-colors duration-150',
+                                        '-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors duration-150',
                                         tab === t.key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1',
                                     )}
                                 >
@@ -228,7 +235,28 @@ export function Tracking() {
                                     </ul>
                                 </Card>
                             ))}
-                        {tab !== 'people' && (items.filter((i) => i.kind === tab).length === 0
+                        {tab === 'reminders' && (reminders.length === 0
+                            ? <EmptyState icon={ChartNoAxesColumn} title={__('No reminder sent')}>{__('The reminders of the mandatory assignments, sent before and after the due date, appear here.')}</EmptyState>
+                            : (
+                                <Card>
+                                    <ul className="divide-y divide-border" data-testid="tracking-reminders">
+                                        {reminders.map((r) => (
+                                            <li key={r.id} className="grid gap-0.5 p-4 text-sm">
+                                                <span className="flex flex-wrap items-center gap-x-2">
+                                                    <span className="font-medium">{r.name}</span>
+                                                    {r.failed && <span className="text-xs text-destructive">{__('Not delivered')}</span>}
+                                                </span>
+                                                <span className="text-xs text-label-2">
+                                                    {r.title} · {r.moment === 'before'
+                                                        ? (r.days === 1 ? __('1 day before the due date') : __(':n days before the due date', { n: r.days }))
+                                                        : (r.days === 1 ? __('1 day after the due date') : __(':n days after the due date', { n: r.days }))} · {dateOf(r.sent_at)}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </Card>
+                            ))}
+                        {tab !== 'people' && tab !== 'reminders' && (items.filter((i) => i.kind === tab).length === 0
                             ? <EmptyState icon={ChartNoAxesColumn} title={tab === 'path' ? __('No path followed yet') : __('No course followed yet')}>{__('What people begin, or what is assigned to them, appears here.')}</EmptyState>
                             : (
                                 <Card>

@@ -26,6 +26,8 @@ class TeamResource implements JsonSerializable
             'id' => $this->team->getId(),
             'name' => $this->team->getName(),
             'members' => $members,
+            // Who leads it (lot 6, palier 7, PR 4): they follow it and assign to it.
+            'leads' => $this->team->getLeadIds(),
             'created_at' => new DateTimeResource($this->team->getCreatedAt()),
             'updated_at' => new DateTimeResource($this->team->getUpdatedAt()),
         ];
