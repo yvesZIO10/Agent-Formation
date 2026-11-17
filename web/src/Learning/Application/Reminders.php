@@ -142,20 +142,26 @@ class Reminders
     }
 
     /**
-     * The latest sends, for who sets the reminders.
+     * The latest sends, for who sets the reminders; or, for a lead (palier 7, PR 4), those sent to these people.
      *
+     * @param list<string>|null $people user ids
      * @return list<array<string,mixed>>
      */
-    public function history(WorkspaceEntity $workspace, int $limit = 100): array
+    public function history(WorkspaceEntity $workspace, int $limit = 100, ?array $people = null): array
     {
+        if ($people === []) {
+            return [];
+        }
         $rows = $this->db->fetchAllAssociative(
-            'SELECT id, name, email, item_kind, title, due_on, moment, days, sent_at, failed FROM reminder_log WHERE workspace_id = ? ORDER BY sent_at DESC, id DESC LIMIT ' . $limit,
-            [self::bytes($workspace)],
-            [ParameterType::BINARY],
+            'SELECT id, user_id, name, email, item_kind, title, due_on, moment, days, sent_at, failed FROM reminder_log WHERE workspace_id = ?'
+                . ($people === null ? '' : ' AND user_id IN (?)') . ' ORDER BY sent_at DESC, id DESC LIMIT ' . $limit,
+            $people === null ? [self::bytes($workspace)] : [self::bytes($workspace), array_map(static fn(string $id): string => Uuid::fromString($id)->getBytes(), $people)],
+            $people === null ? [ParameterType::BINARY] : [ParameterType::BINARY, \Doctrine\DBAL\ArrayParameterType::BINARY],
         );
 
         return array_map(static fn(array $row): array => [
             'id' => Uuid::fromBytes($row['id'])->toString(),
+            'user' => $row['user_id'] === null ? null : Uuid::fromBytes($row['user_id'])->toString(),
             'name' => $row['name'],
             'email' => $row['email'],
             'kind' => $row['item_kind'],

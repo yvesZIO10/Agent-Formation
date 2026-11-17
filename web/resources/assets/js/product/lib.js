@@ -227,3 +227,5 @@ export const roleLabels = () => ({
 
 export const canManage = (role) => role === 'owner' || role === 'admin';
 export const canSeeTeams = (role) => canManage(role) || role === 'creator';
+/** Who follows learning: who builds the courses, or a member marked lead of a team (lot 6, palier 7, PR 4). */
+export const canFollow = (role, leads) => canSeeTeams(role) || (leads?.length ?? 0) > 0;

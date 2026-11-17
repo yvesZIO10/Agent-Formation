@@ -15,6 +15,7 @@ use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use User\Domain\Entities\UserEntity;
 use Workspace\Application\Commands\ReadWorkspaceCommand;
+use Workspace\Domain\Entities\TeamEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
@@ -112,6 +113,27 @@ class WorkspaceAccessControl
     public function roleOf(UserEntity $user, WorkspaceEntity $workspace): ?WorkspaceMembershipRole
     {
         return $this->memberships->roleOf($workspace, $user);
+    }
+
+    /**
+     * The teams whose learning this person follows (lot 6, palier 7, PR 4): null for the whole company (owner,
+     * admin, creator); the teams they lead, for a learner marked lead; refused to anyone else. The mark only adds.
+     *
+     * @return list<TeamEntity>|null
+     * @throws HttpException
+     */
+    public function followedTeams(UserEntity $user, WorkspaceEntity $workspace): ?array
+    {
+        $role = $this->roleOf($user, $workspace);
+        if ($role !== null && $role !== WorkspaceMembershipRole::LEARNER) {
+            return null;
+        }
+        $led = $role === null ? [] : $workspace->teamsLedBy($user->getId());
+        if ($led === []) {
+            throw new HttpException(statusCode: StatusCode::FORBIDDEN);
+        }
+
+        return $led;
     }
 
     public function canManageWorkspace(UserEntity $user, WorkspaceEntity $workspace): bool

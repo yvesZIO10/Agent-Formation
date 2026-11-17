@@ -13,6 +13,7 @@ use Learning\Domain\Entities\QuizAttemptGrantEntity;
 use Learning\Domain\Entities\QuizEntity;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\TeamEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -34,13 +35,16 @@ class Tracking
     /**
      * ponytail: the catalogue of each member, read one by one; a query by company if companies reach thousands of people.
      *
+     * Of the whole company; or, for a lead (palier 7, PR 4), of the teams they lead: those teams and their members.
+     *
+     * @param list<TeamEntity>|null $only
      * @return array{people: list<array<string,mixed>>, teams: list<array<string,mixed>>, rows: list<array<string,mixed>>}
      */
-    public function report(WorkspaceEntity $workspace, bool $withEmails): array
+    public function report(WorkspaceEntity $workspace, bool $withEmails, ?array $only = null): array
     {
         $teams = [];
         $teamsOf = [];
-        foreach ($workspace->getTeams() as $team) {
+        foreach ($only ?? $workspace->getTeams() as $team) {
             $teams[] = ['id' => (string) $team->getId(), 'name' => $team->getName()->value];
             foreach ($team->getUsers() as $member) {
                 $teamsOf[(string) $member->getId()][] = (string) $team->getId();
@@ -53,6 +57,9 @@ class Tracking
         $rows = [];
         foreach ($this->members($workspace) as $user) {
             $id = (string) $user->getId();
+            if ($only !== null && !isset($teamsOf[$id])) {
+                continue;
+            }
             $people[] = [
                 'id' => $id,
                 'name' => trim($user->getFirstName()->value . ' ' . $user->getLastName()->value),

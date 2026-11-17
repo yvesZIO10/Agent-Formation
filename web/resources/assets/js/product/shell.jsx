@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
-import { api, boot, canManage, canSeeTeams, cn, humanError, roleLabels, useResource } from './lib';
+import { api, boot, canFollow, canManage, canSeeTeams, cn, humanError, roleLabels, useResource } from './lib';
 import { Dialog, DialogContent, SheetContent } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -74,7 +74,7 @@ export function ThemeToggle() {
     );
 }
 
-function navigation(role) {
+function navigation(role, leads) {
     return [
         { to: '/app', label: __('Home'), icon: House, end: true },
         { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
@@ -89,8 +89,8 @@ function navigation(role) {
         canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
         canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
         canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
-        canSeeTeams(role) && { to: '/app/assignments', label: __('Assignments'), icon: CalendarClock },
-        canSeeTeams(role) && { to: '/app/tracking', label: __('Tracking'), icon: ChartNoAxesColumn },
+        canFollow(role, leads) && { to: '/app/assignments', label: __('Assignments'), icon: CalendarClock },
+        canFollow(role, leads) && { to: '/app/tracking', label: __('Tracking'), icon: ChartNoAxesColumn },
         canSeeTeams(role) && { to: '/app/questions', label: __('Questions'), icon: MessageCircleQuestion },
         canSeeTeams(role) && { to: '/app/moderation', label: __('To moderate'), icon: Flag },
         canManage(role) && { to: '/app/certificates/company', label: __('Certificates'), icon: ShieldCheck },
@@ -110,10 +110,10 @@ export const entry = (active) => cn(
     active ? 'bg-fill-2' : 'hover:bg-fill-1',
 );
 
-function Navigation({ role, onNavigate }) {
+function Navigation({ role, leads, onNavigate }) {
     return (
         <nav className="grid grid-cols-1 gap-px" aria-label={__('Main menu')}>
-            {navigation(role).map(({ to, label, icon: Icon, end }) => (
+            {navigation(role, leads).map(({ to, label, icon: Icon, end }) => (
                 <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
                     <Icon aria-hidden />
                     <span className="truncate">{label}</span>
@@ -508,7 +508,7 @@ function Notifications({ workspace, onNavigate }) {
 }
 
 function SidebarContent({ session, onNavigate, onCollapse }) {
-    const { user, role, reload } = session;
+    const { user, role, leads, reload } = session;
     return (
         <div className="flex h-full flex-col gap-3 px-2 py-3">
             <div className="flex h-9 items-center justify-between pl-2">
@@ -517,7 +517,7 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
             </div>
             {canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
             <div className="-mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-2 [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:var(--fill-3)_transparent]">
-                <Navigation role={role} onNavigate={onNavigate} />
+                <Navigation role={role} leads={leads} onNavigate={onNavigate} />
                 {/* The conversations and their folders, for whoever may hold one: not a learner. */}
                 {canSeeTeams(role) && <Threads onNavigate={onNavigate} />}
             </div>
@@ -677,7 +677,8 @@ export function Frame({ sidebar, home, other, bare, wide, children }) {
 export function AppShell() {
     const { data: user, error, loading, reload } = useResource(() => api('GET', '/api/account'));
     const { pathname } = useLocation();
-    const session = user ? { user, role: user.workspace_role, workspace: user.workspace, reload } : null;
+    // The teams this person leads: their tracking and their assignments (lot 6, palier 7, PR 4).
+    const session = user ? { user, role: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, reload } : null;
     const conversations = useThreads(session);
     const chat = pathname.startsWith('/app/chat');
 

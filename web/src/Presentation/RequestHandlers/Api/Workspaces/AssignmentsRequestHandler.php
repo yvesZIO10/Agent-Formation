@@ -30,6 +30,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/assignments/[uuid:aid]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]/assignments/[uuid:aid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/assignments/mine', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/assignments/choices', method: RequestMethod::GET)]
 class AssignmentsRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
 {
@@ -50,17 +51,25 @@ class AssignmentsRequestHandler extends WorkspaceApi implements
             return new JsonResponse(['object' => 'list', 'data' => $this->assignments->mine($user, $workspace)], headers: ['Cache-Control' => 'no-store']);
         }
 
-        $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        // Who builds the courses assigns to anyone; a learner marked lead, to their teams and their members (PR 4).
+        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+        $teams = $this->ac->followedTeams($user, $workspace);
+        if (str_ends_with($request->getUri()->getPath(), '/assignments/choices')) {
+            return new JsonResponse(['data' => $this->assignments->choices($workspace, $teams, $this->ac->canManageWorkspace($user, $workspace))], headers: ['Cache-Control' => 'no-store']);
+        }
         $body = json_decode((string) json_encode($request->getParsedBody()), true);
         $body = is_array($body) ? $body : [];
 
         try {
             if ($request->getAttribute('aid') === null) {
                 return $method === RequestMethod::GET->value
-                    ? new JsonResponse(['object' => 'list', 'data' => $this->assignments->all()])
-                    : new JsonResponse(['data' => $this->assignments->create($workspace, $user, $body)], StatusCode::CREATED);
+                    ? new JsonResponse(['object' => 'list', 'data' => $this->assignments->all($teams)])
+                    : new JsonResponse(['data' => $this->assignments->create($workspace, $user, $body, $teams)], StatusCode::CREATED);
             }
-            $assignment = $this->assignments->find($request->getAttribute('aid'), $workspace) ?? throw new NotFoundException(param: 'aid');
+            $assignment = $this->assignments->find($request->getAttribute('aid'), $workspace);
+            if ($assignment === null || !$this->assignments->within($assignment, $teams)) {
+                throw new NotFoundException(param: 'aid');
+            }
             if ($method === RequestMethod::DELETE->value) {
                 $this->assignments->remove($assignment);
 

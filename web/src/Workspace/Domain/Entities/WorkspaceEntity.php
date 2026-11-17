@@ -364,6 +364,23 @@ class WorkspaceEntity
         return $this->teams->getIterator();
     }
 
+    /**
+     * The teams this person leads (lot 6, palier 7, PR 4).
+     *
+     * @return list<TeamEntity>
+     */
+    public function teamsLedBy(Id $userId): array
+    {
+        $led = [];
+        foreach ($this->teams as $team) {
+            if ($team->isLedBy($userId)) {
+                $led[] = $team;
+            }
+        }
+
+        return $led;
+    }
+
     public function getTeam(Id $id): ?TeamEntity
     {
         foreach ($this->teams as $team) {

@@ -10,6 +10,7 @@ use Learning\Application\Assignments;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\NotFoundException;
+use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\TeamResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
@@ -23,6 +24,7 @@ use Workspace\Domain\Exceptions\WorkspaceUserNotFoundException;
 /** Adds a member of the workspace to a team, and removes one. */
 #[Route(path: '/[uuid:id]/teams/[uuid:tid]/members', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/teams/[uuid:tid]/members/[uuid:uid]', method: RequestMethod::DELETE)]
+#[Route(path: '/[uuid:id]/teams/[uuid:tid]/members/[uuid:uid]/lead', method: RequestMethod::PUT)]
 class TeamMembersRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
 {
@@ -46,6 +48,19 @@ class TeamMembersRequestHandler extends WorkspaceApi implements
 
         $team = $ws->getTeam(new Id($request->getAttribute('tid')))
             ?? throw new NotFoundException(param: 'tid');
+
+        // Marked lead of the team, or no longer (lot 6, palier 7, PR 4): a member of it only.
+        if (str_ends_with($request->getUri()->getPath(), '/lead')) {
+            $lead = ((array) $request->getParsedBody())['lead'] ?? null;
+            if (!is_bool($lead)) {
+                throw new UnprocessableEntityException('Say whether they lead the team.', 'lead');
+            }
+            if (!$team->setLead(new Id($request->getAttribute('uid')), $lead)) {
+                throw new NotFoundException(param: 'uid');
+            }
+
+            return new JsonResponse(new TeamResource($team));
+        }
 
         if ($request->getMethod() === RequestMethod::DELETE->value) {
             $team->removeUser(new Id($request->getAttribute('uid')));
