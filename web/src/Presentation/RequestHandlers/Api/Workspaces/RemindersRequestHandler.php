@@ -47,7 +47,7 @@ class RemindersRequestHandler extends WorkspaceApi implements
 
         return new JsonResponse(['data' => [
             'rule' => $this->reminders->rule($workspace),
-            'defaults' => Reminders::defaults(),
+            'defaults' => $this->reminders->defaults(),
             'history' => $this->reminders->history($workspace),
         ]], headers: ['Cache-Control' => 'no-store']);
     }

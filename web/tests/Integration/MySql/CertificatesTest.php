@@ -115,7 +115,7 @@ final class CertificatesTest extends AgentTestCase
             $answer = $this->request('PUT', "$this->base/certificates/template", $this->c->admin, $body);
             self::assertSame([422, 'invalid_certificate'], [$answer->getStatusCode(), $this->json($answer)['code'] ?? null], $case);
         }
-        self::assertSame(Certificates::defaults(), $this->json($this->request('GET', "$this->base/certificates", $this->c->admin))['data']['template']);
+        self::assertSame(Certificates::PROVIDED, $this->json($this->request('GET', "$this->base/certificates", $this->c->admin))['data']['template']);
 
         // Delivered with the template of the day: what is set after does not change it.
         [$course, $lesson] = $this->course('Insérer un tableau');
@@ -135,7 +135,7 @@ final class CertificatesTest extends AgentTestCase
         $ours = $this->json($this->request('GET', "$this->base/certificates", $this->c->admin))['data']['certificates'][0];
         $other = $this->company('autre');
         $theirs = $this->json($this->request('GET', "/api/workspaces/{$other->id()}/certificates", $other->admin))['data'];
-        self::assertSame([Certificates::defaults(), []], [$theirs['template'], $theirs['certificates']]);
+        self::assertSame([Certificates::PROVIDED, []], [$theirs['template'], $theirs['certificates']]);
         self::assertSame(404, $this->request('GET', "$this->base/certificates", $other->admin)->getStatusCode());
         self::assertSame(404, $this->request('POST', "/api/workspaces/{$other->id()}/certificates/{$ours['id']}/revoke", $other->admin, ['reason' => 'Non'])->getStatusCode());
         self::assertSame(404, $this->request('GET', "/api/workspaces/{$other->id()}/certificates/{$ours['id']}/pdf", $other->admin)->getStatusCode());

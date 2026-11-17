@@ -43,6 +43,9 @@ class Certificates
     private const RECENT = 86400;
     private const BATCH = 500;
 
+    /** The texts provided with the platform, until the super-admin writes its own. */
+    public const PROVIDED = ['title' => 'Attestation de réussite', 'sentence' => 'a suivi avec succès', 'signer_name' => '', 'signer_role' => ''];
+
     public function __construct(
         private Connection $db,
         private MediaStore $store,
@@ -53,22 +56,38 @@ class Certificates
     ) {
     }
 
-    /** @return array{title: string, sentence: string, signer_name: string, signer_role: string} */
-    public static function defaults(): array
+    /**
+     * The template of the platform, set by the super-admin (palier 7, PR 3); a text left empty, the one provided.
+     * A company follows each text it has not changed.
+     *
+     * @return array{title: string, sentence: string, signer_name: string, signer_role: string}
+     */
+    public function defaults(): array
     {
-        return ['title' => 'Attestation de réussite', 'sentence' => 'a suivi avec succès', 'signer_name' => '', 'signer_role' => ''];
+        $given = array_filter(array_intersect_key(self::platform($this->db, 'certificate'), self::PROVIDED), static fn(mixed $v): bool => is_string($v) && trim($v) !== '');
+        try {
+            return self::checked($given + self::PROVIDED);
+        } catch (InvalidArgumentException) {
+            return self::PROVIDED;
+        }
     }
 
     /** @return array{title: string, sentence: string, signer_name: string, signer_role: string} */
     public function template(WorkspaceEntity $workspace): array
     {
         $row = $this->db->fetchAssociative('SELECT title, sentence, signer_name, signer_role FROM certificate_template WHERE workspace_id = ?', [self::bytes($workspace)], [ParameterType::BINARY]);
+        $template = $this->defaults();
+        foreach ($row === false ? [] : $row as $key => $text) {
+            // Empty in the table: not changed by the company, the text of the platform.
+            $template[$key] = $text ?? $template[$key];
+        }
 
-        return $row === false ? self::defaults() : array_map('strval', $row);
+        return $template;
     }
 
     /**
-     * Checked and saved; the certificates already delivered keep the template they were printed with.
+     * Checked and saved; the certificates already delivered keep the template they were printed with. A text equal
+     * to the platform's is kept empty, to follow the platform when the super-admin changes it.
      *
      * @param array<string,mixed> $input
      * @return array{title: string, sentence: string, signer_name: string, signer_role: string}
@@ -76,10 +95,12 @@ class Certificates
     public function saveTemplate(WorkspaceEntity $workspace, array $input): array
     {
         $template = self::checked($input + $this->template($workspace));
+        $defaults = $this->defaults();
+        $own = static fn(string $key): ?string => $template[$key] === $defaults[$key] ? null : $template[$key];
         $this->db->executeStatement(
             'INSERT INTO certificate_template (workspace_id, title, sentence, signer_name, signer_role, updated_at) VALUES (?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE title = VALUES(title), sentence = VALUES(sentence), signer_name = VALUES(signer_name), signer_role = VALUES(signer_role), updated_at = VALUES(updated_at)',
-            [self::bytes($workspace), $template['title'], $template['sentence'], $template['signer_name'], $template['signer_role'], time()],
+            [self::bytes($workspace), $own('title'), $own('sentence'), $own('signer_name'), $own('signer_role'), time()],
             [ParameterType::BINARY],
         );
 
@@ -428,6 +449,20 @@ class Certificates
     {
         // Under the media of the company: erased with it.
         return "media/{$workspace}/certificates/{$id}.pdf";
+    }
+
+    /**
+     * An option of the platform as the super-admin saved it, read when it is used: a change applies at once,
+     * in the cron too.
+     *
+     * @return array<string,mixed>
+     */
+    public static function platform(Connection $db, string $key): array
+    {
+        $json = $db->fetchOne('SELECT `value` FROM `option` WHERE `key` = ?', [$key]);
+        $set = is_string($json) ? json_decode($json, true) : null;
+
+        return is_array($set) ? $set : [];
     }
 
     private static function bytes(WorkspaceEntity $workspace): string

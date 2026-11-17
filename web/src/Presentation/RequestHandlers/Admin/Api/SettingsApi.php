@@ -9,6 +9,8 @@ use Billing\Infrastructure\Tax\TaxEngineInterface;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
+use Learning\Application\Certificates;
+use Learning\Application\Reminders;
 use Option\Application\OptionViewDataSanitizer;
 use Option\Infrastructure\OptionResolver;
 use Presentation\Resources\CurrencyResource;
@@ -76,6 +78,8 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
             'languages' => $this->languages(),
             'language_default' => $this->localeSettings->default(),
             'language_source' => LocaleSettings::SOURCE,
+            // The texts provided, shown in the default templates of the companies until the super-admin writes its own.
+            'templates' => ['certificate' => Certificates::PROVIDED, 'reminders' => array_intersect_key(Reminders::provided(), Reminders::TEXTS)],
         ]);
     }
 

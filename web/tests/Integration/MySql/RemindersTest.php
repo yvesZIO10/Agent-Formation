@@ -95,7 +95,7 @@ final class RemindersTest extends AgentTestCase
             $answer = $this->request('PUT', "$this->base/reminders", $this->c->admin, $body);
             self::assertSame([422, 'invalid_reminders'], [$answer->getStatusCode(), $this->json($answer)['code'] ?? null], $case);
         }
-        self::assertSame(Reminders::defaults(), $this->json($this->request('GET', "$this->base/reminders", $this->c->owner))['data']['rule'], 'nothing saved');
+        self::assertSame(Reminders::provided(), $this->json($this->request('GET', "$this->base/reminders", $this->c->owner))['data']['rule'], 'nothing saved');
 
         // What one company sets and sends, the other does not see.
         $course = $this->course('Insérer un tableau');
@@ -105,7 +105,7 @@ final class RemindersTest extends AgentTestCase
         self::assertNotSame([], $this->json($this->request('GET', "$this->base/reminders", $this->c->admin))['data']['history']);
         $other = $this->company('autre');
         $theirs = $this->json($this->request('GET', "/api/workspaces/{$other->id()}/reminders", $other->admin))['data'];
-        self::assertSame([Reminders::defaults(), []], [$theirs['rule'], $theirs['history']]);
+        self::assertSame([Reminders::provided(), []], [$theirs['rule'], $theirs['history']]);
         self::assertSame(404, $this->request('GET', "$this->base/reminders", $other->admin)->getStatusCode());
     }
 

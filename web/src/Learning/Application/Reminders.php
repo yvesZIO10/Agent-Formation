@@ -30,6 +30,9 @@ class Reminders
 {
     public const FIELDS = ['{prénom}', '{formation}', '{échéance}'];
 
+    /** The texts of the two e-mails, and their longest. */
+    public const TEXTS = ['subject_before' => 200, 'body_before' => 5000, 'subject_after' => 200, 'body_after' => 5000];
+
     /** ponytail: the hour of the server (UTC), a company's own time zone if one asks. */
     private const FROM_HOUR = 8;
 
@@ -44,8 +47,47 @@ class Reminders
     ) {
     }
 
+    /**
+     * The rule of the platform: the days provided, and the two e-mails as the super-admin wrote them (palier 7,
+     * PR 3), a text left empty the one provided. A company follows each text it has not changed.
+     *
+     * @return array{enabled: bool, days_before: list<int>, days_after: list<int>, subject_before: string, body_before: string, subject_after: string, body_after: string}
+     */
+    public function defaults(): array
+    {
+        $set = Certificates::platform($this->db, 'reminders');
+        $rule = self::provided();
+        foreach (self::TEXTS as $key => $max) {
+            $text = is_string($set[$key] ?? null) ? trim($set[$key]) : '';
+            if ($text !== '' && mb_strlen($text) <= $max) {
+                $rule[$key] = $text;
+            }
+        }
+
+        return $rule;
+    }
+
+    /**
+     * The two e-mails, checked: a subject and a text each, not too long.
+     *
+     * @param array<string,mixed> $input
+     * @return array{subject_before: string, body_before: string, subject_after: string, body_after: string}
+     */
+    public static function texts(array $input): array
+    {
+        $texts = [];
+        foreach (self::TEXTS as $key => $max) {
+            $texts[$key] = is_string($input[$key] ?? null) ? trim($input[$key]) : '';
+            if ($texts[$key] === '' || mb_strlen($texts[$key]) > $max) {
+                throw new InvalidArgumentException("Write the subject and the text of both e-mails, $max characters at most.");
+            }
+        }
+
+        return $texts;
+    }
+
     /** @return array{enabled: bool, days_before: list<int>, days_after: list<int>, subject_before: string, body_before: string, subject_after: string, body_after: string} */
-    public static function defaults(): array
+    public static function provided(): array
     {
         return [
             'enabled' => true,
@@ -62,18 +104,20 @@ class Reminders
     public function rule(WorkspaceEntity $workspace): array
     {
         $row = $this->db->fetchAssociative('SELECT * FROM reminder_rule WHERE workspace_id = ?', [self::bytes($workspace)], [ParameterType::BINARY]);
+        $defaults = $this->defaults();
         if ($row === false) {
-            return self::defaults();
+            return $defaults;
         }
 
+        // A text empty in the table: not changed by the company, the platform's.
         return [
             'enabled' => (bool) $row['enabled'],
             'days_before' => json_decode($row['days_before'], true),
             'days_after' => json_decode($row['days_after'], true),
-            'subject_before' => $row['subject_before'],
-            'body_before' => $row['body_before'],
-            'subject_after' => $row['subject_after'],
-            'body_after' => $row['body_after'],
+            'subject_before' => $row['subject_before'] ?? $defaults['subject_before'],
+            'body_before' => $row['body_before'] ?? $defaults['body_before'],
+            'subject_after' => $row['subject_after'] ?? $defaults['subject_after'],
+            'body_after' => $row['body_after'] ?? $defaults['body_after'],
         ];
     }
 
@@ -91,14 +135,8 @@ class Reminders
         }
         $rule['days_before'] = self::days($rule['days_before'], 0);
         $rule['days_after'] = self::days($rule['days_after'], 1);
-        foreach (['subject_before' => 200, 'subject_after' => 200, 'body_before' => 5000, 'body_after' => 5000] as $key => $max) {
-            $rule[$key] = is_string($rule[$key]) ? trim($rule[$key]) : '';
-            if ($rule[$key] === '' || mb_strlen($rule[$key]) > $max) {
-                throw new InvalidArgumentException("Write the subject and the text of both e-mails, $max characters at most.");
-            }
-        }
-        $rule = array_intersect_key($rule, self::defaults());
-        $this->store($workspace, $rule, null);
+        $rule = array_intersect_key(self::texts($rule) + $rule, self::provided());
+        $this->store($workspace, $rule);
 
         return $rule;
     }
@@ -151,7 +189,13 @@ class Reminders
                 continue;
             }
             $this->scope->within($workspace, fn() => $this->remind($workspace, $rule, $today));
-            $this->store($workspace, $rule, $today);
+            // Only the day is written: the texts the company has not changed keep following the platform.
+            $this->db->executeStatement(
+                'INSERT INTO reminder_rule (workspace_id, enabled, days_before, days_after, last_run_on, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE last_run_on = VALUES(last_run_on)',
+                [$bytes, (int) $rule['enabled'], json_encode($rule['days_before']), json_encode($rule['days_after']), $today, time()],
+                [ParameterType::BINARY],
+            );
         }
     }
 
@@ -213,16 +257,23 @@ class Reminders
         }
     }
 
-    /** @param array<string,mixed> $rule */
-    private function store(WorkspaceEntity $workspace, array $rule, ?string $lastRunOn): void
+    /**
+     * Saved by the company, looked at again by the cron today. A text equal to the platform's is kept empty, to
+     * follow the platform when the super-admin changes it.
+     *
+     * @param array<string,mixed> $rule
+     */
+    private function store(WorkspaceEntity $workspace, array $rule): void
     {
+        $defaults = $this->defaults();
+        $own = static fn(string $key): ?string => $rule[$key] === $defaults[$key] ? null : $rule[$key];
         $this->db->executeStatement(
             'INSERT INTO reminder_rule (workspace_id, enabled, days_before, days_after, subject_before, body_before, subject_after, body_after, last_run_on, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), days_before = VALUES(days_before), days_after = VALUES(days_after),
                 subject_before = VALUES(subject_before), body_before = VALUES(body_before), subject_after = VALUES(subject_after),
                 body_after = VALUES(body_after), last_run_on = VALUES(last_run_on), updated_at = VALUES(updated_at)',
-            [self::bytes($workspace), (int) $rule['enabled'], json_encode($rule['days_before']), json_encode($rule['days_after']), $rule['subject_before'], $rule['body_before'], $rule['subject_after'], $rule['body_after'], $lastRunOn, time()],
+            [self::bytes($workspace), (int) $rule['enabled'], json_encode($rule['days_before']), json_encode($rule['days_after']), $own('subject_before'), $own('body_before'), $own('subject_after'), $own('body_after'), null, time()],
             [ParameterType::BINARY],
         );
     }
