@@ -20,7 +20,7 @@ const clock = (ms) => {
 };
 
 /** A decision that needs a reason: refused, or withdrawn. */
-function ReasonButton({ label, title, description, onSend, variant = 'outline' }) {
+export function ReasonButton({ label, title, description, onSend, variant = 'outline' }) {
     const [open, setOpen] = useState(false);
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);

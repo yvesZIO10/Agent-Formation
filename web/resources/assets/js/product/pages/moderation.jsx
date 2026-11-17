@@ -9,18 +9,21 @@ import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
-import { Card } from '../ui/misc';
+import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 
-const reasons = () => ({
+export const reasons = () => ({
     offensive: __('Offensive or hurtful'),
     spam: __('Advertising or spam'),
     off_topic: __('Off topic'),
     wrong: __('Wrong or misleading'),
+    misleading: __('Misleading about what it teaches'),
+    rights: __('Copies the work of others'),
     other: __('Something else'),
 });
-const kinds = () => ({ review: __('A review'), question: __('A question'), answer: __('An answer') });
-const when = (s) => new Date(s * 1000).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' });
+const messageReasons = ['offensive', 'spam', 'off_topic', 'wrong', 'other'];
+const kinds = () => ({ review: __('A review'), question: __('A question'), answer: __('An answer'), listing: __('A course on sale') });
+export const when = (s) => new Date(s * 1000).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Under a message hidden by the moderation, for its author, the only one who still sees it. */
 export function HiddenNote() {
@@ -31,21 +34,35 @@ export function HiddenNote() {
     );
 }
 
-/** « Signaler » a review, a question or an answer, with a reason; once a person. */
-export function ReportButton({ path, kind, id }) {
+/** What was done to a message: by a member of the company, by name; by the super-admin, « la plateforme ». */
+export const gesture = (h) => (h.platform
+    ? { hide: __('Hidden by the platform'), restore: __('Restored by the platform'), keep: h.kind === 'listing' ? __('Kept on sale by the platform') : __('Kept by the platform'), withdraw: __('Withdrawn from the sale by the platform') }
+    : { hide: __('Hidden by :name', { name: h.by }), restore: __('Restored by :name', { name: h.by }), keep: __('Kept by :name', { name: h.by }) })[h.action];
+
+/**
+ * « Signaler » a review, a question or an answer, with a reason; once a person. Given a `url`, a course of the
+ * shop window, with its own reasons and words (palier 7, PR 2).
+ */
+export function ReportButton({
+    path, kind, id, url, choices = messageReasons, label = __('Report'),
+    title = __('Report this message'),
+    description = __('The training team of your company sees it and decides. The author is not told who reported it.'),
+    thanks = __('Thank you: the training team will look at it.'),
+    doneLabel = __('Reported'),
+}) {
     const [open, setOpen] = useState(false);
     const [done, setDone] = useState(false);
     const [reason, setReason] = useState('');
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
     if (done) {
-        return <span className="text-xs text-label-3">{__('Reported')}</span>;
+        return <span className="text-xs text-label-3">{doneLabel}</span>;
     }
     const send = async () => {
         setBusy(true);
         try {
-            await api('POST', `${path}/reports`, { kind, item: id, reason, note });
-            toast.success(__('Thank you: the training team will look at it.'));
+            await api('POST', url ?? `${path}/reports`, url ? { reason, note } : { kind, item: id, reason, note });
+            toast.success(thanks);
             setOpen(false);
             setDone(true);
         } catch (e) {
@@ -57,13 +74,13 @@ export function ReportButton({ path, kind, id }) {
     return (
         <>
             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-label-3" onClick={() => setOpen(true)}>
-                <Flag className="size-3.5" />{__('Report')}
+                <Flag className="size-3.5" />{label}
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent title={__('Report this message')} description={__('The training team of your company sees it and decides. The author is not told who reported it.')}>
+                <DialogContent title={title} description={description}>
                     <div className="grid gap-2">
                         <Label>{__('Why?')}</Label>
-                        <Select aria-label={__('Why?')} value={reason} onValueChange={setReason} placeholder={__('Choose a reason')} options={Object.entries(reasons()).map(([value, label]) => ({ value, label }))} />
+                        <Select aria-label={__('Why?')} value={reason} onValueChange={setReason} placeholder={__('Choose a reason')} options={choices.map((value) => ({ value, label: reasons()[value] }))} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="report-note">{__('Details')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
@@ -79,14 +96,19 @@ export function ReportButton({ path, kind, id }) {
     );
 }
 
-/** One message to moderate: what it says, where, who, its reports and what was done. */
-function Item({ item, actions }) {
+/**
+ * One message to moderate: what it says, where, who, its reports and what was done. For the super-admin, its
+ * company too, and whether the company has let it wait.
+ */
+export function Item({ item, actions, platform = false, lateDays = 7 }) {
     return (
         <Card className="grid gap-3 p-4" data-testid="moderation-item">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-label-3">
                 <span className="rounded bg-fill-2 px-1.5 font-medium text-label-2">{kinds()[item.kind]}</span>
+                {platform && item.company && <span className="font-medium text-label-1">{item.company}</span>}
                 <span className="font-medium text-label-2">{item.course.title}</span>
-                <span>· {item.author} · {when(item.created_at)}</span>
+                <span>{item.author && `· ${item.author} `}· {when(item.created_at)}</span>
+                {platform && item.late && <Badge variant="warning">{__('Waiting for more than :n days', { n: lateDays })}</Badge>}
             </div>
             {item.title && <p className="break-words text-sm font-semibold">{item.kind === 'answer' ? __('Under « :title »', { title: item.title }) : item.title}</p>}
             {item.rating && (
@@ -108,7 +130,7 @@ function Item({ item, actions }) {
                         <li key={`${r.by}${r.at}`} className="flex flex-wrap gap-x-2">
                             <Flag className="mt-0.5 size-3 text-destructive" aria-hidden />
                             <span className="font-medium">{reasons()[r.reason]}</span>
-                            <span className="text-label-3">{r.by} · {when(r.at)}</span>
+                            <span className="text-label-3">{r.by ?? __('A visitor')} · {when(r.at)}</span>
                             {r.note && <span className="w-full pl-5 text-label-2">« {r.note} »</span>}
                         </li>
                     ))}
@@ -118,7 +140,7 @@ function Item({ item, actions }) {
                 <ul className="grid gap-0.5 text-xs text-label-3">
                     {item.history.map((h) => (
                         <li key={`${h.action}${h.at}`}>
-                            {{ hide: __('Hidden by :name', { name: h.by }), restore: __('Restored by :name', { name: h.by }), keep: __('Kept by :name', { name: h.by }) }[h.action]}
+                            {gesture({ ...h, kind: item.kind })}
                             {' · '}{when(h.at)}{h.reason && ` · « ${h.reason} »`}
                         </li>
                     ))}
@@ -130,7 +152,7 @@ function Item({ item, actions }) {
 }
 
 /** Hide: the reason is asked, and kept in the trace. */
-function HideButton({ onHide }) {
+export function HideButton({ onHide }) {
     const [open, setOpen] = useState(false);
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
