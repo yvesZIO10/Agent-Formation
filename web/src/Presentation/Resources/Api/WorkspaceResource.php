@@ -45,6 +45,8 @@ class WorkspaceResource implements JsonSerializable
                 'kind_review_required' => $ws->requiresKindReview(),
                 'address' => $ws->getAddress(),
                 'logo_url' => CompanyLogos::url($ws),
+                // Its colour and its welcome, for every member (lot 6, palier 7, PR 5).
+                'appearance' => $ws->getAppearance(),
                 'is_eligible_for_trial' => $ws->isEligibleForTrial(),
                 'is_eligible_for_free_plan' => $ws->isEligibleForFreePlan(),
                 'subscription' => $sub

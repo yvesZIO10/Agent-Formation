@@ -6,7 +6,7 @@ import { api, canManage, upload, useResource, useSubmit } from '../lib';
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
-import { Label } from '../ui/input';
+import { Label, Textarea } from '../ui/input';
 import { Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Reminders } from './reminders';
@@ -75,7 +75,7 @@ function Logo({ company, reload }) {
     return (
         <Card className="p-5 sm:p-6" data-testid="company-logo">
             <h2 className="text-lg font-semibold">{__('Logo')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{__('On the written guides and the title screen of your tutorials. PNG or JPEG, 1 MB at most.')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{__('On the written guides, the title screen of your tutorials and at the top of the menu of your members. PNG or JPEG, 1 MB at most.')}</p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
                 {company.logo_url && (
                     <img src={company.logo_url} alt={__('Logo of :company', { company: company.name })} className="h-12 w-auto max-w-48 rounded border border-hairline bg-white object-contain p-1" />
@@ -102,6 +102,36 @@ function Logo({ company, reload }) {
                     </Button>
                 )}
             </div>
+        </Card>
+    );
+}
+
+/** The colour and the welcome of the space of the members (lot 6, palier 7, PR 5). */
+function Appearance({ company, reload }) {
+    const { reload: reloadSession } = useSession();
+    const [accent, setAccent] = useState(company.appearance?.accent ?? '');
+    const [welcome, setWelcome] = useState(company.appearance?.welcome ?? '');
+    const submission = useSubmit(async () => {
+        await api('PUT', `/api/workspaces/${company.id}/appearance`, { accent, welcome });
+        await Promise.all([reload(), reloadSession()]);
+        toast.success(__('Appearance saved: your members see it at once.'));
+    });
+    return (
+        <Card className="p-5 sm:p-6" data-testid="company-appearance">
+            <h2 className="text-lg font-semibold">{__('Appearance of the space')}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{__('What your members see: your logo at the top of the menu, your colour on the buttons and the menu, and your welcome on their home.')}</p>
+            <form className="mt-4 grid gap-4 sm:max-w-xl" onSubmit={submission.submit}>
+                <FormError submission={submission} fields={['accent', 'welcome']} />
+                <div className="grid justify-items-start gap-1.5">
+                    <Label htmlFor="appearance-accent">{__('Colour')}</Label>
+                    <ColorPicker id="appearance-accent" value={accent} onChange={setAccent} clearable placeholder={__('The colour of the platform')} aria-label={__('Colour')} />
+                </div>
+                <div className="grid gap-1.5">
+                    <Label htmlFor="appearance-welcome">{__('Welcome')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
+                    <Textarea id="appearance-welcome" rows={3} maxLength={500} value={welcome} onChange={(e) => setWelcome(e.target.value)} placeholder={__('Welcome to the training space of :company.', { company: company.name })} />
+                </div>
+                <Button type="submit" busy={submission.busy} className="justify-self-start">{__('Save')}</Button>
+            </form>
         </Card>
     );
 }
@@ -264,6 +294,7 @@ export function Company() {
                         </form>
                     </Card>
                     <Logo company={company} reload={reload} />
+                    <Appearance company={company} reload={reload} />
                     <GuideStyle company={company} />
                     <Reminders company={company} />
                     {role === 'owner' && <Transfer company={company} reload={async () => { await reloadSession(); await reload(); }} />}

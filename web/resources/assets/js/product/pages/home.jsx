@@ -104,6 +104,12 @@ export function Home() {
             >
                 {role && !workspace.is_personal && <Badge variant="outline">{roleLabels()[role]}</Badge>}
             </PageHeader>
+            {/* The word of the company to its members, on their home (lot 6, palier 7, PR 5). */}
+            {!workspace.is_personal && workspace.appearance?.welcome && (
+                <Card className="mb-6 whitespace-pre-line break-words border-l-4 border-l-primary px-4 py-3 text-sm" data-testid="company-welcome">
+                    {workspace.appearance.welcome}
+                </Card>
+            )}
             {workspace.is_personal
                 ? <CreateCompany />
                 : canManage(role)
