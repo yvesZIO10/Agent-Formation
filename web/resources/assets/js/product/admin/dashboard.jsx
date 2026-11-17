@@ -121,10 +121,10 @@ function Learning() {
         <section className="mb-6 grid gap-3" data-testid="platform-figures">
             <h2 className="font-semibold">{__('Learning and market place')}</h2>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Figure label={__('Companies that train')} value={p.teaching} hint={__(':n published courses', { n: p.courses })} />
+                <Figure label={__('Companies that train')} value={p.teaching} hint={p.courses === 1 ? __('1 published course') : __(':n published courses', { n: p.courses })} />
                 <Figure label={__('Active learners')} value={p.active} hint={__('Over the last :days days', { days })} />
                 <Figure label={__('Courses finished')} value={p.completed} hint={__(':n over the last :days days', { n: p.completed_recent, days })} />
-                <Figure label={__('Courses on sale')} value={p.on_sale} hint={__(':n sales', { n: p.sales })} />
+                <Figure label={__('Courses on sale')} value={p.on_sale} hint={p.sales === 1 ? __('1 sale') : __(':n sales', { n: p.sales })} />
                 <Figure label={__('Sold on the market place')} value={price(p.sold, 'XOF')} hint={__('Refunds deducted')} />
                 <Figure label={__('Commission kept')} value={price(p.commission, 'XOF')} />
                 <Figure label={__('To be paid to the companies')} value={price(p.due, 'XOF')} hint={__('Past the refund delay')} />

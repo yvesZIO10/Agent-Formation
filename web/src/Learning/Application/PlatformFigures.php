@@ -90,7 +90,8 @@ class PlatformFigures
         }
         $rows = $this->db->fetchAllAssociative(
             "SELECT w.id, w.name, w.created_at,
-                (SELECT COUNT(*) FROM workspace_membership m WHERE m.workspace_id = w.id) AS members,
+                -- The owner counts, whether or not a membership names them.
+                (SELECT COUNT(*) FROM workspace_membership m WHERE m.workspace_id = w.id AND (w.owner_id IS NULL OR m.user_id <> w.owner_id)) + (w.owner_id IS NOT NULL) AS members,
                 (SELECT COUNT(*) FROM course c WHERE c.workspace_id = w.id AND c.status = 'published') AS courses,
                 (SELECT COUNT(DISTINCT p.user_id) FROM lesson_progress p WHERE p.workspace_id = w.id AND p.updated_at >= ?) AS active,
                 (SELECT COUNT(*) FROM enrollment e WHERE e.workspace_id = w.id AND e.completed_at IS NOT NULL) AS completed,

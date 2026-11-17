@@ -59,6 +59,7 @@ final class DashboardFiguresTest extends AgentTestCase
         $rows = array_column($data['companies'], null, 'name');
         self::assertSame([1, 2, 1, 1, 15000, 3000], [$rows['Societe agent']['courses'], $rows['Societe agent']['active'], $rows['Societe agent']['completed'], $rows['Societe agent']['on_sale'], $rows['Societe agent']['sold'], $rows['Societe agent']['commission']]);
         self::assertSame([0, 0, 0], [$rows['Societe calme']['courses'], $rows['Societe calme']['active'], $rows['Societe calme']['sold']]);
+        self::assertSame(4, $rows['Societe calme']['members'], 'the owner, an admin, a creator, a learner');
         self::assertSame('Societe agent', $data['companies'][0]['name'], 'the most active first');
 
         // One company, for its sheet; an unknown one is not found.

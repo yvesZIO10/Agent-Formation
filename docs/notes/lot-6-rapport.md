@@ -940,6 +940,14 @@ Tu as choisi **Transfers, comme prévu**.
   - L'ordre par activité ; la fiche d'une entreprise ; une entreprise inconnue renvoie 404 ; un propriétaire est refusé (401).
   - La suite complète passe (1 671 tests) ; phpstan et phpcs sont propres.
 
-**Corrigé en route** : deux clés de traduction existaient déjà avec un autre sens (« Sales » vaut « Commercial », « Published courses » vaut « Publiées ») ; j'en ai pris d'autres.
+**Essayé à l'écran**, dans ton super-admin :
+- **la plateforme** : 1 entreprise qui forme (11 formations publiées), 3 apprenants actifs, 8 formations terminées, 1 formation en vente, 15 000 F vendus et 3 000 F de commission ;
+- **le tableau** : ton entreprise en tête, puis les autres à zéro ;
+- **la fiche** de ton entreprise, avec ses chiffres.
+
+**Corrigé en route** :
+- deux clés de traduction existaient déjà avec un autre sens (« Sales » vaut « Commercial », « Published courses » vaut « Publiées ») ; j'en ai pris d'autres ;
+- le nombre de membres oubliait le propriétaire ;
+- « 1 ventes » et « 1 formations publiées » sont au singulier.
 
 **Ce qui reste du palier 7** : la modération du super-admin (PR 2), les modèles par défaut (PR 3), le responsable d'équipe (PR 4), l'apparence (PR 5) et le support (PR 6).
