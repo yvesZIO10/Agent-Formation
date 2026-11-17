@@ -36,7 +36,7 @@ export function HiddenNote() {
 
 /** What was done to a message: by a member of the company, by name; by the super-admin, « la plateforme ». */
 export const gesture = (h) => (h.platform
-    ? { hide: __('Hidden by the platform'), restore: __('Restored by the platform'), keep: __('Kept by the platform'), withdraw: __('Withdrawn from the sale by the platform') }
+    ? { hide: __('Hidden by the platform'), restore: __('Restored by the platform'), keep: h.kind === 'listing' ? __('Kept on sale by the platform') : __('Kept by the platform'), withdraw: __('Withdrawn from the sale by the platform') }
     : { hide: __('Hidden by :name', { name: h.by }), restore: __('Restored by :name', { name: h.by }), keep: __('Kept by :name', { name: h.by }) })[h.action];
 
 /**
@@ -140,7 +140,7 @@ export function Item({ item, actions, platform = false, lateDays = 7 }) {
                 <ul className="grid gap-0.5 text-xs text-label-3">
                     {item.history.map((h) => (
                         <li key={`${h.action}${h.at}`}>
-                            {gesture(h)}
+                            {gesture({ ...h, kind: item.kind })}
                             {' · '}{when(h.at)}{h.reason && ` · « ${h.reason} »`}
                         </li>
                     ))}
