@@ -862,3 +862,58 @@ Joué dans Chrome avec ton compte (créateur et admin), et dans le navigateur in
 - **Données d'essai ajoutées en local** : la demande refusée de Moussa Essai.
 
 **Ce qui reste du palier 6** : les revenus et reversements (PR 5), en attente de la réponse de Paystack.
+
+## Palier 6, PR 5 : les revenus et les reversements (17/11)
+
+**Vérifié dans ton tableau de bord Paystack, en lecture seule (17/11)** :
+- les virements (Transfers) existent en XOF ;
+- un destinataire bancaire ivoirien est déjà enregistré ;
+- le partage des paiements accepte 29 banques et le mobile money MTN, Orange et Wave.
+
+Tu as choisi **Transfers, comme prévu**.
+
+**Ce qui est livré**
+- **La page Ventes** (`/app/sales`) est réservée au propriétaire et aux admins.
+  - Le résumé : vendu, commission de la plateforme, frais Paystack, ton revenu. Puis où en est l'argent : en délai de remboursement, à reverser, virement en cours, reversé.
+  - Le tableau des ventes : date, formation, acheteur (prénom et initiale), prix (et prix d'origine si un coupon a servi), commission, frais, net, état.
+  - La liste des reversements reçus.
+- **Le compte de reversement est donné par le propriétaire seul** : une banque ivoirienne ou un mobile money, son numéro, le titulaire.
+  - Paystack vérifie le compte et le garde comme destinataire.
+  - La plateforme n'en garde que la référence Paystack, la banque, le titulaire et les quatre derniers chiffres. Le numéro complet n'est jamais en base.
+- **Le reversement automatique** : chaque mois, ou chaque semaine selon les Réglages, la tâche planifiée envoie à chaque entreprise ce qui lui est dû, par Paystack Transfers.
+  - Une vente est due une fois passé le délai de remboursement de 14 jours.
+  - Une demande de remboursement en cours ou accordée retient la vente ; un refus la libère.
+  - Il y a un seul virement par entreprise et par période.
+  - Une entreprise sans compte attend.
+- **Le suivi par le webhook de Paystack** : un virement réussi devient « Reçu » chez l'entreprise ; un virement échoué ou annulé devient « En échec », avec la raison donnée par Paystack.
+- **Le super-admin, Place de marché, Reversements** :
+  - chaque virement, avec l'entreprise, le compte, le montant, l'état et la raison d'un échec ;
+  - « Renvoyer » pour un échec, sous une nouvelle référence ;
+  - « Reverser maintenant », avec une confirmation, car de l'argent réel part.
+- **Si Paystack exige un code par SMS (OTP) pour chaque virement**, le reversement est marqué en échec, avec la consigne de désactiver ce code.
+- **Tables** `payout` et `payout_account`, et le lien de chaque vente vers son reversement. Effacement, dérive du schéma et cloisonnement à jour.
+- **Tests** : `PayoutsTest`, 4 tests.
+  - Le net de chaque vente (15 000 F donnent 3 000 F de commission, 525 F de frais et 11 475 F nets).
+  - Qui voit les ventes : propriétaire et admins, pas le créateur ni l'apprenant, et aucune autre entreprise.
+  - Le compte réservé au propriétaire et vérifié par Paystack, sans numéro complet en base.
+  - Rien ne part dans le délai de remboursement, ni sans compte.
+  - Le remboursement demandé retient la vente, le refusé la libère, et un seul virement part par période.
+  - Le webhook de réussite, l'échec puis le renvoi, et l'OTP.
+  - La suite complète passe (1 666 tests) ; phpstan et phpcs sont propres.
+
+**Essayé à l'écran**, le faux Paystack branché le temps de l'essai puis débranché :
+- ta page Ventes montre la vente d'« Essai visuel » (15 000 F, commission 3 000 F, 12 000 F nets, « Dans le délai ») ;
+- j'ai enregistré un compte fictif « ORANGE CIV ••••0000 », vérifié par le faux Paystack ;
+- l'onglet Reversements du super-admin s'affiche, encore vide.
+
+**Corrigé en route** : en anglais, « Sales » et « Sent » existaient déjà avec d'autres sens (« Commercial », « Envoyée »), et je voulais traduire « Paid » par « Reversé » alors qu'il valait déjà « Payé » ; ces textes ont désormais leurs propres clés. Le tableau débordait en largeur et coupait l'état. Le bouton « Modifier » passait sous le texte.
+
+**À faire de ton côté, avant le premier vrai reversement** :
+- **Le solde Paystack doit garder l'argent.** Aujourd'hui, Paystack te verse tes encaissements deux jours après chaque vente : le solde redescend à 0 F, et les virements échoueraient faute de fonds. Il faut demander à Paystack de garder les fonds en solde pour les virements.
+- **Le code par SMS (OTP) des virements** doit être désactivé, s'il est actif. Je n'ai pas vu ce réglage dans tes préférences.
+- **Ton compte Paystack est « en sommeil »** : un paiement réussi le réactive.
+- **Les frais de chaque virement Paystack** sont payés par la plateforme : ils ne sont pas retirés aux entreprises. Dis-moi si tu veux les leur faire payer.
+
+**À signaler** : l'essai a laissé en local un compte de reversement fictif sur ton entreprise, au nom d'un destinataire du faux Paystack, et la vente de Moussa Essai devient due le 30 novembre. Si la tâche planifiée tourne en local d'ici là, elle tenterait un virement auprès du vrai Paystack, qui ne connaît pas ce destinataire : il échouerait sans rien verser. Je supprime ce compte fictif si tu me le dis.
+
+**Le palier 6 est fait** : mise en vente, vitrine, achat, panier, coupons, remboursements, revenus et reversements.

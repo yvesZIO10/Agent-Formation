@@ -58,6 +58,8 @@ final class PrivacyDatabaseEraser
         'certificate',
         'course_announcement',
         'purchase_item',
+        'payout',
+        'payout_account',
         'listing_coupon',
         'listing',
         'content_report',

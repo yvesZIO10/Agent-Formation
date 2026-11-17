@@ -109,6 +109,39 @@ if ($path === '/transaction/charge_authorization') {
     ]]);
 }
 
+if ($path === '/bank') {
+    parse_str((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY), $query);
+    $mobile = ($query['type'] ?? '') === 'mobile_money';
+    $reply(200, ['status' => true, 'data' => $mobile
+        ? [['name' => 'ORANGE CIV', 'code' => 'ORANGE_CI', 'type' => 'mobile_money', 'currency' => 'XOF', 'active' => true]]
+        : [['name' => 'Banque Atlantique Côte d\'Ivoire', 'code' => 'CI034', 'type' => 'nuban', 'currency' => 'XOF', 'active' => true]]]);
+}
+
+if ($path === '/transferrecipient') {
+    if (!preg_match('/\A\d{6,}\z/', (string) ($body['account_number'] ?? ''))) {
+        $reply(400, ['status' => false, 'message' => 'Account number is invalid']);
+    }
+    $code = 'RCP_' . substr(hash('sha256', $body['bank_code'] . $body['account_number']), 0, 12);
+    $state['recipients'][$code] = $body;
+    $reply(201, ['status' => true, 'data' => ['recipient_code' => $code, 'type' => $body['type'], 'currency' => 'XOF']]);
+}
+
+if ($path === '/transfer') {
+    if (isset($state['transfers'][$body['reference']])) {
+        $reply(400, ['status' => false, 'message' => 'Duplicate transfer reference']);
+    }
+    if (($state['transfer_refused'] ?? null) !== null) {
+        $reply(400, ['status' => false, 'message' => $state['transfer_refused']]);
+    }
+    $state['transfers'][$body['reference']] = $body;
+    $reply(200, ['status' => true, 'message' => 'Transfer has been queued', 'data' => [
+        'reference' => $body['reference'],
+        'transfer_code' => 'TRF_' . substr(hash('sha256', $body['reference']), 0, 10),
+        'amount' => $body['amount'],
+        'status' => $state['transfer_status'] ?? 'pending',
+    ]]);
+}
+
 if ($path === '/refund') {
     if (($state['refuse_refund'] ?? false) === true) {
         $reply(400, ['status' => false, 'message' => 'Refund cannot be processed']);

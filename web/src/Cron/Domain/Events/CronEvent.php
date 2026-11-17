@@ -17,6 +17,7 @@ use Cron\Infrastructure\Listeners\SaveLastRun;
 use Easy\EventDispatcher\Attributes\Listener;
 use Easy\EventDispatcher\Priority;
 use Learning\Application\Certificates;
+use Learning\Application\Payouts;
 use Learning\Application\Reminders;
 
 #[Listener(RenewSubscriptions::class)]
@@ -30,6 +31,8 @@ use Learning\Application\Reminders;
 #[Listener(ProcessPrivacyErasureRequests::class)]
 #[Listener(Reminders::class)]
 #[Listener(Certificates::class)]
+// The payouts of the market place, at each payout date (lot 6, palier 6, PR 5).
+#[Listener(Payouts::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker
 // running after a longer pause must not mark its own recovery as interrupted.
 #[Listener(SaveLastRun::class, Priority::HIGH)]

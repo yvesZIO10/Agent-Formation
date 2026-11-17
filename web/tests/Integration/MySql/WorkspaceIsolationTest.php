@@ -119,6 +119,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/listing',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/listing/[submit|take-back:action]',
         'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/listing/coupons',
+        'GET /api/workspaces/[uuid:id]/sales',
+        'GET /api/workspaces/[uuid:id]/payout-account/banks',
+        'PUT /api/workspaces/[uuid:id]/payout-account',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/listing/coupons',
         'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]/listing/coupons/[uuid:cid]',
         'GET /api/workspaces/[uuid:id]/moderation',
@@ -802,12 +805,12 @@ final class WorkspaceIsolationTest extends HttpTestCase
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
             'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
-            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item', 'assignment', 'assignment_notice', 'notification', 'quiz_attempt_grant', 'reminder_rule', 'reminder_log', 'certificate_template', 'certificate', 'course_announcement', 'course_question', 'course_answer', 'course_review', 'content_report', 'moderation_log', 'listing', 'purchase_item', 'listing_coupon',
+            'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item', 'assignment', 'assignment_notice', 'notification', 'quiz_attempt_grant', 'reminder_rule', 'reminder_log', 'certificate_template', 'certificate', 'course_announcement', 'course_question', 'course_answer', 'course_review', 'content_report', 'moderation_log', 'listing', 'purchase_item', 'listing_coupon', 'payout', 'payout_account',
         ];
         foreach ($tables as $table) {
             $rows[$table] = $this->connection()->fetchAllAssociative(
                 "SELECT * FROM $table WHERE workspace_id = ?" . match ($table) {
-                    'workspace_usage', 'reminder_rule', 'certificate_template' => '',
+                    'workspace_usage', 'reminder_rule', 'certificate_template', 'payout_account' => '',
                     'conversation_event' => ' ORDER BY seq',
                     default => ' ORDER BY id',
                 },

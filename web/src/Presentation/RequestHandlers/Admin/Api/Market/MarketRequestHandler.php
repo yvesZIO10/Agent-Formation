@@ -11,6 +11,7 @@ use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
 use Learning\Application\Listings;
+use Learning\Application\Payouts;
 use Learning\Application\Refunds;
 use Presentation\Exceptions\HttpException;
 use Presentation\RequestHandlers\Admin\Api\AdminApi;
@@ -27,6 +28,9 @@ use User\Domain\Entities\UserEntity;
 #[Path('/market')]
 #[Route(path: '/listings', method: RequestMethod::GET)]
 #[Route(path: '/listings/[uuid:lid]/[approve|reject|withdraw:decision]', method: RequestMethod::POST)]
+#[Route(path: '/payouts', method: RequestMethod::GET)]
+#[Route(path: '/payouts/run', method: RequestMethod::POST)]
+#[Route(path: '/payouts/[uuid:pid]/retry', method: RequestMethod::POST)]
 #[Route(path: '/refunds', method: RequestMethod::GET)]
 #[Route(path: '/refunds/[uuid:rid]/[grant|refuse:decision]', method: RequestMethod::POST)]
 #[Route(path: '/categories', method: RequestMethod::GET)]
@@ -38,6 +42,7 @@ class MarketRequestHandler extends AdminApi implements RequestHandlerInterface
     public function __construct(
         private Listings $listings,
         private Refunds $refunds,
+        private Payouts $payouts,
     ) {
     }
 
@@ -50,6 +55,16 @@ class MarketRequestHandler extends AdminApi implements RequestHandlerInterface
         $method = $request->getMethod();
 
         try {
+            // The payouts to the companies (PR 5): sent at each payout date, or at once; a failed one sent again.
+            if (str_contains($request->getUri()->getPath(), '/market/payouts')) {
+                if (str_ends_with($request->getUri()->getPath(), '/run')) {
+                    $this->payouts->run(true);
+                } elseif ($request->getAttribute('pid') !== null) {
+                    $this->payouts->retry((string) $request->getAttribute('pid'));
+                }
+
+                return new JsonResponse(['object' => 'list', 'data' => $this->payouts->all(), 'every' => $this->payouts->every()], headers: ['Cache-Control' => 'no-store']);
+            }
             // The refunds asked by the buyers: granted, Paystack refunds; or refused with a reason.
             if (str_contains($request->getUri()->getPath(), '/market/refunds')) {
                 if ($request->getAttribute('decision') !== null) {

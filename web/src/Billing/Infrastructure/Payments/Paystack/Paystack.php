@@ -145,6 +145,77 @@ class Paystack implements OffsitePaymentGatewayInterface
         return (string) $id;
     }
 
+    /**
+     * Where a company may receive its sales in XOF: the banks and the mobile money operators Paystack knows,
+     * each with the type its recipient takes (PR 5).
+     *
+     * @return list<array{code: string, name: string, type: string, kind: string}>
+     * @throws PaymentException When Paystack says nothing.
+     */
+    public function banks(): array
+    {
+        $out = [];
+        foreach (['bank' => '', 'mobile_money' => '&type=mobile_money'] as $kind => $query) {
+            [, $answer] = $this->client->send('GET', '/bank?currency=XOF&perPage=100' . $query);
+            if (($answer->status ?? null) !== true || !is_array($answer->data ?? null)) {
+                throw new PaymentException('Paystack did not list the banks');
+            }
+            foreach ($answer->data as $bank) {
+                if (is_string($bank->code ?? null) && is_string($bank->name ?? null) && ($bank->active ?? true) !== false) {
+                    $out[$bank->code] = ['code' => $bank->code, 'name' => $bank->name, 'type' => is_string($bank->type ?? null) ? $bank->type : $kind, 'kind' => $kind];
+                }
+            }
+        }
+
+        return array_values($out);
+    }
+
+    /**
+     * A recipient of transfers for a company: Paystack checks the account and gives its code.
+     *
+     * @throws PaymentException When Paystack refuses the account.
+     */
+    public function createRecipient(string $type, string $name, string $account, string $bankCode): string
+    {
+        [, $answer] = $this->client->send('POST', '/transferrecipient', [
+            'type' => $type,
+            'name' => $name,
+            'account_number' => $account,
+            'bank_code' => $bankCode,
+            'currency' => CurrencyCode::XOF->value,
+        ]);
+        $code = $answer->data->recipient_code ?? null;
+        if (($answer->status ?? null) !== true || !is_string($code)) {
+            throw new PaymentException(is_string($answer->message ?? null) ? $answer->message : 'Paystack refused the account');
+        }
+
+        return $code;
+    }
+
+    /**
+     * A transfer from the balance of the platform to a company, under our reference: its code and its state
+     * (pending, success, otp…). Done or failed is told later by the webhook.
+     *
+     * @return array{code: ?string, status: string}
+     * @throws PaymentException When Paystack refuses it.
+     */
+    public function transfer(string $recipient, int $francs, string $reference, string $reason): array
+    {
+        [, $answer] = $this->client->send('POST', '/transfer', [
+            'source' => 'balance',
+            'amount' => $francs * self::SUBUNITS,
+            'currency' => CurrencyCode::XOF->value,
+            'recipient' => $recipient,
+            'reference' => $reference,
+            'reason' => mb_substr($reason, 0, 100),
+        ]);
+        if (($answer->status ?? null) !== true || !is_object($answer->data ?? null)) {
+            throw new PaymentException(is_string($answer->message ?? null) ? $answer->message : 'Paystack refused the transfer');
+        }
+
+        return ['code' => is_string($answer->data->transfer_code ?? null) ? $answer->data->transfer_code : null, 'status' => (string) ($answer->data->status ?? 'pending')];
+    }
+
     /** CFA francs, from the subunits Paystack counts in. */
     public static function francs(int $subunits): int
     {
