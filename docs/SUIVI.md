@@ -1,0 +1,129 @@
+# Agent-Formation : le suivi du projet
+
+Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
+
+Dernière mise à jour : 17/11/2026, après la PR 99.
+
+**Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
+
+## 1. En un coup d'œil
+
+- **En cours** : le lot 6, palier 7 (super-admin et finitions). 1 PR faite sur 6.
+- **Prochaine PR** : la modération du super-admin. Je la commence sur ton accord.
+- **Ce qui t'attend** : 7 choses à faire, 5 décisions, 4 tests à jouer (section 3).
+
+## 2. Maintenant : le palier 7
+
+| | PR | Contenu |
+| --- | --- | --- |
+| ☑ | Plan (PR 98) | Validé le 17/11 |
+| ☑ | 1. Tableau de bord (PR 99) | Les chiffres de la plateforme et de chaque entreprise |
+| ☐ | **2. Modération** ← la prochaine | Les signalements de toutes les entreprises ; « Signaler cette formation » sur la vitrine |
+| ☐ | 3. Modèles par défaut | L'attestation et les relances par défaut, réglées par le super-admin |
+| ☐ | 4. Responsable d'équipe | Une marque posée dans l'équipe : il ne voit et n'attribue qu'à ses équipes |
+| ☐ | 5. Apparence | Le logo, la couleur et le mot d'accueil de l'espace des salariés |
+| ☐ | 6. Support | Ouvrir une entreprise en lecture seule, chaque ouverture au journal d'audit, et l'écran du journal |
+
+Une fois les 6 PR fusionnées, tu joues le test du palier (section 3).
+
+## 3. Ce qui t'attend
+
+### À faire, dans cet ordre
+
+| | Quoi | Pourquoi |
+| --- | --- | --- |
+| ☐ | **Paystack** : garder l'argent sur ton solde au lieu de le verser sur ton compte bancaire | Sinon les virements aux entreprises échouent faute de fonds |
+| ☐ | **Paystack** : désactiver le code par SMS des virements, s'il est actif | Pour que les reversements partent seuls |
+| ☐ | **Paystack** : réactiver le compte « en sommeil » par un paiement réussi | Même raison |
+| ☐ | Saisir de nouveau les clés de test Paystack et OpenRouter | Pour les essais de paiement en mode test |
+| ☐ | Dans Réglages, Facturation : la commission, le délai de remboursement, le rythme des reversements | Sinon : 20 %, 14 jours, chaque mois |
+| ☐ | Fixer les vrais prix des sièges et de la minute en plus | Les prix actuels sont provisoires |
+| ☐ | Mettre à jour l'agent de ton PC | Il a encore l'ancienne version |
+
+### À décider
+
+| | Question | Aujourd'hui |
+| --- | --- | --- |
+| ⏸ | Les frais de chaque virement Paystack vers une entreprise : la plateforme ou l'entreprise ? | La plateforme les paie. Les frais de l'encaissement, eux, sont déjà retirés à l'entreprise |
+| ⏸ | Comment le client obtient l'installateur de l'agent | Aucune page de téléchargement |
+| ⏸ | Le fournisseur du stockage des vidéos en service réel | À choisir avant la mise en ligne |
+| ⏸ | Le plafond de dépense de Claude | Aucun |
+| ⏸ | Supprimer les données d'essai locales (« Essai visuel », Moussa Essai et ses achats, le coupon ESSAI30, le compte de reversement fictif) | Je les supprime sur ton accord |
+
+### À tester
+
+| | Test | Ce que tu vérifies |
+| --- | --- | --- |
+| ☐ | Lot 6, palier 1 : construire et publier | Tu crées une formation et tu la publies |
+| ☐ | Lot 6, palier 2 : apprendre | Un salarié suit la formation jusqu'au bout |
+| ☐ | Lot 6, palier 6 : place de marché | Mise en vente, achat, coupon, remboursement, reversement |
+| ☐ | Lot 6, palier 7, à la fin du palier | Le tableau de bord montre ton entreprise ; tu masques un avis signalé ; tu changes l'attestation par défaut ; un responsable ne voit que son équipe ; un salarié voit ton logo et ton mot d'accueil |
+| ⏸ | Lot 5 : le test client des 10 tutos, et la reprise du guide PDF | Mis de côté par toi le 11/11 ; quand tu le décides |
+
+## 4. La feuille de route
+
+| | Lot | En bref |
+| --- | --- | --- |
+| ☑ | 0. Preuve du rejeu | L'agent refait une tâche à l'identique (58 sur 60) |
+| ☑ | 1. Socle SaaS | Inscription, abonnement en francs CFA par Paystack, rôles, équipes, cloisonnement par entreprise |
+| ☑ | 2. Agent local | Le programme Windows qui pilote les logiciels et filme ; appairage, actions interdites, journal signé, installateur |
+| ☑ | 3. Conversation du créateur | Demander et corriger un tuto en conversation, canevas du scénario, confirmations par bouton |
+| ☑ | 4. Envoi et lecture | La vidéo part sur la plateforme et se lit en streaming chiffré |
+| ◐ | 5. Montage automatique | Tout est codé ; reste ton test client (section 3) |
+| ◐ | **6. Système e-learning** | Paliers 1 à 6 faits, palier 7 en cours (détail ci-dessous) |
+| ☐ | 7. Assistant des apprenants | Un salarié pose sa question ; l'assistant répond à partir des contenus de son entreprise et ouvre la vidéo au bon chapitre |
+| ☐ | 8. Mise à jour automatique | Quand un logiciel change, seuls les chapitres touchés sont refilmés, validés par toi |
+| ☐ | 9. Industrialisation | Installateur MSI signé, supervision des postes, sauvegardes, export SCORM et xAPI, stockage des vidéos en service réel |
+| ⏸ | Fonctions C1 à C13 | Seulement quand tu les demandes |
+
+**Le lot 6, palier par palier**
+
+| | Palier | PR | Ton test |
+| --- | --- | --- | --- |
+| ☑ | 1. Construire et publier | 58 à 63 | À jouer |
+| ☑ | 2. Apprendre | 65 à 68 | À jouer |
+| ☑ | 3. Quiz et règles | 70 à 73, 75 | Joué le 14/11 |
+| ☑ | 4. Attribuer, suivre, attester | 77 à 81, 83 | Joué le 15/11 |
+| ☑ | 5. Communauté | 85 à 88 | Joué le 15/11 |
+| ☑ | 6. Place de marché | 89 à 97 | À jouer |
+| ◐ | 7. Super-admin et finitions | 98, 99… | À la fin du palier |
+
+**L'ordre de la suite** : finir le palier 7, puis le lot 7, le 8 et le 9. Au début de chaque lot, je te soumets son plan et je ne code rien avant ton accord.
+
+## 5. De mon côté, hors palier
+
+- Trois failles signalées dans `@remix-run/router` : une mise à jour à faire à part.
+- L'administration : retirer l'ancien style d'Avatawork (Alpine) et vérifier l'affichage sur téléphone.
+- Les tests de parcours dans le navigateur (e2e) à corriger.
+- Une exploration n'a envoyé aucun aperçu (vu le 09/11).
+- Le nettoyage des fichiers de cours envoyés puis abandonnés.
+- Les PR 69 et 76, et les PR 1 et 2 du dépôt de capture : ouvertes, en attente de ton accord.
+
+## 6. Les décisions qui comptent
+
+**Produit**
+- Un seul standard pour tous les logiciels : l'agent ouvre n'importe quel logiciel installé et juge à l'écran.
+- Des PC indépendants, et des sièges comme Claude Team : un siège Créateur et un siège Apprenant à petit prix.
+- La voix off d'OpenAI (« coral »). Pas de floutage : on filme avec des données non sensibles.
+- Aucun composant natif : nos propres primitives (date, nombre, case à cocher, liste…). Jamais de lien en texte nu.
+
+**E-learning**
+- C'est la formation qui se publie. Un salarié voit tout le catalogue de son entreprise.
+- Quiz à 80 % par défaut ; chronomètre, essais et déblocage progressif en option.
+- Communauté : notes, annonces, avis et forum, avec modération.
+- Le responsable d'équipe est une marque posée dans l'équipe.
+
+**Place de marché**
+- La plateforme encaisse, garde sa commission et reverse aux entreprises par Paystack Transfers.
+- Chaque formation est validée par le super-admin avant sa mise en ligne.
+- L'acheteur a un compte sans entreprise ; il ne voit que ce qu'il achète.
+- Le panier ; des coupons de 1 à 90 % ; le remboursement dans le délai, tant que moins de la moitié est suivie, et l'attestation est alors révoquée.
+
+## 7. Comment on travaille
+
+- Rien ne passe à l'étape suivante sans ton accord. Une idée nouvelle, une divergence ou une ambiguïté, je te la signale avec une proposition.
+- Une branche et une PR par étape ; aucune fusion sans ton « Fusionne » et une CI verte ; aucun secret commité.
+- À chaque PR : les tests (cloisonnement entre entreprises, accès aux vidéos, actions interdites, confirmations), un essai à l'écran, et la mise à jour de ce document.
+- Avatawork reste en lecture seule. Tes mots de passe et tes clés, je ne les saisis ni ne les répète jamais.
+
+**Les autres documents** (pas du suivi) : `docs/BRIEF.md` (ton brief), `docs/DESIGN.md` (la charte du design), `docs/notes/api-agent.md` (le contrat de l'API de l'agent). Les anciens plans et rapports restent dans l'historique de Git.
