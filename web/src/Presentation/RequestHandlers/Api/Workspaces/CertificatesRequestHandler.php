@@ -87,7 +87,7 @@ class CertificatesRequestHandler extends WorkspaceApi implements
 
         return new JsonResponse(['data' => [
             'template' => $this->certificates->template($workspace),
-            'defaults' => Certificates::defaults(),
+            'defaults' => $this->certificates->defaults(),
             'certificates' => array_map(self::view(...), $this->certificates->all($workspace)),
         ]], headers: ['Cache-Control' => 'no-store']);
     }

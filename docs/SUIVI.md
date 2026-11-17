@@ -2,14 +2,14 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 17/11/2026, avec la PR 101.
+Dernière mise à jour : 17/11/2026, avec la PR 102.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : le lot 6, palier 7 (super-admin et finitions). 2 PR faites sur 6.
-- **Prochaine PR** : les modèles par défaut (attestation et relances). Je la commence sur ton accord.
+- **En cours** : le lot 6, palier 7 (super-admin et finitions). 3 PR faites sur 6.
+- **Prochaine PR** : le responsable d'équipe. Je la commence sur ton accord.
 - **Ce qui t'attend** : 7 choses à faire, 5 décisions, 4 tests à jouer (section 3).
 
 ## 2. Maintenant : le palier 7
@@ -19,8 +19,8 @@ Dernière mise à jour : 17/11/2026, avec la PR 101.
 | ☑ | Plan (PR 98) | Validé le 17/11 |
 | ☑ | 1. Tableau de bord (PR 99) | Les chiffres de la plateforme et de chaque entreprise |
 | ☑ | 2. Modération (PR 101) | Les signalements de toutes les entreprises, ceux en attente depuis plus de 7 jours marqués ; « Signaler cette formation » sur la vitrine, ouvert à tout visiteur ; le journal. Tu agis en tant que « la plateforme » |
-| ☐ | **3. Modèles par défaut** ← la prochaine | L'attestation et les relances par défaut, réglées par le super-admin |
-| ☐ | 4. Responsable d'équipe | Une marque posée dans l'équipe : il ne voit et n'attribue qu'à ses équipes |
+| ☑ | 3. Modèles par défaut (PR 102) | L'attestation et les relances par défaut, dans Réglages, Formation. Une entreprise suit chaque texte qu'elle n'a pas modifié, tout de suite |
+| ☐ | **4. Responsable d'équipe** ← la prochaine | Une marque posée dans l'équipe : il ne voit et n'attribue qu'à ses équipes |
 | ☐ | 5. Apparence | Le logo, la couleur et le mot d'accueil de l'espace des salariés |
 | ☐ | 6. Support | Ouvrir une entreprise en lecture seule, chaque ouverture au journal d'audit, et l'écran du journal |
 
@@ -86,7 +86,7 @@ Une fois les 6 PR fusionnées, tu joues le test du palier (section 3).
 | ☑ | 4. Attribuer, suivre, attester | 77 à 81, 83 | Joué le 15/11 |
 | ☑ | 5. Communauté | 85 à 88 | Joué le 15/11 |
 | ☑ | 6. Place de marché | 89 à 97 | À jouer |
-| ◐ | 7. Super-admin et finitions | 98 à 101… | À la fin du palier |
+| ◐ | 7. Super-admin et finitions | 98 à 102… | À la fin du palier |
 
 **L'ordre de la suite** : finir le palier 7, puis le lot 7, le 8 et le 9. Au début de chaque lot, je te soumets son plan et je ne code rien avant ton accord.
 

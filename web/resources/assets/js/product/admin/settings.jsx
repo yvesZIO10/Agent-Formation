@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-    ArrowLeft, AudioLines, Building2, ChevronRight, Code, Copy, CreditCard, Database, Eye, EyeOff, FileText, Fingerprint, Image,
+    ArrowLeft, Award, AudioLines, Building2, ChevronRight, Code, Copy, CreditCard, Database, Eye, EyeOff, FileText, Fingerprint, Image,
     Languages, Loader2, Mail, Palette, Play, Receipt, RefreshCw, Route, Server, Settings, ShieldCheck, Smartphone, Sparkles, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -29,9 +29,10 @@ const bracket = (key) => key.split('.').map((part, i) => (i === 0 ? part : `[${p
 const truthy = (value) => value === true || value === 1 || ['1', 'true', 'on', 'yes'].includes(String(value));
 const list = (hint) => (Array.isArray(hint) ? hint : [hint]).filter(Boolean);
 
-/** The first value of a field, from the stored options or its default. */
-function initial(field, options) {
+/** The first value of a field, from the stored options or its default, which may come from the server. */
+function initial(field, options, catalog) {
     const stored = read(options, field.key);
+    field = typeof field.default === 'function' ? { ...field, default: field.default(catalog) } : field;
     if (field.type === 'switch') {
         return stored === undefined || stored === null || stored === '' ? Boolean(field.default) : truthy(stored);
     }
@@ -349,7 +350,34 @@ function tag(key, name, fields) {
 }
 
 /** Every settings page that is only fields. The key is its address under /admin/settings. */
+/** A text of the default templates, filled with the text provided until the super-admin writes its own. */
+const provided = (group, name, label, extra) => ({ key: `${group}.${name}`, type: 'text', label, default: (d) => d.templates[group][name], ...extra });
+
 const PAGES = () => ({
+    templates: {
+        title: __('Default templates'),
+        note: __('A company that has not changed its certificate or its reminders follows these texts, at once. A company that changed a text keeps its own; the certificates already delivered keep theirs.'),
+        sections: [
+            {
+                title: __('Certificate'),
+                fields: [
+                    provided('certificate', 'title', __('Title'), { required: true, max: 120 }),
+                    provided('certificate', 'sentence', __('Sentence'), { required: true, max: 255, hint: __('Between the name of the person and the title of the course: « Awa Diallo a suivi avec succès Prise en main de Word ».') }),
+                    provided('certificate', 'signer_name', __('Who signs'), { max: 120, hint: __('Empty: no signature.') }),
+                    provided('certificate', 'signer_role', __('Their role'), { max: 120 }),
+                ],
+            },
+            {
+                title: __('Reminders'),
+                fields: [
+                    provided('reminders', 'subject_before', __('Subject before the due date'), { required: true, max: 200, wide: true }),
+                    provided('reminders', 'body_before', __('Text before the due date'), { type: 'textarea', rows: 6, required: true, max: 5000, wide: true, hint: __('Fields: {prénom}, {formation}, {échéance}.') }),
+                    provided('reminders', 'subject_after', __('Subject after the due date'), { required: true, max: 200, wide: true }),
+                    provided('reminders', 'body_after', __('Text after the due date'), { type: 'textarea', rows: 6, required: true, max: 5000, wide: true, hint: __('Fields: {prénom}, {formation}, {échéance}.') }),
+                ],
+            },
+        ],
+    },
     general: {
         title: __('General'),
         sections: [
@@ -733,7 +761,7 @@ function SettingsForm({ page, data, reload }) {
         .filter((p) => ['monthly', 'yearly'].includes(p.billing_cycle))
         .map((p) => ({ value: p.id, label: `${p.title} · ${p.billing_cycle}` }));
     const fields = page.sections.flatMap((s) => s.fields);
-    const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.key, initial(f, data.options)])));
+    const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.key, initial(f, data.options, data)])));
     const ctx = { values, options: data.options, catalog: data, plans };
     const visible = (f) => !f.show || f.show(values);
 
@@ -779,6 +807,12 @@ const GROUPS = () => [
             ['logo', Image, __('Logo'), __('Logo and favicon')],
             ['appearance', Palette, __('Appearance'), __('Modes and colours')],
             ['pwa', Smartphone, 'PWA', __('Installable application')],
+        ],
+    },
+    {
+        title: __('Learning'),
+        items: [
+            ['templates', Award, __('Default templates'), __('Certificate and reminders of the companies')],
         ],
     },
     {

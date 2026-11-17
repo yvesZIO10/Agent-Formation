@@ -8,6 +8,8 @@ use Adbar\Dot;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use JsonException;
+use Learning\Application\Certificates;
+use Learning\Application\Reminders;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Option\Application\Commands\SaveOptionCommand;
@@ -68,6 +70,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         $payload = (object) $payloadValues;
         $this->normalizeBillingOptions($payload);
         $this->normalizeMarketOptions($payload);
+        $this->normalizeTemplateOptions($payload);
         $this->normalizeServerSettings($payload);
 
         foreach ((array) $payload as $key => $value) {
@@ -126,6 +129,24 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
                 'Invalid billing configuration.',
                 'billing'
             );
+        }
+    }
+
+    /**
+     * The default templates of the companies (lot 6, palier 7, PR 3): the certificate and the two e-mails of the
+     * reminders, checked as a company's own.
+     */
+    private function normalizeTemplateOptions(object $payload): void
+    {
+        try {
+            if (isset($payload->certificate)) {
+                $payload->certificate = Certificates::checked((array) $payload->certificate);
+            }
+            if (isset($payload->reminders)) {
+                $payload->reminders = Reminders::texts((array) $payload->reminders);
+            }
+        } catch (InvalidArgumentException $invalid) {
+            throw new UnprocessableEntityException($invalid->getMessage(), isset($payload->reminders) ? 'reminders' : 'certificate');
         }
     }
 
