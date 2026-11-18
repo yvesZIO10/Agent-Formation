@@ -70,6 +70,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         $payload = (object) $payloadValues;
         $this->normalizeBillingOptions($payload);
         $this->normalizeMarketOptions($payload);
+        $this->normalizeAssistantOptions($payload);
         $this->normalizeTemplateOptions($payload);
         $this->normalizeServerSettings($payload);
 
@@ -174,6 +175,31 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
             throw new UnprocessableEntityException('Payouts go every week or every month.', 'market.payout_every');
         }
         $payload->market = $market;
+    }
+
+    /**
+     * The assistant of the learners (lot 7, PR 2): a Claude model for the questions, a stronger one for those that
+     * mix several courses, and how many questions a person may ask a day.
+     */
+    private function normalizeAssistantOptions(object $payload): void
+    {
+        if (!isset($payload->assistant)) {
+            return;
+        }
+        $assistant = (array) $payload->assistant;
+        foreach (['model', 'model_complex'] as $key) {
+            if (array_key_exists($key, $assistant) && !in_array($assistant[$key], \Assistant\Application\LearnerAssistant::MODELS, true)) {
+                throw new UnprocessableEntityException('Choose a Claude model of the list.', "assistant.{$key}");
+            }
+        }
+        if (array_key_exists('daily_limit', $assistant)) {
+            $limit = $assistant['daily_limit'];
+            if (!is_numeric($limit) || (int) $limit != $limit || (int) $limit < 1 || (int) $limit > 500) {
+                throw new UnprocessableEntityException('Give a value from 1 to 500.', 'assistant.daily_limit');
+            }
+            $assistant['daily_limit'] = (int) $limit;
+        }
+        $payload->assistant = $assistant;
     }
 
     /**

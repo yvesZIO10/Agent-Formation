@@ -17,6 +17,7 @@ import { CourseReviews, RatingLine } from './reviews';
 import { LessonNotes } from './lesson-notes';
 import { LessonQuestions } from './questions';
 import { QuizPlayer, previewQuiz } from './quiz-player';
+import { AssistantThread } from './assistant';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
@@ -222,7 +223,7 @@ export function CoursePreview() {
  * other. The preview records nothing; the catalogue hands `onStart`, which
  * enrolls and says where to begin.
  */
-export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, community = true, banner = null, crumb = null, startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
+export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, banner = null, crumb = null, startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
     const [current, setCurrent] = useState(initial);
     // A moment asked by a note or a question: the lesson opens there, its player started again.
     const [seek, setSeek] = useState(initial && initialAt !== null ? { lesson: initial, at: initialAt, n: 0 } : null);
@@ -406,7 +407,7 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                     {onRecord && !lesson.locked && (
                         <section className="grid gap-3 rounded-xl border border-stroke p-4">
                             <div role="tablist" aria-label={__('Beside the lesson')} className="flex gap-1 border-b border-hairline">
-                                {[...(community ? [['questions', __('Questions')]] : []), ['notes', __('My notes')]].map(([key, label]) => (
+                                {[...(community ? [['questions', __('Questions')]] : []), ['notes', __('My notes')], ...(assistant ? [['assistant', __('Ask the assistant')]] : [])].map(([key, label]) => (
                                     <button
                                         key={key}
                                         type="button"
@@ -419,8 +420,15 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                                     </button>
                                 ))}
                             </div>
-                            {pane === 'questions'
-                                ? (
+                            {pane === 'assistant' && (
+                                <AssistantThread
+                                    workspace={workspace}
+                                    course={course}
+                                    lesson={lesson}
+                                    onSource={(source) => jump(source.lesson, source.start_ms ?? 0)}
+                                />
+                            )}
+                            {pane === 'questions' && (
                                     <LessonQuestions
                                         key={lesson.id}
                                         path={`${base}/catalogue/${course.id}`}
@@ -430,8 +438,8 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                                         onJump={jump}
                                         initial={lesson.id === initial ? question : null}
                                     />
-                                )
-                                : (
+                            )}
+                            {pane === 'notes' && (
                                     <LessonNotes
                                         path={`${base}/catalogue/${course.id}`}
                                         lesson={lesson}
@@ -441,7 +449,7 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                                         onJump={jump}
                                         bare
                                     />
-                                )}
+                            )}
                         </section>
                     )}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
