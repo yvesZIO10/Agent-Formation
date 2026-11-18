@@ -112,7 +112,9 @@ final class LearnerAssistant
     {
         $previous = $follows === null ? null : $this->previous($workspace, $user, $follows);
         $search = $previous === null ? $question : "{$previous['question']}\n$question";
-        $hits = $this->index->search((string) $workspace->getId(), $courses, $search, self::EXTRACTS);
+        // Its meaning, once: to search, and to group it with those alike if it stays unanswered (PR 3).
+        $meaning = $courses === [] ? null : $this->index->meaning($search);
+        $hits = $this->index->search((string) $workspace->getId(), $courses, $search, self::EXTRACTS, $meaning ?? false);
 
         $answer = null;
         $status = 'unanswered';
@@ -153,8 +155,9 @@ final class LearnerAssistant
             'input_tokens' => $tokens[0],
             'output_tokens' => $tokens[1],
             'cost_micro_usd' => (int) round($tokens[0] * $price[0] + $tokens[1] * $price[1]),
+            'embedding' => $status === 'unanswered' && $meaning !== null ? \Assistant\Infrastructure\Embeddings::pack($meaning) : null,
             'created_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
-        ], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY, 'course_id' => ParameterType::BINARY, 'lesson_id' => ParameterType::BINARY, 'follows_id' => ParameterType::BINARY]);
+        ], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY, 'course_id' => ParameterType::BINARY, 'lesson_id' => ParameterType::BINARY, 'follows_id' => ParameterType::BINARY, 'embedding' => ParameterType::LARGE_OBJECT]);
 
         if ($error !== null) {
             throw new RuntimeException('The assistant could not answer.', previous: $error);

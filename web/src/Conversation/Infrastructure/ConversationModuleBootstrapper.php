@@ -23,6 +23,7 @@ use Conversation\Application\Tools\EditVideoTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
 use Conversation\Application\Tools\WriteDocumentTool;
+use Conversation\Application\Tools\LearnerQuestionsTool;
 use Conversation\Application\Tools\WhoIsLateTool;
 use Conversation\Application\Tools\WriteQuizTool;
 use Override;
@@ -53,6 +54,8 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         WhoIsLateTool::class,
         PostAnnouncementTool::class,
         OpenQuestionsTool::class,
+        // The questions the assistant of the learners could not answer (lot 7, PR 3).
+        LearnerQuestionsTool::class,
     ];
 
     public function __construct(

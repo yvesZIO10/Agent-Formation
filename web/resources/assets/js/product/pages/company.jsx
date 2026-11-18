@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
-import { api, canManage, instantOf, upload, useResource, useSubmit } from '../lib';
+import { api, canManage, humanError, instantOf, upload, useResource, useSubmit } from '../lib';
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
 import { Label, Textarea } from '../ui/input';
 import { Card } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Switch } from '../ui/switch';
 import { Reminders } from './reminders';
 
 /** Why the support of the platform opened a company: chosen in this list, never typed (lot 6, palier 7, PR 6). */
@@ -36,6 +37,36 @@ function SupportVisits({ company }) {
                         ))}
                     </ul>
                 ))}
+        </Card>
+    );
+}
+
+/** Who asked the questions left unanswered: shown to the creators, or not (lot 7, PR 3). Hidden by default. */
+function AssistantNames({ company, reload }) {
+    const [busy, setBusy] = useState(false);
+    const change = async (show) => {
+        setBusy(true);
+        try {
+            await api('PUT', `/api/workspaces/${company.id}/assistant/settings`, { show_names: show });
+            await reload();
+            toast.success(show ? __('The creators now see who asked.') : __('The questions are anonymous again.'));
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <Card className="p-5 sm:p-6">
+            <h2 className="text-lg font-semibold">{__('Assistant of the learners')}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{__('The questions it could not answer reach the creators, in Inspiration, as ideas of tutorials.')}</p>
+            <label className="mt-4 flex items-start justify-between gap-4 rounded-lg bg-fill-1 p-3">
+                <span className="grid gap-0.5">
+                    <span className="text-sm font-medium">{__('Show who asked')}</span>
+                    <span className="text-xs text-muted-foreground">{__('Off: the creators see the questions, never the names.')}</span>
+                </span>
+                <Switch checked={company.assistant_show_names} disabled={busy} onCheckedChange={change} aria-label={__('Show who asked')} />
+            </label>
         </Card>
     );
 }
@@ -327,6 +358,7 @@ export function Company() {
                     <GuideStyle company={company} />
                     <Reminders company={company} />
                     <SupportVisits company={company} />
+                    <AssistantNames company={company} reload={reload} />
                     {role === 'owner' && <Transfer company={company} reload={async () => { await reloadSession(); await reload(); }} />}
                     <Card className="p-5 sm:p-6">
                         <h2 className="text-lg font-semibold text-destructive">{role === 'owner' ? __('Delete the company') : __('Leave the company')}</h2>
