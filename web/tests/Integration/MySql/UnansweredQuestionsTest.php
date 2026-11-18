@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Assistant\Application\KnowledgeIndex;
+use Assistant\Application\UnansweredQuestions;
 use Conversation\Application\Tools\LearnerQuestionsTool;
 use Conversation\Domain\Entities\ConversationEntity;
 use Shared\Domain\ValueObjects\Id;
@@ -30,10 +31,16 @@ final class UnansweredQuestionsTest extends AssistantTestCase
     {
         $this->claudeSays('INCONNU');
         $this->ask($this->c->learner, 'Comment poser un congé ?');
+        $this->groupedAs('0');
         $this->ask($this->c->creator, 'Comment exporter la paie du mois ?');
+        // The groups shown to Haiku, the latest first: 1 the payroll, 2 the leave.
+        $this->groupedAs('2');
         $this->ask($this->c->learner, 'Comment poser un congé payé ?');
         $this->claudeSays('Cliquez sur G [1].');
         $this->ask($this->c->learner, 'Comment mettre en gras ?');
+        $asked = array_slice($this->sentToClaude(), -3);
+        self::assertSame(['claude-haiku-5-5', null], [$asked[1]['model'], $asked[1]['stream'] ?? null], 'Haiku, without a stream');
+        self::assertStringContainsString("1. « Comment exporter la paie du mois ? »\n2. « Comment poser un congé ? »", $asked[1]['messages'][0]['content']);
 
         $lists = $this->json($this->request('GET', $this->unanswered, $this->c->creator));
         self::assertFalse($lists['show_names']);
@@ -49,6 +56,32 @@ final class UnansweredQuestionsTest extends AssistantTestCase
         $other = $this->company('autre');
         self::assertContains($this->request('GET', $this->unanswered, $other->owner)->getStatusCode(), [403, 404]);
         self::assertSame(['open' => [], 'requested' => []], $this->json($this->request('GET', "/api/workspaces/{$other->id()}/assistant/unanswered", $other->owner))['data']);
+    }
+
+    public function testHaikuGathersTheSameNeedSaidOtherwise(): void
+    {
+        $this->claudeSays('INCONNU');
+        $this->ask($this->c->learner, 'Comment je pose un congé ?');
+        $this->groupedAs('1');
+        $this->ask($this->c->learner, 'Où est-ce que je demande mes jours de vacances ?');
+        $this->groupedAs('0');
+        $this->ask($this->c->learner, 'Comment déclarer une absence pour maladie ?');
+        $open = $this->json($this->request('GET', $this->unanswered, $this->c->creator))['data']['open'];
+        self::assertSame(['Comment déclarer une absence pour maladie ?', 'Où est-ce que je demande mes jours de vacances ?'], array_column($open, 'question'));
+        self::assertSame(['Comment je pose un congé ?'], $open[1]['phrasings'], 'the leave and the holidays together, the sick leave apart');
+
+        // A tutorial asked for the leave; the same need asked again waits with it.
+        $this->request('POST', "$this->unanswered/request", $this->c->creator, ['ids' => $open[1]['ids']]);
+        $this->groupedAs('2');
+        $this->ask($this->c->learner, 'Je voudrais poser des congés');
+        $lists = $this->json($this->request('GET', $this->unanswered, $this->c->creator))['data'];
+        self::assertSame([1, 3], [count($lists['open']), $lists['requested'][0]['count']]);
+
+        // Without Claude to put it in a group: only what is said again, by its meaning.
+        $this->ask($this->c->creator, 'Comment déclarer une absence pour maladie ?', null, false);
+        $this->relayTo(self::$url, null);
+        $this->service(UnansweredQuestions::class)->assign();
+        self::assertSame(2, $this->json($this->request('GET', $this->unanswered, $this->c->creator))['data']['open'][0]['count']);
     }
 
     public function testTheCompanyChoosesToShowWhoAsked(): void
@@ -106,10 +139,22 @@ final class UnansweredQuestionsTest extends AssistantTestCase
         self::assertSame('/app/inspiration?tab=asked', $listed['url']);
     }
 
-    private function ask(\User\Domain\Entities\UserEntity $user, string $question, ?Company $company = null): void
+    /** A question asked, then put in a group by the cron, as each minute. */
+    private function ask(\User\Domain\Entities\UserEntity $user, string $question, ?Company $company = null, bool $grouped = true): void
     {
         $company ??= $this->c;
         $asked = $this->request('POST', "/api/workspaces/{$company->id()}/assistant/questions", $user, ['question' => $question]);
         self::assertSame(201, $asked->getStatusCode(), (string) $asked->getBody());
+        if ($grouped) {
+            $this->service(UnansweredQuestions::class)->assign();
+        }
+    }
+
+    /** What Haiku answers when asked where a question goes: a group's number, or 0. */
+    private function groupedAs(string $answer): void
+    {
+        $state = json_decode((string) file_get_contents(self::$stateFile), true) ?: [];
+        $state['title'] = $answer;
+        file_put_contents(self::$stateFile, json_encode($state));
     }
 }
