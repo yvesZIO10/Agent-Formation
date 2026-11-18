@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom';
 import {
-    Activity, ArrowLeft, Building2, LayoutDashboard, Package, PanelLeft, Receipt, Repeat, Settings, ShieldCheck, Sparkles, Store, TicketPercent, Users,
+    Activity, ArrowLeft, Building2, LayoutDashboard, Package, PanelLeft, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Sparkles, Store, TicketPercent, Users,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -41,6 +41,7 @@ const sections = () => [
         items: [
             { to: '/admin/models', label: __('AI models'), icon: Sparkles },
             { to: '/admin/settings', label: __('Settings'), icon: Settings },
+            { to: '/admin/audit', label: __('Audit journal'), icon: ScrollText },
             { to: '/admin/status', label: __('Status'), icon: Activity },
         ],
     },

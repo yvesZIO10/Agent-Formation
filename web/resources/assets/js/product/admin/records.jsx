@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, Pencil, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Eye, Pencil, RefreshCw, ScrollText, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, DateField, EmptyState, Field, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -431,6 +431,8 @@ export function WorkspaceScreen() {
                         <>
                             <PageHeader title={company.name} description={<Id id={company.id} />}>
                                 <Rename company={company} onDone={onDone} />
+                                <Button asChild variant="outline"><Link to={`/admin/workspaces/${company.id}/support`}><Eye />{__('Open read only')}</Link></Button>
+                                <Button asChild variant="ghost"><Link to={`/admin/audit?workspace=${company.id}`}><ScrollText />{__('Audit journal')}</Link></Button>
                             </PageHeader>
                             <div className="grid gap-4 lg:grid-cols-2">
                                 <Section title={__('General')} className="lg:col-span-2">

@@ -15,7 +15,7 @@ export function PageHeader({ title, description, children }) {
                 <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
                 {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
             </div>
-            {children && <div className="flex shrink-0 gap-2">{children}</div>}
+            {children && <div className="flex shrink-0 flex-wrap gap-2">{children}</div>}
         </header>
     );
 }

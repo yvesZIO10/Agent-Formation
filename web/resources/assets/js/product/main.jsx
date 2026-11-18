@@ -25,6 +25,7 @@ import { QuestionsToHandle } from './pages/questions';
 import { ModerationQueue } from './pages/moderation';
 import { MarketAdmin } from './admin/market';
 import { PlatformModeration } from './admin/moderation';
+import { AuditJournal, SupportScreen } from './admin/support';
 import { MarketCourse, MarketHome } from './pages/market';
 import { BoughtCourse, BuyerSignup, MyPurchases } from './pages/purchases';
 import { BasketPage } from './pages/basket';
@@ -116,6 +117,7 @@ function App() {
                     <Route path="users/:id" element={<UserScreen />} />
                     <Route path="workspaces" element={<WorkspacesList />} />
                     <Route path="workspaces/:id" element={<WorkspaceScreen />} />
+                    <Route path="workspaces/:id/support" element={<SupportScreen />} />
                     <Route path="plans" element={<PlansList />} />
                     <Route path="plans/new" element={<PlanScreen />} />
                     <Route path="plans/:id" element={<PlanScreen />} />
@@ -130,6 +132,7 @@ function App() {
                     <Route path="coupons/:id" element={<CouponScreen />} />
                     <Route path="market" element={<MarketAdmin />} />
                     <Route path="moderation" element={<PlatformModeration />} />
+                    <Route path="audit" element={<AuditJournal />} />
                     <Route path="models" element={<Models />} />
                     <Route path="settings" element={<SettingsIndex />} />
                     <Route path="settings/*" element={<SettingsScreen />} />

@@ -112,6 +112,15 @@ final class SchemaMigrationTest extends MySqlTestCase
         self::assertTrue($this->isRefused('DELETE FROM security_audit_log'));
     }
 
+    /** A JSON column of MySQL gives its keys back in its own order: the chain still checks (palier 7, PR 6). */
+    public function testTheChainChecksWithMetadataOfSeveralKeys(): void
+    {
+        $trail = $this->auditTrail();
+        $trail->record('integration.test', 'success', 'system', null, 'schema', null, null, ['outcome_code' => 'a', 'n' => 1, 'flag' => true]);
+
+        self::assertGreaterThanOrEqual(1, $trail->verify());
+    }
+
     private function auditTrail(): SecurityAuditTrail
     {
         return new SecurityAuditTrail(
