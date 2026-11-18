@@ -2,14 +2,14 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 17/11/2026, avec la PR 104.
+Dernière mise à jour : 18/11/2026, avec la PR 105.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : le lot 6, palier 7 (super-admin et finitions). 5 PR faites sur 6.
-- **Prochaine PR** : le support (une entreprise en lecture seule, le journal d'audit). Je la commence sur ton accord.
+- **En cours** : le lot 6, palier 7 (super-admin et finitions). Les 6 PR sont faites.
+- **Prochaine étape** : ton test du palier 7 (section 3). Ensuite, je te soumets le plan du lot 7 ; rien ne démarre sans ton accord.
 - **Ce qui t'attend** : 7 choses à faire, 5 décisions, 4 tests à jouer (section 3).
 
 ## 2. Maintenant : le palier 7
@@ -22,9 +22,9 @@ Dernière mise à jour : 17/11/2026, avec la PR 104.
 | ☑ | 3. Modèles par défaut (PR 102) | L'attestation et les relances par défaut, dans Réglages, Formation. Une entreprise suit chaque texte qu'elle n'a pas modifié, tout de suite |
 | ☑ | 4. Responsable d'équipe (PR 103) | Une marque posée dans l'équipe par l'admin : un apprenant responsable suit ses équipes, voit leurs relances et leur attribue des formations ; la marque n'enlève rien aux autres rôles |
 | ☑ | 5. Apparence (PR 104) | Dans « Entreprise » : le logo remplace celui d'Agent-Formation en haut du menu, la couleur couvre tout l'espace (clair et sombre), le mot d'accueil s'affiche sur l'accueil |
-| ☐ | **6. Support** ← la prochaine | Ouvrir une entreprise en lecture seule, chaque ouverture au journal d'audit, et l'écran du journal |
+| ☑ | 6. Support (PR 105) | Sur la fiche d'une entreprise, « Ouvrir en lecture seule » avec un motif choisi (demande du client, incident, contrôle) : ses formations, ses équipes, son suivi, sans aucun bouton qui écrit. Chaque ouverture est inscrite au journal d'audit d'abord, et l'entreprise la voit dans « Entreprise », signée « La plateforme ». Le « Journal d'audit » du super-admin : tout le journal, filtré par entreprise, type et date, avec la vérification de la chaîne |
 
-Une fois les 6 PR fusionnées, tu joues le test du palier (section 3).
+Les 6 PR sont faites : tu joues le test du palier (section 3).
 
 ## 3. Ce qui t'attend
 
@@ -48,7 +48,7 @@ Une fois les 6 PR fusionnées, tu joues le test du palier (section 3).
 | ⏸ | Comment le client obtient l'installateur de l'agent | Aucune page de téléchargement |
 | ⏸ | Le fournisseur du stockage des vidéos en service réel | À choisir avant la mise en ligne |
 | ⏸ | Le plafond de dépense de Claude | Aucun |
-| ⏸ | Supprimer les données d'essai locales (« Essai visuel », Moussa Essai et ses achats, le coupon ESSAI30, le compte de reversement fictif) | Je les supprime sur ton accord |
+| ⏸ | Supprimer les données d'essai locales (« Essai visuel », Moussa Essai et ses achats, le coupon ESSAI30, le compte de reversement fictif, le super-admin fictif « Support Essai » et son entreprise) | Je les supprime sur ton accord. Les consultations inscrites au journal d'audit, elles, ne s'effacent pas |
 
 ### À tester
 
@@ -57,7 +57,7 @@ Une fois les 6 PR fusionnées, tu joues le test du palier (section 3).
 | ☐ | Lot 6, palier 1 : construire et publier | Tu crées une formation et tu la publies |
 | ☐ | Lot 6, palier 2 : apprendre | Un salarié suit la formation jusqu'au bout |
 | ☐ | Lot 6, palier 6 : place de marché | Mise en vente, achat, coupon, remboursement, reversement |
-| ☐ | Lot 6, palier 7, à la fin du palier | Le tableau de bord montre ton entreprise ; tu masques un avis signalé ; tu changes l'attestation par défaut ; un responsable ne voit que son équipe ; un salarié voit ton logo et ton mot d'accueil |
+| ☐ | Lot 6, palier 7, à la fin du palier | Le tableau de bord montre ton entreprise ; tu masques un avis signalé ; tu changes l'attestation par défaut ; un responsable ne voit que son équipe ; un salarié voit ton logo et ton mot d'accueil ; tu ouvres ton entreprise en lecture seule et tu vois la consultation dans « Entreprise » |
 | ⏸ | Lot 5 : le test client des 10 tutos, et la reprise du guide PDF | Mis de côté par toi le 11/11 ; quand tu le décides |
 
 ## 4. La feuille de route
@@ -86,7 +86,7 @@ Une fois les 6 PR fusionnées, tu joues le test du palier (section 3).
 | ☑ | 4. Attribuer, suivre, attester | 77 à 81, 83 | Joué le 15/11 |
 | ☑ | 5. Communauté | 85 à 88 | Joué le 15/11 |
 | ☑ | 6. Place de marché | 89 à 97 | À jouer |
-| ◐ | 7. Super-admin et finitions | 98 à 104… | À la fin du palier |
+| ◐ | 7. Super-admin et finitions | 98 à 105 | À jouer |
 
 **L'ordre de la suite** : finir le palier 7, puis le lot 7, le 8 et le 9. Au début de chaque lot, je te soumets son plan et je ne code rien avant ton accord.
 
@@ -113,6 +113,7 @@ Une fois les 6 PR fusionnées, tu joues le test du palier (section 3).
 - Communauté : notes, annonces, avis et forum, avec modération.
 - Le responsable d'équipe est une marque posée dans l'équipe ; elle ajoute des droits sans en retirer. Il attribue à ses équipes et à leurs membres, jamais à toute l'entreprise.
 - Le super-admin modère toute la plateforme en tant que « la plateforme » : les entreprises ne voient pas son nom. Tout visiteur, même sans compte, peut signaler une formation de la vitrine (5 signalements par heure au plus par connexion).
+- Le support ouvre une entreprise en lecture seule, dans le super-admin, avec un motif choisi dans une liste ; sans inscription au journal d'audit, rien ne s'ouvre. L'entreprise voit quand et pourquoi, signé « La plateforme ».
 
 **Place de marché**
 - La plateforme encaisse, garde sa commission et reverse aux entreprises par Paystack Transfers.

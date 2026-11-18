@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
-import { api, canManage, upload, useResource, useSubmit } from '../lib';
+import { api, canManage, instantOf, upload, useResource, useSubmit } from '../lib';
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
@@ -10,6 +10,35 @@ import { Label, Textarea } from '../ui/input';
 import { Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Reminders } from './reminders';
+
+/** Why the support of the platform opened a company: chosen in this list, never typed (lot 6, palier 7, PR 6). */
+export const supportReasons = () => ({ customer: __('A request of the customer'), incident: __('An incident'), check: __('A check') });
+
+/** When the support of the platform opened the company, and why; signed « the platform », never by a name. */
+function SupportVisits({ company }) {
+    const { data, error, reload } = useResource(() => api('GET', `/api/workspaces/${company.id}/support-visits`), `support-visits-${company.id}`);
+    const reasons = supportReasons();
+    const visits = data?.data;
+    return (
+        <Card className="p-5 sm:p-6">
+            <h2 className="text-lg font-semibold">{__('Openings by the platform')}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{__('When the support of the platform opened your space to help you, and why. It reads only: nothing is changed.')}</p>
+            {error && <div className="mt-4"><LoadError error={error} retry={reload} /></div>}
+            {visits && (visits.length === 0
+                ? <p className="mt-4 text-sm text-label-2">{__('The platform has never opened your space.')}</p>
+                : (
+                    <ul className="mt-4 divide-y divide-border" data-testid="support-visits">
+                        {visits.map((visit, i) => (
+                            <li key={`${visit.at}${i}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2.5 text-sm">
+                                <span>{reasons[visit.reason] ?? visit.reason} <span className="text-label-3">· {__('The platform')}</span></span>
+                                <span className="tabular-nums text-label-2">{instantOf(visit.at)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                ))}
+        </Card>
+    );
+}
 
 function Transfer({ company, reload }) {
     const [target, setTarget] = useState('');
@@ -297,6 +326,7 @@ export function Company() {
                     <Appearance company={company} reload={reload} />
                     <GuideStyle company={company} />
                     <Reminders company={company} />
+                    <SupportVisits company={company} />
                     {role === 'owner' && <Transfer company={company} reload={async () => { await reloadSession(); await reload(); }} />}
                     <Card className="p-5 sm:p-6">
                         <h2 className="text-lg font-semibold text-destructive">{role === 'owner' ? __('Delete the company') : __('Leave the company')}</h2>

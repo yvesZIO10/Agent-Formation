@@ -99,6 +99,7 @@ export function humanError(error) {
         quiz_attempt_closed: __('This attempt is already handed in. Reload the page to see its result.'),
         quiz_empty: __('This quiz has no question yet.'),
         quiz_not_written: __('The AI could not write the quiz this time. Try again in a moment, or write the questions yourself.'),
+        audit_unavailable: __('The audit journal cannot be written right now, so nothing was opened. Try again in a moment.'),
         payment_gateway_error: __('The payment could not be started. No money was taken: try again in a moment.'),
         unexpected_error: __('Something went wrong on our side. Try again in a moment.'),
     };
@@ -203,6 +204,9 @@ export function useSubmit(action) {
 export const dateOf = (timestamp) => timestamp
     ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'long' }).format(timestamp * 1000)
     : '—';
+
+/** « 18 nov. 2026, 09:30:12 », from a moment of the audit journal, written in UTC with microseconds. */
+export const instantOf = (at) => new Date(`${at.slice(0, 23)}Z`).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'medium' });
 
 export const dateTimeOf = (timestamp) => timestamp
     ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' }).format(timestamp * 1000)

@@ -198,7 +198,8 @@ final class SecurityAuditTrail
     public function verify(): int
     {
         $this->loadKeyring();
-        $rows = $this->connection->fetchAllAssociative(
+        // Row by row: the ledger grows with every step of the agent.
+        $rows = $this->connection->iterateAssociative(
             'SELECT event_id, occurred_at, event_type, outcome, actor_type, '
             . 'actor_ref, subject_type, subject_ref, workspace_ref, metadata, '
             . 'build_sha, key_version, previous_hash, entry_hash '
@@ -206,7 +207,9 @@ final class SecurityAuditTrail
         );
 
         $previousHash = self::GENESIS_HASH;
+        $count = 0;
         foreach ($rows as $row) {
+            $count++;
             if (!hash_equals($previousHash, (string) $row['previous_hash'])) {
                 throw new RuntimeException('Security audit chain is broken');
             }
@@ -235,6 +238,8 @@ final class SecurityAuditTrail
             if (!is_array($metadata)) {
                 throw new RuntimeException('Invalid security audit metadata');
             }
+            // A JSON column of MySQL gives the keys back in its own order: sorted again, as written.
+            ksort($metadata, SORT_STRING);
 
             $canonicalRow = [
                 'event_id' => (string) $row['event_id'],
@@ -270,7 +275,7 @@ final class SecurityAuditTrail
             throw new RuntimeException('Security audit head does not match');
         }
 
-        return count($rows);
+        return $count;
     }
 
     private function validateLabel(string $value, string $name, int $max): void
@@ -347,7 +352,7 @@ final class SecurityAuditTrail
 
     /**
      * The pseudonym of an identifier under every key of the keyring, so that a
-     * reader holding the keys can find its entries (trou n°6).
+     * reader holding the keys can find its entries (trou nÂ°6).
      *
      * @return array<int,string> key version => reference
      */

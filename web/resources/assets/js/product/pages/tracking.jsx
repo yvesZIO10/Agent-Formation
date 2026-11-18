@@ -52,7 +52,7 @@ function QuizLine({ quiz, person, base, reload }) {
             <span className="tabular-nums text-label-2">{quiz.best_percent === null ? '—' : `${quiz.best_percent} %`} · {attempts}</span>
             {quiz.passed && <Badge variant="success">{__('Passed')}</Badge>}
             {quiz.blocked && <Badge variant="destructive">{__('Attempts spent')}</Badge>}
-            {quiz.blocked && <Button size="sm" variant="outline" busy={busy} onClick={grant}><RotateCcw />{__('Grant one attempt')}</Button>}
+            {quiz.blocked && base && <Button size="sm" variant="outline" busy={busy} onClick={grant}><RotateCcw />{__('Grant one attempt')}</Button>}
         </li>
     );
 }
@@ -132,19 +132,39 @@ export function Tracking() {
     const allowed = canFollow(role, leads);
     const base = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/tracking`) : null), workspace.id);
-    const [team, setTeam] = useState(ALL);
-    const [tab, setTab] = useState('people');
-    const [open, setOpen] = useState(null);
 
     if (!allowed) {
         return <><PageHeader title={__('Tracking')} /><Forbidden /></>;
     }
     const report = data?.data;
-    const teams = Object.fromEntries((report?.teams ?? []).map((t) => [t.id, t.name]));
-    const people = (report?.people ?? []).filter((p) => team === ALL || p.teams.includes(team));
+
+    return (
+        <>
+            <PageHeader title={__('Tracking')} description={report?.scope === 'teams' ? __('Your teams: who has begun, who has finished, who is late, and how the quizzes went.') : __('Who has begun, who has finished, who is late, and how the quizzes went.')}>
+                <Button variant="outline" asChild>
+                    <a href={`${base}/tracking/export`} download><Download />{__('Export as CSV')}</a>
+                </Button>
+            </PageHeader>
+            {loading && !data && <Loading />}
+            {error && <LoadError error={error} retry={reload} />}
+            {report && <TrackingReport report={report} base={base} reload={reload} />}
+        </>
+    );
+}
+
+/**
+ * The report itself: the teams, the figures, the people, the courses, the paths and the reminders. Without a base,
+ * read only: the support of the platform reads it (lot 6, palier 7, PR 6) and grants nothing.
+ */
+export function TrackingReport({ report, base = null, reload = () => {} }) {
+    const [team, setTeam] = useState(ALL);
+    const [tab, setTab] = useState('people');
+    const [open, setOpen] = useState(null);
+    const teams = Object.fromEntries(report.teams.map((t) => [t.id, t.name]));
+    const people = report.people.filter((p) => team === ALL || p.teams.includes(team));
     const byId = Object.fromEntries(people.map((p) => [p.id, p]));
-    const rows = (report?.rows ?? []).filter((r) => byId[r.user]);
-    const reminders = (report?.reminders ?? []).filter((r) => team === ALL || byId[r.user]);
+    const rows = report.rows.filter((r) => byId[r.user]);
+    const reminders = (report.reminders ?? []).filter((r) => team === ALL || byId[r.user]);
     const items = Object.values(rows.reduce((all, r) => {
         const key = `${r.kind}:${r.id}`;
         (all[key] ??= { key, kind: r.kind, id: r.id, title: r.title, rows: [] }).rows.push(r);
@@ -165,119 +185,110 @@ export function Tracking() {
 
     return (
         <>
-            <PageHeader title={__('Tracking')} description={report?.scope === 'teams' ? __('Your teams: who has begun, who has finished, who is late, and how the quizzes went.') : __('Who has begun, who has finished, who is late, and how the quizzes went.')}>
-                <Button variant="outline" asChild>
-                    <a href={`${base}/tracking/export`} download><Download />{__('Export as CSV')}</a>
-                </Button>
-            </PageHeader>
-            {loading && !data && <Loading />}
-            {error && <LoadError error={error} retry={reload} />}
-            {report && (
-                <div className="grid gap-6">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <Select
-                            className="w-full sm:w-64"
-                            aria-label={__('Team')}
-                            value={team}
-                            onValueChange={setTeam}
-                            options={[{ value: ALL, label: __('Every team') }, ...report.teams.map((t) => ({ value: t.id, label: t.name }))]}
-                        />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                        {tiles.map(([label, n, alarm]) => (
-                            <Card key={label} className="grid gap-1 p-4">
-                                <span className="text-xs text-label-2">{label}</span>
-                                <span className={cn('text-2xl font-semibold tabular-nums', alarm && n > 0 && 'text-destructive')}>{n}</span>
-                            </Card>
+            <div className="grid gap-6">
+                <div className="flex flex-wrap items-center gap-3">
+                    <Select
+                        className="w-full sm:w-64"
+                        aria-label={__('Team')}
+                        value={team}
+                        onValueChange={setTeam}
+                        options={[{ value: ALL, label: __('Every team') }, ...report.teams.map((t) => ({ value: t.id, label: t.name }))]}
+                    />
+                </div>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    {tiles.map(([label, n, alarm]) => (
+                        <Card key={label} className="grid gap-1 p-4">
+                            <span className="text-xs text-label-2">{label}</span>
+                            <span className={cn('text-2xl font-semibold tabular-nums', alarm && n > 0 && 'text-destructive')}>{n}</span>
+                        </Card>
+                    ))}
+                </div>
+                <div className="min-w-0">
+                    {/* Four tabs: on a phone they scroll, the page stays its width. */}
+                    <div role="tablist" aria-label={__('Tracking')} className="mb-4 flex gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
+                        {tabs.map((t) => (
+                            <button
+                                key={t.key}
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === t.key}
+                                onClick={(e) => {
+                                    setTab(t.key);
+                                    e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+                                }}
+                                className={cn(
+                                    '-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors duration-150',
+                                    tab === t.key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1',
+                                )}
+                            >
+                                {t.label} <span className="tabular-nums text-label-3">{t.count}</span>
+                            </button>
                         ))}
                     </div>
-                    <div className="min-w-0">
-                        {/* Four tabs: on a phone they scroll, the page stays its width. */}
-                        <div role="tablist" aria-label={__('Tracking')} className="mb-4 flex gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
-                            {tabs.map((t) => (
-                                <button
-                                    key={t.key}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={tab === t.key}
-                                    onClick={(e) => {
-                                        setTab(t.key);
-                                        e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-                                    }}
-                                    className={cn(
-                                        '-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors duration-150',
-                                        tab === t.key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1',
-                                    )}
-                                >
-                                    {t.label} <span className="tabular-nums text-label-3">{t.count}</span>
-                                </button>
-                            ))}
-                        </div>
-                        {tab === 'people' && (people.length === 0
-                            ? <EmptyState icon={ChartNoAxesColumn} title={__('Nobody in this team')}>{__('Add people to the team, or choose every team.')}</EmptyState>
-                            : (
-                                <Card>
-                                    <ul className="divide-y divide-border" data-testid="tracking-people">
-                                        {people.map((person) => {
-                                            const mine = rows.filter((r) => r.user === person.id);
-                                            return (
-                                                <li key={person.id}>
-                                                    <button type="button" onClick={() => setOpen({ person })} className="flex w-full flex-col gap-2 p-4 text-left transition-colors duration-150 hover:bg-fill-1 sm:flex-row sm:items-center">
-                                                        <span className="grid min-w-0 flex-1 gap-0.5">
-                                                            <span className="truncate text-sm font-medium">{person.name}</span>
-                                                            <span className="truncate text-xs text-label-2">{[person.email, ...person.teams.map((t) => teams[t])].filter(Boolean).join(' · ') || '—'}</span>
-                                                        </span>
-                                                        {mine.length === 0 ? <span className="text-xs text-label-3">{__('Nothing begun nor assigned yet.')}</span> : <Counts rows={mine} />}
-                                                    </button>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                </Card>
-                            ))}
-                        {tab === 'reminders' && (reminders.length === 0
-                            ? <EmptyState icon={ChartNoAxesColumn} title={__('No reminder sent')}>{__('The reminders of the mandatory assignments, sent before and after the due date, appear here.')}</EmptyState>
-                            : (
-                                <Card>
-                                    <ul className="divide-y divide-border" data-testid="tracking-reminders">
-                                        {reminders.map((r) => (
-                                            <li key={r.id} className="grid gap-0.5 p-4 text-sm">
-                                                <span className="flex flex-wrap items-center gap-x-2">
-                                                    <span className="font-medium">{r.name}</span>
-                                                    {r.failed && <span className="text-xs text-destructive">{__('Not delivered')}</span>}
-                                                </span>
-                                                <span className="text-xs text-label-2">
-                                                    {r.title} · {r.moment === 'before'
-                                                        ? (r.days === 1 ? __('1 day before the due date') : __(':n days before the due date', { n: r.days }))
-                                                        : (r.days === 1 ? __('1 day after the due date') : __(':n days after the due date', { n: r.days }))} · {dateOf(r.sent_at)}
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </Card>
-                            ))}
-                        {tab !== 'people' && tab !== 'reminders' && (items.filter((i) => i.kind === tab).length === 0
-                            ? <EmptyState icon={ChartNoAxesColumn} title={tab === 'path' ? __('No path followed yet') : __('No course followed yet')}>{__('What people begin, or what is assigned to them, appears here.')}</EmptyState>
-                            : (
-                                <Card>
-                                    <ul className="divide-y divide-border" data-testid="tracking-items">
-                                        {items.filter((i) => i.kind === tab).map((item) => (
-                                            <li key={item.key}>
-                                                <button type="button" onClick={() => setOpen({ item })} className="flex w-full flex-col gap-2 p-4 text-left transition-colors duration-150 hover:bg-fill-1 sm:flex-row sm:items-center">
+                    {tab === 'people' && (people.length === 0
+                        ? <EmptyState icon={ChartNoAxesColumn} title={__('Nobody in this team')}>{__('Add people to the team, or choose every team.')}</EmptyState>
+                        : (
+                            <Card>
+                                <ul className="divide-y divide-border" data-testid="tracking-people">
+                                    {people.map((person) => {
+                                        const mine = rows.filter((r) => r.user === person.id);
+                                        return (
+                                            <li key={person.id}>
+                                                <button type="button" onClick={() => setOpen({ person })} className="flex w-full flex-col gap-2 p-4 text-left transition-colors duration-150 hover:bg-fill-1 sm:flex-row sm:items-center">
                                                     <span className="grid min-w-0 flex-1 gap-0.5">
-                                                        <span className="truncate text-sm font-medium">{item.title}</span>
-                                                        <span className="text-xs text-label-2">{item.rows.length === 1 ? __('1 person') : __(':count people', { count: item.rows.length })}</span>
+                                                        <span className="truncate text-sm font-medium">{person.name}</span>
+                                                        <span className="truncate text-xs text-label-2">{[person.email, ...person.teams.map((t) => teams[t])].filter(Boolean).join(' · ') || '—'}</span>
                                                     </span>
-                                                    <Counts rows={item.rows} />
+                                                    {mine.length === 0 ? <span className="text-xs text-label-3">{__('Nothing begun nor assigned yet.')}</span> : <Counts rows={mine} />}
                                                 </button>
                                             </li>
-                                        ))}
-                                    </ul>
-                                </Card>
-                            ))}
-                    </div>
+                                        );
+                                    })}
+                                </ul>
+                            </Card>
+                        ))}
+                    {tab === 'reminders' && (reminders.length === 0
+                        ? <EmptyState icon={ChartNoAxesColumn} title={__('No reminder sent')}>{__('The reminders of the mandatory assignments, sent before and after the due date, appear here.')}</EmptyState>
+                        : (
+                            <Card>
+                                <ul className="divide-y divide-border" data-testid="tracking-reminders">
+                                    {reminders.map((r) => (
+                                        <li key={r.id} className="grid gap-0.5 p-4 text-sm">
+                                            <span className="flex flex-wrap items-center gap-x-2">
+                                                <span className="font-medium">{r.name}</span>
+                                                {r.failed && <span className="text-xs text-destructive">{__('Not delivered')}</span>}
+                                            </span>
+                                            <span className="text-xs text-label-2">
+                                                {r.title} · {r.moment === 'before'
+                                                    ? (r.days === 1 ? __('1 day before the due date') : __(':n days before the due date', { n: r.days }))
+                                                    : (r.days === 1 ? __('1 day after the due date') : __(':n days after the due date', { n: r.days }))} · {dateOf(r.sent_at)}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </Card>
+                        ))}
+                    {tab !== 'people' && tab !== 'reminders' && (items.filter((i) => i.kind === tab).length === 0
+                        ? <EmptyState icon={ChartNoAxesColumn} title={tab === 'path' ? __('No path followed yet') : __('No course followed yet')}>{__('What people begin, or what is assigned to them, appears here.')}</EmptyState>
+                        : (
+                            <Card>
+                                <ul className="divide-y divide-border" data-testid="tracking-items">
+                                    {items.filter((i) => i.kind === tab).map((item) => (
+                                        <li key={item.key}>
+                                            <button type="button" onClick={() => setOpen({ item })} className="flex w-full flex-col gap-2 p-4 text-left transition-colors duration-150 hover:bg-fill-1 sm:flex-row sm:items-center">
+                                                <span className="grid min-w-0 flex-1 gap-0.5">
+                                                    <span className="truncate text-sm font-medium">{item.title}</span>
+                                                    <span className="text-xs text-label-2">{item.rows.length === 1 ? __('1 person') : __(':count people', { count: item.rows.length })}</span>
+                                                </span>
+                                                <Counts rows={item.rows} />
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </Card>
+                        ))}
                 </div>
-            )}
+            </div>
             {open?.person && (
                 <PersonDetail person={open.person} rows={rows.filter((r) => r.user === open.person.id)} teams={teams} base={base} reload={reload} onClose={() => setOpen(null)} />
             )}
