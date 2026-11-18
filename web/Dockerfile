@@ -161,7 +161,10 @@ EXPOSE 8080
 
 # Liveness probe (US-061): the process answers. Load balancers must use
 # /health/ready instead, which also checks the database, storage and secrets.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+# The first start migrates an empty database: more than 2 minutes on a small
+# server, and what waits for a healthy app (Caddy, the media worker) must not
+# give up before. A success ends the start period at once.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
     CMD curl -fsS http://localhost:8080/health/live || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

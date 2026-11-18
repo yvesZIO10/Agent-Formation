@@ -2,31 +2,32 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 18/11/2026, avec la PR 110.
+Dernière mise à jour : 18/11/2026, avec la PR 1 de la mise en service pilote.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : le lot 7, l'assistant des apprenants. Les 5 PR sont faites, en revue (PR 106 à 110).
-- **Prochaine étape** : la fusion des PR 106 à 110, une fois la CI de GitHub débloquée (section 3), puis ton test du lot 7.
-- **En parallèle** : ton test du palier 7 du lot 6 (section 3).
-- **Ce qui t'attend** : 8 choses à faire, dont la CI de GitHub ; 5 décisions, 4 tests à jouer (section 3).
+- **En cours** : la mise en service pilote, pour un premier client avant le lot 8. La PR 1, le déploiement, est en revue.
+- **Prochaine étape** : ta revue de la PR 1, puis la PR 2, les vidéos sur R2.
+- **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
+- **Ce qui t'attend** : 9 choses à faire, 2 décisions, 5 tests à jouer (section 3).
 
-## 2. Maintenant : le lot 7, l'assistant des apprenants
+## 2. Maintenant : la mise en service pilote
 
-Un salarié pose sa question ; l'assistant répond à partir des formations publiées de son entreprise, cite ses sources et ouvre la vidéo au bon chapitre. Ce que rien ne couvre remonte au créateur comme idée de tuto.
+Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos sur un vrai stockage, les sauvegardes, les e-mails et les alertes, et l'agent installable sans avertissement. Tes choix du 18/11 : Hetzner en Allemagne, Cloudflare R2, Brevo, le Microsoft Store, le domaine chez Cloudflare.
 
 | | PR | Contenu |
 | --- | --- | --- |
 | ☑ | Plan | Validé le 18/11 |
-| ◐ | 1. L'index (PR 106) ← en revue | Qdrant dans Docker ; les fragments des formations publiées (présentation, étapes des tutos avec leur temps, leçons texte, jamais un quiz ni un brouillon) gardés dans MySQL avec leur vecteur ; leur sens par OpenAI et leurs mots ; la mise à jour chaque minute ; l'état de l'index et « Reconstruire » dans Statut |
-| ◐ | 2. L'assistant des salariés (PR 107) ← en revue | « Assistant » dans le menu de chacun, et « Demander à l'assistant » à côté de chaque leçon : la réponse s'écrit au fil de l'eau, cite ses sources et ouvre la leçon au bon moment ; « je ne sais pas » quand rien ne couvre la question. 30 questions par jour et par personne ; les modèles et la limite dans Réglages, Claude (Haiku, Sonnet pour les questions qui mêlent trois formations ou plus) ; chaque question gardée avec son coût |
-| ◐ | 3. Les questions sans réponse (PR 108) ← en revue | Dans Inspiration, l'onglet « Demandé par vos salariés » : Haiku range chaque question avec celles qui demandent la même chose, dite autrement (« congé » et « vacances » ensemble, « maladie » à part), chaque groupe une idée de tuto ; « En faire un tuto » ouvre une conversation pré-remplie et le groupe passe « en cours » ; « Écarter », « Rouvrir ». Anonymes par défaut, l'entreprise peut montrer les noms (Entreprise, Assistant des apprenants). Dans la conversation du créateur, l'outil qui les liste, sans noms |
-| ◐ | 4. Documents et vidéos envoyées (PR 109) ← en revue | Les pages des PDF (pdftotext, ajouté à l'image) et le texte des fichiers Word, leçon ou pièce jointe ; ce qui est dit dans les vidéos et les sons envoyés, transcrit par OpenAI avec ses temps (0,006 $ la minute). Chaque fichier lu une seule fois, son coût gardé ; ce qui ne se lit pas est mis de côté ; sans clé OpenAI, les sons attendent |
-| ◐ | **5. Les acheteurs** (PR 110) ← en revue | « Demander à l'assistant » à côté de chaque leçon d'une formation achetée : l'assistant ne lit que ce que l'acheteur a payé de cette entreprise (jamais remboursé) ; ses sources ouvrent ses achats. Sa question sans réponse va à l'entreprise qui vend : comptée (« dont 1 acheteur »), jamais nommée |
+| ◐ | **1. Le déploiement** ← en revue | Le HTTPS automatique par Caddy (Let's Encrypt). La préparation du serveur : mises à jour de sécurité chaque nuit, SSH par clé seule, pare-feu, Docker, journaux limités. Le premier démarrage en mode serveur, la mise à jour en une commande, et le guide `docs/EXPLOITATION.md` |
+| ☐ | 2. Les vidéos sur R2 | Le compartiment et ses règles d'accès, un essai réel. L'état du stockage, de l'index et du préparateur de vidéos dans Statut |
+| ☐ | 3. Les sauvegardes | Chaque nuit, la base chiffrée et les fichiers envoyés vont dans un second compartiment R2, gardés 30 jours. La restauration est essayée et décrite |
+| ☐ | 4. Les e-mails et les alertes | Brevo et les enregistrements SPF, DKIM et DMARC. Un e-mail, limité, à chaque erreur grave et quand une tâche ou un service s'arrête. Une surveillance externe gratuite |
+| ☐ | 5. L'agent au Microsoft Store | Le paquet MSIX à notre nom, avec le lien `agent-formation://` et le démarrage avec Windows. Le lien dans Postes, avec l'installateur actuel en secours. La fiche du Store, prête |
+| ☐ | 6. La mise en ligne, ensemble | Le vrai serveur, le domaine, tes clés, et le parcours client complet |
 
-**Ton test du lot** : Awa demande « Comment mettre un texte en gras ? » : la réponse cite le tuto et ouvre la vidéo au bon chapitre. Puis une question que rien ne couvre : l'assistant dit qu'il ne sait pas, et la question apparaît chez toi.
+**Ton test du lot** : à la PR 6, sur le vrai serveur. Tu inscris une entreprise, tu reçois ses e-mails, un tuto est filmé, la vidéo se lit, et une sauvegarde se restaure.
 
 ## 3. Ce qui t'attend
 
@@ -40,27 +41,26 @@ Un salarié pose sa question ; l'assistant répond à partir des formations publ
 | ☐ | Saisir de nouveau les clés de test Paystack et OpenRouter | Pour les essais de paiement en mode test |
 | ☐ | Dans Réglages, Facturation : la commission, le délai de remboursement, le rythme des reversements | Sinon : 20 %, 14 jours, chaque mois |
 | ☐ | Fixer les vrais prix des sièges et de la minute en plus | Les prix actuels sont provisoires |
-| ☐ | **GitHub** : régler le paiement ou le plafond de dépense des Actions (Settings, Billing & plans) | Depuis le 18/11, la CI ne démarre plus : « recent account payments have failed or your spending limit needs to be increased ». Sans elle, rien ne se fusionne |
 | ☐ | Mettre à jour l'agent de ton PC | Il a encore l'ancienne version |
+| ☐ | Créer les comptes du pilote : Cloudflare (le domaine, deux compartiments R2), Hetzner (CPX31, environ 15 € par mois), Brevo, Microsoft Partner Center (particulier, gratuit) | Pour les PR 2 à 6 de la mise en service |
+| ☐ | Fixer un plafond de dépense dans la console d'Anthropic | 50 $ par mois proposé |
 
 ### À décider
 
 | | Question | Aujourd'hui |
 | --- | --- | --- |
 | ⏸ | Les frais de chaque virement Paystack vers une entreprise : la plateforme ou l'entreprise ? | La plateforme les paie. Les frais de l'encaissement, eux, sont déjà retirés à l'entreprise |
-| ⏸ | Comment le client obtient l'installateur de l'agent | Aucune page de téléchargement |
-| ⏸ | Le fournisseur du stockage des vidéos en service réel | À choisir avant la mise en ligne |
-| ⏸ | Le plafond de dépense de Claude | Aucun |
 | ⏸ | Supprimer les données d'essai locales (« Essai visuel », Moussa Essai et ses achats, le coupon ESSAI30, le compte de reversement fictif, le super-admin fictif « Support Essai » et son entreprise) | Je les supprime sur ton accord. Les consultations inscrites au journal d'audit, elles, ne s'effacent pas |
 
 ### À tester
 
 | | Test | Ce que tu vérifies |
 | --- | --- | --- |
+| ☐ | **D'abord : le lot 7 et le palier 7, en une séance** | Lot 7 : Awa demande « Comment mettre un texte en gras ? », et la source ouvre la vidéo au bon moment. Une question que rien ne couvre arrive dans Inspiration, « Demandé par vos salariés », et « En faire un tuto » ouvre la conversation écrite. Palier 7 : la ligne suivante |
 | ☐ | Lot 6, palier 1 : construire et publier | Tu crées une formation et tu la publies |
 | ☐ | Lot 6, palier 2 : apprendre | Un salarié suit la formation jusqu'au bout |
 | ☐ | Lot 6, palier 6 : place de marché | Mise en vente, achat, coupon, remboursement, reversement |
-| ☐ | Lot 6, palier 7, à la fin du palier | Le tableau de bord montre ton entreprise ; tu masques un avis signalé ; tu changes l'attestation par défaut ; un responsable ne voit que son équipe ; un salarié voit ton logo et ton mot d'accueil ; tu ouvres ton entreprise en lecture seule et tu vois la consultation dans « Entreprise » |
+| ☐ | Lot 6, palier 7 | Le tableau de bord montre ton entreprise ; tu masques un avis signalé ; tu changes l'attestation par défaut ; un responsable ne voit que son équipe ; un salarié voit ton logo et ton mot d'accueil ; tu ouvres ton entreprise en lecture seule et tu vois la consultation dans « Entreprise » |
 | ⏸ | Lot 5 : le test client des 10 tutos, et la reprise du guide PDF | Mis de côté par toi le 11/11 ; quand tu le décides |
 
 ## 4. La feuille de route
@@ -74,9 +74,10 @@ Un salarié pose sa question ; l'assistant répond à partir des formations publ
 | ☑ | 4. Envoi et lecture | La vidéo part sur la plateforme et se lit en streaming chiffré |
 | ◐ | 5. Montage automatique | Tout est codé ; reste ton test client (section 3) |
 | ◐ | 6. Système e-learning | Les 7 paliers faits ; reste ton test du palier 7 (détail ci-dessous) |
-| ◐ | **7. Assistant des apprenants** | Un salarié pose sa question ; l'assistant répond à partir des contenus de son entreprise et ouvre la vidéo au bon chapitre (section 2) |
+| ◐ | 7. Assistant des apprenants | Les 5 PR sont fusionnées le 18/11 (106 à 110). L'assistant répond à partir des formations de l'entreprise et ouvre la vidéo au bon moment. Reste ton test (section 3) |
+| ◐ | **Mise en service pilote** | Tirée du lot 9 pour un premier client : serveur, vidéos sur R2, sauvegardes, e-mails et alertes, agent au Store (section 2) |
 | ☐ | 8. Mise à jour automatique | Quand un logiciel change, seuls les chapitres touchés sont refilmés, validés par toi |
-| ☐ | 9. Industrialisation | Installateur MSI signé, supervision des postes, sauvegardes, export SCORM et xAPI, stockage des vidéos en service réel |
+| ☐ | 9. Industrialisation | Ce que le pilote n'a pas pris : la supervision des postes, l'export SCORM et xAPI |
 | ⏸ | Fonctions C1 à C13 | Seulement quand tu les demandes |
 
 **Le lot 6, palier par palier**
@@ -91,11 +92,10 @@ Un salarié pose sa question ; l'assistant répond à partir des formations publ
 | ☑ | 6. Place de marché | 89 à 97 | À jouer |
 | ◐ | 7. Super-admin et finitions | 98 à 105 | À jouer |
 
-**L'ordre de la suite** : le lot 7, puis le 8 et le 9. Au début de chaque lot, je te soumets son plan et je ne code rien avant ton accord.
+**L'ordre de la suite** : la mise en service pilote, puis les lots 8 et 9. Au début de chaque lot, je te soumets son plan et je ne code rien avant ton accord.
 
 ## 5. De mon côté, hors palier
 
-- Trois failles signalées dans `@remix-run/router` : une mise à jour à faire à part.
 - L'administration : retirer l'ancien style d'Avatawork (Alpine) et vérifier l'affichage sur téléphone.
 - Les tests de parcours dans le navigateur (e2e) à corriger.
 - Une exploration n'a envoyé aucun aperçu (vu le 09/11).
@@ -124,6 +124,11 @@ Un salarié pose sa question ; l'assistant répond à partir des formations publ
 - Il lit les tutos, les leçons texte, les documents joints et les vidéos envoyées, transcrites.
 - L'acheteur de la place de marché l'a sur ses seuls achats.
 
+**Mise en service pilote**
+- Le serveur chez Hetzner, en Allemagne. Les vidéos sur Cloudflare R2 (aucun frais de lecture). Les e-mails par Brevo. Le domaine chez Cloudflare.
+- L'agent passe par le Microsoft Store : Microsoft signe le paquet, il n'y a aucun avertissement, et les mises à jour sont automatiques. L'installateur actuel reste téléchargeable en attendant.
+- Tes clés, c'est toi qui les saisis, sur le serveur ou dans l'administration.
+
 **Place de marché**
 - La plateforme encaisse, garde sa commission et reverse aux entreprises par Paystack Transfers.
 - Chaque formation est validée par le super-admin avant sa mise en ligne.
@@ -134,7 +139,8 @@ Un salarié pose sa question ; l'assistant répond à partir des formations publ
 
 - Rien ne passe à l'étape suivante sans ton accord. Une idée nouvelle, une divergence ou une ambiguïté, je te la signale avec une proposition.
 - Une branche et une PR par étape ; aucune fusion sans ton « Fusionne » et une CI verte ; aucun secret commité.
+- Pas de paiement à GitHub. Pour qu'une CI tourne, je vérifie d'abord que l'historique ne contient aucun secret ; le dépôt passe ensuite public le temps de la vérification, puis redevient privé.
 - À chaque PR : les tests (cloisonnement entre entreprises, accès aux vidéos, actions interdites, confirmations), un essai à l'écran, et la mise à jour de ce document.
 - Avatawork reste en lecture seule. Tes mots de passe et tes clés, je ne les saisis ni ne les répète jamais.
 
-**Les autres documents** (pas du suivi) : `docs/BRIEF.md` (ton brief), `docs/DESIGN.md` (la charte du design), `docs/notes/api-agent.md` (le contrat de l'API de l'agent). Les anciens plans et rapports restent dans l'historique de Git.
+**Les autres documents** (pas du suivi) : `docs/BRIEF.md` (ton brief), `docs/DESIGN.md` (la charte du design), `docs/EXPLOITATION.md` (le serveur : installation et exploitation), `docs/notes/api-agent.md` (le contrat de l'API de l'agent). Les anciens plans et rapports restent dans l'historique de Git.

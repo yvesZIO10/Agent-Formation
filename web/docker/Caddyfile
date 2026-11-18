@@ -1,0 +1,7 @@
+# HTTPS of the server (docker-compose.prod.yml): a Let's Encrypt certificate for
+# SITE_DOMAIN, renewed by Caddy, HTTP sent to HTTPS. Caddy passes the Host and
+# sets X-Forwarded-For and X-Forwarded-Proto, believed by the application
+# (TRUSTED_PROXY_IPS). The answers of the assistant stream as they come.
+{$SITE_DOMAIN} {
+	reverse_proxy app:8080
+}

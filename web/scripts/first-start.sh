@@ -117,23 +117,35 @@ while :; do
     sleep 3
 done
 
-HOST="$(value APP_BIND_ADDRESS)"
-PORT="$(value APP_PORT)"
-URL="http://${HOST:-127.0.0.1}:${PORT:-8000}"
+if [ "$(value ENVIRONMENT)" = "prod" ]; then
+    # The server (docs/EXPLOITATION.md): Caddy serves the domain in HTTPS.
+    URL="https://$(value SITE_DOMAIN)"
+    MAIL="envoyés par $(value SMTP_HOST) : identifiant et clé dans $URL/admin/settings/smtp"
+    KEY="votre clé Paystack (sk_live_...)"
+    # Not on the screen of a server: it is read once, then changed.
+    PASSWORD="ADMIN_PASSWORD de .env, à changer à la première connexion"
+else
+    HOST="$(value APP_BIND_ADDRESS)"
+    PORT="$(value APP_PORT)"
+    URL="http://${HOST:-127.0.0.1}:${PORT:-8000}"
+    MAIL="reçus sur http://127.0.0.1:$(value MAILPIT_UI_PORT)"
+    KEY="votre clé Paystack de test (sk_test_...)"
+    PASSWORD="$(value ADMIN_PASSWORD)"
+fi
 
 cat <<MESSAGE
 
   Agent-Formation est démarré.
 
   Application      $URL
-  E-mails reçus    http://127.0.0.1:$(value MAILPIT_UI_PORT)
+  E-mails          $MAIL
 
   Super-admin      $URL/admin
     e-mail         $(value ADMIN_EMAIL)
-    mot de passe   $(value ADMIN_PASSWORD)
+    mot de passe   $PASSWORD
 
-  Une seule chose reste à faire avant de payer : saisir votre clé Paystack de test
-  (sk_test_...) dans $URL/admin/settings/payments/paystack
+  Une seule chose reste à faire avant de payer : saisir $KEY
+  dans $URL/admin/settings/payments/paystack
   Ensuite, inscrivez une entreprise sur $URL/signup
 
   Journal : docker compose logs app        Arrêt : docker compose down
