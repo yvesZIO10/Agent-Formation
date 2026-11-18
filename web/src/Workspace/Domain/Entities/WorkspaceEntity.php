@@ -70,6 +70,10 @@ class WorkspaceEntity
     #[ORM\Column(name: 'appearance', type: Types::JSON, nullable: true)]
     private ?array $appearance = null;
 
+    /** Whether its creators see who asked the questions the assistant could not answer (lot 7, PR 3). */
+    #[ORM\Column(name: 'assistant_show_names', type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $assistantShowNames = false;
+
     #[ORM\Column(type: Types::JSON, name: "address", nullable: true)]
     protected null|array|Address $address = null;
 
@@ -278,6 +282,16 @@ class WorkspaceEntity
             throw new \InvalidArgumentException('Write the welcome in 500 characters at most.');
         }
         $this->appearance = ['accent' => $accent === '' ? null : $accent, 'welcome' => $welcome === '' ? null : $welcome];
+    }
+
+    public function showsAssistantNames(): bool
+    {
+        return $this->assistantShowNames;
+    }
+
+    public function showAssistantNames(bool $show): void
+    {
+        $this->assistantShowNames = $show;
     }
 
     public function getCreatedAt(): DateTimeInterface

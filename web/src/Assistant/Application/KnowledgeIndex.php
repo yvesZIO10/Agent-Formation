@@ -112,21 +112,15 @@ final class KnowledgeIndex
      * words alone when the meaning cannot be computed. Read back from MySQL, the company and the course checked again.
      *
      * @param list<string> $courses ids of the courses the person may read
+     * @param list<float>|false|null $meaning the meaning of the question when already known, false when it cannot be
      * @return list<array{id: string, course: string, lesson: ?string, kind: string, label: string, body: string, start_ms: ?int, end_ms: ?int, score: float}>
      */
-    public function search(string $workspace, array $courses, string $question, int $limit = 8): array
+    public function search(string $workspace, array $courses, string $question, int $limit = 8, array|false|null $meaning = null): array
     {
         if ($courses === [] || trim($question) === '') {
             return [];
         }
-        $meaning = null;
-        if ($this->embeddings->isConfigured()) {
-            try {
-                $meaning = $this->embeddings->embed([$question])[0];
-            } catch (Throwable $failed) {
-                $this->logger?->warning('assistant_question_meaning_failed', ['reason' => $failed->getMessage()]);
-            }
-        }
+        $meaning = $meaning === null ? $this->meaning($question) : ($meaning ?: null);
         $hits = $this->qdrant->search($workspace, array_values($courses), $meaning, Words::vector($question), $limit);
         if ($hits === []) {
             return [];
@@ -160,6 +154,25 @@ final class KnowledgeIndex
         }
 
         return $found;
+    }
+
+    /**
+     * The meaning of a text, or null when OpenAI is not configured or fails: the words alone then.
+     *
+     * @return list<float>|null
+     */
+    public function meaning(string $text): ?array
+    {
+        if (!$this->embeddings->isConfigured()) {
+            return null;
+        }
+        try {
+            return $this->embeddings->embed([$text])[0];
+        } catch (Throwable $failed) {
+            $this->logger?->warning('assistant_question_meaning_failed', ['reason' => $failed->getMessage()]);
+
+            return null;
+        }
     }
 
     /** The index emptied and made again; the next passes push every fragment back, with the vectors MySQL keeps. */

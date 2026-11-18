@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cron\Domain\Events;
 
 use Assistant\Application\KnowledgeIndex;
+use Assistant\Application\UnansweredQuestions;
 use Cron\Infrastructure\Listeners\CalculateMRR;
 use Cron\Infrastructure\Listeners\EndCancelledSubscriptions;
 use Cron\Infrastructure\Listeners\ErasePreviews;
@@ -36,6 +37,8 @@ use Learning\Application\Reminders;
 #[Listener(Payouts::class)]
 // The index of the assistant of the learners, each minute (lot 7, PR 1).
 #[Listener(KnowledgeIndex::class)]
+// The questions left unanswered put in their group by Haiku (lot 7, PR 3).
+#[Listener(UnansweredQuestions::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker
 // running after a longer pause must not mark its own recovery as interrupted.
 #[Listener(SaveLastRun::class, Priority::HIGH)]

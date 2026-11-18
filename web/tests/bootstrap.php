@@ -42,6 +42,7 @@ require_once __DIR__ . '/Integration/MySql/MySqlTestCase.php';
 require_once __DIR__ . '/Integration/MySql/HttpTestCase.php';
 require_once __DIR__ . '/Integration/MySql/PaystackTestCase.php';
 require_once __DIR__ . '/Integration/MySql/AgentTestCase.php';
+require_once __DIR__ . '/Integration/MySql/AssistantTestCase.php';
 
 // The default transport now counts as a failure: messages go to this one.
 $container->set(TransportInterface::class, new RecordingTransport());

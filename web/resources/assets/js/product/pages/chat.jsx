@@ -45,6 +45,7 @@ const toolLabels = () => ({
     set_course_rules: __('Change the rules of the course'),
     build_path: __('Build the path'),
     who_is_late: __('Who is late'),
+    list_learner_questions: __('Questions left unanswered'),
     assign_course: __('Assign the course'),
     send_to_learners: __('Send to the employees'),
     post_announcement: __('Publish the announcement'),
@@ -490,7 +491,7 @@ function ToolChip({ call }) {
 }
 
 /** The read-only tools whose page opens from their line. */
-const PAGE_TOOLS = { open_questions: () => __('See the questions'), who_is_late: () => __('See the tracking') };
+const PAGE_TOOLS = { open_questions: () => __('See the questions'), who_is_late: () => __('See the tracking'), list_learner_questions: () => __('Make them tutorials') };
 
 /** The cards that show the course they make or publish. */
 const COURSE_CARDS = ['build_course', 'publish_course', 'write_quiz', 'set_course_rules'];
