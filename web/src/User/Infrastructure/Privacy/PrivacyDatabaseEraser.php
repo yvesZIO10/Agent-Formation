@@ -75,6 +75,7 @@ final class PrivacyDatabaseEraser
         'quiz',
         'learner_question',
         'knowledge_chunk',
+        'knowledge_file',
         'lesson_resource',
         'lesson',
         'course_file',

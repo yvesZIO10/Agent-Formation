@@ -67,7 +67,7 @@ const sourceLink = (s) => `/app/learn/${s.course}?lesson=${s.lesson ?? ''}${s.st
 const shortLabel = (label) => label.split(' › ').slice(-2).join(' › ');
 
 function Source({ n, source, here }) {
-    const Icon = source.kind === 'step' ? Clapperboard : source.kind === 'course' ? BookOpen : FileText;
+    const Icon = ['step', 'transcript'].includes(source.kind) ? Clapperboard : source.kind === 'course' ? BookOpen : FileText;
     const body = (
         <>
             <span className="flex size-5 shrink-0 items-center justify-center rounded bg-fill-2 text-[11px] font-semibold tabular-nums text-label-2">{n}</span>
