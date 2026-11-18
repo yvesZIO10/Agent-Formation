@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
 import { getCsrfToken } from '../../helpers';
 import { api, cn, dateTimeOf, upload, useResource, useSubmit } from '../lib';
 import { IconButton } from '../ui/icon-button';
@@ -1040,6 +1040,60 @@ function Check({ label, ok, text, hint }) {
     );
 }
 
+/**
+ * The index of the assistant of the learners (lot 7, PR 1): reachable or not, the fragments waiting, the courses
+ * read; rebuilt from the database without computing anything again.
+ */
+function KnowledgeCard() {
+    const { data, error, reload } = useResource(() => adminApi('GET', '/knowledge'), 'knowledge-index');
+    const k = data?.data;
+    const n = (count, one, many) => (count === 1 ? one : many.replace(':n', count));
+    return (
+        <Card className="lg:col-span-2" data-testid="knowledge-index">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-1">
+                <h2 className="font-semibold">{__('Index of the assistant')}</h2>
+                {k && (
+                    <ConfirmDialog
+                        trigger={<Button size="sm" variant="outline"><RefreshCw />{__('Rebuild the index')}</Button>}
+                        title={__('Rebuild the index?')}
+                        description={__('The index is emptied, then filled again from the database within a few minutes, with the vectors already computed. The assistant answers less well meanwhile.')}
+                        confirm={__('Rebuild')}
+                        onConfirm={async () => {
+                            await adminApi('POST', '/knowledge/rebuild');
+                            toast.success(__('The index is being rebuilt.'));
+                            await reload();
+                        }}
+                    />
+                )}
+            </div>
+            {error && !k && <div className="p-4"><LoadError error={error} retry={reload} /></div>}
+            {k && (
+                <ul className="divide-y divide-border">
+                    <Check label={__('Search index')} ok={k.reachable} text={k.reachable ? n(k.points, __('1 point'), __(':n points')) : __('Unreachable')} />
+                    <Check
+                        label={__('Fragments')}
+                        ok={k.waiting === 0}
+                        text={n(k.chunks, __('1 fragment'), __(':n fragments'))}
+                        hint={k.waiting > 0 ? n(k.waiting, __('1 waiting for the index'), __(':n waiting for the index')) : null}
+                    />
+                    <Check
+                        label={__('Courses read')}
+                        ok={k.courses_waiting === 0}
+                        text={`${k.courses - k.courses_waiting} / ${k.courses}`}
+                        hint={k.courses_waiting > 0 ? __('The others are read within a few minutes.') : null}
+                    />
+                    <Check
+                        label={__('Search by meaning')}
+                        ok={k.meaning}
+                        text={k.meaning ? 'OpenAI' : __('Words only')}
+                        hint={k.meaning ? null : __('Enter the OpenAI key in Settings, Voice-over: the assistant then also finds by meaning.')}
+                    />
+                </ul>
+            )}
+        </Card>
+    );
+}
+
 export function StatusScreen() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/status'));
     const clear = useSubmit(async () => {
@@ -1086,6 +1140,7 @@ export function StatusScreen() {
                             <Check label={__('Free disk space')} ok={null} text={data.disk_free_space ? `${data.disk_free_space} / ${data.disk_total_space}` : '—'} />
                         </ul>
                     </Card>
+                    <KnowledgeCard />
                 </div>
             )}
         </>

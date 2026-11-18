@@ -25,6 +25,7 @@ jobs:
             printf 'MEDIA_S3_SECRET_KEY=%s\n' "$(openssl rand -hex 24)"
             printf 'MEDIA_WORKER_TOKEN=%s\n' "$(openssl rand -hex 32)"
           } > .env.media
+          printf 'QDRANT__SERVICE__API_KEY=%s\n' "$(openssl rand -hex 32)" > .env.qdrant
 
       - name: Construction des images
         run: docker compose --profile test build app test

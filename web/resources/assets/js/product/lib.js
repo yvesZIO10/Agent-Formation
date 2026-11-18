@@ -100,6 +100,7 @@ export function humanError(error) {
         quiz_empty: __('This quiz has no question yet.'),
         quiz_not_written: __('The AI could not write the quiz this time. Try again in a moment, or write the questions yourself.'),
         audit_unavailable: __('The audit journal cannot be written right now, so nothing was opened. Try again in a moment.'),
+        index_unavailable: __('The search index cannot be reached right now. Try again in a moment.'),
         payment_gateway_error: __('The payment could not be started. No money was taken: try again in a moment.'),
         unexpected_error: __('Something went wrong on our side. Try again in a moment.'),
     };
