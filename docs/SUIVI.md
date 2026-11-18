@@ -2,16 +2,16 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 18/11/2026, avec la PR 109.
+Dernière mise à jour : 18/11/2026, avec la PR 110.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : le lot 7, l'assistant des apprenants. Plan validé le 18/11 ; PR 1 à 4 sur 5 en revue.
-- **Prochaine PR** : l'assistant pour les acheteurs de la place de marché, la dernière du lot. Je la commence sur ton accord.
+- **En cours** : le lot 7, l'assistant des apprenants. Les 5 PR sont faites, en revue (PR 106 à 110).
+- **Prochaine étape** : la fusion des PR 106 à 110, une fois la CI de GitHub débloquée (section 3), puis ton test du lot 7.
 - **En parallèle** : ton test du palier 7 du lot 6 (section 3).
-- **Ce qui t'attend** : 7 choses à faire, 5 décisions, 4 tests à jouer (section 3).
+- **Ce qui t'attend** : 8 choses à faire, dont la CI de GitHub ; 5 décisions, 4 tests à jouer (section 3).
 
 ## 2. Maintenant : le lot 7, l'assistant des apprenants
 
@@ -23,8 +23,8 @@ Un salarié pose sa question ; l'assistant répond à partir des formations publ
 | ◐ | 1. L'index (PR 106) ← en revue | Qdrant dans Docker ; les fragments des formations publiées (présentation, étapes des tutos avec leur temps, leçons texte, jamais un quiz ni un brouillon) gardés dans MySQL avec leur vecteur ; leur sens par OpenAI et leurs mots ; la mise à jour chaque minute ; l'état de l'index et « Reconstruire » dans Statut |
 | ◐ | 2. L'assistant des salariés (PR 107) ← en revue | « Assistant » dans le menu de chacun, et « Demander à l'assistant » à côté de chaque leçon : la réponse s'écrit au fil de l'eau, cite ses sources et ouvre la leçon au bon moment ; « je ne sais pas » quand rien ne couvre la question. 30 questions par jour et par personne ; les modèles et la limite dans Réglages, Claude (Haiku, Sonnet pour les questions qui mêlent trois formations ou plus) ; chaque question gardée avec son coût |
 | ◐ | 3. Les questions sans réponse (PR 108) ← en revue | Dans Inspiration, l'onglet « Demandé par vos salariés » : Haiku range chaque question avec celles qui demandent la même chose, dite autrement (« congé » et « vacances » ensemble, « maladie » à part), chaque groupe une idée de tuto ; « En faire un tuto » ouvre une conversation pré-remplie et le groupe passe « en cours » ; « Écarter », « Rouvrir ». Anonymes par défaut, l'entreprise peut montrer les noms (Entreprise, Assistant des apprenants). Dans la conversation du créateur, l'outil qui les liste, sans noms |
-| ◐ | **4. Documents et vidéos envoyées** (PR 109) ← en revue | Les pages des PDF (pdftotext, ajouté à l'image) et le texte des fichiers Word, leçon ou pièce jointe ; ce qui est dit dans les vidéos et les sons envoyés, transcrit par OpenAI avec ses temps (0,006 $ la minute). Chaque fichier lu une seule fois, son coût gardé ; ce qui ne se lit pas est mis de côté ; sans clé OpenAI, les sons attendent |
-| ☐ | 5. Les acheteurs | L'assistant sur leurs seuls achats ; leurs questions vont à l'entreprise qui vend |
+| ◐ | 4. Documents et vidéos envoyées (PR 109) ← en revue | Les pages des PDF (pdftotext, ajouté à l'image) et le texte des fichiers Word, leçon ou pièce jointe ; ce qui est dit dans les vidéos et les sons envoyés, transcrit par OpenAI avec ses temps (0,006 $ la minute). Chaque fichier lu une seule fois, son coût gardé ; ce qui ne se lit pas est mis de côté ; sans clé OpenAI, les sons attendent |
+| ◐ | **5. Les acheteurs** (PR 110) ← en revue | « Demander à l'assistant » à côté de chaque leçon d'une formation achetée : l'assistant ne lit que ce que l'acheteur a payé de cette entreprise (jamais remboursé) ; ses sources ouvrent ses achats. Sa question sans réponse va à l'entreprise qui vend : comptée (« dont 1 acheteur »), jamais nommée |
 
 **Ton test du lot** : Awa demande « Comment mettre un texte en gras ? » : la réponse cite le tuto et ouvre la vidéo au bon chapitre. Puis une question que rien ne couvre : l'assistant dit qu'il ne sait pas, et la question apparaît chez toi.
 
@@ -40,6 +40,7 @@ Un salarié pose sa question ; l'assistant répond à partir des formations publ
 | ☐ | Saisir de nouveau les clés de test Paystack et OpenRouter | Pour les essais de paiement en mode test |
 | ☐ | Dans Réglages, Facturation : la commission, le délai de remboursement, le rythme des reversements | Sinon : 20 %, 14 jours, chaque mois |
 | ☐ | Fixer les vrais prix des sièges et de la minute en plus | Les prix actuels sont provisoires |
+| ☐ | **GitHub** : régler le paiement ou le plafond de dépense des Actions (Settings, Billing & plans) | Depuis le 18/11, la CI ne démarre plus : « recent account payments have failed or your spending limit needs to be increased ». Sans elle, rien ne se fusionne |
 | ☐ | Mettre à jour l'agent de ton PC | Il a encore l'ancienne version |
 
 ### À décider

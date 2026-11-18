@@ -13,6 +13,7 @@ use Doctrine\DBAL\ParameterType;
 use Easy\Container\Attributes\Inject;
 use Learning\Application\Catalogue;
 use Learning\Application\Certificates;
+use Learning\Application\PurchaseAccess;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
 use Throwable;
@@ -82,6 +83,32 @@ final class LearnerAssistant
     public function readable(UserEntity $user): array
     {
         return array_values(array_map(static fn(array $c): string => (string) $c['id'], $this->catalogue->all($user)));
+    }
+
+    /**
+     * What this person may read of this company (lot 7, PR 5): a member, its catalogue; a buyer of the market place,
+     * the courses they paid and that were not refunded, published or archived since.
+     *
+     * @return list<string>
+     */
+    public function readableIn(WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        $ids = [$workspace->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes()];
+        $member = (bool) $this->db->fetchOne(
+            'SELECT 1 FROM workspace w WHERE w.id = ? AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = w.id AND m.user_id = ?))',
+            [...$ids, $ids[1]],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($member) {
+            return $this->readable($user);
+        }
+
+        return array_values(array_map(static fn(string $b): string => Uuid::fromBytes($b)->toString(), $this->db->fetchFirstColumn(
+            "SELECT DISTINCT i.course_id FROM purchase_item i JOIN purchase p ON p.id = i.purchase_id AND p.status = 'paid' JOIN course c ON c.id = i.course_id"
+                . " WHERE i.workspace_id = ? AND p.user_id = ? AND c.status IN ('published', 'archived') AND " . PurchaseAccess::NOT_REFUNDED,
+            $ids,
+            [ParameterType::BINARY, ParameterType::BINARY],
+        )));
     }
 
     /**

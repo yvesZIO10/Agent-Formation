@@ -223,7 +223,7 @@ export function CoursePreview() {
  * other. The preview records nothing; the catalogue hands `onStart`, which
  * enrolls and says where to begin.
  */
-export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, banner = null, crumb = null, startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
+export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, assistantLink = undefined, banner = null, crumb = null, startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
     const [current, setCurrent] = useState(initial);
     // A moment asked by a note or a question: the lesson opens there, its player started again.
     const [seek, setSeek] = useState(initial && initialAt !== null ? { lesson: initial, at: initialAt, n: 0 } : null);
@@ -426,6 +426,7 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                                     course={course}
                                     lesson={lesson}
                                     onSource={(source) => jump(source.lesson, source.start_ms ?? 0)}
+                                    linkOf={assistantLink}
                                 />
                             )}
                             {pane === 'questions' && (

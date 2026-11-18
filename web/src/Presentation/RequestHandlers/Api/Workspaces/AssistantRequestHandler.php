@@ -10,7 +10,6 @@ use Doctrine\DBAL\ParameterType;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
-use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
@@ -27,7 +26,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * The assistant of the learners (lot 7, PR 2): every member asks it about the courses they may read, and finds their
- * questions again. The answer comes as Claude writes it (server-sent `delta`, then `done` or `error`), or whole as
+ * questions again; a buyer of the market place about the courses they bought of this company (PR 5). The answer comes as Claude writes it (server-sent `delta`, then `done` or `error`), or whole as
  * JSON for a client that does not read a stream. Everything is checked before Claude is called.
  */
 #[Route(path: '/[uuid:id]/assistant/questions', method: RequestMethod::GET)]
@@ -45,7 +44,8 @@ class AssistantRequestHandler extends WorkspaceApi implements RequestHandlerInte
     {
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+        // A member of the company, or a buyer of one of its courses on the market place (lot 7, PR 5).
+        $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
 
         if ($request->getMethod() === RequestMethod::GET->value) {
             $settings = $this->assistant->settings();
@@ -64,7 +64,7 @@ class AssistantRequestHandler extends WorkspaceApi implements RequestHandlerInte
         if ($workspace->getEntitledSubscription() === null) {
             throw new HttpException(message: 'This company has no active subscription.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'subscription_required');
         }
-        $courses = $this->assistant->readable($user);
+        $courses = $this->assistant->readableIn($workspace, $user);
         [$course, $lesson, $follows] = $this->context($body, $courses, $workspace);
         if ($this->assistant->askedToday($user) >= $this->assistant->settings()['daily_limit']) {
             throw new HttpException(message: 'You have asked every question of the day.', statusCode: StatusCode::TOO_MANY_REQUESTS, errorCode: 'too_many_questions');

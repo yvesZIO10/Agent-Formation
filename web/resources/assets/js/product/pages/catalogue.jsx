@@ -156,6 +156,9 @@ export function Catalogue() {
  * One course of the catalogue: its page, « Start » or « Resume », then its lessons. A buyer of the market place
  * reads it the same way, outside the shell: the company that sells it, where to go back, whether its forum is open.
  */
+/** For a buyer (lot 7, PR 5), a source of the assistant opens among their purchases, never in the space of the company. */
+const boughtLink = (workspaceId) => (s) => `/formations/mes-achats/${workspaceId}/${s.course}?lesson=${s.lesson ?? ''}${s.start_ms !== null && s.start_ms !== undefined ? `&at=${s.start_ms}` : ''}`;
+
 export function LearnCourse({ workspaceId = null, crumb = null, community = true }) {
     const { id } = useParams();
     const session = useSession();
@@ -192,5 +195,5 @@ export function LearnCourse({ workspaceId = null, crumb = null, community = true
             toast.error(humanError(e));
         }
     };
-    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={crumb ?? { to: '/app/catalogue', label: __('Catalogue') }} community={community} assistant={!workspaceId} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} initialAt={search.get('at') === null ? null : Number(search.get('at'))} question={search.get('question')} />;
+    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={crumb ?? { to: '/app/catalogue', label: __('Catalogue') }} community={community} assistant assistantLink={workspaceId ? boughtLink(workspaceId) : undefined} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} initialAt={search.get('at') === null ? null : Number(search.get('at'))} question={search.get('question')} />;
 }

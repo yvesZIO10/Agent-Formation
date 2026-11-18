@@ -66,7 +66,7 @@ const sourceLink = (s) => `/app/learn/${s.course}?lesson=${s.lesson ?? ''}${s.st
 /** The last two parts of « Course › Lesson › Step »: what the card names. */
 const shortLabel = (label) => label.split(' › ').slice(-2).join(' › ');
 
-function Source({ n, source, here }) {
+function Source({ n, source, here, linkOf }) {
     const Icon = ['step', 'transcript'].includes(source.kind) ? Clapperboard : source.kind === 'course' ? BookOpen : FileText;
     const body = (
         <>
@@ -80,7 +80,7 @@ function Source({ n, source, here }) {
     // In the course read, its lesson opens there, at its moment; another course opens on its own page.
     return here
         ? <button type="button" className={style} onClick={() => here(source)}>{body}</button>
-        : <Link to={sourceLink(source)} className={style}>{body}</Link>;
+        : <Link to={linkOf(source)} className={style}>{body}</Link>;
 }
 
 /** The answer, its « [1] » made small marks that name their source. */
@@ -99,7 +99,7 @@ function Answer({ text, sources }) {
     );
 }
 
-function Exchange({ item, course, onSource }) {
+function Exchange({ item, course, onSource, linkOf }) {
     return (
         <li className="grid grid-cols-1 gap-3" data-testid="assistant-exchange">
             <p className="max-w-[85%] justify-self-end whitespace-pre-line rounded-2xl rounded-br-md bg-fill-2 px-4 py-2.5 text-sm text-label-1">{item.question}</p>
@@ -117,7 +117,7 @@ function Exchange({ item, course, onSource }) {
                 {item.sources?.length > 0 && (
                     <div className="grid grid-cols-1 gap-1.5">
                         <span className="text-xs font-medium text-label-3">{__('Sources')}</span>
-                        {item.sources.map((source, i) => <Source key={i} n={i + 1} source={source} here={onSource && course && source.course === course.id ? onSource : null} />)}
+                        {item.sources.map((source, i) => <Source key={i} n={i + 1} source={source} here={onSource && course && source.course === course.id ? onSource : null} linkOf={linkOf} />)}
                     </div>
                 )}
             </div>
@@ -129,7 +129,7 @@ function Exchange({ item, course, onSource }) {
  * The thread of the assistant of the learners (lot 7, PR 2): one's questions, each answer with its sources, a field
  * to ask. In a course, only what was asked from it, and its sources open beside.
  */
-export function AssistantThread({ workspace, course = null, lesson = null, onSource = null }) {
+export function AssistantThread({ workspace, course = null, lesson = null, onSource = null, linkOf = sourceLink }) {
     const { data, error, loading, reload } = useResource(() => api('GET', `/api/workspaces/${workspace.id}/assistant/questions`), `assistant-${workspace.id}`);
     const [asked, setAsked] = useState([]);
     const [draft, setDraft] = useState('');
@@ -180,7 +180,7 @@ export function AssistantThread({ workspace, course = null, lesson = null, onSou
                         <span className="text-label-2">{__('The assistant answers from the courses of your company only, and shows where it found it.')}</span>
                     </div>
                 )
-                : <ul className="grid grid-cols-1 gap-6">{items.map((item) => <Exchange key={item.id ?? item.key} item={item} course={course} onSource={onSource} />)}</ul>}
+                : <ul className="grid grid-cols-1 gap-6">{items.map((item) => <Exchange key={item.id ?? item.key} item={item} course={course} onSource={onSource} linkOf={linkOf} />)}</ul>}
             <div ref={end} />
             <form
                 className="grid grid-cols-1 gap-2"

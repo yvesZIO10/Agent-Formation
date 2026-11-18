@@ -77,7 +77,8 @@ function AskedCard({ group, busy, actions }) {
                     {group.phrasings.map((p) => <li key={p} className="break-words">« {p} »</li>)}
                 </ul>
             )}
-            {group.names && <span className="text-xs text-label-2">{__('Asked by :names', { names: group.names.join(', ') })}</span>}
+            {group.names && group.names.length > 0 && <span className="text-xs text-label-2">{__('Asked by :names', { names: group.names.join(', ') })}</span>}
+            {group.buyers > 0 && <span className="text-xs text-label-2">{group.buyers === 1 ? __('Including 1 buyer of the market place') : __('Including :n buyers of the market place', { n: group.buyers })}</span>}
             <span className="flex flex-wrap gap-2">{actions(busy)}</span>
         </li>
     );
