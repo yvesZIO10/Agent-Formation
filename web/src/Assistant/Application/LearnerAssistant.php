@@ -1,0 +1,287 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Assistant\Application;
+
+use Agent\Infrastructure\ClaudeRelay;
+use Closure;
+use Conversation\Infrastructure\ClaudeStreamReader;
+use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use Easy\Container\Attributes\Inject;
+use Learning\Application\Catalogue;
+use Learning\Application\Certificates;
+use Ramsey\Uuid\Uuid;
+use RuntimeException;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * The assistant of the learners (lot 7, PR 2). A question is searched among the fragments of the courses the person
+ * may read, never elsewhere; Claude answers from the extracts found only, cites them by their number, or says it
+ * does not know. Each question is kept, with its answer, the sources cited, the model and what it cost.
+ */
+final class LearnerAssistant
+{
+    public const QUESTION_MAX = 1000;
+    public const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
+    public const DEFAULTS = ['model' => 'claude-haiku-5-5', 'model_complex' => 'claude-sonnet-5-5', 'daily_limit' => 30];
+    /** USD per million tokens, input then output (the API reference, prompts under 100 000 tokens). */
+    private const PRICES = ['claude-haiku-5-5' => [0.10, 0.50], 'claude-sonnet-5-5' => [2.0, 10.0], 'claude-opus-5-5' => [4.0, 20.0]];
+    private const EXTRACTS = 8;
+    private const UNKNOWN = 'INCONNU';
+
+    public function __construct(
+        private Connection $db,
+        private Catalogue $catalogue,
+        private KnowledgeIndex $index,
+        private ClaudeRelay $relay,
+        #[Inject('config.dirs.root')]
+        private string $root,
+    ) {
+    }
+
+    /**
+     * The settings of the super-admin, read at each question (an option injected stays as it was in a process).
+     *
+     * @return array{model: string, model_complex: string, daily_limit: int}
+     */
+    public function settings(): array
+    {
+        $set = Certificates::platform($this->db, 'assistant');
+        $model = in_array($set['model'] ?? null, self::MODELS, true) ? $set['model'] : self::DEFAULTS['model'];
+        $complex = in_array($set['model_complex'] ?? null, self::MODELS, true) ? $set['model_complex'] : self::DEFAULTS['model_complex'];
+        $limit = is_numeric($set['daily_limit'] ?? null) ? max(1, (int) $set['daily_limit']) : self::DEFAULTS['daily_limit'];
+
+        return ['model' => $model, 'model_complex' => $complex, 'daily_limit' => $limit];
+    }
+
+    public function isConfigured(): bool
+    {
+        return $this->relay->isConfigured();
+    }
+
+    /** How many questions this person asked today. */
+    public function askedToday(UserEntity $user): int
+    {
+        return (int) $this->db->fetchOne(
+            'SELECT COUNT(*) FROM learner_question WHERE user_id = ? AND created_at >= ?',
+            [$user->getId()->getValue()->getBytes(), (new DateTimeImmutable('today'))->format('Y-m-d H:i:s')],
+            [ParameterType::BINARY],
+        );
+    }
+
+    /**
+     * The ids of the courses this person may read in this company: the published ones, and the archived ones begun.
+     *
+     * @return list<string>
+     */
+    public function readable(UserEntity $user): array
+    {
+        return array_values(array_map(static fn(array $c): string => (string) $c['id'], $this->catalogue->all($user)));
+    }
+
+    /**
+     * The questions of this person in this company, the latest last.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function history(WorkspaceEntity $workspace, UserEntity $user, int $limit = 50): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT id, course_id, question, answer, sources, status, created_at FROM learner_question WHERE workspace_id = ? AND user_id = ? ORDER BY created_at DESC, id DESC LIMIT ' . $limit,
+            [$workspace->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        return array_reverse(array_map(self::view(...), $rows));
+    }
+
+    /**
+     * One question answered. The text comes to $onText as Claude writes it, once the assistant knows it is not
+     * « I do not know ».
+     *
+     * @param list<string> $courses the courses the person may read
+     * @param Closure(string): void $onText
+     * @return array<string,mixed> the question as kept
+     */
+    public function ask(WorkspaceEntity $workspace, UserEntity $user, array $courses, string $question, ?string $course, ?string $lesson, ?string $follows, Closure $onText): array
+    {
+        $previous = $follows === null ? null : $this->previous($workspace, $user, $follows);
+        $search = $previous === null ? $question : "{$previous['question']}\n$question";
+        $hits = $this->index->search((string) $workspace->getId(), $courses, $search, self::EXTRACTS);
+
+        $answer = null;
+        $status = 'unanswered';
+        $model = null;
+        $tokens = [0, 0];
+        $cited = [];
+        $error = null;
+        if ($hits !== []) {
+            $settings = $this->settings();
+            // A question whose extracts come from three courses or more mixes them: the stronger model.
+            $model = count(array_unique(array_column(array_slice($hits, 0, 5), 'course'))) >= 3 ? $settings['model_complex'] : $settings['model'];
+            try {
+                [$text, $tokens] = $this->claude($model, $question, $previous, $hits, $course, $onText);
+                if (!str_starts_with(ltrim($text), self::UNKNOWN)) {
+                    [$answer, $cited] = self::cite($text, $hits);
+                    $status = 'answered';
+                }
+            } catch (Throwable $failed) {
+                $status = 'failed';
+                $error = $failed;
+            }
+        }
+
+        $id = Uuid::uuid7();
+        $price = self::PRICES[$model ?? ''] ?? [0.0, 0.0];
+        $this->db->insert('learner_question', [
+            'id' => $id->getBytes(),
+            'workspace_id' => $workspace->getId()->getValue()->getBytes(),
+            'user_id' => $user->getId()->getValue()->getBytes(),
+            'course_id' => $course === null ? null : Uuid::fromString($course)->getBytes(),
+            'lesson_id' => $lesson === null ? null : Uuid::fromString($lesson)->getBytes(),
+            'follows_id' => $previous === null ? null : Uuid::fromString($previous['id'])->getBytes(),
+            'question' => $question,
+            'answer' => $answer,
+            'sources' => json_encode($cited, JSON_UNESCAPED_UNICODE),
+            'status' => $status,
+            'model' => $model,
+            'input_tokens' => $tokens[0],
+            'output_tokens' => $tokens[1],
+            'cost_micro_usd' => (int) round($tokens[0] * $price[0] + $tokens[1] * $price[1]),
+            'created_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
+        ], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY, 'course_id' => ParameterType::BINARY, 'lesson_id' => ParameterType::BINARY, 'follows_id' => ParameterType::BINARY]);
+
+        if ($error !== null) {
+            throw new RuntimeException('The assistant could not answer.', previous: $error);
+        }
+
+        return ['id' => $id->toString(), 'question' => $question, 'answer' => $answer, 'status' => $status, 'sources' => $cited, 'course' => $course, 'created_at' => time()];
+    }
+
+    /**
+     * The answer of Claude, streamed: the first words held back until they cannot be « INCONNU ».
+     *
+     * @param array<string,mixed>|null $previous
+     * @param list<array<string,mixed>> $hits
+     * @param Closure(string): void $onText
+     * @return array{0: string, 1: array{0: int, 1: int}}
+     */
+    private function claude(string $model, string $question, ?array $previous, array $hits, ?string $course, Closure $onText): array
+    {
+        $extracts = [];
+        foreach ($hits as $n => $hit) {
+            $extracts[] = '[' . ($n + 1) . "] {$hit['label']}\n{$hit['body']}";
+        }
+        $messages = [];
+        if ($previous !== null && $previous['answer'] !== null) {
+            $messages[] = ['role' => 'user', 'content' => $previous['question']];
+            $messages[] = ['role' => 'assistant', 'content' => $previous['answer']];
+        }
+        $reading = $course !== null ? "\n\n(La personne lit une formation de l'entreprise en posant sa question.)" : '';
+        $messages[] = ['role' => 'user', 'content' => "<question>\n$question\n</question>$reading\n\n<extraits>\n" . implode("\n\n", $extracts) . "\n</extraits>"];
+        $body = [
+            'model' => $model,
+            'max_tokens' => 1500,
+            'system' => (string) file_get_contents($this->root . '/resources/prompts/assistant.md'),
+            'messages' => $messages,
+            'stream' => true,
+        ] + match ($model) {
+            // Short answers from given extracts: no thinking where the model allows it off.
+            'claude-haiku-5-5' => ['thinking' => ['type' => 'disabled']],
+            'claude-sonnet-5-5' => ['thinking' => ['type' => 'between_tools']],
+            default => ['output_config' => ['effort' => 'low']],
+        };
+
+        $held = '';
+        $open = false;
+        $reader = new ClaudeStreamReader(static function (string $text) use (&$held, &$open, $onText): void {
+            if ($open) {
+                $onText($text);
+
+                return;
+            }
+            $held .= $text;
+            $start = ltrim($held);
+            if (strlen($start) >= strlen(self::UNKNOWN) || !str_starts_with(self::UNKNOWN, $start)) {
+                if (!str_starts_with($start, self::UNKNOWN)) {
+                    $open = true;
+                    $onText($held);
+                }
+            }
+        });
+        $response = $this->relay->stream((string) json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        if ($response->getStatusCode() !== 200) {
+            throw new RuntimeException("Claude answered {$response->getStatusCode()}.");
+        }
+        $reader->read($response->chunks());
+        if ($reader->stopReason() === 'refusal') {
+            throw new RuntimeException('Claude refused to answer.');
+        }
+        $text = implode('', array_map(static fn(array $b): string => ($b['type'] ?? '') === 'text' ? (string) ($b['text'] ?? '') : '', $reader->blocks()));
+        if (!$open && !str_starts_with(ltrim($text), self::UNKNOWN)) {
+            $onText($text);
+        }
+
+        return [trim($text), [$reader->inputTokens(), $reader->outputTokens()]];
+    }
+
+    /**
+     * The extracts the answer cites, in the order it cites them, renumbered from 1; the numbers in the text follow.
+     *
+     * @param list<array<string,mixed>> $hits
+     * @return array{0: string, 1: list<array<string,mixed>>}
+     */
+    private static function cite(string $text, array $hits): array
+    {
+        $order = [];
+        preg_match_all('/\[(\d+)\]/', $text, $found);
+        foreach ($found[1] as $number) {
+            $n = (int) $number;
+            if (isset($hits[$n - 1]) && !isset($order[$n])) {
+                $order[$n] = count($order) + 1;
+            }
+        }
+        $answer = (string) preg_replace_callback('/\[(\d+)\]/', static fn(array $m): string => isset($order[(int) $m[1]]) ? '[' . $order[(int) $m[1]] . ']' : '', $text);
+        $sources = [];
+        foreach (array_keys($order) as $n) {
+            $hit = $hits[$n - 1];
+            $sources[] = ['course' => $hit['course'], 'lesson' => $hit['lesson'], 'label' => $hit['label'], 'kind' => $hit['kind'], 'start_ms' => $hit['start_ms']];
+        }
+
+        return [trim($answer), $sources];
+    }
+
+    /** @return array<string,mixed>|null the question it follows, of this person in this company */
+    private function previous(WorkspaceEntity $workspace, UserEntity $user, string $id): ?array
+    {
+        $row = $this->db->fetchAssociative(
+            'SELECT id, course_id, question, answer, sources, status, created_at FROM learner_question WHERE id = ? AND workspace_id = ? AND user_id = ?',
+            [Uuid::fromString($id)->getBytes(), $workspace->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        return $row === false ? null : self::view($row);
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @return array<string,mixed>
+     */
+    private static function view(array $row): array
+    {
+        return [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'question' => (string) $row['question'],
+            'answer' => $row['answer'] === null ? null : (string) $row['answer'],
+            'status' => (string) $row['status'],
+            'sources' => json_decode((string) $row['sources'], true) ?: [],
+            'course' => $row['course_id'] === null ? null : Uuid::fromBytes($row['course_id'])->toString(),
+            'created_at' => strtotime((string) $row['created_at']),
+        ];
+    }
+}

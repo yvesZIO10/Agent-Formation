@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Banknote, Bell, BookMarked, BookOpen, Building2, CalendarClock, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Flag, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, Menu, MessageCircleQuestion, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Route as RouteIcon, ShieldCheck, ShoppingBag, Sun, Trash2, UserRound, Users, UsersRound,
+    Award, Banknote, Bell, BookMarked, BookOpen, Building2, CalendarClock, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Flag, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, Menu, MessageCircleQuestion, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Route as RouteIcon, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -104,6 +104,8 @@ function navigation(role, leads) {
         { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
         { to: '/app/my-courses', label: __('My courses'), icon: BookMarked },
         { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
+        // The assistant of the learners, for every member (lot 7, PR 2).
+        { to: '/app/assistant', label: __('Assistant'), icon: Sparkles },
         // What one bought on the market place, outside the company (lot 6, palier 6, PR 3).
         { to: '/formations/mes-achats', label: __('My purchases'), icon: ShoppingBag },
         canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },

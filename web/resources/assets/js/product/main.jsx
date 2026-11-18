@@ -24,6 +24,7 @@ import { Tracking } from './pages/tracking';
 import { QuestionsToHandle } from './pages/questions';
 import { ModerationQueue } from './pages/moderation';
 import { MarketAdmin } from './admin/market';
+import { Assistant } from './pages/assistant';
 import { PlatformModeration } from './admin/moderation';
 import { AuditJournal, SupportScreen } from './admin/support';
 import { MarketCourse, MarketHome } from './pages/market';
@@ -95,6 +96,7 @@ function App() {
                     <Route path="learn/paths/:id" element={<LearnPath />} />
                     <Route path="learn/:id" element={<LearnCourse />} />
                     <Route path="my-courses" element={<MyCourses />} />
+                    <Route path="assistant" element={<Assistant />} />
                     <Route path="certificates" element={<MyCertificates />} />
                     <Route path="certificates/company" element={<CompanyCertificates />} />
                     <Route path="sales" element={<Sales />} />

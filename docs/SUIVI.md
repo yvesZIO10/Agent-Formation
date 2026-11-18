@@ -2,14 +2,14 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 18/11/2026, avec la PR 106.
+Dernière mise à jour : 18/11/2026, avec la PR 107.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : le lot 7, l'assistant des apprenants. Plan validé le 18/11 ; PR 1 sur 5 en revue.
-- **Prochaine PR** : l'assistant des salariés (la réponse sourcée et le renvoi au chapitre). Je la commence sur ton accord.
+- **En cours** : le lot 7, l'assistant des apprenants. Plan validé le 18/11 ; PR 1 et 2 sur 5 en revue.
+- **Prochaine PR** : les questions sans réponse, remontées au créateur. Je la commence sur ton accord.
 - **En parallèle** : ton test du palier 7 du lot 6 (section 3).
 - **Ce qui t'attend** : 7 choses à faire, 5 décisions, 4 tests à jouer (section 3).
 
@@ -20,8 +20,8 @@ Un salarié pose sa question ; l'assistant répond à partir des formations publ
 | | PR | Contenu |
 | --- | --- | --- |
 | ☑ | Plan | Validé le 18/11 |
-| ◐ | **1. L'index** (PR 106) ← en revue | Qdrant dans Docker ; les fragments des formations publiées (présentation, étapes des tutos avec leur temps, leçons texte, jamais un quiz ni un brouillon) gardés dans MySQL avec leur vecteur ; leur sens par OpenAI et leurs mots ; la mise à jour chaque minute ; l'état de l'index et « Reconstruire » dans Statut |
-| ☐ | 2. L'assistant des salariés | La réponse sourcée et le renvoi au chapitre ; l'Assistant du menu et le bouton dans le lecteur ; 30 questions par jour et par personne ; le modèle réglable (Haiku, Sonnet pour les questions qui mêlent plusieurs formations) |
+| ◐ | 1. L'index (PR 106) ← en revue | Qdrant dans Docker ; les fragments des formations publiées (présentation, étapes des tutos avec leur temps, leçons texte, jamais un quiz ni un brouillon) gardés dans MySQL avec leur vecteur ; leur sens par OpenAI et leurs mots ; la mise à jour chaque minute ; l'état de l'index et « Reconstruire » dans Statut |
+| ◐ | **2. L'assistant des salariés** (PR 107) ← en revue | « Assistant » dans le menu de chacun, et « Demander à l'assistant » à côté de chaque leçon : la réponse s'écrit au fil de l'eau, cite ses sources et ouvre la leçon au bon moment ; « je ne sais pas » quand rien ne couvre la question. 30 questions par jour et par personne ; les modèles et la limite dans Réglages, Claude (Haiku, Sonnet pour les questions qui mêlent trois formations ou plus) ; chaque question gardée avec son coût |
 | ☐ | 3. Les questions sans réponse | La remontée au créateur, regroupées par sens ; anonymes par défaut, réglable par l'entreprise ; « En faire un tuto » et l'outil de la conversation |
 | ☐ | 4. Documents et vidéos envoyées | Le texte des PDF et des fichiers Word joints ; la transcription des vidéos envoyées, avec leurs temps |
 | ☐ | 5. Les acheteurs | L'assistant sur leurs seuls achats ; leurs questions vont à l'entreprise qui vend |

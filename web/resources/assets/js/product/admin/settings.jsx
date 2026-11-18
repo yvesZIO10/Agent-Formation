@@ -322,6 +322,11 @@ function VoiceListen({ values, set }) {
 
 /* ------------------------------------------------------- Declarations */
 
+const CLAUDE_MODELS = [
+    { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
+    { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
+    { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+];
 const sw = (key, label, hint, extra) => ({ key, type: 'switch', label, hint, ...extra });
 const txt = (key, label, extra) => ({ key, type: 'text', label, ...extra });
 const secret = (key, label, extra) => ({ key, type: 'secret', label, ...extra });
@@ -669,7 +674,18 @@ const PAGES = () => ({
     },
     claude: {
         title: 'Claude',
-        sections: [{ fields: [secret('anthropic.api_key', __('Anthropic API key'), { hint: __('The desktop agents reach Claude through the platform: this key stays here and never reaches them.') })] }],
+        sections: [
+            { fields: [secret('anthropic.api_key', __('Anthropic API key'), { hint: __('The desktop agents reach Claude through the platform: this key stays here and never reaches them.') })] },
+            {
+                // Lot 7, PR 2: the assistant of the learners.
+                title: __('Assistant of the learners'),
+                fields: [
+                    { key: 'assistant.model', type: 'select', label: __('Model'), default: 'claude-haiku-5-5', options: CLAUDE_MODELS, hint: __('Answers the questions, from the extracts of the courses.') },
+                    { key: 'assistant.model_complex', type: 'select', label: __('Model for the questions that mix several courses'), default: 'claude-sonnet-5-5', options: CLAUDE_MODELS, hint: __('When the extracts found come from three courses or more.') },
+                    { key: 'assistant.daily_limit', type: 'number', min: 1, max: 500, required: true, default: '30', label: __('Questions a day per person'), hint: __('The counter starts again at midnight.') },
+                ],
+            },
+        ],
     },
     voice: {
         title: __('Voice-over'),

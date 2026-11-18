@@ -192,5 +192,5 @@ export function LearnCourse({ workspaceId = null, crumb = null, community = true
             toast.error(humanError(e));
         }
     };
-    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={crumb ?? { to: '/app/catalogue', label: __('Catalogue') }} community={community} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} initialAt={search.get('at') === null ? null : Number(search.get('at'))} question={search.get('question')} />;
+    return <CourseReader key={course.id} course={course} workspace={workspace} crumb={crumb ?? { to: '/app/catalogue', label: __('Catalogue') }} community={community} assistant={!workspaceId} startLabel={course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} initialAt={search.get('at') === null ? null : Number(search.get('at'))} question={search.get('question')} />;
 }
