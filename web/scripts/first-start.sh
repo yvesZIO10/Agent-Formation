@@ -79,6 +79,13 @@ if [ ! -f .env.media ]; then
     log "Clés du stockage des vidéos générées dans .env.media."
 fi
 
+# The key of the search index of the assistant (lot 7), shared by the index and the application only.
+if [ ! -f .env.qdrant ]; then
+    umask 077
+    printf 'QDRANT__SERVICE__API_KEY=%s\n' "$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')" > .env.qdrant
+    log "Clé de l'index de recherche générée dans .env.qdrant."
+fi
+
 if [ -z "$(value ADMIN_EMAIL)" ]; then
     fail "renseignez ADMIN_EMAIL dans .env (premier administrateur), puis relancez."
     exit 2

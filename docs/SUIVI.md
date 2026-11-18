@@ -2,29 +2,31 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 18/11/2026, avec la PR 105.
+Dernière mise à jour : 18/11/2026, avec la PR 106.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : le lot 6, palier 7 (super-admin et finitions). Les 6 PR sont faites.
-- **Prochaine étape** : ton test du palier 7 (section 3). Ensuite, je te soumets le plan du lot 7 ; rien ne démarre sans ton accord.
+- **En cours** : le lot 7, l'assistant des apprenants. Plan validé le 18/11 ; PR 1 sur 5 en revue.
+- **Prochaine PR** : l'assistant des salariés (la réponse sourcée et le renvoi au chapitre). Je la commence sur ton accord.
+- **En parallèle** : ton test du palier 7 du lot 6 (section 3).
 - **Ce qui t'attend** : 7 choses à faire, 5 décisions, 4 tests à jouer (section 3).
 
-## 2. Maintenant : le palier 7
+## 2. Maintenant : le lot 7, l'assistant des apprenants
+
+Un salarié pose sa question ; l'assistant répond à partir des formations publiées de son entreprise, cite ses sources et ouvre la vidéo au bon chapitre. Ce que rien ne couvre remonte au créateur comme idée de tuto.
 
 | | PR | Contenu |
 | --- | --- | --- |
-| ☑ | Plan (PR 98) | Validé le 17/11 |
-| ☑ | 1. Tableau de bord (PR 99) | Les chiffres de la plateforme et de chaque entreprise |
-| ☑ | 2. Modération (PR 101) | Les signalements de toutes les entreprises, ceux en attente depuis plus de 7 jours marqués ; « Signaler cette formation » sur la vitrine, ouvert à tout visiteur ; le journal. Tu agis en tant que « la plateforme » |
-| ☑ | 3. Modèles par défaut (PR 102) | L'attestation et les relances par défaut, dans Réglages, Formation. Une entreprise suit chaque texte qu'elle n'a pas modifié, tout de suite |
-| ☑ | 4. Responsable d'équipe (PR 103) | Une marque posée dans l'équipe par l'admin : un apprenant responsable suit ses équipes, voit leurs relances et leur attribue des formations ; la marque n'enlève rien aux autres rôles |
-| ☑ | 5. Apparence (PR 104) | Dans « Entreprise » : le logo remplace celui d'Agent-Formation en haut du menu, la couleur couvre tout l'espace (clair et sombre), le mot d'accueil s'affiche sur l'accueil |
-| ☑ | 6. Support (PR 105) | Sur la fiche d'une entreprise, « Ouvrir en lecture seule » avec un motif choisi (demande du client, incident, contrôle) : ses formations, ses équipes, son suivi, sans aucun bouton qui écrit. Chaque ouverture est inscrite au journal d'audit d'abord, et l'entreprise la voit dans « Entreprise », signée « La plateforme ». Le « Journal d'audit » du super-admin : tout le journal, filtré par entreprise, type et date, avec la vérification de la chaîne |
+| ☑ | Plan | Validé le 18/11 |
+| ◐ | **1. L'index** (PR 106) ← en revue | Qdrant dans Docker ; les fragments des formations publiées (présentation, étapes des tutos avec leur temps, leçons texte, jamais un quiz ni un brouillon) gardés dans MySQL avec leur vecteur ; leur sens par OpenAI et leurs mots ; la mise à jour chaque minute ; l'état de l'index et « Reconstruire » dans Statut |
+| ☐ | 2. L'assistant des salariés | La réponse sourcée et le renvoi au chapitre ; l'Assistant du menu et le bouton dans le lecteur ; 30 questions par jour et par personne ; le modèle réglable (Haiku, Sonnet pour les questions qui mêlent plusieurs formations) |
+| ☐ | 3. Les questions sans réponse | La remontée au créateur, regroupées par sens ; anonymes par défaut, réglable par l'entreprise ; « En faire un tuto » et l'outil de la conversation |
+| ☐ | 4. Documents et vidéos envoyées | Le texte des PDF et des fichiers Word joints ; la transcription des vidéos envoyées, avec leurs temps |
+| ☐ | 5. Les acheteurs | L'assistant sur leurs seuls achats ; leurs questions vont à l'entreprise qui vend |
 
-Les 6 PR sont faites : tu joues le test du palier (section 3).
+**Ton test du lot** : Awa demande « Comment mettre un texte en gras ? » : la réponse cite le tuto et ouvre la vidéo au bon chapitre. Puis une question que rien ne couvre : l'assistant dit qu'il ne sait pas, et la question apparaît chez toi.
 
 ## 3. Ce qui t'attend
 
@@ -70,8 +72,8 @@ Les 6 PR sont faites : tu joues le test du palier (section 3).
 | ☑ | 3. Conversation du créateur | Demander et corriger un tuto en conversation, canevas du scénario, confirmations par bouton |
 | ☑ | 4. Envoi et lecture | La vidéo part sur la plateforme et se lit en streaming chiffré |
 | ◐ | 5. Montage automatique | Tout est codé ; reste ton test client (section 3) |
-| ◐ | **6. Système e-learning** | Paliers 1 à 6 faits, palier 7 en cours (détail ci-dessous) |
-| ☐ | 7. Assistant des apprenants | Un salarié pose sa question ; l'assistant répond à partir des contenus de son entreprise et ouvre la vidéo au bon chapitre |
+| ◐ | 6. Système e-learning | Les 7 paliers faits ; reste ton test du palier 7 (détail ci-dessous) |
+| ◐ | **7. Assistant des apprenants** | Un salarié pose sa question ; l'assistant répond à partir des contenus de son entreprise et ouvre la vidéo au bon chapitre (section 2) |
 | ☐ | 8. Mise à jour automatique | Quand un logiciel change, seuls les chapitres touchés sont refilmés, validés par toi |
 | ☐ | 9. Industrialisation | Installateur MSI signé, supervision des postes, sauvegardes, export SCORM et xAPI, stockage des vidéos en service réel |
 | ⏸ | Fonctions C1 à C13 | Seulement quand tu les demandes |
@@ -88,7 +90,7 @@ Les 6 PR sont faites : tu joues le test du palier (section 3).
 | ☑ | 6. Place de marché | 89 à 97 | À jouer |
 | ◐ | 7. Super-admin et finitions | 98 à 105 | À jouer |
 
-**L'ordre de la suite** : finir le palier 7, puis le lot 7, le 8 et le 9. Au début de chaque lot, je te soumets son plan et je ne code rien avant ton accord.
+**L'ordre de la suite** : le lot 7, puis le 8 et le 9. Au début de chaque lot, je te soumets son plan et je ne code rien avant ton accord.
 
 ## 5. De mon côté, hors palier
 
@@ -114,6 +116,12 @@ Les 6 PR sont faites : tu joues le test du palier (section 3).
 - Le responsable d'équipe est une marque posée dans l'équipe ; elle ajoute des droits sans en retirer. Il attribue à ses équipes et à leurs membres, jamais à toute l'entreprise.
 - Le super-admin modère toute la plateforme en tant que « la plateforme » : les entreprises ne voient pas son nom. Tout visiteur, même sans compte, peut signaler une formation de la vitrine (5 signalements par heure au plus par connexion).
 - Le support ouvre une entreprise en lecture seule, dans le super-admin, avec un motif choisi dans une liste ; sans inscription au journal d'audit, rien ne s'ouvre. L'entreprise voit quand et pourquoi, signé « La plateforme ».
+
+**Assistant des apprenants**
+- Il ne répond qu'à partir des formations publiées que la personne peut lire, et le dit quand il ne sait pas ; jamais un quiz, jamais un brouillon, jamais une autre entreprise.
+- L'index : Qdrant, à côté de MySQL qui garde les fragments et leurs vecteurs (l'index se reconstruit sans rien payer de nouveau). Le sens par OpenAI (text-embedding-3-small, la clé de la voix off), les mots en plus.
+- Il lit les tutos, les leçons texte, les documents joints et les vidéos envoyées, transcrites.
+- L'acheteur de la place de marché l'a sur ses seuls achats.
 
 **Place de marché**
 - La plateforme encaisse, garde sa commission et reverse aux entreprises par Paystack Transfers.

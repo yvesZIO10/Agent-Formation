@@ -18,6 +18,9 @@ final class PrivacyDatabaseEraser
         'workspace',
         'subscription',
         'order',
+        // Ids and dates only, no foreign key: the cron finds a course gone there, takes its points out of the
+        // index of the assistant, then deletes the row (lot 7).
+        'knowledge_course',
     ];
 
     /**
@@ -70,6 +73,7 @@ final class PrivacyDatabaseEraser
         'quiz_attempt',
         'quiz_question',
         'quiz',
+        'knowledge_chunk',
         'lesson_resource',
         'lesson',
         'course_file',
