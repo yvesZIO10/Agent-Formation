@@ -2,14 +2,14 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 18/11/2026, avec la PR 108.
+Dernière mise à jour : 18/11/2026, avec la PR 109.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : le lot 7, l'assistant des apprenants. Plan validé le 18/11 ; PR 1 à 3 sur 5 en revue.
-- **Prochaine PR** : les documents joints et les vidéos envoyées, lus par l'assistant. Je la commence sur ton accord.
+- **En cours** : le lot 7, l'assistant des apprenants. Plan validé le 18/11 ; PR 1 à 4 sur 5 en revue.
+- **Prochaine PR** : l'assistant pour les acheteurs de la place de marché, la dernière du lot. Je la commence sur ton accord.
 - **En parallèle** : ton test du palier 7 du lot 6 (section 3).
 - **Ce qui t'attend** : 7 choses à faire, 5 décisions, 4 tests à jouer (section 3).
 
@@ -22,8 +22,8 @@ Un salarié pose sa question ; l'assistant répond à partir des formations publ
 | ☑ | Plan | Validé le 18/11 |
 | ◐ | 1. L'index (PR 106) ← en revue | Qdrant dans Docker ; les fragments des formations publiées (présentation, étapes des tutos avec leur temps, leçons texte, jamais un quiz ni un brouillon) gardés dans MySQL avec leur vecteur ; leur sens par OpenAI et leurs mots ; la mise à jour chaque minute ; l'état de l'index et « Reconstruire » dans Statut |
 | ◐ | 2. L'assistant des salariés (PR 107) ← en revue | « Assistant » dans le menu de chacun, et « Demander à l'assistant » à côté de chaque leçon : la réponse s'écrit au fil de l'eau, cite ses sources et ouvre la leçon au bon moment ; « je ne sais pas » quand rien ne couvre la question. 30 questions par jour et par personne ; les modèles et la limite dans Réglages, Claude (Haiku, Sonnet pour les questions qui mêlent trois formations ou plus) ; chaque question gardée avec son coût |
-| ◐ | **3. Les questions sans réponse** (PR 108) ← en revue | Dans Inspiration, l'onglet « Demandé par vos salariés » : Haiku range chaque question avec celles qui demandent la même chose, dite autrement (« congé » et « vacances » ensemble, « maladie » à part), chaque groupe une idée de tuto ; « En faire un tuto » ouvre une conversation pré-remplie et le groupe passe « en cours » ; « Écarter », « Rouvrir ». Anonymes par défaut, l'entreprise peut montrer les noms (Entreprise, Assistant des apprenants). Dans la conversation du créateur, l'outil qui les liste, sans noms |
-| ☐ | 4. Documents et vidéos envoyées | Le texte des PDF et des fichiers Word joints ; la transcription des vidéos envoyées, avec leurs temps |
+| ◐ | 3. Les questions sans réponse (PR 108) ← en revue | Dans Inspiration, l'onglet « Demandé par vos salariés » : Haiku range chaque question avec celles qui demandent la même chose, dite autrement (« congé » et « vacances » ensemble, « maladie » à part), chaque groupe une idée de tuto ; « En faire un tuto » ouvre une conversation pré-remplie et le groupe passe « en cours » ; « Écarter », « Rouvrir ». Anonymes par défaut, l'entreprise peut montrer les noms (Entreprise, Assistant des apprenants). Dans la conversation du créateur, l'outil qui les liste, sans noms |
+| ◐ | **4. Documents et vidéos envoyées** (PR 109) ← en revue | Les pages des PDF (pdftotext, ajouté à l'image) et le texte des fichiers Word, leçon ou pièce jointe ; ce qui est dit dans les vidéos et les sons envoyés, transcrit par OpenAI avec ses temps (0,006 $ la minute). Chaque fichier lu une seule fois, son coût gardé ; ce qui ne se lit pas est mis de côté ; sans clé OpenAI, les sons attendent |
 | ☐ | 5. Les acheteurs | L'assistant sur leurs seuls achats ; leurs questions vont à l'entreprise qui vend |
 
 **Ton test du lot** : Awa demande « Comment mettre un texte en gras ? » : la réponse cite le tuto et ouvre la vidéo au bon chapitre. Puis une question que rien ne couvre : l'assistant dit qu'il ne sait pas, et la question apparaît chez toi.

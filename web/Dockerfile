@@ -42,7 +42,8 @@ RUN mkdir -p /opt/whisper \
 FROM php:8.5.12-fpm-bookworm AS php-base
 
 # Runtime system packages only: no git, no build headers (US-051). unzip is
-# kept for Composer archive extraction; curl serves the HEALTHCHECK.
+# kept for Composer archive extraction; curl serves the HEALTHCHECK; pdftotext
+# (poppler-utils) reads the PDF of the courses for the assistant (lot 7).
 # Debian security updates are applied at build time, as the base image ages
 # between two bumps of its tag.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
@@ -51,6 +52,7 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     supervisor \
     unzip \
     curl \
+    poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # Install PHP extensions helper

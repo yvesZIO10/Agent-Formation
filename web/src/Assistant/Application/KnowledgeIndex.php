@@ -36,6 +36,7 @@ final class KnowledgeIndex
         private EntityManagerInterface $em,
         private WorkspaceScope $scope,
         private KnowledgeSources $sources,
+        private KnowledgeFiles $files,
         private Embeddings $embeddings,
         private Qdrant $qdrant,
         private ?LoggerInterface $logger = null,
@@ -53,6 +54,8 @@ final class KnowledgeIndex
         $now ??= new DateTimeImmutable();
         $this->qdrant->ensure();
         $this->forgetGone();
+        // The files of the courses read first: their courses are read again in this same pass (PR 4).
+        $this->files->readPending();
         foreach ($this->dueCourses($now) as $bytes) {
             $course = $this->em->find(CourseEntity::class, new Id(Uuid::fromBytes($bytes)->toString()));
             if ($course instanceof CourseEntity) {

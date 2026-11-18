@@ -12,15 +12,17 @@ use Learning\Domain\Entities\LessonEntity;
 /**
  * What the assistant may read of a course, cut in fragments (lot 7, PR 1): its presentation; each step of a filmed
  * tutorial with what the voice says and its time in the video; the passages of a text lesson; the title of every
- * other lesson. Never a quiz: the assistant would give its answers away. The documents and the videos sent come in
- * PR 4.
+ * other lesson; the pages of its PDF and Word files, and what is said in its videos and sounds sent, with their times
+ * (PR 4). Never a quiz: the assistant would give its answers away.
  */
 final class KnowledgeSources
 {
     /** A passage of a text lesson stays under this many characters: one idea, one citation. */
     private const PASSAGE = 1200;
+    /** What is said is cut every minute or so, at the end of a sentence: a moment to open the video at. */
+    private const MOMENT_MS = 60_000;
 
-    public function __construct(private Courses $courses, private MediaPlayback $playback)
+    public function __construct(private Courses $courses, private MediaPlayback $playback, private KnowledgeFiles $files)
     {
     }
 
@@ -53,6 +55,20 @@ final class KnowledgeSources
             }
             foreach (self::passages(self::text((string) $lesson->getBody())) as $passage) {
                 $chunks[] = self::chunk($lesson, 'text', $label, $passage);
+            }
+            foreach ($this->files->ofLesson($lesson) as $file) {
+                if ($file['kind'] === 'transcript') {
+                    foreach (self::moments($file['content']) as $moment) {
+                        $chunks[] = self::chunk($lesson, 'transcript', $label, $moment['text'], $moment['start_ms'], $moment['end_ms']);
+                    }
+                    continue;
+                }
+                foreach ($file['content'] as $page) {
+                    $where = $page['page'] === null ? "$label › {$file['name']}" : "$label › {$file['name']}, page {$page['page']}";
+                    foreach (self::passages((string) $page['text']) as $passage) {
+                        $chunks[] = self::chunk($lesson, 'document', $where, $passage);
+                    }
+                }
             }
             // A lesson with nothing to read still has a title that answers « where is… ».
             if (count($chunks) === $before) {
@@ -104,6 +120,32 @@ final class KnowledgeSources
         }
 
         return $passages;
+    }
+
+    /**
+     * The segments said, gathered a minute or so at a time: each moment with where it starts and ends.
+     *
+     * @param list<array<string,mixed>> $segments
+     * @return list<array{start_ms: int, end_ms: int, text: string}>
+     */
+    public static function moments(array $segments): array
+    {
+        $moments = [];
+        $current = null;
+        foreach ($segments as $s) {
+            if ($current !== null && ((int) $s['end_ms'] - $current['start_ms'] > self::MOMENT_MS || mb_strlen($current['text']) > self::PASSAGE)) {
+                $moments[] = $current;
+                $current = null;
+            }
+            $current = $current === null
+                ? ['start_ms' => (int) $s['start_ms'], 'end_ms' => (int) $s['end_ms'], 'text' => (string) $s['text']]
+                : ['start_ms' => $current['start_ms'], 'end_ms' => (int) $s['end_ms'], 'text' => "{$current['text']} {$s['text']}"];
+        }
+        if ($current !== null) {
+            $moments[] = $current;
+        }
+
+        return $moments;
     }
 
     /** @return list<string> sentences, none longer than a passage */
