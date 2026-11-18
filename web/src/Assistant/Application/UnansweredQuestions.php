@@ -90,8 +90,10 @@ final class UnansweredQuestions
     public function of(WorkspaceEntity $workspace): array
     {
         $rows = $this->db->fetchAllAssociative(
-            "SELECT q.id, q.group_id, q.user_id, q.question, q.embedding, q.handled, q.created_at, TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS name"
-                . " FROM learner_question q JOIN user u ON u.id = q.user_id WHERE q.workspace_id = ? AND q.status = 'unanswered'"
+            "SELECT q.id, q.group_id, q.user_id, q.question, q.embedding, q.handled, q.created_at, TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS name,"
+                // A buyer of the market place is counted, never named (lot 7, PR 5).
+                . ' (q.user_id = w.owner_id OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = q.workspace_id AND m.user_id = q.user_id)) AS member'
+                . " FROM learner_question q JOIN user u ON u.id = q.user_id JOIN workspace w ON w.id = q.workspace_id WHERE q.workspace_id = ? AND q.status = 'unanswered'"
                 . " AND (q.handled IS NULL OR q.handled = 'requested') AND q.created_at >= ? ORDER BY q.created_at DESC, q.id DESC LIMIT " . self::MAX,
             [$workspace->getId()->getValue()->getBytes(), (new DateTimeImmutable('-' . self::DAYS . ' days'))->format('Y-m-d H:i:s')],
             [ParameterType::BINARY],
@@ -193,7 +195,8 @@ final class UnansweredQuestions
                 'phrasings' => array_slice($phrasings, 1, self::PHRASINGS),
                 'count' => count($rows),
                 'people' => count(array_unique(array_column($rows, 'user_id'))),
-                'names' => $names ? array_values(array_unique(array_column($rows, 'name'))) : null,
+                'names' => $names ? array_values(array_unique(array_column(array_filter($rows, static fn(array $r): bool => (bool) $r['member']), 'name'))) : null,
+                'buyers' => count(array_unique(array_column(array_filter($rows, static fn(array $r): bool => !$r['member']), 'user_id'))),
                 'last_at' => strtotime((string) $first['created_at']),
                 'ids' => array_map(static fn(array $r): string => Uuid::fromBytes($r['id'])->toString(), $rows),
             ];
