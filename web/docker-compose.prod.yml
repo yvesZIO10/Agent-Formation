@@ -1,0 +1,63 @@
+# The server of the pilot (docs/EXPLOITATION.md), on top of docker-compose.yml:
+# HTTPS by Caddy (Let's Encrypt) and the videos in an S3 bucket. The SMTP server
+# comes from .env as in local: the application refuses Mailpit in production.
+# Selected by COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml in .env, so
+# every docker compose command of the server uses it.
+
+services:
+  app:
+    # Nothing published: Caddy is the only way in.
+    ports: !reset []
+    environment:
+      ENVIRONMENT: "prod"
+      # The domain alone, no https:// (the links of e-mails and payments).
+      SITE_DOMAIN: "${SITE_DOMAIN:?SITE_DOMAIN must be set in .env: the domain of the platform}"
+      # Caddy only: the client address and HTTPS it announces are believed.
+      TRUSTED_PROXY_IPS: "10.210.0.10"
+      MEDIA_S3_ENDPOINT: "${MEDIA_S3_ENDPOINT:?MEDIA_S3_ENDPOINT must be set in .env: the S3 storage of the videos}"
+      # Empty: the workstations reach the bucket at MEDIA_S3_ENDPOINT.
+      MEDIA_S3_PUBLIC_ENDPOINT: "${MEDIA_S3_PUBLIC_ENDPOINT:-}"
+      MEDIA_S3_BUCKET: "${MEDIA_S3_BUCKET:?MEDIA_S3_BUCKET must be set in .env}"
+    depends_on: !override
+      db:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+
+  caddy:
+    image: caddy:2.11.8@sha256:4fcafa98afd1c2e642e353e3c5cf9ddbe892fcee14bc990e7ba2c5b78e51f9cf
+    container_name: agent_formation_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: "${SITE_DOMAIN:?SITE_DOMAIN must be set in .env}"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificates: kept, or Let's Encrypt limits a domain to 5 a week.
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      default:
+        ipv4_address: 10.210.0.10
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # Local only: the bucket is R2 and the e-mails leave by the SMTP server.
+  storage:
+    profiles: [local]
+  mailpit:
+    profiles: [local]
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.210.0.0/24
+
+volumes:
+  caddy_data:
+  caddy_config:
