@@ -163,6 +163,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'PUT /api/workspaces/[uuid:id]/media/[uuid:mid]/layouts',
         'GET /api/workspaces/[uuid:id]/guide-theme',
         'PUT /api/workspaces/[uuid:id]/guide-theme',
+        'PUT /api/workspaces/[uuid:id]/appearance',
         'GET /api/workspaces/[uuid:id]/guide-theme/preview',
         'GET /api/workspaces/[uuid:id]/logo',
         'POST /api/workspaces/[uuid:id]/logo',

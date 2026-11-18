@@ -51,6 +51,30 @@ export function Logo({ className }) {
     );
 }
 
+/**
+ * The colour of a company over its whole space (lot 6, palier 7, PR 5): as chosen in the light theme, lightened in
+ * the dark one when it is dark, so that it reads; the text on it black or white, whichever contrasts most.
+ */
+export function accentStyle(hex) {
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const luminance = (c) => {
+        const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    // Black and white contrast as much at a luminance of 0.179.
+    const on = (c) => (luminance(c) > 0.179 ? '#111111' : '#ffffff');
+    const dark = luminance(rgb) < 0.25 ? rgb.map((v) => Math.round(v + (255 - v) * 0.45)) : rgb;
+    const css = (c) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    return `:root{--accent:${css(rgb)};--on-accent:${on(rgb)}}[data-mode="dark"]{--accent:${css(dark)};--on-accent:${on(dark)}}`;
+}
+
+/** At the top of the menu: the logo of the company for its members (lot 6, palier 7, PR 5), or the platform's. */
+function Brand({ workspace }) {
+    return workspace && !workspace.is_personal && workspace.logo_url
+        ? <img src={workspace.logo_url} alt={workspace.name} className="h-8 w-auto max-w-40 rounded-md bg-white object-contain p-1" />
+        : <Logo className="text-base" />;
+}
+
 export function ThemeToggle() {
     const [mode, setMode] = useState(document.documentElement.dataset.mode);
     useEffect(() => {
@@ -512,7 +536,7 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
     return (
         <div className="flex h-full flex-col gap-3 px-2 py-3">
             <div className="flex h-9 items-center justify-between pl-2">
-                <Link to="/app" onClick={onNavigate}><Logo className="text-base" /></Link>
+                <Link to="/app" onClick={onNavigate}><Brand workspace={session.workspace} /></Link>
                 {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={onCollapse}><PanelLeft /></IconButton>}
             </div>
             {canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
@@ -595,7 +619,7 @@ function useThreads(session) {
  * sheet on a phone, and the white sheet of content. `sidebar` draws the
  * sidebar's content, given { onNavigate, onCollapse }.
  */
-export function Frame({ sidebar, home, other, bare, wide, children }) {
+export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
     const navigate = useNavigate();
     const [menu, setMenu] = useState(false);
     const [collapsed, setCollapsed] = useState(() => remembered('sidebar_collapsed', '0') === '1');
@@ -651,7 +675,7 @@ export function Frame({ sidebar, home, other, bare, wide, children }) {
                                 {sidebar({ onNavigate: () => setMenu(false) })}
                             </SheetContent>
                         </Dialog>
-                        <Link to={home}><Logo className="text-base" /></Link>
+                        <Link to={home}>{brand ?? <Logo className="text-base" />}</Link>
                     </div>
                     {/* The sheet of content: white, 12 px corners, a hairline. */}
                     <main
@@ -681,6 +705,18 @@ export function AppShell() {
     const session = user ? { user, role: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, reload } : null;
     const conversations = useThreads(session);
     const chat = pathname.startsWith('/app/chat');
+    // The colour of the company, over its whole space, as long as one is in it.
+    const accent = user?.workspace && !user.workspace.is_personal ? user.workspace.appearance?.accent : null;
+    useEffect(() => {
+        if (!accent) {
+            return undefined;
+        }
+        const style = document.createElement('style');
+        style.dataset.companyAccent = '';
+        style.textContent = accentStyle(accent);
+        document.head.append(style);
+        return () => style.remove();
+    }, [accent]);
 
     if (!user) {
         return (
@@ -693,7 +729,7 @@ export function AppShell() {
     return (
         <Session.Provider value={session}>
             <Conversations.Provider value={conversations}>
-                <Frame home="/app" other={user.role === 'admin' ? '/admin' : null} bare={chat} wide={/^\/app\/(catalogue|my-courses|learn\/|courses\/[^/]+\/preview)/.test(pathname)} sidebar={(props) => <SidebarContent session={session} {...props} />}>
+                <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={chat} wide={/^\/app\/(catalogue|my-courses|learn\/|courses\/[^/]+\/preview)/.test(pathname)} sidebar={(props) => <SidebarContent session={session} {...props} />}>
                     {!chat && user.is_email_verified === false && pathname !== '/app/account' && (
                         <Alert variant="warning" className="mb-6">
                             <Mail />

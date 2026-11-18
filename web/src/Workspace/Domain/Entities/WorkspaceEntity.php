@@ -66,6 +66,10 @@ class WorkspaceEntity
     #[ORM\Column(name: 'guide_theme', type: Types::JSON, nullable: true)]
     private ?array $guideTheme = null;
 
+    /** @var array<string,mixed>|null The colour and the welcome of its space (lot 6, palier 7, PR 5), or none. */
+    #[ORM\Column(name: 'appearance', type: Types::JSON, nullable: true)]
+    private ?array $appearance = null;
+
     #[ORM\Column(type: Types::JSON, name: "address", nullable: true)]
     protected null|array|Address $address = null;
 
@@ -237,6 +241,43 @@ class WorkspaceEntity
     public function setGuideTheme(array $theme): void
     {
         $this->guideTheme = $theme;
+    }
+
+    /**
+     * The colour of its space and the word that welcomes its members, each null when not set.
+     *
+     * @return array{accent: ?string, welcome: ?string}
+     */
+    public function getAppearance(): array
+    {
+        $accent = $this->appearance['accent'] ?? null;
+        $welcome = $this->appearance['welcome'] ?? null;
+
+        return [
+            'accent' => is_string($accent) && preg_match('/\A#[0-9a-f]{6}\z/', $accent) === 1 ? $accent : null,
+            'welcome' => is_string($welcome) && $welcome !== '' ? $welcome : null,
+        ];
+    }
+
+    /**
+     * A colour as #rrggbb, a welcome of 500 characters at most; empty or null, none.
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function setAppearance(mixed $accent, mixed $welcome): void
+    {
+        $accent = is_string($accent) ? strtolower(trim($accent)) : $accent;
+        if ($accent !== null && $accent !== '' && (!is_string($accent) || preg_match('/\A#[0-9a-f]{6}\z/', $accent) !== 1)) {
+            throw new \InvalidArgumentException('Choose the colour as #RRGGBB.');
+        }
+        if ($welcome !== null && !is_string($welcome)) {
+            throw new \InvalidArgumentException('The welcome is a text.');
+        }
+        $welcome = trim((string) preg_replace("/\n{3,}/", "\n\n", str_replace("\r", '', (string) $welcome)));
+        if (mb_strlen($welcome) > 500) {
+            throw new \InvalidArgumentException('Write the welcome in 500 characters at most.');
+        }
+        $this->appearance = ['accent' => $accent === '' ? null : $accent, 'welcome' => $welcome === '' ? null : $welcome];
     }
 
     public function getCreatedAt(): DateTimeInterface
