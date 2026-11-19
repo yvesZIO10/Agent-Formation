@@ -71,6 +71,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         $this->normalizeBillingOptions($payload);
         $this->normalizeMarketOptions($payload);
         $this->normalizeAssistantOptions($payload);
+        $this->normalizeAgentOptions($payload);
         $this->normalizeTemplateOptions($payload);
         $this->normalizeServerSettings($payload);
 
@@ -175,6 +176,34 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
             throw new UnprocessableEntityException('Payouts go every week or every month.', 'market.payout_every');
         }
         $payload->market = $market;
+    }
+
+    /**
+     * Where the companies get the agent (mise en service pilote, PR 5): its page on the Microsoft Store, and the
+     * installer kept as a fallback. Empty, or an HTTPS address: Postes opens it in a new tab.
+     */
+    private function normalizeAgentOptions(object $payload): void
+    {
+        if (!isset($payload->agent)) {
+            return;
+        }
+        $agent = (array) $payload->agent;
+        foreach (['store_url', 'installer_url'] as $key) {
+            if (!array_key_exists($key, $agent)) {
+                continue;
+            }
+            $url = trim((string) $agent[$key]);
+            if ($url !== '' && (strlen($url) > 500 || parse_url($url, PHP_URL_SCHEME) !== 'https' || !filter_var($url, FILTER_VALIDATE_URL))) {
+                // A code invalid_…: the screen tells this message again in French, not a generic one.
+                throw new \Presentation\Exceptions\HttpException(
+                    message: 'Give an address that starts with https://.',
+                    param: "agent.{$key}",
+                    errorCode: 'invalid_agent_url',
+                );
+            }
+            $agent[$key] = $url;
+        }
+        $payload->agent = $agent;
     }
 
     /**

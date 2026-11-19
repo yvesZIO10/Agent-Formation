@@ -2,12 +2,30 @@ import { useEffect, useState } from 'react';
 import { MonitorSmartphone } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
-import { api, canManage, canSeeTeams, dateTimeOf, useResource, useSubmit } from '../lib';
+import { api, boot, canManage, canSeeTeams, dateTimeOf, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
-import { Badge, Card } from '../ui/misc';
+import { Badge, Card, badgeLink } from '../ui/misc';
+
+/**
+ * Where to get the agent (mise en service pilote, PR 5): the Microsoft Store, signed by Microsoft and kept up to date,
+ * and the installer as a fallback. Nothing when the super-admin has set neither.
+ */
+function InstallAgent() {
+    const { store, installer } = boot.agent ?? {};
+    if (!store && !installer) {
+        return null;
+    }
+    return (
+        <Card className="mb-4 flex flex-wrap items-center gap-3 p-4" data-testid="install-agent">
+            <p className="min-w-0 flex-1 text-sm text-muted-foreground">{__('Install the agent on your PC, then pair it.')}</p>
+            {store && <Button asChild size="sm"><a href={store} target="_blank" rel="noopener noreferrer">{__('Get it from the Microsoft Store')}</a></Button>}
+            {installer && <a href={installer} target="_blank" rel="noopener noreferrer" className={badgeLink}>{__('Fallback installer')}</a>}
+        </Card>
+    );
+}
 
 /** The agent installed on this computer answers `agent-formation://` links, and always asks before acting. */
 const openAgent = (action, values) => {
@@ -176,11 +194,12 @@ export function Workstations() {
             <PageHeader title={__('Workstations')} description={manager ? __('The PCs of the company. Each one makes the tutorials of the person who paired it.') : __('Your PC makes your tutorials, and only yours.')}>
                 <PairWorkstation workspace={workspace} reload={reload} />
             </PageHeader>
+            <InstallAgent />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && data.data.length === 0 && (
                 <EmptyState icon={MonitorSmartphone} title={__('No workstation yet')}>
-                    {__('Install the app on your PC, then pair it.')}
+                    {boot.agent?.store || boot.agent?.installer ? __('Once the agent is installed, pair your PC.') : __('Install the app on your PC, then pair it.')}
                 </EmptyState>
             )}
             {data && data.data.length > 0 && (

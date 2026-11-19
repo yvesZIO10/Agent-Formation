@@ -1,4 +1,7 @@
 //! Agent de bureau Agent-Formation : explore une consigne, répète le scénario, l'enregistre.
+// Sans fenêtre de console : le paquet du Store le lance tel quel, à l'ouverture de session et aux liens
+// agent-formation:// (main rattache la console du terminal qui le lance, pour les commandes à la main).
+#![windows_subsystem = "windows"]
 mod claude;
 mod ecran;
 mod envoi;
@@ -455,7 +458,14 @@ fn lien(url: &str) -> Result<bool, String> {
                 return Ok(false);
             }
             match relier(adresse, valeur("code")) {
-                Ok(nom) => habillage::informer("Poste relié", &format!("Poste « {nom} » relié à {adresse}. L'agent attend vos demandes."), false),
+                Ok(nom) => {
+                    // L'agent attend ses demandes tout de suite : rien d'autre ne le lance avant la prochaine
+                    // ouverture de session (une seule instance tourne, même si l'installateur l'a déjà lancé).
+                    if let Ok(exe) = std::env::current_exe() {
+                        let _ = std::process::Command::new(exe).arg("servir").spawn();
+                    }
+                    habillage::informer("Poste relié", &format!("Poste « {nom} » relié à {adresse}. L'agent attend vos demandes."), false)
+                }
                 // Un second clic sur le lien rejoue un code déjà consommé : le poste, lui, est relié.
                 Err(_) if poste::coffre_lire(plateforme::COFFRE).is_some_and(|(a, _)| a == adresse) => {
                     habillage::informer("Poste déjà relié", &format!("Ce poste est déjà relié à {adresse}. L'agent attend vos demandes."), false)
@@ -794,6 +804,9 @@ fn connecter(o: &Options) -> Result<bool, String> {
 }
 
 fn main() -> ExitCode {
+    // Lancé depuis un terminal, il y écrit ; lancé par Windows, il n'en a pas et n'en ouvre aucune.
+    // SAFETY: sans argument pointeur ; un échec veut seulement dire qu'il n'y a pas de terminal.
+    unsafe { windows_sys::Win32::System::Console::AttachConsole(windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS) };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let lancer = |o: Options| match o.commande.as_str() {
         "rejouer" => rejouer(&o),
@@ -805,6 +818,8 @@ fn main() -> ExitCode {
         [commande, adresse, code] if commande == "appairer" => appairer(adresse, code),
         [commande, site] if commande == "identifiant" => identifiant(site),
         [commande, url] if commande == "lien" => lien(url),
+        // Sans argument : la tâche de démarrage du paquet du Store, qui ne peut en passer aucun.
+        [] => servir_installe(),
         [commande] if commande == "servir" => servir_installe(),
         // L'habillage de l'agent, à voir sans lancer de tuto.
         [commande] if commande == "apercu" => {

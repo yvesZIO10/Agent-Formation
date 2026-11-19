@@ -26,6 +26,10 @@
     currency: option.billing.currency|default('XOF'),
     recaptcha: option.recaptcha.is_enabled|default(false) ? option.recaptcha.site_key|default(null) : null,
     providers: (identity_providers|default([]))|map((p, key) => {key: key, name: p.getName(), icon: p.getIconSrc()}),
+    agent: {
+      store: option.agent.store_url|default(null) ?: null,
+      installer: option.agent.installer_url|default(null) ?: null,
+    },
     policies: {
       tos: option.policies.tos|default(false) ? true : false,
       privacy: option.policies.privacy|default(false) ? true : false,
