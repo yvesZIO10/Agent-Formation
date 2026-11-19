@@ -4,7 +4,8 @@
 #   bash web/scripts/server-setup.sh
 #
 # Security updates every night, SSH by key only, a firewall open on 22, 80 and 443,
-# Docker with its logs rotated, and 4 GB of swap. A second run changes nothing.
+# Docker with its logs rotated, 4 GB of swap and the backup of the night. A second
+# run changes nothing.
 
 set -euo pipefail
 
@@ -82,6 +83,11 @@ if [ -z "$(swapon --show --noheadings)" ]; then
     swapon /swapfile
     echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
+
+# The backup of the night (scripts/backup.sh), at 3 h, before the restarts of 4 h.
+WEB="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+printf 'MAILTO=""\n0 3 * * * root bash %s/scripts/backup.sh >> /var/log/agent-formation-backup.log 2>&1\n' "$WEB" \
+    > /etc/cron.d/agent-formation
 
 echo
 echo "Serveur prêt. Suite : docs/EXPLOITATION.md, parties 3 et 4."
