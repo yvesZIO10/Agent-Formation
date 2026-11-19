@@ -2,14 +2,14 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 19/11/2026, avec la PR 3 de la mise en service pilote.
+Dernière mise à jour : 19/11/2026, avec la PR 4 de la mise en service pilote.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : la mise en service pilote, pour un premier client avant le lot 8. Les PR 1 et 2 sont fusionnées ; la PR 3, les sauvegardes, est en revue.
-- **Prochaine étape** : ta revue de la PR 3, puis la PR 4, les e-mails et les alertes.
+- **En cours** : la mise en service pilote, pour un premier client avant le lot 8. Les PR 1 à 3 sont fusionnées ; la PR 4, les e-mails et les alertes, est en revue.
+- **Prochaine étape** : ta revue de la PR 4, puis la PR 5, l'agent au Microsoft Store.
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
 - **Ce qui t'attend** : 9 choses à faire, 2 décisions, 5 tests à jouer (section 3).
 
@@ -22,8 +22,8 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ☑ | Plan | Validé le 18/11 |
 | ☑ | 1. Le déploiement | Fusionné le 18/11 (PR 111). Le HTTPS automatique par Caddy (Let's Encrypt). La préparation du serveur : mises à jour de sécurité chaque nuit, SSH par clé seule, pare-feu, Docker, journaux limités. Le premier démarrage en mode serveur, la mise à jour en une commande, et le guide `docs/EXPLOITATION.md` |
 | ☑ | 2. Les vidéos sur R2 | Fusionné le 19/11 (PR 112). Le stockage accepte une clé R2 limitée à son compartiment. Le guide explique le compartiment, sa règle CORS et sa clé. Statut montre le stockage, la lecture dans le navigateur et le préparateur de vidéos ; l'index y était déjà. L'essai sur un vrai R2 attend ton compte Cloudflare |
-| ◐ | **3. Les sauvegardes** ← en revue | Chaque nuit à 3 h, la base et les fichiers envoyés, chiffrés, vont dans un second compartiment R2 avec sa propre clé, gardés 30 jours. La restauration vérifie la sauvegarde puis demande RESTAURER ; essayée en local sur une pile jetable : base et fichiers identiques |
-| ☐ | 4. Les e-mails et les alertes | Brevo et les enregistrements SPF, DKIM et DMARC. Un e-mail, limité, à chaque erreur grave et quand une tâche ou un service s'arrête. Une surveillance externe gratuite |
+| ☑ | 3. Les sauvegardes | Fusionné le 19/11 (PR 113). Chaque nuit à 3 h, la base et les fichiers envoyés, chiffrés, vont dans un second compartiment R2 avec sa propre clé, gardés 30 jours. La restauration vérifie la sauvegarde puis demande RESTAURER ; essayée en local sur une pile jetable : base et fichiers identiques |
+| ◐ | **4. Les e-mails et les alertes** ← en revue | Chaque erreur grave t'arrive par e-mail, 15 minutes au moins entre deux, la même comptée une fois. /health dit aussi les tâches planifiées, le stockage, le préparateur et la sauvegarde de la nuit, que Better Stack (gratuit) surveille. Statut montre la dernière sauvegarde. Le guide pose Brevo, DKIM et DMARC |
 | ☐ | 5. L'agent au Microsoft Store | Le paquet MSIX à notre nom, avec le lien `agent-formation://` et le démarrage avec Windows. Le lien dans Postes, avec l'installateur actuel en secours. La fiche du Store, prête |
 | ☐ | 6. La mise en ligne, ensemble | Le vrai serveur, le domaine, tes clés, et le parcours client complet |
 
@@ -42,7 +42,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ☐ | Dans Réglages, Facturation : la commission, le délai de remboursement, le rythme des reversements | Sinon : 20 %, 14 jours, chaque mois |
 | ☐ | Fixer les vrais prix des sièges et de la minute en plus | Les prix actuels sont provisoires |
 | ☐ | Mettre à jour l'agent de ton PC | Il a encore l'ancienne version |
-| ☐ | Créer les comptes du pilote : Cloudflare (le domaine, deux compartiments R2), Hetzner (CPX31, environ 15 € par mois), Brevo, Microsoft Partner Center (particulier, gratuit) | Pour les PR 2 à 6 de la mise en service |
+| ☐ | Créer les comptes du pilote : Cloudflare (le domaine, deux compartiments R2), Hetzner (CPX31, environ 15 € par mois), Brevo, Better Stack Uptime (gratuit), Microsoft Partner Center (particulier, gratuit) | Pour les PR 2 à 6 de la mise en service |
 | ☐ | Fixer un plafond de dépense dans la console d'Anthropic | 50 $ par mois proposé |
 
 ### À décider

@@ -83,6 +83,23 @@ final class VideoStatusTest extends HttpTestCase
         self::assertSame('stale', $this->videos()['worker'], 'past 30 minutes the platform gives its job up');
     }
 
+    /** What the outside monitor reads (PR 4): one boolean per service, never a host nor a key. */
+    public function testTheHealthTellsAStoppedWorker(): void
+    {
+        $store = $this->service(MediaStore::class);
+        $store->put('status/ping.txt', 'ping', 'text/plain');
+        $response = $this->request('GET', '/health', null);
+        $checks = $this->json($response)['checks'];
+
+        self::assertSame(503, $response->getStatusCode(), 'no worker call yet');
+        self::assertFalse($checks['video_worker']);
+        self::assertArrayHasKey('scheduled_tasks', $checks);
+        self::assertTrue($checks['video_storage']);
+        self::assertArrayNotHasKey('backup', $checks, 'the backup is watched on the server only');
+        self::assertStringNotContainsString($store->bucket(), (string) $response->getBody());
+        self::assertStringNotContainsString(':8333', (string) $response->getBody());
+    }
+
     public function testACustomerNeverSeesIt(): void
     {
         self::assertSame(401, $this->request('GET', '/admin/api/status', $this->company('alpha')->owner)->getStatusCode());

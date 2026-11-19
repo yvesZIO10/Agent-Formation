@@ -11,6 +11,7 @@ use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Cron\Application\Services\SchedulerHealthProbe;
+use Presentation\RequestHandlers\Health\HealthRequestHandler;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -34,6 +35,8 @@ class StatusApi extends AdminApi implements
         private string $version,
         private MediaStore $store,
         private MediaWorkerHeartbeat $worker,
+        #[Inject('config.dirs.private')]
+        private string $privateDir,
     ) {
     }
 
@@ -73,6 +76,12 @@ class StatusApi extends AdminApi implements
         $data['version'] = $this->version;
         $data['cron'] = $this->scheduler->status();
         $data['videos'] = $this->videos($request);
+        // The backup of the night (scripts/backup.sh), on the server only.
+        $backup = HealthRequestHandler::lastBackup($this->privateDir);
+        $data['backup'] = [
+            'at' => $backup === null ? null : date(DATE_ATOM, $backup),
+            'fresh' => $backup !== null && time() - $backup <= HealthRequestHandler::BACKUP_MAX_AGE,
+        ];
 
         return new JsonResponse($data);
     }

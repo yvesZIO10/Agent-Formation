@@ -90,4 +90,4 @@ printf 'MAILTO=""\n0 3 * * * root bash %s/scripts/backup.sh >> /var/log/agent-fo
     > /etc/cron.d/agent-formation
 
 echo
-echo "Serveur prêt. Suite : docs/EXPLOITATION.md, parties 3 et 4."
+echo "Serveur prêt. Suite : docs/EXPLOITATION.md, parties 3 à 5."
