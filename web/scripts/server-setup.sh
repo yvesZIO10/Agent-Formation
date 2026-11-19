@@ -84,4 +84,4 @@ if [ -z "$(swapon --show --noheadings)" ]; then
 fi
 
 echo
-echo "Serveur prêt. Suite : docs/EXPLOITATION.md, « Premier démarrage »."
+echo "Serveur prêt. Suite : docs/EXPLOITATION.md, parties 3 et 4."
