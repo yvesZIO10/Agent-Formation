@@ -12,6 +12,8 @@ use Monolog\Level;
 use Monolog\Logger;
 use Monolog\Processor\PsrLogMessageProcessor;
 use Psr\Log\LoggerInterface;
+use Shared\Infrastructure\Alerts\AlertHandler;
+use Shared\Infrastructure\Alerts\Alerts;
 use Shared\Infrastructure\ServiceProviderInterface;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
 
@@ -48,6 +50,9 @@ class LoggerServiceProvider implements ServiceProviderInterface
             Level::Error,
             bubble: false,
         ));
+
+        // Pushed last, it runs first: every error also waits for the e-mail of the operator (SendAlerts).
+        $logger->pushHandler(new AlertHandler(new Alerts($this->logDir)));
 
         $logger->pushProcessor(new PsrLogMessageProcessor());
 

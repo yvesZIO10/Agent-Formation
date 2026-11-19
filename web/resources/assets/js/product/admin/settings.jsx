@@ -1177,6 +1177,12 @@ export function StatusScreen() {
                                 text={data.cron.last_run_at ? dateTimeOf(Date.parse(data.cron.last_run_at) / 1000) : __('Never')}
                                 hint={{ missing: __('Never run. Ensure the cron job is set up.'), stale: __('Late. Ensure the cron job is set up.') }[data.cron.health]}
                             />
+                            <Check
+                                label={__('Backup of the night')}
+                                ok={data.environment === 'prod' ? data.backup.fresh : null}
+                                text={data.backup.at ? dateTimeOf(Date.parse(data.backup.at) / 1000) : __('Never')}
+                                hint={data.environment === 'prod' && !data.backup.fresh ? __('None for more than a day. See /var/log/agent-formation-backup.log on the server.') : null}
+                            />
                             <Check label={__('Version')} ok={null} text={data.version} />
                         </ul>
                     </Card>

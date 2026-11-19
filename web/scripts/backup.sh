@@ -28,4 +28,6 @@ docker compose exec -T app tar -C /var/www/html -czf - var/private public/upload
 for file in base.sql.gz.enc fichiers.tar.gz.enc; do
     s3 -T "$WORK/$file" "$(object "$DAY/$file")"
 done
+# What /health and Statut read: the time of the last backup in its bucket.
+docker compose exec -T app touch /var/www/html/var/private/backup.ok
 log "Sauvegarde du $DAY envoyée : $(du -ch "$WORK"/*.enc | tail -n 1 | cut -f1)."
