@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api;
 
+use Agent\Application\MediaJobs;
+use Agent\Infrastructure\MediaStore;
+use Agent\Infrastructure\MediaWorkerHeartbeat;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
@@ -29,6 +32,8 @@ class StatusApi extends AdminApi implements
         private SchedulerHealthProbe $scheduler,
         #[Inject('version')]
         private string $version,
+        private MediaStore $store,
+        private MediaWorkerHeartbeat $worker,
     ) {
     }
 
@@ -67,8 +72,37 @@ class StatusApi extends AdminApi implements
 
         $data['version'] = $this->version;
         $data['cron'] = $this->scheduler->status();
+        $data['videos'] = $this->videos($request);
 
         return new JsonResponse($data);
+    }
+
+    /**
+     * The storage of the videos, its CORS rule for this domain, and the media worker. Silent for up to 30 minutes
+     * while it prepares a video: past that, the platform gives its job up (MediaJobs::STALE_MINUTES).
+     *
+     * @return array{storage:bool,bucket:string,host:string,browser:?bool,worker:string,worker_seen_at:?string}
+     */
+    private function videos(ServerRequestInterface $request): array
+    {
+        $storage = $this->store->isConfigured() && $this->store->reachable();
+        $uri = $request->getUri();
+        $seen = $this->worker->last();
+        $age = $seen === null ? null : time() - $seen;
+
+        return [
+            'storage' => $storage,
+            'bucket' => $this->store->bucket(),
+            'host' => $this->store->host(),
+            'browser' => $storage ? $this->store->readableFrom($uri->getScheme() . '://' . $uri->getAuthority()) : null,
+            'worker' => match (true) {
+                $age === null => 'missing',
+                $age <= 60 => 'healthy',
+                $age <= MediaJobs::STALE_MINUTES * 60 => 'busy',
+                default => 'stale',
+            },
+            'worker_seen_at' => $seen === null ? null : date(DATE_ATOM, $seen),
+        ];
     }
 
     private function cacheItemExists(string $key): bool

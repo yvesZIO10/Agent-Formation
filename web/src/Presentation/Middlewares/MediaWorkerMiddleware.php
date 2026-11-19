@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
+use Agent\Infrastructure\MediaWorkerHeartbeat;
 use Presentation\Exceptions\NotFoundException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -16,11 +17,12 @@ use Shared\Infrastructure\Tenancy\WorkspaceScope;
  * compared in constant time, and never through a proxy, which would mean the
  * call came from outside. A worker serves every company: the filter steps
  * aside, and each handler reads only the video of the job it names.
- * A refusal is a 404: the route does not exist for anyone else.
+ * A refusal is a 404: the route does not exist for anyone else. Each call it
+ * makes is its sign of life in Statut.
  */
 final class MediaWorkerMiddleware implements MiddlewareInterface
 {
-    public function __construct(private WorkspaceScope $scope)
+    public function __construct(private WorkspaceScope $scope, private MediaWorkerHeartbeat $heartbeat)
     {
     }
 
@@ -36,6 +38,7 @@ final class MediaWorkerMiddleware implements MiddlewareInterface
         ) {
             throw new NotFoundException();
         }
+        $this->heartbeat->beat();
         $this->scope->disable();
 
         return $handler->handle($request);

@@ -2,14 +2,14 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 18/11/2026, avec la PR 1 de la mise en service pilote.
+Dernière mise à jour : 19/11/2026, avec la PR 2 de la mise en service pilote.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : la mise en service pilote, pour un premier client avant le lot 8. La PR 1, le déploiement, est en revue.
-- **Prochaine étape** : ta revue de la PR 1, puis la PR 2, les vidéos sur R2.
+- **En cours** : la mise en service pilote, pour un premier client avant le lot 8. La PR 1, le déploiement, est fusionnée ; la PR 2, les vidéos sur R2, est en revue.
+- **Prochaine étape** : ta revue de la PR 2, puis la PR 3, les sauvegardes.
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
 - **Ce qui t'attend** : 9 choses à faire, 2 décisions, 5 tests à jouer (section 3).
 
@@ -20,8 +20,8 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | | PR | Contenu |
 | --- | --- | --- |
 | ☑ | Plan | Validé le 18/11 |
-| ◐ | **1. Le déploiement** ← en revue | Le HTTPS automatique par Caddy (Let's Encrypt). La préparation du serveur : mises à jour de sécurité chaque nuit, SSH par clé seule, pare-feu, Docker, journaux limités. Le premier démarrage en mode serveur, la mise à jour en une commande, et le guide `docs/EXPLOITATION.md` |
-| ☐ | 2. Les vidéos sur R2 | Le compartiment et ses règles d'accès, un essai réel. L'état du stockage, de l'index et du préparateur de vidéos dans Statut |
+| ☑ | 1. Le déploiement | Fusionné le 18/11 (PR 111). Le HTTPS automatique par Caddy (Let's Encrypt). La préparation du serveur : mises à jour de sécurité chaque nuit, SSH par clé seule, pare-feu, Docker, journaux limités. Le premier démarrage en mode serveur, la mise à jour en une commande, et le guide `docs/EXPLOITATION.md` |
+| ◐ | **2. Les vidéos sur R2** ← en revue | Le stockage accepte une clé R2 limitée à son compartiment. Le guide explique le compartiment, sa règle CORS et sa clé. Statut montre le stockage, la lecture dans le navigateur et le préparateur de vidéos ; l'index y était déjà. L'essai sur un vrai R2 attend ton compte Cloudflare |
 | ☐ | 3. Les sauvegardes | Chaque nuit, la base chiffrée et les fichiers envoyés vont dans un second compartiment R2, gardés 30 jours. La restauration est essayée et décrite |
 | ☐ | 4. Les e-mails et les alertes | Brevo et les enregistrements SPF, DKIM et DMARC. Un e-mail, limité, à chaque erreur grave et quand une tâche ou un service s'arrête. Une surveillance externe gratuite |
 | ☐ | 5. L'agent au Microsoft Store | Le paquet MSIX à notre nom, avec le lien `agent-formation://` et le démarrage avec Windows. Le lien dans Postes, avec l'installateur actuel en secours. La fiche du Store, prête |

@@ -7,9 +7,11 @@ namespace Agent\Infrastructure;
 use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
 use RuntimeException;
+use Symfony\Component\HttpClient\HttpClient;
+use Throwable;
 
 /**
- * The videos, in a private S3 bucket (SeaweedFS in recette). Two addresses:
+ * The videos, in a private S3 bucket (SeaweedFS in recette, Cloudflare R2 on the server). Two addresses:
  * the platform and the worker talk to the inside one; the links signed for a
  * workstation or a browser carry the public one. Nothing here is ever public:
  * every link is signed and short.
@@ -26,6 +28,7 @@ class MediaStore
         private ?string $bucket = null,
         private ?string $accessKey = null,
         private ?string $secretKey = null,
+        // R2 reads it as its own region, « auto ».
         private string $region = 'us-east-1',
     ) {
         $this->endpoint ??= self::env('MEDIA_S3_ENDPOINT');
@@ -43,6 +46,48 @@ class MediaStore
     public function bucket(): string
     {
         return (string) $this->bucket;
+    }
+
+    /** The host of the storage, for the super-admin (Statut): never a key. */
+    public function host(): string
+    {
+        return (string) parse_url((string) $this->endpoint, PHP_URL_HOST);
+    }
+
+    /** Can the platform list the bucket with its key? One object at most, one try: Statut waits for it. */
+    public function reachable(): bool
+    {
+        try {
+            $this->client()->listObjectsV2([
+                'Bucket' => $this->bucket, 'MaxKeys' => 1, '@retries' => 0, '@http' => ['timeout' => 5, 'connect_timeout' => 3],
+            ]);
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Does the bucket let a page of the platform read it? The player fetches the segments of a video from the storage
+     * itself, so the bucket needs a CORS rule for the domain (docs/EXPLOITATION.md). Asked as a browser asks, on the
+     * inside address: the rule belongs to the bucket.
+     */
+    public function readableFrom(string $origin): bool
+    {
+        try {
+            self::checkEndpoint((string) $this->endpoint);
+            $response = HttpClient::create(['timeout' => 5])->request(
+                'OPTIONS',
+                rtrim((string) $this->endpoint, '/') . '/' . rawurlencode((string) $this->bucket) . '/health',
+                ['headers' => ['Origin' => $origin, 'Access-Control-Request-Method' => 'GET']],
+            );
+            $allowed = $response->getHeaders(false)['access-control-allow-origin'][0] ?? '';
+        } catch (Throwable) {
+            return false;
+        }
+
+        return in_array($allowed, ['*', $origin], true);
     }
 
     public function createUpload(string $key, string $type = 'video/mp4'): string
@@ -198,7 +243,8 @@ class MediaStore
         if ($this->bucketChecked) {
             return;
         }
-        if (!$this->client()->doesBucketExistV2((string) $this->bucket)) {
+        // A key of R2 limited to its bucket may not ask about the bucket: a refusal means it is there.
+        if (!$this->client()->doesBucketExistV2((string) $this->bucket, true)) {
             $this->client()->createBucket(['Bucket' => $this->bucket]);
         }
         $this->bucketChecked = true;
@@ -227,6 +273,10 @@ class MediaStore
             'endpoint' => $endpoint,
             'use_path_style_endpoint' => true,
             'credentials' => ['key' => $this->accessKey, 'secret' => $this->secretKey],
+            // The checksums only where S3 requires them, as before the SDK of 2025: the parts sent by a workstation
+            // through a signed link carry none, and an S3 other than AWS may refuse the ones the SDK adds by default.
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
         ]);
     }
 

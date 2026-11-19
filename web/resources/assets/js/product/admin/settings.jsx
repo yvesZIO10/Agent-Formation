@@ -1049,10 +1049,46 @@ function Check({ label, ok, text, hint }) {
             <span className={cn('size-2 shrink-0 rounded-full', ok === null ? 'bg-fill-4' : ok ? 'bg-success' : 'bg-warning')} aria-hidden />
             <span className="min-w-0 flex-1">
                 <span className="block font-medium">{label}</span>
-                {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
+                {hint && <span className="block text-xs text-muted-foreground wrap-anywhere">{hint}</span>}
             </span>
             <span className="text-right text-muted-foreground tabular-nums">{text}</span>
         </li>
+    );
+}
+
+/**
+ * The storage of the videos, whether the player may read it from this domain (its CORS rule), and the media worker,
+ * silent while it prepares a video (mise en service pilote, PR 2).
+ */
+function VideosCard({ videos }) {
+    return (
+        <Card data-testid="videos-status">
+            <h2 className="px-4 pt-4 pb-1 font-semibold">{__('Videos')}</h2>
+            <ul className="divide-y divide-border">
+                <Check
+                    label={__('Video storage')}
+                    ok={videos.storage}
+                    text={videos.storage ? videos.bucket : __('Unreachable')}
+                    hint={videos.storage ? videos.host : __('Check the address and the bucket in .env, and the key in .env.media.')}
+                />
+                <Check
+                    label={__('Playback in the browser')}
+                    ok={videos.browser}
+                    text={videos.browser === null ? '—' : videos.browser ? __('Allowed') : __('Refused')}
+                    hint={videos.browser === false ? __('Add the CORS rule of the server guide to the bucket.') : null}
+                />
+                <Check
+                    label={__('Video preparer')}
+                    ok={{ healthy: true, busy: null }[videos.worker] ?? false}
+                    text={videos.worker_seen_at ? dateTimeOf(Date.parse(videos.worker_seen_at) / 1000) : __('Never')}
+                    hint={{
+                        missing: __('No call since the start. See docker compose logs media-worker.'),
+                        busy: __('Silent: it is likely preparing a video.'),
+                        stale: __('Silent for more than 30 minutes. See docker compose logs media-worker.'),
+                    }[videos.worker]}
+                />
+            </ul>
+        </Card>
     );
 }
 
@@ -1065,7 +1101,7 @@ function KnowledgeCard() {
     const k = data?.data;
     const n = (count, one, many) => (count === 1 ? one : many.replace(':n', count));
     return (
-        <Card className="lg:col-span-2" data-testid="knowledge-index">
+        <Card data-testid="knowledge-index">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-1">
                 <h2 className="font-semibold">{__('Index of the assistant')}</h2>
                 {k && (
@@ -1156,6 +1192,7 @@ export function StatusScreen() {
                             <Check label={__('Free disk space')} ok={null} text={data.disk_free_space ? `${data.disk_free_space} / ${data.disk_total_space}` : '—'} />
                         </ul>
                     </Card>
+                    <VideosCard videos={data.videos} />
                     <KnowledgeCard />
                 </div>
             )}
