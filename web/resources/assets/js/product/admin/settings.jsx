@@ -397,6 +397,13 @@ const PAGES = () => ({
                 ],
             },
             {
+                title: __('Desktop agent'),
+                fields: [
+                    txt('agent.store_url', __('Microsoft Store page'), { placeholder: 'https://apps.microsoft.com/detail/…', wide: true, hint: __('Shown in Workstations, to install the agent. Its address once the Store has published it.') }),
+                    txt('agent.installer_url', __('Fallback installer'), { placeholder: 'https://…', wide: true, hint: __('The installer of the agent, for a PC without the Store. Empty: not shown.') }),
+                ],
+            },
+            {
                 title: 'SEO',
                 fields: [
                     txt('site.keywords', __('Keywords'), { placeholder: 'Agent-Formation' }),
