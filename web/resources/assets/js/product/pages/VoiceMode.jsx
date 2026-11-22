@@ -46,7 +46,7 @@ export function VoiceMode({ path, bus, onEvent, onClose }) {
         let closed = false;
         const run = {
             mic: null, pc: null, dc: null, audio: null, context: null, frame: 0, quiet: 0, queue: Promise.resolve(),
-            mine: new Set(), side: null, text: '', calls: [], usage: { input_tokens: 0, output_tokens: 0 },
+            mine: new Set(), said: { user: '', assistant: '' }, pause: {}, calls: [], usage: { input_tokens: 0, output_tokens: 0 },
         };
         live.current = run;
         const send = (event) => run.dc?.readyState === 'open' && (run.dc.send(JSON.stringify(event)), true);
@@ -68,13 +68,13 @@ export function VoiceMode({ path, bus, onEvent, onClose }) {
             return analyser;
         };
 
-        // GPT-Live gives words, not turns: a turn ends when the other side speaks.
-        // ponytail: a « mm » said over GPT splits its answer in two messages; group by timing if it shows.
-        const flush = () => {
-            const role = run.side;
-            const text = run.text.trim();
-            run.text = '';
-            if (!role || !text) {
+        // GPT-Live gives words, not turns, and both can talk at once: each side's
+        // words make one message once that side is quiet for a moment.
+        const write = (role) => {
+            const text = run.said[role].trim();
+            run.said[role] = '';
+            clearTimeout(run.pause[role]);
+            if (!text) {
                 return;
             }
             later(async () => {
@@ -82,13 +82,14 @@ export function VoiceMode({ path, bus, onEvent, onClose }) {
                 onEvent(role === 'user' ? 'user-message' : 'message', role === 'user' ? { message_id, text, files: [] } : { message_id, text });
             });
         };
-        const heard = (side, delta) => {
-            if (run.side !== side) {
-                flush();
-                run.side = side;
-                setCaption('');
-            }
-            run.text += delta;
+        const flush = () => {
+            write('user');
+            write('assistant');
+        };
+        const heard = (role, delta) => {
+            run.said[role] += delta;
+            clearTimeout(run.pause[role]);
+            run.pause[role] = setTimeout(() => write(role), 1500);
         };
 
         // The brain called our tools: each runs on the platform, then the brain goes on.
@@ -147,6 +148,9 @@ export function VoiceMode({ path, bus, onEvent, onClose }) {
                     heard('user', event.delta || '');
                     break;
                 case 'session.output_transcript.delta':
+                    if (!run.said.assistant) {
+                        setCaption('');
+                    }
                     heard('assistant', event.delta || '');
                     setState('speaking');
                     setCaption((now) => (now + (event.delta || '')).slice(-160));
