@@ -496,7 +496,7 @@ class ConversationTurns
     /**
      * What was said in the voice mode, as a text message of the thread:
      * Claude reads it back when the creator writes again. The tokens of an
-     * answer are the ones the browser read in `response.done`.
+     * answer are the ones the browser read in `response.completed` of the brain.
      */
     public function spoken(ConversationEntity $conversation, MessageRole $role, string $text, string $model, int $inputTokens = 0, int $outputTokens = 0): ConversationMessageEntity
     {

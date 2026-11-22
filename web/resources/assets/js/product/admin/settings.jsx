@@ -713,6 +713,19 @@ const PAGES = () => ({
                 ],
             },
             {
+                title: __('Voice mode of the chat'),
+                fields: [
+                    {
+                        key: 'openai.live_voice',
+                        type: 'select',
+                        label: __('Voice of GPT-Live'),
+                        default: 'brise',
+                        options: opts([['brise', __('Brise (French, feminine)')], ['sillage', __('Sillage (French, masculine)')], ['marin', 'Marin'], ['cedar', 'Cedar']]),
+                        hint: __('The creators talk with it aloud. It uses the OpenAI key above.'),
+                    },
+                ],
+            },
+            {
                 title: 'ElevenLabs',
                 fields: [
                     secret('elevenlabs.api_key', __('ElevenLabs API key')),

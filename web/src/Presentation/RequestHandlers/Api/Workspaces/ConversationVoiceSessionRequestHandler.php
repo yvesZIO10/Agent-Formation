@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
-use Conversation\Infrastructure\RealtimeSessions;
+use Conversation\Infrastructure\LiveSessions;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -12,19 +12,21 @@ use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Response\JsonResponse;
+use Presentation\Validation\Validator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 
-/** The voice mode opens: a key of 60 seconds for OpenAI Realtime, never the key of the platform. */
+/** The voice mode opens: the browser's SDP offer goes to GPT-Live with the key of the platform, which never leaves the server. */
 #[Route(path: '/[uuid:id]/conversations/[uuid:cid]/voice/session', method: RequestMethod::POST)]
 class ConversationVoiceSessionRequestHandler extends ConversationApi implements RequestHandlerInterface
 {
     public function __construct(
         private WorkspaceAccessControl $ac,
+        private Validator $validator,
         private EntityManagerInterface $em,
-        private RealtimeSessions $sessions,
+        private LiveSessions $sessions,
     ) {
     }
 
@@ -33,8 +35,9 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         $workspace = $this->workspace($this->ac, $request);
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->ensureSubscribed($workspace);
+        $this->validator->validateRequest($request, ['sdp' => 'required|string|max:65536']);
         try {
-            return new JsonResponse($this->sessions->mint($conversation));
+            return new JsonResponse($this->sessions->open($conversation, (string) $request->getParsedBody()->sdp));
         } catch (RuntimeException $e) {
             throw new HttpException(
                 message: $e->getMessage(),

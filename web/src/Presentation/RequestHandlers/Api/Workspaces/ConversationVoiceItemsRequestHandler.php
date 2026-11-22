@@ -6,7 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Conversation\Application\ConversationTurns;
 use Conversation\Domain\ValueObjects\MessageRole;
-use Conversation\Infrastructure\RealtimeSessions;
+use Conversation\Infrastructure\LiveSessions;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * What was said in the voice mode, written in the thread as text. The
- * tokens of an answer come from the browser (`response.done`): declared,
+ * tokens of an answer come from the browser (`response.completed` of the brain): declared,
  * not measured.
  */
 #[Route(path: '/[uuid:id]/conversations/[uuid:cid]/voice/items', method: RequestMethod::POST)]
@@ -31,7 +31,7 @@ class ConversationVoiceItemsRequestHandler extends ConversationApi implements Re
         private Validator $validator,
         private EntityManagerInterface $em,
         private ConversationTurns $turns,
-        private RealtimeSessions $sessions,
+        private LiveSessions $sessions,
     ) {
     }
 
