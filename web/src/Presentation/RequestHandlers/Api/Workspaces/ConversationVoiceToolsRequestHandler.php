@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Conversation\Application\ConversationTurns;
-use Conversation\Infrastructure\RealtimeSessions;
+use Conversation\Infrastructure\LiveSessions;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
@@ -30,7 +30,7 @@ class ConversationVoiceToolsRequestHandler extends ConversationApi implements Re
         private Validator $validator,
         private EntityManagerInterface $em,
         private ConversationTurns $turns,
-        private RealtimeSessions $sessions,
+        private LiveSessions $sessions,
     ) {
     }
 

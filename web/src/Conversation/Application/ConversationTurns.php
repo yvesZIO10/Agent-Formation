@@ -430,12 +430,74 @@ class ConversationTurns
             }
             $history[] = ['role' => $role, 'content' => $content];
         }
+        $history = self::answeredRightAfter($history);
         // A thread opened at the voice can start with GPT, if the words of the creator were not heard: Claude wants a user first.
         if (($history[0]['role'] ?? 'user') === 'assistant') {
             array_unshift($history, ['role' => 'user', 'content' => [['type' => 'text', 'text' => '(conversation orale)']]]);
         }
 
         return $history;
+    }
+
+    /**
+     * Claude wants each tool_use answered first thing in the next message. At
+     * the voice, words are written while a card waits for its click, so a
+     * result can land after them: it moves back right after its call.
+     *
+     * @param list<array{role:string,content:list<array<string,mixed>>}> $history
+     * @return list<array{role:string,content:list<array<string,mixed>>}>
+     */
+    public static function answeredRightAfter(array $history): array
+    {
+        $calledAt = [];
+        foreach ($history as $i => $message) {
+            foreach ($message['content'] as $block) {
+                if ($message['role'] === 'assistant' && ($block['type'] ?? '') === 'tool_use') {
+                    $calledAt[(string) ($block['id'] ?? '')] = $i;
+                }
+            }
+        }
+        $moved = [];
+        foreach ($history as $i => $message) {
+            $kept = [];
+            foreach ($message['content'] as $block) {
+                $at = $calledAt[(string) ($block['tool_use_id'] ?? '')] ?? null;
+                if (($block['type'] ?? '') === 'tool_result' && $at !== null && $at + 1 !== $i && isset($history[$at + 1])) {
+                    $moved[$at + 1][] = $block;
+                    continue;
+                }
+                $kept[] = $block;
+            }
+            $history[$i]['content'] = $kept;
+        }
+        $repaired = [];
+        foreach ($history as $i => $message) {
+            $content = [...$moved[$i] ?? [], ...$message['content']];
+            if ($content === []) {
+                continue;
+            }
+            $last = array_key_last($repaired);
+            if ($last !== null && $repaired[$last]['role'] === $message['role']) {
+                $repaired[$last]['content'] = [...$repaired[$last]['content'], ...$content];
+                continue;
+            }
+            $repaired[] = ['role' => $message['role'], 'content' => $content];
+        }
+
+        // The results first, then the words said meanwhile.
+        foreach ($repaired as $i => $message) {
+            $results = $others = [];
+            foreach ($message['content'] as $block) {
+                if (($block['type'] ?? '') === 'tool_result') {
+                    $results[] = $block;
+                } else {
+                    $others[] = $block;
+                }
+            }
+            $repaired[$i]['content'] = [...$results, ...$others];
+        }
+
+        return $repaired;
     }
 
     /** Runs the tools of an answer. True if one waits for a click. */
@@ -496,7 +558,7 @@ class ConversationTurns
     /**
      * What was said in the voice mode, as a text message of the thread:
      * Claude reads it back when the creator writes again. The tokens of an
-     * answer are the ones the browser read in `response.done`.
+     * answer are the ones the browser read in `response.completed` of the brain.
      */
     public function spoken(ConversationEntity $conversation, MessageRole $role, string $text, string $model, int $inputTokens = 0, int $outputTokens = 0): ConversationMessageEntity
     {

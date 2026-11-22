@@ -96,6 +96,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 
 ## 5. De mon côté, hors palier
 
+- Le mode vocal du chat passe sur GPT-Live 1.1 (ta décision du 22/11) : en revue.
 - L'administration : retirer l'ancien style d'Avatawork (Alpine) et vérifier l'affichage sur téléphone.
 - Les tests de parcours dans le navigateur (e2e) à corriger.
 - Une exploration n'a envoyé aucun aperçu (vu le 09/11).
@@ -108,6 +109,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 - Un seul standard pour tous les logiciels : l'agent ouvre n'importe quel logiciel installé et juge à l'écran.
 - Des PC indépendants, et des sièges comme Claude Team : un siège Créateur et un siège Apprenant à petit prix.
 - La voix off d'OpenAI (« coral »). Pas de floutage : on filme avec des données non sensibles.
+- Le mode vocal du chat sur GPT-Live 1.1, voix « brise », qui confie la réflexion et les outils à GPT-6 Luna. La voix off reste sur Realtime mini.
 - Aucun composant natif : nos propres primitives (date, nombre, case à cocher, liste…). Jamais de lien en texte nu.
 
 **E-learning**
