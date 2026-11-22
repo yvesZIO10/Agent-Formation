@@ -71,7 +71,8 @@ export function VoiceMode({ path, bus, onEvent, onClose }) {
         // GPT-Live gives words, not turns, and both can talk at once: each side's
         // words make one message once that side is quiet for a moment.
         const write = (role) => {
-            const text = run.said[role].trim();
+            // A pause cuts a sentence: the next part starts with its punctuation.
+            const text = run.said[role].trim().replace(/^[.,;:!?…]+\s*/, '');
             run.said[role] = '';
             clearTimeout(run.pause[role]);
             if (!text) {
@@ -89,7 +90,7 @@ export function VoiceMode({ path, bus, onEvent, onClose }) {
         const heard = (role, delta) => {
             run.said[role] += delta;
             clearTimeout(run.pause[role]);
-            run.pause[role] = setTimeout(() => write(role), 1500);
+            run.pause[role] = setTimeout(() => write(role), 2500);
         };
 
         // The brain called our tools: each runs on the platform, then the brain goes on.
