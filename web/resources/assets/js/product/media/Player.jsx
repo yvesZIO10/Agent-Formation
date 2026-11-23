@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Gauge, LayoutTemplate, ListVideo, Loader2, Settings2, TriangleAlert } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
+import { MediaControls } from './Controls';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 const SPEEDS = ['0.5', '0.75', '1', '1.25', '1.5', '2'];
@@ -241,6 +242,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const [time, setTime] = useState(0);
     const [guide, setGuide] = useState(false);
     const video = useRef(null);
+    const frame = useRef(null);
     const hls = useRef(null);
 
     const load = useCallback(async () => {
@@ -369,19 +371,18 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         );
     }
 
-    const duration = media.duration_ms || 1;
     const current = media.chapters.findLast((c) => time >= c.start_ms) || media.chapters[0];
 
     const inThread = layout === 'thread';
     const screen = (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
-            <div className="overflow-hidden rounded-xl bg-black">
+            <div ref={frame} className="grid overflow-hidden rounded-xl bg-black">
                 <video
                     ref={video}
-                    controls
                     playsInline
                     poster={media.poster_url || undefined}
-                    className="aspect-video w-full max-w-full bg-black object-contain"
+                    className="aspect-video size-full max-w-full cursor-pointer bg-black object-contain"
+                    onClick={(e) => (e.currentTarget.paused ? e.currentTarget.play().catch(() => {}) : e.currentTarget.pause())}
                     onLoadedMetadata={(e) => {
                         if (startAt > 0) {
                             e.currentTarget.currentTime = startAt / 1000;
@@ -397,22 +398,9 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                 >
                     <track kind="subtitles" src={media.subtitles_url} srcLang="fr" label={__('Comments of the steps')} default />
                 </video>
+                {/* Our controls, the steps marked on the bar. */}
+                <MediaControls media={video} frame={frame} marks={media.chapters.slice(1).map((c) => c.start_ms / 1000)} />
             </div>
-
-            {/* The chapters on a bar of their own. */}
-            {media.chapters.length > 1 && <div
-                className="relative h-1.5 w-full cursor-pointer rounded-full bg-fill-2"
-                aria-hidden
-                onClick={(e) => {
-                    const box = e.currentTarget.getBoundingClientRect();
-                    seek(((e.clientX - box.left) / box.width) * duration);
-                }}
-            >
-                <div className="absolute inset-y-0 left-0 rounded-full bg-primary/60" style={{ width: `${Math.min(100, (100 * time) / duration)}%` }} />
-                {media.chapters.slice(1).map((c) => (
-                    <span key={c.step} className="absolute inset-y-0 w-0.5 bg-surface" style={{ left: `${(100 * c.start_ms) / duration}%` }} />
-                ))}
-            </div>}
 
             <div className="flex flex-wrap items-center gap-1.5" data-testid="video-controls">
                 {levels.length > 1 && (

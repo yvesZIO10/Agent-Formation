@@ -48953,3 +48953,30 @@ msgstr "Ajouté"
 
 msgid "Plans"
 msgstr "Forfaits"
+
+msgid "%s invites you to join %s"
+msgstr "%s vous invite à rejoindre %s"
+
+msgid "%s invites you to join %s on %s."
+msgstr "%s vous invite à rejoindre %s sur %s."
+
+msgid "You will follow the courses of your company: videos of its own software, quizzes and certificates."
+msgstr "Vous suivrez les formations de votre entreprise : des vidéos de ses propres logiciels, des quiz et des attestations."
+
+msgid "You will create the courses of your company and follow them: the platform films its software for you."
+msgstr "Vous créerez les formations de votre entreprise et les suivrez : la plateforme filme ses logiciels pour vous."
+
+msgid "The invitation is valid for 7 days. If you were not expecting this message, you can ignore it."
+msgstr "L’invitation est valable 7 jours. Si vous n’attendiez pas ce message, vous pouvez l’ignorer."
+
+msgid "Your next steps:"
+msgstr "Vos prochaines étapes :"
+
+msgid "follow the courses of your company, at your pace;"
+msgstr "suivre les formations de votre entreprise, à votre rythme ;"
+
+msgid "if you manage it: choose a plan, invite your colleagues, then ask for a first tutorial in the chat."
+msgstr "si vous la gérez : choisir une formule, inviter vos collègues, puis demander un premier tuto dans le chat."
+
+msgid "Open my space"
+msgstr "Ouvrir mon espace"

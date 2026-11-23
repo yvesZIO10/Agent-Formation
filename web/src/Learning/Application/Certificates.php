@@ -276,14 +276,22 @@ class Certificates
         if (preg_match(self::CODE, $code) !== 1) {
             return null;
         }
-        $row = $this->db->fetchAssociative('SELECT name, title, item_kind, completed_on, revoked_at FROM certificate WHERE code = ?', [$code]);
+        $row = $this->db->fetchAssociative('SELECT workspace_id, name, title, item_kind, completed_on, revoked_at, template FROM certificate WHERE code = ?', [$code]);
+        if ($row === false) {
+            return null;
+        }
+        // Who delivered it, as printed on it, and their logo: the page reads as theirs.
+        $template = json_decode((string) $row['template'], true);
+        $png = $this->logos->png($this->workspaces->ofId(new Id(Uuid::fromBytes($row['workspace_id'])->toString())));
 
-        return $row === false ? null : [
+        return [
             'valid' => $row['revoked_at'] === null,
             'name' => $row['name'],
             'title' => $row['title'],
             'kind' => $row['item_kind'],
             'completed_on' => $row['completed_on'],
+            'company' => is_array($template) && is_string($template['company'] ?? null) ? $template['company'] : null,
+            'logo' => $png === null ? null : 'data:image/png;base64,' . base64_encode($png),
         ];
     }
 

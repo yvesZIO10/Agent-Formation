@@ -5,12 +5,19 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers;
 
 use Easy\Http\Message\RequestMethod;
+use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
+use Presentation\Middlewares\ViewMiddleware;
 use Presentation\Response\RedirectResponse;
+use Presentation\Response\ViewResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
 
+/** The public page of the platform for a visitor; whoever is signed in goes to their space. */
+#[Middleware(ViewMiddleware::class)]
 #[Route(path: '/[locale:locale]?', method: RequestMethod::GET)]
 class IndexRequestHandler extends AbstractRequestHandler implements
     RequestHandlerInterface
@@ -22,6 +29,11 @@ class IndexRequestHandler extends AbstractRequestHandler implements
     public function handle(
         ServerRequestInterface $request
     ): ResponseInterface {
-        return new RedirectResponse('/app');
+        $user = $request->getAttribute(UserEntity::class);
+        if ($user instanceof UserEntity) {
+            return new RedirectResponse($user->getRole() == Role::ADMIN ? '/admin' : '/app');
+        }
+
+        return new ViewResponse('/templates/product.twig');
     }
 }

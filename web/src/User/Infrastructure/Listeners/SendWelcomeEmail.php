@@ -6,6 +6,7 @@ namespace User\Infrastructure\Listeners;
 
 use Easy\Container\Attributes\Inject;
 use Presentation\Resources\Api\UserResource;
+use Presentation\Security\CanonicalPublicUrl;
 use Shared\Infrastructure\Email\EmailService;
 use User\Domain\Events\EmailVerifiedEvent;
 use User\Domain\Events\UserCreatedEvent;
@@ -21,6 +22,7 @@ class SendWelcomeEmail
      */
     public function __construct(
         private EmailService $service,
+        private CanonicalPublicUrl $publicUrls,
         #[Inject('option.site.email_verification_policy')]
         private ?string $policy = null,
     ) {
@@ -58,6 +60,8 @@ class SendWelcomeEmail
         $data = [
             'user' => new UserResource($user),
             'locale' => $user->getLanguage()->value,
+            // The next step, one click away.
+            'app_url' => $this->publicUrls->forPath('/app'),
         ];
 
         $this->service->sendTemplate(

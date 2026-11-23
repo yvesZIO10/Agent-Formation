@@ -37,6 +37,8 @@ class WorkspaceResource implements JsonSerializable
             'updated_at' => new DateTimeResource($ws->getUpdatedAt()),
             'invitations' => $this->getInvitations(),
             'subscription' => $sub ? new SubscriptionResource($sub) : null,
+            // The seats the people and the invitations pending take: a subscription given covers them.
+            'seats_taken' => ['creator' => $ws->seatsTaken(true), 'learner' => $ws->seatsTaken(false)],
         ];
 
         if (in_array('user', $this->extend)) {

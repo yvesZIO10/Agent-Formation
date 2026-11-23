@@ -49,6 +49,10 @@ class CreateSubscriptionCommandHandler
             $sub->grantPeriod();
         }
 
+        if ($cmd->seats !== null) {
+            $sub->addSeats(...$cmd->seats);
+        }
+
         $ws->subscribe($sub);
 
         if ($activeSub) {

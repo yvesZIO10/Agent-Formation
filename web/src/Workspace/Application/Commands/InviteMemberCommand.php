@@ -16,6 +16,9 @@ class InviteMemberCommand
     public Id $workspaceId;
     public Email $email;
 
+    /** The name of who invites, said in the e-mail. */
+    public ?string $invitedBy = null;
+
     public function __construct(
         string $workspaceId,
         string $email,

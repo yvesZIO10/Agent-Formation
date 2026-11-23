@@ -1,20 +1,24 @@
 {% extends "@emails/layout.twig" %}
 
-{% block subject %}{{ __('You are invited to join %s', workspace.name) }}{% endblock %}
+{% block subject %}{{ invited_by is defined and invited_by ? __('%s invites you to join %s', invited_by, workspace.name) : __('You are invited to join %s', workspace.name) }}{% endblock %}
 
 {% block content %}
 	<div>
 		{{ __('Hello,') }}
 
-		<p>{{ __('You are invited to join %s on %s.', workspace.name, option.site.name|default('Agent-Formation', true)) }}</p>
+		{% if invited_by is defined and invited_by %}
+			<p>{{ __('%s invites you to join %s on %s.', invited_by, workspace.name, option.site.name|default('Agent-Formation', true)) }}</p>
+		{% else %}
+			<p>{{ __('You are invited to join %s on %s.', workspace.name, option.site.name|default('Agent-Formation', true)) }}</p>
+		{% endif %}
 
-		<p>{{ __('Click the button below to accept the invitation. It is valid for 7 days.') }}</p>
+		<p>{{ learner is defined and learner ? __('You will follow the courses of your company: videos of its own software, quizzes and certificates.') : __('You will create the courses of your company and follow them: the platform films its software for you.') }}</p>
 
 		<p>
 			<a href="{{ accept_invitation_url }}" class="button">{{ __('Accept the invitation') }}</a>
 		</p>
 
-		<p>{{ __('If you were not expecting this message, you can ignore it.') }}</p>
+		<p class="muted">{{ __('The invitation is valid for 7 days. If you were not expecting this message, you can ignore it.') }}</p>
 
 		<p>
 			{{ __('Warm regards,') }}

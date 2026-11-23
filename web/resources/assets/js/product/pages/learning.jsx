@@ -73,7 +73,7 @@ function Grid({ courses, resume = false }) {
 
 /** On the home page, for everyone (lot 6, palier 2): pick up the last course, the ones in progress, what is new. */
 export function LearningHome({ quiet = false }) {
-    const { data, error, loading, reload, going, todo, fresh } = useMine();
+    const { data, error, loading, reload, going, todo, done, fresh } = useMine();
     if (loading && !data) {
         return <Loading />;
     }
@@ -81,7 +81,7 @@ export function LearningHome({ quiet = false }) {
         return <LoadError error={error} retry={reload} />;
     }
     const [last, ...others] = going;
-    if (!last && fresh.length === 0 && todo.length === 0) {
+    if (!last && fresh.length === 0 && todo.length === 0 && done.length === 0) {
         // Nothing to learn yet: who manages has the setup to look at, who learns is told what comes.
         return quiet ? null : (
             <EmptyState icon={GraduationCap} title={__('No course yet')}>
@@ -135,6 +135,15 @@ export function LearningHome({ quiet = false }) {
                     <Grid courses={fresh.slice(0, 3)} />
                 </section>
             )}
+            {done.length > 0 && (
+                <section className="grid gap-3" data-testid="learning-done">
+                    <div className="flex items-baseline justify-between gap-3">
+                        <h2 className="font-sans text-base font-semibold">{__('Completed courses')}</h2>
+                        <Link to="/app/my-courses?tab=done" className={badgeLink}>{__('My courses')}<ArrowRight className="size-3" aria-hidden /></Link>
+                    </div>
+                    <Grid courses={done.slice(0, 3)} />
+                </section>
+            )}
         </div>
     );
 }
@@ -143,7 +152,7 @@ export function LearningHome({ quiet = false }) {
 export function MyCourses() {
     const { data, error, loading, reload, going, todo, done } = useMine();
     const [search] = useSearchParams();
-    const [tab, setTab] = useState(search.get('tab') === 'todo' ? 'todo' : 'going');
+    const [tab, setTab] = useState(['todo', 'done'].includes(search.get('tab')) ? search.get('tab') : 'going');
     const tabs = [
         { key: 'going', label: __('In progress'), courses: going, empty: __('No course in progress. Start one from the catalogue.') },
         { key: 'todo', label: __('To do'), courses: todo, empty: __('Nothing to do for now. The courses assigned to you will appear here.'), assigned: true },

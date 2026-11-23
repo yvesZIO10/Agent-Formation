@@ -21,6 +21,8 @@ final class ShortTitlesTest extends TestCase
         $said = static fn(string $text): JsonResponse => new JsonResponse(['content' => [['type' => 'text', 'text' => $text]]]);
         $claude = new FakeGuardedClient([
             $said('« Se connecter à la plateforme. »'),
+            // Seen on 22/11: « Titre : Premiers pas sans appairage ».
+            $said('**Titre :** Premiers pas sans appairage'),
             // Seen on 09/11 with a request that says « Ne rien saisir »: Haiku answered with a refusal.
             $said('Ce titre ne peut pas être généré, je ne peux pas vous donner de titre de 2 à 5 mots.'),
             new JsonResponse(['error' => ['message' => 'overloaded']], 529),
@@ -29,6 +31,7 @@ final class ShortTitlesTest extends TestCase
         $titles = new ShortTitles(new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test'));
 
         self::assertSame('Se connecter à la plateforme', $titles->ofTutorial('Sur la page de connexion, cliquer dans le champ. Ne rien saisir.'));
+        self::assertSame('Premiers pas sans appairage', $titles->of('Je n’ai pas encore de PC appairé'));
         self::assertNull($titles->ofTutorial('Ne rien saisir.'), 'a refusal is not a title');
         self::assertNull($titles->of('Bonjour'), 'Claude busy');
         self::assertNull($titles->of('Bonjour'), 'Claude out of reach');
