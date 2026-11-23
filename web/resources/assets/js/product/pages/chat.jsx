@@ -440,7 +440,7 @@ function MountOfCard({ call, video, workspace }) {
     return (
         <div className="grid gap-2 text-sm" data-testid="mount-plan">
             {call.input?.changes && <p className="text-label-1">{call.input.changes}</p>}
-            {media === null || retouch?.status === 'pending'
+            {(media === null && video?.id) || retouch?.status === 'pending'
                 ? <p className="flex items-center gap-2 text-label-2"><Loader2 className="size-4 animate-spin" />{__('The preview is being made…')}</p>
                 : images.length > 0 && retouch?.status === 'ready'
                     ? (
@@ -656,7 +656,7 @@ function noteTone(text) {
     return { icon: Info, icon_class: 'text-label-3', box: 'border-hairline bg-fill-1/60' };
 }
 
-function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen, onOpenAnswer, workspace, video }) {
+function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen, onOpenAnswer, workspace, video, threadVideo }) {
     if (message.role === 'user') {
         return (
             <div className="motion-message group/user relative grid justify-items-end gap-1.5">
@@ -703,7 +703,7 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
                 </span>
             )}
             {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
-            {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} workspace={workspace} video={video} />)}
+            {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} workspace={workspace} video={threadVideo} />)}
             {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
             {finished && message.text && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} />}
         </div>
@@ -1547,6 +1547,8 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                                     workspace={workspace}
                                     // One player, under the latest « La vidéo est prête »: the voice-over replaces the filmed video.
                                     video={message === messages.findLast((m) => m.note && m.text.startsWith(VIDEO_READY)) ? request?.video : null}
+                                    // The video of the thread, whatever the message: the card of a montage shows its preview.
+                                    threadVideo={request?.video}
                                 />
                             ))}
                             {!running && <Preparing video={request?.video} />}

@@ -199,7 +199,7 @@ function Appearance({ company, reload }) {
                     </div>
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                         <Segmented label={__('Size')} value={captions.size} onChange={caption('size')} options={[['small', __('Small')], ['medium', __('Medium')], ['large', __('Large')]]} />
-                        <Segmented label={__('Position')} value={captions.position} onChange={caption('position')} options={[['bottom', __('Bottom')], ['top', __('Top')]]} />
+                        <Segmented label={__('Position')} value={captions.position} onChange={caption('position')} options={[['bottom', __('At the bottom')], ['top', __('Top')]]} />
                         <Segmented label={__('Background')} value={captions.plate} onChange={caption('plate')} options={[['none', __('No background')], ['dark', __('Dark')], ['light', __('Light')]]} />
                     </div>
                     <div className="grid justify-items-start gap-1.5">

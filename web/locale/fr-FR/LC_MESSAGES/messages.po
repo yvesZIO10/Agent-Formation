@@ -49022,3 +49022,6 @@ msgstr "si vous la gérez : choisir une formule, inviter vos collègues, puis de
 
 msgid "Open my space"
 msgstr "Ouvrir mon espace"
+
+msgid "At the bottom"
+msgstr "En bas"
