@@ -59,10 +59,11 @@ class MediaJobs
         $stale = (new DateTimeImmutable())->modify('-' . self::STALE_MINUTES . ' minutes');
         $connection = $this->em->getConnection();
         // A video to prepare, a montage to make, or a guide to render once no montage waits (retours du 10/11).
-        $waiting = '(status = ? OR (status = ? AND montage = ?) OR (status = ? AND (montage IS NULL OR montage <> ?) AND render = ?))'
+        // A preview of a retouch goes before all (23/11): it takes seconds, and the creator waits for it.
+        $waiting = '(status = ? OR (status = ? AND (montage = ? OR retouch = ?)) OR (status = ? AND (montage IS NULL OR montage <> ?) AND render = ?))'
             . ' AND attempts < ? AND (attempts = 0 OR updated_at < ?)';
         $params = [
-            MediaAssetEntity::PROCESSING, MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING,
+            MediaAssetEntity::PROCESSING, MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, MediaAssetEntity::RENDER_PENDING,
             MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, MediaAssetEntity::RENDER_PENDING,
             self::MAX_ATTEMPTS, $stale->format('Y-m-d H:i:s'),
         ];
@@ -80,6 +81,9 @@ class MediaJobs
                 continue;
             }
             $this->em->refresh($asset);
+            if (self::isPreviewing($asset)) {
+                return $this->previewing($asset);
+            }
             if ($asset->getStatus() === MediaAssetEntity::READY) {
                 if ($asset->getMontage() !== MediaAssetEntity::MONTAGE_PENDING) {
                     return $this->rendering($asset);
@@ -136,13 +140,17 @@ class MediaJobs
             // A pause asked after a step (lot 5, E) holds its last image a little longer.
             'chapters' => array_map(static fn(array $c): array => $c + [
                 'pause_ms' => (int) ($asset->getNarration()['edits']['pauses'][(string) $c['step']] ?? 0),
-            ], $this->filmed($asset)),
+            ], Narrations::kept($asset, $this->filmed($asset))),
+            // The retouches of 23/11: the pace of the voice, and its subtitles burned in when the creator wants them so.
+            'tempo' => Narrations::tempo($asset),
+            'captions' => Captions::of($asset)['burned'] ? Captions::forWorker(Captions::of($asset)) : null,
             // The title screen, while the introduction is said (lot 5, D).
             'title' => $this->playback->tutorialTitle($asset),
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'tracks' => array_map(fn(array $t): array => [
                 'part' => $t['part'],
                 'step' => $t['step'],
+                'text' => $t['text'],
                 'duration_ms' => $t['duration_ms'],
                 'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
             ], $narration['tracks']),
@@ -207,17 +215,60 @@ class MediaJobs
     private static function isRendering(MediaAssetEntity $asset): bool
     {
         return $asset->getStatus() === MediaAssetEntity::READY && $asset->getMontage() !== MediaAssetEntity::MONTAGE_PENDING
-            && $asset->getRender() === MediaAssetEntity::RENDER_PENDING;
+            && $asset->getRender() === MediaAssetEntity::RENDER_PENDING && !self::isPreviewing($asset);
+    }
+
+    private static function isPreviewing(MediaAssetEntity $asset): bool
+    {
+        return $asset->getStatus() === MediaAssetEntity::READY && $asset->getRetouch() === MediaAssetEntity::RENDER_PENDING;
     }
 
     /**
-     * A request asked without a conversation gets a short title from Claude
-     * once, for its title screen and its guide: its sentence is too long.
+     * The preview of a retouch (23/11): the title screen as the montage will
+     * draw it, and the image of a step with a sentence of its subtitles in the
+     * chosen style, both from the filmed video.
+     *
+     * @return array<string,mixed>
+     */
+    private function previewing(MediaAssetEntity $asset): array
+    {
+        $version = (int) ($asset->getNarration()['preview']['version'] ?? 0) + 1;
+        $said = array_values(array_filter($this->narrations->parts($asset), static fn(array $p): bool => $p[0] === 'step'));
+        $shown = $said[0] ?? null;
+        $chapter = null;
+        foreach (Narrations::kept($asset, $this->filmed($asset)) as $c) {
+            if ($shown === null || $c['step'] === $shown[1]) {
+                $chapter = $c;
+                break;
+            }
+        }
+        $sentence = $shown === null ? 'Les sous-titres de la voix off.' : ((preg_split('/(?<=[.!?…])\s+/u', $shown[2]) ?: [$shown[2]])[0]);
+
+        return [
+            'id' => (string) $asset->getId(),
+            'kind' => 'preview',
+            'attempt' => $asset->getAttempts(),
+            'prefix' => "p{$version}_",
+            'source_url' => $this->store->getUrl($asset->sourceKey(), self::LINK_SECONDS, inside: true),
+            'size' => $asset->getSize(),
+            'sha256' => $asset->getSha256(),
+            'title' => $this->playback->tutorialTitle($asset),
+            'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+            'frame_ms' => $chapter === null ? 0 : ($chapter['click_ms'] ?? $chapter['start_ms']),
+            'sample' => $sentence,
+            'captions' => Captions::forWorker(Captions::of($asset)),
+        ];
+    }
+
+    /**
+     * A request gets a short title from Claude once, from what was asked, for
+     * its title screen and its guide: never the title of its conversation,
+     * which a greeting can give (essai du 23/11).
      */
     private function entitle(MediaAssetEntity $asset): void
     {
         $request = $asset->getTrainingRequest();
-        if ($request->getTitle() === null && $this->playback->conversationTitle($request) === '') {
+        if ($request->getTitle() === null) {
             $request->entitle($this->titles->ofTutorial($request->getPrompt()));
             $this->em->flush();
         }
@@ -245,7 +296,7 @@ class MediaJobs
         }
         $mounting = $asset->getStatus() === MediaAssetEntity::READY && $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING;
 
-        return $asset->getStatus() === MediaAssetEntity::PROCESSING || $mounting || self::isRendering($asset) ? $asset : null;
+        return $asset->getStatus() === MediaAssetEntity::PROCESSING || $mounting || self::isRendering($asset) || self::isPreviewing($asset) ? $asset : null;
     }
 
     /**
@@ -277,6 +328,11 @@ class MediaJobs
      */
     public function complete(MediaAssetEntity $asset, array $made): void
     {
+        if (self::isPreviewing($asset)) {
+            $this->completePreview($asset, $made);
+
+            return;
+        }
         if (self::isRendering($asset)) {
             $this->completeRender($asset, $made);
 
@@ -338,7 +394,8 @@ class MediaJobs
         $narration = $asset->getNarration() ?? [];
         $asset->narrate(['filmed' => $this->filmed($asset), 'placements' => $placements] + $narration);
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
-        $asset->remount(['montage' => $number] + $output, $encrypted, $duration, $chapters);
+        // Subtitles burned into this montage: the player draws none of its own.
+        $asset->remount(['montage' => $number, 'burned' => Captions::of($asset)['burned']] + $output, $encrypted, $duration, $chapters);
         $asset->queueRender();
         $this->em->flush();
         $this->notes->montageReady($asset->getTrainingRequest());
@@ -429,9 +486,47 @@ class MediaJobs
         $this->em->flush();
     }
 
+    /**
+     * What the preview made: its images, named by it, in the storage.
+     *
+     * @param array<string,mixed> $made untrusted
+     */
+    private function completePreview(MediaAssetEntity $asset, array $made): void
+    {
+        $version = (int) ($asset->getNarration()['preview']['version'] ?? 0) + 1;
+        $images = [];
+        foreach (is_array($made['files'] ?? null) ? $made['files'] : [] as $name) {
+            $kind = is_string($name) && preg_match('/\Ap' . $version . '_(title|caption)\.png\z/', $name, $m) === 1 ? $m[1] : null;
+            if ($kind === null || $this->store->size($asset->prefix() . 'hls/' . $name) === null) {
+                throw new InvalidArgumentException('A preview is named by its version, and is in the storage.');
+            }
+            $images[$kind] = $name;
+        }
+        if (!isset($images['caption'])) {
+            throw new InvalidArgumentException('A preview shows the subtitles at least.');
+        }
+        $asset->retouched($version, $images);
+        $this->em->flush();
+    }
+
     /** A try that failed: another one later, or the end after the last. */
     public function fail(MediaAssetEntity $asset, string $reason): void
     {
+        if (self::isPreviewing($asset)) {
+            // A preview tries twice at most: the creator is waiting, and can retouch again.
+            if ($asset->getAttempts() >= 2) {
+                $asset->retouchFailed();
+                $this->em->flush();
+
+                return;
+            }
+            $this->em->getConnection()->executeStatement(
+                'UPDATE media_asset SET updated_at = ? WHERE id = ?',
+                ['2000-01-01 00:00:00', $asset->getId()->getValue()->getBytes()],
+            );
+
+            return;
+        }
         if (self::isRendering($asset)) {
             // After its last try, the rendering gives up: the guide stays as the platform draws it.
             if ($asset->getAttempts() >= self::MAX_ATTEMPTS) {
@@ -480,7 +575,7 @@ class MediaJobs
         $assets = $this->em->createQueryBuilder()
             ->select('a')->from(MediaAssetEntity::class, 'a')
             ->where('(a.status = :processing AND a.attempts >= :max AND a.updatedAt < :stale) OR (a.status = :uploading AND a.updatedAt < :abandoned)'
-                . ' OR (a.status = :ready AND (a.montage = :pending OR a.render = :pending) AND a.attempts >= :max AND a.updatedAt < :stale)')
+                . ' OR (a.status = :ready AND (a.montage = :pending OR a.render = :pending OR a.retouch = :pending) AND a.attempts >= :max AND a.updatedAt < :stale)')
             ->setParameter('processing', MediaAssetEntity::PROCESSING)
             ->setParameter('ready', MediaAssetEntity::READY)
             ->setParameter('pending', MediaAssetEntity::MONTAGE_PENDING)
@@ -490,6 +585,11 @@ class MediaJobs
             ->setParameter('abandoned', $abandoned)
             ->getQuery()->getResult();
         foreach ($assets as $asset) {
+            if (self::isPreviewing($asset)) {
+                $asset->retouchFailed(); // What waits behind it gets its own tries.
+                $retired++;
+                continue;
+            }
             if ($asset->getStatus() === MediaAssetEntity::READY && $asset->getMontage() !== MediaAssetEntity::MONTAGE_PENDING) {
                 $asset->renderFailed(); // The guide stays as the platform draws it.
                 $retired++;

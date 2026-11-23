@@ -76,6 +76,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ◐ | 6. Système e-learning | Les 7 paliers faits ; reste ton test du palier 7 (détail ci-dessous) |
 | ◐ | 7. Assistant des apprenants | Les 5 PR sont fusionnées le 18/11 (106 à 110). L'assistant répond à partir des formations de l'entreprise et ouvre la vidéo au bon moment. Reste ton test (section 3) |
 | ◐ | **Mise en service pilote** | Tirée du lot 9 pour un premier client : serveur, vidéos sur R2, sauvegardes, e-mails et alertes, agent au Store (section 2) |
+| ◐ | **Agent autonome** | Demandé le 23/11 : tout retoucher et tout créer depuis l'agent, comme Claude Code (détail ci-dessous) |
 | ☐ | 8. Mise à jour automatique | Quand un logiciel change, seuls les chapitres touchés sont refilmés, validés par toi |
 | ☐ | 9. Industrialisation | Ce que le pilote n'a pas pris : la supervision des postes, l'export SCORM et xAPI |
 | ⏸ | Fonctions C1 à C13 | Seulement quand tu les demandes |
@@ -91,6 +92,16 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ☑ | 5. Communauté | 85 à 88 | Joué le 15/11 |
 | ☑ | 6. Place de marché | 89 à 97 | À jouer |
 | ◐ | 7. Super-admin et finitions | 98 à 105 | À jouer |
+
+**L'agent autonome, PR par PR** (ta demande du 23/11)
+
+| | PR | Contenu |
+| --- | --- | --- |
+| ◐ | 1. Retouches de la vidéo | Le titre de l'écran de titre (il ne vient plus du premier message de la conversation), le style des sous-titres (taille, couleur, fond, position ; incrustés dans l'image ou dessinés par le lecteur ; affichés ou masqués), le rythme de la voix, une étape retirée. Un aperçu en quelques secondes, puis « Monter la vidéo » d'un clic. Le style de départ dans Entreprise, Apparence |
+| ☐ | 2. Retouches dans OpenScreen | Sur le PC, l'agent retouche le projet OpenScreen : textes, flèches, flou qui suit les zooms, coupes, vitesse, musique, puis réexporte |
+| ☐ | 3. HyperFrames | Écran de titre et scènes animées, leçons 2D complètes (Lucide, Open Peeps, Anime.js ou Motion ; pas de GSAP) |
+| ☐ | 4. Formation complète | Le programme entier, avec des leçons « à produire » qui bloquent la publication, remplies au fil de l'eau |
+| ☐ | 5. Toute l'application | Un outil général sur toute l'API, avec les droits du créateur ; le clic reste pour l'irréversible et ce qui sort |
 
 **L'ordre de la suite** : la mise en service pilote, puis les lots 8 et 9. Au début de chaque lot, je te soumets son plan et je ne code rien avant ton accord.
 
@@ -111,6 +122,12 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 - La voix off d'OpenAI (« coral »). Pas de floutage : on filme avec des données non sensibles.
 - Le mode vocal du chat sur GPT-Live 1.1, voix « brise », qui confie la réflexion et les outils à GPT-6 Luna. La voix off reste sur Realtime mini.
 - Aucun composant natif : nos propres primitives (date, nombre, case à cocher, liste…). Jamais de lien en texte nu.
+
+**Agent autonome** (23/11)
+- L'agent agit sur toute l'application avec les droits du créateur, rien de plus. Le clic sur une carte reste exigé pour supprimer, publier, mettre en vente, envoyer aux salariés, inviter, payer, rembourser et monter une vidéo.
+- Une retouche montre d'abord un aperçu (l'écran de titre, une image avec ses sous-titres), puis le montage part d'un clic.
+- Les sous-titres : incrustés dans l'image pour un rendu soigné, ou dessinés par le lecteur, que l'apprenant peut masquer.
+- Les retouches OpenScreen se font sur le PC du créateur, allumé. HyperFrames tourne sur le serveur.
 
 **E-learning**
 - C'est la formation qui se publie. Un salarié voit tout le catalogue de son entreprise.

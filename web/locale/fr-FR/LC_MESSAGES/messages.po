@@ -48953,3 +48953,45 @@ msgstr "Ajouté"
 
 msgid "Plans"
 msgstr "Forfaits"
+
+msgid "Video retouched"
+msgstr "Vidéo retouchée"
+
+msgid "Mount the video"
+msgstr "Monter la vidéo"
+
+msgid "Title screen"
+msgstr "Écran de titre"
+
+msgid "The preview is being made…"
+msgstr "L’aperçu se prépare…"
+
+msgid "The preview could not be made: the montage can still be made."
+msgstr "L’aperçu n’a pas pu se faire : le montage reste possible."
+
+msgid "Subtitles burned into the image."
+msgstr "Sous-titres incrustés dans l’image."
+
+msgid "Subtitles drawn by the player."
+msgstr "Sous-titres dessinés par le lecteur."
+
+msgid "The montage replaces the video its learners see."
+msgstr "Le montage remplace la vidéo que voient ses apprenants."
+
+msgid "Subtitles of the videos"
+msgstr "Sous-titres des vidéos"
+
+msgid "How new videos start. Each video can then be retouched from the agent."
+msgstr "Le style de départ des nouvelles vidéos. Chaque vidéo se retouche ensuite depuis l’agent."
+
+msgid "Text colour"
+msgstr "Couleur du texte"
+
+msgid "Burned into the image (the learner can no longer hide them)"
+msgstr "Incrustés dans l’image (l’apprenant ne peut plus les masquer)"
+
+msgid "Shown when the video opens"
+msgstr "Affichés à l’ouverture de la vidéo"
+
+msgid "No background"
+msgstr "Sans fond"

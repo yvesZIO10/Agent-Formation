@@ -19,7 +19,10 @@ use Doctrine\ORM\EntityManagerInterface;
  * The corrections asked in plain words (lot 5, E) are kept with the video,
  * in `narration.edits`: a text said in place of the filmed one (`texts`, by
  * `introduction`, `step:N` or `conclusion`; empty: nothing said), the voice
- * (`voice`), and a pause after a step (`pauses`, ms by step).
+ * (`voice`), and a pause after a step (`pauses`, ms by step). Since the
+ * retouches of 23/11: the pace of the voice (`tempo`, 0.75 to 1.5), the
+ * steps taken out of the video (`removed`), and the style of the subtitles
+ * (`captions`, see Captions).
  */
 class Narrations
 {
@@ -93,7 +96,8 @@ class Narrations
         if ($intro !== '') {
             $parts[] = ['introduction', null, $intro];
         }
-        foreach ($asset->getChapters() as $chapter) {
+        // From the filmed chapters: a step taken out, then put back, has its voice again.
+        foreach (self::kept($asset, $asset->getNarration()['filmed'] ?? $asset->getChapters()) as $chapter) {
             $step = $scenario['etapes'][$chapter['step'] - 1] ?? [];
             $text = self::said($asset, "step:{$chapter['step']}", is_array($step) ? (string) ($step['commentaire'] ?? '') : '');
             if ($text !== '') {
@@ -106,6 +110,27 @@ class Narrations
         }
 
         return $parts;
+    }
+
+    /**
+     * The chapters without the steps taken out of the video.
+     *
+     * @param list<array<string,int>> $chapters
+     * @return list<array<string,int>>
+     */
+    public static function kept(MediaAssetEntity $asset, array $chapters): array
+    {
+        $removed = $asset->getNarration()['edits']['removed'] ?? [];
+
+        return array_values(array_filter($chapters, static fn(array $c): bool => !in_array($c['step'], is_array($removed) ? $removed : [], true)));
+    }
+
+    /** The pace of the voice: 1 as it was said. */
+    public static function tempo(MediaAssetEntity $asset): float
+    {
+        $tempo = $asset->getNarration()['edits']['tempo'] ?? 1;
+
+        return is_int($tempo) || is_float($tempo) ? (float) $tempo : 1.0;
     }
 
     /** What is said for a part, as plain text: the corrected text when there is one, else the filmed one. */
@@ -129,11 +154,15 @@ class Narrations
 
         return [
             'said' => array_map(static fn(array $p): array => ['part' => $p[0], 'step' => $p[1], 'text' => $p[2]], $this->parts($asset)),
-            'steps' => array_column($asset->getChapters(), 'step'),
+            'steps' => array_column($asset->getNarration()['filmed'] ?? $asset->getChapters(), 'step'),
             'voice' => is_string($chosen) ? $chosen : $provider->defaultVoice(),
             'voices' => array_column($provider->voices(), 'id'),
             'pauses_seconds' => array_map(static fn(int $ms): float => $ms / 1000, $asset->getNarration()['edits']['pauses'] ?? []),
+            'tempo' => self::tempo($asset),
+            'removed_steps' => array_values($asset->getNarration()['edits']['removed'] ?? []),
+            'captions' => Captions::of($asset),
             'montage' => $asset->getMontage(),
+            'preview' => $asset->getRetouch(),
         ];
     }
 }

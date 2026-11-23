@@ -237,6 +237,9 @@ final class MontageTest extends AgentTestCase
             'pauses' => [['step' => 2, 'seconds' => 1.5]],
         ]);
         self::assertSame(['step:1', 'voice', 'pause:2'], $result['changed']);
+        self::assertNotSame(MediaAssetEntity::MONTAGE_PENDING, $this->row($asset)['montage'], 'nothing mounted before the click (23/11)');
+        self::assertTrue($this->service(ConversationToolbox::class)->needsConfirmation('mount_video'), 'the montage replaces what learners see: a card');
+        self::assertTrue($this->tool('mount_video')['mounted']);
         self::assertSame(MediaAssetEntity::MONTAGE_PENDING, $this->row($asset)['montage'], 'a new montage, from the filmed video');
 
         // A step that does not exist, an unknown voice, too long a pause or text, nothing at all: refused, in words.
@@ -245,7 +248,11 @@ final class MontageTest extends AgentTestCase
             [['voice' => 'robot'], "Cette voix n'existe pas"],
             [['pauses' => [['step' => 1, 'seconds' => 11]]], 'de 0 à 10 secondes'],
             [['texts' => [['part' => 'conclusion', 'text' => str_repeat('a', 1001)]]], '1000 caractères'],
-            [[], 'Rien à corriger'],
+            [[], 'Rien à retoucher'],
+            [['tempo' => 3], 'Le rythme va de 0.75 à 1.5'],
+            [['captions' => ['size' => 'huge']], 'size vaut small, medium, large'],
+            [['remove_steps' => [1, 2]], 'au moins une étape'],
+            [['title' => ''], 'Un titre fait de 1 à 80 caractères'],
         ] as [$input, $why]) {
             self::assertStringContainsString($why, $this->tool('edit_video', $input, fails: true)['error']);
         }
@@ -263,6 +270,71 @@ final class MontageTest extends AgentTestCase
         // The worker has it: wait for its message, never two montages at once.
         self::assertStringContainsString('déjà en cours', $this->tool('edit_video', ['voice' => 'coral'], fails: true)['error']);
         self::assertStringContainsString('Seul le créateur', $this->tool('edit_video', ['voice' => 'coral'], $this->c->learner, fails: true)['error']);
+    }
+
+    /**
+     * Essai du 23/11: the title screen said the greeting of the thread, the subtitles were too big. The title, the
+     * style of the subtitles, the pace of the voice and a step taken out: a preview in seconds, then the montage on a
+     * click, with the subtitles burned in.
+     */
+    public function testTheVideoIsRetouchedWithAPreviewBeforeItsMontage(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $asset = $this->ready();
+        $this->fakeVoices($this->openAi);
+        $id = (string) $asset->getId();
+
+        $result = $this->tool('edit_video', [
+            'title' => 'Prise en main de Word',
+            'captions' => ['size' => 'small', 'position' => 'top', 'plate' => 'none', 'burned' => true],
+            'tempo' => 0.9,
+            'remove_steps' => [2],
+        ]);
+        self::assertSame(['title', 'tempo', 'remove:2', 'captions'], $result['changed']);
+        self::assertSame([0.9, [2]], [$result['voice_over']['tempo'], $result['voice_over']['removed_steps']]);
+
+        // The preview goes first, from the filmed video: the new title, a sentence of a step kept, in the style chosen.
+        $job = $this->json($this->call('/jobs/next'));
+        self::assertSame(['preview', 'p1_', 'Prise en main de Word'], [$job['kind'], $job['prefix'], $job['title']]);
+        self::assertSame(['size_px' => 36, 'color' => '#ffffff', 'plate' => 'none', 'position' => 'top'], $job['captions']);
+        self::assertSame('Ouvrez la facture.', $job['sample']);
+        $files = ['p1_title.png', 'p1_caption.png'];
+        foreach ($this->json($this->call("/jobs/$id/uploads", ['files' => $files]))['urls'] as $url) {
+            (new Client())->put($url, ['body' => CompanyLogoTest::image('png', 640, 360)]);
+        }
+        self::assertSame(422, $this->call("/jobs/$id/complete", ['files' => ['p2_title.png']])->getStatusCode(), 'only the names of this preview');
+        self::assertSame(200, $this->call("/jobs/$id/complete", ['files' => $files])->getStatusCode());
+
+        $view = $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id", $this->c->creator))['data'];
+        self::assertSame('ready', $view['retouch']['status']);
+        self::assertNotNull($view['retouch']['title_url']);
+        self::assertNotNull($view['retouch']['caption_url']);
+        self::assertSame('Prise en main de Word', $view['guide']['title'], 'the title of the tutorial everywhere');
+        self::assertSame(['small', 'top', true, 36], [$view['captions']['size'], $view['captions']['position'], $view['captions']['burned'], $view['captions']['size_px']]);
+        self::assertNotNull($view['subtitles_url'], 'the filmed video has no subtitles burned in yet');
+
+        // The montage, on the click of its card: step 2 out, the voice slower, its sentences burned in.
+        $this->tool('mount_video');
+        array_push($this->openAi->answers, self::sound(2000), self::sound(4000), self::sound(1500));
+        $job = $this->json($this->call('/jobs/next'));
+        self::assertSame('montage', $job['kind']);
+        self::assertSame([1], array_column($job['chapters'], 'step'));
+        self::assertSame(['introduction', 'step', 'conclusion'], array_column($job['tracks'], 'part'), 'no voice for the step taken out');
+        self::assertSame('Ouvrez la facture. Puis cliquez sur Nouvelle.', $job['tracks'][1]['text']);
+        self::assertSame([0.9, 36, 'Prise en main de Word'], [$job['tempo'], $job['captions']['size_px'], $job['title']]);
+
+        $made = $this->made($asset, 'm1_', [
+            'duration_ms' => 12_000,
+            'chapters' => [['step' => 1, 'start_ms' => 0, 'end_ms' => 12_000]],
+            'placements' => [['part' => 'step', 'step' => 1, 'start_ms' => 300, 'duration_ms' => 4000]],
+        ]);
+        self::assertSame(200, $made->getStatusCode(), (string) $made->getBody());
+        $view = $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id", $this->c->creator))['data'];
+        self::assertNull($view['subtitles_url'], 'burned into the image: the player draws none');
+
+        // Put back, the step has its voice again at the next montage.
+        $this->tool('edit_video', ['restore_steps' => [2]]);
+        self::assertSame([1, 2], $this->tool('get_job_status')['voice_over']['steps']);
     }
 
     /** Seen by voice on 10/11: a filmed request said « l'agent travaille » to a correction, and the model waited for nothing. */

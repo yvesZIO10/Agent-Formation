@@ -94,6 +94,10 @@ class MediaAssetEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 16, nullable: true)]
     private ?string $render = null;
 
+    /** The preview of a retouch (23/11): pending, ready or failed; its images are in `narration.preview`. */
+    #[ORM\Column(type: Types::STRING, length: 16, nullable: true)]
+    private ?string $retouch = null;
+
     /**
      * What the workstation captured at each step, by its number: the screen before and after (file names under
      * `hls/`), the point clicked (fractions of that screen), how much the screen changed.
@@ -255,6 +259,36 @@ class MediaAssetEntity implements WorkspaceScoped
     public function montageFailed(): void
     {
         $this->montage = self::MONTAGE_FAILED;
+        $this->touch();
+    }
+
+    public function getRetouch(): ?string
+    {
+        return $this->retouch;
+    }
+
+    /** A preview to make, before the montage: it goes first, in a few seconds. New tries, counted from zero. */
+    public function queueRetouch(): void
+    {
+        $this->retouch = self::RENDER_PENDING;
+        $this->attempts = 0;
+        $this->touch();
+    }
+
+    /** @param array<string,string> $images by kind (title, caption) */
+    public function retouched(int $version, array $images): void
+    {
+        $this->narration = ['preview' => ['version' => $version, 'images' => $images]] + ($this->narration ?? []);
+        $this->retouch = self::RENDER_READY;
+        // A montage or a rendering waiting behind the preview gets its own tries.
+        $this->attempts = 0;
+        $this->touch();
+    }
+
+    public function retouchFailed(): void
+    {
+        $this->retouch = self::RENDER_FAILED;
+        $this->attempts = 0;
         $this->touch();
     }
 

@@ -137,12 +137,40 @@ pub fn planifier(chapitres: &[Chapitre], voix: &[(Partie, u64)]) -> Plan {
 }
 
 /// Le montage par ffmpeg : `source` (la vidéo filmée) et les pistes WAV, dans l'ordre de `plan.voix`.
+/// Les réglages du montage hors du plan : le rythme de la voix (1 : tel quel) et les sous-titres à incruster (ASS).
+#[derive(Default)]
+pub struct Rendu<'a> {
+    pub tempo: Option<f64>,
+    pub sous_titres: Option<&'a Path>,
+}
+
+/// L'écran de titre sur une image : un fond clair, le titre au centre, la place du logo au-dessus.
+pub fn ecran_titre(c: &Carton) -> String {
+    let haut = if c.logo.is_some() { 0.52 } else { 0.40 };
+    let mut ecran = "drawbox=x=0:y=0:w=iw:h=ih:color=0xF7F6F2:t=fill".to_string();
+    for (i, ligne) in c.lignes.iter().enumerate() {
+        ecran.push_str(&format!(
+            ",drawtext=fontfile={POLICE}:textfile={}:fontsize=h/16:fontcolor=0x1D1D1F:x=(w-text_w)/2:y=h*{haut}+{i}*h/11",
+            ligne.display()
+        ));
+    }
+    ecran
+}
+
+/// Le logo posé sur l'écran de titre `[c]`, entrée `logo` : rend `[sortie]`.
+pub fn poser_logo(logo: usize, c: &str, sortie: &str) -> String {
+    format!(
+        "[{logo}:v][{c}]scale2ref=w=oh*mdar:h=ih/6[l_{c}][f_{c}];[f_{c}][l_{c}]overlay=x=(W-w)/2:y=H*0.24[{sortie}]"
+    )
+}
+
 pub fn monter(
     source: &Path,
     pistes: &[PathBuf],
     carton: Option<&Carton>,
     plan: &Plan,
     sortie: &Path,
+    rendu: &Rendu,
 ) -> Result<(), String> {
     let s = |ms: u64| format!("{:.3}", ms as f64 / 1000.0);
     let mut filtres = Vec::new();
@@ -156,24 +184,15 @@ pub fn monter(
             // L'écran de titre : la première image, couverte d'un fond clair, avec le titre et le logo.
             Some(c) => {
                 filtres.push(format!("{morceau},split[f0][g0]"));
-                let mut ecran = format!(
-                    "[g0]trim=end_frame=1,drawbox=x=0:y=0:w=iw:h=ih:color=0xF7F6F2:t=fill,tpad=stop_mode=clone:stop_duration={a},trim=duration={a},setpts=PTS-STARTPTS",
+                let ecran = format!(
+                    "[g0]trim=end_frame=1,{},tpad=stop_mode=clone:stop_duration={a},trim=duration={a},setpts=PTS-STARTPTS",
+                    ecran_titre(c),
                     a = s(m.avant)
                 );
-                let haut = if c.logo.is_some() { 0.52 } else { 0.40 };
-                for (i, ligne) in c.lignes.iter().enumerate() {
-                    ecran.push_str(&format!(
-                        ",drawtext=fontfile={POLICE}:textfile={}:fontsize=h/16:fontcolor=0x1D1D1F:x=(w-text_w)/2:y=h*{haut}+{i}*h/11",
-                        ligne.display()
-                    ));
-                }
                 match &c.logo {
                     Some(_) => {
                         filtres.push(format!("{ecran}[c0]"));
-                        filtres.push(format!(
-                            "[{}:v][c0]scale2ref=w=oh*mdar:h=ih/6[l0][c1];[c1][l0]overlay=x=(W-w)/2:y=H*0.24[t0]",
-                            pistes.len() + 1
-                        ));
+                        filtres.push(poser_logo(pistes.len() + 1, "c0", "t0"));
                     }
                     None => filtres.push(format!("{ecran}[t0]")),
                 }
@@ -191,13 +210,21 @@ pub fn monter(
         .map(|k| format!("[v{k}]"))
         .collect();
     filtres.push(format!(
-        "{entrees}concat=n={}:v=1:a=0,format=yuv420p[v]",
-        plan.morceaux.len()
+        "{entrees}concat=n={}:v=1:a=0,format=yuv420p{}[v]",
+        plan.morceaux.len(),
+        rendu.sous_titres.map_or(String::new(), |f| format!(
+            ",subtitles=filename={}",
+            f.display()
+        )),
     ));
     for (j, debut) in plan.voix.iter().enumerate() {
         filtres.push(format!(
-            "[{}:a]aresample=48000,aformat=channel_layouts=mono,adelay={debut}:all=1[a{j}]",
-            j + 1
+            "[{}:a]aresample=48000,aformat=channel_layouts=mono{},adelay={debut}:all=1[a{j}]",
+            j + 1,
+            rendu
+                .tempo
+                .filter(|t| (t - 1.0).abs() > 0.01)
+                .map_or(String::new(), |t| format!(",atempo={t:.3}")),
         ));
     }
     let son = !pistes.is_empty();
@@ -415,7 +442,7 @@ mod tests {
             &[(Partie::Etape(1), 4000)],
         );
         assert_eq!(plan.duree, 8700, "2 s d'images, 2,7 s tenues, puis 4 s");
-        monter(&source, &[voix], None, &plan, &sortie).unwrap();
+        monter(&source, &[voix], None, &plan, &sortie, &Rendu::default()).unwrap();
 
         let sonde = std::process::Command::new("ffprobe")
             .args([
@@ -442,6 +469,37 @@ mod tests {
             types.contains(&"video") && types.contains(&"audio"),
             "{types:?}"
         );
+
+        // Retouches du 23/11 : la voix plus rapide (4 s dites en 3,2 s) et ses phrases incrustées par libass.
+        // Le chemin d'un fichier Windows (C:\…) ne passe pas dans un filtre : l'image du préparateur le vérifie.
+        if cfg!(unix) {
+            let ass = dossier.join("sous_titres.ass");
+            let style = crate::sous_titres::Style {
+                taille: 44,
+                couleur: "#FFFFFF".into(),
+                plaque: "dark".into(),
+                en_haut: false,
+            };
+            let cues = crate::sous_titres::phrases("Ouvrez le menu. Puis cliquez.", 300, 3200);
+            std::fs::write(&ass, crate::sous_titres::ass(&cues, &style)).unwrap();
+            let plan = planifier(
+                &[ch(1, 0, 2000, None), ch(2, 2000, 6000, None)],
+                &[(Partie::Etape(1), 3200)],
+            );
+            let rendu = Rendu {
+                tempo: Some(1.25),
+                sous_titres: Some(&ass),
+            };
+            monter(
+                &source,
+                &[dossier.join("voix.wav")],
+                None,
+                &plan,
+                &sortie,
+                &rendu,
+            )
+            .unwrap();
+        }
         let _ = std::fs::remove_dir_all(&dossier);
     }
 
@@ -534,7 +592,15 @@ mod tests {
             lignes: vec![ligne],
             logo: Some(logo),
         };
-        monter(&source, &[voix], Some(&carton), &plan, &sortie).unwrap();
+        monter(
+            &source,
+            &[voix],
+            Some(&carton),
+            &plan,
+            &sortie,
+            &Rendu::default(),
+        )
+        .unwrap();
 
         // Une image au milieu de l'écran de titre : le fond clair domine, et le rouge du logo est là.
         let image = dossier.join("titre.ppm");

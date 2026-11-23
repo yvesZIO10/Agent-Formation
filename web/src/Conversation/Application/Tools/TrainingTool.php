@@ -43,7 +43,8 @@ abstract class TrainingTool implements ConversationTool
         } catch (TrainingRequestConflict $conflict) {
             if ($conflict->reason === TrainingRequestConflict::FINISHED) {
                 throw new ToolRefusal('Cette demande est terminée : son scénario ne change plus.', 'Si sa vidéo est prête, corrige-la avec edit_video '
-                    . "(ce que dit la voix, la voix, une pause après une étape). Pour changer les gestes, crée une nouvelle demande avec create_training_request.");
+                    . "(le titre, ce que dit la voix, la voix et son rythme, une pause, une étape retirée, les sous-titres), puis mount_video. "
+                    . 'Pour changer les gestes, crée une nouvelle demande avec create_training_request.');
             }
             throw new RuntimeException(match ($conflict->reason) {
                 TrainingRequestConflict::NOT_PROPOSED => "Il n'y a pas de scénario en attente de validation.",

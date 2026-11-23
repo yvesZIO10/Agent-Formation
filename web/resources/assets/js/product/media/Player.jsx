@@ -8,6 +8,8 @@ const SPEEDS = ['0.5', '0.75', '1', '1.25', '1.5', '2'];
 const WAITING = ['uploading', 'processing'];
 /** The links of a playlist live five minutes: the player reads it again a little before. */
 const RELOAD_MS = 4 * 60 * 1000;
+/** What is behind the subtitles the player draws, as the montage burns them (Captions, 23/11). */
+const PLATES = { none: 'transparent', dark: 'rgba(0, 0, 0, 0.65)', light: 'rgba(255, 255, 255, 0.85)' };
 
 /** The look of every control under the video: one pill, the same height, the same type. */
 const PILL = 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-fill-1 px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-2 data-[state=open]:bg-fill-2 [&_svg]:size-3.5 [&_svg]:text-label-2';
@@ -238,6 +240,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const [level, setLevel] = useState('-1');
     const [speed, setSpeed] = useState('1');
     const [subtitles, setSubtitles] = useState(true);
+    const [height, setHeight] = useState(0);
     const [time, setTime] = useState(0);
     const [guide, setGuide] = useState(false);
     const video = useRef(null);
@@ -318,12 +321,42 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         }
     }, [level]);
 
+    // Shown or hidden when the player opens, as the creator chose; the learner can still switch them.
+    const shownAtFirst = media?.captions?.shown !== false;
+    useEffect(() => setSubtitles(shownAtFirst), [shownAtFirst, media?.id]);
+
     useEffect(() => {
         const track = video.current?.textTracks?.[0];
         if (track) {
             track.mode = subtitles ? 'showing' : 'hidden';
         }
     }, [subtitles, ready]);
+
+    // The size of the subtitles follows the height of the video, as when they are burned into it.
+    useEffect(() => {
+        const element = video.current;
+        if (!ready || !element) {
+            return undefined;
+        }
+        const watch = new ResizeObserver(() => setHeight(element.clientHeight));
+        watch.observe(element);
+        return () => watch.disconnect();
+    }, [ready]);
+
+    // At the top or at the bottom, cue by cue, once the file is read.
+    const position = media?.captions?.position;
+    useEffect(() => {
+        const element = video.current;
+        const track = element?.textTracks?.[0];
+        if (!ready || !track) {
+            return undefined;
+        }
+        const place = () => Array.from(track.cues || []).forEach((cue) => { cue.line = position === 'top' ? 0 : 'auto'; });
+        place();
+        const tag = element.querySelector('track');
+        tag?.addEventListener('load', place);
+        return () => tag?.removeEventListener('load', place);
+    }, [ready, position, subtitles]);
 
     const seek = (ms) => {
         if (video.current) {
@@ -373,10 +406,17 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const current = media.chapters.findLast((c) => time >= c.start_ms) || media.chapters[0];
 
     const inThread = layout === 'thread';
+    const captions = media.captions;
+    const cueId = `video-${mediaId}`;
     const screen = (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
             <div className="overflow-hidden rounded-xl bg-black">
+                {captions && (
+                    <style>{`#${cueId}::cue { font-size: ${Math.max(11, Math.round((captions.size_px * (height || 360)) / 1080))}px; color: ${captions.color}; `
+                        + `background: ${PLATES[captions.plate] || PLATES.dark}; text-shadow: ${captions.plate === 'none' ? '0 1px 3px rgba(0, 0, 0, 0.9)' : 'none'}; }`}</style>
+                )}
                 <video
+                    id={cueId}
                     ref={video}
                     controls
                     playsInline
@@ -395,7 +435,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     }}
                     onPause={(e) => onTime?.(e.currentTarget.currentTime * 1000, true)}
                 >
-                    <track kind="subtitles" src={media.subtitles_url} srcLang="fr" label={__('Comments of the steps')} default />
+                    {media.subtitles_url && <track kind="subtitles" src={media.subtitles_url} srcLang="fr" label={__('Comments of the steps')} default />}
                 </video>
             </div>
 
@@ -431,7 +471,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     onChange={setSpeed}
                     options={SPEEDS.map((s) => ({ value: s, label: `${s.replace('.', ',')}×` }))}
                 />
-                <button
+                {media.subtitles_url && <button
                     type="button"
                     aria-pressed={subtitles}
                     onClick={() => setSubtitles((on) => !on)}
@@ -439,7 +479,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                 >
                     {subtitles ? <Captions /> : <CaptionsOff />}
                     {__('Subtitles')}
-                </button>
+                </button>}
                 {inThread && onSteps && media.chapters.length > 0 && (
                     <button type="button" onClick={onSteps} className={PILL} data-testid="video-open-steps">
                         <ListVideo />{__('Steps')}

@@ -50,6 +50,8 @@ const toolLabels = () => ({
     send_to_learners: __('Send to the employees'),
     post_announcement: __('Publish the announcement'),
     open_questions: __('Questions waiting'),
+    edit_video: __('Video retouched'),
+    mount_video: __('Mount the video'),
 });
 
 const toolLabel = (name) => toolLabels()[name] || name;
@@ -400,8 +402,70 @@ function QuizOfCard({ input }) {
     );
 }
 
+/**
+ * What the montage will look like (23/11): the preview the worker makes in a few seconds, read again until it is
+ * there, and what changes.
+ */
+function MountOfCard({ call, video, workspace }) {
+    const [media, setMedia] = useState(null);
+    useEffect(() => {
+        if (!video?.id) {
+            return undefined;
+        }
+        let alive = true;
+        let timer;
+        const read = async () => {
+            try {
+                const { data } = await api('GET', `/api/workspaces/${workspace.id}/media/${video.id}`);
+                if (!alive) {
+                    return;
+                }
+                setMedia(data);
+                if (data.retouch?.status === 'pending') {
+                    timer = setTimeout(read, 2000);
+                }
+            } catch {
+                alive && setMedia(false);
+            }
+        };
+        read();
+        return () => {
+            alive = false;
+            clearTimeout(timer);
+        };
+    }, [video?.id, workspace.id]);
+
+    const retouch = media?.retouch;
+    const images = [retouch?.title_url && [retouch.title_url, __('Title screen')], retouch?.caption_url && [retouch.caption_url, __('Subtitles')]].filter(Boolean);
+    return (
+        <div className="grid gap-2 text-sm" data-testid="mount-plan">
+            {call.input?.changes && <p className="text-label-1">{call.input.changes}</p>}
+            {media === null || retouch?.status === 'pending'
+                ? <p className="flex items-center gap-2 text-label-2"><Loader2 className="size-4 animate-spin" />{__('The preview is being made…')}</p>
+                : images.length > 0 && retouch?.status === 'ready'
+                    ? (
+                        <div className="grid grid-cols-2 gap-2">
+                            {images.map(([url, label]) => (
+                                <figure key={label} className="grid gap-1">
+                                    <img src={url} alt={label} className="aspect-video w-full rounded-lg border border-hairline object-cover" />
+                                    <figcaption className="text-xs text-label-3">{label}</figcaption>
+                                </figure>
+                            ))}
+                        </div>
+                    )
+                    : retouch?.status === 'failed' && <p className="text-label-2">{__('The preview could not be made: the montage can still be made.')}</p>}
+            {media?.captions && (
+                <p className="text-xs text-label-3">
+                    {media.captions.burned ? __('Subtitles burned into the image.') : __('Subtitles drawn by the player.')}
+                </p>
+            )}
+            <p className="text-xs text-label-3">{__('The montage replaces the video its learners see.')}</p>
+        </div>
+    );
+}
+
 /** The click of the creator: the only way an action that waits runs. */
-function ConfirmationCard({ call, onDecide, workspace }) {
+function ConfirmationCard({ call, onDecide, workspace, video }) {
     const [busy, setBusy] = useState(null);
     const decide = async (decision) => {
         setBusy(decision);
@@ -460,6 +524,7 @@ function ConfirmationCard({ call, onDecide, workspace }) {
                     {call.name === 'build_path' && <PathOfCard input={call.input} workspace={workspace} />}
                     {call.name === 'assign_course' && <AssignOfCard input={call.input} workspace={workspace} />}
                     {call.name === 'post_announcement' && <AnnouncementOfCard input={call.input} workspace={workspace} />}
+                    {call.name === 'mount_video' && <MountOfCard call={call} video={video} workspace={workspace} />}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>
@@ -638,7 +703,7 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
                 </span>
             )}
             {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
-            {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} workspace={workspace} />)}
+            {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} workspace={workspace} video={video} />)}
             {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
             {finished && message.text && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} />}
         </div>

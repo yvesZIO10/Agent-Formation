@@ -5,6 +5,7 @@
 mod hls;
 mod montage;
 mod rendu;
+mod sous_titres;
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -87,7 +88,11 @@ fn traiter(plateforme: &Plateforme, travail: &Path, tache: &Value) {
     let id = tache["id"].as_str().unwrap_or_default().to_string();
     let dossier = travail.join(&id);
     println!("vidéo {id}, essai {}", tache["attempt"]);
-    let resultat = if tache["kind"] == "render" { rendre(plateforme, &dossier, tache) } else { preparer(plateforme, &dossier, tache) };
+    let resultat = match tache["kind"].as_str() {
+        Some("render") => rendre(plateforme, &dossier, tache),
+        Some("preview") => apercevoir(plateforme, &dossier, tache),
+        _ => preparer(plateforme, &dossier, tache),
+    };
     let _ = fs::remove_dir_all(&dossier);
     match resultat {
         Ok(()) => println!("vidéo {id} prête"),
@@ -205,16 +210,29 @@ fn rendre(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), 
     let id = tache["id"].as_str().unwrap_or_default();
     fs::create_dir_all(dossier).map_err(|e| e.to_string())?;
     let chromium = std::env::var("CHROMIUM").unwrap_or_else(|_| "chromium".into());
-    let mut hotes: Vec<&str> = tache["hosts"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let mut hotes: Vec<&str> = tache["hosts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
     // La plateforme sous un nom à Chromium : `app` est une extension que Chrome force en HTTPS (liste HSTS).
     let (base, alias) = alias_plateforme(&plateforme.adresse);
     if let Some(regle) = &alias {
         hotes.push(regle);
     }
-    let nom_sur = |n: &str| !n.is_empty() && n.len() <= 64 && n.bytes().all(|o| o.is_ascii_lowercase() || o.is_ascii_digit() || b"_.-".contains(&o));
+    let nom_sur = |n: &str| {
+        !n.is_empty()
+            && n.len() <= 64
+            && n.bytes()
+                .all(|o| o.is_ascii_lowercase() || o.is_ascii_digit() || b"_.-".contains(&o))
+    };
     let mut noms = Vec::new();
     for page in tache["pages"].as_array().into_iter().flatten() {
-        let nom = page["name"].as_str().filter(|n| nom_sur(n)).ok_or("page sans nom sûr")?;
+        let nom = page["name"]
+            .as_str()
+            .filter(|n| nom_sur(n))
+            .ok_or("page sans nom sûr")?;
         let sortie = match page["format"].as_str() {
             Some("png") => rendu::Sortie::Png {
                 largeur: page["width"].as_u64().unwrap_or(1600).min(4000) as u32,
@@ -223,18 +241,39 @@ fn rendre(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), 
             _ => rendu::Sortie::Pdf,
         };
         // La plateforme donne un chemin signé ; le préparateur y met sa propre adresse, la seule qu'il connaisse.
-        let url = format!("{base}{}", page["path"].as_str().filter(|p| p.starts_with("/render/")).ok_or("page sans chemin signé")?);
+        let url = format!(
+            "{base}{}",
+            page["path"]
+                .as_str()
+                .filter(|p| p.starts_with("/render/"))
+                .ok_or("page sans chemin signé")?
+        );
         rendu::page(&chromium, &url, &sortie, &dossier.join(nom), &hotes)?;
         noms.push(nom.to_string());
     }
     let clips: Vec<&Value> = tache["clips"].as_array().into_iter().flatten().collect();
     if !clips.is_empty() {
         let source = dossier.join("source.mp4");
-        telecharger(&plateforme.http, tache["source_url"].as_str().unwrap_or_default(), &source, tache)?;
+        telecharger(
+            &plateforme.http,
+            tache["source_url"].as_str().unwrap_or_default(),
+            &source,
+            tache,
+        )?;
         for clip in clips {
-            let nom = clip["name"].as_str().filter(|n| nom_sur(n)).ok_or("animation sans nom sûr")?;
-            let page = |cle: &str| clip[cle].as_str().filter(|n| noms.iter().any(|x| x == n)).map(|n| dossier.join(n));
-            let (Some(fond), Some(masque)) = (page("background"), page("mask")) else { return Err(format!("{nom} : fond ou masque absent")) };
+            let nom = clip["name"]
+                .as_str()
+                .filter(|n| nom_sur(n))
+                .ok_or("animation sans nom sûr")?;
+            let page = |cle: &str| {
+                clip[cle]
+                    .as_str()
+                    .filter(|n| noms.iter().any(|x| x == n))
+                    .map(|n| dossier.join(n))
+            };
+            let (Some(fond), Some(masque)) = (page("background"), page("mask")) else {
+                return Err(format!("{nom} : fond ou masque absent"));
+            };
             let c = &clip["frame"];
             let cadre = rendu::Cadre {
                 x: c["x"].as_u64().unwrap_or(0) as u32,
@@ -242,7 +281,10 @@ fn rendre(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), 
                 largeur: c["width"].as_u64().unwrap_or(1200).max(2) as u32 & !1,
                 hauteur: c["height"].as_u64().unwrap_or(750).max(2) as u32 & !1,
             };
-            let plage = (clip["start_ms"].as_u64().unwrap_or(0), clip["end_ms"].as_u64().unwrap_or(0));
+            let plage = (
+                clip["start_ms"].as_u64().unwrap_or(0),
+                clip["end_ms"].as_u64().unwrap_or(0),
+            );
             rendu::animation(&source, plage, &fond, &masque, cadre, &dossier.join(nom))?;
             noms.push(nom.to_string());
         }
@@ -251,11 +293,16 @@ fn rendre(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), 
     for paquet in noms.chunks(PAQUET_LIENS) {
         match plateforme.appel(&format!("/jobs/{id}/uploads"), json!({"files": paquet}))? {
             (200, corps) => liens.extend(corps["urls"].as_object().cloned().unwrap_or_default()),
-            (statut, corps) => return Err(format!("liens refusés ({statut}) : {}", corps["message"])),
+            (statut, corps) => {
+                return Err(format!("liens refusés ({statut}) : {}", corps["message"]));
+            }
         }
     }
     for nom in &noms {
-        let url = liens.get(nom).and_then(Value::as_str).ok_or(format!("pas de lien pour {nom}"))?;
+        let url = liens
+            .get(nom)
+            .and_then(Value::as_str)
+            .ok_or(format!("pas de lien pour {nom}"))?;
         envoyer(&plateforme.http, url, &dossier.join(nom))?;
     }
     match plateforme.appel(&format!("/jobs/{id}/complete"), json!({"files": noms}))? {
@@ -267,12 +314,20 @@ fn rendre(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), 
 /// L'adresse de la plateforme pour Chromium, et la règle qui la renvoie vers le vrai hôte : `http://app:8080` devient
 /// `http://plateforme.interne:8080`, avec `plateforme.interne=app`.
 fn alias_plateforme(adresse: &str) -> (String, Option<String>) {
-    let Some((schema, reste)) = adresse.split_once("://") else { return (adresse.into(), None) };
-    let (hote, suite) = reste.split_once(':').or_else(|| reste.split_once('/')).map_or((reste, ""), |(h, _)| (h, &reste[h.len()..]));
+    let Some((schema, reste)) = adresse.split_once("://") else {
+        return (adresse.into(), None);
+    };
+    let (hote, suite) = reste
+        .split_once(':')
+        .or_else(|| reste.split_once('/'))
+        .map_or((reste, ""), |(h, _)| (h, &reste[h.len()..]));
     if hote.contains('.') {
         return (adresse.into(), None); // Un vrai nom de domaine : rien à renvoyer.
     }
-    (format!("{schema}://plateforme.interne{suite}"), Some(format!("plateforme.interne={hote}")))
+    (
+        format!("{schema}://plateforme.interne{suite}"),
+        Some(format!("plateforme.interne={hote}")),
+    )
 }
 
 /// Les pistes de voix, le plan et la vidéo montée. Rend aussi où chaque voix commence, pour les sous-titres.
@@ -284,6 +339,7 @@ fn monter(
     tache: &Value,
 ) -> Result<(PathBuf, montage::Plan, Vec<Value>), String> {
     let (mut fichiers, mut voix, mut parties) = (Vec::new(), Vec::new(), Vec::new());
+    let tempo = tache["tempo"].as_f64().unwrap_or(1.0).clamp(0.75, 1.5);
     for (i, piste) in tache["tracks"].as_array().into_iter().flatten().enumerate() {
         let partie = match (piste["part"].as_str(), piste["step"].as_u64()) {
             (Some("introduction"), _) => montage::Partie::Introduction,
@@ -298,31 +354,38 @@ fn monter(
             &fichier,
         )?;
         fichiers.push(fichier);
-        voix.push((partie, piste["duration_ms"].as_u64().unwrap_or(0)));
+        // Le rythme demandé raccourcit ou allonge chaque voix d'autant : le plan suit la durée dite.
+        voix.push((
+            partie,
+            (piste["duration_ms"].as_u64().unwrap_or(0) as f64 / tempo).round() as u64,
+        ));
         parties.push(piste.clone());
     }
     let plan = montage::planifier(filmes, &voix);
-    // L'écran de titre, pendant l'introduction : le titre du tuto, et le logo de l'entreprise s'il y en a un.
-    let mut carton = None;
-    if let Some(titre) = tache["title"].as_str().filter(|t| !t.trim().is_empty()) {
-        let mut lignes = Vec::new();
-        for (i, ligne) in montage::couper(titre).into_iter().enumerate() {
-            let fichier = dossier.join(format!("titre_{i}.txt"));
-            fs::write(&fichier, ligne).map_err(|e| e.to_string())?;
-            lignes.push(fichier);
+    let carton = carton(plateforme, dossier, tache)?;
+    // Les sous-titres incrustés, quand le créateur les veut dans l'image : les phrases de chaque voix, placée.
+    let fichier_ass = dossier.join("sous_titres.ass");
+    let incruste = match sous_titres::Style::lire(&tache["captions"]) {
+        Some(style) => {
+            let cues: Vec<_> = parties
+                .iter()
+                .zip(&plan.voix)
+                .zip(&voix)
+                .flat_map(|((p, debut), (_, duree))| {
+                    sous_titres::phrases(p["text"].as_str().unwrap_or_default(), *debut, *duree)
+                })
+                .collect();
+            fs::write(&fichier_ass, sous_titres::ass(&cues, &style)).map_err(|e| e.to_string())?;
+            Some(fichier_ass.as_path())
         }
-        let logo = match tache["logo_url"].as_str() {
-            Some(url) => {
-                let fichier = dossier.join("logo.png");
-                recuperer(&plateforme.http, url, &fichier)?;
-                Some(fichier)
-            }
-            None => None,
-        };
-        carton = Some(montage::Carton { lignes, logo });
-    }
+        None => None,
+    };
     let video = dossier.join("montage.mp4");
-    montage::monter(source, &fichiers, carton.as_ref(), &plan, &video)?;
+    let rendu = montage::Rendu {
+        tempo: Some(tempo),
+        sous_titres: incruste,
+    };
+    montage::monter(source, &fichiers, carton.as_ref(), &plan, &video, &rendu)?;
     let placements = parties
         .iter()
         .zip(&plan.voix)
@@ -330,6 +393,143 @@ fn monter(
         .map(|((p, debut), (_, duree))| json!({"part": p["part"], "step": p["step"], "start_ms": debut, "duration_ms": duree}))
         .collect();
     Ok((video, plan, placements))
+}
+
+/// L'écran de titre, pendant l'introduction : le titre du tuto, et le logo de l'entreprise s'il y en a un.
+fn carton(
+    plateforme: &Plateforme,
+    dossier: &Path,
+    tache: &Value,
+) -> Result<Option<montage::Carton>, String> {
+    let Some(titre) = tache["title"].as_str().filter(|t| !t.trim().is_empty()) else {
+        return Ok(None);
+    };
+    let mut lignes = Vec::new();
+    for (i, ligne) in montage::couper(titre).into_iter().enumerate() {
+        let fichier = dossier.join(format!("titre_{i}.txt"));
+        fs::write(&fichier, ligne).map_err(|e| e.to_string())?;
+        lignes.push(fichier);
+    }
+    let logo = match tache["logo_url"].as_str() {
+        Some(url) => {
+            let fichier = dossier.join("logo.png");
+            recuperer(&plateforme.http, url, &fichier)?;
+            Some(fichier)
+        }
+        None => None,
+    };
+    Ok(Some(montage::Carton { lignes, logo }))
+}
+
+/// L'aperçu d'une retouche (23/11), en quelques secondes : l'écran de titre, et l'image d'une étape avec une phrase
+/// de sous-titre au style choisi. Rien n'est monté ; les deux images partent dans le stockage.
+fn apercevoir(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), String> {
+    let id = tache["id"].as_str().unwrap_or_default();
+    let prefixe = tache["prefix"]
+        .as_str()
+        .filter(|p| {
+            !p.is_empty()
+                && p.len() <= 16
+                && p.bytes()
+                    .all(|o| o.is_ascii_lowercase() || o.is_ascii_digit() || o == b'_')
+        })
+        .ok_or("aperçu sans préfixe sûr")?;
+    fs::create_dir_all(dossier).map_err(|e| e.to_string())?;
+    let source = dossier.join("source.mp4");
+    telecharger(
+        &plateforme.http,
+        tache["source_url"].as_str().unwrap_or_default(),
+        &source,
+        tache,
+    )?;
+    let ff = |args: Vec<String>| {
+        hls::ffmpeg(
+            &[
+                vec![
+                    "-hide_banner".into(),
+                    "-loglevel".into(),
+                    "error".into(),
+                    "-y".into(),
+                ],
+                args,
+            ]
+            .concat(),
+        )
+    };
+    let mut noms = Vec::new();
+
+    if let Some(c) = carton(plateforme, dossier, tache)? {
+        let nom = format!("{prefixe}title.png");
+        let mut args = vec!["-i".into(), source.display().to_string()];
+        let graphe = match &c.logo {
+            Some(logo) => {
+                args.extend(["-i".into(), logo.display().to_string()]);
+                format!(
+                    "[0:v]trim=end_frame=1,{}[c0];{}",
+                    montage::ecran_titre(&c),
+                    montage::poser_logo(1, "c0", "t0")
+                )
+            }
+            None => format!("[0:v]trim=end_frame=1,{}[t0]", montage::ecran_titre(&c)),
+        };
+        args.extend([
+            "-filter_complex".into(),
+            graphe,
+            "-map".into(),
+            "[t0]".into(),
+            "-frames:v".into(),
+            "1".into(),
+        ]);
+        args.push(dossier.join(&nom).display().to_string());
+        ff(args)?;
+        noms.push(nom);
+    }
+
+    let style =
+        sous_titres::Style::lire(&tache["captions"]).ok_or("aperçu sans style de sous-titres")?;
+    let ass = dossier.join("apercu.ass");
+    fs::write(
+        &ass,
+        sous_titres::ass(
+            &[(
+                0,
+                60_000,
+                tache["sample"].as_str().unwrap_or_default().to_string(),
+            )],
+            &style,
+        ),
+    )
+    .map_err(|e| e.to_string())?;
+    let nom = format!("{prefixe}caption.png");
+    let instant = tache["frame_ms"].as_u64().unwrap_or(0) as f64 / 1000.0;
+    ff(vec![
+        "-ss".into(),
+        format!("{instant:.3}"),
+        "-i".into(),
+        source.display().to_string(),
+        "-vf".into(),
+        format!("subtitles=filename={}", ass.display()),
+        "-frames:v".into(),
+        "1".into(),
+        dossier.join(&nom).display().to_string(),
+    ])?;
+    noms.push(nom);
+
+    let liens = match plateforme.appel(&format!("/jobs/{id}/uploads"), json!({"files": noms}))? {
+        (200, corps) => corps["urls"].as_object().cloned().unwrap_or_default(),
+        (statut, corps) => return Err(format!("liens refusés ({statut}) : {}", corps["message"])),
+    };
+    for nom in &noms {
+        let url = liens
+            .get(nom)
+            .and_then(Value::as_str)
+            .ok_or(format!("pas de lien pour {nom}"))?;
+        envoyer(&plateforme.http, url, &dossier.join(nom))?;
+    }
+    match plateforme.appel(&format!("/jobs/{id}/complete"), json!({"files": noms}))? {
+        (200, _) => Ok(()),
+        (statut, corps) => Err(format!("résultat refusé ({statut}) : {}", corps["message"])),
+    }
 }
 
 /// Une piste de voix, par un lien signé : quelques Mo au plus.
@@ -429,7 +629,16 @@ mod tests {
 
     #[test]
     fn la_plateforme_sous_un_nom_que_chrome_ne_force_pas_en_https() {
-        assert_eq!(alias_plateforme("http://app:8080"), ("http://plateforme.interne:8080".into(), Some("plateforme.interne=app".into())));
-        assert_eq!(alias_plateforme("https://plateforme.example.com"), ("https://plateforme.example.com".into(), None));
+        assert_eq!(
+            alias_plateforme("http://app:8080"),
+            (
+                "http://plateforme.interne:8080".into(),
+                Some("plateforme.interne=app".into())
+            )
+        );
+        assert_eq!(
+            alias_plateforme("https://plateforme.example.com"),
+            ("https://plateforme.example.com".into(), None)
+        );
     }
 }
