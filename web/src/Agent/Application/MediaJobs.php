@@ -58,12 +58,13 @@ class MediaJobs
     {
         $stale = (new DateTimeImmutable())->modify('-' . self::STALE_MINUTES . ' minutes');
         $connection = $this->em->getConnection();
-        // A video to prepare, a montage to make, or a guide to render once no montage waits (retours du 10/11).
-        // A preview of a retouch goes before all (23/11): it takes seconds, and the creator waits for it.
-        $waiting = '(status = ? OR (status = ? AND (montage = ? OR retouch = ?)) OR (status = ? AND (montage IS NULL OR montage <> ?) AND render = ?))'
+        // A video to prepare, a montage to make, a 2D lesson to render, or a guide to render once no montage waits.
+        // A preview of a retouch or 2D draft goes before all (23/11): it takes seconds, and the creator waits for it.
+        $waiting = '(status = ? OR (status = ? AND retouch = ?) OR (status = ? AND (montage = ? OR retouch = ?)) OR (status = ? AND (montage IS NULL OR montage <> ?) AND render = ?))'
             . ' AND attempts < ? AND (attempts = 0 OR updated_at < ?)';
         $params = [
-            MediaAssetEntity::PROCESSING, MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, MediaAssetEntity::RENDER_PENDING,
+            MediaAssetEntity::PROCESSING, MediaAssetEntity::UPLOADING, MediaAssetEntity::RENDER_PENDING,
+            MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, MediaAssetEntity::RENDER_PENDING,
             MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, MediaAssetEntity::RENDER_PENDING,
             self::MAX_ATTEMPTS, $stale->format('Y-m-d H:i:s'),
         ];
@@ -82,7 +83,10 @@ class MediaJobs
             }
             $this->em->refresh($asset);
             if (self::isPreviewing($asset)) {
-                return $this->previewing($asset);
+                return $asset->is2d() ? $this->preview2d($asset) : $this->previewing($asset);
+            }
+            if ($asset->is2d()) {
+                return $this->render2d($asset);
             }
             if ($asset->getStatus() === MediaAssetEntity::READY) {
                 if ($asset->getMontage() !== MediaAssetEntity::MONTAGE_PENDING) {
@@ -144,9 +148,10 @@ class MediaJobs
             // The retouches of 23/11: the pace of the voice, and its subtitles burned in when the creator wants them so.
             'tempo' => Narrations::tempo($asset),
             'captions' => Captions::of($asset)['burned'] ? Captions::forWorker(Captions::of($asset)) : null,
-            // The title screen, while the introduction is said (lot 5, D).
+            // The title screen, while the introduction is said (lot 5, D; HyperFrames animated intro/outro in PR 3).
             'title' => $this->playback->tutorialTitle($asset),
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+            'brand' => self::brand($asset),
             'tracks' => array_map(fn(array $t): array => [
                 'part' => $t['part'],
                 'step' => $t['step'],
@@ -220,7 +225,76 @@ class MediaJobs
 
     private static function isPreviewing(MediaAssetEntity $asset): bool
     {
-        return $asset->getStatus() === MediaAssetEntity::READY && $asset->getRetouch() === MediaAssetEntity::RENDER_PENDING;
+        return in_array($asset->getStatus(), [MediaAssetEntity::READY, MediaAssetEntity::UPLOADING], true)
+            && $asset->getRetouch() === MediaAssetEntity::RENDER_PENDING;
+    }
+
+    /** @return array{accent:string,background:string,text:string} */
+    private static function brand(MediaAssetEntity $asset): array
+    {
+        $a = $asset->getWorkspace()->getAppearance();
+        $accent = is_string($a['accent'] ?? null) && preg_match('/\A#[0-9a-f]{6}\z/i', $a['accent']) === 1 ? $a['accent'] : '#1D4B3E';
+
+        return [
+            'accent' => $accent,
+            'background' => '#F7F6F2',
+            'text' => '#1D1D1F',
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    private function preview2d(MediaAssetEntity $asset): array
+    {
+        $version = (int) ($asset->getNarration()['preview']['version'] ?? 0) + 1;
+        $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+
+        return [
+            'id' => (string) $asset->getId(),
+            'kind' => 'preview_2d',
+            'attempt' => $asset->getAttempts(),
+            'prefix' => "p{$version}_",
+            'html' => (string) ($comp['html'] ?? ''),
+            'duration_ms' => max(1000, (int) ($comp['duration_ms'] ?? $asset->getDurationMs())),
+            'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    private function render2d(MediaAssetEntity $asset): array
+    {
+        $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+        $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
+        $tracks = [];
+        if ($this->voices->current()->isConfigured()) {
+            try {
+                $narration = $this->narrations->prepare2d($asset);
+                $tracks = array_map(fn(array $t): array => [
+                    'part' => $t['part'],
+                    'step' => $t['step'],
+                    'start_ms' => $t['start_ms'],
+                    'text' => $t['text'],
+                    'duration_ms' => $t['duration_ms'],
+                    'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
+                ], $narration['tracks']);
+            } catch (VoiceUnavailable) {
+                // Render without voice-over if provider is unavailable.
+            }
+        }
+
+        return [
+            'id' => (string) $asset->getId(),
+            'kind' => 'render_2d',
+            'attempt' => $asset->getAttempts(),
+            'prefix' => "m{$number}_",
+            'html' => (string) ($comp['html'] ?? ''),
+            'fps' => (int) ($comp['fps'] ?? 30),
+            'duration_ms' => max(1000, (int) ($comp['duration_ms'] ?? $asset->getDurationMs())),
+            'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+            'tempo' => Narrations::tempo($asset),
+            'captions' => Captions::of($asset)['burned'] ? Captions::forWorker(Captions::of($asset)) : null,
+            'chapters' => $asset->getChapters(),
+            'tracks' => $tracks,
+        ];
     }
 
     /**
@@ -254,6 +328,7 @@ class MediaJobs
             'sha256' => $asset->getSha256(),
             'title' => $this->playback->tutorialTitle($asset),
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+            'brand' => self::brand($asset),
             'frame_ms' => $chapter === null ? 0 : ($chapter['click_ms'] ?? $chapter['start_ms']),
             'sample' => $sentence,
             'captions' => Captions::forWorker(Captions::of($asset)),
@@ -346,6 +421,11 @@ class MediaJobs
         $duration = is_int($made['duration_ms'] ?? null) && $made['duration_ms'] > 0 ? $made['duration_ms'] : $asset->getDurationMs();
         $encrypted = $this->encrypter->encrypt($key, self::keyContext($asset));
 
+        if ($asset->is2d()) {
+            $this->complete2d($asset, $made, $output, $encrypted, $duration);
+
+            return;
+        }
         if ($asset->getStatus() === MediaAssetEntity::READY) {
             $this->completeMontage($asset, $made, $output, $encrypted, $duration);
 
@@ -487,6 +567,44 @@ class MediaJobs
     }
 
     /**
+     * Completes a 2D HyperFrames lesson render (first render or re-render after edits).
+     *
+     * @param array<string,mixed> $made
+     * @param array<string,mixed> $output
+     */
+    private function complete2d(MediaAssetEntity $asset, array $made, array $output, string $encrypted, int $duration): void
+    {
+        $placements = [];
+        foreach (is_array($made['placements'] ?? null) ? $made['placements'] : [] as $p) {
+            if (!is_array($p)) {
+                continue;
+            }
+            $part = $p['part'] ?? 'step';
+            $start = $p['start_ms'] ?? null;
+            $length = $p['duration_ms'] ?? null;
+            $step = $p['step'] ?? null;
+            if (is_string($part) && is_int($start) && is_int($length) && $start >= 0 && $length > 0) {
+                $placements[] = ['part' => $part, 'step' => is_int($step) ? $step : null, 'start_ms' => $start, 'duration_ms' => $length];
+            }
+        }
+        $narration = $asset->getNarration() ?? [];
+        $asset->narrate(['placements' => $placements] + $narration);
+        $wasReady = $asset->getStatus() === MediaAssetEntity::READY;
+        $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
+        $meta = ['montage' => $number, 'burned' => Captions::of($asset)['burned']] + $output;
+        if ($wasReady) {
+            $asset->remount($meta, $encrypted, $duration, $asset->getChapters());
+            $this->em->flush();
+            $this->notes->montageReady($asset->getTrainingRequest());
+        } else {
+            $asset->ready($meta, $encrypted, $duration);
+            $asset->remount($meta, $encrypted, $duration, $asset->getChapters());
+            $this->em->flush();
+            $this->notes->videoReady($asset->getTrainingRequest(), false);
+        }
+    }
+
+    /**
      * What the preview made: its images, named by it, in the storage.
      *
      * @param array<string,mixed> $made untrusted
@@ -495,15 +613,24 @@ class MediaJobs
     {
         $version = (int) ($asset->getNarration()['preview']['version'] ?? 0) + 1;
         $images = [];
+        $frames = [];
         foreach (is_array($made['files'] ?? null) ? $made['files'] : [] as $name) {
-            $kind = is_string($name) && preg_match('/\Ap' . $version . '_(title|caption)\.png\z/', $name, $m) === 1 ? $m[1] : null;
-            if ($kind === null || $this->store->size($asset->prefix() . 'hls/' . $name) === null) {
+            if (!is_string($name) || $this->store->size($asset->prefix() . 'hls/' . $name) === null) {
                 throw new InvalidArgumentException('A preview is named by its version, and is in the storage.');
             }
-            $images[$kind] = $name;
+            if (preg_match('/\Ap' . $version . '_(title|caption)\.png\z/', $name, $m) === 1) {
+                $images[$m[1]] = $name;
+            } elseif (preg_match('/\Ap' . $version . '_frame_(\d+)\.png\z/', $name, $m) === 1) {
+                $frames[(int) $m[1]] = $name;
+            } else {
+                throw new InvalidArgumentException('A preview is named by its version, and is in the storage.');
+            }
         }
-        if (!isset($images['caption'])) {
-            throw new InvalidArgumentException('A preview shows the subtitles at least.');
+        if ($frames !== []) {
+            ksort($frames);
+            $images['frames'] = array_values($frames);
+        } elseif (!isset($images['caption'])) {
+            throw new InvalidArgumentException('A preview shows the subtitles or 2D frames at least.');
         }
         $asset->retouched($version, $images);
         $this->em->flush();

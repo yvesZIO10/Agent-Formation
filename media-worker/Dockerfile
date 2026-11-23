@@ -8,11 +8,31 @@ COPY src ./src
 RUN cargo test --release --locked
 RUN cargo build --release --locked
 
+FROM node:22-bookworm-slim AS hyperframes
+WORKDIR /opt/hyperframes
+# HyperFrames (Apache 2.0), Anime.js (MIT) et Lucide (ISC) : tout est embarqué dans l'image, jamais chargé depuis Internet.
+RUN npm init -y >/dev/null 2>&1 \
+    && npm install --omit=dev --no-audit --no-fund hyperframes animejs lucide \
+    && mkdir -p /opt/hyperframes/vendor \
+    && cp node_modules/animejs/dist/bundles/anime.umd.min.js /opt/hyperframes/vendor/anime.min.js 2>/dev/null || cp node_modules/animejs/lib/anime.min.js /opt/hyperframes/vendor/anime.min.js \
+    && cp node_modules/lucide/dist/umd/lucide.min.js /opt/hyperframes/vendor/lucide.min.js
+COPY assets/open-peeps.js /opt/hyperframes/vendor/open-peeps.js
+
 FROM debian:bookworm-20251020-slim@sha256:78d2f66e0fec9e5a39fb2c72ea5e052b548df75602b5215ed01a17171529f706
-# Chromium rend le guide mis en scène (PDF, PNG) : il n'ouvre que les pages signées de la plateforme (retours du 10/11).
+# Chromium rend le guide mis en scène (PDF, PNG) et les scènes HyperFrames : sans accès réseau externe.
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates chromium fonts-inter && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --home /work --create-home media
+    && useradd --system --home /work --create-home media \
+    && printf '#!/bin/sh\nexec /usr/bin/chromium --no-sandbox --disable-gpu --disable-extensions --disable-background-networking --host-resolver-rules="EXCLUDE 127.0.0.1, EXCLUDE localhost, MAP * ~NOTFOUND" "$@"\n' > /usr/local/bin/chromium-offline \
+    && chmod +x /usr/local/bin/chromium-offline
+COPY --from=hyperframes /usr/local/bin/node /usr/local/bin/node
+COPY --from=hyperframes /opt/hyperframes /opt/hyperframes
 COPY --from=build /src/target/release/media-worker /usr/local/bin/media-worker
+ENV HYPERFRAMES_BROWSER_PATH=/usr/local/bin/chromium-offline \
+    CHROME_PATH=/usr/local/bin/chromium-offline \
+    PUPPETEER_EXECUTABLE_PATH=/usr/local/bin/chromium-offline \
+    HYPERFRAMES_TELEMETRY=0 \
+    HYPERFRAMES_BIN=/opt/hyperframes/node_modules/.bin/hyperframes \
+    HYPERFRAMES_ASSETS=/opt/hyperframes/vendor
 USER media
 WORKDIR /work
 ENTRYPOINT ["/usr/local/bin/media-worker"]

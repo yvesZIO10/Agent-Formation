@@ -299,9 +299,11 @@ class MediaAssets
             $this->store->abort($asset->sourceKey(), $asset->getUploadId());
         }
         $this->store->deletePrefix($asset->prefix());
-        $workspace = $asset->getWorkspace();
-        $this->minutes->release($workspace, self::author($asset->getTrainingRequest()), max(1, (int) ceil($asset->getDurationMs() / 1000)));
-        $this->quotas->release($workspace, Quota::STORAGE_BYTES, $asset->getSize());
+        if (!$asset->is2d()) {
+            $workspace = $asset->getWorkspace();
+            $this->minutes->release($workspace, self::author($asset->getTrainingRequest()), max(1, (int) ceil($asset->getDurationMs() / 1000)));
+            $this->quotas->release($workspace, Quota::STORAGE_BYTES, $asset->getSize());
+        }
         $asset->fail($reason);
         $this->em->flush();
     }

@@ -1,0 +1,505 @@
+//! Rendu vidéo 2D côté serveur via HyperFrames (Apache 2.0), Anime.js (MIT), Lucide (ISC) et Open Peeps (CC0).
+//! Sert à deux choses :
+//! 1. L'écran d'intro et de fin animés des tutoriels filmés (aux couleurs et logo de l'entreprise).
+//! 2. Les leçons 2D complètes écrites en HTML/CSS/JS par l'agent, rendues hors ligne puis montées avec leur voix off.
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use crate::hls::ffmpeg;
+
+const TAILLE_HTML_MAX: usize = 256 * 1024;
+const TIMEOUT_RENDU_S: u64 = 600;
+const TIMEOUT_APERCU_S: u64 = 90;
+
+/// Couleurs de l'entreprise pour les cartons animés.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Marque {
+    pub accent: String,
+    pub fond: String,
+    pub texte: String,
+}
+
+impl Default for Marque {
+    fn default() -> Self {
+        Self {
+            accent: "#1D4B3E".into(),
+            fond: "#F7F6F2".into(),
+            texte: "#1D1D1F".into(),
+        }
+    }
+}
+
+impl Marque {
+    pub fn lire(v: &Value) -> Self {
+        let def = Self::default();
+        let hex = |cle: &str, sinon: String| {
+            v[cle]
+                .as_str()
+                .filter(|s| couleur_hex(s))
+                .map(str::to_string)
+                .unwrap_or(sinon)
+        };
+        Self {
+            accent: hex("accent", def.accent),
+            fond: hex("background", def.fond),
+            texte: hex("text", def.texte),
+        }
+    }
+}
+
+fn couleur_hex(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 7 && b[0] == b'#' && b[1..].iter().all(|c| c.is_ascii_hexdigit())
+}
+
+fn echapper_html(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Retourne le binaire HyperFrames s'il est installé sur cette machine (dans l'image Docker).
+pub fn disponible() -> Option<String> {
+    let bin = std::env::var("HYPERFRAMES_BIN")
+        .unwrap_or_else(|_| "/opt/hyperframes/node_modules/.bin/hyperframes".into());
+    Path::new(&bin).exists().then_some(bin)
+}
+
+/// Vérifie qu'une composition HTML produite par l'agent reste sûre et autonome (aucune ressource réseau externe).
+pub fn verifier_html(html: &str) -> Result<(), String> {
+    if html.is_empty() || html.len() > TAILLE_HTML_MAX {
+        return Err("la composition HTML doit faire entre 1 octet et 256 Ko".into());
+    }
+    if !html.contains("data-composition-id") || !html.contains("data-duration") {
+        return Err("la composition HyperFrames doit déclarer data-composition-id et data-duration".into());
+    }
+    let min = html.to_ascii_lowercase();
+    for motif in [
+        "src=\"http://",
+        "src='http://",
+        "src=\"https://",
+        "src='https://",
+        "src=\"//",
+        "src='//",
+        "href=\"http://",
+        "href='http://",
+        "href=\"https://",
+        "href='https://",
+        "url(http://",
+        "url(https://",
+        "url(\"http://",
+        "url(\"https://",
+        "url('http://",
+        "url('https://",
+    ] {
+        if min.contains(motif) {
+            return Err(format!(
+                "les ressources externes sont interdites dans une scène 2D ({motif}) ; utilise vendor/anime.min.js, vendor/lucide.min.js ou vendor/open-peeps.js"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Écran d'introduction animé (HyperFrames + Anime.js) : logo de l'entreprise, barre d'accent et titre du tuto.
+pub fn intro_html(
+    titre: &str,
+    duree_ms: u64,
+    largeur: u32,
+    hauteur: u32,
+    logo: bool,
+    marque: &Marque,
+) -> String {
+    let duree_s = format!("{:.3}", (duree_ms.max(1000)) as f64 / 1000.0);
+    let titre_ok = echapper_html(titre.trim());
+    let bloc_logo = if logo {
+        r#"<div class="logo-wrap"><img class="logo" src="logo.png" alt="" /></div>"#
+    } else {
+        ""
+    };
+    format!(
+        r#"<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{ width: {largeur}px; height: {hauteur}px; overflow: hidden; font-family: 'Inter', 'DejaVu Sans', sans-serif; background: {fond}; color: {texte}; }}
+  #root {{
+    position: relative; width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 8% 10%; text-align: center;
+    background: radial-gradient(circle at 18% 18%, {accent}18 0%, transparent 48%),
+                radial-gradient(circle at 84% 82%, {accent}14 0%, transparent 52%),
+                {fond};
+  }}
+  .accent-bar {{
+    width: 96px; height: 8px; border-radius: 999px; background: {accent};
+    margin-bottom: 36px; transform-origin: center; transform: scaleX(0); opacity: 0;
+  }}
+  .logo-wrap {{
+    margin-bottom: 36px; opacity: 0; transform: translateY(18px);
+  }}
+  .logo {{ max-height: {logo_h}px; max-width: 360px; object-fit: contain; }}
+  .title {{
+    font-size: {taille_titre}px; font-weight: 700; line-height: 1.18; letter-spacing: -0.02em;
+    max-width: 82%; opacity: 0; transform: translateY(28px);
+  }}
+  .progress {{
+    position: absolute; left: 0; bottom: 0; height: 8px; width: 100%;
+    background: {accent}; transform-origin: left center; transform: scaleX(0);
+  }}
+</style>
+<script src="vendor/anime.min.js"></script>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{duree_s}" data-width="{largeur}" data-height="{hauteur}">
+  {bloc_logo}
+  <div class="accent-bar"></div>
+  <h1 class="title">{titre_ok}</h1>
+  <div class="progress"></div>
+</div>
+<script>
+  window.__timelines = window.__timelines || {{}};
+  (function () {{
+    var durMs = {duree_ms};
+    var bar = document.querySelector('.accent-bar');
+    var logo = document.querySelector('.logo-wrap');
+    var title = document.querySelector('.title');
+    var prog = document.querySelector('.progress');
+    function seek(sec) {{
+      var t = Math.max(0, sec * 1000);
+      var pBar = Math.min(1, t / 450);
+      var eBar = 1 - Math.pow(1 - pBar, 3);
+      bar.style.opacity = eBar;
+      bar.style.transform = 'scaleX(' + eBar + ')';
+      if (logo) {{
+        var pLogo = Math.min(1, Math.max(0, (t - 80) / 500));
+        var eLogo = 1 - Math.pow(1 - pLogo, 3);
+        logo.style.opacity = eLogo;
+        logo.style.transform = 'translateY(' + (18 * (1 - eLogo)) + 'px)';
+      }}
+      var pTitle = Math.min(1, Math.max(0, (t - 220) / 600));
+      var eTitle = 1 - Math.pow(1 - pTitle, 3);
+      title.style.opacity = eTitle;
+      title.style.transform = 'translateY(' + (28 * (1 - eTitle)) + 'px)';
+      prog.style.transform = 'scaleX(' + Math.min(1, t / Math.max(1, durMs)) + ')';
+    }}
+    seek(0);
+    window.__timelines['main'] = {{ seek: seek, time: seek }};
+  }})();
+</script>
+</body>
+</html>"#,
+        fond = marque.fond,
+        texte = marque.texte,
+        accent = marque.accent,
+        logo_h = (hauteur / 7).max(64),
+        taille_titre = (hauteur / 15).max(36),
+    )
+}
+
+/// Écran de conclusion animé (HyperFrames) à la fin d'un tutoriel filmé.
+pub fn outro_html(
+    titre: &str,
+    duree_ms: u64,
+    largeur: u32,
+    hauteur: u32,
+    logo: bool,
+    marque: &Marque,
+) -> String {
+    let duree_s = format!("{:.3}", (duree_ms.max(1000)) as f64 / 1000.0);
+    let titre_ok = echapper_html(titre.trim());
+    let bloc_logo = if logo {
+        r#"<img class="logo" src="logo.png" alt="" />"#
+    } else {
+        ""
+    };
+    format!(
+        r#"<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{ width: {largeur}px; height: {hauteur}px; overflow: hidden; font-family: 'Inter', 'DejaVu Sans', sans-serif; background: {fond}; color: {texte}; }}
+  #root {{
+    position: relative; width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+    padding: 8% 10%; text-align: center;
+    background: linear-gradient(135deg, {fond} 0%, {accent}14 100%);
+  }}
+  .badge {{
+    width: 84px; height: 84px; border-radius: 999px; background: {accent};
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transform: scale(0.6);
+  }}
+  .badge svg {{ width: 42px; height: 42px; stroke: #FFFFFF; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }}
+  .title {{ font-size: {taille_titre}px; font-weight: 700; max-width: 78%; opacity: 0; transform: translateY(20px); }}
+  .logo {{ max-height: {logo_h}px; max-width: 280px; object-fit: contain; opacity: 0; }}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{duree_s}" data-width="{largeur}" data-height="{hauteur}">
+  <div class="badge"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+  <div class="title">{titre_ok}</div>
+  {bloc_logo}
+</div>
+<script>
+  window.__timelines = window.__timelines || {{}};
+  (function () {{
+    var badge = document.querySelector('.badge');
+    var title = document.querySelector('.title');
+    var logo = document.querySelector('.logo');
+    function seek(sec) {{
+      var t = Math.max(0, sec * 1000);
+      var p1 = Math.min(1, t / 450);
+      var e1 = 1 - Math.pow(1 - p1, 3);
+      badge.style.opacity = e1;
+      badge.style.transform = 'scale(' + (0.6 + 0.4 * e1) + ')';
+      var p2 = Math.min(1, Math.max(0, (t - 180) / 500));
+      var e2 = 1 - Math.pow(1 - p2, 3);
+      title.style.opacity = e2;
+      title.style.transform = 'translateY(' + (20 * (1 - e2)) + 'px)';
+      if (logo) {{
+        var p3 = Math.min(1, Math.max(0, (t - 350) / 450));
+        logo.style.opacity = 1 - Math.pow(1 - p3, 3);
+      }}
+    }}
+    seek(0);
+    window.__timelines['main'] = {{ seek: seek, time: seek }};
+  }})();
+</script>
+</body>
+</html>"#,
+        fond = marque.fond,
+        texte = marque.texte,
+        accent = marque.accent,
+        logo_h = (hauteur / 9).max(52),
+        taille_titre = (hauteur / 18).max(32),
+    )
+}
+
+/// Prépare le dossier HyperFrames avec `index.html`, les bibliothèques locales (`vendor/`) et le logo éventuel.
+pub fn preparer_dossier(dossier: &Path, html: &str, logo: Option<&Path>) -> Result<(), String> {
+    let vendor = dossier.join("vendor");
+    fs::create_dir_all(&vendor).map_err(|e| e.to_string())?;
+    let source_assets = std::env::var("HYPERFRAMES_ASSETS")
+        .unwrap_or_else(|_| "/opt/hyperframes/vendor".into());
+    if let Ok(entrees) = fs::read_dir(&source_assets) {
+        for entree in entrees.flatten() {
+            let chemin = entree.path();
+            if chemin.is_file() {
+                if let Some(nom) = chemin.file_name() {
+                    let _ = fs::copy(&chemin, vendor.join(nom));
+                }
+            }
+        }
+    }
+    if let Some(fichier_logo) = logo {
+        fs::copy(fichier_logo, dossier.join("logo.png")).map_err(|e| e.to_string())?;
+    }
+    fs::write(dossier.join("index.html"), html).map_err(|e| e.to_string())
+}
+
+fn executer_hyperframes(dossier: &Path, args: &[String], timeout_s: u64) -> Result<(), String> {
+    let bin = disponible().ok_or("HyperFrames absent de ce poste")?;
+    let mut cmd = Command::new(&bin);
+    cmd.current_dir(dossier).args(args);
+    let mut enfant = cmd
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("impossible de lancer hyperframes : {e}"))?;
+    let limite = Instant::now() + Duration::from_secs(timeout_s);
+    loop {
+        if let Some(statut) = enfant.try_wait().map_err(|e| e.to_string())? {
+            if statut.success() {
+                return Ok(());
+            }
+            let out = enfant.wait_with_output().ok();
+            let err = out
+                .map(|o| String::from_utf8_lossy(&o.stderr).trim().to_string())
+                .unwrap_or_default();
+            return Err(format!(
+                "hyperframes a échoué ({statut}) : {}",
+                err.chars().take(300).collect::<String>()
+            ));
+        }
+        if Instant::now() > limite {
+            let _ = enfant.kill();
+            return Err("hyperframes n'a pas fini dans les temps".into());
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+}
+
+/// Rend une composition HyperFrames en MP4.
+pub fn rendre_mp4(dossier: &Path, sortie: &Path, fps: u32) -> Result<(), String> {
+    let args = vec![
+        "render".into(),
+        "--no-browser-gpu".into(),
+        "--output".into(),
+        sortie.display().to_string(),
+        "--fps".into(),
+        fps.clamp(15, 60).to_string(),
+    ];
+    executer_hyperframes(dossier, &args, TIMEOUT_RENDU_S)?;
+    if fs::metadata(sortie).is_ok_and(|m| m.len() > 1000) {
+        Ok(())
+    } else {
+        Err("vidéo HyperFrames vide".into())
+    }
+}
+
+/// Capture une ou plusieurs images d'aperçu à des instants donnés (en secondes) et les copie vers `sorties`.
+pub fn instantanes(dossier: &Path, instants_s: &[f64], sorties: &[PathBuf]) -> Result<(), String> {
+    if instants_s.is_empty() || instants_s.len() != sorties.len() {
+        return Err("instants et fichiers de sortie incompatibles".into());
+    }
+    let at = instants_s
+        .iter()
+        .map(|s| format!("{:.2}", s.max(0.0)))
+        .collect::<Vec<_>>()
+        .join(",");
+    let rep = dossier.join("snapshots");
+    fs::create_dir_all(&rep).map_err(|e| e.to_string())?;
+    let args = vec![
+        "snapshot".into(),
+        "--no-browser-gpu".into(),
+        "--output".into(),
+        rep.display().to_string(),
+        "--at".into(),
+        at,
+    ];
+    executer_hyperframes(dossier, &args, TIMEOUT_APERCU_S)?;
+    let mut pngs: Vec<PathBuf> = Vec::new();
+    let mut piles = vec![rep, dossier.join(".hyperframes").join("artifacts").join("snapshots")];
+    while let Some(dir) = piles.pop() {
+        if let Ok(entrees) = fs::read_dir(&dir) {
+            for e in entrees.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    piles.push(p);
+                } else if p.extension().and_then(|x| x.to_str()) == Some("png") {
+                    pngs.push(p);
+                }
+            }
+        }
+    }
+    pngs.sort();
+    if pngs.len() < sorties.len() {
+        return Err(format!(
+            "HyperFrames n'a rendu que {} image(s) sur {}",
+            pngs.len(),
+            sorties.len()
+        ));
+    }
+    for (src, dst) in pngs.iter().zip(sorties.iter()) {
+        fs::copy(src, dst).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Assemble une vidéo 2D HyperFrames avec ses pistes de voix off, un rythme éventuel et des sous-titres incrustés.
+pub fn monter_2d(
+    video: &Path,
+    pistes: &[PathBuf],
+    debuts_ms: &[u64],
+    duree_ms: u64,
+    tempo: Option<f64>,
+    sous_titres: Option<&Path>,
+    sortie: &Path,
+) -> Result<(), String> {
+    let s = |ms: u64| format!("{:.3}", ms as f64 / 1000.0);
+    let mut filtres = Vec::new();
+    filtres.push(format!(
+        "[0:v]format=yuv420p{}[v]",
+        sous_titres.map_or(String::new(), |f| format!(
+            ",subtitles=filename={}",
+            f.display()
+        )),
+    ));
+    let son = !pistes.is_empty();
+    for (j, debut) in debuts_ms.iter().enumerate() {
+        filtres.push(format!(
+            "[{}:a]aresample=48000,aformat=channel_layouts=mono{},adelay={debut}:all=1[a{j}]",
+            j + 1,
+            tempo
+                .filter(|t| (t - 1.0).abs() > 0.01)
+                .map_or(String::new(), |t| format!(",atempo={t:.3}")),
+        ));
+    }
+    if son {
+        let voix: String = (0..pistes.len()).map(|j| format!("[a{j}]")).collect();
+        filtres.push(format!(
+            "{voix}amix=inputs={}:normalize=0:dropout_transition=0,apad[a]",
+            pistes.len()
+        ));
+    }
+    let mut args: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y", "-i"]
+        .map(String::from)
+        .into();
+    args.push(video.display().to_string());
+    for piste in pistes {
+        args.push("-i".into());
+        args.push(piste.display().to_string());
+    }
+    args.extend([
+        "-filter_complex".into(),
+        filtres.join(";"),
+        "-map".into(),
+        "[v]".into(),
+    ]);
+    if son {
+        args.extend(["-map", "[a]", "-c:a", "aac", "-b:a", "128k"].map(String::from));
+    }
+    args.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-t"].map(String::from));
+    args.push(s(duree_ms.max(1000)));
+    args.push(sortie.display().to_string());
+    ffmpeg(&args)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn marque_valide_les_couleurs_hex() {
+        let m = Marque::lire(&json!({"accent": "#0055FF", "background": "javascript:alert(1)", "text": "#111111"}));
+        assert_eq!(m.accent, "#0055FF");
+        assert_eq!(m.fond, "#F7F6F2");
+        assert_eq!(m.texte, "#111111");
+    }
+
+    #[test]
+    fn verifier_html_refuse_les_urls_externes_et_accepte_le_local() {
+        let ok = intro_html("Prise en main de Word", 3500, 1920, 1080, true, &Marque::default());
+        assert!(verifier_html(&ok).is_ok());
+        assert!(ok.contains("Prise en main de Word"));
+        assert!(ok.contains("vendor/anime.min.js"));
+        let mal = ok.replace("vendor/anime.min.js", "https://cdn.example.com/x.js");
+        assert!(verifier_html(&mal).is_err());
+    }
+
+    #[test]
+    fn intro_echappe_le_titre() {
+        let html = intro_html("<script>x</script> & \"Word\"", 2000, 1280, 720, false, &Marque::default());
+        assert!(!html.contains("<script>x</script>"));
+        assert!(html.contains("&lt;script&gt;x&lt;/script&gt; &amp; &quot;Word&quot;"));
+    }
+}

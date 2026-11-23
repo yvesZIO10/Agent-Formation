@@ -47,8 +47,8 @@ class MediaAssetEntity implements WorkspaceScoped
     private TrainingRequestEntity $trainingRequest;
 
     #[ORM\OneToOne(targetEntity: AgentRunEntity::class)]
-    #[ORM\JoinColumn(name: 'agent_run_id', nullable: false, unique: true, onDelete: 'CASCADE')]
-    private AgentRunEntity $run;
+    #[ORM\JoinColumn(name: 'agent_run_id', nullable: true, unique: true, onDelete: 'CASCADE')]
+    private ?AgentRunEntity $run = null;
 
     /** The version that was filmed: its steps name the chapters. */
     #[ORM\ManyToOne(targetEntity: TrainingScenarioEntity::class)]
@@ -135,11 +135,11 @@ class MediaAssetEntity implements WorkspaceScoped
     private ?DateTimeInterface $readyAt = null;
 
     /** @param list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}> $chapters */
-    public function __construct(AgentRunEntity $run, int $size, string $sha256, int $durationMs, array $chapters)
+    public function __construct(?AgentRunEntity $run, int $size, string $sha256, int $durationMs, array $chapters, ?TrainingRequestEntity $request = null)
     {
         $this->id = new Id();
         $this->run = $run;
-        $this->trainingRequest = $run->getTrainingRequest();
+        $this->trainingRequest = $run !== null ? $run->getTrainingRequest() : ($request ?? throw new \InvalidArgumentException('A media asset belongs to a run or a training request.'));
         $this->workspace = $this->trainingRequest->getWorkspace();
         $this->scenario = $this->trainingRequest->getCurrentScenario();
         $this->size = (string) $size;
@@ -148,6 +148,40 @@ class MediaAssetEntity implements WorkspaceScoped
         $this->chapters = $chapters;
         $this->createdAt = new DateTimeImmutable();
         $this->updatedAt = $this->createdAt;
+    }
+
+    /**
+     * A 2D animated lesson rendered on the server by HyperFrames (PR 3): no workstation run, no upload.
+     *
+     * @param list<array{step:int,start_ms:int,end_ms:int}> $chapters
+     */
+    public static function for2d(TrainingRequestEntity $request, int $durationMs, array $chapters): self
+    {
+        return new self(null, 0, str_repeat('0', 64), $durationMs, $chapters, $request);
+    }
+
+    public function is2d(): bool
+    {
+        return is_array($this->narration['composition'] ?? null);
+    }
+
+    /** @param list<array{step:int,start_ms:int,end_ms:int}> $chapters */
+    public function update2dPlan(int $durationMs, array $chapters): void
+    {
+        $this->durationMs = $durationMs;
+        $this->chapters = $chapters;
+        $this->touch();
+    }
+
+    public function queue2dRender(): void
+    {
+        if ($this->status !== self::READY) {
+            $this->status = self::PROCESSING;
+        }
+        $this->montage = self::MONTAGE_PENDING;
+        $this->attempts = 0;
+        $this->failureReason = null;
+        $this->touch();
     }
 
     public function getId(): Id
@@ -165,7 +199,7 @@ class MediaAssetEntity implements WorkspaceScoped
         return $this->trainingRequest;
     }
 
-    public function getRun(): AgentRunEntity
+    public function getRun(): ?AgentRunEntity
     {
         return $this->run;
     }
