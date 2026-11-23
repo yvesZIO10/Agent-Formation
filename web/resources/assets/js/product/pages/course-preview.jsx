@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Lock, Paperclip } from 'lucide-react';
+import { ArrowLeft, Award, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Lock, Paperclip } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
@@ -11,7 +11,7 @@ import { Badge, badgeLink } from '../ui/misc';
 import { fileSize } from '../course-files';
 import { contents } from './courses';
 import { duration } from './library';
-import { played } from '../media/VideoFile.jsx';
+import { AudioFile } from '../media/VideoFile.jsx';
 import { CourseAnnouncements } from './announcements';
 import { CourseReviews, RatingLine } from './reviews';
 import { LessonNotes } from './lesson-notes';
@@ -143,8 +143,7 @@ function LessonContent({ lesson, workspace, base, startAt = 0, onTime, quizOf })
                 ? <Suspense fallback={<Loading />}><VideoFile master={`${base}/course-files/${lesson.file.id}/hls/master`} poster={lesson.poster_url} startAt={startAt} onTime={onTime} /></Suspense>
                 : <p className="rounded-md bg-fill-1 px-4 py-10 text-center text-sm text-muted-foreground">{__('This video is still being prepared.')}</p>;
         case 'audio':
-            // eslint-disable-next-line jsx-a11y/media-has-caption -- an audio sent by the creator comes without a transcript
-            return <audio controls preload="metadata" src={fileUrl} className="w-full" {...played(startAt, onTime)} />;
+            return <AudioFile src={fileUrl} startAt={startAt} onTime={onTime} />;
         case 'document':
             return <iframe src={fileUrl} title={lesson.title} className="h-[70dvh] w-full rounded-md border border-separator bg-white" />;
         case 'text':
@@ -223,7 +222,21 @@ export function CoursePreview() {
  * other. The preview records nothing; the catalogue hands `onStart`, which
  * enrolls and says where to begin.
  */
-export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, assistantLink = undefined, banner = null, crumb = null, startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
+/** The moment a course is finished: said once, with where its certificate arrives. */
+function Finished({ to }) {
+    return (
+        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4" role="status" data-testid="course-finished">
+            <Award className="size-6 shrink-0 text-primary" aria-hidden />
+            <div className="grid min-w-0 flex-1 gap-0.5">
+                <p className="font-medium text-label-1">{__('Well done, you finished this course.')}</p>
+                <p className="text-sm text-label-2">{__('Your certificate arrives in a few moments.')}</p>
+            </div>
+            {to && <Link to={to} className={badgeLink}>{__('See my certificates')}</Link>}
+        </section>
+    );
+}
+
+export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, assistantLink = undefined, banner = null, crumb = null, certificatesTo = '/app/certificates', startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
     const [current, setCurrent] = useState(initial);
     // A moment asked by a note or a question: the lesson opens there, its player started again.
     const [seek, setSeek] = useState(initial && initialAt !== null ? { lesson: initial, at: initialAt, n: 0 } : null);
@@ -252,12 +265,23 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
         }
     }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
     const progress = onRecord ? course.progress ?? {} : null;
+    // Finished while reading, not already finished on opening: the moment is told.
+    const wasDone = useRef(Boolean(course.completed));
+    const [cheer, setCheer] = useState(false);
+    useEffect(() => {
+        if (onRecord && course.completed && !wasDone.current) {
+            setCheer(true);
+        }
+        wasDone.current = Boolean(course.completed);
+    }, [course.completed]); // eslint-disable-line react-hooks/exhaustive-deps
+    const finished = cheer && <Finished to={certificatesTo} />;
 
     // The page of the course, before the first lesson.
     if (!lesson) {
         return (
             <div ref={top} className="scroll-mt-6">
                 {banner}
+                {finished && <div className="mb-4">{finished}</div>}
                 {crumb && (
                     <Link to={crumb.to} className={cn(badgeLink, 'mb-4')}>
                         <ArrowLeft className="size-3" />{crumb.label}
@@ -271,6 +295,7 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                             {course.subtitle && <p className="text-lg text-label-2">{course.subtitle}</p>}
                             <p className="flex flex-wrap items-center gap-2 text-sm text-label-2">
                                 <Badge>{levelLabels()[course.level] ?? course.level}</Badge>
+                                {onRecord && course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
                                 <span>{contents(course)}</span>
                                 {course.software && <span>· {course.software.name}</span>}
                                 {course.rating && <a href="#avis" className="hover:text-label-1"><RatingLine rating={course.rating} /></a>}
@@ -369,6 +394,7 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                         <p className="text-xs font-medium text-label-3">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
                         <h1 className="text-2xl font-semibold tracking-tight">{lesson.title}</h1>
                     </div>
+                    {finished}
                     {lesson.locked
                         ? (
                             <div className="grid justify-items-start gap-3 rounded-xl border border-stroke px-5 py-6" data-testid="lesson-locked">

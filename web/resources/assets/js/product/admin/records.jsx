@@ -341,9 +341,12 @@ function AssignPlan({ company, onDone }) {
     const plans = usePlans();
     const [open, setOpen] = useState(false);
     const [plan, setPlan] = useState('');
+    // Seats given as Claude Team: at least those its people and invitations take, the owner's included.
+    const taken = company.seats_taken ?? { creator: 1, learner: 0 };
+    const [seats, setSeats] = useState({ creator: String(Math.max(taken.creator, company.subscription?.creator_seats ?? 0)), learner: String(Math.max(taken.learner, company.subscription?.learner_seats ?? 0)) });
     const submission = useSubmit(async () => {
-        await adminApi('POST', '/subscriptions', { workspace_id: company.id, plan_id: plan });
-        onDone();
+        await adminApi('POST', '/subscriptions', { workspace_id: company.id, plan_id: plan, creator_seats: Number(seats.creator) || 1, learner_seats: Number(seats.learner) || 0 });
+        await onDone();
         toast.success(__('Subscription created.'));
         setOpen(false);
     });
@@ -359,12 +362,16 @@ function AssignPlan({ company, onDone }) {
                     value={plan}
                     onValueChange={setPlan}
                     placeholder={__('Choose a plan')}
-                    options={plans.map((p) => ({ value: p.id, label: `${p.title} · ${billingCycleLabels()[p.billing_cycle] || p.billing_cycle}` }))}
+                    options={plans.filter((p) => p.status !== 0).map((p) => ({ value: p.id, label: `${p.title} · ${billingCycleLabels()[p.billing_cycle] || p.billing_cycle}` }))}
                 />
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <Field type="number" name="creator_seats" label={__('Creator seats')} min={taken.creator} max={1000} value={seats.creator} onChange={(e) => setSeats((now) => ({ ...now, creator: e.target.value }))} hint={__('Taken now: :n', { n: taken.creator })} />
+                    <Field type="number" name="learner_seats" label={__('Learner seats')} min={taken.learner} max={100000} value={seats.learner} onChange={(e) => setSeats((now) => ({ ...now, learner: e.target.value }))} hint={__('Taken now: :n', { n: taken.learner })} />
+                </div>
                 <FormError submission={submission} />
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <DialogClose asChild><Button variant="outline">{__('Cancel')}</Button></DialogClose>
-                    <Button busy={submission.busy} disabled={!plan} onClick={() => submission.submit()}>{__('Give this plan')}</Button>
+                    <Button busy={submission.busy} disabled={!plan || Number(seats.creator) < taken.creator || Number(seats.learner) < taken.learner} onClick={() => submission.submit()}>{__('Give this plan')}</Button>
                 </div>
             </DialogContent>
         </Dialog>
@@ -382,6 +389,7 @@ function SubscriptionSummary({ subscription }) {
                 [__('Status'), <Status key="s" status={subscription.status} labels={subscriptionStatusLabels()} />],
                 [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className={badgeLink}>{plan.title}</Link>],
                 [__('Billing cycle'), billingCycleLabels()[plan.billing_cycle] || plan.billing_cycle],
+                subscription.creator_seats !== null && subscription.creator_seats !== undefined && [__('Seats'), __(':creators creator, :learners learner', { creators: subscription.creator_seats, learners: subscription.learner_seats ?? 0 })],
                 [__('Price'), subscription.order ? price(subscription.order.total, subscription.order.currency.code) : __('Given without any charge')],
                 subscription.cancel_at ? [__('Ends on'), dateOf(subscription.cancel_at)] : subscription.renew_at && [__('Renews on'), dateOf(subscription.renew_at)],
             ]}

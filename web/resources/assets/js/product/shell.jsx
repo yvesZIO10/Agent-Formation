@@ -45,8 +45,8 @@ export const logout = async () => {
 export function Logo({ className }) {
     return (
         <span className={cn('inline-flex items-center gap-2 font-serif text-lg font-semibold tracking-tight', className)}>
-            <img src="/assets/favicon.svg" alt="" className="size-6" />
-            {boot.site_name}
+            <img src="/assets/favicon.svg" alt="" className="size-6 shrink-0" />
+            <span className="truncate">{boot.site_name}</span>
         </span>
     );
 }
@@ -98,36 +98,47 @@ export function ThemeToggle() {
     );
 }
 
+/** The menu in groups, as the super-admin's: learn, create, follow, the company. A learner sees one, with no title. */
 function navigation(role, leads) {
     return [
-        { to: '/app', label: __('Home'), icon: House, end: true },
-        { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
-        { to: '/app/my-courses', label: __('My courses'), icon: BookMarked },
-        { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
-        // The assistant of the learners, for every member (lot 7, PR 2).
-        { to: '/app/assistant', label: __('Assistant'), icon: Sparkles },
-        // What one bought on the market place, outside the company (lot 6, palier 6, PR 3).
-        { to: '/formations/mes-achats', label: __('My purchases'), icon: ShoppingBag },
-        canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },
-        canManage(role) && { to: '/app/invitations', label: __('Invitations'), icon: Mail },
-        canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
-        canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
-        canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
-        canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
-        canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
-        canFollow(role, leads) && { to: '/app/assignments', label: __('Assignments'), icon: CalendarClock },
-        canFollow(role, leads) && { to: '/app/tracking', label: __('Tracking'), icon: ChartNoAxesColumn },
-        canSeeTeams(role) && { to: '/app/questions', label: __('Questions'), icon: MessageCircleQuestion },
-        canSeeTeams(role) && { to: '/app/moderation', label: __('To moderate'), icon: Flag },
-        canManage(role) && { to: '/app/certificates/company', label: __('Certificates'), icon: ShieldCheck },
-        // What the market place brings the company (lot 6, palier 6, PR 5).
-        canManage(role) && { to: '/app/sales', label: __('Market sales'), icon: Banknote },
-        canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
-        canSeeTeams(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
-        canManage(role) && { to: '/app/company', label: __('Company'), icon: Building2 },
-        role === 'owner' && { to: '/app/billing', label: __('Subscription'), icon: CreditCard },
-        { to: '/app/account', label: __('My account'), icon: UserRound },
-    ].filter(Boolean);
+        { entries: [
+            { to: '/app', label: __('Home'), icon: House, end: true },
+            // The assistant of the learners, for every member (lot 7, PR 2).
+            { to: '/app/assistant', label: __('Assistant'), icon: Sparkles },
+        ] },
+        { title: __('Learn'), entries: [
+            { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
+            { to: '/app/my-courses', label: __('My courses'), icon: BookMarked },
+            { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
+            // What one bought on the market place, outside the company (lot 6, palier 6, PR 3).
+            { to: '/formations/mes-achats', label: __('My purchases'), icon: ShoppingBag },
+        ] },
+        { title: __('Create'), entries: [
+            canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
+            canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
+            canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
+            canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
+            canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
+            canSeeTeams(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
+        ] },
+        { title: __('Follow'), entries: [
+            canFollow(role, leads) && { to: '/app/assignments', label: __('Assignments'), icon: CalendarClock },
+            canFollow(role, leads) && { to: '/app/tracking', label: __('Tracking'), icon: ChartNoAxesColumn },
+            canSeeTeams(role) && { to: '/app/questions', label: __('Questions'), icon: MessageCircleQuestion },
+            canSeeTeams(role) && { to: '/app/moderation', label: __('To moderate'), icon: Flag },
+            canManage(role) && { to: '/app/certificates/company', label: __('Certificates'), icon: ShieldCheck },
+        ] },
+        { title: __('Company'), entries: [
+            canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },
+            canManage(role) && { to: '/app/invitations', label: __('Invitations'), icon: Mail },
+            canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
+            canManage(role) && { to: '/app/company', label: __('Settings'), icon: Building2 },
+            // What the market place brings the company (lot 6, palier 6, PR 5).
+            canManage(role) && { to: '/app/sales', label: __('Market sales'), icon: Banknote },
+            role === 'owner' && { to: '/app/billing', label: __('Subscription'), icon: CreditCard },
+        ] },
+        { entries: [{ to: '/app/account', label: __('My account'), icon: UserRound }] },
+    ].map((group) => ({ ...group, entries: group.entries.filter(Boolean) })).filter((group) => group.entries.length > 0);
 }
 
 /** An entry of the sidebar: 36 px, fill-1 on hover, fill-2 when it is the page shown. */
@@ -138,13 +149,22 @@ export const entry = (active) => cn(
 
 function Navigation({ role, leads, onNavigate }) {
     return (
-        <nav className="grid grid-cols-1 gap-px" aria-label={__('Main menu')}>
-            {navigation(role, leads).map(({ to, label, icon: Icon, end }) => (
-                <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
-                    <Icon aria-hidden />
-                    <span className="truncate">{label}</span>
-                </NavLink>
-            ))}
+        <nav className="grid grid-cols-1 gap-3" aria-label={__('Main menu')}>
+            {navigation(role, leads).map((group, index, groups) => {
+                // A title only where there are several groups to tell apart.
+                const titled = group.title && groups.filter((g) => g.title).length > 1;
+                return (
+                    <div key={group.title ?? index} className="grid grid-cols-1 gap-px" role={titled ? 'group' : undefined} aria-label={titled ? group.title : undefined}>
+                        {titled && <p className="px-2 pb-1 text-xs font-medium text-label-3" aria-hidden>{group.title}</p>}
+                        {group.entries.map(({ to, label, icon: Icon, end }) => (
+                            <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
+                                <Icon aria-hidden />
+                                <span className="truncate">{label}</span>
+                            </NavLink>
+                        ))}
+                    </div>
+                );
+            })}
         </nav>
     );
 }

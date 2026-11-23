@@ -31,6 +31,7 @@ class InviteMemberCommandHandler
 
         // Dispatch event
         $event = new InvitationCreatedEvent($inv);
+        $event->invitedBy = $cmd->invitedBy;
         $this->dispatcher->dispatch($event);
 
         return $inv;

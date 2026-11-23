@@ -39,6 +39,10 @@ class CreateSubscriptionRequestHandler extends SubscriptionApi implements
             $payload->workspace_id,
             $payload->plan_id
         );
+        // Given by the seat, as Claude Team: what the company counts on, at least the seat of its owner.
+        if (isset($payload->creator_seats)) {
+            $cmd->seats = [max(1, (int) $payload->creator_seats), (int) ($payload->learner_seats ?? 0)];
+        }
 
         try {
             /** @var SubscriptionEntity */
@@ -70,6 +74,8 @@ class CreateSubscriptionRequestHandler extends SubscriptionApi implements
         $this->validator->validateRequest($req, [
             'plan_id' => 'required|uuid',
             'workspace_id' => 'required|uuid',
+            'creator_seats' => 'integer|min:1|max:1000',
+            'learner_seats' => 'integer|min:0|max:100000',
         ]);
     }
 }

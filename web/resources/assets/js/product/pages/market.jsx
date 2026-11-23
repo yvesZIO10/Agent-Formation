@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Building2, Check, GraduationCap, LogOut, Search, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
+import { ArrowLeft, Building2, Check, GraduationCap, LayoutGrid, LogOut, Search, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
 import { api, boot, cn, humanError, useResource } from '../lib';
@@ -32,8 +32,8 @@ export function Frame({ children }) {
         <div className="min-h-dvh bg-background">
             <header className="border-b border-hairline">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-                    <Link to="/formations" aria-label={__('All the courses')}><Logo className="whitespace-nowrap" /></Link>
-                    <div className="flex items-center gap-2">
+                    <Link to="/formations" aria-label={__('All the courses')} className="flex min-w-0"><Logo className="min-w-0 whitespace-nowrap" /></Link>
+                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                         <ThemeToggle />
                         <Button asChild variant="ghost" size="sm">
                             <Link to="/formations/panier" aria-label={__('Basket')} data-testid="basket-link">
@@ -46,7 +46,7 @@ export function Frame({ children }) {
                                 <>
                                     <Button asChild variant="ghost" size="sm"><Link to="/formations/mes-achats" aria-label={__('My purchases')}><ShoppingBag /><span className="hidden sm:inline">{__('My purchases')}</span></Link></Button>
                                     {/* A buyer has no company: their space is their purchases. */}
-                                    {!boot.buyer_only && <Button asChild variant="outline" size="sm"><a href="/app">{__('My space')}</a></Button>}
+                                    {!boot.buyer_only && <Button asChild variant="outline" size="sm"><a href="/app" aria-label={__('My space')}><LayoutGrid className="sm:hidden" /><span className="hidden sm:inline">{__('My space')}</span></a></Button>}
                                     <IconButton size="sm" label={__('Sign out')} onClick={signOut}><LogOut /></IconButton>
                                 </>
                             )
