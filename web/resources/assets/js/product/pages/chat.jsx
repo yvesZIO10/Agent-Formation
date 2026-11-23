@@ -417,19 +417,20 @@ function ConfirmationCard({ call, onDecide, workspace }) {
         const done = call.status === 'done';
         const opened = done && call.result?.url;
         return (
-            <div className="mt-2 flex h-10 items-center gap-2 rounded-xl bg-fill-1/60 px-3 text-sm" data-testid="confirmation">
-                {done ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-label-3" />}
-                <span className="font-medium text-label-1">{toolLabel(call.name)}</span>
-                {call.input?.version && <span className="text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
+            // One line that shrinks with the column: the title gives way, never the width of the thread.
+            <div className="mt-2 flex min-h-10 min-w-0 items-center gap-2 rounded-xl bg-fill-1/60 px-3 py-1.5 text-sm" data-testid="confirmation">
+                {done ? <CircleCheck className="size-4 shrink-0 text-success" /> : <X className="size-4 shrink-0 text-label-3" />}
+                <span className="shrink-0 whitespace-nowrap font-medium text-label-1">{toolLabel(call.name)}</span>
+                {call.input?.version && <span className="shrink-0 whitespace-nowrap text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
                 {(call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result?.announcement?.title) && (
-                    <span className="truncate text-label-3">· {call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result.announcement.title}</span>
+                    <span className="min-w-0 truncate text-label-3">· {call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result.announcement.title}</span>
                 )}
                 {opened && (
-                    <Link to={call.result.url} className={badgeLink}>
+                    <Link to={call.result.url} className={cn(badgeLink, 'shrink-0 whitespace-nowrap')}>
                         {{ build_path: __('Open the path'), assign_course: __('See the assignments') }[call.name] ?? __('Open the course')}<ArrowUpRight className="size-3" aria-hidden />
                     </Link>
                 )}
-                <span className={cn('ml-auto text-xs', done ? 'text-label-3' : 'text-destructive')}>
+                <span className={cn('ml-auto shrink-0 whitespace-nowrap text-xs', done ? 'text-label-3' : 'text-destructive')}>
                     {done ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
                 </span>
             </div>
@@ -627,7 +628,7 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
     }
 
     return (
-        <div className="motion-message group/answer" data-testid="assistant-message">
+        <div className="motion-message group/answer min-w-0" data-testid="assistant-message">
             {chips.length > 0 && <div className="mb-1.5">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
             {message.text && <Markdown text={message.text} />}
             {message.status === 'streaming' && !message.text && (
@@ -1467,7 +1468,8 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
             ) : (
                 <>
                     <div className="min-h-0 flex-1 overflow-y-auto">
-                        <div className={cn(COLUMN, 'grid gap-5 pt-6 pb-10')} data-testid="thread">
+                        {/* minmax(0, 1fr): a wide answer (a card, a table, a long link) never makes the thread wider than its column. */}
+                        <div className={cn(COLUMN, 'grid grid-cols-[minmax(0,1fr)] gap-5 pt-6 pb-10')} data-testid="thread">
                             {messages.map((message) => (
                                 <Message
                                     key={message.id}
