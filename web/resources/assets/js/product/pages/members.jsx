@@ -193,7 +193,8 @@ function BatchInvite({ company, role, reload }) {
                 <div className="mt-5" aria-live="polite">
                     <p className="mb-2 text-sm font-medium" data-testid="invite-summary">
                         {[
-                            sent === 1 ? __('1 invitation sent') : __(':n invitations sent', { n: sent }),
+                            // In French, 0 and 1 take the singular.
+                            sent <= 1 ? __(':n invitation sent', { n: sent }) : __(':n invitations sent', { n: sent }),
                             refused > 0 && (refused === 1 ? __('1 address refused') : __(':n addresses refused', { n: refused })),
                         ].filter(Boolean).join(' · ')}
                     </p>
