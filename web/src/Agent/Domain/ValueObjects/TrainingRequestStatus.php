@@ -10,6 +10,10 @@ namespace Agent\Domain\ValueObjects;
  * A correction sends a proposed or validated request to rehearsal_queued, then
  * rehearsing, and back to proposed. Only a person validates, rejects or starts
  * the recording: two separate clicks, validating films nothing.
+ *
+ * A completed request can go to retouch_queued, then retouching, and back to
+ * completed (23/11): the workstation that filmed it retouches its OpenScreen
+ * project and sends the video again.
  */
 enum TrainingRequestStatus: string
 {
@@ -24,6 +28,8 @@ enum TrainingRequestStatus: string
     case COMPLETED = 'completed';
     case REJECTED = 'rejected';
     case FAILED = 'failed';
+    case RETOUCH_QUEUED = 'retouch_queued';
+    case RETOUCHING = 'retouching';
 
     /** The kind of run that can start from here, if any. */
     public function nextRun(): ?AgentRunKind
@@ -32,6 +38,7 @@ enum TrainingRequestStatus: string
             self::SUBMITTED => AgentRunKind::EXPLORATION,
             self::REHEARSAL_QUEUED => AgentRunKind::REHEARSAL,
             self::RECORDING_QUEUED => AgentRunKind::RECORDING,
+            self::RETOUCH_QUEUED => AgentRunKind::RETOUCH,
             default => null,
         };
     }
@@ -40,6 +47,12 @@ enum TrainingRequestStatus: string
     public static function waitingForARun(): array
     {
         return array_values(array_filter(self::cases(), static fn(self $s): bool => $s->nextRun() !== null));
+    }
+
+    /** Filmed, refused or failed: its scenario no longer changes, a retouch of its video included. */
+    public function isFinished(): bool
+    {
+        return in_array($this, [self::COMPLETED, self::REJECTED, self::FAILED, self::RETOUCH_QUEUED, self::RETOUCHING], true);
     }
 
     /** Whether the scenario can still be corrected: never while a run works on it. */

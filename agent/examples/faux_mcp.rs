@@ -12,8 +12,18 @@ fn texte(contenu: &str, erreur: bool) -> Value {
     json!({"content": [{"type": "text", "text": contenu}], "isError": erreur})
 }
 
-fn outil(nom: &str, args: &Value, mode: &str) -> Value {
+/// `deja` : les appels de cet outil déjà reçus, celui-ci compris, pour numéroter ce qu'il crée.
+fn outil(nom: &str, args: &Value, mode: &str, deja: usize) -> Value {
     match (nom, mode) {
+        ("createCheckpoint", _) => texte(&json!({"checkpointId": format!("cp_{deja}")}).to_string(), false),
+        ("restoreCheckpoint", _) => texte(&json!({"ok": true, "restored": args["checkpointId"]}).to_string(), false),
+        ("addAnnotation", _) => texte(&json!({"annotationId": format!("ann_{deja}")}).to_string(), false),
+        ("removeModifier", _) => texte(&json!({"removed": args["id"], "removedIds": [args["id"]]}).to_string(), false),
+        ("getCurrentDocument", _) => texte(r#"{"zoomRanges":[{"id":"zoom_1","startSec":1,"endSec":3,"depth":3}]}"#, false),
+        ("getFrames", _) => json!({"content": [
+            {"type": "text", "text": "1 frame(s)"}, {"type": "text", "text": "2.00s"},
+            {"type": "image", "data": "/9j/", "mimeType": "image/jpeg"},
+        ]}),
         ("startRecording", "ok") => texte("{\"recording\":true,\"startedAt\":1000}\nRecording. Drive the app now.", false),
         ("startRecording", _) => texte("The recording did not start: No window title contains x", true),
         ("stopRecording", _) => texte(
@@ -52,11 +62,12 @@ fn main() {
                 let trace = json!({"pid": std::process::id(), "outil": nom, "args": arguments});
                 let mut journal = OpenOptions::new().create(true).append(true).open(chemin).unwrap();
                 writeln!(journal, "{trace}").unwrap();
-                let deja = fs::read_to_string(chemin).unwrap().matches("stopRecording").count();
-                if nom == "stopRecording" && mode == "muet" && deja == 1 {
+                let lu = fs::read_to_string(chemin).unwrap();
+                if nom == "stopRecording" && mode == "muet" && lu.matches("stopRecording").count() == 1 {
                     thread::sleep(Duration::from_secs(3600));
                 }
-                outil(nom, arguments, if mode == "muet" { "ok" } else { mode })
+                let deja = lu.matches(&format!("\"outil\":\"{nom}\"")).count();
+                outil(nom, arguments, if mode == "muet" { "ok" } else { mode }, deja)
             }
             _ => continue,
         };

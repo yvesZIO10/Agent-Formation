@@ -52,6 +52,7 @@ const toolLabels = () => ({
     open_questions: __('Questions waiting'),
     edit_video: __('Video retouched'),
     mount_video: __('Mount the video'),
+    retouch_in_openscreen: __('Retouch in OpenScreen'),
 });
 
 const toolLabel = (name) => toolLabels()[name] || name;
@@ -771,7 +772,7 @@ function applyEvent(messages, type, data) {
 const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta'];
 
 /** While the agent works, the bar asks often; otherwise it only follows what the turns change. */
-const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording'];
+const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording', 'retouch_queued', 'retouching'];
 
 function requestLine(request) {
     const run = request.run && request.run.status === 'running' ? request.run : null;
@@ -787,6 +788,8 @@ function requestLine(request) {
         rehearsing: __('Rehearsal of version :n', { n }) + step + '.',
         validated: __('Version :n is validated. The recording starts on your click.', { n }),
         recording_queued: __('Waiting for a workstation to record.'),
+        retouch_queued: __('Waiting for the workstation that filmed it to retouch it.'),
+        retouching: __('The workstation is retouching the video in OpenScreen.'),
         recording: __('Recording') + step + '.',
         completed: __('The tutorial is recorded.'),
         rejected: __('The scenario was rejected.'),

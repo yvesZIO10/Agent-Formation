@@ -15,6 +15,7 @@ mod navigateur;
 mod plateforme;
 mod poste;
 mod rejeu;
+mod retouche;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -610,7 +611,8 @@ fn traiter(
     let prompt = execution["request"]["prompt"].as_str().unwrap_or_default();
     println!("{genre} : {prompt}");
     // Un tuto web se joue en arrière-plan. Pour un logiciel de bureau, l'agent prend la vraie souris : il demande.
-    let bureau = execution["request"]["software"].as_str().filter(|l| *l != "web");
+    // Une retouche ne passe que par OpenScreen : ni souris, ni clavier, ni cadre.
+    let bureau = execution["request"]["software"].as_str().filter(|l| *l != "web" && genre != "retouch");
     if let Some(logiciel) = bureau
         && !habillage::permission(prompt, &majuscule(logiciel))
     {
@@ -699,9 +701,14 @@ fn raison(dossier: &Path, genre: &str) -> String {
 fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, poste: &mut Reel) -> Result<bool, String> {
     let demande = &execution["request"];
     let racine = o.guide.parent().ok_or("dossier invalide")?;
+    let dossier = racine.join(demande["id"].as_str().unwrap_or("demande"));
+    let id = execution["id"].as_str().unwrap_or_default();
+    // Sur le projet OpenScreen gardé au film : le logiciel n'est pas ouvert.
+    if execution["kind"] == "retouch" {
+        return retouche::retoucher(&o.openscreen, &liaison.claude(id), racine, &dossier, id, &demande["retouch"]);
+    }
     let l = plateforme::logiciel(demande, poste::programme, poste::applications)?;
     let document = l.extension.map(|e| plateforme::vierge(&racine.join("vierges"), e)).transpose()?;
-    let dossier = racine.join(demande["id"].as_str().unwrap_or("demande"));
     fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
     let od = Options {
         commande: "explorer".into(),
@@ -751,7 +758,7 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
             let filme = serie(&od, &claude, arret, poste, &tache_prete(&od)?, &o.openscreen)?;
             // La vidéo part après la fin de l'exécution, et reprend d'elle-même si le réseau tombe.
             if filme {
-                let envoi = video_filmee(&od.sortie, execution["id"].as_str().unwrap_or_default())?;
+                let envoi = video_filmee(&od.sortie, execution["id"].as_str().unwrap_or_default(), &dossier)?;
                 envoi::ajouter(racine, envoi)?;
             }
             Ok(filme)
@@ -761,7 +768,8 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
 }
 
 /// La vidéo du dernier film réussi, d'après le bilan de sa série : le fichier exporté, sa durée et ses chapitres.
-fn video_filmee(sortie: &Path, execution: &str) -> Result<envoi::Envoi, String> {
+/// Son projet OpenScreen est gardé dans le dossier de la demande pour les retouches ; sans lui, le film part quand même.
+fn video_filmee(sortie: &Path, execution: &str, dossier: &Path) -> Result<envoi::Envoi, String> {
     let serie = fs::read_dir(sortie)
         .map_err(|e| e.to_string())?
         .filter_map(Result::ok)
@@ -777,6 +785,11 @@ fn video_filmee(sortie: &Path, execution: &str) -> Result<envoi::Envoi, String> 
         .filter_map(|b| b.get("export").filter(|x| x["reussi"] == true))
         .next_back()
         .ok_or("aucune vidéo exportée")?;
+    if let Some(projet) = export.get("openscreen")
+        && let Err(e) = fs::write(dossier.join(retouche::FICHIER), projet.to_string())
+    {
+        eprintln!("{} non écrit : {e}", retouche::FICHIER);
+    }
     Ok(envoi::Envoi {
         execution: execution.into(),
         fichier: export["fichier"].as_str().unwrap_or_default().into(),
@@ -880,8 +893,25 @@ mod tests {
             duree_ms: 0,
             chapitres: vec![],
             zooms: 0,
+            openscreen: None,
         });
         assert!(cause_film(&b).ends_with("l'export de la vidéo a échoué : GPU absent"));
+    }
+
+    #[test]
+    fn le_film_garde_son_projet_openscreen_pour_les_retouches() {
+        let dossier = mcp::tests::dossier_temporaire("film-projet");
+        let projet = json!({"project_id": "p", "video_path": "C:/prise.mp4", "annotations": [],
+            "steps": [{"step": 1, "start_s": 0.0, "end_s": 30.0, "click_s": 2.0}]});
+        let export = json!({"reussi": true, "fichier": "v.mp4", "duree_ms": 9, "chapitres": [], "openscreen": projet});
+        fs::create_dir_all(dossier.join("rejeu-1")).unwrap();
+        fs::write(dossier.join("rejeu-1/bilan.json"), json!([{"export": export}]).to_string()).unwrap();
+        let envoi = video_filmee(&dossier, "e", &dossier).unwrap();
+        assert_eq!((envoi.execution.as_str(), envoi.duree_ms), ("e", 9));
+        let garde: retouche::Projet = serde_json::from_str(&fs::read_to_string(dossier.join("openscreen.json")).unwrap()).unwrap();
+        assert_eq!((garde.project_id.as_str(), garde.steps[0].click_s), ("p", Some(2.0)));
+        // Écrit ou non, le film part.
+        assert!(video_filmee(&dossier, "e", &dossier.join("absent")).is_ok());
     }
 
     #[test]

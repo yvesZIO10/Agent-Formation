@@ -49025,3 +49025,18 @@ msgstr "Ouvrir mon espace"
 
 msgid "At the bottom"
 msgstr "En bas"
+
+msgid "Retouch in OpenScreen"
+msgstr "Retouche dans OpenScreen"
+
+msgid "Waiting for the workstation that filmed it to retouch it."
+msgstr "En attente du poste qui l’a filmé, pour la retoucher."
+
+msgid "The workstation is retouching the video in OpenScreen."
+msgstr "Le poste retouche la vidéo dans OpenScreen."
+
+msgid "Waiting for the agent to retouch"
+msgstr "En attente de la retouche"
+
+msgid "Being retouched"
+msgstr "En retouche"

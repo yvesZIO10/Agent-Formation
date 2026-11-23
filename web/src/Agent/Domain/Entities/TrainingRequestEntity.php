@@ -277,6 +277,17 @@ class TrainingRequestEntity implements WorkspaceScoped
         return true;
     }
 
+    /** A retouch of the filmed video, on the workstation that filmed it (23/11). */
+    public function retouch(): bool
+    {
+        if ($this->status !== TrainingRequestStatus::COMPLETED) {
+            return false;
+        }
+        $this->status = TrainingRequestStatus::RETOUCH_QUEUED;
+
+        return true;
+    }
+
     /** @param array<mixed> $scenario */
     private function version(array $scenario, string $source, ?UserEntity $author, ScenarioRehearsal $rehearsal): void
     {
@@ -293,8 +304,15 @@ class TrainingRequestEntity implements WorkspaceScoped
                 TrainingRequestStatus::EXPLORING => TrainingRequestStatus::SUBMITTED,
                 TrainingRequestStatus::REHEARSING => TrainingRequestStatus::REHEARSAL_QUEUED,
                 TrainingRequestStatus::RECORDING => TrainingRequestStatus::RECORDING_QUEUED,
+                TrainingRequestStatus::RETOUCHING => TrainingRequestStatus::RETOUCH_QUEUED,
                 default => $this->status,
             };
+
+            return;
+        }
+        // A retouch, done or not, leaves the request filmed: its video stays as it was until the new one is ready.
+        if ($this->status === TrainingRequestStatus::RETOUCHING) {
+            $this->status = TrainingRequestStatus::COMPLETED;
 
             return;
         }

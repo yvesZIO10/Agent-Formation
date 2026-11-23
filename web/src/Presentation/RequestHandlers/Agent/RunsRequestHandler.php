@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Agent;
 
 use Agent\Application\ForbiddenActions;
+use Agent\Application\MediaAssets;
 use Agent\Application\WorkstationAudit;
 use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\ValueObjects\AgentRunKind;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
@@ -37,6 +39,7 @@ class RunsRequestHandler extends WorkstationApi implements RequestHandlerInterfa
         private Validator $validator,
         private WorkstationAudit $audit,
         private ForbiddenActions $forbidden,
+        private MediaAssets $media,
     ) {
     }
 
@@ -54,6 +57,10 @@ class RunsRequestHandler extends WorkstationApi implements RequestHandlerInterfa
         $mine = $owner !== null && $training->getRequestedBy()?->getId()->equals($owner->getId()) === true;
 
         $kind = $training->getStatus()->nextRun();
+        // A retouch goes to the workstation that filmed: the OpenScreen project is there, and only there.
+        if ($kind === AgentRunKind::RETOUCH && $this->media->filmedOn($training) !== (string) $this->workstation($request)->getId()) {
+            $mine = false;
+        }
         $taken = $mine && $kind !== null && $this->em->getConnection()->executeStatement(
             'UPDATE training_request SET status = ? WHERE id = ? AND status = ?',
             [$kind->requestStatus()->value, $training->getId()->getValue()->getBytes(), $training->getStatus()->value],
@@ -76,6 +83,6 @@ class RunsRequestHandler extends WorkstationApi implements RequestHandlerInterfa
 
         $forbidden = $this->forbidden->of($training->getWorkspace(), $training->getSoftware());
 
-        return new JsonResponse(new AgentRunResource($run, $forbidden), StatusCode::CREATED);
+        return new JsonResponse(new AgentRunResource($run, $forbidden, $kind === AgentRunKind::RETOUCH ? $this->media->retouchOf($training) : null), StatusCode::CREATED);
     }
 }

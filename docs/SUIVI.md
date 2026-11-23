@@ -99,7 +99,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | | PR | Contenu |
 | --- | --- | --- |
 | ◐ | 1. Retouches de la vidéo | Le titre de l'écran de titre (il ne vient plus du premier message de la conversation), le style des sous-titres (taille, couleur, fond, position ; incrustés dans l'image ou dessinés par le lecteur ; affichés ou masqués), le rythme de la voix, une étape retirée. Un aperçu en quelques secondes, puis « Monter la vidéo » d'un clic. Le style de départ dans Entreprise, Apparence |
-| ☐ | 2. Retouches dans OpenScreen | Sur le PC, l'agent retouche le projet OpenScreen : textes, flèches, flou qui suit les zooms, coupes, vitesse, musique, puis réexporte |
+| ◐ | 2. Retouches dans OpenScreen | Sur le PC qui a filmé, l'agent retouche le projet OpenScreen sans changer le minutage : textes et bulles, flèches, flou qui suit les zooms, zooms, fond et cadre ; il place chaque élément en voyant l'image, réexporte, et la vidéo revient avec sa voix off. Coupes dans une étape, vitesse et musique : plus tard, sur le serveur |
 | ☐ | 3. HyperFrames | Écran de titre et scènes animées, leçons 2D complètes (Lucide, Open Peeps, Anime.js ou Motion ; pas de GSAP) |
 | ☐ | 4. Formation complète | Le programme entier, avec des leçons « à produire » qui bloquent la publication, remplies au fil de l'eau |
 | ☐ | 5. Toute l'application | Un outil général sur toute l'API, avec les droits du créateur ; le clic reste pour l'irréversible et ce qui sort |

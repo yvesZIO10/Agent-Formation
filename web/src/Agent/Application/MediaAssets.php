@@ -61,7 +61,8 @@ class MediaAssets
      */
     public function start(AgentRunEntity $run, int $size, string $sha256, int $durationMs, mixed $chapters, mixed $captures = null): MediaAssetEntity
     {
-        if ($run->getKind() !== AgentRunKind::RECORDING || !in_array($run->getStatus(), [AgentRunStatus::RUNNING, AgentRunStatus::SUCCEEDED], true)) {
+        $retouch = $run->getKind() === AgentRunKind::RETOUCH;
+        if (!in_array($run->getKind(), [AgentRunKind::RECORDING, AgentRunKind::RETOUCH], true) || !in_array($run->getStatus(), [AgentRunStatus::RUNNING, AgentRunStatus::SUCCEEDED], true)) {
             throw new MediaConflict(MediaConflict::NOT_A_RECORDING);
         }
         $sha256 = strtolower($sha256);
@@ -90,12 +91,15 @@ class MediaAssets
         $workspace = $run->getTrainingRequest()->getWorkspace();
         $author = self::author($run->getTrainingRequest());
         $seconds = (int) ceil($durationMs / 1000);
-        // The minutes of the author of the request (décision du 10/11), the storage of the company.
-        if (!$this->minutes->consume($workspace, $author, $seconds)) {
+        // The minutes of the author of the request (décision du 10/11), the storage of the company. A retouch films
+        // nothing: it counts its storage only.
+        if (!$retouch && !$this->minutes->consume($workspace, $author, $seconds)) {
             throw new MediaConflict(MediaConflict::QUOTA);
         }
         if (!$this->quotas->consume($workspace, Quota::STORAGE_BYTES, $size)) {
-            $this->minutes->release($workspace, $author, $seconds);
+            if (!$retouch) {
+                $this->minutes->release($workspace, $author, $seconds);
+            }
             throw new MediaConflict(MediaConflict::QUOTA);
         }
 
@@ -103,11 +107,58 @@ class MediaAssets
         if ($captured !== []) {
             $asset->captured($captured);
         }
+        // The video retouched keeps what was said and chosen on the former one: its voice-over and its retouches,
+        // the captures of its steps, the layouts of its guide. Its chapters are the filmed ones, sent again.
+        $former = $retouch ? $this->latestReady($run->getTrainingRequest()) : null;
+        if ($former !== null) {
+            $asset->narrate(array_diff_key($former->getNarration() ?? [], ['filmed' => true, 'placements' => true, 'preview' => true, 'openscreen' => true]));
+            if ($captured === [] && $former->getSteps() !== null) {
+                $asset->captured($former->getSteps());
+            }
+            $asset->choose($former->getPresentation()['chosen'] ?? []);
+        }
         $asset->startUpload($this->store->createUpload($asset->sourceKey()));
         $this->em->persist($asset);
         $this->em->flush();
 
         return $asset;
+    }
+
+    /** The latest ready video of a request. */
+    public function latestReady(TrainingRequestEntity $request): ?MediaAssetEntity
+    {
+        $asset = $this->em->getRepository(MediaAssetEntity::class)->findOneBy(
+            ['trainingRequest' => $request, 'status' => MediaAssetEntity::READY],
+            ['createdAt' => 'DESC'],
+        );
+
+        return $asset instanceof MediaAssetEntity ? $asset : null;
+    }
+
+    /** The workstation that filmed the latest ready video of a request: its OpenScreen project is there (23/11). */
+    public function filmedOn(TrainingRequestEntity $request): ?string
+    {
+        $asset = $this->latestReady($request);
+
+        return $asset === null ? null : (string) $asset->getRun()->getWorkstation()->getId();
+    }
+
+    /**
+     * What a retouch run does (23/11): the operations asked in the thread, and the filmed chapters and length, which
+     * these operations keep: the workstation sends them back with the video retouched.
+     *
+     * @return array{ops:list<array<string,mixed>>,chapters:list<array<string,int>>,duration_ms:int}
+     */
+    public function retouchOf(TrainingRequestEntity $request): array
+    {
+        $asset = $this->latestReady($request);
+        $chapters = $asset === null ? [] : ($asset->getNarration()['filmed'] ?? $asset->getChapters());
+
+        return [
+            'ops' => $asset === null ? [] : array_values($asset->getNarration()['openscreen']['ops'] ?? []),
+            'chapters' => $chapters,
+            'duration_ms' => $chapters === [] ? 0 : max(array_column($chapters, 'end_ms')),
+        ];
     }
 
     /**

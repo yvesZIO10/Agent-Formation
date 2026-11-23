@@ -39,6 +39,9 @@ final class MontageTest extends AgentTestCase
     private FakeGuardedClient $openAi;
     private string $worker;
     private string $thread;
+    /** The workstation that filmed, and its recording run. */
+    private string $filmedBy = '';
+    private string $recording = '';
 
     protected function setUp(): void
     {
@@ -337,6 +340,70 @@ final class MontageTest extends AgentTestCase
         self::assertSame([1, 2], $this->tool('get_job_status')['voice_over']['steps']);
     }
 
+    /**
+     * Retouches of 23/11, PR 2: the picture retouched in OpenScreen by the workstation that filmed, never another one.
+     * The video it sends back keeps the voice-over and the retouches of the former one, and costs no filmed minute.
+     */
+    public function testTheWorkstationThatFilmedRetouchesTheProject(): void
+    {
+        $this->fakeVoices($this->openAi, configured: false);
+        $asset = $this->ready();
+        $this->fakeVoices($this->openAi);
+        $this->tool('edit_video', ['voice' => 'nova', 'texts' => [['part' => 'step', 'step' => 1, 'text' => 'Cliquez sur Nouvelle.']]]);
+        self::assertStringContainsString("n'est pas filmé", $this->tool('retouch_in_openscreen', ['ops' => [['kind' => 'clear']]], fails: true)['error'], 'the film still runs');
+        $this->agent('PATCH', "/api/agent/runs/{$this->recording}", $this->filmedBy, ['status' => 'succeeded']);
+
+        foreach ([
+            [['ops' => [['kind' => 'arrow', 'step' => 9, 'target' => 'le bouton']]], "n'a pas d'étape 9"],
+            [['ops' => [['kind' => 'arrow', 'step' => 1]]], 'target est un texte'],
+            [['ops' => [['kind' => 'zoom', 'step' => 1, 'depth' => 9]]], 'depth va de 0'],
+            [['ops' => [['kind' => 'look']]], 'Un look change au moins'],
+            [['ops' => [['kind' => 'cut']]], 'kind vaut text'],
+        ] as [$input, $why]) {
+            self::assertStringContainsString($why, $this->tool('retouch_in_openscreen', $input, fails: true)['error']);
+        }
+        $ops = [
+            ['kind' => 'arrow', 'step' => 1, 'target' => 'le bouton Nouvelle facture', 'color' => '#FF0000', 'text' => 'ignoré'],
+            ['kind' => 'blur', 'target' => "l'adresse e-mail"],
+            ['kind' => 'text', 'step' => 2, 'text' => 'Saisissez le client', 'place' => 'top'],
+            ['kind' => 'look', 'padding' => 8, 'frame' => 'laptop'],
+        ];
+        self::assertSame(4, $this->tool('retouch_in_openscreen', ['ops' => $ops])['queued']);
+        self::assertStringContainsString('déjà en cours', $this->tool('retouch_in_openscreen', ['ops' => $ops], fails: true)['error']);
+
+        // Another workstation of the creator skips it; the one that filmed takes it, with what to do.
+        $other = $this->paired(null, 'Autre poste')['token'];
+        self::assertSame(204, $this->agent('GET', '/api/agent/requests/next', $other)->getStatusCode());
+        $requestId = (string) $asset->getTrainingRequest()->getId();
+        self::assertSame(409, $this->agent('POST', '/api/agent/runs', $other, ['request_id' => $requestId])->getStatusCode());
+        self::assertSame($requestId, $this->json($this->agent('GET', '/api/agent/requests/next', $this->filmedBy))['id']);
+        $run = $this->json($this->agent('POST', '/api/agent/runs', $this->filmedBy, ['request_id' => $requestId]));
+        self::assertSame('retouch', $run['kind']);
+        self::assertEquals(['kind' => 'arrow', 'step' => 1, 'target' => 'le bouton Nouvelle facture', 'color' => '#ff0000'], $run['request']['retouch']['ops'][0], 'only its own fields, in any order');
+        self::assertEquals(['kind' => 'blur', 'step' => null, 'target' => "l'adresse e-mail", 'style' => 'blur'], $run['request']['retouch']['ops'][1]);
+        self::assertSame([[1, 0, 4000], [2, 4000, 9000]], array_map(static fn(array $c): array => [$c['step'], $c['start_ms'], $c['end_ms']], $run['request']['retouch']['chapters']));
+        self::assertSame(9000, $run['request']['retouch']['duration_ms']);
+        self::assertSame('retouching', $this->connection()->fetchOne('SELECT status FROM training_request WHERE id = ?', [(new Id($requestId))->getValue()->getBytes()]));
+
+        // The video retouched: the voice-over and its corrections come with it, no filmed minute is counted.
+        $minutes = (int) $this->connection()->fetchOne('SELECT COALESCE(SUM(video_seconds), 0) FROM member_usage');
+        $upload = $this->json($this->agent('POST', "/api/agent/runs/{$run['id']}/video", $this->filmedBy, [
+            'size' => 9, 'sha256' => hash('sha256', 'retouchee'), 'duration_ms' => 9000,
+            'chapters' => $run['request']['retouch']['chapters'],
+        ]));
+        self::assertSame($minutes, (int) $this->connection()->fetchOne('SELECT COALESCE(SUM(video_seconds), 0) FROM member_usage'), 'a retouch films nothing');
+        $this->em()->clear();
+        $retouched = $this->em()->find(MediaAssetEntity::class, new Id($upload['asset_id']));
+        self::assertNotNull($retouched);
+        self::assertSame('nova', $retouched->getNarration()['edits']['voice']);
+        self::assertSame('Cliquez sur Nouvelle.', $retouched->getNarration()['edits']['texts']['step:1']);
+        self::assertArrayNotHasKey('openscreen', $retouched->getNarration());
+
+        $this->agent('PATCH', "/api/agent/runs/{$run['id']}", $this->filmedBy, ['status' => 'succeeded']);
+        self::assertSame('completed', $this->connection()->fetchOne('SELECT status FROM training_request WHERE id = ?', [(new Id($requestId))->getValue()->getBytes()]));
+        self::assertContains('La retouche est faite sur le poste : la vidéo retouchée arrive, avec sa voix off.', $this->notes(), json_encode($this->notes(), JSON_UNESCAPED_UNICODE));
+    }
+
     /** Seen by voice on 10/11: a filmed request said « l'agent travaille » to a correction, and the model waited for nothing. */
     public function testAFilmedRequestSaysItIsFinishedNotBusy(): void
     {
@@ -598,6 +665,7 @@ final class MontageTest extends AgentTestCase
             $announce['chapters'][1] += ['point' => [7, 7], 'ecart' => 0.6, 'avant' => 'avant_2.jpg', 'apres' => 'pas_annoncee.jpg'];
             $announce['captures'] = ['avant_1.jpg', 'apres_1.jpg', 'avant_2.jpg'];
         }
+        [$this->filmedBy, $this->recording] = [$agent, $recording];
         $upload = $this->json($this->agent('POST', "/api/agent/runs/$recording/video", $agent, $announce));
         (new Client())->put($upload['parts'][0]['url'], ['body' => 'source']);
         if ($captures) {
@@ -677,7 +745,7 @@ final class MontageTest extends AgentTestCase
             ),
         );
 
-        return array_values(array_filter($texts, static fn(string $t): bool => preg_match('/^La (vidéo|voix)/u', $t) === 1));
+        return array_values(array_filter($texts, static fn(string $t): bool => preg_match('/^La (vidéo|voix|retouche)/u', $t) === 1));
     }
 
     private static function sound(int $ms): Response

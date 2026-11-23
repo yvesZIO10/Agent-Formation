@@ -5,6 +5,7 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
+use base64::Engine;
 use rmcp::ServiceExt;
 use rmcp::model::CallToolRequestParams;
 use rmcp::service::{RoleClient, RunningService};
@@ -25,6 +26,7 @@ const DELAI_ARRET: Duration = Duration::from_secs(120);
 const DELAI_ARRET: Duration = Duration::from_secs(1);
 const DELAI_MONTAGE: Duration = Duration::from_secs(30);
 const DELAI_EXPORT: Duration = Duration::from_secs(600);
+const DELAI_IMAGES: Duration = Duration::from_secs(120); // un projet sans export se rend image par image
 
 /// Une prise arrêtée, telle que `stopRecording` la rend.
 #[derive(Debug, Deserialize)]
@@ -72,6 +74,11 @@ impl Mcp {
     }
 
     fn appeler(&self, outil: &'static str, arguments: Value, delai: Duration) -> Result<String, String> {
+        self.appeler_tout(outil, arguments, delai).map(|(texte, _)| texte)
+    }
+
+    /// Le texte de la réponse, et ses images décodées.
+    fn appeler_tout(&self, outil: &'static str, arguments: Value, delai: Duration) -> Result<(String, Vec<Vec<u8>>), String> {
         let Value::Object(arguments) = arguments else { unreachable!() };
         let service = self.service.as_ref().unwrap();
         let appel = service.call_tool(CallToolRequestParams::new(outil).with_arguments(arguments));
@@ -84,7 +91,20 @@ impl Mcp {
         if resultat.is_error == Some(true) {
             return Err(format!("{outil} : {texte}"));
         }
-        Ok(texte)
+        let images = resultat.content.iter().filter_map(|c| c.as_image()).map(|i| base64::engine::general_purpose::STANDARD.decode(&i.data));
+        let images = images.collect::<Result<_, _>>().map_err(|e| format!("{outil} : image illisible : {e}"))?;
+        Ok((texte, images))
+    }
+
+    /// Un outil d'édition du projet, pour les retouches. Rend sa réponse JSON, `Null` si ce n'en est pas.
+    pub fn editer(&self, outil: &'static str, arguments: Value) -> Result<Value, String> {
+        let texte = self.appeler(outil, arguments, DELAI_MONTAGE)?;
+        Ok(premiere_ligne(&texte).unwrap_or(Value::Null))
+    }
+
+    /// Les images de `getFrames` (`projectId` et secondes de la règle, ou `path` et secondes du fichier), en JPEG.
+    pub fn images(&self, arguments: Value) -> Result<Vec<Vec<u8>>, String> {
+        self.appeler_tout("getFrames", arguments, DELAI_IMAGES).map(|(_, images)| images)
     }
 
     /// Lance la prise de la fenêtre et rend `startedAt`, en millisecondes epoch.

@@ -10,6 +10,8 @@ enum AgentRunKind: string
     /** The corrected scenario played once, never filmed, stopping before an irreversible step. */
     case REHEARSAL = 'rehearsal';
     case RECORDING = 'recording';
+    /** The OpenScreen project of a filmed tutorial retouched on the workstation that filmed it (23/11). */
+    case RETOUCH = 'retouch';
 
     /** The status of the request while such a run works on it. */
     public function requestStatus(): TrainingRequestStatus
@@ -18,6 +20,7 @@ enum AgentRunKind: string
             self::EXPLORATION => TrainingRequestStatus::EXPLORING,
             self::REHEARSAL => TrainingRequestStatus::REHEARSING,
             self::RECORDING => TrainingRequestStatus::RECORDING,
+            self::RETOUCH => TrainingRequestStatus::RETOUCHING,
         };
     }
 }
