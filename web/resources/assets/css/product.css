@@ -205,6 +205,12 @@
 .prose-thread pre { background: var(--surface-2); border-radius: 12px; padding: 12px 16px; overflow-x: auto; margin: 0 0 12px; }
 .prose-thread pre code { background: none; padding: 0; }
 .prose-thread blockquote { border-left: 3px solid var(--separator); padding-left: 12px; color: var(--label-2); margin: 0 0 12px; }
+/* Nothing in an answer widens the thread: a long word or link wraps, a table or an image stays in the column. */
+.prose-thread { min-width: 0; overflow-wrap: anywhere; }
+.prose-thread code { overflow-wrap: anywhere; }
+.prose-thread table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 12px; font-size: 14px; }
+.prose-thread th, .prose-thread td { border: 1px solid var(--separator); padding: 6px 10px; text-align: left; vertical-align: top; }
+.prose-thread img { max-width: 100%; height: auto; }
 
 /* A document of the canvas, read or edited: the page of Avatawork's canvas, serif headings. */
 .canvas-doc h1, .canvas-doc h2, .canvas-doc h3 { font-family: var(--font-serif); letter-spacing: -0.01em; }
