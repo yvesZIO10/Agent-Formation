@@ -35,6 +35,8 @@ class SendInvitationEmail
             'email' => $inv->getEmail()->value,
             'workspace' => new WorkspaceResource($ws),
             'accept_invitation_url' => $this->publicUrls->forPath($path),
+            'invited_by' => $event->invitedBy,
+            'learner' => !$inv->getRole()->takesCreatorSeat(),
         ];
 
         $user = $this->getUser($inv->getEmail()->value);

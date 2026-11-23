@@ -29,6 +29,8 @@ class SubscriptionResource implements JsonSerializable
             'cancel_at' => new DateTimeResource($sub->getCancelAt()),
             'ended_at' => new DateTimeResource($sub->getEndedAt()),
             'renew_at' => new DateTimeResource($sub->getRenewAt()),
+            'creator_seats' => $sub->seatsOf(true),
+            'learner_seats' => $sub->seatsOf(false),
             'paid_until' => new DateTimeResource($sub->getPaidUntil()),
             'is_entitled' => $sub->isEntitled(),
             'next_billing_at' => new DateTimeResource($sub->getNextBillingAt()),

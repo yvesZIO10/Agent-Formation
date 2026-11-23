@@ -319,7 +319,8 @@ export function Billing() {
                                     )}
                                 </div>
                                 <div className="grid content-start gap-4" data-testid="quotas">
-                                    <Quota label={__('Members')} used={data.usage.members.used} cap={data.usage.members.cap} />
+                                    {/* By the seat, the seats below say it, as Claude Team. */}
+                                    {!data.seats?.by_seat && <Quota label={__('Members')} used={data.usage.members.used} cap={data.usage.members.cap} />}
                                     <Quota label={__('Storage (GB)')} used={data.usage.storage_bytes.used} cap={data.usage.storage_bytes.cap} format={gigabytes} />
                                     <Quota
                                         label={__('Video minutes this period')}

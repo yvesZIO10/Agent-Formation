@@ -18,6 +18,9 @@ class CreateSubscriptionCommand
     public Id|PlanEntity $plan;
     public ?TrialPeriodDays $trialPeriodDays = null;
 
+    /** @var array{0: int, 1: int}|null Seats given, creators then learners, as Claude Team. */
+    public ?array $seats = null;
+
     public function __construct(
         Id|WorkspaceEntity|string $workspace,
         Id|PlanEntity|string $plan

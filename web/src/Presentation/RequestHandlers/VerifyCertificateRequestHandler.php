@@ -45,7 +45,7 @@ class VerifyCertificateRequestHandler implements RequestHandlerInterface
             'X-Content-Type-Options' => 'nosniff',
             'X-Robots-Tag' => 'noindex',
             'Referrer-Policy' => 'no-referrer',
-            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
         ]);
     }
 }

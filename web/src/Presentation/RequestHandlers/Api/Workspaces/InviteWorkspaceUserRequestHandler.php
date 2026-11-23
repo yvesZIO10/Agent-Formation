@@ -51,6 +51,11 @@ class InviteWorkspaceUserRequestHandler extends WorkspaceApi implements
                 $payload->email,
                 $role
             );
+            // The e-mail says who invites.
+            $by = $request->getAttribute(\User\Domain\Entities\UserEntity::class);
+            if ($by instanceof \User\Domain\Entities\UserEntity) {
+                $cmd->invitedBy = trim($by->getFirstName()->value . ' ' . $by->getLastName()->value) ?: null;
+            }
 
             /** @var WorkspaceInvitationEntity */
             $invitation = $this->dispatcher->dispatch($cmd);

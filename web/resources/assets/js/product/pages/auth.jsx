@@ -14,7 +14,7 @@ function safeRedirect(path) {
     return path && path.startsWith('/') && !path.startsWith('//') && !path.includes('\\') ? path : null;
 }
 
-function Page({ title, description, children, footer }) {
+function Page({ title, description, children, footer, audience = __('For companies and their teams.') }) {
     return (
         <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(26rem,32rem)]">
             <aside className="hidden flex-col justify-between bg-[#1d4b3e] p-12 text-[#f7f5f0] lg:flex">
@@ -24,7 +24,7 @@ function Page({ title, description, children, footer }) {
                         {__('Train your teams on your own software, with tutorials that stay up to date.')}
                     </p>
                 </div>
-                <p className="text-sm opacity-70">{__('For training managers.')}</p>
+                <p className="text-sm opacity-70">{audience}</p>
             </aside>
             <main className="flex flex-col px-4 py-6 sm:px-10">
                 <div className="flex items-center justify-between">
@@ -139,6 +139,7 @@ export function Signup() {
             title={__('Register your company')}
             description={__('You will be its owner. Choose a plan next, then invite your colleagues.')}
             footer={<>{__('Already registered?')} <Link className={badgeLink} to="/login">{__('Sign in')}</Link></>}
+            audience={__('For training managers.')}
         >
             <form className="grid gap-4" onSubmit={submission.submit}>
                 {taken
@@ -349,6 +350,7 @@ export function Invitation() {
         <Page
             title={__('Join :company', { company: invitation.workspace })}
             description={__('You are invited as :role.', { role: roleLabels()[invitation.role].toLowerCase() })}
+            audience={__('For the team of :company.', { company: invitation.workspace })}
         >
             <Card className="border-0 bg-transparent">
                 {invitation.has_account

@@ -2,14 +2,14 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 19/11/2026, avec la PR 5 de la mise en service pilote.
+Dernière mise à jour : 23/11/2026, avec la PR des finitions avant la mise en ligne.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : la mise en service pilote, pour un premier client avant le lot 8. Les PR 1 à 4 sont fusionnées ; la PR 5, l'agent au Microsoft Store, est en revue.
-- **Prochaine étape** : ta revue de la PR 5 et l'essai de son paquet, puis la PR 6, la mise en ligne ensemble.
+- **En cours** : la mise en service pilote, pour un premier client avant le lot 8. Les PR 1 à 5 sont fusionnées ; reste la PR 6, la mise en ligne.
+- **Prochaine étape** : la PR 6, la mise en ligne ensemble, dès que tes comptes sont créés. L'essai du paquet MSIX sur ton PC reste à faire (mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
 - **Ce qui t'attend** : 9 choses à faire, 2 décisions, 5 tests à jouer (section 3).
 
@@ -24,8 +24,9 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ☑ | 2. Les vidéos sur R2 | Fusionné le 19/11 (PR 112). Le stockage accepte une clé R2 limitée à son compartiment. Le guide explique le compartiment, sa règle CORS et sa clé. Statut montre le stockage, la lecture dans le navigateur et le préparateur de vidéos ; l'index y était déjà. L'essai sur un vrai R2 attend ton compte Cloudflare |
 | ☑ | 3. Les sauvegardes | Fusionné le 19/11 (PR 113). Chaque nuit à 3 h, la base et les fichiers envoyés, chiffrés, vont dans un second compartiment R2 avec sa propre clé, gardés 30 jours. La restauration vérifie la sauvegarde puis demande RESTAURER ; essayée en local sur une pile jetable : base et fichiers identiques |
 | ☑ | 4. Les e-mails et les alertes | Fusionné le 19/11 (PR 114). Chaque erreur grave t'arrive par e-mail, 15 minutes au moins entre deux, la même comptée une fois. /health dit aussi les tâches planifiées, le stockage, le préparateur et la sauvegarde de la nuit, que Better Stack (gratuit) surveille. Statut montre la dernière sauvegarde. Le guide pose Brevo, DKIM et DMARC |
-| ◐ | **5. L'agent au Microsoft Store** ← en revue | Le paquet MSIX avec l'agent : démarrage avec la session et liens agent-formation://, identité provisoire jusqu'à Partner Center. L'agent sans console. Postes montre le Store et l'installateur de secours, réglés dans le super-admin. La fiche et la publication dans le guide. Les PR 1 et 2 du dépôt de capture fusionnées, avec sa CI activée. Reste l'essai du paquet sur ton PC (mode développeur) |
-| ☐ | 6. La mise en ligne, ensemble | Le vrai serveur, le domaine, tes clés, et le parcours client complet |
+| ☑ | 5. L'agent au Microsoft Store | Fusionné le 22/11 (PR 115, et PR 3 du dépôt de capture). Le paquet MSIX avec l'agent : démarrage avec la session et liens agent-formation://, identité provisoire jusqu'à Partner Center. L'agent sans console. Postes montre le Store et l'installateur de secours, réglés dans le super-admin. La fiche et la publication dans le guide. Les PR 1 et 2 du dépôt de capture fusionnées, avec sa CI activée. Reste l'essai du paquet sur ton PC (mode développeur) |
+| ◐ | 5 bis. Les finitions avant la mise en ligne | Après le test local complet du 22/11 : 8 bugs (en-tête de la vitrine sur téléphone, accueil après une formation finie, fiche du super-admin, sièges d'un abonnement offert, « Titre : », composants natifs, favicon) et l'expérience (menu en groupes, e-mails soignés, fin de formation avec l'attestation, page de vérification à l'entreprise, page d'accueil publique, libellés). PR ouverte, en attente de ton accord |
+| ☐ | **6. La mise en ligne, ensemble** ← prochaine | Le vrai serveur, le domaine, tes clés, et le parcours client complet |
 
 **Ton test du lot** : à la PR 6, sur le vrai serveur. Tu inscris une entreprise, tu reçois ses e-mails, un tuto est filmé, la vidéo se lit, et une sauvegarde se restaure.
 
@@ -107,7 +108,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 
 ## 5. De mon côté, hors palier
 
-- Le mode vocal du chat passe sur GPT-Live 1.1 (ta décision du 22/11) : en revue.
+- Le mode vocal du chat passe sur GPT-Live 1.1 (ta décision du 22/11) : fusionné le 22/11 (PR 116).
 - L'administration : retirer l'ancien style d'Avatawork (Alpine) et vérifier l'affichage sur téléphone.
 - Les tests de parcours dans le navigateur (e2e) à corriger.
 - Une exploration n'a envoyé aucun aperçu (vu le 09/11).

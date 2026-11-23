@@ -8,6 +8,18 @@
 
 		<p>{{ __('Your account on %s is ready.', option.site.name|default('Agent-Formation', true)) }}</p>
 
+		<p>{{ __('Your next steps:') }}</p>
+		<ul class="steps">
+			<li>{{ __('follow the courses of your company, at your pace;') }}</li>
+			<li>{{ __('if you manage it: choose a plan, invite your colleagues, then ask for a first tutorial in the chat.') }}</li>
+		</ul>
+
+		{% if app_url is defined and app_url %}
+			<p>
+				<a href="{{ app_url }}" class="button">{{ __('Open my space') }}</a>
+			</p>
+		{% endif %}
+
 		<p>
 			{{ __('Warm regards,') }}
 			<br/>

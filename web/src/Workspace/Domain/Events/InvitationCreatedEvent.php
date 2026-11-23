@@ -10,4 +10,6 @@ use Workspace\Infrastructure\Listeners\SendInvitationEmail;
 #[Listener(SendInvitationEmail::class)]
 class InvitationCreatedEvent extends AbstractInvitationEvent
 {
+    /** The name of who invites, said in the e-mail. */
+    public ?string $invitedBy = null;
 }

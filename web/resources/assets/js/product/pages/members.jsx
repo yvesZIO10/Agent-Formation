@@ -192,7 +192,11 @@ function BatchInvite({ company, role, reload }) {
             {lines.length > 0 && (
                 <div className="mt-5" aria-live="polite">
                     <p className="mb-2 text-sm font-medium" data-testid="invite-summary">
-                        {__(':sent sent, :refused refused, out of :total', { sent, refused, total: lines.length })}
+                        {[
+                            // In French, 0 and 1 take the singular.
+                            sent <= 1 ? __(':n invitation sent', { n: sent }) : __(':n invitations sent', { n: sent }),
+                            refused > 0 && (refused === 1 ? __('1 address refused') : __(':n addresses refused', { n: refused })),
+                        ].filter(Boolean).join(' · ')}
                     </p>
                     <ul className="divide-y divide-border rounded-md border border-border">
                         {lines.map((line) => <Result key={line.email} line={line} />)}

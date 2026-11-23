@@ -20,8 +20,31 @@ export function PageHeader({ title, description, children }) {
     );
 }
 
-export function Field({ label, name, hint, error, ...props }) {
-    const invalid = error && error.param === name;
+/** What a field checked by the browser says, in our words and under the field, never in the browser's bubble. */
+function checkedMessage(input) {
+    const v = input.validity;
+    if (v.valueMissing) return __('This field is required.');
+    if (v.typeMismatch && input.type === 'email') return __('Enter a valid e-mail address.');
+    if (v.tooShort) return __('At least :n characters.', { n: input.minLength });
+    return input.validationMessage;
+}
+
+export function Field({ label, name, hint, error, onInvalid, onInput, ...props }) {
+    const [checked, setChecked] = useState(null);
+    const invalid = (error && error.param === name) || Boolean(checked);
+    const native = {
+        onInvalid: (e) => {
+            e.preventDefault();
+            setChecked(checkedMessage(e.target));
+            // The first field to fix takes the focus, as the browser would.
+            if (!document.activeElement?.matches(':invalid')) e.target.focus();
+            onInvalid?.(e);
+        },
+        onInput: (e) => {
+            setChecked(null);
+            onInput?.(e);
+        },
+    };
     // From the top: beside a taller neighbour in a grid, the label and its field stay together.
     return (
         <div className="grid content-start gap-1.5">
@@ -29,9 +52,9 @@ export function Field({ label, name, hint, error, ...props }) {
             {props.type === 'number'
                 // Our − and +, never the arrows of the browser.
                 ? <NumberInput id={name} name={name} aria-invalid={invalid || undefined} {...{ ...props, type: undefined }} />
-                : <Input id={name} name={name} aria-invalid={invalid || undefined} {...props} />}
+                : <Input id={name} name={name} aria-invalid={invalid || undefined} {...native} {...props} />}
             {invalid
-                ? <p className="text-xs text-destructive">{humanError(error)}</p>
+                ? <p className="text-xs text-destructive">{checked ?? humanError(error)}</p>
                 : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
     );
