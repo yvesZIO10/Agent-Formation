@@ -99,7 +99,7 @@
     });
   }
 
-  global.OpenPeeps = { svg: svg, mount: mount };
+  global.OpenPeeps = { svg: svg, mount: mount, render: svg, createPeep: svg, random: svg };
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', function () { mount(); });

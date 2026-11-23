@@ -288,6 +288,12 @@ class TrainingRequestEntity implements WorkspaceScoped
         return true;
     }
 
+    /** Server-side 2D lessons (PR 3) never go to a workstation queue. */
+    public function markServerRendered(): void
+    {
+        $this->status = TrainingRequestStatus::COMPLETED;
+    }
+
     /** @param array<mixed> $scenario */
     private function version(array $scenario, string $source, ?UserEntity $author, ScenarioRehearsal $rehearsal): void
     {

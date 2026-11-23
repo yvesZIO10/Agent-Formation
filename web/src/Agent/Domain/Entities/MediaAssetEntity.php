@@ -454,6 +454,9 @@ class MediaAssetEntity implements WorkspaceScoped
     public function fail(string $reason): void
     {
         $this->status = self::FAILED;
+        if ($this->montage === self::MONTAGE_PENDING) {
+            $this->montage = self::MONTAGE_FAILED;
+        }
         $this->failureReason = mb_substr($reason, 0, 500);
         $this->touch();
     }

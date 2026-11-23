@@ -12,9 +12,9 @@ FROM node:22-bookworm-slim AS hyperframes
 WORKDIR /opt/hyperframes
 # HyperFrames (Apache 2.0), Anime.js (MIT) et Lucide (ISC) : tout est embarqué dans l'image, jamais chargé depuis Internet.
 RUN npm init -y >/dev/null 2>&1 \
-    && npm install --omit=dev --no-audit --no-fund hyperframes animejs lucide \
+    && npm install --omit=dev --no-audit --no-fund hyperframes animejs@3.2.2 lucide \
     && mkdir -p /opt/hyperframes/vendor \
-    && cp node_modules/animejs/dist/bundles/anime.umd.min.js /opt/hyperframes/vendor/anime.min.js 2>/dev/null || cp node_modules/animejs/lib/anime.min.js /opt/hyperframes/vendor/anime.min.js \
+    && cp node_modules/animejs/lib/anime.min.js /opt/hyperframes/vendor/anime.min.js \
     && cp node_modules/lucide/dist/umd/lucide.min.js /opt/hyperframes/vendor/lucide.min.js
 COPY assets/open-peeps.js /opt/hyperframes/vendor/open-peeps.js
 

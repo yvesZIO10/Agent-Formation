@@ -56,7 +56,9 @@ final class Draft2dVideoTool extends TrainingTool
                 . 'Cet outil génère d\'abord 3 images d\'aperçu en quelques secondes ; propose ensuite render_2d_video pour que le clic du créateur lance le rendu complet.',
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre de la leçon 2D, ' . self::TITLE_MAX . ' caractères au plus.'],
-                'html' => ['type' => 'string', 'description' => 'Le document HTML complet HyperFrames (data-composition-id="main", data-duration, animations Anime.js enregistrées sur window.__timelines["main"], aucune URL externe).'],
+                'html' => ['type' => 'string', 'description' => 'Le document HTML complet HyperFrames (1920x1080, data-composition-id="main", data-start="0", data-duration="N", data-width="1920", data-height="1080", aucune URL externe). '
+                    . 'Anime.js v3 est chargé via vendor/anime.min.js : crée `var tl = anime.timeline({ autoplay: false }); ...` puis enregistre `window.__timelines["main"] = { seek: function(sec){ tl.seek(sec * 1000); }, time: function(sec){ tl.seek(sec * 1000); } };` (HyperFrames appelle seek/time en secondes, Anime.js en ms). '
+                    . 'Icônes via vendor/lucide.min.js (`<i data-lucide="receipt"></i>` + `lucide.createIcons()`). Personnages via vendor/open-peeps.js (`<div data-peep="presenter"></div>` ou `OpenPeeps.render({pose:"presenter"})`).'],
                 'scenes' => [
                     'type' => 'array',
                     'minItems' => 1,
@@ -141,10 +143,12 @@ final class Draft2dVideoTool extends TrainingTool
         if ($request === null || $request->getSoftware() !== TrainingSoftware::ANIMATION_2D) {
             $request = new TrainingRequestEntity($conversation->getWorkspace(), $user, $title, TrainingSoftware::ANIMATION_2D);
             $request->entitle($title);
+            $request->markServerRendered();
             $this->em->persist($request);
             $conversation->attach($request);
         } else {
             $request->entitle($title);
+            $request->markServerRendered();
             $this->em->getRepository(TutorialEntity::class)->findOneBy(['trainingRequest' => $request])?->entitle($title);
         }
 

@@ -332,12 +332,22 @@ fn executer_hyperframes(dossier: &Path, args: &[String], timeout_s: u64) -> Resu
             }
             let out = enfant.wait_with_output().ok();
             let err = out
-                .map(|o| String::from_utf8_lossy(&o.stderr).trim().to_string())
+                .map(|o| {
+                    let s = format!(
+                        "{}\n{}",
+                        String::from_utf8_lossy(&o.stdout),
+                        String::from_utf8_lossy(&o.stderr)
+                    );
+                    let trimmed = s.trim().to_string();
+                    let chars: Vec<char> = trimmed.chars().collect();
+                    if chars.len() > 400 {
+                        chars[chars.len() - 400..].iter().collect()
+                    } else {
+                        trimmed
+                    }
+                })
                 .unwrap_or_default();
-            return Err(format!(
-                "hyperframes a échoué ({statut}) : {}",
-                err.chars().take(300).collect::<String>()
-            ));
+            return Err(format!("hyperframes a échoué ({statut}) : {err}"));
         }
         if Instant::now() > limite {
             let _ = enfant.kill();
