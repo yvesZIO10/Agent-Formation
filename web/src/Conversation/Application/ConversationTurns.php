@@ -355,7 +355,7 @@ class ConversationTurns
         $model = $this->model($conversation);
         $body = [
             'model' => $model->getModelKey(),
-            'max_tokens' => 32000,
+            'max_tokens' => 16000,
             'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today(),
             'messages' => $this->history($conversation),
             'stream' => true,
@@ -373,7 +373,7 @@ class ConversationTurns
         if ($model->getProvider() !== 'openrouter') {
             // The input comes as it is written, not in one block at the end: the canvas follows Claude.
             $tools = array_map(
-                static fn(array $tool): array => in_array($tool['name'] ?? '', self::STREAMED_TOOLS, true) ? $tool + ['eager_input_streaming' => true] : $tool,
+                static fn(array $tool): array => in_array($tool['name'] ?? '', [...self::STREAMED_TOOLS, 'draft_2d_video'], true) ? $tool + ['eager_input_streaming' => true] : $tool,
                 $tools,
             );
         }
