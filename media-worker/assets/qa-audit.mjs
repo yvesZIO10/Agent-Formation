@@ -538,11 +538,22 @@ async function main() {
     await page.evaluate(() => document.fonts ? document.fonts.ready : Promise.resolve());
 
     const scenes = [];
+    const frameBuffers = [];
     for (let i = 0; i < timestamps.length; i++) {
       const t = timestamps[i];
       await seekTo(page, t);
       const framePath = path.join(outFramesDir, `frame_${i + 1}.png`);
       await page.screenshot({ path: framePath, type: 'png' });
+      const buf = fs.readFileSync(framePath);
+      if (frameBuffers.length > 0 && buf.equals(frameBuffers[frameBuffers.length - 1])) {
+        runtimeErrors.push({
+          severity: 'error',
+          code: 'frozen_animation',
+          scene: i + 1,
+          message: `La scène ${i + 1} (t=${t.toFixed(2)}s) est strictement identique à la scène ${i} : l'animation n'avance pas dans seek(sec) (vérifie la conversion millisecondes → secondes de window.__AUDIO_TIMING !).`,
+        });
+      }
+      frameBuffers.push(buf);
       const audit = await auditCurrentFrame(page, i + 1, t);
       scenes.push(audit);
     }
