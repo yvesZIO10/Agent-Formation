@@ -317,11 +317,14 @@ pub fn preparer_dossier(dossier: &Path, html: &str, logo: Option<&Path>) -> Resu
 
 fn executer_hyperframes(dossier: &Path, args: &[String], timeout_s: u64) -> Result<(), String> {
     let bin = disponible().ok_or("HyperFrames absent de ce poste")?;
+    let journal = dossier.join("hf.log");
+    let out = fs::File::create(&journal).map_err(|e| e.to_string())?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
     let mut cmd = Command::new(&bin);
     cmd.current_dir(dossier).args(args);
     let mut enfant = cmd
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::from(out))
+        .stderr(std::process::Stdio::from(err))
         .spawn()
         .map_err(|e| format!("impossible de lancer hyperframes : {e}"))?;
     let limite = Instant::now() + Duration::from_secs(timeout_s);
@@ -330,24 +333,15 @@ fn executer_hyperframes(dossier: &Path, args: &[String], timeout_s: u64) -> Resu
             if statut.success() {
                 return Ok(());
             }
-            let out = enfant.wait_with_output().ok();
-            let err = out
-                .map(|o| {
-                    let s = format!(
-                        "{}\n{}",
-                        String::from_utf8_lossy(&o.stdout),
-                        String::from_utf8_lossy(&o.stderr)
-                    );
-                    let trimmed = s.trim().to_string();
-                    let chars: Vec<char> = trimmed.chars().collect();
-                    if chars.len() > 400 {
-                        chars[chars.len() - 400..].iter().collect()
-                    } else {
-                        trimmed
-                    }
-                })
-                .unwrap_or_default();
-            return Err(format!("hyperframes a échoué ({statut}) : {err}"));
+            let texte = fs::read_to_string(&journal).unwrap_or_default();
+            let trimmed = texte.trim().to_string();
+            let chars: Vec<char> = trimmed.chars().collect();
+            let extrait: String = if chars.len() > 400 {
+                chars[chars.len() - 400..].iter().collect()
+            } else {
+                trimmed
+            };
+            return Err(format!("hyperframes a échoué ({statut}) : {extrait}"));
         }
         if Instant::now() > limite {
             let _ = enfant.kill();
