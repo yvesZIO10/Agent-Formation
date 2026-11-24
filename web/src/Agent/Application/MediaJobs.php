@@ -242,11 +242,76 @@ class MediaJobs
         ];
     }
 
+    /**
+     * Audio-First timing (PR 3): synthesizes the voice-over tracks first (cached by SHA-256),
+     * then computes the exact start/duration of every scene so HyperFrames renders at the exact
+     * voice duration with ZERO freeze-frames.
+     *
+     * @return array{total_ms:int,chapters:list<array{step:int,start_ms:int,end_ms:int}>,tracks:list<array<string,mixed>>,audio_timing:array<string,mixed>}
+     */
+    private function audioFirst2d(MediaAssetEntity $asset): array
+    {
+        $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+        $tempo = Narrations::tempo($asset);
+        $rawTracks = [];
+        if ($this->voices->current()->isConfigured()) {
+            try {
+                foreach ($this->narrations->prepare2d($asset)['tracks'] as $t) {
+                    $rawTracks[(int) ($t['step'] ?? 0)] = $t;
+                }
+            } catch (VoiceUnavailable) {
+                // Render without voice-over if provider is unavailable.
+            }
+        }
+        $cursor = 0;
+        $chapters = [];
+        $tracks = [];
+        $scenesTiming = [];
+        foreach (is_array($comp['scenes'] ?? null) ? $comp['scenes'] : [] as $idx => $s) {
+            if (!is_array($s)) {
+                continue;
+            }
+            $step = (int) ($s['step'] ?? ($idx + 1));
+            $planned = max(1000, (int) ($s['duration_ms'] ?? 4000));
+            $t = $rawTracks[$step] ?? null;
+            $voiceDur = $t !== null ? (int) round(((int) $t['duration_ms']) / $tempo) : 0;
+            $sceneDur = $t !== null ? max($planned, 300 + $voiceDur + 450) : $planned;
+            $chapters[] = ['step' => $step, 'start_ms' => $cursor, 'end_ms' => $cursor + $sceneDur];
+            $scenesTiming[] = [
+                'step' => $step,
+                'start' => $cursor,
+                'duration' => $sceneDur,
+                'voiceStart' => $cursor + 300,
+                'voiceDuration' => $voiceDur,
+            ];
+            if ($t !== null) {
+                $tracks[] = [
+                    'part' => $t['part'],
+                    'step' => $step,
+                    'start_ms' => $cursor + 300,
+                    'text' => $t['text'],
+                    'duration_ms' => $t['duration_ms'],
+                    'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
+                ];
+            }
+            $cursor += $sceneDur;
+        }
+        $total = max(1000, $cursor ?: (int) ($comp['duration_ms'] ?? $asset->getDurationMs()));
+
+        return [
+            'total_ms' => $total,
+            'chapters' => $chapters !== [] ? $chapters : $asset->getChapters(),
+            'tracks' => $tracks,
+            'audio_timing' => ['total_ms' => $total, 'scenes' => $scenesTiming],
+        ];
+    }
+
     /** @return array<string,mixed> */
     private function preview2d(MediaAssetEntity $asset): array
     {
         $version = (int) ($asset->getNarration()['preview']['version'] ?? 0) + 1;
         $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+        $plan = $this->audioFirst2d($asset);
 
         return [
             'id' => (string) $asset->getId(),
@@ -254,7 +319,8 @@ class MediaJobs
             'attempt' => $asset->getAttempts(),
             'prefix' => "p{$version}_",
             'html' => (string) ($comp['html'] ?? ''),
-            'duration_ms' => max(1000, (int) ($comp['duration_ms'] ?? $asset->getDurationMs())),
+            'duration_ms' => $plan['total_ms'],
+            'audio_timing' => $plan['audio_timing'],
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
         ];
     }
@@ -264,29 +330,7 @@ class MediaJobs
     {
         $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
-        $tracks = [];
-        if ($this->voices->current()->isConfigured()) {
-            try {
-                $narration = $this->narrations->prepare2d($asset);
-                $tracks = array_map(fn(array $t): array => [
-                    'part' => $t['part'],
-                    'step' => $t['step'],
-                    'start_ms' => $t['start_ms'],
-                    'text' => $t['text'],
-                    'duration_ms' => $t['duration_ms'],
-                    'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
-                ], $narration['tracks']);
-            } catch (VoiceUnavailable) {
-                // Render without voice-over if provider is unavailable.
-            }
-        }
-
-        $sceneChapters = [];
-        foreach (is_array($comp['scenes'] ?? null) ? $comp['scenes'] : [] as $s) {
-            if (is_array($s) && isset($s['step'], $s['start_ms'], $s['end_ms'])) {
-                $sceneChapters[] = ['step' => (int) $s['step'], 'start_ms' => (int) $s['start_ms'], 'end_ms' => (int) $s['end_ms']];
-            }
-        }
+        $plan = $this->audioFirst2d($asset);
 
         return [
             'id' => (string) $asset->getId(),
@@ -295,12 +339,13 @@ class MediaJobs
             'prefix' => "m{$number}_",
             'html' => (string) ($comp['html'] ?? ''),
             'fps' => (int) ($comp['fps'] ?? 30),
-            'duration_ms' => max(1000, (int) ($comp['duration_ms'] ?? $asset->getDurationMs())),
+            'duration_ms' => $plan['total_ms'],
+            'audio_timing' => $plan['audio_timing'],
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'tempo' => Narrations::tempo($asset),
             'captions' => Captions::of($asset)['burned'] ? Captions::forWorker(Captions::of($asset)) : null,
-            'chapters' => $sceneChapters !== [] ? $sceneChapters : $asset->getChapters(),
-            'tracks' => $tracks,
+            'chapters' => $plan['chapters'],
+            'tracks' => $plan['tracks'],
         ];
     }
 

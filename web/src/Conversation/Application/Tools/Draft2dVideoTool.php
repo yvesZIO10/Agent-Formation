@@ -58,11 +58,14 @@ final class Draft2dVideoTool extends TrainingTool
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre de la leçon 2D, ' . self::TITLE_MAX . ' caractères au plus.'],
                 'html' => ['type' => 'string', 'description' => 'Le document HTML complet HyperFrames (1920x1080, data-composition-id="main", data-start="0", data-duration="N", data-width="1920", data-height="1080", aucune URL externe). '
-                    . 'Direction artistique niveau agence de motion design : palette éditoriale contrastée, grille aérée avec marges de sécurité (≥100px), zéro texte tronqué ou superposé, hiérarchie typographique forte (Inter), '
-                    . 'animations fluides échelonnées (stagger, easing easeOutExpo/easeOutCubic), transitions douces entre scènes (fondu + glissement/zoom subtil), '
-                    . 'et visuels riches en SVG inline animés (schémas, compteurs, courbes, cartes UI, flèches progressives, halo lumineux subtil) combinés aux icônes et personnages. '
-                    . 'Anime.js v3 est chargé via vendor/anime.min.js : crée `var tl = anime.timeline({ autoplay: false }); ...` puis enregistre `window.__timelines["main"] = { seek: function(sec){ tl.seek(sec * 1000); }, time: function(sec){ tl.seek(sec * 1000); } };` (HyperFrames appelle seek/time en secondes, Anime.js en ms). '
-                    . 'Icônes via vendor/lucide.min.js (`<i data-lucide="receipt"></i>` + `lucide.createIcons()`). Personnages via vendor/open-peeps.js (`<div data-peep="presenter"></div>` ou `OpenPeeps.render({pose:"presenter"})`).'],
+                    . 'SYNCHRONISATION AUDIO-FIRST (OBLIGATOIRE POUR ZÉRO FREEZE) : avant le rendu, le serveur injecte `window.__AUDIO_TIMING = { total_ms, scenes: [{ step, start, duration }] }` (en ms) avec la durée EXACTE de chaque voix off. '
+                    . 'Cale TOUJOURS chaque scène `i` sur `var s = (window.__AUDIO_TIMING && window.__AUDIO_TIMING.scenes[i]) || { start: ..., duration: ... };` : '
+                    . '1) échelonne l\'apparition des éléments sur `0% → 70%` de `s.duration` (jamais tout dans les 500 premières ms !) ; '
+                    . '2) ajoute un MOUVEMENT CONTINU sur `0% → 100%` de `s.duration` (léger zoom caméra `scale: [1, 1.035]`, halo lumineux qui dérive, barre de progression globale sur `T.total_ms`) pour qu\'AUCUNE image ne soit jamais figée ; '
+                    . '3) fais des transitions douces (fondu croisé 450 ms) entre `s.start + s.duration - 450` et la scène suivante. '
+                    . 'Direction artistique niveau agence : palette éditoriale contrastée, marges ≥100px, zéro texte coupé/superposé, typographie Inter, schémas/cartes SVG animés. '
+                    . 'Anime.js v3 (`vendor/anime.min.js`) : `var tl = anime.timeline({ autoplay: false }); ...` puis `window.__timelines["main"] = { seek: function(sec){ tl.seek(sec * 1000); }, time: function(sec){ tl.seek(sec * 1000); } };`. '
+                    . 'Icônes `vendor/lucide.min.js` (`<i data-lucide="..."></i>` + `lucide.createIcons()`). Personnages `vendor/open-peeps.js` (`<div data-peep="presenter"></div>` ou `OpenPeeps.render({pose:"presenter"})`).'],
                 'scenes' => [
                     'type' => 'array',
                     'minItems' => 1,

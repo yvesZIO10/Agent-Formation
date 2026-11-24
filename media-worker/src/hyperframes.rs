@@ -424,7 +424,43 @@ pub fn instantanes(dossier: &Path, instants_s: &[f64], sorties: &[PathBuf]) -> R
     Ok(())
 }
 
-/// Assemble une vidéo 2D HyperFrames avec ses pistes de voix off, un rythme éventuel et des sous-titres incrustés.
+/// Injecte `window.__AUDIO_TIMING` dans la composition HTML et met à jour `data-duration`
+/// à la durée totale réelle de la voix off (pipeline Audio-First : zéro image gelée).
+pub fn injecter_timing(html: &str, timing: &Value) -> String {
+    let total_ms = timing["total_ms"].as_u64().unwrap_or(0);
+    if total_ms == 0 {
+        return html.to_string();
+    }
+    let total_s = format!("{:.3}", total_ms as f64 / 1000.0);
+    let mut out = remplacer_attribut(html, "data-duration", &total_s);
+    let script = format!("<script>window.__AUDIO_TIMING={timing};</script>");
+    if let Some(pos) = out.find("<head>") {
+        out.insert_str(pos + 6, &script);
+    } else if let Some(pos) = out.find("<body") {
+        out.insert_str(pos, &script);
+    } else {
+        out.insert_str(0, &script);
+    }
+    out
+}
+
+fn remplacer_attribut(html: &str, attr: &str, valeur: &str) -> String {
+    let motif = format!("{attr}=\"");
+    if let Some(debut) = html.find(&motif) {
+        let val_debut = debut + motif.len();
+        if let Some(fin_rel) = html[val_debut..].find('"') {
+            let mut res = String::with_capacity(html.len() + 16);
+            res.push_str(&html[..val_debut]);
+            res.push_str(valeur);
+            res.push_str(&html[val_debut + fin_rel..]);
+            return res;
+        }
+    }
+    html.to_string()
+}
+
+/// Assemble une vidéo 2D HyperFrames (déjà rendue à la durée exacte Audio-First) avec ses pistes de voix off
+/// normalisées, un tapis musical ambiant discret (-24 dB, fondus propres) et des sous-titres incrustés éventuels.
 pub fn monter_2d(
     video: &Path,
     pistes: &[PathBuf],
@@ -434,6 +470,8 @@ pub fn monter_2d(
     sous_titres: Option<&Path>,
     sortie: &Path,
 ) -> Result<(), String> {
+    let duree_ok = duree_ms.max(1000);
+    let duree_s = duree_ok as f64 / 1000.0;
     let s = |ms: u64| format!("{:.3}", ms as f64 / 1000.0);
     let mut filtres = Vec::new();
     filtres.push(format!(
@@ -446,7 +484,7 @@ pub fn monter_2d(
     let son = !pistes.is_empty();
     for (j, debut) in debuts_ms.iter().enumerate() {
         filtres.push(format!(
-            "[{}:a]aresample=48000,aformat=channel_layouts=mono{},adelay={debut}:all=1[a{j}]",
+            "[{}:a]aresample=48000,aformat=channel_layouts=stereo{},dynaudnorm=f=150:g=15:p=0.9,adelay={debut}:all=1[a{j}]",
             j + 1,
             tempo
                 .filter(|t| (t - 1.0).abs() > 0.01)
@@ -456,8 +494,14 @@ pub fn monter_2d(
     if son {
         let voix: String = (0..pistes.len()).map(|j| format!("[a{j}]")).collect();
         filtres.push(format!(
-            "{voix}amix=inputs={}:normalize=0:dropout_transition=0,apad[a]",
+            "{voix}amix=inputs={}:normalize=0:dropout_transition=0,apad[voix]",
             pistes.len()
+        ));
+        // Tapis musical studio doux (accord majeur 9e chaleureux filtré passe-bas, -24 dB sous la voix, fondus doux).
+        let fade_out_start = (duree_s - 2.2).max(0.5);
+        filtres.push(format!(
+            "aevalsrc=exprs='0.032*sin(2*PI*130.81*t)+0.024*sin(2*PI*196.00*t)+0.018*sin(2*PI*246.94*t)+0.015*sin(2*PI*293.66*t)+0.012*sin(2*PI*329.63*t)*(0.85+0.15*sin(2*PI*0.25*t))':s=48000:c=stereo:d={duree_s:.3},lowpass=f=680,afade=t=in:st=0:d=1.4,afade=t=out:st={fade_out_start:.3}:d=2.2,volume=0.22[lit];\
+             [voix][lit]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]"
         ));
     }
     let mut args: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y", "-i"]
@@ -475,10 +519,10 @@ pub fn monter_2d(
         "[v]".into(),
     ]);
     if son {
-        args.extend(["-map", "[a]", "-c:a", "aac", "-b:a", "128k"].map(String::from));
+        args.extend(["-map", "[a]", "-c:a", "aac", "-b:a", "192k"].map(String::from));
     }
-    args.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-t"].map(String::from));
-    args.push(s(duree_ms.max(1000)));
+    args.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-t"].map(String::from));
+    args.push(s(duree_ok));
     args.push(sortie.display().to_string());
     ffmpeg(&args)
 }
@@ -511,5 +555,13 @@ mod tests {
         let html = intro_html("<script>x</script> & \"Word\"", 2000, 1280, 720, false, &Marque::default());
         assert!(!html.contains("<script>x</script>"));
         assert!(html.contains("&lt;script&gt;x&lt;/script&gt; &amp; &quot;Word&quot;"));
+    }
+
+    #[test]
+    fn injecter_timing_met_a_jour_la_duree_et_injecte_le_script() {
+        let html = r#"<html><head><meta charset="utf-8"></head><body><div data-composition-id="main" data-duration="10"></div></body></html>"#;
+        let out = injecter_timing(html, &json!({"total_ms": 24500, "scenes": [{"step": 1, "start": 0, "duration": 24500}]}));
+        assert!(out.contains("data-duration=\"24.500\""));
+        assert!(out.contains("window.__AUDIO_TIMING="));
     }
 }

@@ -622,8 +622,9 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
                     .all(|o| o.is_ascii_lowercase() || o.is_ascii_digit() || o == b'_')
         })
         .ok_or("aperçu 2D sans préfixe sûr")?;
-    let html = tache["html"].as_str().unwrap_or_default();
-    hyperframes::verifier_html(html)?;
+    let html_brut = tache["html"].as_str().unwrap_or_default();
+    hyperframes::verifier_html(html_brut)?;
+    let html = hyperframes::injecter_timing(html_brut, &tache["audio_timing"]);
     fs::create_dir_all(dossier).map_err(|e| e.to_string())?;
     let logo = match tache["logo_url"].as_str() {
         Some(url) => {
@@ -634,7 +635,7 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
         None => None,
     };
     let dir_hf = dossier.join("hf");
-    hyperframes::preparer_dossier(&dir_hf, html, logo.as_deref())?;
+    hyperframes::preparer_dossier(&dir_hf, &html, logo.as_deref())?;
     let duree_s = (tache["duration_ms"].as_u64().unwrap_or(10_000).max(1000)) as f64 / 1000.0;
     let instants: Vec<f64> = tache["snapshots_s"]
         .as_array()
@@ -670,11 +671,13 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
     }
 }
 
-/// Le rendu complet d'une leçon 2D HyperFrames : MP4 animé + voix off + sous-titres éventuels + HLS chiffré.
+/// Le rendu complet d'une leçon 2D HyperFrames (Audio-First) : la composition est rendue à la durée exacte
+/// des voix off (aucun gel d'image), puis mixée avec les voix normalisées + tapis musical studio + HLS chiffré.
 fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), String> {
     let id = tache["id"].as_str().unwrap_or_default();
-    let html = tache["html"].as_str().unwrap_or_default();
-    hyperframes::verifier_html(html)?;
+    let html_brut = tache["html"].as_str().unwrap_or_default();
+    hyperframes::verifier_html(html_brut)?;
+    let html = hyperframes::injecter_timing(html_brut, &tache["audio_timing"]);
     fs::create_dir_all(dossier.join("hls")).map_err(|e| e.to_string())?;
     let logo = match tache["logo_url"].as_str() {
         Some(url) => {
@@ -685,15 +688,16 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
         None => None,
     };
     let dir_hf = dossier.join("hf");
-    hyperframes::preparer_dossier(&dir_hf, html, logo.as_deref())?;
+    hyperframes::preparer_dossier(&dir_hf, &html, logo.as_deref())?;
     let fps = tache["fps"].as_u64().unwrap_or(30).clamp(15, 60) as u32;
     let brute = dossier.join("scene_2d.mp4");
     hyperframes::rendre_mp4(&dir_hf, &brute, fps)?;
 
     let tempo = tache["tempo"].as_f64().unwrap_or(1.0).clamp(0.75, 1.5);
     let mut pistes = Vec::new();
-    let mut voix = Vec::new();
-    let mut parties = Vec::new();
+    let mut debuts_ms = Vec::new();
+    let mut placements = Vec::new();
+    let mut cues = Vec::new();
     for (i, piste) in tache["tracks"].as_array().into_iter().flatten().enumerate() {
         let fichier = dossier.join(format!("voix_{i}.wav"));
         recuperer(
@@ -701,57 +705,25 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
             piste["url"].as_str().unwrap_or_default(),
             &fichier,
         )?;
-        let etape = piste["step"].as_u64().unwrap_or((i + 1) as u64);
+        let debut = piste["start_ms"].as_u64().unwrap_or(0);
         let duree = (piste["duration_ms"].as_u64().unwrap_or(0) as f64 / tempo).round() as u64;
         pistes.push(fichier);
-        voix.push((montage::Partie::Etape(etape), duree));
-        parties.push(piste.clone());
+        debuts_ms.push(debut);
+        placements.push(json!({
+            "part": piste["part"],
+            "step": piste["step"],
+            "start_ms": debut,
+            "duration_ms": duree,
+        }));
+        cues.extend(sous_titres::phrases(
+            piste["text"].as_str().unwrap_or_default(),
+            debut,
+            duree,
+        ));
     }
 
     let (_, _, duree_video) = hls::sonder(&brute)?;
-    let chapitres_source: Vec<montage::Chapitre> = tache["chapters"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|c| {
-            let etape = c["step"].as_u64()?;
-            let debut = c["start_ms"].as_u64()?.min(duree_video);
-            let fin = c["end_ms"].as_u64()?.min(duree_video).max(debut);
-            Some(montage::Chapitre {
-                etape,
-                debut,
-                fin,
-                clic: None,
-                pause: 0,
-            })
-        })
-        .collect();
-
-    // Planifie comme un montage filmé : si une voix dépasse sa scène, la dernière image de la scène
-    // est tenue jusqu'à la fin de la voix (+ respiration) afin que deux voix ne se superposent jamais.
-    let plan = montage::planifier(&chapitres_source, &voix);
-    let placements: Vec<Value> = parties
-        .iter()
-        .zip(&plan.voix)
-        .zip(&voix)
-        .map(|((p, debut), (_, duree))| {
-            json!({
-                "part": p["part"],
-                "step": p["step"],
-                "start_ms": debut,
-                "duration_ms": duree,
-            })
-        })
-        .collect();
-    let cues: Vec<_> = parties
-        .iter()
-        .zip(&plan.voix)
-        .zip(&voix)
-        .flat_map(|((p, debut), (_, duree))| {
-            sous_titres::phrases(p["text"].as_str().unwrap_or_default(), *debut, *duree)
-        })
-        .collect();
-
+    let duree_ms = tache["duration_ms"].as_u64().unwrap_or(duree_video).max(duree_video);
     let fichier_ass = dossier.join("sous_titres.ass");
     let incruste = match sous_titres::Style::lire(&tache["captions"]) {
         Some(style) if !cues.is_empty() => {
@@ -762,25 +734,26 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
     };
     let finale = if !pistes.is_empty() || incruste.is_some() {
         let out = dossier.join("scene_2d_montee.mp4");
-        let rendu = montage::Rendu {
-            tempo: Some(tempo),
-            sous_titres: incruste,
-            ..montage::Rendu::default()
-        };
-        montage::monter(&brute, &pistes, None, &plan, &out, &rendu)?;
+        hyperframes::monter_2d(&brute, &pistes, &debuts_ms, duree_ms, Some(tempo), incruste, &out)?;
         out
     } else {
         brute
     };
 
-    let chapitres_finaux = if !plan.chapitres.is_empty() {
-        plan.chapitres
-    } else {
-        chapitres_source
-    };
+    let chapitres_finaux: Vec<(u64, u64, u64)> = tache["chapters"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| {
+            let etape = c["step"].as_u64()?;
+            let debut = c["start_ms"].as_u64()?.min(duree_ms);
+            let fin = c["end_ms"].as_u64()?.min(duree_ms).max(debut);
+            Some((etape, debut, fin))
+        })
+        .collect();
     let debuts: Vec<(u64, u64, u64)> = chapitres_finaux
         .iter()
-        .map(|c| (c.etape, c.debut, c.debut + c.fin.saturating_sub(c.debut) / 2))
+        .map(|&(e, d, f)| (e, d, d + f.saturating_sub(d) / 2))
         .collect();
     let prefixe = tache["prefix"].as_str().unwrap_or_default();
     let fait = hls::preparer(&finale, &dossier.join("hls"), &debuts, prefixe)?;
@@ -815,10 +788,10 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
         "thumbnails": fait.miniatures.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
         "guide": fait.guide.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
         "key": base64::engine::general_purpose::STANDARD.encode(fait.cle),
-        "chapters": chapitres_finaux.iter().map(|c| json!({
-            "step": c.etape,
-            "start_ms": c.debut.min(fait.duree_ms),
-            "end_ms": c.fin.min(fait.duree_ms),
+        "chapters": chapitres_finaux.iter().map(|&(e, d, f)| json!({
+            "step": e,
+            "start_ms": d.min(fait.duree_ms),
+            "end_ms": f.min(fait.duree_ms),
         })).collect::<Vec<_>>(),
         "placements": placements,
     });
