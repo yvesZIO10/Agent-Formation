@@ -130,7 +130,7 @@ class Narrations
             ];
         }
         $narration = ['provider' => $provider->key(), 'voice' => $voice, 'spent_micro_usd' => $spent, 'tracks' => $tracks];
-        $asset->narrate($narration + array_intersect_key($asset->getNarration() ?? [], ['edits' => true, 'composition' => true, 'preview' => true]));
+        $asset->narrate($narration + array_intersect_key($asset->getNarration() ?? [], ['edits' => true, 'composition' => true, 'preview' => true, 'assets' => true]));
         $this->em->flush();
 
         return $narration;

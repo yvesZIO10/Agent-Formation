@@ -19,8 +19,8 @@ use Throwable;
  */
 class SceneVisualGenerator
 {
-    public const OPENROUTER_DEFAULT_MODEL = 'google/gemini-3.1-flash-image';
-    public const OPENAI_DEFAULT_MODEL = 'gpt-image-2';
+    public const OPENROUTER_DEFAULT_MODEL = 'openai/gpt-image-2.6-sunburst';
+    public const OPENAI_DEFAULT_MODEL = 'gpt-image-2.6-sunburst';
     private const MAX_SECONDS = 120.0;
     private const MAX_BYTES = 20 * 1024 * 1024;
     private const NO_TEXT_SUFFIX = ' Strictly NO text, NO letters, NO words, NO numbers, NO captions, NO watermarks anywhere in the image.';
