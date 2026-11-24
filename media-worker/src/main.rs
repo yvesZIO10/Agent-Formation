@@ -611,12 +611,15 @@ fn apercevoir(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<
 }
 
 /// Télécharge les visuels générés (illustrations, personnages, décors) depuis le stockage interne dans `hf/assets/`.
+/// Si le HTML contient `data-inline-svg="assets/nom.svg"`, injecte aussi le SVG directement dans le DOM
+/// pour permettre à Anime.js d'animer ses `<path>` et `<g>` internes (style Kurzgesagt / Duolingo / After Effects).
 fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) -> Result<(), String> {
     let Some(liste) = tache["assets"].as_array().filter(|a| !a.is_empty()) else {
         return Ok(());
     };
     let dir_assets = dir_hf.join("assets");
     fs::create_dir_all(&dir_assets).map_err(|e| e.to_string())?;
+    let mut svgs: Vec<(String, String)> = Vec::new();
     for item in liste.iter().take(12) {
         let Some(nom) = item["name"].as_str().filter(|n| {
             !n.is_empty()
@@ -633,7 +636,33 @@ fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) 
         let Some(url) = item["url"].as_str().filter(|u| !u.is_empty()) else {
             continue;
         };
-        recuperer(&plateforme.http, url, &dir_assets.join(nom))?;
+        let chemin = dir_assets.join(nom);
+        recuperer(&plateforme.http, url, &chemin)?;
+        if nom.ends_with(".svg") {
+            if let Ok(contenu) = fs::read_to_string(&chemin) {
+                svgs.push((nom.to_string(), contenu));
+            }
+        }
+    }
+    if !svgs.is_empty() {
+        let index = dir_hf.join("index.html");
+        if let Ok(mut html) = fs::read_to_string(&index) {
+            let mut modifie = false;
+            for (nom, svg) in &svgs {
+                for motif in [
+                    format!(r#"<div data-inline-svg="assets/{nom}"></div>"#),
+                    format!(r#"<div data-inline-svg='assets/{nom}'></div>"#),
+                ] {
+                    if html.contains(&motif) {
+                        html = html.replace(&motif, &format!(r#"<div class="inline-svg" data-inline-svg="assets/{nom}">{svg}</div>"#));
+                        modifie = true;
+                    }
+                }
+            }
+            if modifie {
+                let _ = fs::write(&index, html);
+            }
+        }
     }
     Ok(())
 }
