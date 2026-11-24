@@ -58,6 +58,9 @@ final class Draft2dVideoTool extends TrainingTool
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre de la leçon 2D, ' . self::TITLE_MAX . ' caractères au plus.'],
                 'html' => ['type' => 'string', 'description' => 'Le document HTML complet HyperFrames (1920x1080, data-composition-id="main", data-start="0", data-duration="N", data-width="1920", data-height="1080", aucune URL externe). '
+                    . 'Direction artistique niveau agence de motion design : palette éditoriale contrastée, grille aérée avec marges de sécurité (≥100px), zéro texte tronqué ou superposé, hiérarchie typographique forte (Inter), '
+                    . 'animations fluides échelonnées (stagger, easing easeOutExpo/easeOutCubic), transitions douces entre scènes (fondu + glissement/zoom subtil), '
+                    . 'et visuels riches en SVG inline animés (schémas, compteurs, courbes, cartes UI, flèches progressives, halo lumineux subtil) combinés aux icônes et personnages. '
                     . 'Anime.js v3 est chargé via vendor/anime.min.js : crée `var tl = anime.timeline({ autoplay: false }); ...` puis enregistre `window.__timelines["main"] = { seek: function(sec){ tl.seek(sec * 1000); }, time: function(sec){ tl.seek(sec * 1000); } };` (HyperFrames appelle seek/time en secondes, Anime.js en ms). '
                     . 'Icônes via vendor/lucide.min.js (`<i data-lucide="receipt"></i>` + `lucide.createIcons()`). Personnages via vendor/open-peeps.js (`<div data-peep="presenter"></div>` ou `OpenPeeps.render({pose:"presenter"})`).'],
                 'scenes' => [
