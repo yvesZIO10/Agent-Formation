@@ -481,7 +481,7 @@ pub fn monter_2d(
     let son = !pistes.is_empty();
     for (j, debut) in debuts_ms.iter().enumerate() {
         filtres.push(format!(
-            "[{}:a]aresample=48000,aformat=channel_layouts=stereo{},dynaudnorm=f=150:g=15:p=0.9,adelay={debut}:all=1[a{j}]",
+            "[{}:a]aresample=48000,aformat=channel_layouts=stereo{},adelay={debut}:all=1[a{j}]",
             j + 1,
             tempo
                 .filter(|t| (t - 1.0).abs() > 0.01)
@@ -494,11 +494,11 @@ pub fn monter_2d(
             "{voix}amix=inputs={}:normalize=0:dropout_transition=0,apad[voix]",
             pistes.len()
         ));
-        // Tapis musical studio doux (accord majeur 9e chaleureux filtré passe-bas, -24 dB sous la voix, fondus doux).
+        // Tapis musical studio doux (accord majeur 9e chaleureux filtré passe-bas, discret sous la voix, fondus doux).
         let fade_out_start = (duree_s - 2.2).max(0.5);
         filtres.push(format!(
-            "aevalsrc=exprs='0.032*sin(2*PI*130.81*t)+0.024*sin(2*PI*196.00*t)+0.018*sin(2*PI*246.94*t)+0.015*sin(2*PI*293.66*t)+0.012*sin(2*PI*329.63*t)*(0.85+0.15*sin(2*PI*0.25*t))':s=48000:c=stereo:d={duree_s:.3},lowpass=f=680,afade=t=in:st=0:d=1.4,afade=t=out:st={fade_out_start:.3}:d=2.2,volume=0.22[lit];\
-             [voix][lit]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]"
+            "aevalsrc=exprs='0.032*sin(2*PI*130.81*t)+0.024*sin(2*PI*196.00*t)+0.018*sin(2*PI*246.94*t)+0.015*sin(2*PI*293.66*t)+0.012*sin(2*PI*329.63*t)*(0.85+0.15*sin(2*PI*0.25*t))':s=48000:c=stereo:d={duree_s:.3},lowpass=f=680,afade=t=in:st=0:d=1.4,afade=t=out:st={fade_out_start:.3}:d=2.2,volume=0.14[lit];\
+             [voix][lit]amix=inputs=2:duration=first:normalize=0[a]"
         ));
     }
     let mut args: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y", "-i"]
