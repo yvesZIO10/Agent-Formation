@@ -262,6 +262,9 @@ class ConversationTurns
                     $this->finish($conversation, 'stopped');
                     return;
                 }
+                if ($reader->stopReason() === 'max_tokens' && array_filter($reader->blocks(), static fn(array $b): bool => ($b['type'] ?? '') === 'text' && trim((string) ($b['text'] ?? '')) !== '') === []) {
+                    throw new RuntimeException('La composition générée a dépassé la limite de longueur autorisée. Essayez avec un peu moins de scènes ou réessayez.');
+                }
                 if ($reader->stopReason() !== 'tool_use') {
                     $this->entitleAfterFirstAnswer($conversation);
                     $this->finish($conversation, 'complete');
@@ -352,7 +355,7 @@ class ConversationTurns
         $model = $this->model($conversation);
         $body = [
             'model' => $model->getModelKey(),
-            'max_tokens' => 8000,
+            'max_tokens' => 32000,
             'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today(),
             'messages' => $this->history($conversation),
             'stream' => true,
