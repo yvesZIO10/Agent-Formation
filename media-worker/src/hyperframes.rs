@@ -421,6 +421,66 @@ pub fn instantanes(dossier: &Path, instants_s: &[f64], sorties: &[PathBuf]) -> R
     Ok(())
 }
 
+/// Capture chaque scène à son instant clé ET exécute l'audit visuel/DOM/3D universel (qa-audit.mjs)
+/// dans une seule session Chromium hors ligne. Retourne le rapport QA JSON structuré.
+pub fn auditer_et_capturer(
+    dossier: &Path,
+    instants_s: &[f64],
+    sorties: &[PathBuf],
+) -> Result<Value, String> {
+    if instants_s.is_empty() || instants_s.len() != sorties.len() {
+        return Err("instants et fichiers de sortie incompatibles".into());
+    }
+    let script = std::env::var("HYPERFRAMES_QA_SCRIPT")
+        .unwrap_or_else(|_| "/opt/hyperframes/qa-audit.mjs".into());
+    if !Path::new(&script).exists() {
+        instantanes(dossier, instants_s, sorties)?;
+        return Ok(Value::Null);
+    }
+    let at = instants_s
+        .iter()
+        .map(|s| format!("{:.2}", s.max(0.0)))
+        .collect::<Vec<_>>()
+        .join(",");
+    let rep_frames = dossier.join("qa_frames");
+    let rapport = dossier.join("qa_report.json");
+    let journal = dossier.join("qa.log");
+    fs::create_dir_all(&rep_frames).map_err(|e| e.to_string())?;
+    let out = fs::File::create(&journal).map_err(|e| e.to_string())?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
+    let mut enfant = Command::new("node")
+        .arg(&script)
+        .arg(dossier)
+        .arg(&at)
+        .arg(&rep_frames)
+        .arg(&rapport)
+        .stdout(std::process::Stdio::from(out))
+        .stderr(std::process::Stdio::from(err))
+        .spawn()
+        .map_err(|e| format!("impossible de lancer qa-audit : {e}"))?;
+    let limite = Instant::now() + Duration::from_secs(TIMEOUT_APERCU_S);
+    loop {
+        if let Some(statut) = enfant.try_wait().map_err(|e| e.to_string())? {
+            if statut.success() {
+                break;
+            }
+            let texte = fs::read_to_string(&journal).unwrap_or_default();
+            return Err(format!("qa-audit a échoué ({statut}) : {}", texte.trim()));
+        }
+        if Instant::now() > limite {
+            let _ = enfant.kill();
+            return Err("qa-audit n'a pas fini dans les temps".into());
+        }
+        std::thread::sleep(Duration::from_millis(120));
+    }
+    for (i, dst) in sorties.iter().enumerate() {
+        let src = rep_frames.join(format!("frame_{}.png", i + 1));
+        fs::copy(&src, dst).map_err(|e| format!("capture scène {} absente : {e}", i + 1))?;
+    }
+    let brut = fs::read_to_string(&rapport).map_err(|e| format!("rapport QA illisible : {e}"))?;
+    serde_json::from_str(&brut).map_err(|e| format!("rapport QA JSON invalide : {e}"))
+}
+
 /// Injecte `window.__AUDIO_TIMING` dans la composition HTML et met à jour `data-duration`
 /// à la durée totale réelle de la voix off (pipeline Audio-First : zéro image gelée).
 pub fn injecter_timing(html: &str, timing: &Value) -> String {

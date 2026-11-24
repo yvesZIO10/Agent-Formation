@@ -312,6 +312,20 @@ class MediaJobs
         $version = (int) ($asset->getNarration()['preview']['version'] ?? 0) + 1;
         $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
         $plan = $this->audioFirst2d($asset);
+        $scenes = is_array($plan['audio_timing']['scenes'] ?? null) ? $plan['audio_timing']['scenes'] : [];
+        $snapshots = [];
+        if ($scenes !== []) {
+            $count = count($scenes);
+            $indices = $count <= 6
+                ? range(0, $count - 1)
+                : array_values(array_unique(array_map(static fn(int $k): int => (int) round($k * ($count - 1) / 5), range(0, 5))));
+            foreach ($indices as $idx) {
+                $sc = $scenes[$idx];
+                $start = (int) ($sc['start'] ?? 0);
+                $dur = max(1000, (int) ($sc['duration'] ?? 4000));
+                $snapshots[] = round(($start + $dur * 0.55) / 1000, 2);
+            }
+        }
 
         return [
             'id' => (string) $asset->getId(),
@@ -321,6 +335,7 @@ class MediaJobs
             'html' => (string) ($comp['html'] ?? ''),
             'duration_ms' => $plan['total_ms'],
             'audio_timing' => $plan['audio_timing'],
+            'snapshots_s' => $snapshots,
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
         ];
     }
@@ -688,7 +703,8 @@ class MediaJobs
         } elseif (!isset($images['caption'])) {
             throw new InvalidArgumentException('A preview shows the subtitles or 2D frames at least.');
         }
-        $asset->retouched($version, $images);
+        $qa = is_array($made['qa'] ?? null) ? $made['qa'] : null;
+        $asset->retouched($version, $images, $qa);
         $this->em->flush();
     }
 

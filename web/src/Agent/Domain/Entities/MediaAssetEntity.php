@@ -309,10 +309,17 @@ class MediaAssetEntity implements WorkspaceScoped
         $this->touch();
     }
 
-    /** @param array<string,string> $images by kind (title, caption) */
-    public function retouched(int $version, array $images): void
+    /**
+     * @param array<string,mixed> $images by kind (title, caption, frames)
+     * @param array<string,mixed>|null $qa automated visual/DOM/3D QA report
+     */
+    public function retouched(int $version, array $images, ?array $qa = null): void
     {
-        $this->narration = ['preview' => ['version' => $version, 'images' => $images]] + ($this->narration ?? []);
+        $preview = ['version' => $version, 'images' => $images];
+        if ($qa !== null) {
+            $preview['qa'] = $qa;
+        }
+        $this->narration = ['preview' => $preview] + ($this->narration ?? []);
         $this->retouch = self::RENDER_READY;
         // A montage or a rendering waiting behind the preview gets its own tries.
         $this->attempts = 0;

@@ -644,7 +644,7 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
             a.iter()
                 .filter_map(Value::as_f64)
                 .map(|s| s.clamp(0.0, duree_s))
-                .take(4)
+                .take(6)
                 .collect()
         })
         .unwrap_or_else(|| vec![duree_s * 0.15, duree_s * 0.50, duree_s * 0.85]);
@@ -652,7 +652,14 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
         .map(|i| format!("{prefixe}frame_{i}.png"))
         .collect();
     let sorties: Vec<PathBuf> = noms.iter().map(|n| dossier.join(n)).collect();
-    hyperframes::instantanes(&dir_hf, &instants, &sorties)?;
+    let qa = match hyperframes::auditer_et_capturer(&dir_hf, &instants, &sorties) {
+        Ok(rapport) => rapport,
+        Err(e) => {
+            eprintln!("qa-audit repli sur snapshot simple : {e}");
+            hyperframes::instantanes(&dir_hf, &instants, &sorties)?;
+            Value::Null
+        }
+    };
 
     let liens = match plateforme.appel(&format!("/jobs/{id}/uploads"), json!({"files": noms}))? {
         (200, corps) => corps["urls"].as_object().cloned().unwrap_or_default(),
@@ -665,7 +672,12 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
             .ok_or(format!("pas de lien pour {nom}"))?;
         envoyer(&plateforme.http, url, &dossier.join(nom))?;
     }
-    match plateforme.appel(&format!("/jobs/{id}/complete"), json!({"files": noms}))? {
+    let corps_fin = if qa.is_null() {
+        json!({"files": noms})
+    } else {
+        json!({"files": noms, "qa": qa})
+    };
+    match plateforme.appel(&format!("/jobs/{id}/complete"), corps_fin)? {
         (200, _) => Ok(()),
         (statut, corps) => Err(format!("résultat refusé ({statut}) : {}", corps["message"])),
     }

@@ -1,0 +1,41 @@
+/* Optional studio-grade geometric & typographic precision helpers (100% template-free).
+ * Use freely in any 2D/3D composition to guarantee zero overflow, zero broken number wraps,
+ * tabular animated counters, and subtitle-safe framing — without restricting visual creativity. */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+.studio-num,
+[data-counter] {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.studio-nowrap {
+  white-space: nowrap;
+}
+
+.studio-safe {
+  padding: 64px 88px 140px 88px;
+}
+
+.studio-split {
+  display: grid;
+  grid-template-columns: minmax(0, 44%) minmax(0, 56%);
+  gap: 56px;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.studio-row {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 24px;
+  flex-wrap: nowrap;
+}
+
+.studio-row > * {
+  min-width: 0;
+}

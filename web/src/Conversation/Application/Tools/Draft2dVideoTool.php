@@ -49,20 +49,20 @@ final class Draft2dVideoTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => 'Prépare (ou ajuste) une leçon vidéo 2D animée de qualité studio rendue côté serveur, sans filmer un poste. '
-                . 'Utilise cet outil automatiquement dès que le créateur demande une vidéo explicative, pédagogique ou animée en langage naturel, même s\'il ne mentionne aucun élément graphique. '
-                . 'Enrichis chaque scène par défaut avec des animations fluides (vendor/anime.min.js, jamais GSAP), des icônes pertinentes (vendor/lucide.min.js), '
-                . 'un personnage présentateur si pertinent (vendor/open-peeps.js) et le logo (logo.png) — aucune URL http(s) externe, 1920x1080, data-composition-id="main", data-duration. '
-                . 'Ne mentionne jamais les noms techniques (HyperFrames, Anime.js, Lucide, Open Peeps) au créateur. '
-                . 'Cet outil génère d\'abord 3 images d\'aperçu en quelques secondes ; propose ensuite render_2d_video pour que le clic du créateur lance le rendu complet.',
+            'description' => 'Prépare (ou ajuste) une leçon vidéo 2D/3D animée de qualité agence rendue côté serveur, sans filmer un poste, avec 100 % de liberté créative. '
+                . 'Utilise cet outil automatiquement dès que le créateur demande une vidéo explicative, pédagogique ou animée en langage naturel. '
+                . 'Cet outil rend immédiatement une capture réelle de CHAQUE scène + un audit géométrique/visuel/3D automatique (débordements, chevauchements, texte sur 3D, chiffres coupés, zone sous-titres, contraste, erreurs JS) et te renvoie les VRAIES IMAGES rendues pour inspection visuelle. '
+                . 'OBLIGATION DE QUALITÉ STUDIO : inspecte TOUJOURS les images rendues ET le rapport `qa` reçus en retour ; s\'il y a le moindre défaut (rapporté par `qa` OU visible à l\'œil : asymétrie, espacement bancal, alignement imparfait, chevauchement, texte coupé, 3D mal cadrée), corrige-le aussitôt avec un nouvel appel `draft_2d_video` (2 passes correctives max) AVANT de proposer `render_2d_video`. '
+                . 'Ne mentionne jamais les noms techniques du moteur au créateur.',
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre de la leçon 2D, ' . self::TITLE_MAX . ' caractères au plus.'],
                 'html' => ['type' => 'string', 'description' => 'Le document HTML complet HyperFrames (1920x1080, data-composition-id="main", data-start="0", data-duration="N", data-width="1920", data-height="1080", aucune URL externe). '
-                    . 'NIVEAU AGENCE MOTION DESIGN (INTERDICTION ABSOLUE DES SLIDES POWERPOINT BASIQUES) : '
-                    . '1) **3D Isométrique / WebGL** disponible via `vendor/three.min.js` (`window.THREE`, WebGLRenderer avec antialias:true, preserveDrawingBuffer:true, caméra orthographique isométrique, objets 3D extrudés/stylisés, lumières directionnelles + ombres portées, pilotés déterministiquement dans `seek(sec)` puis `renderer.render(scene, camera)`). Utilise la 3D isométrique dès que le sujet s\'y prête (atelier, flux, bureau, logistique, sécurité, process métier) ! '
-                    . '2) **Style Éditorial SaaS haut de gamme** : fond crème à grille papier millimétré subtile (`#FAF8F4` + `linear-gradient` 48px) OU fond sombre profond avec halos lumineux ; **typographie éditoriale mixte** obligatoire (`Inter` 800 gras + `EB Garamond` italique sur les mots clés d\'emphase) ; cartes UI tactiles avec ombres ambiantes multicouches, notifications qui s\'empilent, curseur animé qui clique, toggles qui basculent, compteurs animés, mockups d\'écran avec zooms cinétiques calés sur les mots parlés. '
-                    . '3) **SYNCHRONISATION AUDIO-FIRST (ZÉRO FREEZE)** : le serveur injecte `window.__AUDIO_TIMING = { total_ms, scenes: [{ step, start, duration }] }` (en ms) avec la durée EXACTE de chaque voix off. Cale TOUJOURS chaque scène `i` sur `var s = (window.__AUDIO_TIMING && window.__AUDIO_TIMING.scenes[i]) || { start: ..., duration: ... };`, échelonne les apparitions et zooms sur `0% → 80%` de `s.duration`, maintiens un MOUVEMENT CONTINU sur `0% → 100%` (caméra/3D/drift/particules), et fais des transitions fluides (450 ms) entre scènes. '
-                    . '4) **Librairies locales** : `vendor/anime.min.js` (Anime.js v3 : `var tl = anime.timeline({ autoplay: false });` + `window.__timelines["main"] = { seek: function(sec){ tl.seek(sec * 1000); /* + render Three.js si présent */ }, time: ... }`), `vendor/three.min.js` (`THREE`), `vendor/lucide.min.js` (`lucide.createIcons()`), `vendor/open-peeps.js` (`OpenPeeps.render(...)`), `logo.png`.'],
+                    . 'NIVEAU AGENCE MOTION DESIGN (100 % LIBERTÉ CRÉATIVE, ZÉRO TEMPLATE FIGÉ, INTERDICTION DES SLIDES POWERPOINT BASIQUES) : '
+                    . '1) **3D Isométrique / WebGL** disponible via `vendor/three.min.js` (`window.THREE`, WebGLRenderer avec `antialias:true, alpha:true, preserveDrawingBuffer:true`, caméra orthographique isométrique symétrique, objets 3D propres, lumières directionnelles + ombres portées, pilotés déterministiquement dans `seek(sec)` puis `renderer.render(scene, camera)`). '
+                    . '2) **Direction artistique libre & soignée** : typographie expressive (`Inter` 800 gras + `EB Garamond` italique disponible localement), palettes cohérentes, cartes UI tactiles, schémas vectoriels animés, curseurs, compteurs, transitions fluides. '
+                    . '3) **FINITION ZÉRO DÉFAUT (RÈGLES PHYSIQUES)** : utilise CSS Flexbox/Grid pour aligner les cartes et colonnes au lieu de coordonnées `position: absolute` qui se chevauchent ; sépare toujours la zone de texte et la zone des objets 3D (aucun titre nu ne doit mordre sur la géométrie 3D) ; mets TOUJOURS `white-space: nowrap; font-variant-numeric: tabular-nums;` sur les chiffres, compteurs et pourcentages (`88,6 %`, `10 930`) avec assez de largeur pour leur valeur maximale ; laisse les 130 px du bas dégagés pour les sous-titres. Des utilitaires optionnels (jamais obligatoires) sont dans `vendor/studio-kit.css` (`.studio-num`, `.studio-nowrap`, `.studio-safe`, `.studio-split`, `.studio-row`). '
+                    . '4) **SYNCHRONISATION AUDIO-FIRST (ZÉRO FREEZE)** : le serveur injecte `window.__AUDIO_TIMING = { total_ms, scenes: [{ step, start, duration }] }` (en ms) avec la durée EXACTE de chaque voix off. Cale TOUJOURS chaque scène `i` sur `var s = (window.__AUDIO_TIMING && window.__AUDIO_TIMING.scenes[i]) || { start: ..., duration: ... };`, échelonne les entrées sur `0% → 80%` de `s.duration`, maintiens un MOUVEMENT CONTINU sur `0% → 100%`, et enchaîne les scènes par des transitions fluides (450 ms). '
+                    . '5) **Librairies locales** : `vendor/anime.min.js` (Anime.js v3 : `var tl = anime.timeline({ autoplay: false });` + `window.__timelines["main"] = { seek: function(sec){ tl.seek(sec * 1000); /* + render Three.js */ }, time: ... }`), `vendor/three.min.js`, `vendor/lucide.min.js`, `vendor/open-peeps.js`, `vendor/studio-kit.css`, `logo.png`.'],
                 'scenes' => [
                     'type' => 'array',
                     'minItems' => 1,
@@ -190,12 +190,74 @@ final class Draft2dVideoTool extends TrainingTool
         $asset->queueRetouch();
         $this->em->flush();
 
+        // Wait briefly for media-worker to render per-scene snapshots + run the universal DOM/3D QA audit
+        // so Claude receives BOTH the structured defect list AND the real rendered PNG frames via Vision.
+        $previewReady = false;
+        if (!class_exists(\PHPUnit\Framework\TestCase::class, false)) {
+            $deadline = microtime(true) + 45.0;
+            while (microtime(true) < $deadline) {
+                usleep(600_000);
+                $this->em->refresh($asset);
+                if ($asset->getRetouch() !== MediaAssetEntity::RENDER_PENDING) {
+                    $previewReady = $asset->getRetouch() === MediaAssetEntity::RENDER_READY;
+                    break;
+                }
+            }
+        }
+
+        if ($previewReady) {
+            $preview = is_array($asset->getNarration()['preview'] ?? null) ? $asset->getNarration()['preview'] : [];
+            $rawFrames = is_array($preview['images']['frames'] ?? null) ? $preview['images']['frames'] : [];
+            $previewKeys = [];
+            foreach (array_values($rawFrames) as $i => $frameName) {
+                if (is_string($frameName) && $frameName !== '') {
+                    $previewKeys[] = ['scene' => $i + 1, 'key' => $asset->prefix() . 'hls/' . $frameName];
+                }
+            }
+            $qaRaw = is_array($preview['qa'] ?? null) ? $preview['qa'] : null;
+            $qaSummary = null;
+            if ($qaRaw !== null) {
+                $rawIssues = is_array($qaRaw['issues'] ?? null) ? $qaRaw['issues'] : [];
+                $qaSummary = [
+                    'passed' => (bool) ($qaRaw['passed'] ?? false),
+                    'error_count' => (int) ($qaRaw['error_count'] ?? 0),
+                    'warning_count' => (int) ($qaRaw['warning_count'] ?? 0),
+                    'issues' => array_slice(array_values(array_map(static function (mixed $item): array {
+                        if (!is_array($item)) {
+                            return ['message' => (string) $item];
+                        }
+                        return array_filter([
+                            'severity' => $item['severity'] ?? null,
+                            'code' => $item['code'] ?? null,
+                            'scene' => $item['scene'] ?? null,
+                            'message' => $item['message'] ?? null,
+                        ], static fn(mixed $v): bool => $v !== null);
+                    }, $rawIssues)), 0, 25),
+                ];
+            }
+            $errCount = (int) ($qaSummary['error_count'] ?? 0);
+            $warnCount = (int) ($qaSummary['warning_count'] ?? 0);
+
+            return [
+                'drafted' => true,
+                'title' => $title,
+                'scenes' => count($scenes),
+                'duration_seconds' => round($cursorMs / 1000, 1),
+                'preview_ready' => true,
+                'qa' => $qaSummary,
+                'preview_keys' => $previewKeys,
+                'next' => $errCount > 0
+                    ? "CONTRÔLE QUALITÉ — {$errCount} défaut(s) détecté(s) automatiquement (voir qa.issues) et tu vois les captures réelles de chaque scène ci-dessous. Inspecte VISUELLEMENT toutes les scènes (symétrie, alignement, chevauchements, texte coupé, 3D, contraste, zone sous-titres) et rappelle IMMEDIATEMENT draft_2d_video pour tout corriger avant de proposer render_2d_video."
+                    : "Les captures réelles de chaque scène sont jointes ci-dessous (audit automatique : 0 erreur, {$warnCount} avertissement(s)). Inspecte VISUELLEMENT chaque image comme un directeur artistique exigeant (symétrie des objets 3D, alignements, marges, lisibilité, équilibre, esthétique). Si tu repères le moindre défaut visuel, corrige-le avec un nouvel appel draft_2d_video (2 passes max) ; si toutes les scènes sont impeccables, propose maintenant render_2d_video.",
+            ];
+        }
+
         return [
             'drafted' => true,
             'title' => $title,
             'scenes' => count($scenes),
             'duration_seconds' => round($cursorMs / 1000, 1),
-            'next' => "Les 3 images d'aperçu de la leçon 2D se préparent en quelques secondes. Propose maintenant render_2d_video : sa carte affichera ces aperçus et le clic du créateur lancera le rendu complet.",
+            'next' => "Les images d'aperçu de la leçon se préparent en quelques secondes. Propose maintenant render_2d_video : sa carte affichera ces aperçus et le clic du créateur lancera le rendu complet.",
         ];
     }
 

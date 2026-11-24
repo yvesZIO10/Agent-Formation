@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Conversation\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Agent\Infrastructure\MediaStore;
 use Ai\Application\AiModels;
 use Ai\Domain\Entities\AiModelEntity;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
@@ -77,6 +78,8 @@ class ConversationTurns
         private string $root,
         #[Inject('option.conversation.model')]
         private ?string $model = null,
+        #[Inject(MediaStore::class)]
+        private ?MediaStore $mediaStore = null,
     ) {
     }
 
@@ -434,12 +437,117 @@ class ConversationTurns
             $history[] = ['role' => $role, 'content' => $content];
         }
         $history = self::answeredRightAfter($history);
+        $history = $this->hydratePreviewVision($history);
         // A thread opened at the voice can start with GPT, if the words of the creator were not heard: Claude wants a user first.
         if (($history[0]['role'] ?? 'user') === 'assistant') {
             array_unshift($history, ['role' => 'user', 'content' => [['type' => 'text', 'text' => '(conversation orale)']]]);
         }
 
         return $history;
+    }
+
+    /**
+     * Attaches the real rendered PNG scene frames of the latest `draft_2d_video` tool_result
+     * as multimodal Vision image blocks so Claude actually inspects its own output before asking
+     * the creator to confirm. Older drafts keep only their clean JSON summary (no token bloat).
+     *
+     * @param list<array{role:string,content:list<array<string,mixed>>}> $history
+     * @return list<array{role:string,content:list<array<string,mixed>>}>
+     */
+    private function hydratePreviewVision(array $history): array
+    {
+        $latestPos = null;
+        foreach ($history as $i => $message) {
+            if ($message['role'] !== 'user') {
+                continue;
+            }
+            foreach ($message['content'] as $j => $block) {
+                if (($block['type'] ?? '') === 'tool_result' && is_string($block['content'] ?? null) && str_contains($block['content'], '"preview_keys"')) {
+                    $latestPos = [$i, $j];
+                }
+            }
+        }
+        if ($latestPos === null) {
+            return $history;
+        }
+        foreach ($history as $i => $message) {
+            if ($message['role'] !== 'user') {
+                continue;
+            }
+            foreach ($message['content'] as $j => $block) {
+                if (($block['type'] ?? '') !== 'tool_result' || !is_string($block['content'] ?? null) || !str_contains($block['content'], '"preview_keys"')) {
+                    continue;
+                }
+                $decoded = json_decode($block['content'], true);
+                if (!is_array($decoded) || !is_array($decoded['preview_keys'] ?? null)) {
+                    continue;
+                }
+                $keys = $decoded['preview_keys'];
+                unset($decoded['preview_keys']);
+                $cleanJson = json_encode($decoded, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                if ([$i, $j] !== $latestPos || $this->mediaStore === null) {
+                    $history[$i]['content'][$j]['content'] = $cleanJson;
+                    continue;
+                }
+                $parts = [['type' => 'text', 'text' => $cleanJson]];
+                foreach (array_slice($keys, 0, 6) as $frame) {
+                    if (!is_array($frame) || !is_string($frame['key'] ?? null)) {
+                        continue;
+                    }
+                    $raw = $this->mediaStore->read($frame['key']);
+                    if ($raw === null || $raw === '') {
+                        continue;
+                    }
+                    [$imgBytes, $mime] = self::optimizeVisionFrame($raw);
+                    if ($imgBytes === null) {
+                        continue;
+                    }
+                    $sceneNum = (int) ($frame['scene'] ?? 0);
+                    $parts[] = ['type' => 'text', 'text' => "Capture réelle rendue — Scène {$sceneNum} :"];
+                    $parts[] = ['type' => 'image', 'source' => [
+                        'type' => 'base64',
+                        'media_type' => $mime,
+                        'data' => base64_encode($imgBytes),
+                    ]];
+                }
+                $history[$i]['content'][$j]['content'] = count($parts) > 1 ? $parts : $cleanJson;
+            }
+        }
+
+        return $history;
+    }
+
+    /** @return array{0:?string,1:string} */
+    private static function optimizeVisionFrame(string $pngBytes): array
+    {
+        if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+            $src = @imagecreatefromstring($pngBytes);
+            if ($src instanceof \GdImage) {
+                $w = imagesx($src);
+                $h = imagesy($src);
+                $targetW = min(960, max(1, $w));
+                $targetH = max(1, (int) round($h * ($targetW / max(1, $w))));
+                $dst = imagecreatetruecolor($targetW, $targetH);
+                if ($dst instanceof \GdImage) {
+                    imagecopyresampled($dst, $src, 0, 0, 0, 0, $targetW, $targetH, $w, $h);
+                    ob_start();
+                    imagejpeg($dst, null, 82);
+                    $jpeg = (string) ob_get_clean();
+                    imagedestroy($dst);
+                    imagedestroy($src);
+                    if ($jpeg !== '') {
+                        return [$jpeg, 'image/jpeg'];
+                    }
+                } else {
+                    imagedestroy($src);
+                }
+            }
+        }
+        if (strlen($pngBytes) <= 4 * 1024 * 1024) {
+            return [$pngBytes, 'image/png'];
+        }
+
+        return [null, 'image/png'];
     }
 
     /**
