@@ -758,7 +758,7 @@ const PAGES = () => ({
         sections: [{
             fields: [
                 secret('openrouter.api_key', __('OpenRouter API key'), { hint: [__('The models of the catalog, other than Claude, go through OpenRouter with this key. It stays on the server.'), __('Every call refuses the providers that store the data or train on it.')] }),
-                txt('openrouter.image_model', __('Modèle d’images'), { placeholder: 'openai/gpt-image-2.6-sunburst', hint: __('Utilisé en priorité pour les visuels des vidéos animées lorsque la clé OpenRouter est renseignée (ex. openai/gpt-image-2.6-sunburst, google/gemini-3.1-flash-image…).') }),
+                txt('openrouter.image_model', __('Modèle d’images / vecteurs'), { placeholder: 'recraft/recraft-v4.1-vector', hint: __('Utilisé en priorité pour les visuels vectoriels SVG des vidéos animées lorsque la clé OpenRouter est renseignée (ex. recraft/recraft-v4.1-vector, recraft/recraft-v4.1-pro-vector…).') }),
             ],
         }],
     },
