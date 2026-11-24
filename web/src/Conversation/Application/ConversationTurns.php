@@ -47,7 +47,7 @@ class ConversationTurns
     private const MAX_ROUNDS = 20;
 
     /** A turn older than this died with its process: the thread is free again. */
-    private const STALE_SECONDS = 360;
+    private const STALE_SECONDS = 540;
 
     /** Text is written by pieces of this size, or this often, whichever comes first. */
     private const DELTA_BYTES = 200;
@@ -358,7 +358,7 @@ class ConversationTurns
         $model = $this->model($conversation);
         $body = [
             'model' => $model->getModelKey(),
-            'max_tokens' => 32000,
+            'max_tokens' => 64000,
             'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today(),
             'messages' => $this->history($conversation),
             'stream' => true,

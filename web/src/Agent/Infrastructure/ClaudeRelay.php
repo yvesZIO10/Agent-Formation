@@ -24,8 +24,8 @@ class ClaudeRelay
 {
     private const API_VERSION = '2026-10-21';
     private const MAX_ANSWER_BYTES = 10 * 1024 * 1024;
-    /** Under STALE_SECONDS (360 s) so complex 5+ scene 3D compositions stream cleanly to completion. */
-    private const MAX_SECONDS = 340.0;
+    /** Under STALE_SECONDS (540 s) so complex Opus 5.5 Moyen compositions stream cleanly to completion. */
+    private const MAX_SECONDS = 480.0;
 
     public function __construct(
         private GuardedClientInterface $http,
