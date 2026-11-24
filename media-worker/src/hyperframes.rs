@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::hls::ffmpeg;
 
 const TAILLE_HTML_MAX: usize = 256 * 1024;
-const TIMEOUT_RENDU_S: u64 = 600;
+const TIMEOUT_RENDU_S: u64 = 1200;
 const TIMEOUT_APERCU_S: u64 = 90;
 
 /// Couleurs de l'entreprise pour les cartons animés.
@@ -357,11 +357,14 @@ fn executer_hyperframes(dossier: &Path, args: &[String], timeout_s: u64) -> Resu
     }
 }
 
-/// Rend une composition HyperFrames en MP4.
+/// Rend une composition HyperFrames en MP4 (4 workers parallèles pour exploiter le multi-cœur serveur).
 pub fn rendre_mp4(dossier: &Path, sortie: &Path, fps: u32) -> Result<(), String> {
     let args = vec![
         "render".into(),
         "--no-browser-gpu".into(),
+        "--no-low-memory-mode".into(),
+        "--workers".into(),
+        "4".into(),
         "--output".into(),
         sortie.display().to_string(),
         "--fps".into(),
