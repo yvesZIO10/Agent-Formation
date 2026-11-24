@@ -49,10 +49,11 @@ final class Draft2dVideoTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => 'Prépare (ou ajuste) une leçon vidéo 2D animée entièrement rendue côté serveur avec HyperFrames, '
-                . 'sans filmer un poste. Écris une composition HTML autonome (1920x1080) déclarant data-composition-id="main" et data-duration, '
-                . 'utilisant uniquement les bibliothèques locales vendor/anime.min.js (Anime.js, jamais GSAP), vendor/lucide.min.js (icônes), '
-                . 'vendor/open-peeps.js (personnages) et logo.png (logo de l\'entreprise) — aucune URL http(s) externe. '
+            'description' => 'Prépare (ou ajuste) une leçon vidéo 2D animée de qualité studio rendue côté serveur, sans filmer un poste. '
+                . 'Utilise cet outil automatiquement dès que le créateur demande une vidéo explicative, pédagogique ou animée en langage naturel, même s\'il ne mentionne aucun élément graphique. '
+                . 'Enrichis chaque scène par défaut avec des animations fluides (vendor/anime.min.js, jamais GSAP), des icônes pertinentes (vendor/lucide.min.js), '
+                . 'un personnage présentateur si pertinent (vendor/open-peeps.js) et le logo (logo.png) — aucune URL http(s) externe, 1920x1080, data-composition-id="main", data-duration. '
+                . 'Ne mentionne jamais les noms techniques (HyperFrames, Anime.js, Lucide, Open Peeps) au créateur. '
                 . 'Cet outil génère d\'abord 3 images d\'aperçu en quelques secondes ; propose ensuite render_2d_video pour que le clic du créateur lance le rendu complet.',
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre de la leçon 2D, ' . self::TITLE_MAX . ' caractères au plus.'],
