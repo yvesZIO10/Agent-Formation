@@ -281,6 +281,13 @@ class MediaJobs
             }
         }
 
+        $sceneChapters = [];
+        foreach (is_array($comp['scenes'] ?? null) ? $comp['scenes'] : [] as $s) {
+            if (is_array($s) && isset($s['step'], $s['start_ms'], $s['end_ms'])) {
+                $sceneChapters[] = ['step' => (int) $s['step'], 'start_ms' => (int) $s['start_ms'], 'end_ms' => (int) $s['end_ms']];
+            }
+        }
+
         return [
             'id' => (string) $asset->getId(),
             'kind' => 'render_2d',
@@ -292,7 +299,7 @@ class MediaJobs
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'tempo' => Narrations::tempo($asset),
             'captions' => Captions::of($asset)['burned'] ? Captions::forWorker(Captions::of($asset)) : null,
-            'chapters' => $asset->getChapters(),
+            'chapters' => $sceneChapters !== [] ? $sceneChapters : $asset->getChapters(),
             'tracks' => $tracks,
         ];
     }
@@ -589,16 +596,20 @@ class MediaJobs
         }
         $narration = $asset->getNarration() ?? [];
         $asset->narrate(['placements' => $placements] + $narration);
+        $sceneCount = count(is_array($narration['composition']['scenes'] ?? null) ? $narration['composition']['scenes'] : []);
+        $chapters = isset($made['chapters'])
+            ? MediaAssets::chapters($made['chapters'], $duration, max($sceneCount, count($asset->getChapters())))
+            : $asset->getChapters();
         $wasReady = $asset->getStatus() === MediaAssetEntity::READY;
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
         $meta = ['montage' => $number, 'burned' => Captions::of($asset)['burned']] + $output;
         if ($wasReady) {
-            $asset->remount($meta, $encrypted, $duration, $asset->getChapters());
+            $asset->remount($meta, $encrypted, $duration, $chapters);
             $this->em->flush();
             $this->notes->montageReady($asset->getTrainingRequest());
         } else {
             $asset->ready($meta, $encrypted, $duration);
-            $asset->remount($meta, $encrypted, $duration, $asset->getChapters());
+            $asset->remount($meta, $encrypted, $duration, $chapters);
             $this->em->flush();
             $this->notes->videoReady($asset->getTrainingRequest(), false);
         }

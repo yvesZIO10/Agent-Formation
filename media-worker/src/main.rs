@@ -692,9 +692,8 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
 
     let tempo = tache["tempo"].as_f64().unwrap_or(1.0).clamp(0.75, 1.5);
     let mut pistes = Vec::new();
-    let mut debuts_ms = Vec::new();
-    let mut placements = Vec::new();
-    let mut cues = Vec::new();
+    let mut voix = Vec::new();
+    let mut parties = Vec::new();
     for (i, piste) in tache["tracks"].as_array().into_iter().flatten().enumerate() {
         let fichier = dossier.join(format!("voix_{i}.wav"));
         recuperer(
@@ -702,25 +701,57 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
             piste["url"].as_str().unwrap_or_default(),
             &fichier,
         )?;
-        let debut = piste["start_ms"].as_u64().unwrap_or(0);
+        let etape = piste["step"].as_u64().unwrap_or((i + 1) as u64);
         let duree = (piste["duration_ms"].as_u64().unwrap_or(0) as f64 / tempo).round() as u64;
         pistes.push(fichier);
-        debuts_ms.push(debut);
-        placements.push(json!({
-            "part": piste["part"],
-            "step": piste["step"],
-            "start_ms": debut,
-            "duration_ms": duree,
-        }));
-        cues.extend(sous_titres::phrases(
-            piste["text"].as_str().unwrap_or_default(),
-            debut,
-            duree,
-        ));
+        voix.push((montage::Partie::Etape(etape), duree));
+        parties.push(piste.clone());
     }
 
     let (_, _, duree_video) = hls::sonder(&brute)?;
-    let duree_ms = tache["duration_ms"].as_u64().unwrap_or(duree_video).max(duree_video);
+    let chapitres_source: Vec<montage::Chapitre> = tache["chapters"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| {
+            let etape = c["step"].as_u64()?;
+            let debut = c["start_ms"].as_u64()?.min(duree_video);
+            let fin = c["end_ms"].as_u64()?.min(duree_video).max(debut);
+            Some(montage::Chapitre {
+                etape,
+                debut,
+                fin,
+                clic: None,
+                pause: 0,
+            })
+        })
+        .collect();
+
+    // Planifie comme un montage filmé : si une voix dépasse sa scène, la dernière image de la scène
+    // est tenue jusqu'à la fin de la voix (+ respiration) afin que deux voix ne se superposent jamais.
+    let plan = montage::planifier(&chapitres_source, &voix);
+    let placements: Vec<Value> = parties
+        .iter()
+        .zip(&plan.voix)
+        .zip(&voix)
+        .map(|((p, debut), (_, duree))| {
+            json!({
+                "part": p["part"],
+                "step": p["step"],
+                "start_ms": debut,
+                "duration_ms": duree,
+            })
+        })
+        .collect();
+    let cues: Vec<_> = parties
+        .iter()
+        .zip(&plan.voix)
+        .zip(&voix)
+        .flat_map(|((p, debut), (_, duree))| {
+            sous_titres::phrases(p["text"].as_str().unwrap_or_default(), *debut, *duree)
+        })
+        .collect();
+
     let fichier_ass = dossier.join("sous_titres.ass");
     let incruste = match sous_titres::Style::lire(&tache["captions"]) {
         Some(style) if !cues.is_empty() => {
@@ -731,26 +762,28 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
     };
     let finale = if !pistes.is_empty() || incruste.is_some() {
         let out = dossier.join("scene_2d_montee.mp4");
-        hyperframes::monter_2d(&brute, &pistes, &debuts_ms, duree_ms, Some(tempo), incruste, &out)?;
+        let rendu = montage::Rendu {
+            tempo: Some(tempo),
+            sous_titres: incruste,
+            ..montage::Rendu::default()
+        };
+        montage::monter(&brute, &pistes, None, &plan, &out, &rendu)?;
         out
     } else {
         brute
     };
 
-    let chapitres: Vec<(u64, u64, u64)> = tache["chapters"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|c| {
-            let etape = c["step"].as_u64()?;
-            let debut = c["start_ms"].as_u64()?;
-            let fin = c["end_ms"].as_u64()?;
-            let milieu = debut + fin.saturating_sub(debut) / 2;
-            Some((etape, debut, milieu))
-        })
+    let chapitres_finaux = if !plan.chapitres.is_empty() {
+        plan.chapitres
+    } else {
+        chapitres_source
+    };
+    let debuts: Vec<(u64, u64, u64)> = chapitres_finaux
+        .iter()
+        .map(|c| (c.etape, c.debut, c.debut + c.fin.saturating_sub(c.debut) / 2))
         .collect();
     let prefixe = tache["prefix"].as_str().unwrap_or_default();
-    let fait = hls::preparer(&finale, &dossier.join("hls"), &chapitres, prefixe)?;
+    let fait = hls::preparer(&finale, &dossier.join("hls"), &debuts, prefixe)?;
 
     let noms = fait.fichiers.clone();
     let mut liens = serde_json::Map::new();
@@ -775,23 +808,20 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
         .iter()
         .map(|r| json!({"playlist": r.playlist, "height": r.hauteur, "width": r.largeur, "bandwidth": r.debit}))
         .collect();
-    let mut corps = json!({
+    let corps = json!({
         "duration_ms": fait.duree_ms,
         "renditions": rendus,
         "poster": fait.apercu,
         "thumbnails": fait.miniatures.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
         "guide": fait.guide.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
         "key": base64::engine::general_purpose::STANDARD.encode(fait.cle),
-        "chapters": tache["chapters"],
+        "chapters": chapitres_finaux.iter().map(|c| json!({
+            "step": c.etape,
+            "start_ms": c.debut.min(fait.duree_ms),
+            "end_ms": c.fin.min(fait.duree_ms),
+        })).collect::<Vec<_>>(),
         "placements": placements,
     });
-    if let Some(arr) = corps["chapters"].as_array_mut() {
-        for c in arr.iter_mut() {
-            if let Some(fin) = c["end_ms"].as_u64() {
-                c["end_ms"] = json!(fin.min(fait.duree_ms));
-            }
-        }
-    }
     match plateforme.appel(&format!("/jobs/{id}/complete"), corps)? {
         (200, _) => Ok(()),
         (statut, corps) => Err(format!("résultat refusé ({statut}) : {}", corps["message"])),
