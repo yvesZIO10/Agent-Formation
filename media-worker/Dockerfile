@@ -19,6 +19,7 @@ RUN npm init -y >/dev/null 2>&1 \
     && cp node_modules/three/build/three.min.js /opt/hyperframes/vendor/three.min.js
 COPY assets/open-peeps.js /opt/hyperframes/vendor/open-peeps.js
 COPY assets/studio-kit.css /opt/hyperframes/vendor/studio-kit.css
+COPY assets/motion-physics.js /opt/hyperframes/vendor/motion-physics.js
 COPY assets/qa-audit.mjs /opt/hyperframes/qa-audit.mjs
 
 FROM debian:bookworm-20251020-slim@sha256:78d2f66e0fec9e5a39fb2c72ea5e052b548df75602b5215ed01a17171529f706
