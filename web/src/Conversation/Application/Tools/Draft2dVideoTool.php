@@ -73,7 +73,7 @@ final class Draft2dVideoTool extends TrainingTool
                         'properties' => [
                             'title' => ['type' => 'string', 'description' => 'Titre court de la scène (pour les chapitres).'],
                             'duration_seconds' => ['type' => 'number', 'minimum' => 1, 'maximum' => 120, 'description' => 'Durée de la scène en secondes.'],
-                            'voice_text' => ['type' => 'string', 'description' => 'Texte lu par la voix off pendant cette scène. Vide si silencieux.'],
+                            'voice_text' => ['type' => 'string', 'description' => 'Texte lu par la voix off pendant cette scène, écrit comme un vrai formateur humain qui parle à un collègue : français parlé chaleureux, naturel, fluide, avec des transitions orales vivantes (« Alors, imaginez… », « Le premier réflexe, c\'est tout simple… »). Jamais de style robotique, ni de listes sèches (« Un : … Deux : … »), ni de slogans IA. Vide si silencieux.'],
                         ],
                         'required' => ['title', 'duration_seconds'],
                     ],
