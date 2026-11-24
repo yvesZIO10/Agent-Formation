@@ -297,20 +297,26 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
           parent = parent.parentElement;
         }
 
-        // 5. Contrast check against nearest opaque background
+        // 5. Contrast check against nearest opaque background (skip gradient backgrounds to avoid false positives)
         const fg = parseColor(cs.color);
         if (fg && fg.a > 0.5) {
           let bgEl = el;
           let bg = null;
+          let hasGradient = false;
           while (bgEl && bgEl.nodeType === 1) {
-            const c = parseColor(getComputedStyle(bgEl).backgroundColor);
+            const bcs = getComputedStyle(bgEl);
+            if (bcs.backgroundImage && bcs.backgroundImage !== 'none') {
+              hasGradient = true;
+              break;
+            }
+            const c = parseColor(bcs.backgroundColor);
             if (c && c.a > 0.85) {
               bg = c;
               break;
             }
             bgEl = bgEl.parentElement;
           }
-          if (bg) {
+          if (bg && !hasGradient) {
             const ratio = contrastRatio(fg, bg);
             const fontSize = parseFloat(cs.fontSize || '16');
             const minRatio = fontSize >= 28 ? 2.6 : 3.2;

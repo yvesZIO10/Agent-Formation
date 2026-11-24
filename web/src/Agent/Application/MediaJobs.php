@@ -337,6 +337,7 @@ class MediaJobs
             'audio_timing' => $plan['audio_timing'],
             'snapshots_s' => $snapshots,
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+            'assets' => $this->sceneAssets($asset),
         ];
     }
 
@@ -357,11 +358,35 @@ class MediaJobs
             'duration_ms' => $plan['total_ms'],
             'audio_timing' => $plan['audio_timing'],
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+            'assets' => $this->sceneAssets($asset),
             'tempo' => Narrations::tempo($asset),
             'captions' => Captions::of($asset)['burned'] ? Captions::forWorker(Captions::of($asset)) : null,
             'chapters' => $plan['chapters'],
             'tracks' => $plan['tracks'],
         ];
+    }
+
+    /**
+     * Signed internal MinIO URLs for AI-generated scene visuals (`assets/<name>.png`) so media-worker
+     * downloads them locally before running Chromium completely offline.
+     *
+     * @return list<array{name:string,url:string}>
+     */
+    private function sceneAssets(MediaAssetEntity $asset): array
+    {
+        $raw = is_array($asset->getNarration()['assets'] ?? null) ? $asset->getNarration()['assets'] : [];
+        $out = [];
+        foreach ($raw as $name => $meta) {
+            if (!is_string($name) || !is_array($meta) || !is_string($meta['key'] ?? null)) {
+                continue;
+            }
+            $out[] = [
+                'name' => $name,
+                'url' => $this->store->getUrl($meta['key'], self::LINK_SECONDS, inside: true),
+            ];
+        }
+
+        return $out;
     }
 
     /**

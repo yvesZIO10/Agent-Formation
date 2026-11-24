@@ -610,6 +610,34 @@ fn apercevoir(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<
     }
 }
 
+/// Télécharge les visuels générés (illustrations, personnages, décors) depuis le stockage interne dans `hf/assets/`.
+fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) -> Result<(), String> {
+    let Some(liste) = tache["assets"].as_array().filter(|a| !a.is_empty()) else {
+        return Ok(());
+    };
+    let dir_assets = dir_hf.join("assets");
+    fs::create_dir_all(&dir_assets).map_err(|e| e.to_string())?;
+    for item in liste.iter().take(12) {
+        let Some(nom) = item["name"].as_str().filter(|n| {
+            !n.is_empty()
+                && n.len() <= 64
+                && !n.contains("..")
+                && n.bytes().all(|b| {
+                    b.is_ascii_lowercase()
+                        || b.is_ascii_digit()
+                        || matches!(b, b'_' | b'-' | b'.')
+                })
+        }) else {
+            continue;
+        };
+        let Some(url) = item["url"].as_str().filter(|u| !u.is_empty()) else {
+            continue;
+        };
+        recuperer(&plateforme.http, url, &dir_assets.join(nom))?;
+    }
+    Ok(())
+}
+
 /// L'aperçu d'une leçon 2D HyperFrames : 3 images clés (début, milieu, fin) avant le rendu complet.
 fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), String> {
     let id = tache["id"].as_str().unwrap_or_default();
@@ -636,6 +664,7 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
     };
     let dir_hf = dossier.join("hf");
     hyperframes::preparer_dossier(&dir_hf, &html, logo.as_deref())?;
+    telecharger_assets_2d(plateforme, &dir_hf, tache)?;
     let duree_s = (tache["duration_ms"].as_u64().unwrap_or(10_000).max(1000)) as f64 / 1000.0;
     let instants: Vec<f64> = tache["snapshots_s"]
         .as_array()
@@ -701,6 +730,7 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
     };
     let dir_hf = dossier.join("hf");
     hyperframes::preparer_dossier(&dir_hf, &html, logo.as_deref())?;
+    telecharger_assets_2d(plateforme, &dir_hf, tache)?;
     let fps = tache["fps"].as_u64().unwrap_or(30).clamp(15, 60) as u32;
     let brute = dossier.join("scene_2d.mp4");
     hyperframes::rendre_mp4(&dir_hf, &brute, fps)?;
