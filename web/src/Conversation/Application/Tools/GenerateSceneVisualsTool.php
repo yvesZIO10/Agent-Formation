@@ -47,9 +47,10 @@ final class GenerateSceneVisualsTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Génère jusqu'à 6 illustrations, décors cinématographiques ou personnages sur mesure (style film d'animation 3D Pixar, illustration éditoriale, photo studio, flat vectoriel…) et les enregistre localement sous `assets/<nom>.png` pour les animer ensuite dans `draft_2d_video` (mouvements de caméra, parallaxe 2.5D, zooms, titres vectoriels nets par-dessus). "
-                . "Utilise cet outil AVANT `draft_2d_video` dès que le sujet gagne à montrer de vrais personnages, décors riches ou objets détaillés plutôt que des formes géométriques simples. "
-                . "Tu peux passer le champ `reference` (le nom d'un visuel déjà généré dans ce fil ou plus haut dans la même liste) pour conserver EXACTEMENT le même personnage d'une scène à l'autre ! "
+            'description' => "Génère jusqu'à 6 visuels sur mesure (objets illustrés détaillés, produits métier, icônes 3D/vectorielles, personnages, éléments de décor) dans le STYLE EXACT demandé par le créateur, et les enregistre localement sous `assets/<nom>.png` pour les animer ensuite dans `draft_2d_video`. "
+                . "RÈGLE ANTI-DIAPORAMA : génère par défaut des **éléments détourés sur fond transparent (`transparent: true`, `aspect: '1:1'` ou `'3:4'`)** que tu animeras individuellement en vrai motion design multi-calques (rebond élastique, inclinaison 3D, flottement avec ombre dynamique, connecteurs vectoriels, particules et UI vivante autour). "
+                . "ÉVITE absolument de générer une seule grande photo opaque plein écran par scène (sinon la vidéo ressemble à un diaporama de photos fixes). "
+                . "Utilise `reference` pour garder la cohérence visuelle (style, personnage ou produit) entre plusieurs visuels. "
                 . "Ne mentionne jamais les noms techniques des moteurs d'image au créateur.",
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Titre court de la vidéo en préparation (si pas encore créée).'],
@@ -57,15 +58,15 @@ final class GenerateSceneVisualsTool extends TrainingTool
                     'type' => 'array',
                     'minItems' => 1,
                     'maxItems' => self::MAX_VISUALS,
-                    'description' => 'Liste ordonnée des visuels à générer (le 1er peut servir de référence de personnage aux suivants via `reference`).',
+                    'description' => 'Liste ordonnée des éléments visuels détourés (ou visuels de scène) à générer selon le style exact du prompt utilisateur.',
                     'items' => [
                         'type' => 'object',
                         'properties' => [
-                            'name' => ['type' => 'string', 'description' => 'Nom de fichier sûr en minuscules finissant par .png, ex. "hero_claire.png" ou "decor_atelier.png".'],
-                            'prompt' => ['type' => 'string', 'description' => 'Description artistique précise en anglais ou français : style visuel exact (ex. Pixar 3D stylized render, warm cinematic lighting), cadrage, pose, décor, palette de couleurs. Ne demande JAMAIS de texte dans l\'image.'],
-                            'aspect' => ['type' => 'string', 'enum' => ['16:9', '1:1', '3:4'], 'description' => 'Format : 16:9 pour un décor/plan plein écran, 1:1 ou 3:4 pour un personnage ou objet isolé.'],
-                            'transparent' => ['type' => 'boolean', 'description' => 'true pour un personnage ou objet détouré sur fond transparent (parfait pour animer en parallaxe 2.5D devant un décor !).'],
-                            'reference' => ['type' => 'string', 'description' => 'Nom d\'un visuel déjà généré (ex. "hero_claire.png") à utiliser comme référence visuelle pour garder le même personnage et le même style.'],
+                            'name' => ['type' => 'string', 'description' => 'Nom de fichier sûr en minuscules finissant par .png, ex. "bouclier_secu.png" ou "personnage_guide.png".'],
+                            'prompt' => ['type' => 'string', 'description' => 'Description artistique précise fidèle au style demandé par le créateur (vectoriel flat, illustration éditoriale, 3D stylisée, aquarelle, papier découpé, photo studio, minimaliste…) : objet/sujet isolé centré, éclairage propre, zéro texte dans l\'image.'],
+                            'aspect' => ['type' => 'string', 'enum' => ['1:1', '3:4', '16:9'], 'description' => 'Format : 1:1 (défaut) ou 3:4 pour un objet/personnage détouré animé ; 16:9 uniquement pour un plan d\'ambiance en arrière-plan combiné avec d\'autres calques animés.'],
+                            'transparent' => ['type' => 'boolean', 'description' => 'true (défaut recommandé) pour un objet/personnage/illustration détouré sur fond transparent, prêt à être animé en vrai motion design multi-calques.'],
+                            'reference' => ['type' => 'string', 'description' => 'Nom d\'un visuel déjà généré à utiliser comme référence de style ou de personnage.'],
                         ],
                         'required' => ['name', 'prompt'],
                     ],
@@ -117,8 +118,8 @@ final class GenerateSceneVisualsTool extends TrainingTool
             if ($prompt === '') {
                 throw new RuntimeException("Le visuel {$name} doit avoir une description.");
             }
-            $aspect = is_string($item['aspect'] ?? null) && in_array($item['aspect'], ['16:9', '1:1', '3:4'], true) ? $item['aspect'] : '16:9';
-            $transparent = ($item['transparent'] ?? false) === true;
+            $aspect = is_string($item['aspect'] ?? null) && in_array($item['aspect'], ['16:9', '1:1', '3:4'], true) ? $item['aspect'] : '1:1';
+            $transparent = array_key_exists('transparent', $item) ? ($item['transparent'] === true) : ($aspect !== '16:9');
             $refName = is_string($item['reference'] ?? null) ? strtolower(trim($item['reference'])) : '';
             $refBytes = null;
             if ($refName !== '') {

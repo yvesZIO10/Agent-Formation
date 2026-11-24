@@ -717,6 +717,7 @@ const PAGES = () => ({
                     secret('openai.api_key', __('OpenAI API key')),
                     txt('openai.tts_model', __('Model'), { placeholder: 'gpt-realtime-2.1-mini' }),
                     { key: 'openai.voice', type: 'select', label: __('Voice'), default: 'coral', options: opts(OPENAI_VOICES.map((v) => [v, v.charAt(0).toUpperCase() + v.slice(1)])) },
+                    txt('openai.image_model', __('Modèle d’images'), { placeholder: 'gpt-image-2.6-sunburst', hint: __('Utilisé pour les illustrations et objets détourés des vidéos animées.') }),
                 ],
             },
             {
@@ -754,7 +755,12 @@ const PAGES = () => ({
     },
     openrouter: {
         title: 'OpenRouter',
-        sections: [{ fields: [secret('openrouter.api_key', __('OpenRouter API key'), { hint: [__('The models of the catalog, other than Claude, go through OpenRouter with this key. It stays on the server.'), __('Every call refuses the providers that store the data or train on it.')] })] }],
+        sections: [{
+            fields: [
+                secret('openrouter.api_key', __('OpenRouter API key'), { hint: [__('The models of the catalog, other than Claude, go through OpenRouter with this key. It stays on the server.'), __('Every call refuses the providers that store the data or train on it.')] }),
+                txt('openrouter.image_model', __('Modèle d’images'), { placeholder: 'openai/gpt-image-2.6-sunburst', hint: __('Utilisé en priorité pour les visuels des vidéos animées lorsque la clé OpenRouter est renseignée (ex. openai/gpt-image-2.6-sunburst, google/gemini-3.1-flash-image…).') }),
+            ],
+        }],
     },
     'identity-providers/google': provider('google', 'Google', { urlLabel: __('Authorized redirect URI') }),
     'identity-providers/github': provider('github', 'GitHub', { urlLabel: __('Authorization callback URL') }),

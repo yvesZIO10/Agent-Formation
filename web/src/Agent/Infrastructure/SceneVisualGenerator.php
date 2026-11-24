@@ -33,6 +33,10 @@ class SceneVisualGenerator
         private ?string $openRouterKey = null,
         #[Inject('option.openai.api_key')]
         private ?string $openAiKey = null,
+        #[Inject('option.openrouter.image_model')]
+        private ?string $openRouterImageModel = null,
+        #[Inject('option.openai.image_model')]
+        private ?string $openAiImageModel = null,
         private string $openRouterUrl = 'https://openrouter.ai/api',
         private string $openAiUrl = 'https://api.openai.com',
     ) {
@@ -82,7 +86,7 @@ class SceneVisualGenerator
     /** @return array{bytes:string,mime:string,provider:string,model:string} */
     private function viaOpenRouter(string $prompt, string $aspect, ?string $referencePng, ?string $model): array
     {
-        $modelKey = trim((string) $model) ?: self::OPENROUTER_DEFAULT_MODEL;
+        $modelKey = trim((string) $model) ?: (trim((string) $this->openRouterImageModel) ?: self::OPENROUTER_DEFAULT_MODEL);
         $ratio = in_array($aspect, ['16:9', '1:1', '3:4', '4:3'], true) ? $aspect : '16:9';
         $content = $referencePng !== null
             ? [
@@ -127,6 +131,7 @@ class SceneVisualGenerator
     /** @return array{bytes:string,mime:string,provider:string,model:string} */
     private function viaOpenAi(string $prompt, string $aspect, bool $transparent, ?string $referencePng): array
     {
+        $modelKey = trim((string) $this->openAiImageModel) ?: self::OPENAI_DEFAULT_MODEL;
         $size = match ($aspect) {
             '1:1' => '1024x1024',
             '3:4' => '1024x1536',
@@ -137,7 +142,7 @@ class SceneVisualGenerator
         if ($referencePng !== null) {
             $boundary = '----AgFormImg' . bin2hex(random_bytes(12));
             $fields = [
-                'model' => self::OPENAI_DEFAULT_MODEL,
+                'model' => $modelKey,
                 'prompt' => 'Keep the exact same character identity, clothing, lighting and artistic style as the reference image. ' . $prompt,
                 'size' => $size,
                 'quality' => 'medium',
@@ -157,7 +162,7 @@ class SceneVisualGenerator
                 ->withBody($this->streams->createStream($body));
         } else {
             $payload = json_encode([
-                'model' => self::OPENAI_DEFAULT_MODEL,
+                'model' => $modelKey,
                 'prompt' => $prompt,
                 'size' => $size,
                 'quality' => 'medium',
@@ -187,7 +192,7 @@ class SceneVisualGenerator
             throw new RuntimeException('Image OpenAI corrompue.');
         }
 
-        return ['bytes' => $bytes, 'mime' => 'image/png', 'provider' => 'openai', 'model' => self::OPENAI_DEFAULT_MODEL];
+        return ['bytes' => $bytes, 'mime' => 'image/png', 'provider' => 'openai', 'model' => $modelKey];
     }
 
     private function client(string $url): GuardedClientInterface
