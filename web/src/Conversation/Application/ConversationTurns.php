@@ -358,7 +358,7 @@ class ConversationTurns
         $model = $this->model($conversation);
         $body = [
             'model' => $model->getModelKey(),
-            'max_tokens' => 16000,
+            'max_tokens' => 32000,
             'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today(),
             'messages' => $this->history($conversation),
             'stream' => true,

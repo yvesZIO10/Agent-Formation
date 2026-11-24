@@ -24,8 +24,8 @@ class ClaudeRelay
 {
     private const API_VERSION = '2026-10-21';
     private const MAX_ANSWER_BYTES = 10 * 1024 * 1024;
-    /** Under the 300 s nginx gives PHP. Nothing comes back before the end. */
-    private const MAX_SECONDS = 280.0;
+    /** Under STALE_SECONDS (360 s) so complex 5+ scene 3D compositions stream cleanly to completion. */
+    private const MAX_SECONDS = 340.0;
 
     public function __construct(
         private GuardedClientInterface $http,
