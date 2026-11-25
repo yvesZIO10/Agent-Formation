@@ -52,7 +52,7 @@ const rkatex = (md) => {
                 content: content,
                 lines: [startLine, state.line],
                 level: state.level,
-                block: false
+                block: true
             });
             return true;
         }
@@ -87,34 +87,87 @@ const rkatex = (md) => {
             content: content,
             lines: [startLine, state.line],
             level: state.level,
-            block: false
+            block: true
         });
         return true;
     };
 
     /**
-     * Parse inline KaTeX delimited by \( and \)
+     * Parse block KaTeX delimited by $$ ... $$
+     */
+    const parseDollarBlockKatex = (state, startLine, endLine) => {
+        let pos = state.bMarks[startLine] + state.tShift[startLine];
+        let max = state.eMarks[startLine];
+        if (pos + 2 > max || state.src.slice(pos, pos + 2) !== '$$') { return false; }
+        pos += 2;
+
+        // Single-line $$ ... $$
+        const sameLineEnd = state.src.indexOf('$$', pos);
+        if (sameLineEnd !== -1 && sameLineEnd < max) {
+            const content = state.src.slice(pos, sameLineEnd).trim();
+            if (!content) { return false; }
+            state.line = startLine + 1;
+            state.tokens.push({ type: 'katex', params: null, content, lines: [startLine, state.line], level: state.level, block: true });
+            return true;
+        }
+
+        let nextLine = startLine;
+        let found = false;
+        while (++nextLine < endLine && nextLine - startLine <= 100) {
+            const lPos = state.bMarks[nextLine] + state.tShift[nextLine];
+            const lMax = state.eMarks[nextLine];
+            if (state.src.slice(lPos, lMax).trim() === '$$') {
+                found = true;
+                break;
+            }
+        }
+        if (!found) { return false; }
+        state.line = nextLine + 1;
+        const content = state.getLines(startLine + 1, nextLine, state.tShift[startLine], false).trim();
+        state.tokens.push({ type: 'katex', params: null, content, lines: [startLine, state.line], level: state.level, block: true });
+        return true;
+    };
+
+    /**
+     * Parse inline KaTeX delimited by \( and \) or $ ... $
      */
     const parseInlineKatex = (state, silent) => {
         const start = state.pos;
         const max = state.posMax;
 
-        if (state.src.slice(start, start + inlineStart.length) !== inlineStart) { return false; }
-
-        let end = state.src.indexOf(inlineEnd, start + inlineStart.length);
-        if (end === -1) { return false; }
-
-        if (!silent) {
-            const content = state.src.slice(start + inlineStart.length, end).trim();
-            state.push({
-                type: 'katex',
-                content: content,
-                block: false,
-                level: state.level
-            });
+        if (state.src.slice(start, start + inlineStart.length) === inlineStart) {
+            const end = state.src.indexOf(inlineEnd, start + inlineStart.length);
+            if (end === -1) { return false; }
+            if (!silent) {
+                const content = state.src.slice(start + inlineStart.length, end).trim();
+                state.push({ type: 'katex', content, block: false, level: state.level });
+            }
+            state.pos = end + inlineEnd.length;
+            return true;
         }
 
-        state.pos = end + inlineEnd.length;
+        // Standard inline $...$ (avoid matching currency like "$100" or "$ 5" or "$$").
+        if (state.src[start] !== '$' || state.src[start + 1] === '$') { return false; }
+        if (start > 0 && state.src[start - 1] === '\\') { return false; }
+        if (start + 1 >= max || /\s/.test(state.src[start + 1])) { return false; }
+
+        let end = start + 1;
+        while (end < max) {
+            if (state.src[end] === '\\') { end += 2; continue; }
+            if (state.src[end] === '$') { break; }
+            if (state.src[end] === '\n') { return false; }
+            end++;
+        }
+        if (end >= max || end === start + 1 || /\s/.test(state.src[end - 1])) { return false; }
+        if (end + 1 < max && /\d/.test(state.src[end + 1])) { return false; }
+
+        const content = state.src.slice(start + 1, end).trim();
+        if (!content || /^\d+([.,]\d+)?$/.test(content)) { return false; }
+
+        if (!silent) {
+            state.push({ type: 'katex', content, block: false, level: state.level });
+        }
+        state.pos = end + 1;
         return true;
     };
 
@@ -122,8 +175,14 @@ const rkatex = (md) => {
     md.block.ruler.before('blockquote', 'katex_block', parseBlockKatex, {
         alt: ['paragraph', 'reference', 'blockquote', 'list']
     });
+    md.block.ruler.before('katex_block', 'katex_dollar_block', parseDollarBlockKatex, {
+        alt: ['paragraph', 'reference', 'blockquote', 'list']
+    });
 
-    md.renderer.rules.katex = (tokens, idx) => renderKatex(tokens[idx].content, tokens[idx].block);
+    md.renderer.rules.katex = (tokens, idx) => {
+        const rendered = renderKatex(tokens[idx].content, tokens[idx].block);
+        return tokens[idx].block ? `<div class="katex-block">${rendered}</div>` : rendered;
+    };
 };
 
 var md = new Remarkable({
@@ -156,7 +215,8 @@ var md = new Remarkable({
 md.use(linkify);
 md.use(rkatex);
 
-export function markdownToHtml(text, animate = false, scope = '') {
+export function markdownToHtml(text, animate = false, scope = '', options = {}) {
+    const nativeCode = Boolean(options?.nativeCode);
     // Preprocess the text to handle KaTeX blocks
     text = preprocessKaTeX(text);
 
@@ -237,21 +297,64 @@ export function markdownToHtml(text, animate = false, scope = '') {
         wrapWords(elem);
     }
 
+    // Wrap tables so wide comparison tables scroll horizontally instead of breaking layout.
+    elem.querySelectorAll('table').forEach((table) => {
+        if (table.parentElement?.classList.contains('table-scroll')) {
+            return;
+        }
+        const wrapper = document.createElement('div');
+        wrapper.className = 'table-scroll';
+        table.parentNode.insertBefore(wrapper, table);
+        wrapper.appendChild(table);
+    });
+
     elem.querySelectorAll('pre code').forEach((el) => {
-        const text = el.innerText.trim();
-        const match = el.className.match(/language-(\w+)/);
+        const pre = el.closest('pre');
+        const rawText = (el.textContent || '').replace(/\n$/, '');
+        const match = el.className.match(/language-([\w+-]+)/);
         const lang = match ? match[1] : 'text';
 
-        // Create x-code element with code as textContent
-        // Don't call setContent() - let connectedCallback handle it when attached to document
+        if (nativeCode) {
+            // Product React UI: render real syntax-highlighted block with language header & Copy button (no <x-code>).
+            el.classList.add('hljs');
+            const box = document.createElement('div');
+            box.className = 'code-block';
+
+            const head = document.createElement('div');
+            head.className = 'code-header';
+
+            const langLabel = document.createElement('span');
+            langLabel.className = 'code-lang';
+            langLabel.textContent = lang;
+
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'code-copy';
+            copyBtn.setAttribute('data-code', encodeURIComponent(rawText));
+            copyBtn.textContent = __('Copy');
+
+            head.appendChild(langLabel);
+            head.appendChild(copyBtn);
+            pre.parentNode.insertBefore(box, pre);
+            box.appendChild(head);
+            box.appendChild(pre);
+            return;
+        }
+
+        // Legacy Alpine UI: x-code custom element handles highlighting.
         const codeEl = document.createElement('x-code');
         codeEl.setAttribute('language', lang);
-        codeEl.textContent = text;
+        codeEl.textContent = rawText.trim();
 
-        el.closest('pre').replaceWith(codeEl);
+        pre.replaceWith(codeEl);
     });
 
     return elem.innerHTML;
+}
+
+/** Product React UI helper: real highlighted code blocks + copy button + scrollable tables + KaTeX. */
+export function markdownToProductHtml(text, scope = '') {
+    return markdownToHtml(text || '', false, scope, { nativeCode: true });
 }
 
 /** `fn1`, `fnref1`, `fnref1:1` — everything Remarkable's footnote rule emits. */

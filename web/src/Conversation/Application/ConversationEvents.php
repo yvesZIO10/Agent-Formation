@@ -86,6 +86,25 @@ class ConversationEvents
         return implode('', $pieces);
     }
 
+    /** The streamed Extended Thinking text so far for an answer still in progress. */
+    public function thinkingSoFar(ConversationEntity $conversation, string $messageId, int $seq): string
+    {
+        $pieces = $this->db->fetchFirstColumn(
+            "SELECT JSON_UNQUOTE(JSON_EXTRACT(data, '$.text')) FROM conversation_event"
+                . " WHERE workspace_id = ? AND conversation_id = ? AND seq <= ? AND type = 'thinking-delta'"
+                . " AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.message_id')) = ? ORDER BY seq",
+            [
+                $conversation->getWorkspace()->getId()->getValue()->getBytes(),
+                $conversation->getId()->getValue()->getBytes(),
+                $seq,
+                $messageId,
+            ],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::INTEGER, ParameterType::STRING],
+        );
+
+        return implode('', $pieces);
+    }
+
     public function last(ConversationEntity $conversation): int
     {
         return (int) $this->db->fetchOne(

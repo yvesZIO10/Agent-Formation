@@ -105,6 +105,7 @@ final class GenerateSceneImagesTool extends TrainingTool
         $narration = $asset->getNarration() ?? [];
         $storedAssets = is_array($narration['assets'] ?? null) ? $narration['assets'] : [];
         $configuredModel = $this->generator->configuredModel();
+        $assetUrlBase = sprintf('/api/workspaces/%s/media/%s/assets/', $conversation->getWorkspace()->getId(), $asset->getId());
         $generated = [];
 
         foreach ($rawImages as $item) {
@@ -126,7 +127,7 @@ final class GenerateSceneImagesTool extends TrainingTool
             $hash = hash('sha256', json_encode(['image_raster', $prompt, $aspect, $configuredModel], JSON_THROW_ON_ERROR));
             $existing = $storedAssets[$name] ?? null;
             if (is_array($existing) && ($existing['hash'] ?? '') === $hash && is_string($existing['key'] ?? null) && $this->store->size($existing['key']) !== null) {
-                $generated[] = ['name' => $name, 'path' => "assets/{$name}", 'aspect' => $aspect, 'cached' => true];
+                $generated[] = ['name' => $name, 'path' => "assets/{$name}", 'url' => $assetUrlBase . $name, 'aspect' => $aspect, 'cached' => true];
                 continue;
             }
 
@@ -141,7 +142,7 @@ final class GenerateSceneImagesTool extends TrainingTool
                 'provider' => $result['provider'],
                 'model' => $result['model'],
             ];
-            $generated[] = ['name' => $name, 'path' => "assets/{$name}", 'aspect' => $aspect, 'cached' => false];
+            $generated[] = ['name' => $name, 'path' => "assets/{$name}", 'url' => $assetUrlBase . $name, 'aspect' => $aspect, 'cached' => false];
         }
 
         $narration['assets'] = $storedAssets;
