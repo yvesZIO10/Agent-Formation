@@ -33,7 +33,11 @@ class LessonEntity implements WorkspaceScoped
     public const VIDEO = 'video';
     /** Its questions and rules are in its QuizEntity (palier 3). */
     public const QUIZ = 'quiz';
-    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ];
+    /** A planned placeholder lesson (« à produire ») that blocks publication until fulfilled (PR 4). */
+    public const PLANNED = 'planned';
+    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::PLANNED];
+    /** Concrete (non-planned) lesson kinds a planned slot can be fulfilled into. */
+    public const CONCRETE_TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ];
     /** The kinds whose content is a file the creator sent. */
     public const WITH_FILE = [self::AUDIO, self::DOCUMENT, self::VIDEO];
 
@@ -123,6 +127,11 @@ class LessonEntity implements WorkspaceScoped
         return $this->type;
     }
 
+    public function isPlanned(): bool
+    {
+        return $this->type === self::PLANNED;
+    }
+
     public function getTitle(): string
     {
         return $this->title;
@@ -199,6 +208,35 @@ class LessonEntity implements WorkspaceScoped
             throw new InvalidArgumentException('A text has ' . self::BODY_MAX . ' characters at most.');
         }
         $this->body = $body;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    /** Planning brief for a « à produire » lesson: what video, tutorial or content will fill this slot. */
+    public function plan(string $brief): void
+    {
+        $this->only(self::PLANNED);
+        $brief = trim($brief);
+        if (mb_strlen($brief) > self::BODY_MAX) {
+            throw new InvalidArgumentException('A planning brief has ' . self::BODY_MAX . ' characters at most.');
+        }
+        $this->body = $brief;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    /**
+     * Converts a « à produire » placeholder into a concrete lesson in place,
+     * keeping its id, section, rank and title intact.
+     */
+    public function fulfillAs(string $type): void
+    {
+        $this->only(self::PLANNED);
+        if (!in_array($type, self::CONCRETE_TYPES, true)) {
+            throw new InvalidArgumentException('A planned lesson must be fulfilled as a tutorial, text, link, video, audio, document or quiz.');
+        }
+        $this->type = $type;
+        if ($type !== self::TEXT) {
+            $this->body = null;
+        }
         $this->updatedAt = new DateTimeImmutable();
     }
 

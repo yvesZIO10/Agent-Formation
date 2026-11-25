@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Award, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Lock, Paperclip } from 'lucide-react';
+import { ArrowLeft, Award, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Lock, Paperclip } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
@@ -22,10 +22,10 @@ import { AssistantThread } from './assistant';
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
 
-const icons = { tutorial: FileVideo, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks };
+const icons = { tutorial: FileVideo, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks, planned: Clock };
 
 /** What a lesson is, in the words of who learns. */
-const kinds = () => ({ tutorial: __('Video'), video: __('Video'), audio: __('Audio'), document: __('PDF'), text: __('Reading'), link: __('Link'), quiz: __('Quiz') });
+const kinds = () => ({ tutorial: __('Video'), video: __('Video'), audio: __('Audio'), document: __('PDF'), text: __('Reading'), link: __('Link'), quiz: __('Quiz'), planned: __('À produire') });
 
 /** « 3 lessons · 12 min », for a section. */
 function sectionLine(lessons) {
@@ -183,6 +183,16 @@ function LessonContent({ lesson, workspace, base, startAt = 0, onTime, quizOf })
             );
         case 'quiz':
             return <QuizPlayer quizOf={quizOf} lessonId={lesson.id} />;
+        case 'planned':
+            return (
+                <div className="grid gap-2 rounded-xl border border-warning/30 bg-warning/10 p-6 text-sm">
+                    <p className="flex items-center gap-2 font-medium text-label-1">
+                        <Clock className="size-4 text-warning" aria-hidden />
+                        {__('Leçon à produire')}
+                    </p>
+                    <p className="text-label-2">{lesson.brief || __('Cette leçon fait partie du programme et reste à produire avant la publication.')}</p>
+                </div>
+            );
         default:
             return null;
     }

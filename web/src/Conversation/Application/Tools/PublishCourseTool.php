@@ -37,7 +37,7 @@ final class PublishCourseTool extends TrainingTool
             'name' => $this->name(),
             'description' => "Propose de publier une formation : elle entre dans le catalogue de l'entreprise, que ses salariés voient. "
                 . "Une carte apparaît dans le fil : seul le clic du créateur publie, jamais une réponse écrite. "
-                . "L'identifiant vient de build_course ou de find_tutorials (courses). Une formation sans leçon, ou dont une vidéo n'est pas prête, ne se publie pas.",
+                . "L'identifiant vient de build_course ou de find_tutorials (courses). Une formation sans leçon, contenant des leçons « à produire », un quiz sans question ou une vidéo non prête ne se publie pas.",
             'input_schema' => $this->schema([
                 'course' => ['type' => 'string', 'description' => "L'identifiant de la formation."],
             ], ['course']),
