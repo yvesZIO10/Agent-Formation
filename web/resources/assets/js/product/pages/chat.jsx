@@ -595,7 +595,7 @@ function MountOfCard({ call, video, workspace }) {
                         <div className={cn('grid gap-2', images.length >= 3 ? 'grid-cols-3' : 'grid-cols-2')}>
                             {images.map(([url, label]) => (
                                 <figure key={label} className="grid gap-1">
-                                    <img src={url} alt={label} className="aspect-video w-full rounded-lg border border-hairline object-cover" />
+                                    <img src={url} alt={label} className="max-h-56 w-full rounded-lg border border-hairline bg-fill-1 object-contain" />
                                     <figcaption className="text-xs text-label-3">{label}</figcaption>
                                 </figure>
                             ))}
