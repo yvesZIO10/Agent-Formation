@@ -653,7 +653,7 @@ function ConfirmationCard({ call, onDecide, workspace, video }) {
         const opened = done && call.result?.url;
         return (
             // One line that shrinks with the column: the title gives way, never the width of the thread.
-            <div className="mt-2 flex min-h-10 min-w-0 items-center gap-2 rounded-xl bg-fill-1/60 px-3 py-1.5 text-sm" data-testid="confirmation">
+            <div className="mt-2 flex min-h-10 min-w-0 items-center gap-2 rounded-xl bg-fill-1/60 px-3 py-1.5 text-sm first:mt-0" data-testid="confirmation">
                 {done ? <CircleCheck className="size-4 shrink-0 text-success" /> : <X className="size-4 shrink-0 text-label-3" />}
                 <span className="shrink-0 whitespace-nowrap font-medium text-label-1">{toolLabel(call.name)}</span>
                 {call.input?.version && <span className="shrink-0 whitespace-nowrap text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
@@ -673,7 +673,7 @@ function ConfirmationCard({ call, onDecide, workspace, video }) {
     }
 
     return (
-        <div className="mt-3 grid gap-3 rounded-xl border border-primary/25 bg-surface p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]" data-testid="confirmation">
+        <div className="mt-3 grid gap-3 rounded-xl border border-primary/25 bg-surface p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] first:mt-0" data-testid="confirmation">
             <div className="flex items-center gap-2 text-sm">
                 <CircleAlert className="size-[18px] text-primary" />
                 <p className="font-semibold">{toolLabel(call.name)}</p>
@@ -754,7 +754,7 @@ function DocumentCard({ call, onOpen }) {
             type="button"
             onClick={open}
             disabled={!done}
-            className="mt-2 flex w-full max-w-[380px] items-center gap-3 rounded-xl border border-stroke bg-surface px-3 py-2.5 text-left transition-colors duration-150 hover:bg-fill-1 disabled:cursor-default"
+            className="mt-2 flex w-full max-w-[380px] items-center gap-3 rounded-xl border border-stroke bg-surface px-3 py-2.5 text-left transition-colors duration-150 hover:bg-fill-1 disabled:cursor-default first:mt-0"
             data-testid="document-card"
         >
             {call.status === 'running' ? <Loader2 className="size-5 shrink-0 animate-spin text-label-3" /> : <FileText className="size-5 shrink-0 text-label-2" />}
@@ -865,7 +865,62 @@ function noteTone(text) {
     return { icon: Info, icon_class: 'text-label-3', box: 'border-hairline bg-fill-1/60' };
 }
 
-function Message({ message, onDecide, last, running, models, hasPendingCard, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo }) {
+function hasMessageContent(message) {
+    if (message.role === 'user' || message.note) {
+        return true;
+    }
+    return Boolean(
+        (message.text || '').trim()
+        || message.compacted
+        || message.status === 'streaming'
+        || message.status === 'failed'
+        || (message.thinking || '').trim()
+        || message.progress?.steps?.length
+        || (message.tool_calls || []).some((c) => c.confirm || c.name !== 'update_progress')
+        || message.generated_files?.length
+        || message.citations?.length,
+    );
+}
+
+function isCompactActivityMessage(message) {
+    if (message.role !== 'assistant' || message.note) {
+        return false;
+    }
+    if ((message.text || '').trim() || message.compacted || message.status === 'failed') {
+        return false;
+    }
+    if (message.progress?.steps?.length || message.generated_files?.length || message.citations?.length) {
+        return false;
+    }
+    const calls = message.tool_calls || [];
+    if (calls.some((c) => c.confirm || CANVAS_TOOLS.includes(c.name) || (c.status === 'done' && Array.isArray(c.result?.generated) && c.result.generated.length > 0))) {
+        return false;
+    }
+    return true;
+}
+
+function messageSpacing(prev, cur) {
+    if (!prev) {
+        return '';
+    }
+    if (cur.role === 'user') {
+        return 'mt-6';
+    }
+    if (prev.role === 'user') {
+        return 'mt-4';
+    }
+    const prevCompact = isCompactActivityMessage(prev);
+    const curCompact = isCompactActivityMessage(cur);
+    if (prevCompact && curCompact) {
+        return 'mt-1';
+    }
+    if (prevCompact || curCompact) {
+        return 'mt-2.5';
+    }
+    return 'mt-3.5';
+}
+
+function Message({ message, className, onDecide, last, running, models, hasPendingCard, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo }) {
     const [editText, setEditText] = useState(message.text || '');
     useEffect(() => {
         if (editing) {
@@ -876,7 +931,7 @@ function Message({ message, onDecide, last, running, models, hasPendingCard, onR
     if (message.role === 'user') {
         if (editing) {
             return (
-                <div className="motion-message grid gap-2 rounded-2xl border border-separator bg-surface p-3 shadow-float" data-testid="edit-message-box">
+                <div className={cn('motion-message grid gap-2 rounded-2xl border border-separator bg-surface p-3 shadow-float', className)} data-testid="edit-message-box">
                     <textarea
                         autoFocus
                         rows={3}
@@ -912,7 +967,7 @@ function Message({ message, onDecide, last, running, models, hasPendingCard, onR
             );
         }
         return (
-            <div className="motion-message group/user relative grid justify-items-end gap-1.5">
+            <div className={cn('motion-message group/user relative grid justify-items-end gap-1.5', className)}>
                 {message.files?.length > 0 && (
                     <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
                         {message.files.map((f) => <FileChip key={f.id} file={f} onZoom={onZoomFile} />)}
@@ -934,7 +989,7 @@ function Message({ message, onDecide, last, running, models, hasPendingCard, onR
     if (message.note) {
         const tone = noteTone(message.text);
         return (
-            <div className="motion-message" data-testid="assistant-message">
+            <div className={cn('motion-message', className)} data-testid="assistant-message">
                 <div className={cn('flex items-start gap-3 rounded-xl border px-3.5 py-3 text-sm leading-6', tone.box)} data-testid="platform-note">
                     <tone.icon className={cn('mt-0.5 size-[18px] shrink-0', tone.icon_class)} />
                     <p className="min-w-0 text-label-1">{message.text}</p>
@@ -949,7 +1004,7 @@ function Message({ message, onDecide, last, running, models, hasPendingCard, onR
     }
 
     return (
-        <div className="motion-message group/answer min-w-0" data-testid="assistant-message">
+        <div className={cn('motion-message group/answer min-w-0', className)} data-testid="assistant-message">
             {message.compacted && <CompactionDivider />}
             <ActivityProgress message={message} toolLabel={toolLabel} pageTools={PAGE_TOOLS} isRunning={running} hasPendingCard={hasPendingCard} />
             {message.text && <Markdown text={message.text} scope={message.id} />}
@@ -966,7 +1021,7 @@ function Message({ message, onDecide, last, running, models, hasPendingCard, onR
             {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} workspace={workspace} video={threadVideo} />)}
             <CitationsBar citations={message.citations} />
             {message.status === 'failed' && (
-                <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive">
+                <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive first:mt-0">
                     <CircleAlert className="size-4 shrink-0" />
                     <span className="min-w-0 flex-1">{message.error || __('The answer could not be finished.')}</span>
                     {!running && (
@@ -1169,7 +1224,7 @@ function Preparing({ video, request }) {
     }
     const Icon = phase === 'sending' ? Upload : phase === 'processing' ? Film : MONTAGE_PARTS[lit].icon;
     return (
-        <div className="motion-message my-4 flex items-start gap-3 rounded-2xl bg-fill-1 p-4" role="status" aria-live="polite" data-testid="video-preparing">
+        <div className="motion-message mt-4 flex items-start gap-3 rounded-2xl bg-fill-1 p-4" role="status" aria-live="polite" data-testid="video-preparing">
             <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-surface text-primary">
                 <span className="absolute inset-0 animate-ping rounded-full bg-primary/15 motion-reduce:hidden" aria-hidden />
                 <Icon key={phase === 'montage' ? lit : phase} className="motion-fade relative size-5" />
@@ -1301,7 +1356,7 @@ function Suggestions({ request, onPick, disabled }) {
         return null;
     }
     return (
-        <ul className="motion-message divide-y divide-hairline border-t border-hairline" data-testid="suggestions">
+        <ul className="motion-message mt-4 divide-y divide-hairline border-t border-hairline" data-testid="suggestions">
             {items.map((said) => (
                 <li key={said}>
                     <button
@@ -2121,32 +2176,39 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
                 <>
                     <div ref={scrollBox} onScroll={onThreadScroll} className="min-h-0 flex-1 overflow-y-auto">
                         {/* minmax(0, 1fr): a wide answer (a card, a table, a long link) never makes the thread wider than its column. */}
-                        <div className={cn(COLUMN, 'grid grid-cols-[minmax(0,1fr)] gap-5 pt-6 pb-14')} data-testid="thread">
-                            {messages.map((message) => (
-                                <Message
-                                    key={message.id}
-                                    message={message}
-                                    onDecide={decide}
-                                    running={running}
-                                    models={models}
-                                    hasPendingCard={messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending'))}
-                                    last={!running && message === messages.findLast((m) => m.role === 'assistant')}
-                                    onRegenerate={regenerate}
-                                    onRate={rate}
-                                    editing={editingId === message.id}
-                                    onStartEdit={(m) => setEditingId(m.id)}
-                                    onCancelEdit={() => setEditingId(null)}
-                                    onSubmitEdit={editMessage}
-                                    onZoomFile={setZoomFile}
-                                    onOpen={onOpen}
-                                    onOpenAnswer={openAnswer}
-                                    workspace={workspace}
-                                    // One player, under the latest « La vidéo est prête »: the voice-over replaces the filmed video.
-                                    video={message === messages.findLast((m) => m.note && m.text.startsWith(VIDEO_READY)) ? request?.video : null}
-                                    // The video of the thread, whatever the message: the card of a montage shows its preview.
-                                    threadVideo={request?.video}
-                                />
-                            ))}
+                        <div className={cn(COLUMN, 'grid grid-cols-[minmax(0,1fr)] pt-5 pb-14')} data-testid="thread">
+                            {(() => {
+                                const visibleMessages = messages.filter(hasMessageContent);
+                                const lastAssistant = messages.findLast((m) => m.role === 'assistant');
+                                const lastVideoReady = messages.findLast((m) => m.note && m.text.startsWith(VIDEO_READY));
+                                const pendingCard = messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending'));
+                                return visibleMessages.map((message, idx) => (
+                                    <Message
+                                        key={message.id}
+                                        className={messageSpacing(visibleMessages[idx - 1], message)}
+                                        message={message}
+                                        onDecide={decide}
+                                        running={running}
+                                        models={models}
+                                        hasPendingCard={pendingCard}
+                                        last={!running && message === lastAssistant}
+                                        onRegenerate={regenerate}
+                                        onRate={rate}
+                                        editing={editingId === message.id}
+                                        onStartEdit={(m) => setEditingId(m.id)}
+                                        onCancelEdit={() => setEditingId(null)}
+                                        onSubmitEdit={editMessage}
+                                        onZoomFile={setZoomFile}
+                                        onOpen={onOpen}
+                                        onOpenAnswer={openAnswer}
+                                        workspace={workspace}
+                                        // One player, under the latest « La vidéo est prête »: the voice-over replaces the filmed video.
+                                        video={message === lastVideoReady ? request?.video : null}
+                                        // The video of the thread, whatever the message: the card of a montage shows its preview.
+                                        threadVideo={request?.video}
+                                    />
+                                ));
+                            })()}
                             {!running && <Preparing video={request?.video} request={request} />}
                             {/* No suggestion while a card waits for its click, nor while the video is prepared: the card is the answer. */}
                             {!running && !videoPhase(request?.video, request) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
