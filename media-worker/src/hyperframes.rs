@@ -710,20 +710,33 @@ fn executer_hyperframes(dossier: &Path, args: &[String], timeout_s: u64) -> Resu
         }
         if Instant::now() > limite {
             let _ = enfant.kill();
+            let _ = enfant.wait();
             return Err("hyperframes n'a pas fini dans les temps".into());
         }
         std::thread::sleep(Duration::from_millis(150));
     }
 }
 
-/// Rend une composition HyperFrames en MP4 (4 workers parallèles pour exploiter le multi-cœur serveur).
+/// Rend une composition HyperFrames en MP4 (nettoie tout verrou orphelin, accélère le transport vidéo en JPG,
+/// et adapte le nombre de workers Chromium pour éviter la saturation CPU/RAM sur les films hybrides).
 pub fn rendre_mp4(dossier: &Path, sortie: &Path, fps: u32) -> Result<(), String> {
+    if let Ok(home) = std::env::var("HOME") {
+        let _ = fs::remove_file(Path::new(&home).join(".cache/hyperframes/locks/render.lock"));
+    }
+    let _ = fs::remove_file("/work/.cache/hyperframes/locks/render.lock");
+    let a_video_ia = fs::read_to_string(dossier.join("index.html"))
+        .map(|s| s.contains("<video"))
+        .unwrap_or(false);
+    let workers = if a_video_ia { "2" } else { "4" };
     let args = vec![
         "render".into(),
         "--no-browser-gpu".into(),
         "--no-low-memory-mode".into(),
+        "--no-wait".into(),
+        "--video-frame-format".into(),
+        "jpg".into(),
         "--workers".into(),
-        "4".into(),
+        workers.into(),
         "--output".into(),
         sortie.display().to_string(),
         "--fps".into(),
@@ -834,6 +847,7 @@ pub fn auditer_et_capturer(
         }
         if Instant::now() > limite {
             let _ = enfant.kill();
+            let _ = enfant.wait();
             return Err("qa-audit n'a pas fini dans les temps".into());
         }
         std::thread::sleep(Duration::from_millis(120));
