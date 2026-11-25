@@ -358,10 +358,9 @@ pub fn preparer_scenes_modulaires(
         let fname = format!("scene_{num}.html");
         fs::write(dir_scenes.join(&fname), html).map_err(|e| e.to_string())?;
         let tr = match transition.as_str() {
-            "wipe_left" | "wipe_up" | "circle_reveal" | "zoom_in" | "morph_flash" | "cut" => {
-                transition.as_str()
-            }
-            _ => "wipe_left",
+            "wipe_left" | "wipe_up" | "push_left" | "push_up" | "clock_wipe" | "circle_reveal"
+            | "zoom_in" | "morph_flash" | "cut" => transition.as_str(),
+            _ => "push_left",
         };
         transitions_js.push(format!("\"{tr}\""));
         iframes.push_str(&format!(
@@ -394,12 +393,20 @@ pub fn preparer_scenes_modulaires(
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="{total_s}" data-width="1920" data-height="1080">
+  <svg width="0" height="0" style="position:absolute;pointer-events:none">
+    <defs>
+      <filter id="hf-blur-x"><feGaussianBlur id="hf-blur-x-node" in="SourceGraphic" stdDeviation="0,0" /></filter>
+      <filter id="hf-blur-y"><feGaussianBlur id="hf-blur-y-node" in="SourceGraphic" stdDeviation="0,0" /></filter>
+    </defs>
+  </svg>
 {iframes}</div>
 <script>
 window.__timelines = window.__timelines || {{}};
 (function () {{
   var frames = Array.from(document.querySelectorAll('iframe.scene-frame'));
   var transitions = [{transitions_arr}];
+  var blurX = document.getElementById('hf-blur-x-node');
+  var blurY = document.getElementById('hf-blur-y-node');
   var raw = (window.__AUDIO_TIMING && Array.isArray(window.__AUDIO_TIMING.scenes)) ? window.__AUDIO_TIMING.scenes : [];
   var totalSec = {total_s};
   var plan = frames.map(function (_, i) {{
@@ -410,6 +417,27 @@ window.__timelines = window.__timelines || {{}};
     var step = totalSec / Math.max(1, frames.length);
     return {{ start: i * step, dur: step }};
   }});
+
+  function clockPolygon(p) {{
+    if (p <= 0) return 'polygon(50% 50%, 50% 0%, 50% 0%)';
+    if (p >= 1) return 'none';
+    var deg = p * 360;
+    var pts = ['50% 50%', '50% -50%'];
+    var corners = [
+      [45, '150% -50%'],
+      [135, '150% 150%'],
+      [225, '-50% 150%'],
+      [315, '-50% -50%']
+    ];
+    for (var i = 0; i < corners.length; i++) {{
+      if (deg > corners[i][0]) pts.push(corners[i][1]);
+    }}
+    var rad = (deg - 90) * Math.PI / 180;
+    var x = 50 + Math.cos(rad) * 140;
+    var y = 50 + Math.sin(rad) * 140;
+    pts.push(x.toFixed(2) + '% ' + y.toFixed(2) + '%');
+    return 'polygon(' + pts.join(', ') + ')';
+  }}
 
   function seekFrame(idx, localSec) {{
     var f = frames[idx];
@@ -442,6 +470,11 @@ window.__timelines = window.__timelines || {{}};
     var p = (window.Motion && typeof window.Motion.easeInOutCubic === 'function')
       ? window.Motion.easeInOutCubic(rawP)
       : rawP * rawP * (3 - 2 * rawP);
+    // Cinema whip-pan directional blur bell curve (peaks at p=0.5, exact 0 at rest so text is razor-sharp)
+    var vel = inTrans ? 4 * rawP * (1 - rawP) : 0;
+    var kind = transitions[active] || 'push_left';
+    if (blurX) blurX.setAttribute('stdDeviation', (kind === 'push_left' ? (vel * 22).toFixed(2) : (kind === 'wipe_left' ? (vel * 8).toFixed(2) : '0')) + ',0');
+    if (blurY) blurY.setAttribute('stdDeviation', '0,' + (kind === 'push_up' ? (vel * 18).toFixed(2) : (kind === 'wipe_up' ? (vel * 7).toFixed(2) : '0')));
 
     for (var j = 0; j < frames.length; j++) {{
       var el = frames[j];
@@ -449,14 +482,27 @@ window.__timelines = window.__timelines || {{}};
         el.style.visibility = 'visible';
         el.style.opacity = '1';
         el.style.zIndex = '10';
-        var kind = transitions[j] || 'wipe_left';
+        el.style.filter = 'none';
         if (inTrans) {{
-          if (kind === 'wipe_left') {{
+          if (kind === 'push_left') {{
+            el.style.clipPath = 'none';
+            el.style.transform = 'translateX(' + ((1 - p) * 1920).toFixed(2) + 'px)';
+            el.style.filter = vel > 0.04 ? 'url(#hf-blur-x)' : 'none';
+          }} else if (kind === 'push_up') {{
+            el.style.clipPath = 'none';
+            el.style.transform = 'translateY(' + ((1 - p) * 1080).toFixed(2) + 'px)';
+            el.style.filter = vel > 0.04 ? 'url(#hf-blur-y)' : 'none';
+          }} else if (kind === 'clock_wipe') {{
+            el.style.clipPath = clockPolygon(p);
+            el.style.transform = 'scale(' + (1.03 - 0.03 * p).toFixed(4) + ')';
+          }} else if (kind === 'wipe_left') {{
             el.style.clipPath = 'inset(0 0 0 ' + ((1 - p) * 100).toFixed(2) + '%)';
             el.style.transform = 'translateX(' + ((1 - p) * 48).toFixed(2) + 'px)';
+            el.style.filter = vel > 0.05 ? 'url(#hf-blur-x)' : 'none';
           }} else if (kind === 'wipe_up') {{
             el.style.clipPath = 'inset(' + ((1 - p) * 100).toFixed(2) + '% 0 0 0)';
             el.style.transform = 'translateY(' + ((1 - p) * 40).toFixed(2) + 'px)';
+            el.style.filter = vel > 0.05 ? 'url(#hf-blur-y)' : 'none';
           }} else if (kind === 'circle_reveal') {{
             el.style.clipPath = 'circle(' + (p * 125).toFixed(2) + '% at 50% 50%)';
             el.style.transform = 'scale(' + (1.06 - 0.06 * p).toFixed(4) + ')';
@@ -481,7 +527,16 @@ window.__timelines = window.__timelines || {{}};
         el.style.opacity = '1';
         el.style.zIndex = '5';
         el.style.clipPath = 'none';
-        el.style.transform = 'scale(' + (1 + 0.04 * p).toFixed(4) + ')';
+        if (kind === 'push_left') {{
+          el.style.transform = 'translateX(' + (-p * 1920).toFixed(2) + 'px)';
+          el.style.filter = vel > 0.04 ? 'url(#hf-blur-x)' : 'none';
+        }} else if (kind === 'push_up') {{
+          el.style.transform = 'translateY(' + (-p * 1080).toFixed(2) + 'px)';
+          el.style.filter = vel > 0.04 ? 'url(#hf-blur-y)' : 'none';
+        }} else {{
+          el.style.transform = 'scale(' + (1 + 0.04 * p).toFixed(4) + ')';
+          el.style.filter = 'none';
+        }}
         seekFrame(j, plan[j].dur);
       }} else {{
         el.style.visibility = 'hidden';
@@ -489,6 +544,7 @@ window.__timelines = window.__timelines || {{}};
         el.style.zIndex = '1';
         el.style.clipPath = 'none';
         el.style.transform = 'none';
+        el.style.filter = 'none';
       }}
     }}
   }}

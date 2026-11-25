@@ -108,6 +108,13 @@
     return lerp(y0, y1, p);
   }
 
+  /** Approximate instantaneous velocity of spring() (units/sec) for driving velocity-coupled motion blur. */
+  function springVelocity(elapsedSec, opts) {
+    if (elapsedSec <= 0) return 0;
+    var eps = 0.002;
+    return (spring(elapsedSec + eps, opts) - spring(Math.max(0, elapsedSec - eps), opts)) / (2 * eps);
+  }
+
   /** Asymmetric organic stagger (in seconds) so items never feel like robotic lockstep slides. */
   function staggerAsym(index, baseSec) {
     var b = baseSec || 0.09;
@@ -126,6 +133,7 @@
     easeOutQuint: easeOutQuint,
     easeInOutCubic: easeInOutCubic,
     spring: spring,
+    springVelocity: springVelocity,
     multiSpring: multiSpring,
     dualSpring: dualSpring,
     remap: remap,

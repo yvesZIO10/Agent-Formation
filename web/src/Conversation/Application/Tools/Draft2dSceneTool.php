@@ -30,7 +30,7 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 final class Draft2dSceneTool extends TrainingTool
 {
     public const MAX_SCENES = 12;
-    public const TRANSITIONS = ['wipe_left', 'wipe_up', 'circle_reveal', 'zoom_in', 'morph_flash', 'cut'];
+    public const TRANSITIONS = ['push_left', 'push_up', 'clock_wipe', 'wipe_left', 'wipe_up', 'circle_reveal', 'zoom_in', 'morph_flash', 'cut'];
     public const SFX_KINDS = ['click', 'pop', 'whoosh', 'swoosh', 'chime', 'success', 'typing', 'tick'];
 
     public function __construct(
@@ -69,7 +69,7 @@ final class Draft2dSceneTool extends TrainingTool
                     . '2) RÈGLE « SHOW, DON\'T TELL » : la voix explique, l\'écran MONTRE une action concrète en direct (max 5–7 mots de titre, ZÉRO liste à puces `01/02/03`, ZÉRO gros rond décoratif vide, ZÉRO slide PowerPoint). Varie radicalement le cadrage et la couleur de fond d\'une scène à l\'autre ! '
                     . '3) Physique de ressorts analytiques via `<script src="vendor/motion-physics.js"></script>` (`Motion.spring`, `Motion.multiSpring`, `Motion.dualSpring`, `Motion.remap`, `Motion.staggerAsym`), zéro transition CSS, zéro `will-change` sur du texte zoomé. Chiffres en `white-space: nowrap; font-variant-numeric: tabular-nums;`, bande basse de 130 px libre pour les sous-titres. '
                     . '4) Librairies locales disponibles dans la scène : `vendor/motion-physics.js`, `vendor/anime.min.js`, `vendor/three.min.js`, `vendor/lucide.min.js`, `vendor/open-peeps.js`, `vendor/studio-kit.css`, `logo.png`.'],
-                'transition' => ['type' => 'string', 'enum' => self::TRANSITIONS, 'description' => 'Transition physique d\'entrée de cette scène sur la précédente (`wipe_left`, `wipe_up`, `circle_reveal`, `zoom_in`, `morph_flash`, `cut`). Jamais un simple fondu mou.'],
+                'transition' => ['type' => 'string', 'enum' => self::TRANSITIONS, 'description' => 'Transition physique cinéma avec flou directionnel de mouvement (`push_left` whip-pan horizontal, `push_up` whip-tilt vertical, `clock_wipe` balayage radial, `wipe_left`, `wipe_up`, `circle_reveal`, `zoom_in`, `morph_flash`, `cut`). Jamais un simple fondu mou.'],
                 'sfx' => [
                     'type' => 'array',
                     'maxItems' => 10,
