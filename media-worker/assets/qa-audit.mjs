@@ -224,10 +224,17 @@ async function auditCurrentFrame(page, sceneIndex, timeSec, viewW, viewH) {
       const txt = directText(el);
       const fullTxt = (el.innerText || '').replace(/\s+/g, ' ').trim();
 
-      // Track visible canvases (3D / 2D) and images
+      // Track visible canvases (3D / 2D), kinetic SVGs, and images
       if (tag === 'CANVAS') {
         canvases.push({ el, rect, op });
         visibleForegroundCount++;
+        continue;
+      }
+      if (tag === 'svg' || tag === 'SVG') {
+        const shapes = el.querySelectorAll('path,rect,circle,ellipse,polygon,polyline,line,text,image');
+        if (shapes.length > 0 && rect.width >= 24 && rect.height >= 24) {
+          visibleForegroundCount++;
+        }
         continue;
       }
       if (tag === 'IMG' && rect.width >= 24 && rect.height >= 24) {
@@ -555,15 +562,22 @@ async function main() {
 
   try {
     const executablePath = process.env.HYPERFRAMES_BROWSER_PATH || '/usr/local/bin/chromium-offline';
+    const htmlPath = path.join(compDir, 'index.html');
+    const htmlText = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
+    const needsWebGL = /\b(webgl2?|three(\.module)?\.min\.js|THREE\.(WebGLRenderer|Scene)|getContext\s*\(\s*['"]webgl)/i.test(htmlText);
+    const launchArgs = [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      `--window-size=${viewW},${viewH}`,
+    ];
+    if (!needsWebGL) {
+      launchArgs.push('--disable-accelerated-2d-canvas', '--disable-gpu');
+    }
     browser = await puppeteer.launch({
       executablePath,
       headless: 'new',
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        `--window-size=${viewW},${viewH}`,
-      ],
+      args: launchArgs,
     });
     const page = await browser.newPage();
     await page.setViewport({ width: viewW, height: viewH, deviceScaleFactor: 1 });

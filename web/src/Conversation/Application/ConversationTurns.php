@@ -708,7 +708,7 @@ class ConversationTurns
                 }
                 $parts = [['type' => 'text', 'text' => $cleanJson]];
                 $frames = [];
-                foreach (array_slice($keys, 0, 16) as $frame) {
+                foreach (array_slice($keys, 0, 24) as $frame) {
                     if (!is_array($frame) || !is_string($frame['key'] ?? null)) {
                         continue;
                     }
@@ -732,8 +732,9 @@ class ConversationTurns
                         ]];
                     }
                 } else {
-                    // Pack 7..16 beat/scene captures into crisp 2x2 contact sheets (max 4 Vision images total).
-                    foreach (array_chunk($frames, 4) as $chunk) {
+                    // Pack 7..16 frames into 2x2 sheets (<=4 images) or 17..24 frames into 2 crisp 4x3 aspect-preserving sheets.
+                    $perSheet = count($frames) > 16 ? 12 : 4;
+                    foreach (array_chunk($frames, $perSheet) as $chunk) {
                         [$sheetBytes, $mime] = self::buildContactSheet($chunk);
                         if ($sheetBytes === null) {
                             continue;
@@ -789,46 +790,69 @@ class ConversationTurns
     }
 
     /**
-     * Arranges up to 4 rendered frames into a labeled 2x2 1280x720 JPEG contact sheet so Claude can
-     * inspect up to 16 beat-by-beat frames visually using at most 4 Vision image blocks.
+     * Arranges rendered frames into an aspect-ratio-preserving labeled JPEG contact sheet
+     * (2x2 for up to 4 frames, 4x3 for up to 12 frames -> supports up to 24 beat + transition
+     * frames across 2 crisp Vision images without distorting 1:1 or 9:16 compositions).
      *
      * @param list<array{scene:int,raw:string}> $chunk
      * @return array{0:?string,1:string}
      */
-    private static function buildContactSheet(array $chunk): array
+    public static function buildContactSheet(array $chunk): array
     {
         if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
             return self::optimizeVisionFrame($chunk[0]['raw']);
         }
-        $cellW = 640;
-        $cellH = 360;
-        $cols = 2;
-        $rows = count($chunk) > 2 ? 2 : 1;
-        $sheet = imagecreatetruecolor($cellW * $cols, $cellH * $rows);
+        $count = min(12, count($chunk));
+        if ($count === 0) {
+            return [null, 'image/jpeg'];
+        }
+        // Detect natural frame aspect ratio from the first readable frame (never squash 1:1 or 9:16 into 16:9!)
+        $srcW = 1920;
+        $srcH = 1080;
+        foreach (array_slice($chunk, 0, $count) as $item) {
+            $probe = @imagecreatefromstring($item['raw']);
+            if ($probe instanceof \GdImage) {
+                $srcW = max(1, imagesx($probe));
+                $srcH = max(1, imagesy($probe));
+                break;
+            }
+        }
+        $cols = $count > 4 ? 4 : 2;
+        $rows = (int) ceil($count / $cols);
+        $maxCellW = $cols === 4 ? 400 : 600;
+        $maxCellH = $cols === 4 ? 400 : 600;
+        $scale = min($maxCellW / $srcW, $maxCellH / $srcH);
+        $cellW = max(120, (int) round($srcW * $scale));
+        $cellH = max(120, (int) round($srcH * $scale));
+        $pad = 4;
+
+        $sheetW = $cols * $cellW + ($cols + 1) * $pad;
+        $sheetH = $rows * $cellH + ($rows + 1) * $pad;
+        $sheet = imagecreatetruecolor($sheetW, $sheetH);
         if (!$sheet instanceof \GdImage) {
             return self::optimizeVisionFrame($chunk[0]['raw']);
         }
-        $bg = imagecolorallocate($sheet, 14, 16, 20);
-        $badgeBg = imagecolorallocatealpha($sheet, 0, 0, 0, 42);
+        $bg = imagecolorallocate($sheet, 18, 20, 24);
+        $badgeBg = imagecolorallocatealpha($sheet, 0, 0, 0, 38);
         $white = imagecolorallocate($sheet, 255, 255, 255);
-        imagefilledrectangle($sheet, 0, 0, $cellW * $cols, $cellH * $rows, $bg);
+        imagefilledrectangle($sheet, 0, 0, $sheetW, $sheetH, $bg);
 
-        foreach (array_slice($chunk, 0, 4) as $idx => $item) {
+        foreach (array_slice($chunk, 0, $count) as $idx => $item) {
             $src = @imagecreatefromstring($item['raw']);
             if (!$src instanceof \GdImage) {
                 continue;
             }
-            $dx = ($idx % $cols) * $cellW;
-            $dy = intdiv($idx, $cols) * $cellH;
+            $dx = $pad + ($idx % $cols) * ($cellW + $pad);
+            $dy = $pad + intdiv($idx, $cols) * ($cellH + $pad);
             imagecopyresampled($sheet, $src, $dx, $dy, 0, 0, $cellW, $cellH, imagesx($src), imagesy($src));
-            imagedestroy($src);
-            imagefilledrectangle($sheet, $dx + 8, $dy + 8, $dx + 64, $dy + 30, $badgeBg);
-            imagestring($sheet, 4, $dx + 14, $dy + 11, '#' . $item['scene'], $white);
+            $label = '#' . $item['scene'];
+            $bw = 16 + strlen($label) * 9;
+            imagefilledrectangle($sheet, $dx + 6, $dy + 6, $dx + 6 + $bw, $dy + 28, $badgeBg);
+            imagestring($sheet, 4, $dx + 12, $dy + 9, $label, $white);
         }
         ob_start();
-        imagejpeg($sheet, null, 84);
+        imagejpeg($sheet, null, 85);
         $jpeg = (string) ob_get_clean();
-        imagedestroy($sheet);
 
         return $jpeg !== '' ? [$jpeg, 'image/jpeg'] : [null, 'image/jpeg'];
     }

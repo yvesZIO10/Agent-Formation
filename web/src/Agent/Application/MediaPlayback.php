@@ -39,6 +39,38 @@ class MediaPlayback
         return $this->em->getRepository(MediaAssetEntity::class)->findOneBy(['trainingRequest' => $request], ['createdAt' => 'DESC']);
     }
 
+    /** Lightweight card summary for the thread progress bar and clickable video artifact card. */
+    /** @return array<string,mixed> */
+    public function summary(MediaAssetEntity $asset): array
+    {
+        $ready = $asset->getStatus() === MediaAssetEntity::READY;
+        $output = $asset->getOutput();
+        $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+        $topRendition = is_array($output['renditions'][0] ?? null) ? $output['renditions'][0] : [];
+        $width = (int) ($comp['width'] ?? ($topRendition['width'] ?? 1920));
+        $height = (int) ($comp['height'] ?? ($topRendition['height'] ?? 1080));
+        $rawFrames = $asset->getNarration()['preview']['images']['frames'] ?? [];
+        $frames = is_array($rawFrames) ? array_values(array_filter($rawFrames, 'is_string')) : [];
+        $posterName = $ready && is_string($output['poster'] ?? null) ? $output['poster'] : null;
+        $previewName = $frames[0] ?? (is_string($asset->getNarration()['preview']['images']['title'] ?? null) ? $asset->getNarration()['preview']['images']['title'] : null);
+
+        return [
+            'id' => (string) $asset->getId(),
+            'title' => $this->tutorialTitle($asset),
+            'status' => $asset->getStatus(),
+            'is_2d' => $asset->is2d(),
+            'width' => $width > 0 ? $width : 1920,
+            'height' => $height > 0 ? $height : 1080,
+            'duration_ms' => $asset->getDurationMs(),
+            'retouch' => $asset->getRetouch(),
+            'failure_reason' => $asset->getFailureReason(),
+            'montage' => $asset->getMontage(),
+            'poster_url' => $posterName !== null ? $this->store->getUrl($asset->prefix() . 'hls/' . $posterName, self::LINK_SECONDS) : null,
+            'preview_url' => $previewName !== null ? $this->store->getUrl($asset->prefix() . 'hls/' . $previewName, self::LINK_SECONDS) : null,
+            'preview_count' => count($frames),
+        ];
+    }
+
     /** @return array<string,mixed> */
     public function view(MediaAssetEntity $asset, string $base): array
     {
@@ -53,14 +85,25 @@ class MediaPlayback
         $topRendition = is_array($output['renditions'][0] ?? null) ? $output['renditions'][0] : [];
         $width = (int) ($comp['width'] ?? ($topRendition['width'] ?? 1920));
         $height = (int) ($comp['height'] ?? ($topRendition['height'] ?? 1080));
+        $fps = (int) ($comp['fps'] ?? ($asset->getNarration()['render_qa']['video']['fps'] ?? 0));
+        $rawMusic = is_array($asset->getNarration()['music'] ?? null) ? $asset->getNarration()['music'] : null;
+        $music = $rawMusic === null ? null : [
+            'bpm' => isset($rawMusic['bpm']) ? round((float) $rawMusic['bpm'], 1) : null,
+            'drop_s' => isset($rawMusic['drop_s']) ? round((float) $rawMusic['drop_s'], 2) : null,
+            'target_drop_s' => isset($rawMusic['target_drop_s']) ? round((float) $rawMusic['target_drop_s'], 2) : null,
+            'duration_s' => isset($rawMusic['duration_s']) ? round((float) $rawMusic['duration_s'], 2) : null,
+        ];
 
         return [
             'id' => (string) $asset->getId(),
+            'title' => $this->tutorialTitle($asset),
             'status' => $asset->getStatus(),
             'is_2d' => $asset->is2d(),
             'width' => $width > 0 ? $width : 1920,
             'height' => $height > 0 ? $height : 1080,
+            'fps' => $fps > 0 ? $fps : null,
             'duration_ms' => $asset->getDurationMs(),
+            'music' => $music,
             'failure_reason' => $asset->getFailureReason(),
             'poster_url' => $image($output['poster'] ?? null),
             'master_url' => $ready ? "{$base}/hls/master" : null,

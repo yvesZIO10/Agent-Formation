@@ -366,7 +366,7 @@ class MediaJobs
         $customTimes = is_array($comp['preview_times'] ?? null) ? $comp['preview_times'] : [];
         if ($customTimes !== []) {
             $maxS = max(0.5, $plan['total_ms'] / 1000.0);
-            foreach (array_slice($customTimes, 0, 16) as $pt) {
+            foreach (array_slice($customTimes, 0, 24) as $pt) {
                 if (is_int($pt) || is_float($pt)) {
                     $snapshots[] = round(max(0.0, min($maxS, (float) $pt)), 3);
                 }
@@ -402,6 +402,7 @@ class MediaJobs
             'duration_ms' => $plan['total_ms'],
             'audio_timing' => $plan['audio_timing'],
             'word_timings' => $plan['word_timings'],
+            'music_timing' => self::musicTiming($asset),
             'snapshots_s' => $snapshots,
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'assets' => $this->sceneAssets($asset),
@@ -447,6 +448,8 @@ class MediaJobs
             'duration_ms' => $plan['total_ms'],
             'audio_timing' => $plan['audio_timing'],
             'word_timings' => $plan['word_timings'],
+            'music_timing' => self::musicTiming($asset),
+            'music_track' => $this->musicTrack($asset),
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'assets' => $this->sceneAssets($asset),
             'tempo' => Narrations::tempo($asset),
@@ -545,6 +548,44 @@ class MediaJobs
         usort($events, static fn(array $a, array $b): int => $a['at_ms'] <=> $b['at_ms']);
 
         return array_slice($events, 0, 40);
+    }
+
+    /** @return array<string,mixed>|null */
+    private static function musicTiming(MediaAssetEntity $asset): ?array
+    {
+        $m = $asset->getNarration()['music'] ?? null;
+        if (!is_array($m) || !is_string($m['key'] ?? null)) {
+            return null;
+        }
+        $bpm = (float) ($m['bpm'] ?? 120.0);
+
+        return [
+            'bpm' => $bpm,
+            'beat_s' => (float) ($m['beat_s'] ?? round(60.0 / max(60.0, $bpm), 4)),
+            'sixteenth_s' => (float) ($m['sixteenth_s'] ?? round(15.0 / max(60.0, $bpm), 4)),
+            'drop_s' => (float) ($m['drop_s'] ?? 0.0),
+            'target_drop_s' => isset($m['target_drop_s']) && (is_int($m['target_drop_s']) || is_float($m['target_drop_s'])) ? (float) $m['target_drop_s'] : null,
+            'offset_s' => (float) ($m['offset_s'] ?? 0.0),
+            'duration_s' => (float) ($m['duration_s'] ?? 30.0),
+        ];
+    }
+
+    /** @return array<string,mixed>|null */
+    private function musicTrack(MediaAssetEntity $asset): ?array
+    {
+        $m = $asset->getNarration()['music'] ?? null;
+        if (!is_array($m) || !is_string($m['key'] ?? null) || $m['key'] === '') {
+            return null;
+        }
+
+        return [
+            'url' => $this->store->getUrl($m['key'], self::LINK_SECONDS, inside: true),
+            'offset_s' => (float) ($m['offset_s'] ?? 0.0),
+            'bpm' => (float) ($m['bpm'] ?? 120.0),
+            'drop_s' => (float) ($m['drop_s'] ?? 0.0),
+            'target_drop_s' => isset($m['target_drop_s']) && (is_int($m['target_drop_s']) || is_float($m['target_drop_s'])) ? (float) $m['target_drop_s'] : null,
+            'duration_s' => (float) ($m['duration_s'] ?? 30.0),
+        ];
     }
 
     /**

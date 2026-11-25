@@ -798,7 +798,12 @@ fn preparer_composition_2d(dir_hf: &Path, tache: &Value, logo: Option<&Path>) ->
     }
     let html_brut = tache["html"].as_str().unwrap_or_default();
     hyperframes::verifier_html(html_brut)?;
-    let html = hyperframes::injecter_studio_meta(html_brut, &tache["audio_timing"], &tache["word_timings"]);
+    let html = hyperframes::injecter_studio_meta(
+        html_brut,
+        &tache["audio_timing"],
+        &tache["word_timings"],
+        &tache["music_timing"],
+    );
     hyperframes::preparer_dossier(dir_hf, &html, logo)
 }
 
@@ -860,7 +865,7 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
             a.iter()
                 .filter_map(Value::as_f64)
                 .map(|s| s.clamp(0.0, duree_s))
-                .take(16)
+                .take(24)
                 .collect()
         })
         .unwrap_or_else(|| vec![duree_s * 0.15, duree_s * 0.50, duree_s * 0.85]);
@@ -958,6 +963,21 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
     let soundtrack_wav = dossier.join("soundtrack.wav");
     let a_soundtrack = hyperframes::rendre_audio_web(&dir_hf, &soundtrack_wav)?;
 
+    let lyria_mp3 = dossier.join("lyria_music.mp3");
+    let a_musique = if let Some(url) = tache["music_track"]["url"].as_str().filter(|u| !u.is_empty()) {
+        recuperer(&plateforme.http, url, &lyria_mp3)?;
+        fs::metadata(&lyria_mp3).is_ok_and(|m| m.len() > 2000)
+    } else {
+        false
+    };
+    let piste_musique = a_musique.then(|| hyperframes::PisteMusique {
+        chemin: lyria_mp3.as_path(),
+        offset_s: tache["music_track"]["offset_s"].as_f64().unwrap_or(0.0).max(0.0),
+        bpm: tache["music_track"]["bpm"].as_f64(),
+        drop_s: tache["music_track"]["drop_s"].as_f64(),
+        target_drop_s: tache["music_track"]["target_drop_s"].as_f64(),
+    });
+
     let tempo = tache["tempo"].as_f64().unwrap_or(1.0).clamp(0.75, 1.5);
     let mut pistes = Vec::new();
     let mut debuts_ms = Vec::new();
@@ -1000,10 +1020,10 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
     let sfx_events = resoudre_sfx(tache, duree_ms);
     let tapis_musical = tache["music_bed"]
         .as_bool()
-        .unwrap_or(!a_soundtrack && !pistes.is_empty());
+        .unwrap_or(!a_soundtrack && !a_musique && !pistes.is_empty());
     let end_fade_s = tache["end_fade_s"].as_f64().unwrap_or(0.0).clamp(0.0, 10.0);
     let mut audio_qa = Value::Null;
-    let finale = if !pistes.is_empty() || !sfx_events.is_empty() || incruste.is_some() || a_soundtrack {
+    let finale = if !pistes.is_empty() || !sfx_events.is_empty() || incruste.is_some() || a_soundtrack || a_musique {
         let out = dossier.join("scene_2d_montee.mp4");
         if let Some(aqa) = hyperframes::monter_2d(
             &brute,
@@ -1011,6 +1031,7 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
             &debuts_ms,
             &sfx_events,
             a_soundtrack.then_some(soundtrack_wav.as_path()),
+            piste_musique.as_ref(),
             tapis_musical,
             duree_ms,
             Some(tempo),

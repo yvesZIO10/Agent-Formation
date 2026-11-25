@@ -48,6 +48,13 @@ function toolDetail(call) {
             return input.count ? `${input.count} photos réelles` : null;
         case 'prepare_voiceover':
             return Array.isArray(input.lines) ? `${input.lines.length} lignes + Whisper` : null;
+        case 'generate_music': {
+            const parts = [];
+            if (result.bpm) parts.push(`${Math.round(result.bpm)} BPM`);
+            if (typeof result.drop_s === 'number') parts.push(`drop ${result.drop_s.toFixed(1)}s`);
+            if (typeof result.duration_s === 'number') parts.push(`${Math.round(result.duration_s)}s`);
+            return parts.length ? parts.join(' · ') : (input.duration_mode === 'full' ? 'piste complète' : 'piste 30s');
+        }
         default:
             return null;
     }

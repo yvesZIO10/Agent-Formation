@@ -57,9 +57,9 @@ final class Draft2dVideoTool extends TrainingTool
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre de la leçon 2D, ' . self::TITLE_MAX . ' caractères au plus.'],
                 'html' => ['type' => 'string', 'description' => 'Le document HTML complet autonome aux dimensions `width × height` (1920×1080 par défaut, ou 1440×1440 carré, 1080×1920 vertical ; aucune URL externe — les polices `Geist` 400..700, `Inter` 100..900 et `EB Garamond` sont déjà installées localement !). '
-                    . 'Accepte AU CHOIX : `window.__timelines["main"] = { seek(sec), time: seek }` avec `data-composition-id="main" data-duration="N"`, OU un fichier motion-design pur piloté par `window.seek(t)` (en secondes, sans animations CSS ni timers). '
-                    . 'TIMINGS MOT-À-MOT WHISPER : si tu as appelé `prepare_voiceover`, `window.__WORD_TIMINGS` (`{total_ms, total_s, phrases, words: [{word, start, end, step}]}`) est injecté automatiquement pour taper chaque mot exactement au moment prononcé et caler le drop musical. '
-                    . 'BANDE-SON WEB AUDIO + MIXAGE CINÉMA 3 BANDES (-14 LUFS) : si tu définis `window.renderAudio = async () => AudioBuffer` (via `OfflineAudioContext`, 48 kHz stéréo), le serveur la rend en WAV et — lorsqu\'il y a aussi une voix off — applique automatiquement un sidechain 3 bandes (graves 30 %, médiums 85 %, aigus 55 %, look-ahead 50 ms, hold 0,3 s, release 0,5 s), calibre chaque phrase à +9 dB dans 300 Hz–4 kHz et normalise à -14 LUFS (AAC 192k). '
+                    . 'Accepte AU CHOIX : `window.__timelines["main"] = { seek(sec), time: seek }` avec `data-composition-id="main" data-duration="N"`, OU un fichier motion-design pur piloté par `window.seek(t)` (en secondes, sans animations CSS ni timers) en **`<canvas>`** OU en **`<svg>` cinétique** (`shape-rendering: geometricPrecision`, `<feGaussianBlur>` directionnel piloté par la vitesse, `<feDropShadow>` doux — idéal pour la typo suisse, les UI produit et le morphing géométrique net !). '
+                    . 'TIMINGS MOT-À-MOT WHISPER & MUSIQUE LYRIA : si tu as appelé `prepare_voiceover`, `window.__WORD_TIMINGS` (`{total_ms, total_s, phrases, words: [{word, start, end, step}]}`) est injecté automatiquement. Si tu as appelé `generate_music`, `window.__MUSIC_TIMING` (`{bpm, beat_s, sixteenth_s, drop_s, target_drop_s, offset_s, duration_s}`) est injecté automatiquement pour caler tes battements et transitions sur le vrai tempo ! '
+                    . 'BANDE-SON STUDIO + MICRO-SFX + MIXAGE CINÉMA 3 BANDES (-14 LUFS) : quand tu as généré une vraie musique avec `generate_music`, le serveur l\'aligne automatiquement sur `music_target_drop_s` et la mixe en sidechain 3 bandes (graves 30 %, médiums 85 %, aigus 55 %, calibration +9 dB par phrase dans 300 Hz–4 kHz, `-14 LUFS`) ; tu peux EN PLUS définir `window.renderAudio = async () => AudioBuffer` pour des micro-SFX secs (clics, touches, whooshes, impacts) qui se superposent proprement par-dessus la musique ! Sans `generate_music`, `window.renderAudio` sert de bande-son complète. '
                     . 'PERFORMANCE CANVAS 60 IPS / 8 SOUS-IMAGES (CRUCIAL) : pré-calcule TOUS les flous de fond (`PHOTO_WASHES` sur mini-canvas 120×120), miniatures arrondies (`ROUNDED_PHOTOS` sur 220×220, zéro `ctx.clip()` dans les boucles de 120 images !) et polices UNE SEULE FOIS dans `window.READY = (async () => { ... })()`, et utilise `{ alpha: false }` sur le `<canvas>` principal. Ne fais JAMAIS `ctx.filter = "blur(...)"` sur le grand canvas 1440×1440/1920×1080 à chaque frame (fais le flou du verre liquide sur un mini-buffer 180×180 puis redessine-le dans le clip arrondi + anneau de bord 12 px grossi 1,06× !). '
                     . 'STANDARD STUDIO / APPLE / STRIPE / PROMPT-MOTION : '
                     . '1) **CONTINUITÉ PHYSIQUE TOTALE** : caméra qui dérive en continu (`1.00 → 1.04`, sans jamais retomber à `1.0` sur un raccord), fondus lissés `>= 0.30 s` (zéro pop-in brutal). '
@@ -88,11 +88,13 @@ final class Draft2dVideoTool extends TrainingTool
                 'motion_blur' => ['type' => 'boolean', 'description' => 'Active le flou de mouvement optique cinéma (cumul de sous-images par frame). Recommandé pour les showreels et films de lancement à 60 ips.'],
                 'motion_blur_subframes' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 8, 'description' => 'Nombre de sous-images de flou de mouvement par frame (1 à 8 ; ex. 3 pour standard cinéma, 8 pour qualité film de lancement ultra-fluide).'],
                 'end_fade_s' => ['type' => 'number', 'minimum' => 0, 'maximum' => 10, 'description' => 'Durée en secondes du fondu musical en courbe dB à la fin du film (ex. 2.0 sous le carton final).'],
+                'music_target_drop_s' => ['type' => 'number', 'minimum' => 0, 'maximum' => 180, 'description' => 'Seconde exacte du film où caler le vrai drop mesuré de la musique `generate_music` (ex. début de la phrase clé dans `word_timings`).'],
+                'music_offset_s' => ['type' => 'number', 'minimum' => 0, 'maximum' => 180, 'description' => 'Décalage manuel de départ (en secondes) dans la piste musicale générée (prioritaire sur `music_target_drop_s` si renseigné).'],
                 'preview_times' => [
                     'type' => 'array',
-                    'maxItems' => 16,
+                    'maxItems' => 24,
                     'items' => ['type' => 'number', 'minimum' => 0, 'maximum' => 300],
-                    'description' => 'Instants exacts (en secondes, jusqu\'à 16) à capturer et inspecter en Vision avant le rendu final (ex. un par battement ou temps fort : [0, 1, 2, 3, ...]).',
+                    'description' => 'Instants exacts (en secondes, jusqu\'à 24 : battements ET transitions intermédiaires) à capturer et inspecter en planche contact Vision avant le rendu final.',
                 ],
                 'music_bed' => ['type' => 'boolean', 'description' => 'Tapis musical discret automatique sous la voix off (désactivé automatiquement dès que `window.renderAudio` est défini ou si `false`).'],
                 'voice' => ['type' => 'string', 'description' => 'Identifiant de la voix off souhaitée (optionnel).'],
@@ -206,7 +208,7 @@ final class Draft2dVideoTool extends TrainingTool
         $previewTimes = [];
         if (is_array($input['preview_times'] ?? null)) {
             $totalSec = max(1.0, $cursorMs / 1000.0);
-            foreach (array_slice($input['preview_times'], 0, 16) as $pt) {
+            foreach (array_slice($input['preview_times'], 0, 24) as $pt) {
                 if (is_int($pt) || is_float($pt)) {
                     $previewTimes[] = round(max(0.0, min($totalSec, (float) $pt)), 3);
                 }
@@ -220,6 +222,24 @@ final class Draft2dVideoTool extends TrainingTool
         $endFadeS = isset($input['end_fade_s']) && (is_int($input['end_fade_s']) || is_float($input['end_fade_s']))
             ? round(max(0.0, min(10.0, (float) $input['end_fade_s'])), 2)
             : 0.0;
+
+        if (is_array($narration['music'] ?? null)) {
+            $music = $narration['music'];
+            if (isset($input['music_target_drop_s']) && (is_int($input['music_target_drop_s']) || is_float($input['music_target_drop_s']))) {
+                $td = round(max(0.0, min(180.0, (float) $input['music_target_drop_s'])), 3);
+                $music['target_drop_s'] = $td;
+                $music['offset_s'] = GenerateMusicTool::computeOffset(
+                    (float) ($music['drop_s'] ?? 0.0),
+                    $td,
+                    (float) ($music['bpm'] ?? 120.0),
+                    (float) ($music['duration_s'] ?? 30.0),
+                );
+            }
+            if (isset($input['music_offset_s']) && (is_int($input['music_offset_s']) || is_float($input['music_offset_s']))) {
+                $music['offset_s'] = round(max(0.0, min((float) ($music['duration_s'] ?? 180.0), (float) $input['music_offset_s'])), 3);
+            }
+            $narration['music'] = $music;
+        }
 
         $narration['edits'] = $edits;
         $narration['composition'] = [

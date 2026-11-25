@@ -280,9 +280,65 @@ function main() {
   const hasVoice = phrases.length > 0;
   const musL = new Float64Array(n);
   const musR = new Float64Array(n);
+  const webSfxL = new Float64Array(n);
+  const webSfxR = new Float64Array(n);
   let hasMusic = false;
+  let hasWebSfx = false;
+  let musicSource = 'none';
+  let appliedOffsetS = 0;
 
-  if (cfg.soundtrack_path && fs.existsSync(cfg.soundtrack_path)) {
+  if (cfg.music_path && fs.existsSync(cfg.music_path)) {
+    // Dedicated studio music track (e.g. Lyria 3) with drop alignment offset + smooth fade-in + seamless loop if shorter than film
+    const mus = decodeToFloatStereo(cfg.music_path, 1.0);
+    if (mus.n > 0) {
+      const reqOffsetS = Math.max(0, Number(cfg.music_offset_s || 0));
+      const offI = Math.min(Math.max(0, mus.n - SR), Math.round(reqOffsetS * SR));
+      appliedOffsetS = +(offI / SR).toFixed(3);
+      const xfade = Math.min(Math.round(1.2 * SR), Math.floor(mus.n / 4));
+      const loopSpan = Math.max(1, mus.n - xfade);
+      for (let i = 0; i < n; i++) {
+        const srcPos = offI + i;
+        if (srcPos < mus.n) {
+          musL[i] = mus.L[srcPos];
+          musR[i] = mus.R[srcPos];
+        } else {
+          // Seamless equal-power crossfaded wrap back to start of track
+          const wrap = (srcPos - mus.n) % loopSpan;
+          musL[i] = mus.L[wrap];
+          musR[i] = mus.R[wrap];
+          if (wrap < xfade && mus.n - xfade + wrap < mus.n) {
+            const u = wrap / Math.max(1, xfade);
+            const aIn = Math.sin(u * Math.PI * 0.5);
+            const aOut = Math.cos(u * Math.PI * 0.5);
+            const tailI = mus.n - xfade + wrap;
+            musL[i] = mus.L[wrap] * aIn + mus.L[tailI] * aOut;
+            musR[i] = mus.R[wrap] * aIn + mus.R[tailI] * aOut;
+          }
+        }
+      }
+      // Smooth 0.30s fade-in when slicing mid-track so there is never an onset click at t=0
+      if (offI > 0) {
+        const finN = Math.min(n, Math.round(0.30 * SR));
+        for (let i = 0; i < finN; i++) {
+          const g = 0.5 * (1 - Math.cos((Math.PI * i) / Math.max(1, finN)));
+          musL[i] *= g;
+          musR[i] *= g;
+        }
+      }
+      hasMusic = true;
+      musicSource = 'lyria';
+    }
+    // If window.renderAudio() ALSO produced crisp micro-SFX, layer them cleanly onto the SFX bus without vocal ducking!
+    if (cfg.soundtrack_path && fs.existsSync(cfg.soundtrack_path)) {
+      const ws = decodeToFloatStereo(cfg.soundtrack_path, 1.0);
+      const len = Math.min(ws.n, n);
+      for (let i = 0; i < len; i++) {
+        webSfxL[i] = ws.L[i];
+        webSfxR[i] = ws.R[i];
+      }
+      hasWebSfx = len > 0;
+    }
+  } else if (cfg.soundtrack_path && fs.existsSync(cfg.soundtrack_path)) {
     const mus = decodeToFloatStereo(cfg.soundtrack_path, 1.0);
     const len = Math.min(mus.n, n);
     for (let i = 0; i < len; i++) {
@@ -290,6 +346,7 @@ function main() {
       musR[i] = mus.R[i];
     }
     hasMusic = true;
+    musicSource = 'web_audio';
   } else if (cfg.music_bed && hasVoice) {
     // Gentle studio ambient pad when no bespoke soundtrack is given
     const fadeOutStart = Math.max(0.5, totalS - 2.2);
@@ -305,6 +362,7 @@ function main() {
       musR[i] = v;
     }
     hasMusic = true;
+    musicSource = 'ambient_bed';
   }
 
   // Optional smooth dB-curve end fade on music
@@ -432,6 +490,13 @@ function main() {
     }
   }
 
+  if (hasWebSfx) {
+    for (let i = 0; i < n; i++) {
+      sfxL[i] += webSfxL[i] * 0.72;
+      sfxR[i] += webSfxR[i] * 0.72;
+    }
+  }
+
   const mixL = new Float64Array(n);
   const mixR = new Float64Array(n);
   let pk = 1e-6;
@@ -481,6 +546,12 @@ function main() {
     duration_s: +totalS.toFixed(3),
     has_voice: hasVoice,
     has_music: hasMusic,
+    music_source: musicSource,
+    music_offset_s: appliedOffsetS,
+    music_bpm: cfg.music_bpm ?? null,
+    music_drop_s: cfg.music_drop_s ?? null,
+    music_target_drop_s: cfg.music_target_drop_s ?? null,
+    has_web_sfx: hasWebSfx,
     sidechain_3band: hasVoice && hasMusic,
     target_lufs: -14.0,
     measured_lufs: finalLufs,
