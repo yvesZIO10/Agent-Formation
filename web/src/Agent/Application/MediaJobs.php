@@ -251,8 +251,56 @@ class MediaJobs
      */
     private function audioFirst2d(MediaAssetEntity $asset): array
     {
-        $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+        $narration = $asset->getNarration() ?? [];
+        $comp = is_array($narration['composition'] ?? null) ? $narration['composition'] : [];
         $tempo = Narrations::tempo($asset);
+
+        // When `prepare_voiceover` already locked Whisper-aligned voice tracks, preserve their exact millisecond start_ms!
+        if (($narration['voiceover_locked'] ?? false) === true && is_array($narration['tracks'] ?? null) && $narration['tracks'] !== []) {
+            $tracks = [];
+            $scenesTiming = [];
+            $chapters = [];
+            $maxEnd = (int) ($comp['duration_ms'] ?? $asset->getDurationMs());
+            foreach ($narration['tracks'] as $idx => $t) {
+                if (!is_array($t) || !is_string($t['key'] ?? null)) {
+                    continue;
+                }
+                $step = (int) ($t['step'] ?? ($idx + 1));
+                $startMs = max(0, (int) ($t['start_ms'] ?? 0));
+                $durMs = max(250, (int) ($t['duration_ms'] ?? 1000));
+                $tracks[] = [
+                    'part' => (string) ($t['part'] ?? 'step'),
+                    'step' => $step,
+                    'start_ms' => $startMs,
+                    'text' => (string) ($t['text'] ?? ''),
+                    'duration_ms' => $durMs,
+                    'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
+                ];
+                $maxEnd = max($maxEnd, $startMs + $durMs + 300);
+            }
+            $rawScenes = is_array($comp['scenes'] ?? null) ? $comp['scenes'] : [];
+            $cursor = 0;
+            foreach ($rawScenes as $idx => $s) {
+                if (!is_array($s)) {
+                    continue;
+                }
+                $step = (int) ($s['step'] ?? ($idx + 1));
+                $dur = max(500, (int) ($s['duration_ms'] ?? 2000));
+                $chapters[] = ['step' => $step, 'start_ms' => $cursor, 'end_ms' => $cursor + $dur];
+                $scenesTiming[] = ['step' => $step, 'start' => $cursor, 'duration' => $dur];
+                $cursor += $dur;
+            }
+            $total = max(1000, $cursor ?: $maxEnd, (int) ($narration['word_timings']['total_ms'] ?? 0));
+
+            return [
+                'total_ms' => $total,
+                'chapters' => $chapters !== [] ? $chapters : $asset->getChapters(),
+                'tracks' => $tracks,
+                'audio_timing' => ['total_ms' => $total, 'scenes' => $scenesTiming],
+                'word_timings' => is_array($narration['word_timings'] ?? null) ? $narration['word_timings'] : null,
+            ];
+        }
+
         $rawTracks = [];
         if ($this->voices->current()->isConfigured()) {
             try {
@@ -272,7 +320,7 @@ class MediaJobs
                 continue;
             }
             $step = (int) ($s['step'] ?? ($idx + 1));
-            $planned = max(1000, (int) ($s['duration_ms'] ?? 4000));
+            $planned = max(500, (int) ($s['duration_ms'] ?? 4000));
             $t = $rawTracks[$step] ?? null;
             $voiceDur = $t !== null ? (int) round(((int) $t['duration_ms']) / $tempo) : 0;
             $sceneDur = $t !== null ? max($planned, 300 + $voiceDur + 450) : $planned;
@@ -303,6 +351,7 @@ class MediaJobs
             'chapters' => $chapters !== [] ? $chapters : $asset->getChapters(),
             'tracks' => $tracks,
             'audio_timing' => ['total_ms' => $total, 'scenes' => $scenesTiming],
+            'word_timings' => is_array($narration['word_timings'] ?? null) ? $narration['word_timings'] : null,
         ];
     }
 
@@ -338,6 +387,9 @@ class MediaJobs
 
         $modular = $this->modularScenesPayload($comp);
 
+        $width = max(360, min(1920, (int) ($comp['width'] ?? 1920))) & ~1;
+        $height = max(360, min(1920, (int) ($comp['height'] ?? 1080))) & ~1;
+
         return [
             'id' => (string) $asset->getId(),
             'kind' => 'preview_2d',
@@ -345,8 +397,11 @@ class MediaJobs
             'prefix' => "p{$version}_",
             'html' => (string) ($comp['html'] ?? ''),
             'scenes_html' => $modular,
+            'width' => $width,
+            'height' => $height,
             'duration_ms' => $plan['total_ms'],
             'audio_timing' => $plan['audio_timing'],
+            'word_timings' => $plan['word_timings'],
             'snapshots_s' => $snapshots,
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'assets' => $this->sceneAssets($asset),
@@ -367,6 +422,12 @@ class MediaJobs
         if ($hasVideoAsset) {
             $fps = min(30, $fps);
         }
+        $width = max(360, min(1920, (int) ($comp['width'] ?? 1920))) & ~1;
+        $height = max(360, min(1920, (int) ($comp['height'] ?? 1080))) & ~1;
+        $motionBlur = (bool) ($comp['motion_blur'] ?? false);
+        $subframes = isset($comp['motion_blur_subframes']) && is_int($comp['motion_blur_subframes'])
+            ? max(1, min(8, $comp['motion_blur_subframes']))
+            : ($motionBlur ? 3 : 1);
 
         return [
             'id' => (string) $asset->getId(),
@@ -377,10 +438,15 @@ class MediaJobs
             'scenes_html' => $modular,
             'sfx' => $sfx,
             'fps' => $fps,
-            'motion_blur' => (bool) ($comp['motion_blur'] ?? false),
+            'width' => $width,
+            'height' => $height,
+            'motion_blur' => $motionBlur || $subframes > 1,
+            'motion_blur_subframes' => $subframes,
+            'end_fade_s' => (float) ($comp['end_fade_s'] ?? 0.0),
             'music_bed' => isset($comp['music_bed']) && is_bool($comp['music_bed']) ? $comp['music_bed'] : null,
             'duration_ms' => $plan['total_ms'],
             'audio_timing' => $plan['audio_timing'],
+            'word_timings' => $plan['word_timings'],
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'assets' => $this->sceneAssets($asset),
             'tempo' => Narrations::tempo($asset),
@@ -796,6 +862,9 @@ class MediaJobs
             }
         }
         $narration = $asset->getNarration() ?? [];
+        if (is_array($made['render_qa'] ?? null)) {
+            $narration['render_qa'] = $made['render_qa'];
+        }
         $asset->narrate(['placements' => $placements] + $narration);
         $sceneCount = count(is_array($narration['composition']['scenes'] ?? null) ? $narration['composition']['scenes'] : []);
         $chapters = isset($made['chapters'])

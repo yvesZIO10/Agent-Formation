@@ -44,6 +44,10 @@ function toolDetail(call) {
             return Array.isArray(input.clips) ? `${input.clips.length} plan${input.clips.length > 1 ? 's' : ''} vidéo` : null;
         case 'generate_scene_images':
             return Array.isArray(input.images) ? `${input.images.length} visuel${input.images.length > 1 ? 's' : ''}` : null;
+        case 'fetch_stock_media':
+            return input.count ? `${input.count} photos réelles` : null;
+        case 'prepare_voiceover':
+            return Array.isArray(input.lines) ? `${input.lines.length} lignes + Whisper` : null;
         default:
             return null;
     }
@@ -124,7 +128,7 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
     const quickLinks = visibleCalls.filter((c) => pageTools[c.name] && c.status === 'done' && c.result?.url);
 
     return (
-        <div className="mb-3 grid gap-2" data-testid="activity-progress">
+        <div className="mb-2.5 grid gap-1.5 last:mb-0" data-testid="activity-progress">
             {steps.length > 0 && (
                 <div className="rounded-xl border border-stroke bg-surface/80 px-3.5 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]" data-testid="progress-steps">
                     <ul className="grid gap-1.5">
@@ -254,7 +258,7 @@ export function CitationsBar({ citations }) {
         return null;
     }
     return (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="citations-bar">
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 first:mt-0" data-testid="citations-bar">
             <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-label-3">
                 <Globe className="size-3.5" />
                 Sources ({citations.length})
@@ -309,7 +313,7 @@ export function GeneratedMediaGallery({ calls }) {
     }
 
     return (
-        <div className="mt-3 grid gap-2.5" data-testid="generated-media">
+        <div className="mt-2.5 grid gap-2.5 first:mt-0" data-testid="generated-media">
             {images.length > 0 && (
                 <div className={cn('grid gap-2', images.length === 1 ? 'max-w-md grid-cols-1' : 'grid-cols-2 sm:grid-cols-3')}>
                     {images.map((img) => (
@@ -374,7 +378,7 @@ export function GeneratedSandboxFiles({ files }) {
         return null;
     }
     return (
-        <div className="mt-3 grid gap-2" data-testid="generated-sandbox-files">
+        <div className="mt-2.5 grid gap-2 first:mt-0" data-testid="generated-sandbox-files">
             {files.map((f) => {
                 const name = f.filename || `Fichier généré (${f.file_id.slice(-6)})`;
                 const lower = name.toLowerCase();

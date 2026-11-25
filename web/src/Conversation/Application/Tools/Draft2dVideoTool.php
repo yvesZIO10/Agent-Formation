@@ -56,17 +56,19 @@ final class Draft2dVideoTool extends TrainingTool
                 . 'Ne mentionne jamais les noms techniques du moteur au créateur.',
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre de la leçon 2D, ' . self::TITLE_MAX . ' caractères au plus.'],
-                'html' => ['type' => 'string', 'description' => 'Le document HTML complet 1920x1080 autonome (aucune URL externe — la police Inter 100..900 et EB Garamond sont déjà installées localement !). '
+                'html' => ['type' => 'string', 'description' => 'Le document HTML complet autonome aux dimensions `width × height` (1920×1080 par défaut, ou 1440×1440 carré, 1080×1920 vertical ; aucune URL externe — les polices `Geist` 400..700, `Inter` 100..900 et `EB Garamond` sont déjà installées localement !). '
                     . 'Accepte AU CHOIX : `window.__timelines["main"] = { seek(sec), time: seek }` avec `data-composition-id="main" data-duration="N"`, OU un fichier motion-design pur piloté par `window.seek(t)` (en secondes, sans animations CSS ni timers). '
-                    . 'BANDE-SON SYNTHÉTISÉE WEB AUDIO API (OPTIONNELLE) : si tu définis `window.renderAudio = async () => AudioBuffer` (via `OfflineAudioContext`, 48 kHz stéréo), le serveur la rend automatiquement en WAV et la muxe en AAC 192k avec le vrai `ffmpeg` (aucune voix off requise, zéro tapis ambiant imposé). '
-                    . 'STANDARD STUDIO / APPLE / STRIPE / KURZGESAGT / PROMPT-MOTION (100 % ADAPTABLE AU STYLE DU PROMPT UTILISATEUR) : '
-                    . '1) **CONTINUITÉ PHYSIQUE TOTALE (ZÉRO FONDU ENCHAÎNÉ ENTRE SLIDES)** : chaque scène DOIT naître physiquement de la précédente — via une **forme ancre commune** (un conteneur qui se *morph* en changeant de taille/rayon/couleur, un point ou badge d\'accent qui saute d\'un titre vers un graphique ou s\'agrandit pour remplir tout l\'écran puis se contracte en la scène suivante, ou un mouvement de caméra continu qui conserve sa vitesse sans jamais retomber à `scale(1)`). '
-                    . '2) **PHYSIQUE DE RESSORTS ANALYTIQUES (`vendor/motion-physics.js` ou fonctions pures de `t`)** : calcule TOUT dans `seek(sec)` avec de vrais ressorts analytiques et easings exponentiels. Zéro transition CSS, zéro `setInterval`, zéro `will-change` sur un élément zoomé (sinon le texte devient flou). '
-                    . '3) **SUJET FOCAL ÉNORME (≥ 55–75 % DE L\'ÉCRAN) + VARIÉTÉ DE PLANS** : un seul sujet héros massif par moment clé. Alterne typographie cinétique géante, morphing de formes, 2D→3D, data/UI vivante et titre final. '
-                    . '4) **RÈGLE « SHOW, DON\'T TELL » & LISTE BANNED** : bannis les listes à puces (`01 / 02 / 03`), paragraphes, fondus mous, halos gratuits, confettis de particules et slides PowerPoint. '
-                    . '5) **ILLUSTRATIONS, CANVAS 2D & 3D** : dessine en Canvas 2D, `<svg>` vectoriels ou 3D WebGL (`vendor/three.min.js`, `preserveDrawingBuffer:true`). '
-                    . '6) **AUDIO-FIRST** : si tu utilises une voix off, cale chaque scène `i` sur `window.__AUDIO_TIMING.scenes[i]` (ATTENTION : `.start`, `.duration` et `total_ms` sont en ms, divise par 1000 pour `seek(sec)`). '
-                    . '7) **Librairies locales** : `vendor/motion-physics.js` (`window.Motion`), `vendor/anime.min.js`, `vendor/three.min.js`, `vendor/lucide.min.js`, `vendor/open-peeps.js`, `vendor/studio-kit.css`, `logo.png`.'],
+                    . 'TIMINGS MOT-À-MOT WHISPER : si tu as appelé `prepare_voiceover`, `window.__WORD_TIMINGS` (`{total_ms, total_s, phrases, words: [{word, start, end, step}]}`) est injecté automatiquement pour taper chaque mot exactement au moment prononcé et caler le drop musical. '
+                    . 'BANDE-SON WEB AUDIO + MIXAGE CINÉMA 3 BANDES (-14 LUFS) : si tu définis `window.renderAudio = async () => AudioBuffer` (via `OfflineAudioContext`, 48 kHz stéréo), le serveur la rend en WAV et — lorsqu\'il y a aussi une voix off — applique automatiquement un sidechain 3 bandes (graves 30 %, médiums 85 %, aigus 55 %, look-ahead 50 ms, hold 0,3 s, release 0,5 s), calibre chaque phrase à +9 dB dans 300 Hz–4 kHz et normalise à -14 LUFS (AAC 192k). '
+                    . 'PERFORMANCE CANVAS 60 IPS / 8 SOUS-IMAGES (CRUCIAL) : pré-calcule TOUS les flous de fond (`PHOTO_WASHES` sur mini-canvas 120×120), miniatures arrondies (`ROUNDED_PHOTOS` sur 220×220, zéro `ctx.clip()` dans les boucles de 120 images !) et polices UNE SEULE FOIS dans `window.READY = (async () => { ... })()`, et utilise `{ alpha: false }` sur le `<canvas>` principal. Ne fais JAMAIS `ctx.filter = "blur(...)"` sur le grand canvas 1440×1440/1920×1080 à chaque frame (fais le flou du verre liquide sur un mini-buffer 180×180 puis redessine-le dans le clip arrondi + anneau de bord 12 px grossi 1,06× !). '
+                    . 'STANDARD STUDIO / APPLE / STRIPE / PROMPT-MOTION : '
+                    . '1) **CONTINUITÉ PHYSIQUE TOTALE** : caméra qui dérive en continu (`1.00 → 1.04`, sans jamais retomber à `1.0` sur un raccord), fondus lissés `>= 0.30 s` (zéro pop-in brutal). '
+                    . '2) **SUJET FOCAL ÉNORME & VERRE LIQUIDE** : sur fond blanc, ajoute toujours une aura pastel lente aux couleurs de la marque ou un wash flouté de la photo derrière le verre liquide. '
+                    . '3) **AUDIO-FIRST** : cale chaque scène `i` sur `window.__AUDIO_TIMING.scenes[i]` ou `window.__WORD_TIMINGS`. '
+                    . '4) **Librairies & médias locaux** : `vendor/fonts/geist-{400,500,600,700}.woff2` (auto-déclarés en `@font-face` pour `Geist`), `vendor/motion-physics.js`, `vendor/anime.min.js`, `vendor/three.min.js`, `vendor/lucide.min.js`, `vendor/open-peeps.js`, `vendor/studio-kit.css`, `logo.png`, et les images `assets/photo_01.jpg…` (via `fetch_stock_media`) ou `assets/*.png` (via `generate_scene_images`).'],
+                'aspect_ratio' => ['type' => 'string', 'enum' => ['16:9', '1:1', '9:16', '4:5'], 'description' => 'Format raccourci : "16:9" (1920×1080 défaut), "1:1" (1440×1440 carré), "9:16" (1080×1920 vertical), "4:5" (1080×1350).'],
+                'width' => ['type' => 'integer', 'minimum' => 360, 'maximum' => 1920, 'description' => 'Largeur native en pixels (ex. 1440 pour un film carré 1440×1440, 1920 par défaut).'],
+                'height' => ['type' => 'integer', 'minimum' => 360, 'maximum' => 1920, 'description' => 'Hauteur native en pixels (ex. 1440 pour un film carré 1440×1440, 1080 par défaut).'],
                 'scenes' => [
                     'type' => 'array',
                     'minItems' => 1,
@@ -83,7 +85,9 @@ final class Draft2dVideoTool extends TrainingTool
                     ],
                 ],
                 'fps' => ['type' => 'integer', 'minimum' => 15, 'maximum' => 60, 'description' => 'Images par seconde (60 recommandé pour du motion design fluide, 30 par défaut).'],
-                'motion_blur' => ['type' => 'boolean', 'description' => 'Active le flou de mouvement optique cinéma (3 sous-images par frame mélangées par ffmpeg tmix). Recommandé pour les showreels et mouvements rapides à 60 ips.'],
+                'motion_blur' => ['type' => 'boolean', 'description' => 'Active le flou de mouvement optique cinéma (cumul de sous-images par frame). Recommandé pour les showreels et films de lancement à 60 ips.'],
+                'motion_blur_subframes' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 8, 'description' => 'Nombre de sous-images de flou de mouvement par frame (1 à 8 ; ex. 3 pour standard cinéma, 8 pour qualité film de lancement ultra-fluide).'],
+                'end_fade_s' => ['type' => 'number', 'minimum' => 0, 'maximum' => 10, 'description' => 'Durée en secondes du fondu musical en courbe dB à la fin du film (ex. 2.0 sous le carton final).'],
                 'preview_times' => [
                     'type' => 'array',
                     'maxItems' => 16,
@@ -154,6 +158,14 @@ final class Draft2dVideoTool extends TrainingTool
             $cursorMs += $durMs;
         }
         $fps = isset($input['fps']) && is_int($input['fps']) ? max(15, min(60, $input['fps'])) : 30;
+        [$defW, $defH] = match ($input['aspect_ratio'] ?? null) {
+            '1:1' => [1440, 1440],
+            '9:16' => [1080, 1920],
+            '4:5' => [1080, 1350],
+            default => [1920, 1080],
+        };
+        $width = (isset($input['width']) && is_int($input['width']) ? max(360, min(1920, $input['width'])) : $defW) & ~1;
+        $height = (isset($input['height']) && is_int($input['height']) ? max(360, min(1920, $input['height'])) : $defH) & ~1;
 
         $request = $conversation->getTrainingRequest();
         if ($request === null || $request->getSoftware() !== TrainingSoftware::ANIMATION_2D) {
@@ -200,15 +212,25 @@ final class Draft2dVideoTool extends TrainingTool
                 }
             }
         }
-        $motionBlur = ($input['motion_blur'] ?? false) === true;
+        $motionBlurSubframes = isset($input['motion_blur_subframes']) && is_int($input['motion_blur_subframes'])
+            ? max(1, min(8, $input['motion_blur_subframes']))
+            : (($input['motion_blur'] ?? false) === true ? 3 : 1);
+        $motionBlur = ($input['motion_blur'] ?? false) === true || $motionBlurSubframes > 1;
         $musicBed = isset($input['music_bed']) && is_bool($input['music_bed']) ? $input['music_bed'] : null;
+        $endFadeS = isset($input['end_fade_s']) && (is_int($input['end_fade_s']) || is_float($input['end_fade_s']))
+            ? round(max(0.0, min(10.0, (float) $input['end_fade_s'])), 2)
+            : 0.0;
 
         $narration['edits'] = $edits;
         $narration['composition'] = [
             'html' => $html,
             'fps' => $fps,
+            'width' => $width,
+            'height' => $height,
             'motion_blur' => $motionBlur,
+            'motion_blur_subframes' => $motionBlurSubframes,
             'music_bed' => $musicBed,
+            'end_fade_s' => $endFadeS,
             'preview_times' => $previewTimes,
             'duration_ms' => $cursorMs,
             'scenes' => $scenes,
@@ -268,6 +290,9 @@ final class Draft2dVideoTool extends TrainingTool
             return [
                 'drafted' => true,
                 'title' => $title,
+                'width' => $width,
+                'height' => $height,
+                'motion_blur_subframes' => $motionBlurSubframes,
                 'scenes' => count($scenes),
                 'duration_seconds' => round($cursorMs / 1000, 1),
                 'preview_ready' => true,

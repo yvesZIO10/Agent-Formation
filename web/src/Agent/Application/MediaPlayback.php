@@ -49,14 +49,23 @@ class MediaPlayback
         $rawFrames = $asset->getNarration()['preview']['images']['frames'] ?? [];
         $frames = array_values(array_filter(array_map($previewImage, is_array($rawFrames) ? $rawFrames : [])));
 
+        $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+        $topRendition = is_array($output['renditions'][0] ?? null) ? $output['renditions'][0] : [];
+        $width = (int) ($comp['width'] ?? ($topRendition['width'] ?? 1920));
+        $height = (int) ($comp['height'] ?? ($topRendition['height'] ?? 1080));
+
         return [
             'id' => (string) $asset->getId(),
             'status' => $asset->getStatus(),
+            'is_2d' => $asset->is2d(),
+            'width' => $width > 0 ? $width : 1920,
+            'height' => $height > 0 ? $height : 1080,
             'duration_ms' => $asset->getDurationMs(),
             'failure_reason' => $asset->getFailureReason(),
             'poster_url' => $image($output['poster'] ?? null),
             'master_url' => $ready ? "{$base}/hls/master" : null,
             'download_url' => $ready && is_string($output['mp4'] ?? null) ? "{$base}/download" : null,
+            'render_qa' => is_array($asset->getNarration()['render_qa'] ?? null) ? $asset->getNarration()['render_qa'] : null,
             // Burned into the image by the montage, they are not drawn a second time by the player (23/11).
             'subtitles_url' => $ready && ($output['burned'] ?? false) !== true ? "{$base}/subtitles" : null,
             'captions' => Captions::of($asset) + ['size_px' => Captions::SIZES[Captions::of($asset)['size']]],

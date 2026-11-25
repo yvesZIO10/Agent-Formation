@@ -295,22 +295,30 @@ pub fn outro_html(
     )
 }
 
-/// Prépare le dossier HyperFrames avec `index.html`, les bibliothèques locales (`vendor/`) et le logo éventuel.
+fn copier_recursif(src: &Path, dst: &Path) {
+    let _ = fs::create_dir_all(dst);
+    if let Ok(entrees) = fs::read_dir(src) {
+        for entree in entrees.flatten() {
+            let chemin = entree.path();
+            if let Some(nom) = chemin.file_name() {
+                let cible = dst.join(nom);
+                if chemin.is_dir() {
+                    copier_recursif(&chemin, &cible);
+                } else if chemin.is_file() {
+                    let _ = fs::copy(&chemin, &cible);
+                }
+            }
+        }
+    }
+}
+
+/// Prépare le dossier HyperFrames avec `index.html`, les bibliothèques locales (`vendor/` + polices `vendor/fonts/`) et le logo éventuel.
 pub fn preparer_dossier(dossier: &Path, html: &str, logo: Option<&Path>) -> Result<(), String> {
     let vendor = dossier.join("vendor");
     fs::create_dir_all(&vendor).map_err(|e| e.to_string())?;
     let source_assets = std::env::var("HYPERFRAMES_ASSETS")
         .unwrap_or_else(|_| "/opt/hyperframes/vendor".into());
-    if let Ok(entrees) = fs::read_dir(&source_assets) {
-        for entree in entrees.flatten() {
-            let chemin = entree.path();
-            if chemin.is_file() {
-                if let Some(nom) = chemin.file_name() {
-                    let _ = fs::copy(&chemin, vendor.join(nom));
-                }
-            }
-        }
-    }
+    copier_recursif(Path::new(&source_assets), &vendor);
     if let Some(fichier_logo) = logo {
         fs::copy(fichier_logo, dossier.join("logo.png")).map_err(|e| e.to_string())?;
     }
@@ -378,17 +386,8 @@ pub fn preparer_scenes_modulaires(
     fs::create_dir_all(&vendor_scenes).map_err(|e| e.to_string())?;
     let source_assets = std::env::var("HYPERFRAMES_ASSETS")
         .unwrap_or_else(|_| "/opt/hyperframes/vendor".into());
-    if let Ok(entrees) = fs::read_dir(&source_assets) {
-        for entree in entrees.flatten() {
-            let chemin = entree.path();
-            if chemin.is_file() {
-                if let Some(nom) = chemin.file_name() {
-                    let _ = fs::copy(&chemin, vendor_root.join(nom));
-                    let _ = fs::copy(&chemin, vendor_scenes.join(nom));
-                }
-            }
-        }
-    }
+    copier_recursif(Path::new(&source_assets), &vendor_root);
+    copier_recursif(Path::new(&source_assets), &vendor_scenes);
     if let Some(fichier_logo) = logo {
         fs::copy(fichier_logo, dossier.join("logo.png")).map_err(|e| e.to_string())?;
         fs::copy(fichier_logo, dir_scenes.join("logo.png")).map_err(|e| e.to_string())?;
@@ -753,29 +752,41 @@ pub fn rendre_mp4(dossier: &Path, sortie: &Path, fps: u32) -> Result<(), String>
 }
 
 /// Rend une composition HTML pilotée par `window.seek(t)` ou `window.__timelines` via Chromium + ffmpeg
-/// avec option flou de mouvement optique cinéma (`subframes = 3` mélangés par `ffmpeg tmix`).
+/// en résolution native (`largeur × hauteur`) avec flou de mouvement optique cinéma (`subframes = 1..8`,
+/// cumul direct en mémoire sur le canvas + détecteur anti-pop inter-frames dans `qa_json`).
 pub fn rendre_cinema_mp4(
     dossier: &Path,
     sortie: &Path,
     duree_s: f64,
     fps: u32,
     subframes: u32,
+    largeur: u32,
+    hauteur: u32,
+    qa_json: Option<&Path>,
 ) -> Result<(), String> {
     let script = std::env::var("HYPERFRAMES_CINEMA_SCRIPT")
         .unwrap_or_else(|_| "/opt/hyperframes/render-cinema.mjs".into());
     if !Path::new(&script).exists() {
         return rendre_mp4(dossier, sortie, fps);
     }
+    let w = (largeur.clamp(360, 1920)) & !1;
+    let h = (hauteur.clamp(360, 1920)) & !1;
     let journal = dossier.join("cinema.log");
     let out = fs::File::create(&journal).map_err(|e| e.to_string())?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
-    let mut enfant = Command::new("node")
-        .arg(&script)
+    let mut cmd = Command::new("node");
+    cmd.arg(&script)
         .arg(dossier)
         .arg(sortie)
         .arg(format!("{:.3}", duree_s.max(0.5)))
         .arg(fps.clamp(15, 60).to_string())
-        .arg(subframes.clamp(1, 5).to_string())
+        .arg(subframes.clamp(1, 8).to_string())
+        .arg(w.to_string())
+        .arg(h.to_string());
+    if let Some(qa) = qa_json {
+        cmd.arg(qa);
+    }
+    let mut enfant = cmd
         .stdout(std::process::Stdio::from(out))
         .stderr(std::process::Stdio::from(err))
         .spawn()
@@ -901,11 +912,13 @@ pub fn instantanes(dossier: &Path, instants_s: &[f64], sorties: &[PathBuf]) -> R
 }
 
 /// Capture chaque scène à son instant clé ET exécute l'audit visuel/DOM/3D universel (qa-audit.mjs)
-/// dans une seule session Chromium hors ligne. Retourne le rapport QA JSON structuré.
+/// dans une seule session Chromium hors ligne aux dimensions exactes `largeur × hauteur`.
 pub fn auditer_et_capturer(
     dossier: &Path,
     instants_s: &[f64],
     sorties: &[PathBuf],
+    largeur: u32,
+    hauteur: u32,
 ) -> Result<Value, String> {
     if instants_s.is_empty() || instants_s.len() != sorties.len() {
         return Err("instants et fichiers de sortie incompatibles".into());
@@ -916,6 +929,8 @@ pub fn auditer_et_capturer(
         instantanes(dossier, instants_s, sorties)?;
         return Ok(Value::Null);
     }
+    let w = (largeur.clamp(360, 1920)) & !1;
+    let h = (hauteur.clamp(360, 1920)) & !1;
     let at = instants_s
         .iter()
         .map(|s| format!("{:.2}", s.max(0.0)))
@@ -933,6 +948,8 @@ pub fn auditer_et_capturer(
         .arg(&at)
         .arg(&rep_frames)
         .arg(&rapport)
+        .arg(w.to_string())
+        .arg(h.to_string())
         .stdout(std::process::Stdio::from(out))
         .stderr(std::process::Stdio::from(err))
         .spawn()
@@ -959,6 +976,36 @@ pub fn auditer_et_capturer(
     }
     let brut = fs::read_to_string(&rapport).map_err(|e| format!("rapport QA illisible : {e}"))?;
     serde_json::from_str(&brut).map_err(|e| format!("rapport QA JSON invalide : {e}"))
+}
+
+/// Injecte `window.__AUDIO_TIMING`, `window.__WORD_TIMINGS` (quand disponible) et les polices locales `Geist`
+/// dans la composition HTML, et met à jour `data-duration` à la durée totale réelle.
+pub fn injecter_studio_meta(html: &str, timing: &Value, word_timings: &Value) -> String {
+    let mut out = injecter_timing(html, timing);
+    let mut extra = String::new();
+    if !word_timings.is_null() {
+        extra.push_str(&format!("<script>window.__WORD_TIMINGS={word_timings};</script>"));
+    }
+    if !out.contains("vendor/fonts/geist-400.woff2") {
+        extra.push_str(
+            "<style>\
+            @font-face{font-family:'Geist';src:url('vendor/fonts/geist-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:block;}\
+            @font-face{font-family:'Geist';src:url('vendor/fonts/geist-500.woff2') format('woff2');font-weight:500;font-style:normal;font-display:block;}\
+            @font-face{font-family:'Geist';src:url('vendor/fonts/geist-600.woff2') format('woff2');font-weight:600;font-style:normal;font-display:block;}\
+            @font-face{font-family:'Geist';src:url('vendor/fonts/geist-700.woff2') format('woff2');font-weight:700;font-style:normal;font-display:block;}\
+            </style>",
+        );
+    }
+    if !extra.is_empty() {
+        if let Some(pos) = out.find("<head>") {
+            out.insert_str(pos + 6, &extra);
+        } else if let Some(pos) = out.find("<body") {
+            out.insert_str(pos, &extra);
+        } else {
+            out.insert_str(0, &extra);
+        }
+    }
+    out
 }
 
 /// Injecte `window.__AUDIO_TIMING` dans la composition HTML et met à jour `data-duration`
@@ -996,9 +1043,81 @@ fn remplacer_attribut(html: &str, attr: &str, valeur: &str) -> String {
     html.to_string()
 }
 
-/// Assemble une vidéo 2D (HyperFrames ou Cinema tmix) avec ses pistes de voix off,
+/// Mixage audio cinéma 3 bandes (`mix-audio.mjs`) : sidechain 3 bandes (lows 30 %, mids 85 %, air 55 %),
+/// calibration `+9 dB` par phrase dans `300 Hz–4 kHz`, SFX calés au pic et `loudnorm -14 LUFS` 2 passes.
+fn mixer_audio_cinema(
+    pistes: &[PathBuf],
+    debuts_ms: &[u64],
+    sfx: &[(PathBuf, u64, f64)],
+    soundtrack: Option<&Path>,
+    tapis_musical: bool,
+    duree_ms: u64,
+    tempo: Option<f64>,
+    end_fade_s: f64,
+    sortie_wav: &Path,
+) -> Result<Option<Value>, String> {
+    let script = std::env::var("HYPERFRAMES_MIX_SCRIPT")
+        .unwrap_or_else(|_| "/opt/hyperframes/mix-audio.mjs".into());
+    if !Path::new(&script).exists() {
+        return Ok(None);
+    }
+    let dir = sortie_wav.parent().unwrap_or_else(|| Path::new("/tmp"));
+    let cfg_path = dir.join("mix_cfg.json");
+    let qa_path = dir.join("audio_qa.json");
+    let tracks_json: Vec<Value> = pistes
+        .iter()
+        .zip(debuts_ms.iter())
+        .enumerate()
+        .map(|(idx, (p, &st))| {
+            serde_json::json!({
+                "step": idx + 1,
+                "path": p.display().to_string(),
+                "start_ms": st,
+            })
+        })
+        .collect();
+    let sfx_json: Vec<Value> = sfx
+        .iter()
+        .map(|(p, at, vol)| {
+            serde_json::json!({
+                "path": p.display().to_string(),
+                "at_ms": at,
+                "volume": vol,
+            })
+        })
+        .collect();
+    let cfg = serde_json::json!({
+        "duration_ms": duree_ms.max(1000),
+        "tempo": tempo.unwrap_or(1.0),
+        "music_bed": tapis_musical,
+        "end_fade_s": end_fade_s.max(0.0),
+        "soundtrack_path": soundtrack.map(|p| p.display().to_string()),
+        "tracks": tracks_json,
+        "sfx": sfx_json,
+    });
+    fs::write(&cfg_path, cfg.to_string()).map_err(|e| e.to_string())?;
+    let sortie = Command::new("node")
+        .arg(&script)
+        .arg(&cfg_path)
+        .arg(sortie_wav)
+        .arg(&qa_path)
+        .output()
+        .map_err(|e| format!("mix-audio impossible : {e}"))?;
+    if !sortie.status.success() || !fs::metadata(sortie_wav).is_ok_and(|m| m.len() > 44) {
+        let err = String::from_utf8_lossy(&sortie.stderr);
+        eprintln!("mix-audio repli ffmpeg simple : {}", err.trim());
+        return Ok(None);
+    }
+    let qa = fs::read_to_string(&qa_path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .unwrap_or(Value::Null);
+    Ok(Some(qa))
+}
+
+/// Assemble une vidéo 2D (HyperFrames ou Cinema) avec ses pistes de voix off,
 /// des bruitages SFX studio, une éventuelle bande-son Web Audio API (`soundtrack`),
-/// un tapis musical ambiant discret (quand `tapis_musical` est actif) et des sous-titres incrustés.
+/// un mixage cinéma 3 bandes `-14 LUFS` (avec rapport QA par phrase) et des sous-titres incrustés.
 pub fn monter_2d(
     video: &Path,
     pistes: &[PathBuf],
@@ -1009,11 +1128,83 @@ pub fn monter_2d(
     duree_ms: u64,
     tempo: Option<f64>,
     sous_titres: Option<&Path>,
+    end_fade_s: f64,
     sortie: &Path,
-) -> Result<(), String> {
+) -> Result<Option<Value>, String> {
     let duree_ok = duree_ms.max(1000);
     let duree_s = duree_ok as f64 / 1000.0;
     let s = |ms: u64| format!("{:.3}", ms as f64 / 1000.0);
+    let a_voix = !pistes.is_empty();
+    let a_sfx = !sfx.is_empty();
+    let a_mus = soundtrack.is_some();
+    let son = a_voix || a_sfx || a_mus;
+
+    // Fast path cinéma : mix-audio.mjs (3-band sidechain + calibration +9 dB par phrase + loudnorm -14 LUFS)
+    // + mux vidéo en `-c:v copy` quand aucun sous-titre n'est incrusté (zéro perte & quasi instantané).
+    if son {
+        let master_wav = sortie.with_extension("master.wav");
+        if let Ok(Some(audio_qa)) = mixer_audio_cinema(
+            pistes,
+            debuts_ms,
+            sfx,
+            soundtrack,
+            tapis_musical,
+            duree_ok,
+            tempo,
+            end_fade_s,
+            &master_wav,
+        ) {
+            let mut args: Vec<String> = vec![
+                "-hide_banner".into(),
+                "-loglevel".into(),
+                "error".into(),
+                "-y".into(),
+                "-i".into(),
+                video.display().to_string(),
+                "-i".into(),
+                master_wav.display().to_string(),
+                "-map".into(),
+                "0:v:0".into(),
+                "-map".into(),
+                "1:a:0".into(),
+            ];
+            if let Some(sub) = sous_titres {
+                args.extend([
+                    "-vf".into(),
+                    format!("format=yuv420p,subtitles=filename={}", sub.display()),
+                    "-c:v".into(),
+                    "libx264".into(),
+                    "-preset".into(),
+                    "veryfast".into(),
+                    "-crf".into(),
+                    "17".into(),
+                ]);
+            } else {
+                args.extend(["-c:v".into(), "copy".into()]);
+            }
+            args.extend([
+                "-c:a".into(),
+                "aac".into(),
+                "-b:a".into(),
+                "192k".into(),
+                "-ar".into(),
+                "48000".into(),
+                "-ac".into(),
+                "2".into(),
+                "-movflags".into(),
+                "+faststart".into(),
+                "-t".into(),
+                s(duree_ok),
+                sortie.display().to_string(),
+            ]);
+            let res = ffmpeg(&args);
+            let _ = fs::remove_file(&master_wav);
+            res?;
+            return Ok(Some(audio_qa));
+        }
+        let _ = fs::remove_file(&master_wav);
+    }
+
     let mut filtres = Vec::new();
     filtres.push(format!(
         "[0:v]format=yuv420p{}[v]",
@@ -1022,10 +1213,6 @@ pub fn monter_2d(
             f.display()
         )),
     ));
-    let a_voix = !pistes.is_empty();
-    let a_sfx = !sfx.is_empty();
-    let a_mus = soundtrack.is_some();
-    let son = a_voix || a_sfx || a_mus;
     for (j, debut) in debuts_ms.iter().enumerate() {
         filtres.push(format!(
             "[{}:a]aresample=48000,aformat=channel_layouts=stereo{},adelay={debut}:all=1[a{j}]",
@@ -1120,7 +1307,8 @@ pub fn monter_2d(
     );
     args.push(s(duree_ok));
     args.push(sortie.display().to_string());
-    ffmpeg(&args)
+    ffmpeg(&args)?;
+    Ok(None)
 }
 
 #[cfg(test)]

@@ -97,8 +97,8 @@ async function seekTo(page, sec) {
   }, sec);
 }
 
-async function auditCurrentFrame(page, sceneIndex, timeSec) {
-  return page.evaluate((sIdx, tSec) => {
+async function auditCurrentFrame(page, sceneIndex, timeSec, viewW, viewH) {
+  return page.evaluate((sIdx, tSec, W, H) => {
     // Support modular multi-scene iframe orchestrator: audit the active scene iframe's document when present!
     let targetDoc = document;
     let targetWin = window;
@@ -127,9 +127,7 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
       hasAiVideo = true;
     }
 
-    const W = 1920;
-    const H = 1080;
-    const SUBTITLE_SAFE_Y = 955; // Bottom 125px reserved for subtitles
+    const SUBTITLE_SAFE_Y = Math.round(H * 0.885); // Bottom ~11.5% reserved for subtitles
     const EDGE_MARGIN = 24;
     const issues = [];
     const seen = new Set();
@@ -292,7 +290,7 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
 
         // 1. Out-of-viewport clipping
         if (tightRect.left < -2 || tightRect.right > W + 2 || tightRect.top < -2 || tightRect.bottom > H + 2) {
-          addIssue('error', 'out_of_bounds', `Texte coupé hors cadre 1920×1080 : "${label}".`, {
+          addIssue('error', 'out_of_bounds', `Texte coupé hors cadre ${W}×${H} : "${label}".`, {
             element: label,
             rect: { x: Math.round(tightRect.left), y: Math.round(tightRect.top), w: Math.round(tightW), h: Math.round(tightH) },
           });
@@ -534,15 +532,17 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
       fonts_loaded: Array.from(new Set(fonts)).slice(0, 12),
       issues,
     };
-  }, sceneIndex, timeSec);
+  }, sceneIndex, timeSec, viewW, viewH);
 }
 
 async function main() {
-  const [compDir, timestampsCsv, outFramesDir, outReportPath] = process.argv.slice(2);
+  const [compDir, timestampsCsv, outFramesDir, outReportPath, rawW, rawH] = process.argv.slice(2);
   if (!compDir || !timestampsCsv || !outFramesDir || !outReportPath) {
-    console.error('Usage: node qa-audit.mjs <compDir> <timestampsCsv> <outFramesDir> <outReportPath>');
+    console.error('Usage: node qa-audit.mjs <compDir> <timestampsCsv> <outFramesDir> <outReportPath> [width] [height]');
     process.exit(2);
   }
+  const viewW = Math.max(360, Math.min(1920, parseInt(rawW || '1920', 10) || 1920)) & ~1;
+  const viewH = Math.max(360, Math.min(1920, parseInt(rawH || '1080', 10) || 1080)) & ~1;
   const timestamps = timestampsCsv
     .split(',')
     .map((s) => parseFloat(s.trim()))
@@ -562,11 +562,11 @@ async function main() {
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
-        '--window-size=1920,1080',
+        `--window-size=${viewW},${viewH}`,
       ],
     });
     const page = await browser.newPage();
-    await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
+    await page.setViewport({ width: viewW, height: viewH, deviceScaleFactor: 1 });
 
     page.on('pageerror', (err) => {
       runtimeErrors.push({ severity: 'error', code: 'js_exception', message: String(err.message || err).slice(0, 260) });
@@ -584,8 +584,12 @@ async function main() {
     await page.evaluate(async () => {
       if (document.fonts) await document.fonts.ready;
       if (window.READY && typeof window.READY.then === 'function') {
-        await Promise.race([window.READY, new Promise((r) => setTimeout(r, 5000))]);
+        await Promise.race([window.READY, new Promise((r) => setTimeout(r, 8000))]);
       }
+      const topImgs = Array.from(document.querySelectorAll('img'));
+      await Promise.all(topImgs.map((img) => (
+        img.complete ? Promise.resolve() : new Promise((r) => { img.addEventListener('load', r, { once: true }); img.addEventListener('error', r, { once: true }); setTimeout(r, 4000); })
+      )));
       const iframes = Array.from(document.querySelectorAll('iframe.scene-frame'));
       await Promise.all(iframes.map((f) => new Promise((resolve) => {
         const done = () => {
@@ -632,7 +636,7 @@ async function main() {
         });
       }
       frameBuffers.push(buf);
-      const audit = await auditCurrentFrame(page, i + 1, t);
+      const audit = await auditCurrentFrame(page, i + 1, t, viewW, viewH);
       scenes.push(audit);
     }
 
