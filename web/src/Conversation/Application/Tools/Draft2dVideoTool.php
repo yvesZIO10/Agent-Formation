@@ -56,31 +56,41 @@ final class Draft2dVideoTool extends TrainingTool
                 . 'Ne mentionne jamais les noms techniques du moteur au créateur.',
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre de la leçon 2D, ' . self::TITLE_MAX . ' caractères au plus.'],
-                'html' => ['type' => 'string', 'description' => 'Le document HTML complet HyperFrames (1920x1080, data-composition-id="main", data-start="0", data-duration="N", data-width="1920", data-height="1080", aucune URL externe). '
+                'html' => ['type' => 'string', 'description' => 'Le document HTML complet 1920x1080 autonome (aucune URL externe — la police Inter 100..900 et EB Garamond sont déjà installées localement !). '
+                    . 'Accepte AU CHOIX : `window.__timelines["main"] = { seek(sec), time: seek }` avec `data-composition-id="main" data-duration="N"`, OU un fichier motion-design pur piloté par `window.seek(t)` (en secondes, sans animations CSS ni timers). '
+                    . 'BANDE-SON SYNTHÉTISÉE WEB AUDIO API (OPTIONNELLE) : si tu définis `window.renderAudio = async () => AudioBuffer` (via `OfflineAudioContext`, 48 kHz stéréo), le serveur la rend automatiquement en WAV et la muxe en AAC 192k avec le vrai `ffmpeg` (aucune voix off requise, zéro tapis ambiant imposé). '
                     . 'STANDARD STUDIO / APPLE / STRIPE / KURZGESAGT / PROMPT-MOTION (100 % ADAPTABLE AU STYLE DU PROMPT UTILISATEUR) : '
                     . '1) **CONTINUITÉ PHYSIQUE TOTALE (ZÉRO FONDU ENCHAÎNÉ ENTRE SLIDES)** : chaque scène DOIT naître physiquement de la précédente — via une **forme ancre commune** (un conteneur qui se *morph* en changeant de taille/rayon/couleur, un point ou badge d\'accent qui saute d\'un titre vers un graphique ou s\'agrandit pour remplir tout l\'écran puis se contracte en la scène suivante, ou un mouvement de caméra continu qui conserve sa vitesse sans jamais retomber à `scale(1)`). '
-                    . '2) **PHYSIQUE DE RESSORTS ANALYTIQUES (`vendor/motion-physics.js`)** : calcule TOUT dans `seek(sec)` avec de vrais ressorts analytiques (`Motion.spring(dt)`, `Motion.multiSpring(sec, keyframes)`, `Motion.dualSpring(...)` pour l\'étirement liquide, `Motion.remap(...)`, `Motion.staggerAsym(i)`). Zéro transition CSS, zéro `setInterval`, zéro `will-change` sur un élément zoomé (sinon le texte devient flou). '
-                    . '3) **SUJET FOCAL ÉNORME (≥ 55–75 % DE L\'ÉCRAN) + VARIÉTÉ DE PLANS** : un seul sujet héros massif par moment clé (quitte à recadrer/zoomer fort dessus plutôt que de le rétrécir dans une petite boîte !). Interdiction de répéter la même mise en page gauche/droite sur 2 scènes consécutives : alterne plan typographique cinétique géant (110–175 px), gros plan héros avec zoom caméra + micro-interactions (vrai curseur qui clique/glisse, texte qui sort *avant* le texte entrant dans un conteneur morphé), et rupture franche de polarité/couleur. '
-                    . '4) **RÈGLE « SHOW, DON\'T TELL » & LISTE BANNED (STRICTEMENT INTERDIT)** : la voix off explique ; l\'écran **MONTRE une action concrète en direct** (un document qui se rédige en 2 s pendant qu\'un chrono chute, un curseur qui clique/corrige une erreur en direct, une interface ou un schéma vivant qui se transforme, un personnage/objet qui agit). **INTERDICTION ABSOLUE des listes à puces (`01 / 02 / 03`, 3 lignes de texte empilées), des paragraphes à l\'écran (max 5–7 mots de titre/repère par plan !), des gros cercles décoratifs vides qui bougent de gauche à droite**, des fondus enchaînés simples, des halos néon gratuits, des confettis de particules, des temps morts > 0,8 s, et de tout ce qui ressemble à une slide PowerPoint. '
-                    . '5) **ILLUSTRATIONS & SCHÉMAS VECTORIELS SUR MESURE** : dessine directement tes propres `<svg>` vectoriels propres dans le HTML (animables pièce par pièce : tracés `stroke-dashoffset`, formes, icônes `vendor/lucide.min.js`, personnages `vendor/open-peeps.js`) ou utilise la 3D WebGL (`vendor/three.min.js`, `preserveDrawingBuffer:true`) quand le sujet s\'y prête. '
-                    . '6) **FINITION ZÉRO DÉFAUT & AUDIO-FIRST** : chiffres/pourcentages en `white-space: nowrap; font-variant-numeric: tabular-nums;`, bande basse de 130 px dégagée pour les sous-titres. Cale chaque scène `i` sur `window.__AUDIO_TIMING.scenes[i]` avec mouvement continu sur `0% → 100%` — **ATTENTION UNITÉS : `.start`, `.duration` et `total_ms` dans `window.__AUDIO_TIMING` sont en MILLISECONDES, alors que `seek(sec)` reçoit des SECONDES (divise TOUJOURS `.start / 1000` et `.duration / 1000` avant de comparer à `sec` !)** '
+                    . '2) **PHYSIQUE DE RESSORTS ANALYTIQUES (`vendor/motion-physics.js` ou fonctions pures de `t`)** : calcule TOUT dans `seek(sec)` avec de vrais ressorts analytiques et easings exponentiels. Zéro transition CSS, zéro `setInterval`, zéro `will-change` sur un élément zoomé (sinon le texte devient flou). '
+                    . '3) **SUJET FOCAL ÉNORME (≥ 55–75 % DE L\'ÉCRAN) + VARIÉTÉ DE PLANS** : un seul sujet héros massif par moment clé. Alterne typographie cinétique géante, morphing de formes, 2D→3D, data/UI vivante et titre final. '
+                    . '4) **RÈGLE « SHOW, DON\'T TELL » & LISTE BANNED** : bannis les listes à puces (`01 / 02 / 03`), paragraphes, fondus mous, halos gratuits, confettis de particules et slides PowerPoint. '
+                    . '5) **ILLUSTRATIONS, CANVAS 2D & 3D** : dessine en Canvas 2D, `<svg>` vectoriels ou 3D WebGL (`vendor/three.min.js`, `preserveDrawingBuffer:true`). '
+                    . '6) **AUDIO-FIRST** : si tu utilises une voix off, cale chaque scène `i` sur `window.__AUDIO_TIMING.scenes[i]` (ATTENTION : `.start`, `.duration` et `total_ms` sont en ms, divise par 1000 pour `seek(sec)`). '
                     . '7) **Librairies locales** : `vendor/motion-physics.js` (`window.Motion`), `vendor/anime.min.js`, `vendor/three.min.js`, `vendor/lucide.min.js`, `vendor/open-peeps.js`, `vendor/studio-kit.css`, `logo.png`.'],
                 'scenes' => [
                     'type' => 'array',
                     'minItems' => 1,
                     'maxItems' => self::MAX_SCENES,
-                    'description' => 'Les scènes de la vidéo, dans l\'ordre, avec leur titre, leur durée et le texte dit par la voix off.',
+                    'description' => 'Les scènes / chapitres de la vidéo, dans l\'ordre, avec leur titre, leur durée et (si narrée) le texte de la voix off (laisse `voice_text: ""` pour un motion design musical ou silencieux).',
                     'items' => [
                         'type' => 'object',
                         'properties' => [
                             'title' => ['type' => 'string', 'description' => 'Titre court de la scène (pour les chapitres).'],
-                            'duration_seconds' => ['type' => 'number', 'minimum' => 1, 'maximum' => 120, 'description' => 'Durée de la scène en secondes.'],
-                            'voice_text' => ['type' => 'string', 'description' => 'Texte lu par la voix off pendant cette scène, écrit comme un vrai formateur humain qui parle à un collègue : français parlé chaleureux, naturel, fluide, avec des transitions orales vivantes (« Alors, imaginez… », « Le premier réflexe, c\'est tout simple… »). Jamais de style robotique, ni de listes sèches (« Un : … Deux : … »), ni de slogans IA. Vide si silencieux.'],
+                            'duration_seconds' => ['type' => 'number', 'minimum' => 0.5, 'maximum' => 120, 'description' => 'Durée de la scène en secondes (ex. 0.5 à 120).'],
+                            'voice_text' => ['type' => 'string', 'description' => 'Texte lu par la voix off pendant cette scène (français parlé naturel), ou chaîne vide "" pour une vidéo purement musicale / sans voix off.'],
                         ],
                         'required' => ['title', 'duration_seconds'],
                     ],
                 ],
-                'fps' => ['type' => 'integer', 'minimum' => 15, 'maximum' => 60, 'description' => 'Images par seconde (30 par défaut).'],
+                'fps' => ['type' => 'integer', 'minimum' => 15, 'maximum' => 60, 'description' => 'Images par seconde (60 recommandé pour du motion design fluide, 30 par défaut).'],
+                'motion_blur' => ['type' => 'boolean', 'description' => 'Active le flou de mouvement optique cinéma (3 sous-images par frame mélangées par ffmpeg tmix). Recommandé pour les showreels et mouvements rapides à 60 ips.'],
+                'preview_times' => [
+                    'type' => 'array',
+                    'maxItems' => 16,
+                    'items' => ['type' => 'number', 'minimum' => 0, 'maximum' => 300],
+                    'description' => 'Instants exacts (en secondes, jusqu\'à 16) à capturer et inspecter en Vision avant le rendu final (ex. un par battement ou temps fort : [0, 1, 2, 3, ...]).',
+                ],
+                'music_bed' => ['type' => 'boolean', 'description' => 'Tapis musical discret automatique sous la voix off (désactivé automatiquement dès que `window.renderAudio` est défini ou si `false`).'],
                 'voice' => ['type' => 'string', 'description' => 'Identifiant de la voix off souhaitée (optionnel).'],
                 'tempo' => ['type' => 'number', 'minimum' => 0.75, 'maximum' => 1.5, 'description' => 'Rythme de la voix off (1 par défaut).'],
                 'captions' => [
@@ -122,8 +132,8 @@ final class Draft2dVideoTool extends TrainingTool
             }
             $sTitle = is_string($s['title'] ?? null) ? trim($s['title']) : '';
             $dur = $s['duration_seconds'] ?? null;
-            if ($sTitle === '' || !(is_int($dur) || is_float($dur)) || $dur < 1 || $dur > 120) {
-                throw new RuntimeException('Chaque scène a un titre et une durée entre 1 et 120 secondes.');
+            if ($sTitle === '' || !(is_int($dur) || is_float($dur)) || $dur < 0.5 || $dur > 120) {
+                throw new RuntimeException('Chaque scène a un titre et une durée entre 0,5 et 120 secondes.');
             }
             $durMs = (int) round($dur * 1000);
             $step = $idx + 1;
@@ -181,10 +191,25 @@ final class Draft2dVideoTool extends TrainingTool
             $edits['captions'] = Captions::read($input['captions']) + (is_array($edits['captions'] ?? null) ? $edits['captions'] : []);
         }
 
+        $previewTimes = [];
+        if (is_array($input['preview_times'] ?? null)) {
+            $totalSec = max(1.0, $cursorMs / 1000.0);
+            foreach (array_slice($input['preview_times'], 0, 16) as $pt) {
+                if (is_int($pt) || is_float($pt)) {
+                    $previewTimes[] = round(max(0.0, min($totalSec, (float) $pt)), 3);
+                }
+            }
+        }
+        $motionBlur = ($input['motion_blur'] ?? false) === true;
+        $musicBed = isset($input['music_bed']) && is_bool($input['music_bed']) ? $input['music_bed'] : null;
+
         $narration['edits'] = $edits;
         $narration['composition'] = [
             'html' => $html,
             'fps' => $fps,
+            'motion_blur' => $motionBlur,
+            'music_bed' => $musicBed,
+            'preview_times' => $previewTimes,
             'duration_ms' => $cursorMs,
             'scenes' => $scenes,
         ];
@@ -268,8 +293,8 @@ final class Draft2dVideoTool extends TrainingTool
         if ($html === '' || strlen($html) > self::MAX_HTML) {
             throw new RuntimeException('La composition HTML doit faire entre 1 octet et 256 Ko.');
         }
-        if (!str_contains($html, 'data-composition-id') || !str_contains($html, 'data-duration')) {
-            throw new RuntimeException('La composition HyperFrames doit déclarer data-composition-id et data-duration.');
+        if (!((str_contains($html, 'data-composition-id') && str_contains($html, 'data-duration')) || str_contains($html, 'window.seek'))) {
+            throw new RuntimeException('La composition HTML doit déclarer data-composition-id et data-duration, ou exposer window.seek(t).');
         }
         $lower = strtolower($html);
         foreach (['src="http://', "src='http://", 'src="https://', "src='https://", 'src="//', "src='//", 'href="http://', "href='http://", 'href="https://', "href='https://", 'url(http://', 'url(https://', 'url("http://', 'url("https://', "url('http://", "url('https://"] as $pattern) {

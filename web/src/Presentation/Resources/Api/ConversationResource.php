@@ -70,13 +70,15 @@ final class ConversationResource
         }
 
         $visible = array_values(array_filter($messages, static fn(ConversationMessageEntity $m): bool => !$m->isToolResults()));
+        $workspaceId = (string) $conversation->getWorkspace()->getId();
+        $conversationId = (string) $conversation->getId();
 
         return [
             ...self::summary($conversation),
             'running' => $conversation->getTurnStartedAt() !== null,
             // A tab reads the events after this one: nothing shown twice, nothing missed.
             'last_event' => $lastEvent,
-            'messages' => array_map(static function (ConversationMessageEntity $m) use ($byMessage, $files, $textSoFar, $thinkingSoFar): array {
+            'messages' => array_map(static function (ConversationMessageEntity $m) use ($byMessage, $files, $textSoFar, $thinkingSoFar, $workspaceId, $conversationId): array {
                 $id = (string) $m->getId();
                 $streaming = $m->getStatus() === MessageStatus::STREAMING;
                 $blocks = $m->getContent();
@@ -126,6 +128,7 @@ final class ConversationResource
                         : $meta['thinking'],
                     'citations' => $meta['citations'],
                     'compacted' => $meta['compacted'],
+                    'generated_files' => self::generatedFileViews($workspaceId, $conversationId, $meta['generated_files']),
                     'progress' => $progress,
                     'tool_calls' => $toolCalls,
                     'files' => $files[$id] ?? [],
@@ -139,17 +142,18 @@ final class ConversationResource
     }
 
     /**
-     * Extracts thinking, web citations, persisted server tools and compaction marker from Anthropic blocks.
+     * Extracts thinking, web citations, persisted server tools, sandbox generated files and compaction marker.
      * Shared by ConversationResource::thread() and ConversationTurns (live SSE `message-meta`).
      *
      * @param list<array<string,mixed>> $blocks
-     * @return array{thinking: string, citations: list<array{url: string, title: string, domain: string, cited_text: string}>, server_tools: list<array<string,mixed>>, compacted: bool}
+     * @return array{thinking: string, citations: list<array{url: string, title: string, domain: string, cited_text: string}>, server_tools: list<array<string,mixed>>, generated_files: list<array{file_id: string, filename: string, mime_type: string}>, compacted: bool}
      */
     public static function extractMetadata(array $blocks): array
     {
         $thinkingParts = [];
         $citationsByUrl = [];
         $serverToolsById = [];
+        $generatedFilesById = [];
         $compacted = false;
 
         foreach ($blocks as $block) {
@@ -201,6 +205,22 @@ final class ConversationResource
                 if (isset($serverToolsById[$id])) {
                     $serverToolsById[$id]['result'] = $summary;
                 }
+                if (str_contains($type, 'code_execution') && is_array($block['content'] ?? null)) {
+                    $items = is_array($block['content']['content'] ?? null) ? $block['content']['content'] : [];
+                    foreach ($items as $entry) {
+                        if (!is_array($entry)) {
+                            continue;
+                        }
+                        $fid = is_string($entry['file_id'] ?? null) ? trim($entry['file_id']) : '';
+                        if ($fid !== '' && preg_match('/\Afile_[A-Za-z0-9_-]{8,96}\z/', $fid) === 1 && !isset($generatedFilesById[$fid])) {
+                            $generatedFilesById[$fid] = [
+                                'file_id' => $fid,
+                                'filename' => is_string($entry['filename'] ?? null) ? trim($entry['filename']) : '',
+                                'mime_type' => is_string($entry['mime_type'] ?? null) ? trim($entry['mime_type']) : '',
+                            ];
+                        }
+                    }
+                }
                 // Also harvest web_search result links if no explicit inline citations were emitted.
                 if ($type === 'web_search_tool_result' && is_array($block['content'] ?? null)) {
                     foreach ($block['content'] as $entry) {
@@ -227,8 +247,29 @@ final class ConversationResource
             'thinking' => implode("\n\n", $thinkingParts),
             'citations' => array_slice(array_values($citationsByUrl), 0, 12),
             'server_tools' => array_values($serverToolsById),
+            'generated_files' => array_slice(array_values($generatedFilesById), 0, 12),
             'compacted' => $compacted,
         ];
+    }
+
+    /**
+     * Maps extracted Anthropic sandbox `file_id` entries to workspace-scoped proxy URLs.
+     *
+     * @param list<array{file_id: string, filename: string, mime_type: string}> $files
+     * @return list<array{file_id: string, filename: string, mime_type: string, url: string, download_url: string}>
+     */
+    public static function generatedFileViews(string $workspaceId, string $conversationId, array $files): array
+    {
+        return array_map(
+            static fn(array $f): array => [
+                'file_id' => $f['file_id'],
+                'filename' => $f['filename'],
+                'mime_type' => $f['mime_type'],
+                'url' => "/api/workspaces/{$workspaceId}/conversations/{$conversationId}/generated-files/{$f['file_id']}",
+                'download_url' => "/api/workspaces/{$workspaceId}/conversations/{$conversationId}/generated-files/{$f['file_id']}?download=1",
+            ],
+            $files,
+        );
     }
 
     /** @return array<string,mixed> */

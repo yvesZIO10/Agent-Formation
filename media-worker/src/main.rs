@@ -860,7 +860,7 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
             a.iter()
                 .filter_map(Value::as_f64)
                 .map(|s| s.clamp(0.0, duree_s))
-                .take(6)
+                .take(16)
                 .collect()
         })
         .unwrap_or_else(|| vec![duree_s * 0.15, duree_s * 0.50, duree_s * 0.85]);
@@ -916,8 +916,22 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
     preparer_composition_2d(&dir_hf, tache, logo.as_deref())?;
     telecharger_assets_2d(plateforme, &dir_hf, tache)?;
     let fps = tache["fps"].as_u64().unwrap_or(60).clamp(15, 60) as u32;
+    let duree_plan_s = (tache["duration_ms"].as_u64().unwrap_or(10_000).max(1000)) as f64 / 1000.0;
+    let motion_blur = tache["motion_blur"].as_bool().unwrap_or(false);
+    let html_brut = tache["html"].as_str().unwrap_or_default();
+    let est_modulaire = tache["scenes_html"].as_array().is_some_and(|a| !a.is_empty());
+    let est_cinema = !est_modulaire
+        && (motion_blur || (html_brut.contains("window.seek") && !html_brut.contains("<video")));
     let brute = dossier.join("scene_2d.mp4");
-    hyperframes::rendre_mp4(&dir_hf, &brute, fps)?;
+    if est_cinema {
+        let subframes = if motion_blur { 3 } else { 1 };
+        hyperframes::rendre_cinema_mp4(&dir_hf, &brute, duree_plan_s, fps, subframes)?;
+    } else {
+        hyperframes::rendre_mp4(&dir_hf, &brute, fps)?;
+    }
+
+    let soundtrack_wav = dossier.join("soundtrack.wav");
+    let a_soundtrack = hyperframes::rendre_audio_web(&dir_hf, &soundtrack_wav)?;
 
     let tempo = tache["tempo"].as_f64().unwrap_or(1.0).clamp(0.75, 1.5);
     let mut pistes = Vec::new();
@@ -959,9 +973,23 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
         _ => None,
     };
     let sfx_events = resoudre_sfx(tache, duree_ms);
-    let finale = if !pistes.is_empty() || !sfx_events.is_empty() || incruste.is_some() {
+    let tapis_musical = tache["music_bed"]
+        .as_bool()
+        .unwrap_or(!a_soundtrack && !pistes.is_empty());
+    let finale = if !pistes.is_empty() || !sfx_events.is_empty() || incruste.is_some() || a_soundtrack {
         let out = dossier.join("scene_2d_montee.mp4");
-        hyperframes::monter_2d(&brute, &pistes, &debuts_ms, &sfx_events, duree_ms, Some(tempo), incruste, &out)?;
+        hyperframes::monter_2d(
+            &brute,
+            &pistes,
+            &debuts_ms,
+            &sfx_events,
+            a_soundtrack.then_some(soundtrack_wav.as_path()),
+            tapis_musical,
+            duree_ms,
+            Some(tempo),
+            incruste,
+            &out,
+        )?;
         out
     } else {
         brute
@@ -985,7 +1013,10 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
     let prefixe = tache["prefix"].as_str().unwrap_or_default();
     let fait = hls::preparer(&finale, &dossier.join("hls"), &debuts, prefixe)?;
 
-    let noms = fait.fichiers.clone();
+    let mp4_nom = format!("{prefixe}video.mp4");
+    fs::copy(&finale, dossier.join("hls").join(&mp4_nom)).map_err(|e| e.to_string())?;
+    let mut noms = fait.fichiers.clone();
+    noms.push(mp4_nom.clone());
     let mut liens = serde_json::Map::new();
     for paquet in noms.chunks(PAQUET_LIENS) {
         match plateforme.appel(&format!("/jobs/{id}/uploads"), json!({"files": paquet}))? {
@@ -1012,6 +1043,7 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
         "duration_ms": fait.duree_ms,
         "renditions": rendus,
         "poster": fait.apercu,
+        "mp4": mp4_nom,
         "thumbnails": fait.miniatures.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
         "guide": fait.guide.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
         "key": base64::engine::general_purpose::STANDARD.encode(fait.cle),

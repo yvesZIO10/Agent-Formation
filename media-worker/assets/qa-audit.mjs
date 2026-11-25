@@ -74,17 +74,24 @@ function startStaticServer(rootDir) {
 
 async function seekTo(page, sec) {
   await page.evaluate(async (t) => {
+    let called = false;
     const tls = window.__timelines || {};
     for (const key of Object.keys(tls)) {
       const tl = tls[key];
       if (tl && typeof tl.seek === 'function') {
-        tl.seek(t);
+        await tl.seek(t);
+        called = true;
       } else if (tl && typeof tl.time === 'function') {
-        tl.time(t);
+        await tl.time(t);
+        called = true;
       }
     }
-    if (window.__hyperframes && typeof window.__hyperframes.seek === 'function') {
-      window.__hyperframes.seek(t);
+    if (!called && window.__hyperframes && typeof window.__hyperframes.seek === 'function') {
+      await window.__hyperframes.seek(t);
+      called = true;
+    }
+    if (!called && typeof window.seek === 'function') {
+      await window.seek(t);
     }
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   }, sec);
@@ -576,6 +583,9 @@ async function main() {
     await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load', timeout: 30000 });
     await page.evaluate(async () => {
       if (document.fonts) await document.fonts.ready;
+      if (window.READY && typeof window.READY.then === 'function') {
+        await Promise.race([window.READY, new Promise((r) => setTimeout(r, 5000))]);
+      }
       const iframes = Array.from(document.querySelectorAll('iframe.scene-frame'));
       await Promise.all(iframes.map((f) => new Promise((resolve) => {
         const done = () => {

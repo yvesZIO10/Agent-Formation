@@ -314,15 +314,24 @@ class MediaJobs
         $plan = $this->audioFirst2d($asset);
         $scenes = is_array($plan['audio_timing']['scenes'] ?? null) ? $plan['audio_timing']['scenes'] : [];
         $snapshots = [];
-        if ($scenes !== []) {
+        $customTimes = is_array($comp['preview_times'] ?? null) ? $comp['preview_times'] : [];
+        if ($customTimes !== []) {
+            $maxS = max(0.5, $plan['total_ms'] / 1000.0);
+            foreach (array_slice($customTimes, 0, 16) as $pt) {
+                if (is_int($pt) || is_float($pt)) {
+                    $snapshots[] = round(max(0.0, min($maxS, (float) $pt)), 3);
+                }
+            }
+        }
+        if ($snapshots === [] && $scenes !== []) {
             $count = count($scenes);
-            $indices = $count <= 6
+            $indices = $count <= 12
                 ? range(0, $count - 1)
-                : array_values(array_unique(array_map(static fn(int $k): int => (int) round($k * ($count - 1) / 5), range(0, 5))));
+                : array_values(array_unique(array_map(static fn(int $k): int => (int) round($k * ($count - 1) / 11), range(0, 11))));
             foreach ($indices as $idx) {
                 $sc = $scenes[$idx];
                 $start = (int) ($sc['start'] ?? 0);
-                $dur = max(1000, (int) ($sc['duration'] ?? 4000));
+                $dur = max(500, (int) ($sc['duration'] ?? 4000));
                 $snapshots[] = round(($start + $dur * 0.55) / 1000, 2);
             }
         }
@@ -368,6 +377,8 @@ class MediaJobs
             'scenes_html' => $modular,
             'sfx' => $sfx,
             'fps' => $fps,
+            'motion_blur' => (bool) ($comp['motion_blur'] ?? false),
+            'music_bed' => isset($comp['music_bed']) && is_bool($comp['music_bed']) ? $comp['music_bed'] : null,
             'duration_ms' => $plan['total_ms'],
             'audio_timing' => $plan['audio_timing'],
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
@@ -723,6 +734,7 @@ class MediaJobs
         return [
             'renditions' => $renditions,
             'poster' => $file($made['poster'] ?? null),
+            'mp4' => $file($made['mp4'] ?? null),
             'thumbnails' => $images($made['thumbnails'] ?? null),
             'guide' => $images($made['guide'] ?? null),
         ];

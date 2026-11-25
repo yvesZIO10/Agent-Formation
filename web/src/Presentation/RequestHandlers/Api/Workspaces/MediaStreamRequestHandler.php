@@ -24,7 +24,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 #[Route(path: '/[uuid:id]/media/[uuid:mid]/hls/[:name]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/media/[uuid:mid]/assets/[:asset]', method: RequestMethod::GET)]
-#[Route(path: '/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide|slides|steps|clips:part]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide|slides|steps|clips|download:part]', method: RequestMethod::GET)]
 class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterface
 {
     use ServesMedia;

@@ -40,6 +40,12 @@ trait ServesMedia
             ],
             'steps' => [$this->zip($asset, $documents['steps_png'] ?? [], 'png'), 'application/zip'],
             'clips' => [$this->zip($asset, $documents['clips_mp4'] ?? [], 'mp4'), 'application/zip'],
+            'download' => [
+                is_string($asset->getOutput()['mp4'] ?? null)
+                    ? $this->store->read($asset->prefix() . 'hls/' . $asset->getOutput()['mp4'])
+                    : throw new NotFoundException(param: 'part'),
+                'video/mp4',
+            ],
             default => [
                 $name === 'master'
                     ? $this->playback->master($asset)
@@ -57,11 +63,12 @@ trait ServesMedia
             'Cache-Control' => 'no-store, private',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox",
-        ] + (in_array($type, ['application/pdf', 'application/zip'], true)
+        ] + (in_array($type, ['application/pdf', 'application/zip', 'video/mp4'], true)
             ? ['Content-Disposition' => 'attachment; filename="' . match ($part) {
                 'slides' => 'diaporama.pdf',
                 'steps' => 'captures.zip',
                 'clips' => 'animations.zip',
+                'download' => (preg_replace('/[^a-z0-9]+/i', '-', trim($this->playback->tutorialTitle($asset))) ?: 'video') . '.mp4',
                 default => 'guide.pdf',
             } . '"']
             : []));
