@@ -9,6 +9,7 @@ use Agent\Infrastructure\MediaStore;
 use Ai\Application\AiModels;
 use Ai\Domain\Entities\AiModelEntity;
 use Conversation\Application\Tools\MemoryTool;
+use Conversation\Application\Tools\UpdateProgressTool;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
@@ -20,6 +21,7 @@ use Conversation\Infrastructure\ClaudeStreamReader;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Container\Attributes\Inject;
+use Presentation\Resources\Api\ConversationResource;
 use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Throwable;
@@ -62,6 +64,8 @@ class ConversationTurns
 
     private string $pending = '';
     private float $lastDelta = 0.0;
+    private string $pendingThinking = '';
+    private float $lastThinkingDelta = 0.0;
     private float $lastStopCheck = 0.0;
 
     private float $lastToolInput = 0.0;
@@ -184,9 +188,13 @@ class ConversationTurns
         foreach ($answers as $answer) {
             $this->toolResults($answer);
         }
-        $conversation->nameAfter($text);
+        $label = $text !== '' ? $text : ($files !== [] ? $files[0]->getName() : '');
+        if ($label !== '') {
+            $conversation->nameAfter($label);
+        }
         $conversation->touch();
-        $message = $this->message($conversation, MessageRole::USER, [['type' => 'text', 'text' => $text]]);
+        $content = $text !== '' ? [['type' => 'text', 'text' => $text]] : [];
+        $message = $this->message($conversation, MessageRole::USER, $content);
         foreach ($files as $file) {
             $file->attachTo($message);
         }
@@ -314,10 +322,14 @@ class ConversationTurns
         $id = (string) $message->getId();
         $this->pending = '';
         $this->lastDelta = microtime(true);
+        $this->pendingThinking = '';
+        $this->lastThinkingDelta = microtime(true);
         // The first piece of text looks at the stop button at once.
         $this->lastStopCheck = 0.0;
         $serverTools = [];
         $reader = new ClaudeStreamReader(function (string $text) use ($conversation, $id): void {
+            // Flush any buffered thinking before text begins so UI transitions cleanly.
+            $this->thinkingDelta($conversation, $id);
             $this->pending .= $text;
             if (strlen($this->pending) >= self::DELTA_BYTES || microtime(true) - $this->lastDelta >= self::DELTA_SECONDS) {
                 $this->delta($conversation, $id);
@@ -335,12 +347,22 @@ class ConversationTurns
             if ($this->stopRequested($conversation)) {
                 throw new StopRequested();
             }
-        }, function (string $toolUseId, string $name) use ($conversation, &$serverTools): void {
+        }, function (string $toolUseId, string $name) use ($conversation, $id, &$serverTools): void {
             if ($toolUseId === '' || $name === '') {
                 return;
             }
+            $this->thinkingDelta($conversation, $id);
             $serverTools[] = ['tool_use_id' => $toolUseId, 'name' => $name];
-            $this->events->append($conversation, 'tool-call', ['tool_use_id' => $toolUseId, 'name' => $name]);
+            $this->events->append($conversation, 'tool-call', ['tool_use_id' => $toolUseId, 'name' => $name, 'server' => true]);
+            $this->events->append($conversation, 'progress', ['message_id' => $id, 'focus' => self::autoFocus($name, [])]);
+        }, function (string $thinking) use ($conversation, $id): void {
+            $this->pendingThinking .= $thinking;
+            if (strlen($this->pendingThinking) >= self::DELTA_BYTES || microtime(true) - $this->lastThinkingDelta >= self::DELTA_SECONDS) {
+                $this->thinkingDelta($conversation, $id);
+            }
+            if ($this->stopRequested($conversation)) {
+                throw new StopRequested();
+            }
         });
 
         $model = $this->model($conversation);
@@ -361,15 +383,34 @@ class ConversationTurns
             $response->cancel();
             $reader->stop();
         }
+        $this->thinkingDelta($conversation, $id);
+        $this->delta($conversation, $id);
+
+        $meta = ConversationResource::extractMetadata($reader->blocks());
+        foreach ($meta['server_tools'] as $st) {
+            $this->events->append($conversation, 'tool-result', $st);
+        }
+        // Fallback if a server tool ran without a matching result block.
+        $emittedIds = array_column($meta['server_tools'], 'tool_use_id');
         foreach ($serverTools as $st) {
-            $this->events->append($conversation, 'tool-result', [
-                'tool_use_id' => $st['tool_use_id'],
-                'name' => $st['name'],
-                'status' => 'done',
-                'result' => [],
+            if (!in_array($st['tool_use_id'], $emittedIds, true)) {
+                $this->events->append($conversation, 'tool-result', [
+                    'tool_use_id' => $st['tool_use_id'],
+                    'name' => $st['name'],
+                    'status' => 'done',
+                    'result' => [],
+                    'server' => true,
+                ]);
+            }
+        }
+        if ($meta['citations'] !== [] || $meta['compacted'] || $model->getModelKey() !== '') {
+            $this->events->append($conversation, 'message-meta', [
+                'message_id' => $id,
+                'model' => $model->getModelKey(),
+                'citations' => $meta['citations'],
+                'compacted' => $meta['compacted'],
             ]);
         }
-        $this->delta($conversation, $id);
 
         return $reader;
     }
@@ -381,6 +422,15 @@ class ConversationTurns
             $this->pending = '';
         }
         $this->lastDelta = microtime(true);
+    }
+
+    private function thinkingDelta(ConversationEntity $conversation, string $messageId): void
+    {
+        if ($this->pendingThinking !== '') {
+            $this->events->append($conversation, 'thinking-delta', ['message_id' => $messageId, 'text' => $this->pendingThinking]);
+            $this->pendingThinking = '';
+        }
+        $this->lastThinkingDelta = microtime(true);
     }
 
     /** @return array<string,mixed> */
@@ -724,17 +774,19 @@ class ConversationTurns
     private function tools(ConversationEntity $conversation, UserEntity $user, ConversationMessageEntity $message): bool
     {
         $waiting = false;
+        $messageId = (string) $message->getId();
         foreach ($message->getContent() as $block) {
             if (($block['type'] ?? '') !== 'tool_use') {
                 continue;
             }
             $name = (string) ($block['name'] ?? '');
+            $input = is_array($block['input'] ?? null) ? $block['input'] : [];
             $call = new ConversationToolCallEntity(
                 $message,
                 (string) ($block['id'] ?? ''),
                 $name,
-                is_array($block['input'] ?? null) ? $block['input'] : [],
-                $this->toolbox->needsConfirmation($name, $conversation, is_array($block['input'] ?? null) ? $block['input'] : []),
+                $input,
+                $this->toolbox->needsConfirmation($name, $conversation, $input),
             );
             $this->em->persist($call);
             if ($call->isPending()) {
@@ -743,8 +795,22 @@ class ConversationTurns
                 $this->events->append($conversation, 'confirmation', $this->callView($call));
                 continue;
             }
-            $this->events->append($conversation, 'tool-call', ['tool_use_id' => $call->getToolUseId(), 'name' => $name]);
-            [$result, $failed] = $this->toolbox->call($name, $conversation, $user, $call->getInput());
+            if ($name === 'update_progress') {
+                [$result, $failed] = $this->toolbox->call($name, $conversation, $user, $input);
+                $call->complete($result, $failed);
+                $this->em->flush();
+                $sanitized = UpdateProgressTool::sanitize($input);
+                if ($sanitized !== []) {
+                    $this->events->append($conversation, 'progress', ['message_id' => $messageId] + $sanitized);
+                }
+                continue;
+            }
+            $this->events->append($conversation, 'progress', [
+                'message_id' => $messageId,
+                'focus' => self::autoFocus($name, $input),
+            ]);
+            $this->events->append($conversation, 'tool-call', ['tool_use_id' => $call->getToolUseId(), 'name' => $name, 'input' => $input]);
+            [$result, $failed] = $this->toolbox->call($name, $conversation, $user, $input);
             $call->complete($result, $failed);
             $this->audit($call, $user);
             $this->em->flush();
@@ -752,6 +818,60 @@ class ConversationTurns
         }
 
         return $waiting;
+    }
+
+    /**
+     * Derives a concise, jargon-free French live status phrase for the Antigravity-style focus bar.
+     *
+     * @param array<string,mixed> $input
+     */
+    private static function autoFocus(string $toolName, array $input): string
+    {
+        return match ($toolName) {
+            'web_search' => 'Recherche d\'informations sur le web…',
+            'web_fetch' => 'Lecture d\'une page web…',
+            'code_execution' => 'Calcul et analyse de données…',
+            'memory' => match ((string) ($input['command'] ?? '')) {
+                'create', 'str_replace', 'insert' => 'Enregistrement dans la mémoire de l\'entreprise…',
+                default => 'Consultation de la mémoire de l\'entreprise…',
+            },
+            'generate_scene_videos' => sprintf(
+                'Génération de %d plan%s vidéo réaliste%s…',
+                max(1, count(is_array($input['clips'] ?? null) ? $input['clips'] : [1])),
+                count(is_array($input['clips'] ?? null) ? $input['clips'] : [1]) > 1 ? 's' : '',
+                count(is_array($input['clips'] ?? null) ? $input['clips'] : [1]) > 1 ? 's' : '',
+            ),
+            'generate_scene_images' => sprintf(
+                'Création de %d visuel%s haute qualité…',
+                max(1, count(is_array($input['images'] ?? null) ? $input['images'] : [1])),
+                count(is_array($input['images'] ?? null) ? $input['images'] : [1]) > 1 ? 's' : '',
+            ),
+            'draft_2d_scene' => isset($input['scene_number'])
+                ? 'Réalisation de la scène ' . (int) $input['scene_number'] . '…'
+                : 'Réalisation d\'une scène animée…',
+            'draft_2d_video' => 'Préparation de l\'animation vidéo…',
+            'edit_video' => 'Ajustement de la voix off et des sous-titres…',
+            'retouch_in_openscreen' => 'Envoi des retouches au poste de montage…',
+            'create_training_request' => 'Création de la demande de tutoriel…',
+            'get_job_status' => 'Vérification de l\'avancement…',
+            'update_scenario' => 'Mise à jour du scénario…',
+            'start_rehearsal' => 'Lancement de la répétition…',
+            'write_document' => 'Rédaction du document…',
+            'read_document' => 'Lecture du document…',
+            'find_tutorials' => 'Recherche dans la bibliothèque de tutoriels…',
+            'read_course' => 'Lecture de la formation…',
+            'manage_course_lessons' => 'Mise à jour du programme de formation…',
+            'write_quiz' => 'Création du quiz…',
+            'who_is_late' => 'Vérification du suivi des apprenants…',
+            'open_questions', 'list_learner_questions' => 'Lecture des questions des apprenants…',
+            'list_app_endpoints' => 'Vérification des actions disponibles dans l\'application…',
+            'call_app_api' => is_string($input['summary'] ?? null) && trim($input['summary']) !== ''
+                ? mb_substr(trim($input['summary']), 0, 90)
+                : ((strtoupper((string) ($input['method'] ?? 'GET')) === 'GET')
+                    ? 'Lecture des données de l\'entreprise…'
+                    : 'Mise à jour dans l\'application…'),
+            default => 'Traitement en cours…',
+        };
     }
 
     /** The results of every tool of an answer, as the next user message. */

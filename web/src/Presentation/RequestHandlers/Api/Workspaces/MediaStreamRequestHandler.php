@@ -23,6 +23,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Nothing is cached anywhere: the links expire, the key is never stored.
  */
 #[Route(path: '/[uuid:id]/media/[uuid:mid]/hls/[:name]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/media/[uuid:mid]/assets/[:asset]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide|slides|steps|clips:part]', method: RequestMethod::GET)]
 class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterface
 {
@@ -40,6 +41,46 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->serveMedia($this->asset($this->ac, $this->em, $request, catalogue: $this->catalogue), $request, $this->base($request));
+        $asset = $this->asset($this->ac, $this->em, $request, catalogue: $this->catalogue);
+        $assetName = $request->getAttribute('asset');
+        if (is_string($assetName) && $assetName !== '') {
+            return $this->serveSceneAsset($asset, $assetName);
+        }
+
+        return $this->serveMedia($asset, $request, $this->base($request));
+    }
+
+    private function serveSceneAsset(\Agent\Domain\Entities\MediaAssetEntity $media, string $name): ResponseInterface
+    {
+        $safe = strtolower(trim($name));
+        if (preg_match('/\A[a-z0-9][a-z0-9_-]{0,60}\.(png|jpg|jpeg|webp|mp4)\z/', $safe) !== 1) {
+            throw new \Presentation\Exceptions\NotFoundException(param: 'asset');
+        }
+        $stored = $media->getNarration()['assets'][$safe] ?? null;
+        $key = is_array($stored) && is_string($stored['key'] ?? null) ? $stored['key'] : null;
+        if ($key === null) {
+            throw new \Presentation\Exceptions\NotFoundException(param: 'asset');
+        }
+        $bytes = $this->store->read($key);
+        if ($bytes === '') {
+            throw new \Presentation\Exceptions\NotFoundException(param: 'asset');
+        }
+        $ext = pathinfo($safe, PATHINFO_EXTENSION);
+        $mime = match ($ext) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'mp4' => 'video/mp4',
+            default => 'image/png',
+        };
+        $stream = new \Laminas\Diactoros\Stream('php://temp', 'wb+');
+        $stream->write($bytes);
+        $stream->rewind();
+
+        return new \Presentation\Response\Response($stream, \Easy\Http\Message\StatusCode::OK, [
+            'Content-Type' => $mime,
+            'Content-Length' => (string) strlen($bytes),
+            'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

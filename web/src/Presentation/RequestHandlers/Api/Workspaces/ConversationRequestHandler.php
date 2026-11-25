@@ -90,6 +90,7 @@ class ConversationRequestHandler extends ConversationApi implements RequestHandl
             $this->turns->callView(...),
             fn(string $messageId): string => $this->events->textSoFar($conversation, $messageId, $last),
             $files,
+            fn(string $messageId): string => $this->events->thinkingSoFar($conversation, $messageId, $last),
         ));
     }
 }

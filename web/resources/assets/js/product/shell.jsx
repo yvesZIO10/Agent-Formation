@@ -265,6 +265,8 @@ export function ThreadMenu({ thread, trigger, align = 'start' }) {
     const navigate = useNavigate();
     const { pathname } = useLocation();
     const [renaming, setRenaming] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [busyDelete, setBusyDelete] = useState(false);
     const [title, setTitle] = useState('');
     const path = `/api/workspaces/${workspace.id}/conversations/${thread.id}`;
 
@@ -276,18 +278,19 @@ export function ThreadMenu({ thread, trigger, align = 'start' }) {
             toast.error(humanError(e));
         }
     };
-    const remove = async () => {
-        if (!window.confirm(__('Delete this conversation? Its messages and files go with it.'))) {
-            return;
-        }
+    const confirmRemove = async () => {
+        setBusyDelete(true);
         try {
             await api('DELETE', path);
             await reload();
+            setDeleting(false);
             if (pathname.endsWith(thread.id)) {
                 navigate('/app/chat');
             }
         } catch (e) {
             toast.error(humanError(e));
+        } finally {
+            setBusyDelete(false);
         }
     };
 
@@ -302,7 +305,7 @@ export function ThreadMenu({ thread, trigger, align = 'start' }) {
                     <DropdownMenuItem onSelect={() => { setTitle(thread.title || ''); setRenaming(true); }}>
                         <Pencil />{__('Rename')}
                     </DropdownMenuItem>
-                    <DropdownMenuItem destructive onSelect={remove}><Trash2 />{__('Delete')}</DropdownMenuItem>
+                    <DropdownMenuItem destructive onSelect={() => setDeleting(true)}><Trash2 />{__('Delete')}</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
             <Dialog open={renaming} onOpenChange={setRenaming}>
@@ -311,6 +314,15 @@ export function ThreadMenu({ thread, trigger, align = 'start' }) {
                         <Input autoFocus aria-label={__('Title')} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
                         <Button type="submit" disabled={!title.trim()} className="justify-self-end">{__('Rename')}</Button>
                     </form>
+                </DialogContent>
+            </Dialog>
+            <Dialog open={deleting} onOpenChange={setDeleting}>
+                <DialogContent title={__('Delete this conversation?')}>
+                    <p className="text-sm text-label-2">{__('Delete this conversation? Its messages and files go with it.')}</p>
+                    <div className="mt-4 flex justify-end gap-2">
+                        <Button variant="outline" size="sm" onClick={() => setDeleting(false)} disabled={busyDelete}>{__('Cancel')}</Button>
+                        <Button variant="destructive" size="sm" busy={busyDelete} onClick={confirmRemove}>{__('Delete')}</Button>
+                    </div>
                 </DialogContent>
             </Dialog>
         </>

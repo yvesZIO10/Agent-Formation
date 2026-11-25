@@ -174,14 +174,32 @@
 @keyframes menu-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.85); } }
 @keyframes message-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes agy-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@keyframes agy-dot-pulse { 0%, 100% { opacity: 0.25; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }
 
 .motion-menu[data-state="open"] { animation: menu-in 150ms cubic-bezier(0, 0, 0.2, 1); }
 .motion-menu[data-state="closed"] { animation: menu-out 150ms cubic-bezier(0.4, 0, 1, 1); }
 .motion-message { animation: message-in 300ms ease-in-out; }
 .motion-fade { animation: fade-in 150ms cubic-bezier(0, 0, 0.2, 1); }
 
+/* Live Antigravity-style focus shimmer + 4-dot active step icon */
+.focus-shimmer {
+  background: linear-gradient(90deg, var(--label-2) 0%, var(--label-1) 45%, var(--label-2) 90%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: agy-shimmer 2.6s linear infinite;
+}
+.step-dots { display: grid; grid-template-columns: repeat(2, 4px); gap: 2.5px; }
+.step-dots span { width: 4px; height: 4px; border-radius: 9999px; background: var(--label-2); animation: agy-dot-pulse 1.2s ease-in-out infinite; }
+.step-dots span:nth-child(2) { animation-delay: 0.15s; }
+.step-dots span:nth-child(3) { animation-delay: 0.3s; }
+.step-dots span:nth-child(4) { animation-delay: 0.45s; }
+
 @media (prefers-reduced-motion: reduce) {
-  .motion-menu[data-state], .motion-message, .motion-fade { animation: none; }
+  .motion-menu[data-state], .motion-message, .motion-fade, .focus-shimmer, .step-dots span { animation: none; }
+  .focus-shimmer { color: var(--label-1); background: none; -webkit-background-clip: initial; }
 }
 
 /* Markdown of the thread: the sizes of docs/DESIGN.md. */
@@ -201,9 +219,11 @@
 .prose-thread li { margin: 4px 0; }
 .prose-thread strong { font-weight: 600; }
 .prose-thread a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.prose-thread code { font-size: 14px; background: var(--fill-2); border-radius: 6px; padding: 1px 5px; }
+.prose-thread hr { border: 0; border-top: 1px solid var(--hairline); margin: 18px 0; }
+.prose-thread img { max-width: 100%; border-radius: 12px; border: 1px solid var(--stroke); margin: 8px 0 12px; }
+.prose-thread code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; background: var(--fill-2); border-radius: 6px; padding: 1.5px 5px; }
 .prose-thread pre { background: var(--surface-2); border-radius: 12px; padding: 12px 16px; overflow-x: auto; margin: 0 0 12px; }
-.prose-thread pre code { background: none; padding: 0; }
+.prose-thread pre code { background: none; padding: 0; font-size: 13.5px; line-height: 21px; display: block; white-space: pre; }
 .prose-thread blockquote { border-left: 3px solid var(--separator); padding-left: 12px; color: var(--label-2); margin: 0 0 12px; }
 /* Nothing in an answer widens the thread: a long word or link wraps, a table or an image stays in the column. */
 .prose-thread { min-width: 0; overflow-wrap: anywhere; }
@@ -211,6 +231,41 @@
 .prose-thread table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 12px; font-size: 14px; }
 .prose-thread th, .prose-thread td { border: 1px solid var(--separator); padding: 6px 10px; text-align: left; vertical-align: top; }
 .prose-thread img { max-width: 100%; height: auto; }
+
+/* Rich code blocks with language header & Copy button */
+.prose-thread .code-block { margin: 12px 0; border-radius: 12px; border: 1px solid var(--stroke); background: var(--surface-2); overflow: hidden; }
+.prose-thread .code-block .code-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--hairline); background: var(--fill-1); font-size: 12px; color: var(--label-3); }
+.prose-thread .code-block .code-lang { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; text-transform: lowercase; font-weight: 500; }
+.prose-thread .code-block .code-copy { font-size: 12px; color: var(--label-2); padding: 2px 8px; border-radius: 6px; transition: background-color 150ms, color 150ms; }
+.prose-thread .code-block .code-copy:hover { background: var(--fill-2); color: var(--label-1); }
+.prose-thread .code-block pre { margin: 0; border-radius: 0; background: transparent; padding: 14px 16px; }
+
+/* Scrollable Markdown tables in thread */
+.prose-thread .table-scroll { max-width: 100%; overflow-x: auto; margin: 12px 0; border: 1px solid var(--stroke); border-radius: 12px; }
+.prose-thread table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 21px; }
+.prose-thread th, .prose-thread td { border-bottom: 1px solid var(--hairline); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prose-thread th { background: var(--fill-1); font-weight: 600; color: var(--label-1); white-space: nowrap; }
+.prose-thread tr:last-child td { border-bottom: 0; }
+.prose-thread tbody tr:hover td { background: var(--fill-1); }
+
+/* KaTeX display blocks */
+.prose-thread .katex-block { overflow-x: auto; padding: 8px 0; text-align: center; }
+
+/* Highlight.js syntax tokens (light + dark) */
+.hljs-comment, .hljs-quote { color: #6a737d; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-subst { color: #cf222e; font-weight: 500; }
+.hljs-number, .hljs-literal, .hljs-variable, .hljs-template-variable { color: #0550ae; }
+.hljs-string, .hljs-doctag { color: #0a3069; }
+.hljs-title, .hljs-section, .hljs-selector-id, .hljs-title.function_ { color: #8250df; }
+.hljs-type, .hljs-class .hljs-title, .hljs-built_in { color: #953800; }
+.hljs-attr, .hljs-attribute, .hljs-name { color: #116329; }
+[data-mode="dark"] .hljs-comment, [data-mode="dark"] .hljs-quote { color: #8b949e; }
+[data-mode="dark"] .hljs-keyword, [data-mode="dark"] .hljs-selector-tag, [data-mode="dark"] .hljs-subst { color: #ff7b72; }
+[data-mode="dark"] .hljs-number, [data-mode="dark"] .hljs-literal, [data-mode="dark"] .hljs-variable, [data-mode="dark"] .hljs-template-variable { color: #79c0ff; }
+[data-mode="dark"] .hljs-string, [data-mode="dark"] .hljs-doctag { color: #a5d6ff; }
+[data-mode="dark"] .hljs-title, [data-mode="dark"] .hljs-section, [data-mode="dark"] .hljs-selector-id, [data-mode="dark"] .hljs-title.function_ { color: #d2a8ff; }
+[data-mode="dark"] .hljs-type, [data-mode="dark"] .hljs-class .hljs-title, [data-mode="dark"] .hljs-built_in { color: #ffa657; }
+[data-mode="dark"] .hljs-attr, [data-mode="dark"] .hljs-attribute, [data-mode="dark"] .hljs-name { color: #7ee787; }
 
 /* A document of the canvas, read or edited: the page of Avatawork's canvas, serif headings. */
 .canvas-doc h1, .canvas-doc h2, .canvas-doc h3 { font-family: var(--font-serif); letter-spacing: -0.01em; }

@@ -37,11 +37,13 @@ final class ClaudeStreamReader
      *  (its id, its name, the JSON up to here): shown, never run, before the call is complete.
      * @param (Closure(string,string):void)|null $onServerTool Fired when Anthropic runs a server-side tool
      *  (`web_search`, `web_fetch`, `code_execution`) so the UI can show live progress.
+     * @param (Closure(string):void)|null $onThinking Fired on each streamed Extended Thinking delta so the UI can show live reasoning.
      */
     public function __construct(
         private Closure $onText,
         private ?Closure $onToolInput = null,
         private ?Closure $onServerTool = null,
+        private ?Closure $onThinking = null,
     ) {
     }
 
@@ -134,7 +136,7 @@ final class ClaudeStreamReader
                 match ($delta['type'] ?? '') {
                     'text_delta' => $this->text($index, (string) ($delta['text'] ?? '')),
                     'input_json_delta' => $this->toolInput($index, (string) ($delta['partial_json'] ?? '')),
-                    'thinking_delta' => $this->blocks[$index]['thinking'] = ($this->blocks[$index]['thinking'] ?? '') . ($delta['thinking'] ?? ''),
+                    'thinking_delta' => $this->thinking($index, (string) ($delta['thinking'] ?? '')),
                     'signature_delta' => $this->blocks[$index]['signature'] = ($this->blocks[$index]['signature'] ?? '') . ($delta['signature'] ?? ''),
                     'compaction_delta' => $this->blocks[$index]['content'] = ($this->blocks[$index]['content'] ?? '') . ($delta['content'] ?? ''),
                     'citations_delta' => $this->citation($index, $delta['citation'] ?? null),
@@ -169,6 +171,14 @@ final class ClaudeStreamReader
     {
         $this->blocks[$index]['text'] = ($this->blocks[$index]['text'] ?? '') . $text;
         ($this->onText)($text);
+    }
+
+    private function thinking(int $index, string $thinking): void
+    {
+        $this->blocks[$index]['thinking'] = ($this->blocks[$index]['thinking'] ?? '') . $thinking;
+        if ($this->onThinking !== null && $thinking !== '') {
+            ($this->onThinking)($thinking);
+        }
     }
 
     private function citation(int $index, mixed $citation): void

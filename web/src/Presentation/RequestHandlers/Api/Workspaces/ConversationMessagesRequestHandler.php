@@ -48,13 +48,13 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->ensureSubscribed($workspace);
         $this->validator->validateRequest($request, [
-            'text' => 'required|string|max:20000',
+            'text' => 'nullable|string|max:20000',
             'model' => 'nullable|string|max:191',
             'effort' => 'nullable|string|max:16',
             'files' => 'nullable|array|max:10',
             'files.*' => 'string|uuid',
         ]);
-        $text = trim((string) $request->getParsedBody()->text);
+        $text = trim((string) ($request->getParsedBody()->text ?? ''));
         $model = $request->getParsedBody()->model ?? null;
         $effort = $request->getParsedBody()->effort ?? null;
         if ($model !== null) {
@@ -67,6 +67,9 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             }
         }
         $files = $this->files($conversation, (array) ($request->getParsedBody()->files ?? []));
+        if ($text === '' && $files === []) {
+            throw new ValidationException('Écrivez un message ou joignez au moins un fichier.', 'text');
+        }
 
         $since = $this->events->last($conversation);
         if (!$this->turns->claim($conversation)) {

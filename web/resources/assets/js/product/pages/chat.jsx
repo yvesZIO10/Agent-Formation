@@ -1,9 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUp, ArrowUpRight, AudioLines, Captions, Check, Clapperboard, Film, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, AudioLines, Building2, Captions, Check, Clapperboard, Film, GraduationCap, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { markdownToHtml } from '../../base/markdown';
+import { markdownToHtml, markdownToProductHtml } from '../../base/markdown';
+import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery } from './ChatActivity';
 import { Forbidden, LoadError, Loading } from '../common';
 import { api, cn, humanError, upload } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
@@ -54,17 +55,18 @@ const toolLabels = () => ({
     edit_video: __('Video retouched'),
     mount_video: __('Mount the video'),
     retouch_in_openscreen: __('Retouch in OpenScreen'),
-    draft_2d_scene: __('Scene crafted'),
-    draft_2d_video: __('2D lesson drafted'),
-    generate_scene_videos: __('Cinema footage generated'),
-    generate_scene_images: __('Visuals generated'),
-    render_2d_video: __('Render the 2D video'),
-    memory: __('Company memory'),
-    web_search: __('Web research'),
-    web_fetch: __('Web page read'),
-    code_execution: __('Analysis & calculation'),
-    list_app_endpoints: __('App capabilities checked'),
-    call_app_api: __('App action'),
+    draft_2d_scene: 'Scène animée réalisée',
+    draft_2d_video: 'Vidéo animée préparée',
+    generate_scene_videos: 'Plans vidéo générés',
+    generate_scene_images: 'Visuels studio générés',
+    render_2d_video: 'Rendre la vidéo finale',
+    memory: 'Mémoire de l\'entreprise',
+    web_search: 'Recherche web',
+    web_fetch: 'Lecture de page web',
+    code_execution: 'Analyse et calcul',
+    list_app_endpoints: 'Capacités de l\'application',
+    call_app_api: 'Action dans l\'application',
+    update_progress: 'Suivi des étapes',
 });
 
 const toolLabel = (name) => toolLabels()[name] || name;
@@ -270,10 +272,25 @@ function Dictation({ workspace, onText }) {
 /** The width of the thread and of its composer. */
 const COLUMN = 'mx-auto w-full max-w-[768px] px-4';
 
-function Markdown({ text }) {
-    const html = useMemo(() => markdownToHtml(text || ''), [text]);
-    // markdownToHtml renders without raw HTML and sanitizes what it renders.
-    return <div className="prose-thread break-words" dangerouslySetInnerHTML={{ __html: html }} />;
+function Markdown({ text, scope = '' }) {
+    const html = useMemo(() => markdownToProductHtml(text || '', scope), [text, scope]);
+    const onClick = useCallback(async (event) => {
+        const btn = event.target?.closest?.('.code-copy');
+        if (!btn) {
+            return;
+        }
+        const raw = btn.getAttribute('data-code') || '';
+        try {
+            await navigator.clipboard.writeText(decodeURIComponent(raw));
+            const prev = btn.textContent;
+            btn.textContent = '✓ Copié';
+            setTimeout(() => { btn.textContent = prev; }, 1600);
+        } catch {
+            toast.error(__('The text could not be copied.'));
+        }
+    }, []);
+    // markdownToProductHtml renders without raw HTML and sanitizes what it renders.
+    return <div className="prose-thread break-words" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 /**
@@ -543,8 +560,8 @@ function ConfirmationCard({ call, onDecide, workspace, video }) {
                 {done ? <CircleCheck className="size-4 shrink-0 text-success" /> : <X className="size-4 shrink-0 text-label-3" />}
                 <span className="shrink-0 whitespace-nowrap font-medium text-label-1">{toolLabel(call.name)}</span>
                 {call.input?.version && <span className="shrink-0 whitespace-nowrap text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
-                {(call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result?.announcement?.title) && (
-                    <span className="min-w-0 truncate text-label-3">· {call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result.announcement.title}</span>
+                {(call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result?.announcement?.title || call.api_action?.summary || call.api_action?.label) && (
+                    <span className="min-w-0 truncate text-label-3">· {call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result?.announcement?.title || call.api_action?.summary || call.api_action?.label}</span>
                 )}
                 {opened && (
                     <Link to={call.result.url} className={cn(badgeLink, 'shrink-0 whitespace-nowrap')}>
@@ -715,22 +732,24 @@ function noteTone(text) {
     return { icon: Info, icon_class: 'text-label-3', box: 'border-hairline bg-fill-1/60' };
 }
 
-function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen, onOpenAnswer, workspace, video, threadVideo }) {
+function Message({ message, onDecide, last, running, hasPendingCard, onRegenerate, onRate, onEdit, onOpen, onOpenAnswer, workspace, video, threadVideo }) {
     if (message.role === 'user') {
         return (
             <div className="motion-message group/user relative grid justify-items-end gap-1.5">
                 {message.files?.length > 0 && (
                     <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{message.files.map((f) => <FileChip key={f.id} file={f} />)}</div>
                 )}
-                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-message text-label-1">{message.text}</div>
-                <UserActions message={message} onEdit={onEdit} />
+                {message.text && (
+                    <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-message text-label-1">{message.text}</div>
+                )}
+                {message.text && <UserActions message={message} onEdit={onEdit} />}
             </div>
         );
     }
     const cards = message.tool_calls.filter((call) => call.confirm);
-    const chips = message.tool_calls.filter((call) => !call.confirm && !CANVAS_TOOLS.includes(call.name));
     const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name));
     const finished = message.status === 'complete' || message.status === 'waiting';
+    const hasActivity = Boolean(message.thinking?.trim()) || Boolean(message.progress?.steps?.length) || message.tool_calls.some((c) => !c.confirm && c.name !== 'update_progress');
 
     // What the platform writes when the agent works: a card of its own, not a voice of Claude.
     if (message.note) {
@@ -752,18 +771,31 @@ function Message({ message, onDecide, last, onRegenerate, onRate, onEdit, onOpen
 
     return (
         <div className="motion-message group/answer min-w-0" data-testid="assistant-message">
-            {chips.length > 0 && <div className="mb-1.5">{chips.map((call) => <ToolChip key={call.tool_use_id} call={call} />)}</div>}
-            {message.text && <Markdown text={message.text} />}
-            {message.status === 'streaming' && !message.text && (
+            {message.compacted && <CompactionDivider />}
+            <ActivityProgress message={message} toolLabel={toolLabel} pageTools={PAGE_TOOLS} isRunning={running} hasPendingCard={hasPendingCard} />
+            {message.text && <Markdown text={message.text} scope={message.id} />}
+            {message.status === 'streaming' && !message.text && !hasActivity && (
                 <span className="inline-flex gap-1 py-2" aria-label={__('Claude is answering')}>
                     {[0, 1, 2].map((i) => (
                         <span key={i} className="size-1.5 animate-pulse rounded-full bg-label-3" style={{ animationDelay: `${i * 150}ms` }} />
                     ))}
                 </span>
             )}
+            <GeneratedMediaGallery calls={message.tool_calls} />
             {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
             {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} workspace={workspace} video={threadVideo} />)}
-            {message.status === 'failed' && <p className="mt-2 text-sm text-destructive">{message.error || __('The answer could not be finished.')}</p>}
+            <CitationsBar citations={message.citations} />
+            {message.status === 'failed' && (
+                <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive">
+                    <CircleAlert className="size-4 shrink-0" />
+                    <span className="min-w-0 flex-1">{message.error || __('The answer could not be finished.')}</span>
+                    {!running && (
+                        <Button variant="outline" size="sm" onClick={onRegenerate}>
+                            <RotateCcw className="size-3.5" />Réessayer
+                        </Button>
+                    )}
+                </div>
+            )}
             {finished && message.text && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} />}
         </div>
     );
@@ -795,10 +827,53 @@ function applyEvent(messages, type, data) {
                 : [
                     ...messages.map((m) => (m.role === 'assistant' && m.status === 'streaming' ? { ...m, status: 'complete' } : m)),
                     // Said at the voice, the answer comes whole.
-                    { id: data.message_id, role: 'assistant', text: data.text ?? '', status: data.text === undefined ? 'streaming' : 'complete', tool_calls: [] },
+                    {
+                        id: data.message_id,
+                        role: 'assistant',
+                        text: data.text ?? '',
+                        thinking: '',
+                        citations: [],
+                        progress: null,
+                        _startedAt: Date.now(),
+                        status: data.text === undefined ? 'streaming' : 'complete',
+                        tool_calls: [],
+                    },
                 ];
         case 'text-delta':
-            return update(data.message_id, (m) => ({ text: m.text + data.text }));
+            return update(data.message_id, (m) => ({ text: (m.text || '') + data.text }));
+        case 'thinking-delta':
+            return update(data.message_id, (m) => ({ thinking: (m.thinking || '') + (data.text || '') }));
+        case 'progress': {
+            const targetId = data.message_id || messages.findLast((m) => m.role === 'assistant')?.id;
+            if (!targetId) {
+                return messages;
+            }
+            // Keep one living checklist per user turn: if new steps arrive, supersede any earlier steps in the same turn.
+            const lastUserIdx = messages.findLastIndex((m) => m.role === 'user');
+            return messages.map((m, idx) => {
+                if (m.id === targetId) {
+                    const prev = m.progress || {};
+                    return {
+                        ...m,
+                        progress: {
+                            ...prev,
+                            ...(data.focus ? { focus: data.focus } : {}),
+                            ...(Array.isArray(data.steps) ? { steps: data.steps } : {}),
+                        },
+                    };
+                }
+                if (Array.isArray(data.steps) && idx > lastUserIdx && m.progress?.steps) {
+                    return { ...m, progress: { ...m.progress, steps: [] } };
+                }
+                return m;
+            });
+        }
+        case 'message-meta':
+            return update(data.message_id, (m) => ({
+                model: data.model || m.model,
+                citations: Array.isArray(data.citations) ? data.citations : (m.citations || []),
+                compacted: Boolean(data.compacted || m.compacted),
+            }));
         case 'tool-call':
             return withCall({ ...data, status: 'running' }, false);
         case 'confirmation':
@@ -827,7 +902,7 @@ function applyEvent(messages, type, data) {
     }
 }
 
-const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta'];
+const TYPES = ['user-message', 'message', 'text-delta', 'thinking-delta', 'progress', 'message-meta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta'];
 
 /** While the agent works, the bar asks often; otherwise it only follows what the turns change. */
 const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording', 'retouch_queued', 'retouching'];
@@ -1110,7 +1185,7 @@ function ComposerPanel({ items, active, onChoose, onHover }) {
     );
 }
 
-function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, queued, folder, onVoice }) {
+function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, queued, onRemoveQueued, folder, onVoice }) {
     const area = useRef(null);
     const picker = useRef(null);
     const navigate = useNavigate();
@@ -1127,11 +1202,14 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
         }
     }, [text]);
 
-    // A "/" at the start lists the templates that match what follows it.
-    const slash = text.startsWith('/') ? text.slice(1).toLowerCase() : null;
+    // A "/" at the start lists the templates that match what follows it, without blocking paths like /memories.
+    const slash = text.startsWith('/') && !text.includes('\n') ? text.slice(1).toLowerCase() : null;
     const templateItems = (list) => list.map((t) => ({ key: t.title, label: t.title, hint: t.software, icon: FileText, prompt: t.prompt }));
-    const items = slash !== null
-        ? [{ section: __('Request templates') }, ...templateItems(templates().filter((t) => `${t.software} ${t.title} ${t.prompt}`.toLowerCase().includes(slash)))]
+    const slashMatches = slash !== null
+        ? templateItems(templates().filter((t) => `${t.software} ${t.title} ${t.prompt}`.toLowerCase().includes(slash)))
+        : [];
+    const items = slashMatches.length > 0
+        ? [{ section: __('Request templates') }, ...slashMatches]
         : plus
             ? [
                 { key: 'files', label: __('Add files and images'), hint: __('PDF, Office, images, audio, video…'), icon: Paperclip, action: 'files' },
@@ -1160,7 +1238,8 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
     };
 
     const uploading = files.some((f) => f.uploading);
-    const ready = text.trim() !== '' && !slash && !sending && !uploading;
+    const hasContent = text.trim() !== '' || files.length > 0;
+    const ready = hasContent && !sending && !uploading;
 
     return (
         <div className="relative">
@@ -1179,7 +1258,18 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
                         {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} />)}
                         {queued.map((q, i) => (
                             <span key={i} className="inline-flex h-8 max-w-72 items-center gap-1.5 rounded-md bg-fill-1 px-2 text-xs text-label-2">
-                                <Clock className="size-3.5 shrink-0" /><span className="truncate">{q.text}</span>
+                                <Clock className="size-3.5 shrink-0" />
+                                <span className="truncate">{q.text || `${q.files?.length || 1} fichier(s)`}</span>
+                                {onRemoveQueued && (
+                                    <button
+                                        type="button"
+                                        onClick={() => onRemoveQueued(i)}
+                                        aria-label="Retirer de la file"
+                                        className="grid size-5 shrink-0 place-items-center rounded-sm hover:bg-fill-2"
+                                    >
+                                        <X className="size-3.5" />
+                                    </button>
+                                )}
                             </span>
                         ))}
                     </div>
@@ -1265,23 +1355,91 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
 }
 
 /** One thread: what it showed, then its events, live while Claude answers. */
-/** The messages of a thread as the server gives them, each call marked if it waits for a click. */
-const fromServer = (thread) => thread.messages.map((m) => ({
-    ...m,
-    // The server says it: a tool may wait for a click on a published course only (write_quiz).
-    tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: call.confirm === true })),
-}));
+/** The messages of a thread as the server gives them, keeping one consolidated checklist per turn. */
+function fromServer(thread) {
+    const list = thread.messages.map((m) => ({
+        ...m,
+        // The server says it: a tool may wait for a click on a published course only (write_quiz).
+        tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: call.confirm === true })),
+    }));
+    // Consolidate duplicate checklists across multi-round tool calls within the same user turn.
+    let latestStepsIdx = -1;
+    for (let i = 0; i < list.length; i++) {
+        if (list[i].role === 'user') {
+            latestStepsIdx = -1;
+            continue;
+        }
+        if (list[i].progress?.steps?.length) {
+            if (latestStepsIdx >= 0) {
+                list[latestStepsIdx] = {
+                    ...list[latestStepsIdx],
+                    progress: { ...list[latestStepsIdx].progress, steps: [] },
+                };
+            }
+            latestStepsIdx = i;
+        }
+    }
+    return list;
+}
 
-function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tick, request, onLive, onOpen }) {
+const DRAFT_KEY = (id) => `chat-draft:${id}`;
+const readDraft = (id) => {
+    try {
+        return localStorage.getItem(DRAFT_KEY(id)) || '';
+    } catch {
+        return '';
+    }
+};
+const saveDraft = (id, value) => {
+    try {
+        if (value) {
+            localStorage.setItem(DRAFT_KEY(id), value);
+        } else {
+            localStorage.removeItem(DRAFT_KEY(id));
+        }
+    } catch {
+        // Storage unavailable.
+    }
+};
+
+const STARTER_INTENTS = [
+    {
+        icon: Film,
+        title: 'Créer une vidéo animée ou IA',
+        hint: 'Motion design, schémas 3D ou plans réalistes avec voix off',
+        prompt: 'Je veux créer une vidéo de formation professionnelle et engageante sur : ',
+    },
+    {
+        icon: FileVideo,
+        title: 'Filmer un logiciel pas à pas',
+        hint: 'L\'agent explore, propose le scénario puis filme votre outil',
+        prompt: 'Fais-moi un tutoriel vidéo sur notre logiciel pour montrer comment ',
+    },
+    {
+        icon: GraduationCap,
+        title: 'Bâtir une formation complète',
+        hint: 'Programme structuré, quiz, fiches et leçons à produire',
+        prompt: 'Construis le programme complet d\'une formation destinée à nos équipes sur : ',
+    },
+    {
+        icon: Building2,
+        title: 'Piloter mon entreprise',
+        hint: 'Équipes, suivi des retards, apparence, certificats, annonces…',
+        prompt: 'Fais-moi un point sur nos équipes, nos formations en cours et les apprenants en retard.',
+    },
+];
+
+function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onRequest, tick, request, onLive, onOpen }) {
     const { reload } = useConversations();
     const location = useLocation();
     const navigate = useNavigate();
     const path = `/api/workspaces/${workspace.id}/conversations/${id}`;
     const [messages, setMessages] = useState(null);
     const [running, setRunning] = useState(false);
+    const [reconnecting, setReconnecting] = useState(false);
     const [error, setError] = useState(null);
-    // A template or a former request arrives written in the composer.
-    const [text, setText] = useState(() => location.state?.draft || '');
+    // A template or a former request arrives written in the composer; otherwise restore persisted draft.
+    const [text, setText] = useState(() => location.state?.draft || readDraft(id));
     const [sending, setSending] = useState(false);
     const models = useModels(workspace);
     const [model, setModel] = useState(DEFAULT_MODEL);
@@ -1296,11 +1454,36 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
     const voiceBus = useRef(null);
     const cursor = useRef(0);
     const source = useRef(null);
+    const scrollBox = useRef(null);
     const bottom = useRef(null);
+    const pinnedToBottom = useRef(true);
+    const [showScrollDown, setShowScrollDown] = useState(false);
+
+    useEffect(() => {
+        saveDraft(id, text);
+    }, [id, text]);
+
+    const scrollToBottom = useCallback((smooth = false) => {
+        pinnedToBottom.current = true;
+        setShowScrollDown(false);
+        bottom.current?.scrollIntoView({ block: 'end', behavior: smooth ? 'smooth' : 'auto' });
+    }, []);
+
+    const onThreadScroll = useCallback(() => {
+        const el = scrollBox.current;
+        if (!el) {
+            return;
+        }
+        const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+        const near = distance < 140;
+        pinnedToBottom.current = near;
+        setShowScrollDown(!near);
+    }, []);
 
     const close = () => {
         source.current?.close();
         source.current = null;
+        setReconnecting(false);
     };
 
     const openAnswer = async (message) => {
@@ -1317,10 +1500,47 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
         close();
         const events = new EventSource(`${path}/events?after=${cursor.current}`);
         source.current = events;
+        let droppedTimer = null;
+
+        events.onopen = () => {
+            setReconnecting(false);
+            clearTimeout(droppedTimer);
+        };
+        events.onerror = () => {
+            setReconnecting(true);
+            clearTimeout(droppedTimer);
+            // If SSE fails to recover within 4.5s (e.g. turn ended during disconnect), resync cleanly from GET.
+            droppedTimer = setTimeout(() => {
+                if (source.current !== events) {
+                    return;
+                }
+                api('GET', path).then((fresh) => {
+                    setMessages(fromServer(fresh));
+                    cursor.current = Math.max(cursor.current, fresh.last_event);
+                    if (!fresh.running) {
+                        setRunning(false);
+                        close();
+                        reload();
+                    }
+                }).catch(() => {});
+            }, 4500);
+        };
+
         for (const type of TYPES) {
             events.addEventListener(type, (event) => {
+                // Native EventSource emits a DOM `error` event with `event.data === undefined` on reconnect: ignore here (handled by onerror).
+                if (typeof event.data !== 'string' || event.data === '') {
+                    return;
+                }
+                setReconnecting(false);
+                clearTimeout(droppedTimer);
                 cursor.current = Math.max(cursor.current, Number(event.lastEventId) || 0);
-                const data = JSON.parse(event.data);
+                let data;
+                try {
+                    data = JSON.parse(event.data);
+                } catch {
+                    return;
+                }
                 // What Claude writes in a tool goes to the canvas, not to the thread.
                 if (type === 'tool-input-delta') {
                     onLive?.({ id: data.tool_use_id, name: data.name, input: parsePartial(data.partial) });
@@ -1354,6 +1574,8 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
         let alive = true;
         setMessages(null);
         setError(null);
+        pinnedToBottom.current = true;
+        setShowScrollDown(false);
         api('GET', path).then((thread) => {
             if (!alive) {
                 return;
@@ -1374,8 +1596,11 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
         };
     }, [path, listen]);
 
+    // Smart auto-scroll: only follow new streamed chunks if the user hasn't scrolled up to read earlier text.
     useEffect(() => {
-        bottom.current?.scrollIntoView({ block: 'end' });
+        if (pinnedToBottom.current) {
+            bottom.current?.scrollIntoView({ block: 'end' });
+        }
     }, [messages]);
 
     // The request moved: what the platform wrote about it is read again, unless Claude is writing.
@@ -1399,8 +1624,11 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
             cursor.current = Math.max(cursor.current, sent.after);
             if (attached === files) {
                 setText('');
+                saveDraft(id, '');
                 setFiles([]);
             }
+            pinnedToBottom.current = true;
+            setShowScrollDown(false);
             setRunning(true);
             listen();
         } catch (e) {
@@ -1413,12 +1641,13 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
     const send = (event) => {
         event?.preventDefault();
         const value = text.trim();
-        if (!value || sending || files.some((f) => f.uploading)) {
+        if ((!value && files.length === 0) || sending || files.some((f) => f.uploading)) {
             return;
         }
         if (running) {
             setQueued((now) => [...now, { text: value, files }]);
             setText('');
+            saveDraft(id, '');
             setFiles([]);
             return;
         }
@@ -1531,6 +1760,7 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                     onSend={send}
                     onStop={stop}
                     queued={queued}
+                    onRemoveQueued={(idx) => setQueued((now) => now.filter((_, i) => i !== idx))}
                     running={running}
                     sending={sending}
                     models={models}
@@ -1565,23 +1795,31 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
             </header>
 
             {messages.length === 0 ? (
-                // An empty thread: the composer waits in the middle of the page.
-                <div className="flex flex-1 flex-col justify-center pt-[12vh] pb-6">
+                // An empty thread: multi-capability welcome screen reflecting full platform power.
+                <div className="flex flex-1 flex-col justify-center overflow-y-auto pt-[8vh] pb-6">
                     <div className={COLUMN}>
-                        <h1 className="mb-6 text-center text-[22px] leading-9 font-semibold text-label-1">{__('What tutorial do you need?')}</h1>
-                        {composer}
-                        <p className="mt-3 text-center text-sm text-label-3">
-                            {__('Describe it in one sentence: the software, and what the video should show.')}
+                        <h1 className="mb-2 text-center text-[24px] leading-9 font-semibold tracking-tight text-label-1">
+                            {user?.first_name ? `Bonjour ${user.first_name}, que souhaitez-vous créer ou piloter ?` : 'Que souhaitez-vous créer ou piloter ?'}
+                        </h1>
+                        <p className="mb-6 text-center text-sm text-label-3">
+                            Vidéos animées ou filmées, formations complètes, recherche documentaire ou pilotage de votre entreprise.
                         </p>
-                        <div className="mt-6 flex flex-wrap justify-center gap-2">
-                            {templates().slice(0, 5).map((t) => (
+                        {composer}
+                        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {STARTER_INTENTS.map((item) => (
                                 <button
-                                    key={t.title}
+                                    key={item.title}
                                     type="button"
-                                    onClick={() => setText(t.prompt)}
-                                    className="h-9 rounded-full border border-stroke px-4 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1"
+                                    onClick={() => setText(item.prompt)}
+                                    className="group flex items-start gap-3 rounded-xl border border-stroke bg-surface p-3 text-left transition-colors duration-150 hover:border-separator hover:bg-fill-1"
                                 >
-                                    {t.software} · {t.title}
+                                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-fill-1 text-primary transition-colors group-hover:bg-primary/10">
+                                        <item.icon className="size-4" />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-sm font-medium text-label-1">{item.title}</span>
+                                        <span className="block text-xs text-label-3">{item.hint}</span>
+                                    </span>
                                 </button>
                             ))}
                         </div>
@@ -1592,14 +1830,16 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                 </div>
             ) : (
                 <>
-                    <div className="min-h-0 flex-1 overflow-y-auto">
+                    <div ref={scrollBox} onScroll={onThreadScroll} className="min-h-0 flex-1 overflow-y-auto">
                         {/* minmax(0, 1fr): a wide answer (a card, a table, a long link) never makes the thread wider than its column. */}
-                        <div className={cn(COLUMN, 'grid grid-cols-[minmax(0,1fr)] gap-5 pt-6 pb-10')} data-testid="thread">
+                        <div className={cn(COLUMN, 'grid grid-cols-[minmax(0,1fr)] gap-5 pt-6 pb-14')} data-testid="thread">
                             {messages.map((message) => (
                                 <Message
                                     key={message.id}
                                     message={message}
                                     onDecide={decide}
+                                    running={running}
+                                    hasPendingCard={messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending'))}
                                     last={!running && message === messages.findLast((m) => m.role === 'assistant')}
                                     onRegenerate={regenerate}
                                     onRate={rate}
@@ -1622,6 +1862,25 @@ function Thread({ workspace, id, thread, title, canvas, onCanvas, onRequest, tic
                         </div>
                     </div>
                     <div className={cn(COLUMN, 'relative pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-8 before:h-8 before:bg-gradient-to-t before:from-surface before:to-transparent')}>
+                        {showScrollDown && (
+                            <div className="pointer-events-none absolute inset-x-0 -top-11 z-10 flex justify-center">
+                                <button
+                                    type="button"
+                                    onClick={() => scrollToBottom(true)}
+                                    className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-stroke bg-surface px-3 text-xs font-medium text-label-1 shadow-float transition hover:bg-fill-1"
+                                    data-testid="scroll-to-bottom"
+                                >
+                                    <ArrowDown className="size-3.5" />
+                                    Aller en bas
+                                </button>
+                            </div>
+                        )}
+                        {reconnecting && (
+                            <div className="mb-1.5 flex items-center justify-center gap-1.5 text-xs text-warning" role="status" data-testid="sse-reconnecting">
+                                <WifiOff className="size-3.5" />
+                                Reconnexion au flux en cours…
+                            </div>
+                        )}
                         {/* What the request stands at and what to say next, on one line: the thread keeps its height. */}
                         <div className="mb-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
                             <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
@@ -1647,7 +1906,7 @@ function documentWritten(target, id) {
 }
 
 export function Chat() {
-    const { role, workspace } = useSession();
+    const { role, workspace, user } = useSession();
     const { threads, loaded, create, creating } = useConversations();
     const { id } = useParams();
     const navigate = useNavigate();
@@ -1717,6 +1976,7 @@ export function Chat() {
                 <Thread
                     key={id}
                     workspace={workspace}
+                    user={user}
                     id={id}
                     thread={threads.find((t) => t.id === id)}
                     title={threads.find((t) => t.id === id)?.title}

@@ -105,6 +105,7 @@ final class GenerateSceneVideosTool extends TrainingTool
 
         $narration = $asset->getNarration() ?? [];
         $storedAssets = is_array($narration['assets'] ?? null) ? $narration['assets'] : [];
+        $assetUrlBase = sprintf('/api/workspaces/%s/media/%s/assets/', $conversation->getWorkspace()->getId(), $asset->getId());
 
         $generated = [];
         $toRun = [];
@@ -139,6 +140,7 @@ final class GenerateSceneVideosTool extends TrainingTool
                 $generated[] = [
                     'name' => $name,
                     'path' => "assets/{$name}",
+                    'url' => $assetUrlBase . $name,
                     'duration' => (int) ($existing['duration'] ?? $duration),
                     'aspect' => $aspect,
                     'cached' => true,
@@ -180,6 +182,7 @@ final class GenerateSceneVideosTool extends TrainingTool
                 $generated[] = [
                     'name' => $name,
                     'path' => "assets/{$name}",
+                    'url' => $assetUrlBase . $name,
                     'duration' => $result['duration'],
                     'aspect' => $meta['aspect'],
                     'cached' => false,

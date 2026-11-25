@@ -57,8 +57,8 @@ class ShortTitles
             }
             $blocks = json_decode((string) $answer->getBody(), true)['content'] ?? [];
             $title = (string) (array_values(array_filter($blocks, static fn(array $b): bool => ($b['type'] ?? '') === 'text'))[0]['text'] ?? '');
-            // A title is a title: no « Titre : » before it, no markdown, no quotes, no final point, 80 characters at most.
-            $title = (string) preg_replace(['/[*_#`]+/u', '/^\s*(?:titre|title)\s*:\s*/iu'], '', $title);
+            // A title is a title: no « Titre : » / « Titre demandé : » before it, no markdown, no quotes, no final point, 80 characters at most.
+            $title = (string) preg_replace(['/[*_#`]+/u', '/^\s*(?:titre|title)(?:\s+\p{L}+){0,2}\s*:\s*/iu'], '', $title);
             $title = trim(mb_substr((string) preg_replace('/^[\s"«».]+|[\s"«».]+$/u', '', $title), 0, 80));
 
             // A sentence is not a title: an answer that explains or refuses is not kept.

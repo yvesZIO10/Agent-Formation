@@ -31,6 +31,7 @@ use Conversation\Application\Tools\MemoryTool;
 use Conversation\Application\Tools\MountVideoTool;
 use Conversation\Application\Tools\Render2dVideoTool;
 use Conversation\Application\Tools\RetouchInOpenScreenTool;
+use Conversation\Application\Tools\UpdateProgressTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
 use Conversation\Application\Tools\WriteDocumentTool;
@@ -79,6 +80,8 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         // General access to the application's API with the creator's exact permissions (PR 5).
         ListAppEndpointsTool::class,
         CallAppApiTool::class,
+        // Live Antigravity-style checklist & focus progress updates in the thread.
+        UpdateProgressTool::class,
     ];
 
     public function __construct(
