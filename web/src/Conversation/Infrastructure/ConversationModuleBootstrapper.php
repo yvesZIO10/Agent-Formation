@@ -10,8 +10,10 @@ use Conversation\Application\Tools\PostAnnouncementTool;
 use Conversation\Application\Tools\OpenQuestionsTool;
 use Conversation\Application\Tools\BuildCourseTool;
 use Conversation\Application\Tools\BuildPathTool;
+use Conversation\Application\Tools\CallAppApiTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\FindTutorialsTool;
+use Conversation\Application\Tools\ListAppEndpointsTool;
 use Conversation\Application\Tools\PublishCourseTool;
 use Conversation\Application\Tools\ReadCourseTool;
 use Conversation\Application\Tools\SetCourseRulesTool;
@@ -74,6 +76,9 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         OpenQuestionsTool::class,
         // The questions the assistant of the learners could not answer (lot 7, PR 3).
         LearnerQuestionsTool::class,
+        // General access to the application's API with the creator's exact permissions (PR 5).
+        ListAppEndpointsTool::class,
+        CallAppApiTool::class,
     ];
 
     public function __construct(
