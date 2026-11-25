@@ -619,6 +619,11 @@ fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) 
     };
     let dir_assets = dir_hf.join("assets");
     fs::create_dir_all(&dir_assets).map_err(|e| e.to_string())?;
+    let dir_scenes_assets = dir_hf.join("scenes").join("assets");
+    let a_scenes = dir_hf.join("scenes").is_dir();
+    if a_scenes {
+        let _ = fs::create_dir_all(&dir_scenes_assets);
+    }
     let mut svgs: Vec<(String, String)> = Vec::new();
     for item in liste.iter().take(12) {
         let Some(nom) = item["name"].as_str().filter(|n| {
@@ -640,9 +645,14 @@ fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) 
         recuperer(&plateforme.http, url, &chemin)?;
         if nom.ends_with(".mp4") {
             preparer_clip_video_ia(&chemin, nom, tache);
-        } else if nom.ends_with(".svg") {
-            if let Ok(contenu) = fs::read_to_string(&chemin) {
-                svgs.push((nom.to_string(), contenu));
+        } else {
+            if a_scenes {
+                let _ = fs::copy(&chemin, dir_scenes_assets.join(nom));
+            }
+            if nom.ends_with(".svg") {
+                if let Ok(contenu) = fs::read_to_string(&chemin) {
+                    svgs.push((nom.to_string(), contenu));
+                }
             }
         }
     }

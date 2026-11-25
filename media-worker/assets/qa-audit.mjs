@@ -27,6 +27,7 @@ const MIME = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
@@ -218,9 +219,13 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
       const txt = directText(el);
       const fullTxt = (el.innerText || '').replace(/\s+/g, ' ').trim();
 
-      // Track visible canvases (3D / 2D)
+      // Track visible canvases (3D / 2D) and images
       if (tag === 'CANVAS') {
         canvases.push({ el, rect, op });
+        visibleForegroundCount++;
+        continue;
+      }
+      if (tag === 'IMG' && rect.width >= 24 && rect.height >= 24) {
         visibleForegroundCount++;
         continue;
       }
@@ -575,8 +580,11 @@ async function main() {
       await Promise.all(iframes.map((f) => new Promise((resolve) => {
         const done = () => {
           const doc = f.contentDocument;
-          if (doc && doc.fonts) doc.fonts.ready.then(resolve).catch(resolve);
-          else resolve();
+          const waitImgs = doc ? Array.from(doc.querySelectorAll('img')).map((img) => (
+            img.complete ? Promise.resolve() : new Promise((r) => { img.addEventListener('load', r, { once: true }); img.addEventListener('error', r, { once: true }); setTimeout(r, 4000); })
+          )) : [];
+          const waitFonts = doc && doc.fonts ? doc.fonts.ready.catch(() => {}) : Promise.resolve();
+          Promise.all([waitFonts, ...waitImgs]).then(resolve).catch(resolve);
         };
         if (f.contentDocument && f.contentDocument.readyState === 'complete') done();
         else {

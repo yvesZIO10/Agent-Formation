@@ -766,18 +766,34 @@ const PAGES = () => ({
                 ],
             },
             {
-                title: __('AI video generation'),
+                title: __('AI media generation'),
                 fields: [
+                    {
+                        key: 'openrouter.image_model',
+                        type: 'select',
+                        label: __('Image model'),
+                        default: 'google/gemini-nano-banana-2.1',
+                        wide: true,
+                        options: opts([
+                            ['google/gemini-nano-banana-2.1', 'Google Nano Banana 2.1 (recommandé)'],
+                            ['black-forest-labs/flux-3-image', 'Black Forest Labs FLUX 3 Image'],
+                            ['bytedance-seed/seedream-5-5', 'ByteDance Seedream 5.5'],
+                            ['openai/gpt-image-2.6-sunburst', 'OpenAI GPT Image 2.6 Sunburst'],
+                            ['qwen/qwen-image-2.1-pro', 'Qwen Image 2.1 Pro'],
+                        ]),
+                        hint: __('Used when the agent embeds AI-generated images (photos, illustrations, 3D renders) inside animated lessons.'),
+                    },
                     {
                         key: 'openrouter.video_model',
                         type: 'select',
                         label: __('Video model'),
-                        default: 'google/veo-3.1',
+                        default: 'bytedance/seedance-2.5',
                         wide: true,
                         options: opts([
-                            ['google/veo-3.1', 'Google Veo 3.1 (cinéma 1080p — recommandé)'],
+                            ['bytedance/seedance-2.5', 'ByteDance Seedance 2.5 (1080p, tous formats — recommandé)'],
+                            ['bytedance/seedance-2.5-flash', 'ByteDance Seedance 2.5 Flash (rapide)'],
+                            ['google/veo-3.1', 'Google Veo 3.1 (cinéma 1080p)'],
                             ['google/veo-3.1-fast', 'Google Veo 3.1 Fast (rapide 1080p)'],
-                            ['bytedance/seedance-2.5', 'ByteDance Seedance 2.5 (1080p, tous formats)'],
                             ['black-forest-labs/flux-3-video', 'Black Forest Labs FLUX.3 Video (cinéma 1080p)'],
                             ['alibaba/wan-3.0-prime', 'Alibaba Wan 3.0 Prime (rapide 1080p)'],
                             ['x-ai/grok-imagine-video-1.5', 'Grok Imagine Video 1.5 (1080p)'],

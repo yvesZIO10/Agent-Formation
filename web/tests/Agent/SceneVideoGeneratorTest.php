@@ -87,20 +87,21 @@ final class SceneVideoGeneratorTest extends TestCase
         };
 
         $factory = new Psr17Factory();
-        $gen = new SceneVideoGenerator($http, $factory, $factory, 'sk-or-test-key', 'google/veo-3.1');
+        $gen = new SceneVideoGenerator($http, $factory, $factory, 'sk-or-test-key', null);
         self::assertTrue($gen->isConfigured());
+        self::assertSame('bytedance/seedance-2.5', $gen->configuredModel());
 
         $res = $gen->generate('Slow cinematic dolly through a modern sunlit office', 6, '16:9', '1080p');
         self::assertSame('video/mp4', $res['mime']);
         self::assertSame('mp4', $res['ext']);
-        self::assertSame('google/veo-3.1', $res['model']);
+        self::assertSame('bytedance/seedance-2.5', $res['model']);
         self::assertSame(6, $res['duration']);
         self::assertSame(1.2, $res['cost_usd']);
         self::assertSame($fakeMp4, $res['bytes']);
         self::assertCount(3, $calls);
 
         $submitted = json_decode($calls[0]['body'], true);
-        self::assertSame('google/veo-3.1', $submitted['model']);
+        self::assertSame('bytedance/seedance-2.5', $submitted['model']);
         self::assertFalse($submitted['generate_audio']);
         self::assertSame('1080p', $submitted['resolution']);
     }

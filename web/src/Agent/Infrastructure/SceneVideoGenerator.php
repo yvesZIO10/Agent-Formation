@@ -20,14 +20,15 @@ use Shared\Infrastructure\Http\GuardedClientInterface;
  */
 class SceneVideoGenerator
 {
-    public const DEFAULT_MODEL = 'google/veo-3.1';
+    public const DEFAULT_MODEL = 'bytedance/seedance-2.5';
     public const FAST_MODEL = 'google/veo-3.1-fast';
     public const MULTIASPECT_MODEL = 'bytedance/seedance-2.5';
 
     public const MODELS = [
-        'google/veo-3.1' => 'Google Veo 3.1 (cinéma 1080p — défaut)',
+        'bytedance/seedance-2.5' => 'ByteDance Seedance 2.5 (1080p, tous formats — défaut)',
+        'bytedance/seedance-2.5-flash' => 'ByteDance Seedance 2.5 Flash (rapide)',
+        'google/veo-3.1' => 'Google Veo 3.1 (cinéma 1080p)',
         'google/veo-3.1-fast' => 'Google Veo 3.1 Fast (rapide 1080p)',
-        'bytedance/seedance-2.5' => 'ByteDance Seedance 2.5 (1080p, tous formats)',
         'black-forest-labs/flux-3-video' => 'FLUX.3 Video (cinéma contrôlé 1080p)',
         'alibaba/wan-3.0-prime' => 'Alibaba Wan 3.0 Prime (rapide 1080p)',
         'x-ai/grok-imagine-video-1.5' => 'Grok Imagine Video 1.5 (1080p)',
