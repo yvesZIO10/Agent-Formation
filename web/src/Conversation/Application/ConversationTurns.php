@@ -265,8 +265,12 @@ class ConversationTurns
                     $this->finish($conversation, 'stopped');
                     return;
                 }
-                if ($reader->stopReason() === 'max_tokens' && array_filter($reader->blocks(), static fn(array $b): bool => ($b['type'] ?? '') === 'text' && trim((string) ($b['text'] ?? '')) !== '') === []) {
-                    throw new RuntimeException('La composition générée a dépassé la limite de longueur autorisée. Essayez avec un peu moins de scènes ou réessayez.');
+                if ($reader->stopReason() === 'max_tokens') {
+                    $hasToolUse = array_filter($reader->blocks(), static fn(array $b): bool => ($b['type'] ?? '') === 'tool_use') !== [];
+                    $hasText = array_filter($reader->blocks(), static fn(array $b): bool => ($b['type'] ?? '') === 'text' && trim((string) ($b['text'] ?? '')) !== '') !== [];
+                    if ($hasToolUse || !$hasText) {
+                        throw new RuntimeException('La composition générée a dépassé la limite de longueur autorisée sur ce tour. Construis une seule scène à la fois ou réessaie.');
+                    }
                 }
                 if ($reader->stopReason() !== 'tool_use') {
                     $this->entitleAfterFirstAnswer($conversation);

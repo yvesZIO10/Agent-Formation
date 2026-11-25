@@ -53,7 +53,7 @@ final class Draft2dSceneTool extends TrainingTool
         return [
             'name' => $this->name(),
             'description' => "Construit (ou retouche chirurgicalement) UNE SEULE SCÈNE ultra-détaillée (250–450 lignes de vrai craft studio : physique de ressorts `vendor/motion-physics.js`, micro-interactions curseur, ombres multicouches, courbes, typographie cinétique, schémas vivants, 60 ips + bruitages SFX synchronisés) d'un film animé modulaire. "
-                . "UTILISE CET OUTIL EN PRIORITÉ (au lieu de tout entasser dans un seul gros HTML) dès qu'un film comporte 3 scènes ou plus : appelle `draft_2d_scene` pour la scène 1 (`finalize: false`), puis la scène 2 (`finalize: false`), …, jusqu'à la dernière scène avec `finalize: true`. "
+                . "UTILISE CET OUTIL EN PRIORITÉ (au lieu de tout entasser dans un seul gros HTML) dès qu'un film comporte 3 scènes ou plus : **APPELLE OBLIGATOIREMENT UN SEUL `draft_2d_scene` PAR TOUR (JAMAIS plusieurs `draft_2d_scene` en parallèle dans une même réponse, sinon le JSON dépasse la limite !)** — envoie la scène 1 (`finalize: false`), attends le retour instantané, puis la scène 2 (`finalize: false`), …, jusqu'à la dernière scène avec `finalize: true`. "
                 . "Avantages majeurs : 5× plus de richesse visuelle par scène, zéro dépassement de longueur même en Opus 5.5 Moyen, zéro collision CSS/JS entre scènes, et si le contrôle Vision repère un défaut sur la scène 3 tu ne corriges QUE la scène 3 (`scene_number: 3, finalize: true`). "
                 . "Ne mentionne jamais les noms techniques du moteur au créateur.",
             'input_schema' => $this->schema([
