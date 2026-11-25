@@ -45,19 +45,24 @@ class ClaudeRelay
         return trim((string) ($openRouter ? $this->openRouterKey : $this->apiKey)) !== '';
     }
 
-    /** @throws ClientExceptionInterface */
-    public function send(string $body): ResponseInterface
+    /**
+     * @param list<string> $betas
+     * @throws ClientExceptionInterface
+     */
+    public function send(string $body, array $betas = []): ResponseInterface
     {
-        return $this->client()->sendRequest($this->request($body));
+        return $this->client()->sendRequest($this->request($body, false, $betas));
     }
 
     /**
      * The same call, read as it comes: the conversation of the creator shows
      * the answer while Claude writes it. The body asks for `stream: true`.
+     *
+     * @param list<string> $betas
      */
-    public function stream(string $body, bool $openRouter = false): StreamedResponse
+    public function stream(string $body, bool $openRouter = false, array $betas = []): StreamedResponse
     {
-        return $this->client($openRouter)->sendStreaming($this->request($body, $openRouter));
+        return $this->client($openRouter)->sendStreaming($this->request($body, $openRouter, $betas));
     }
 
     private function client(bool $openRouter = false): GuardedClientInterface
@@ -71,7 +76,8 @@ class ClaudeRelay
             ->withIdleTimeout(self::MAX_SECONDS);
     }
 
-    private function request(string $body, bool $openRouter = false): RequestInterface
+    /** @param list<string> $betas */
+    private function request(string $body, bool $openRouter = false, array $betas = []): RequestInterface
     {
         if ($openRouter) {
             return $this->requests->createRequest('POST', $this->openRouterUrl . '/v1/messages')
@@ -81,10 +87,14 @@ class ClaudeRelay
                 ->withBody($this->streams->createStream($body));
         }
 
-        return $this->requests->createRequest('POST', $this->baseUrl . '/v1/messages')
+        $req = $this->requests->createRequest('POST', $this->baseUrl . '/v1/messages')
             ->withHeader('x-api-key', trim((string) $this->apiKey))
             ->withHeader('anthropic-version', self::API_VERSION)
-            ->withHeader('Content-Type', 'application/json')
-            ->withBody($this->streams->createStream($body));
+            ->withHeader('Content-Type', 'application/json');
+        if ($betas !== []) {
+            $req = $req->withHeader('anthropic-beta', implode(',', $betas));
+        }
+
+        return $req->withBody($this->streams->createStream($body));
     }
 }

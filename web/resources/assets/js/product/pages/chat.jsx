@@ -53,8 +53,15 @@ const toolLabels = () => ({
     edit_video: __('Video retouched'),
     mount_video: __('Mount the video'),
     retouch_in_openscreen: __('Retouch in OpenScreen'),
+    draft_2d_scene: __('Scene crafted'),
     draft_2d_video: __('2D lesson drafted'),
+    generate_scene_videos: __('Cinema footage generated'),
+    generate_scene_images: __('Visuals generated'),
     render_2d_video: __('Render the 2D video'),
+    memory: __('Company memory'),
+    web_search: __('Web research'),
+    web_fetch: __('Web page read'),
+    code_execution: __('Analysis & calculation'),
 });
 
 const toolLabel = (name) => toolLabels()[name] || name;

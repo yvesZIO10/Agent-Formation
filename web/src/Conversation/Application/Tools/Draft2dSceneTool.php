@@ -212,12 +212,12 @@ final class Draft2dSceneTool extends TrainingTool
         $scenes = [];
         $chapters = [];
         $cursorMs = 0;
-        $hasHeavyWebGl = false;
+        $hasHeavyMedia = false;
         foreach ($modular as $s) {
             $durMs = max(2000, (int) $s['duration_ms']);
             $step = (int) $s['step'];
-            if (str_contains((string) $s['html'], 'WebGLRenderer')) {
-                $hasHeavyWebGl = true;
+            if (str_contains((string) $s['html'], 'WebGLRenderer') || !empty($s['video_asset'])) {
+                $hasHeavyMedia = true;
             }
             $scenes[] = [
                 'step' => $step,
@@ -231,8 +231,8 @@ final class Draft2dSceneTool extends TrainingTool
             $cursorMs += $durMs;
         }
 
-        $requestedFps = isset($input['fps']) && is_int($input['fps']) ? max(24, min(60, $input['fps'])) : ($comp['fps'] ?? ($hasHeavyWebGl ? 30 : 60));
-        $fps = $hasHeavyWebGl ? min(30, (int) $requestedFps) : (int) $requestedFps;
+        $requestedFps = isset($input['fps']) && is_int($input['fps']) ? max(24, min(60, $input['fps'])) : ($comp['fps'] ?? ($hasHeavyMedia ? 30 : 60));
+        $fps = $hasHeavyMedia ? min(30, (int) $requestedFps) : (int) $requestedFps;
 
         $asset->update2dPlan($cursorMs, $chapters);
         $narration['edits'] = $edits;
