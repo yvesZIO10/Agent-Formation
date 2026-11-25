@@ -376,7 +376,7 @@ class ConversationTurns
         if ($model->getProvider() !== 'openrouter') {
             // The input comes as it is written, not in one block at the end: the canvas follows Claude.
             $tools = array_map(
-                static fn(array $tool): array => in_array($tool['name'] ?? '', [...self::STREAMED_TOOLS, 'draft_2d_video'], true) ? $tool + ['eager_input_streaming' => true] : $tool,
+                static fn(array $tool): array => in_array($tool['name'] ?? '', [...self::STREAMED_TOOLS, 'draft_2d_video', 'draft_2d_scene'], true) ? $tool + ['eager_input_streaming' => true] : $tool,
                 $tools,
             );
         }

@@ -315,6 +315,198 @@ pub fn preparer_dossier(dossier: &Path, html: &str, logo: Option<&Path>) -> Resu
     fs::write(dossier.join("index.html"), html).map_err(|e| e.to_string())
 }
 
+/// Prépare un dossier HyperFrames modulaire scène-par-scène :
+/// chaque scène est isolée dans `scenes/scene_N.html` (CSS/JS 100 % isolés, accès identique à `vendor/` et `logo.png`),
+/// pilotée par un orchestrateur maître `index.html` qui gère `window.__AUDIO_TIMING` (converti en secondes !)
+/// et les transitions physiques (`wipe_left`, `wipe_up`, `circle_reveal`, `zoom_in`, `morph_flash`, `cut`).
+pub fn preparer_scenes_modulaires(
+    dossier: &Path,
+    scenes: &[(usize, String, String)],
+    timing: &Value,
+    logo: Option<&Path>,
+) -> Result<(), String> {
+    if scenes.is_empty() {
+        return Err("aucune scène modulaire à assembler".into());
+    }
+    let dir_scenes = dossier.join("scenes");
+    let vendor_root = dossier.join("vendor");
+    let vendor_scenes = dir_scenes.join("vendor");
+    fs::create_dir_all(&vendor_root).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&vendor_scenes).map_err(|e| e.to_string())?;
+    let source_assets = std::env::var("HYPERFRAMES_ASSETS")
+        .unwrap_or_else(|_| "/opt/hyperframes/vendor".into());
+    if let Ok(entrees) = fs::read_dir(&source_assets) {
+        for entree in entrees.flatten() {
+            let chemin = entree.path();
+            if chemin.is_file() {
+                if let Some(nom) = chemin.file_name() {
+                    let _ = fs::copy(&chemin, vendor_root.join(nom));
+                    let _ = fs::copy(&chemin, vendor_scenes.join(nom));
+                }
+            }
+        }
+    }
+    if let Some(fichier_logo) = logo {
+        fs::copy(fichier_logo, dossier.join("logo.png")).map_err(|e| e.to_string())?;
+        fs::copy(fichier_logo, dir_scenes.join("logo.png")).map_err(|e| e.to_string())?;
+    }
+
+    let mut iframes = String::new();
+    let mut transitions_js = Vec::new();
+    for (idx, (num, html, transition)) in scenes.iter().enumerate() {
+        verifier_html(html)?;
+        let fname = format!("scene_{num}.html");
+        fs::write(dir_scenes.join(&fname), html).map_err(|e| e.to_string())?;
+        let tr = match transition.as_str() {
+            "wipe_left" | "wipe_up" | "circle_reveal" | "zoom_in" | "morph_flash" | "cut" => {
+                transition.as_str()
+            }
+            _ => "wipe_left",
+        };
+        transitions_js.push(format!("\"{tr}\""));
+        iframes.push_str(&format!(
+            r#"  <iframe class="scene-frame" id="sc-{idx}" src="scenes/{fname}" scrolling="no"></iframe>
+"#
+        ));
+    }
+
+    let total_ms = timing["total_ms"].as_u64().unwrap_or(10_000).max(1000);
+    let total_s = format!("{:.3}", total_ms as f64 / 1000.0);
+    let transitions_arr = transitions_js.join(",");
+    let master = format!(
+        r#"<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<script>window.__AUDIO_TIMING={timing};</script>
+<script src="vendor/motion-physics.js"></script>
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{ width: 1920px; height: 1080px; overflow: hidden; background: #0B0D12; }}
+  #root {{ position: relative; width: 1920px; height: 1080px; overflow: hidden; }}
+  .scene-frame {{
+    position: absolute; inset: 0; width: 1920px; height: 1080px;
+    border: 0; display: block; pointer-events: none;
+    opacity: 0; visibility: hidden; z-index: 1;
+    transform-origin: center center;
+  }}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{total_s}" data-width="1920" data-height="1080">
+{iframes}</div>
+<script>
+window.__timelines = window.__timelines || {{}};
+(function () {{
+  var frames = Array.from(document.querySelectorAll('iframe.scene-frame'));
+  var transitions = [{transitions_arr}];
+  var raw = (window.__AUDIO_TIMING && Array.isArray(window.__AUDIO_TIMING.scenes)) ? window.__AUDIO_TIMING.scenes : [];
+  var totalSec = {total_s};
+  var plan = frames.map(function (_, i) {{
+    var s = raw[i];
+    if (s && typeof s.start === 'number' && typeof s.duration === 'number') {{
+      return {{ start: s.start / 1000, dur: Math.max(0.5, s.duration / 1000) }};
+    }}
+    var step = totalSec / Math.max(1, frames.length);
+    return {{ start: i * step, dur: step }};
+  }});
+
+  function seekFrame(idx, localSec) {{
+    var f = frames[idx];
+    if (!f || !f.contentWindow) return;
+    var w = f.contentWindow;
+    w.__SCENE_DURATION = plan[idx].dur;
+    var clamped = Math.max(0, Math.min(plan[idx].dur, localSec));
+    try {{
+      var tls = w.__timelines || {{}};
+      var called = false;
+      for (var k in tls) {{
+        var tl = tls[k];
+        if (tl && typeof tl.seek === 'function') {{ tl.seek(clamped); called = true; }}
+        else if (tl && typeof tl.time === 'function') {{ tl.time(clamped); called = true; }}
+      }}
+      if (!called && typeof w.seek === 'function') w.seek(clamped);
+    }} catch (_e) {{}}
+  }}
+
+  function seek(sec) {{
+    var t = Math.max(0, Number(sec) || 0);
+    var active = 0;
+    for (var i = 0; i < plan.length; i++) {{
+      if (t >= plan[i].start) active = i;
+    }}
+    var trDur = 0.45;
+    var local = t - plan[active].start;
+    var inTrans = active > 0 && local < trDur && transitions[active] !== 'cut';
+    var rawP = inTrans ? Math.max(0, Math.min(1, local / trDur)) : 1;
+    var p = (window.Motion && typeof window.Motion.easeInOutCubic === 'function')
+      ? window.Motion.easeInOutCubic(rawP)
+      : rawP * rawP * (3 - 2 * rawP);
+
+    for (var j = 0; j < frames.length; j++) {{
+      var el = frames[j];
+      if (j === active) {{
+        el.style.visibility = 'visible';
+        el.style.opacity = '1';
+        el.style.zIndex = '10';
+        var kind = transitions[j] || 'wipe_left';
+        if (inTrans) {{
+          if (kind === 'wipe_left') {{
+            el.style.clipPath = 'inset(0 0 0 ' + ((1 - p) * 100).toFixed(2) + '%)';
+            el.style.transform = 'translateX(' + ((1 - p) * 48).toFixed(2) + 'px)';
+          }} else if (kind === 'wipe_up') {{
+            el.style.clipPath = 'inset(' + ((1 - p) * 100).toFixed(2) + '% 0 0 0)';
+            el.style.transform = 'translateY(' + ((1 - p) * 40).toFixed(2) + 'px)';
+          }} else if (kind === 'circle_reveal') {{
+            el.style.clipPath = 'circle(' + (p * 125).toFixed(2) + '% at 50% 50%)';
+            el.style.transform = 'scale(' + (1.06 - 0.06 * p).toFixed(4) + ')';
+          }} else if (kind === 'zoom_in') {{
+            el.style.clipPath = 'none';
+            el.style.opacity = String(Math.min(1, p * 1.4));
+            el.style.transform = 'scale(' + (0.90 + 0.10 * p).toFixed(4) + ')';
+          }} else if (kind === 'morph_flash') {{
+            el.style.clipPath = 'inset(' + ((1 - p) * 12).toFixed(2) + '% ' + ((1 - p) * 12).toFixed(2) + '% round ' + ((1 - p) * 48).toFixed(1) + 'px)';
+            el.style.transform = 'scale(' + (0.95 + 0.05 * p).toFixed(4) + ')';
+          }} else {{
+            el.style.clipPath = 'none';
+            el.style.transform = 'none';
+          }}
+        }} else {{
+          el.style.clipPath = 'none';
+          el.style.transform = 'none';
+        }}
+        seekFrame(j, local);
+      }} else if (inTrans && j === active - 1) {{
+        el.style.visibility = 'visible';
+        el.style.opacity = '1';
+        el.style.zIndex = '5';
+        el.style.clipPath = 'none';
+        el.style.transform = 'scale(' + (1 + 0.04 * p).toFixed(4) + ')';
+        seekFrame(j, plan[j].dur);
+      }} else {{
+        el.style.visibility = 'hidden';
+        el.style.opacity = '0';
+        el.style.zIndex = '1';
+        el.style.clipPath = 'none';
+        el.style.transform = 'none';
+      }}
+    }}
+  }}
+
+  frames.forEach(function (f, idx) {{
+    f.addEventListener('load', function () {{ seekFrame(idx, 0); }});
+  }});
+  seek(0);
+  window.__timelines['main'] = {{ seek: seek, time: seek }};
+  window.seek = seek;
+}})();
+</script>
+</body>
+</html>"#
+    );
+    fs::write(dossier.join("index.html"), master).map_err(|e| e.to_string())
+}
+
 fn executer_hyperframes(dossier: &Path, args: &[String], timeout_s: u64) -> Result<(), String> {
     let bin = disponible().ok_or("HyperFrames absent de ce poste")?;
     let journal = dossier.join("hf.log");
@@ -516,12 +708,13 @@ fn remplacer_attribut(html: &str, attr: &str, valeur: &str) -> String {
     html.to_string()
 }
 
-/// Assemble une vidéo 2D HyperFrames (déjà rendue à la durée exacte Audio-First) avec ses pistes de voix off
-/// normalisées, un tapis musical ambiant discret (-24 dB, fondus propres) et des sous-titres incrustés éventuels.
+/// Assemble une vidéo 2D HyperFrames (déjà rendue à la durée exacte Audio-First) avec ses pistes de voix off,
+/// des bruitages SFX studio calés au millième de seconde, un tapis musical ambiant discret et des sous-titres incrustés.
 pub fn monter_2d(
     video: &Path,
     pistes: &[PathBuf],
     debuts_ms: &[u64],
+    sfx: &[(PathBuf, u64, f64)],
     duree_ms: u64,
     tempo: Option<f64>,
     sous_titres: Option<&Path>,
@@ -538,7 +731,9 @@ pub fn monter_2d(
             f.display()
         )),
     ));
-    let son = !pistes.is_empty();
+    let a_voix = !pistes.is_empty();
+    let a_sfx = !sfx.is_empty();
+    let son = a_voix || a_sfx;
     for (j, debut) in debuts_ms.iter().enumerate() {
         filtres.push(format!(
             "[{}:a]aresample=48000,aformat=channel_layouts=stereo{},adelay={debut}:all=1[a{j}]",
@@ -548,17 +743,42 @@ pub fn monter_2d(
                 .map_or(String::new(), |t| format!(",atempo={t:.3}")),
         ));
     }
-    if son {
-        let voix: String = (0..pistes.len()).map(|j| format!("[a{j}]")).collect();
+    let sfx_offset = 1 + pistes.len();
+    for (k, (_, debut_ms, vol)) in sfx.iter().enumerate() {
+        let v = vol.clamp(0.05, 1.0);
         filtres.push(format!(
-            "{voix}amix=inputs={}:normalize=0:dropout_transition=0,apad[voix]",
-            pistes.len()
+            "[{}:a]aresample=48000,aformat=channel_layouts=stereo,volume={v:.3},adelay={debut_ms}:all=1[sfx{k}]",
+            sfx_offset + k
         ));
-        // Tapis musical studio doux (accord majeur 9e chaleureux filtré passe-bas, discret sous la voix, fondus doux).
+    }
+    if son {
+        let mut mix_inputs = Vec::new();
+        if a_voix {
+            let voix: String = (0..pistes.len()).map(|j| format!("[a{j}]")).collect();
+            filtres.push(format!(
+                "{voix}amix=inputs={}:normalize=0:dropout_transition=0,apad[voix]",
+                pistes.len()
+            ));
+            mix_inputs.push("[voix]".to_string());
+        }
+        if a_sfx {
+            let sfx_tags: String = (0..sfx.len()).map(|k| format!("[sfx{k}]")).collect();
+            filtres.push(format!(
+                "{sfx_tags}amix=inputs={}:normalize=0:dropout_transition=0,apad[sfxbus]",
+                sfx.len()
+            ));
+            mix_inputs.push("[sfxbus]".to_string());
+        }
+        // Tapis musical studio doux (accord majeur 9e chaleureux filtré passe-bas, discret sous la voix et les SFX).
         let fade_out_start = (duree_s - 2.2).max(0.5);
         filtres.push(format!(
-            "aevalsrc=exprs='0.032*sin(2*PI*130.81*t)+0.024*sin(2*PI*196.00*t)+0.018*sin(2*PI*246.94*t)+0.015*sin(2*PI*293.66*t)+0.012*sin(2*PI*329.63*t)*(0.85+0.15*sin(2*PI*0.25*t))':s=48000:c=stereo:d={duree_s:.3},lowpass=f=680,afade=t=in:st=0:d=1.4,afade=t=out:st={fade_out_start:.3}:d=2.2,volume=0.14[lit];\
-             [voix][lit]amix=inputs=2:duration=first:normalize=0[a]"
+            "aevalsrc=exprs='0.032*sin(2*PI*130.81*t)+0.024*sin(2*PI*196.00*t)+0.018*sin(2*PI*246.94*t)+0.015*sin(2*PI*293.66*t)+0.012*sin(2*PI*329.63*t)*(0.85+0.15*sin(2*PI*0.25*t))':s=48000:c=stereo:d={duree_s:.3},lowpass=f=680,afade=t=in:st=0:d=1.4,afade=t=out:st={fade_out_start:.3}:d=2.2,volume=0.11[lit]"
+        ));
+        mix_inputs.push("[lit]".to_string());
+        let joined = mix_inputs.join("");
+        filtres.push(format!(
+            "{joined}amix=inputs={}:duration=longest:normalize=0:dropout_transition=0[a]",
+            mix_inputs.len()
         ));
     }
     let mut args: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y", "-i"]
@@ -568,6 +788,10 @@ pub fn monter_2d(
     for piste in pistes {
         args.push("-i".into());
         args.push(piste.display().to_string());
+    }
+    for (sfx_path, _, _) in sfx {
+        args.push("-i".into());
+        args.push(sfx_path.display().to_string());
     }
     args.extend([
         "-filter_complex".into(),

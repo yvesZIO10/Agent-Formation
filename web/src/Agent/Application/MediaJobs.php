@@ -327,12 +327,15 @@ class MediaJobs
             }
         }
 
+        $modular = $this->modularScenesPayload($comp);
+
         return [
             'id' => (string) $asset->getId(),
             'kind' => 'preview_2d',
             'attempt' => $asset->getAttempts(),
             'prefix' => "p{$version}_",
             'html' => (string) ($comp['html'] ?? ''),
+            'scenes_html' => $modular,
             'duration_ms' => $plan['total_ms'],
             'audio_timing' => $plan['audio_timing'],
             'snapshots_s' => $snapshots,
@@ -347,6 +350,8 @@ class MediaJobs
         $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
         $plan = $this->audioFirst2d($asset);
+        $modular = $this->modularScenesPayload($comp);
+        $sfx = $this->sfxTimeline($comp, $plan['audio_timing']);
 
         return [
             'id' => (string) $asset->getId(),
@@ -354,7 +359,9 @@ class MediaJobs
             'attempt' => $asset->getAttempts(),
             'prefix' => "m{$number}_",
             'html' => (string) ($comp['html'] ?? ''),
-            'fps' => (int) ($comp['fps'] ?? 30),
+            'scenes_html' => $modular,
+            'sfx' => $sfx,
+            'fps' => (int) ($comp['fps'] ?? ($modular !== [] ? 60 : 30)),
             'duration_ms' => $plan['total_ms'],
             'audio_timing' => $plan['audio_timing'],
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
@@ -364,6 +371,95 @@ class MediaJobs
             'chapters' => $plan['chapters'],
             'tracks' => $plan['tracks'],
         ];
+    }
+
+    /**
+     * Extracts ordered modular scenes (`[{step, html, transition}]`) when built via `draft_2d_scene`.
+     *
+     * @param array<string,mixed> $comp
+     * @return list<array{step:int,html:string,transition:string}>
+     */
+    private function modularScenesPayload(array $comp): array
+    {
+        $raw = is_array($comp['modular_scenes'] ?? null) ? $comp['modular_scenes'] : [];
+        if ($raw === []) {
+            return [];
+        }
+        uksort($raw, static fn(string|int $a, string|int $b): int => (int) $a <=> (int) $b);
+        $out = [];
+        foreach ($raw as $s) {
+            if (!is_array($s) || !is_string($s['html'] ?? null) || $s['html'] === '') {
+                continue;
+            }
+            $out[] = [
+                'step' => (int) ($s['step'] ?? (count($out) + 1)),
+                'html' => $s['html'],
+                'transition' => is_string($s['transition'] ?? null) ? $s['transition'] : 'wipe_left',
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Resolves per-scene SFX (`at_ratio` / `at_s`) into absolute millisecond timestamps aligned to
+     * Audio-First scene timing, and automatically adds a subtle transition `whoosh` on non-cut scene changes.
+     *
+     * @param array<string,mixed> $comp
+     * @param array<string,mixed> $audioTiming
+     * @return list<array{at_ms:int,kind:string,volume:float}>
+     */
+    private function sfxTimeline(array $comp, array $audioTiming): array
+    {
+        $raw = is_array($comp['modular_scenes'] ?? null) ? $comp['modular_scenes'] : [];
+        if ($raw === []) {
+            return [];
+        }
+        uksort($raw, static fn(string|int $a, string|int $b): int => (int) $a <=> (int) $b);
+        $timingByStep = [];
+        foreach (is_array($audioTiming['scenes'] ?? null) ? $audioTiming['scenes'] : [] as $t) {
+            if (is_array($t) && isset($t['step'])) {
+                $timingByStep[(int) $t['step']] = $t;
+            }
+        }
+        $events = [];
+        $idx = 0;
+        foreach ($raw as $s) {
+            if (!is_array($s)) {
+                continue;
+            }
+            $step = (int) ($s['step'] ?? ($idx + 1));
+            $t = $timingByStep[$step] ?? null;
+            $startMs = (int) ($t['start'] ?? 0);
+            $durMs = max(1000, (int) ($t['duration'] ?? ($s['duration_ms'] ?? 4000)));
+            $transition = is_string($s['transition'] ?? null) ? $s['transition'] : 'wipe_left';
+            $hasTransitionSfx = false;
+
+            foreach (is_array($s['sfx'] ?? null) ? $s['sfx'] : [] as $item) {
+                if (!is_array($item) || !is_string($item['kind'] ?? null)) {
+                    continue;
+                }
+                $offsetMs = isset($item['at_ratio']) && (is_int($item['at_ratio']) || is_float($item['at_ratio']))
+                    ? (int) round($durMs * max(0.0, min(0.98, (float) $item['at_ratio'])))
+                    : (int) round(max(0.0, (float) ($item['at_s'] ?? 0)) * 1000);
+                $offsetMs = min($offsetMs, max(0, $durMs - 100));
+                if ($offsetMs <= 300 && in_array($item['kind'], ['whoosh', 'swoosh'], true)) {
+                    $hasTransitionSfx = true;
+                }
+                $events[] = [
+                    'at_ms' => $startMs + $offsetMs,
+                    'kind' => $item['kind'],
+                    'volume' => isset($item['volume']) && (is_int($item['volume']) || is_float($item['volume'])) ? (float) $item['volume'] : 0.36,
+                ];
+            }
+            if ($idx > 0 && $transition !== 'cut' && !$hasTransitionSfx) {
+                $events[] = ['at_ms' => max(0, $startMs - 40), 'kind' => 'whoosh', 'volume' => 0.26];
+            }
+            $idx++;
+        }
+        usort($events, static fn(array $a, array $b): int => $a['at_ms'] <=> $b['at_ms']);
+
+        return array_slice($events, 0, 40);
     }
 
     /**

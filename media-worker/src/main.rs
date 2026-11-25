@@ -667,7 +667,51 @@ fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) 
     Ok(())
 }
 
-/// L'aperçu d'une leçon 2D HyperFrames : 3 images clés (début, milieu, fin) avant le rendu complet.
+/// Prépare un dossier HyperFrames à partir soit de scènes modulaires (`scenes_html`), soit d'un HTML monolithique.
+fn preparer_composition_2d(dir_hf: &Path, tache: &Value, logo: Option<&Path>) -> Result<(), String> {
+    if let Some(arr) = tache["scenes_html"].as_array().filter(|a| !a.is_empty()) {
+        let mut scenes = Vec::with_capacity(arr.len());
+        for (idx, item) in arr.iter().enumerate() {
+            let num = item["step"].as_u64().map(|v| v as usize).unwrap_or(idx + 1);
+            let html = item["html"].as_str().unwrap_or_default().to_string();
+            let tr = item["transition"].as_str().unwrap_or("wipe_left").to_string();
+            scenes.push((num, html, tr));
+        }
+        return hyperframes::preparer_scenes_modulaires(dir_hf, &scenes, &tache["audio_timing"], logo);
+    }
+    let html_brut = tache["html"].as_str().unwrap_or_default();
+    hyperframes::verifier_html(html_brut)?;
+    let html = hyperframes::injecter_timing(html_brut, &tache["audio_timing"]);
+    hyperframes::preparer_dossier(dir_hf, &html, logo)
+}
+
+/// Résout les bruitages SFX demandés (`click`, `pop`, `whoosh`, `swoosh`, `chime`, `success`, `typing`, `tick`).
+fn resoudre_sfx(tache: &Value, duree_ms: u64) -> Vec<(PathBuf, u64, f64)> {
+    let dir_sfx = std::env::var("HYPERFRAMES_SFX_DIR").unwrap_or_else(|_| "/opt/hyperframes/sfx".into());
+    let base = Path::new(&dir_sfx);
+    let mut out = Vec::new();
+    for item in tache["sfx"].as_array().into_iter().flatten().take(40) {
+        let Some(kind) = item["kind"].as_str() else {
+            continue;
+        };
+        if !matches!(
+            kind,
+            "click" | "pop" | "whoosh" | "swoosh" | "chime" | "success" | "typing" | "tick"
+        ) {
+            continue;
+        }
+        let wav = base.join(format!("{kind}.wav"));
+        if !wav.exists() {
+            continue;
+        }
+        let at_ms = item["at_ms"].as_u64().unwrap_or(0).min(duree_ms.saturating_sub(50));
+        let vol = item["volume"].as_f64().unwrap_or(0.38).clamp(0.05, 0.9);
+        out.push((wav, at_ms, vol));
+    }
+    out
+}
+
+/// L'aperçu d'une leçon 2D HyperFrames : images clés par scène + audit QA avant le rendu complet.
 fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), String> {
     let id = tache["id"].as_str().unwrap_or_default();
     let prefixe = tache["prefix"]
@@ -679,9 +723,6 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
                     .all(|o| o.is_ascii_lowercase() || o.is_ascii_digit() || o == b'_')
         })
         .ok_or("aperçu 2D sans préfixe sûr")?;
-    let html_brut = tache["html"].as_str().unwrap_or_default();
-    hyperframes::verifier_html(html_brut)?;
-    let html = hyperframes::injecter_timing(html_brut, &tache["audio_timing"]);
     fs::create_dir_all(dossier).map_err(|e| e.to_string())?;
     let logo = match tache["logo_url"].as_str() {
         Some(url) => {
@@ -692,7 +733,7 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
         None => None,
     };
     let dir_hf = dossier.join("hf");
-    hyperframes::preparer_dossier(&dir_hf, &html, logo.as_deref())?;
+    preparer_composition_2d(&dir_hf, tache, logo.as_deref())?;
     telecharger_assets_2d(plateforme, &dir_hf, tache)?;
     let duree_s = (tache["duration_ms"].as_u64().unwrap_or(10_000).max(1000)) as f64 / 1000.0;
     let instants: Vec<f64> = tache["snapshots_s"]
@@ -745,9 +786,6 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
 /// des voix off (aucun gel d'image), puis mixée avec les voix normalisées + tapis musical studio + HLS chiffré.
 fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), String> {
     let id = tache["id"].as_str().unwrap_or_default();
-    let html_brut = tache["html"].as_str().unwrap_or_default();
-    hyperframes::verifier_html(html_brut)?;
-    let html = hyperframes::injecter_timing(html_brut, &tache["audio_timing"]);
     fs::create_dir_all(dossier.join("hls")).map_err(|e| e.to_string())?;
     let logo = match tache["logo_url"].as_str() {
         Some(url) => {
@@ -758,9 +796,9 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
         None => None,
     };
     let dir_hf = dossier.join("hf");
-    hyperframes::preparer_dossier(&dir_hf, &html, logo.as_deref())?;
+    preparer_composition_2d(&dir_hf, tache, logo.as_deref())?;
     telecharger_assets_2d(plateforme, &dir_hf, tache)?;
-    let fps = tache["fps"].as_u64().unwrap_or(30).clamp(15, 60) as u32;
+    let fps = tache["fps"].as_u64().unwrap_or(60).clamp(15, 60) as u32;
     let brute = dossier.join("scene_2d.mp4");
     hyperframes::rendre_mp4(&dir_hf, &brute, fps)?;
 
@@ -803,9 +841,10 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
         }
         _ => None,
     };
-    let finale = if !pistes.is_empty() || incruste.is_some() {
+    let sfx_events = resoudre_sfx(tache, duree_ms);
+    let finale = if !pistes.is_empty() || !sfx_events.is_empty() || incruste.is_some() {
         let out = dossier.join("scene_2d_montee.mp4");
-        hyperframes::monter_2d(&brute, &pistes, &debuts_ms, duree_ms, Some(tempo), incruste, &out)?;
+        hyperframes::monter_2d(&brute, &pistes, &debuts_ms, &sfx_events, duree_ms, Some(tempo), incruste, &out)?;
         out
     } else {
         brute

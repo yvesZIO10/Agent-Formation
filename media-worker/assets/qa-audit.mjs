@@ -89,12 +89,38 @@ async function seekTo(page, sec) {
 
 async function auditCurrentFrame(page, sceneIndex, timeSec) {
   return page.evaluate((sIdx, tSec) => {
+    // Support modular multi-scene iframe orchestrator: audit the active scene iframe's document when present!
+    let targetDoc = document;
+    let targetWin = window;
+    const frames = Array.from(document.querySelectorAll('iframe.scene-frame'));
+    if (frames.length > 0) {
+      let best = null;
+      let bestZ = -Infinity;
+      for (const f of frames) {
+        const cs = getComputedStyle(f);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') <= 0.1) continue;
+        const z = parseInt(cs.zIndex, 10) || 0;
+        if (z >= bestZ) {
+          bestZ = z;
+          best = f;
+        }
+      }
+      if (best && best.contentDocument && best.contentWindow) {
+        targetDoc = best.contentDocument;
+        targetWin = best.contentWindow;
+      }
+    }
+
     const W = 1920;
     const H = 1080;
     const SUBTITLE_SAFE_Y = 955; // Bottom 125px reserved for subtitles
     const EDGE_MARGIN = 24;
     const issues = [];
     const seen = new Set();
+
+    function getCS(el) {
+      return targetWin.getComputedStyle(el);
+    }
 
     function addIssue(severity, code, message, detail = {}) {
       const key = `${code}:${message}`;
@@ -128,7 +154,7 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
       let cur = el;
       let op = 1;
       while (cur && cur.nodeType === 1) {
-        const cs = getComputedStyle(cur);
+        const cs = getCS(cur);
         if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
         op *= parseFloat(cs.opacity || '1');
         if (op <= 0.04) return 0;
@@ -165,7 +191,7 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
       return (x2 - x1) * (y2 - y1);
     }
 
-    const allEls = Array.from(document.querySelectorAll('body *'));
+    const allEls = Array.from(targetDoc.querySelectorAll('body *'));
     const textLeaves = [];
     const cards = [];
     const canvases = [];
@@ -180,7 +206,7 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
       const rect = el.getBoundingClientRect();
       if (rect.width < 2 || rect.height < 2) continue;
 
-      const cs = getComputedStyle(el);
+      const cs = getCS(el);
       const txt = directText(el);
       const fullTxt = (el.innerText || '').replace(/\s+/g, ' ').trim();
 
@@ -230,7 +256,7 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
         const label = shortLabel(el);
 
         // Measure tight text bounding box using Range
-        const range = document.createRange();
+        const range = targetDoc.createRange();
         range.selectNodeContents(el);
         const textRects = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1);
         const tightRect = textRects.length > 0
@@ -281,8 +307,8 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
 
         // 4. Text overflowing its immediate card/parent horizontally
         let parent = el.parentElement;
-        while (parent && parent !== document.body) {
-          const pcs = getComputedStyle(parent);
+        while (parent && parent !== targetDoc.body) {
+          const pcs = getCS(parent);
           const bg = parseColor(pcs.backgroundColor);
           const hasBox = (bg && bg.a > 0.25) || parseFloat(pcs.borderTopWidth || '0') > 0 || pcs.overflowX === 'hidden';
           if (hasBox) {
@@ -304,7 +330,7 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
           let bg = null;
           let hasGradient = false;
           while (bgEl && bgEl.nodeType === 1) {
-            const bcs = getComputedStyle(bgEl);
+            const bcs = getCS(bgEl);
             if (bcs.backgroundImage && bcs.backgroundImage !== 'none') {
               hasGradient = true;
               break;
@@ -432,8 +458,8 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
           // UNLESS it's a large bare headline/title directly colliding with the 3D mesh!
           let inOpaqueCard = false;
           let p = t.el;
-          while (p && p !== document.body) {
-            const pbg = parseColor(getComputedStyle(p).backgroundColor);
+          while (p && p !== targetDoc.body) {
+            const pbg = parseColor(getCS(p).backgroundColor);
             const pr = p.getBoundingClientRect();
             if (pbg && pbg.a > 0.85 && pr.width < W * 0.55 && pr.height < H * 0.45) {
               inOpaqueCard = true;
@@ -535,7 +561,22 @@ async function main() {
     });
 
     await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load', timeout: 30000 });
-    await page.evaluate(() => document.fonts ? document.fonts.ready : Promise.resolve());
+    await page.evaluate(async () => {
+      if (document.fonts) await document.fonts.ready;
+      const iframes = Array.from(document.querySelectorAll('iframe.scene-frame'));
+      await Promise.all(iframes.map((f) => new Promise((resolve) => {
+        const done = () => {
+          const doc = f.contentDocument;
+          if (doc && doc.fonts) doc.fonts.ready.then(resolve).catch(resolve);
+          else resolve();
+        };
+        if (f.contentDocument && f.contentDocument.readyState === 'complete') done();
+        else {
+          f.addEventListener('load', done, { once: true });
+          setTimeout(resolve, 6000);
+        }
+      })));
+    });
 
     const scenes = [];
     const frameBuffers = [];
