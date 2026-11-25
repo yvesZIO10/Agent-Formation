@@ -353,6 +353,12 @@ class MediaJobs
         $modular = $this->modularScenesPayload($comp);
         $sfx = $this->sfxTimeline($comp, $plan['audio_timing']);
 
+        $hasVideoAsset = array_filter($modular, static fn(array $s): bool => !empty($s['video_asset'])) !== [];
+        $fps = (int) ($comp['fps'] ?? ($modular !== [] ? 60 : 30));
+        if ($hasVideoAsset) {
+            $fps = min(30, $fps);
+        }
+
         return [
             'id' => (string) $asset->getId(),
             'kind' => 'render_2d',
@@ -361,7 +367,7 @@ class MediaJobs
             'html' => (string) ($comp['html'] ?? ''),
             'scenes_html' => $modular,
             'sfx' => $sfx,
-            'fps' => (int) ($comp['fps'] ?? ($modular !== [] ? 60 : 30)),
+            'fps' => $fps,
             'duration_ms' => $plan['total_ms'],
             'audio_timing' => $plan['audio_timing'],
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
