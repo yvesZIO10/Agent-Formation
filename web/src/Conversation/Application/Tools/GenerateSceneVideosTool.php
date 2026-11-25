@@ -49,7 +49,7 @@ final class GenerateSceneVideosTool extends TrainingTool
         return [
             'name' => $this->name(),
             'description' => "Génère jusqu'à 3 plans vidéo cinéma générés par IA (1080p MP4, lancés en parallèle) et les enregistre localement sous `assets/<nom>.mp4` pour les incruster ensuite dans tes scènes `draft_2d_scene` (soit en arrière-plan cinéma plein écran sous une typographie cinétique / des cartes animées, soit dans un cadre arrondi / écran partagé). "
-                . "UTILISE CET OUTIL dès que le créateur demande des séquences vidéo réalistes, des plans cinéma, du B-roll, une ambiance réelle (bureau, usine, laboratoire, ville, nature, geste métier, scène humaine) ou un mélange vidéo IA + motion design. "
+                . "UTILISE CET OUTIL en tant que Directeur Artistique dès que la présence humaine, un décor réel, une gestuelle métier ou une ambiance cinéma renforcent l'objectif du créateur (onboarding, sécurité terrain/atelier, relation client, management, santé, RSE, film de marque ou mix vidéo réaliste + motion design), même si le créateur n'a pas mentionné explicitement « vidéo IA ». "
                 . "CONSEILS DE QUALITÉ CINÉMA : écris le `prompt` en ANGLAIS descriptif de chef opérateur (sujet précis, éclairage, mouvement de caméra lent et fluide, profondeur de champ, palette chromatique harmonisée avec les scènes 2D, ZÉRO texte à l'écran). Privilégie 1 à 3 plans forts (ouverture cinéma, plan métier au milieu, conclusion) plutôt que de surcharger chaque scène. "
                 . "Ne mentionne jamais les noms techniques des modèles ni des fournisseurs au créateur.",
             'input_schema' => $this->schema([

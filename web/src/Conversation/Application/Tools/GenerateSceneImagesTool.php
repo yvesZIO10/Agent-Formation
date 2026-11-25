@@ -49,6 +49,7 @@ final class GenerateSceneImagesTool extends TrainingTool
         return [
             'name' => $this->name(),
             'description' => "Génère jusqu'à 4 images haute qualité sur mesure (photographie studio, illustration éditoriale, décor 3D réaliste, visuel produit ou scène métier) et les enregistre localement sous `assets/<nom>.png` (ou `.jpg`) pour les intégrer et animer dans `draft_2d_scene` (parallaxe 2.5D, léger zoom Ken Burns dans une carte arrondie ou écran partagé, ou fond stylisé sous un voile sombre + typographie cinétique). "
+                . "UTILISE CET OUTIL en Directeur Artistique dès qu'un visuel photographique, un portrait métier, un décor ou une illustration éditoriale enrichit l'objectif du créateur (même s'il n'a pas explicitement demandé une image), sans jamais tomber dans le diaporama de photos fixes. "
                 . "RÈGLE ANTI-DIAPORAMA : n'enchaîne jamais 5 photos fixes plein écran à la suite ; combine tes images IA avec de vraies animations 2D/3D fluides, des cartes UI interactives, des compteurs et des transitions cinéma. "
                 . "CONSEIL DE QUALITÉ : écris le `prompt` en ANGLAIS descriptif précis (éclairage, cadrage, palette harmonisée avec les scènes, zéro texte dans l'image). "
                 . "Ne mentionne jamais les noms techniques des modèles ni des fournisseurs au créateur.",
