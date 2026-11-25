@@ -976,7 +976,7 @@ class ConversationTurns
     /** @return array<string,mixed> */
     public function callView(ConversationToolCallEntity $call): array
     {
-        return [
+        $view = [
             'tool_call_id' => (string) $call->getId(),
             'tool_use_id' => $call->getToolUseId(),
             'name' => $call->getName(),
@@ -986,10 +986,22 @@ class ConversationTurns
             // A card: it waits for a click, or was clicked.
             'confirm' => $call->isPending() || $call->getDecidedAt() !== null,
         ];
+        if ($call->getName() === 'call_app_api') {
+            $view['api_action'] = AppApiPolicy::describeFromInput($call->getConversation(), $call->getInput());
+        }
+
+        return $view;
     }
 
     private function audit(ConversationToolCallEntity $call, UserEntity $user): void
     {
+        $meta = ['tool' => $call->getName(), 'confirmed' => $call->getDecidedAt() !== null];
+        if ($call->getName() === 'call_app_api') {
+            $desc = AppApiPolicy::describeFromInput($call->getConversation(), $call->getInput());
+            $meta['method'] = $desc['method'];
+            $meta['path'] = $desc['path'];
+            $meta['category'] = $desc['category'];
+        }
         $this->audit->recordBestEffort(
             'conversation.tool',
             $call->getStatus() === ToolCallStatus::DONE ? 'success' : ($call->getStatus() === ToolCallStatus::CANCELLED ? 'denied' : 'failure'),
@@ -998,7 +1010,7 @@ class ConversationTurns
             'conversation_tool_call',
             (string) $call->getId(),
             (string) $call->getConversation()->getWorkspace()->getId(),
-            ['tool' => $call->getName(), 'confirmed' => $call->getDecidedAt() !== null],
+            $meta,
         );
     }
 

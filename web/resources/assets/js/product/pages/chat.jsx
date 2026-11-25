@@ -63,6 +63,8 @@ const toolLabels = () => ({
     web_search: __('Web research'),
     web_fetch: __('Web page read'),
     code_execution: __('Analysis & calculation'),
+    list_app_endpoints: __('App capabilities checked'),
+    call_app_api: __('App action'),
 });
 
 const toolLabel = (name) => toolLabels()[name] || name;
@@ -496,6 +498,29 @@ function MountOfCard({ call, video, workspace }) {
     );
 }
 
+/** Server-verified summary of a sensitive general API action waiting for a click (PR 5, criterion 14). */
+function AppApiOfCard({ call }) {
+    const action = call.api_action || {};
+    const method = action.method || call.input?.method || '';
+    const path = action.path || call.input?.path || '';
+    const label = action.label || __('Sensitive action');
+    const summary = action.summary || call.input?.summary || null;
+    const destructive = ['suppression', 'paiement', 'remboursement'].includes(action.category);
+    return (
+        <div className="grid gap-1.5 text-sm" data-testid="app-api-plan">
+            <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={destructive ? 'destructive' : 'outline'}>{label}</Badge>
+                {method && path && (
+                    <code className="truncate rounded bg-fill-1 px-1.5 py-0.5 font-mono text-xs text-label-2">
+                        {method} {path}
+                    </code>
+                )}
+            </div>
+            {summary && <p className="text-label-1">{summary}</p>}
+        </div>
+    );
+}
+
 /** The click of the creator: the only way an action that waits runs. */
 function ConfirmationCard({ call, onDecide, workspace, video }) {
     const [busy, setBusy] = useState(null);
@@ -558,6 +583,7 @@ function ConfirmationCard({ call, onDecide, workspace, video }) {
                     {call.name === 'assign_course' && <AssignOfCard input={call.input} workspace={workspace} />}
                     {call.name === 'post_announcement' && <AnnouncementOfCard input={call.input} workspace={workspace} />}
                     {(call.name === 'mount_video' || call.name === 'render_2d_video') && <MountOfCard call={call} video={video} workspace={workspace} />}
+                    {call.name === 'call_app_api' && <AppApiOfCard call={call} />}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>
