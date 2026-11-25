@@ -96,7 +96,21 @@ final class MediaPlaybackTest extends AgentTestCase
 
         $training = $this->em()->find(TrainingRequestEntity::class, new Id($this->requestId));
         self::assertInstanceOf(TrainingRequestEntity::class, $training);
-        self::assertSame(['id' => $this->asset, 'status' => 'ready', 'is_2d' => false, 'retouch' => null, 'failure_reason' => null, 'montage' => null], $this->service(TrainingRequests::class)->progress($training)['video']);
+        $videoProgress = $this->service(TrainingRequests::class)->progress($training)['video'];
+        self::assertIsArray($videoProgress);
+        self::assertSame($this->asset, $videoProgress['id']);
+        self::assertSame('Saisir une facture', $videoProgress['title']);
+        self::assertSame('ready', $videoProgress['status']);
+        self::assertFalse($videoProgress['is_2d']);
+        self::assertSame(1280, $videoProgress['width']);
+        self::assertSame(720, $videoProgress['height']);
+        self::assertSame(9000, $videoProgress['duration_ms']);
+        self::assertNull($videoProgress['retouch']);
+        self::assertNull($videoProgress['failure_reason']);
+        self::assertNull($videoProgress['montage']);
+        self::assertStringContainsString('/hls/poster.jpg', (string) $videoProgress['poster_url']);
+        self::assertNull($videoProgress['preview_url']);
+        self::assertSame(0, $videoProgress['preview_count']);
     }
 
     public function testOnlyTheCompanysCreatorsPlayIt(): void

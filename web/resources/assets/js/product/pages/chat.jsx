@@ -17,9 +17,9 @@ import { parsePartial } from '../canvas/scenario-doc.js';
 import { VoiceMode } from './VoiceMode.jsx';
 // The editor of the canvas is loaded when the canvas opens, not with the thread.
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
-// The player and hls.js come with the first video, not with the thread.
-const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 const VIDEO_READY = 'La vidéo est prête';
+/** Video production tools whose draft, preview, and final playback live in the Canvas panel. */
+const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'mount_video'];
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 /**
@@ -550,7 +550,7 @@ function QuizOfCard({ input }) {
  * What the montage will look like (23/11): the preview the worker makes in a few seconds, read again until it is
  * there, and what changes.
  */
-function MountOfCard({ call, video, workspace }) {
+function MountOfCard({ call, video, workspace, onOpen }) {
     const [media, setMedia] = useState(null);
     useEffect(() => {
         if (!video?.id) {
@@ -585,7 +585,9 @@ function MountOfCard({ call, video, workspace }) {
     const images = is2d && frames.length > 0
         ? frames.map((url, i) => [url, __('Frame :n', { n: i + 1 })])
         : [retouch?.title_url && [retouch.title_url, __('Title screen')], retouch?.caption_url && [retouch.caption_url, __('Subtitles')]].filter(Boolean);
+    const previewStrip = images.slice(0, 4);
     const note = call.input?.summary || call.input?.changes;
+    const openCanvas = () => onOpen?.({ kind: 'video', mediaId: video?.id });
     return (
         <div className="grid gap-2 text-sm" data-testid="mount-plan">
             {note && <p className="text-label-1">{note}</p>}
@@ -593,13 +595,32 @@ function MountOfCard({ call, video, workspace }) {
                 ? <p className="flex items-center gap-2 text-label-2"><Loader2 className="size-4 animate-spin" />{__('The preview is being made…')}</p>
                 : images.length > 0 && retouch?.status === 'ready'
                     ? (
-                        <div className={cn('grid gap-2', images.length >= 3 ? 'grid-cols-3' : 'grid-cols-2')}>
-                            {images.map(([url, label]) => (
-                                <figure key={label} className="grid gap-1">
-                                    <img src={url} alt={label} className="max-h-56 w-full rounded-lg border border-hairline bg-fill-1 object-contain" />
-                                    <figcaption className="text-xs text-label-3">{label}</figcaption>
-                                </figure>
-                            ))}
+                        <div className="grid gap-2">
+                            <div className={cn('grid gap-1.5', previewStrip.length >= 4 ? 'grid-cols-4' : previewStrip.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+                                {previewStrip.map(([url, label]) => (
+                                    <button
+                                        key={label}
+                                        type="button"
+                                        onClick={openCanvas}
+                                        title={`Ouvrir ${label} dans le canvas`}
+                                        className="overflow-hidden rounded-lg border border-hairline bg-fill-1 transition hover:border-primary/40"
+                                    >
+                                        <img src={url} alt={label} className="h-24 w-full object-contain" />
+                                    </button>
+                                ))}
+                            </div>
+                            {onOpen && (
+                                <button
+                                    type="button"
+                                    onClick={openCanvas}
+                                    className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                                >
+                                    <PanelRight className="size-3.5" />
+                                    {images.length > previewStrip.length
+                                        ? `Voir les ${images.length} aperçus clés dans le canvas`
+                                        : 'Voir les aperçus dans le canvas'}
+                                </button>
+                            )}
                         </div>
                     )
                     : retouch?.status === 'failed' && <p className="text-label-2">{__('The preview could not be made: the montage can still be made.')}</p>}
@@ -637,7 +658,7 @@ function AppApiOfCard({ call }) {
 }
 
 /** The click of the creator: the only way an action that waits runs. */
-function ConfirmationCard({ call, onDecide, workspace, video }) {
+function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
     const [busy, setBusy] = useState(null);
     const decide = async (decision) => {
         setBusy(decision);
@@ -697,7 +718,7 @@ function ConfirmationCard({ call, onDecide, workspace, video }) {
                     {call.name === 'build_path' && <PathOfCard input={call.input} workspace={workspace} />}
                     {call.name === 'assign_course' && <AssignOfCard input={call.input} workspace={workspace} />}
                     {call.name === 'post_announcement' && <AnnouncementOfCard input={call.input} workspace={workspace} />}
-                    {(call.name === 'mount_video' || call.name === 'render_2d_video') && <MountOfCard call={call} video={video} workspace={workspace} />}
+                    {(call.name === 'mount_video' || call.name === 'render_2d_video') && <MountOfCard call={call} video={video} workspace={workspace} onOpen={onOpen} />}
                     {call.name === 'call_app_api' && <AppApiOfCard call={call} />}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
@@ -770,6 +791,53 @@ function DocumentCard({ call, onOpen }) {
                 </span>
             </span>
             {done && <PanelRight className="size-4 shrink-0 text-label-3" />}
+        </button>
+    );
+}
+
+function formatDurationShort(ms) {
+    if (!ms || ms <= 0) {
+        return null;
+    }
+    const s = Math.round(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Clickable artifact card in the thread that opens or focuses the video in the Canvas panel. */
+function VideoCard({ video, onOpen }) {
+    if (!video?.id) {
+        return null;
+    }
+    const thumb = video.poster_url || video.preview_url || null;
+    const ready = video.status === 'ready' && video.montage !== 'pending';
+    const rendering = video.status === 'processing' || video.montage === 'pending';
+    const meta = [
+        video.width && video.height ? `${video.width}×${video.height}` : null,
+        formatDurationShort(video.duration_ms),
+        ready ? 'Prête' : rendering ? 'Rendu en cours…' : (video.preview_count > 0 ? `${video.preview_count} aperçus` : 'En préparation'),
+    ].filter(Boolean).join(' · ');
+
+    return (
+        <button
+            type="button"
+            onClick={() => onOpen?.({ kind: 'video', mediaId: video.id })}
+            className="mt-2.5 flex w-full max-w-[400px] items-center gap-3 rounded-xl border border-stroke bg-surface p-2.5 text-left transition-colors duration-150 hover:border-separator hover:bg-fill-1"
+            data-testid="video-card"
+        >
+            <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-fill-2 text-label-2">
+                {thumb ? (
+                    <img src={thumb} alt="" className="size-full object-cover" />
+                ) : rendering ? (
+                    <Loader2 className="size-5 animate-spin text-primary" />
+                ) : (
+                    <Film className="size-5" />
+                )}
+            </span>
+            <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-label-1">{video.title || 'Vidéo studio'}</span>
+                <span className="block truncate text-xs text-label-3">{meta}</span>
+            </span>
+            <PanelRight className="mr-1 size-4 shrink-0 text-label-3" />
         </button>
     );
 }
@@ -996,9 +1064,7 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
                     <p className="min-w-0 text-label-1">{message.text}</p>
                 </div>
                 {message.text.startsWith(VIDEO_READY) && video?.id && (
-                    <div className="mt-3 max-w-[640px]">
-                        <Suspense fallback={null}><Player workspace={workspace} mediaId={video.id} layout="thread" onSteps={() => onOpen?.({ kind: 'scenario', view: 'video' })} /></Suspense>
-                    </div>
+                    <VideoCard video={video} onOpen={onOpen} />
                 )}
             </div>
         );
@@ -1019,7 +1085,7 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
             <GeneratedMediaGallery calls={message.tool_calls} />
             <GeneratedSandboxFiles files={message.generated_files} />
             {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
-            {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} workspace={workspace} video={threadVideo} />)}
+            {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} onOpen={onOpen} workspace={workspace} video={threadVideo} />)}
             <CitationsBar citations={message.citations} />
             {message.status === 'failed' && (
                 <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive first:mt-0">
@@ -1209,18 +1275,18 @@ const MONTAGE_PARTS = [
     { icon: Clapperboard, label: () => __('Assembly') },
 ];
 
-/** In the thread, after the last answer, while the video is prepared: something moves, and says to wait. */
-function Preparing({ video, request }) {
+/** In the thread, after the last answer, while the video is prepared: shown only when the Video Canvas is closed. */
+function Preparing({ video, request, hidden = false, onOpenVideo }) {
     const phase = videoPhase(video, request);
     const [lit, setLit] = useState(0);
     useEffect(() => {
-        if (!phase) {
+        if (!phase || hidden) {
             return undefined;
         }
         const timer = setInterval(() => setLit((n) => (n + 1) % MONTAGE_PARTS.length), 1800);
         return () => clearInterval(timer);
-    }, [phase]);
-    if (!phase) {
+    }, [phase, hidden]);
+    if (!phase || hidden) {
         return null;
     }
     const Icon = phase === 'sending' ? Upload : phase === 'processing' ? Film : MONTAGE_PARTS[lit].icon;
@@ -1231,7 +1297,18 @@ function Preparing({ video, request }) {
                 <Icon key={phase === 'montage' ? lit : phase} className="motion-fade relative size-5" />
             </span>
             <div className="min-w-0 flex-1">
-                <p className="text-[15px] text-label-1">{phaseLine(phase)}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[15px] text-label-1">{phaseLine(phase)}</p>
+                    {onOpenVideo && (
+                        <button
+                            type="button"
+                            onClick={onOpenVideo}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-stroke bg-surface px-2.5 py-1 text-xs font-medium text-label-1 hover:bg-fill-2"
+                        >
+                            <PanelRight className="size-3.5" />Ouvrir dans le canvas
+                        </button>
+                    )}
+                </div>
                 {phase === 'montage' && (
                     <ul className="mt-2 flex flex-wrap gap-1.5" aria-hidden>
                         {MONTAGE_PARTS.map((part, i) => (
@@ -1683,7 +1760,7 @@ const STARTER_INTENTS = [
     },
 ];
 
-function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onRequest, tick, request, onLive, onOpen }) {
+function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, onCanvas, onRequest, tick, request, onLive, onOpen }) {
     const { reload, openMemory } = useConversations();
     const location = useLocation();
     const navigate = useNavigate();
@@ -1806,12 +1883,23 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
                 if (type === 'tool-result' || type === 'finish' || type === 'error') {
                     onLive?.(null);
                 }
+                // Open the Studio Video Canvas automatically as soon as video generation begins.
+                if (type === 'tool-call' && VIDEO_TOOLS.includes(data.name)) {
+                    onOpen?.({ kind: 'video', drafting: data.name });
+                }
                 // What Claude wrote opens in the canvas once its tool ran.
                 if (type === 'tool-result') {
                     setRan((n) => n + 1);
                 }
                 if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
                     onOpen?.({ kind: 'document', id: data.result.id });
+                }
+                if (type === 'tool-result' && VIDEO_TOOLS.includes(data.name)) {
+                    onOpen?.({ kind: 'video', mediaId: data.result?.video_id || undefined, drafting: null });
+                }
+                if (type === 'note' && typeof data.text === 'string' && data.text.startsWith(VIDEO_READY)) {
+                    setRan((n) => n + 1);
+                    onOpen?.({ kind: 'video', drafting: null });
                 }
                 setMessages((current) => applyEvent(current || [], type, data));
                 if (type === 'title') {
@@ -2029,6 +2117,10 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
         try {
             const answer = await api('POST', `${path}/tool-calls/${call.tool_call_id}`, { decision });
             cursor.current = Math.max(cursor.current, answer.after);
+            if (decision === 'confirm' && (call.name === 'render_2d_video' || call.name === 'mount_video')) {
+                setRan((n) => n + 1);
+                onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: null });
+            }
             if (answer.answering) {
                 setRunning(true);
                 listen();
@@ -2100,7 +2192,7 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
     const docCount = messages.reduce(
         (acc, m) => acc + (m.tool_calls || []).filter((c) => c.status === 'done' && CANVAS_TOOLS.includes(c.name)).length,
         0,
-    );
+    ) + (request?.video?.id ? 1 : 0);
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -2210,7 +2302,14 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
                                     />
                                 ));
                             })()}
-                            {!running && <Preparing video={request?.video} request={request} />}
+                            {!running && (
+                                <Preparing
+                                    video={request?.video}
+                                    request={request}
+                                    hidden={canvasVideoOpen}
+                                    onOpenVideo={request?.video?.id ? () => onOpen?.({ kind: 'video', mediaId: request.video.id }) : null}
+                                />
+                            )}
                             {/* No suggestion while a card waits for its click, nor while the video is prepared: the card is the answer. */}
                             {!running && !videoPhase(request?.video, request) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
                                 <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
@@ -2314,17 +2413,24 @@ export function Chat() {
         } else if (writing.current) {
             // Its tool ran: the new version is read at once.
             setTick((t) => t + 1);
+        } else {
+            setTarget((t) => (t?.kind === 'video' && t.drafting ? { ...t, drafting: null, stamp: Date.now() } : t));
         }
         writing.current = draft;
         setLive(draft);
     }, []);
 
-    // The canvas opens by itself the first time the thread's request has a scenario.
+    // The canvas opens automatically when the thread has a video (draft, rendering or ready) or a scenario.
     const onRequest = useCallback((data) => {
         setRequest(data);
-        if (data?.version && opened.current !== id) {
-            opened.current = id;
-            setTarget((t) => t || { kind: 'scenario', stamp: Date.now() });
+        if (opened.current !== id) {
+            if (data?.video?.id) {
+                opened.current = id;
+                setTarget((t) => t || { kind: 'video', mediaId: data.video.id, stamp: Date.now() });
+            } else if (data?.version) {
+                opened.current = id;
+                setTarget((t) => t || { kind: 'scenario', stamp: Date.now() });
+            }
         }
     }, [id]);
 
@@ -2358,7 +2464,12 @@ export function Chat() {
                     thread={threads.find((t) => t.id === id)}
                     title={threads.find((t) => t.id === id)?.title}
                     canvas={target !== null}
-                    onCanvas={() => setTarget((t) => (t ? null : { kind: request?.version ? 'scenario' : 'document', id: null, stamp: Date.now() }))}
+                    canvasVideoOpen={target?.kind === 'video'}
+                    onCanvas={() => setTarget((t) => (t
+                        ? null
+                        : request?.video?.id
+                            ? { kind: 'video', mediaId: request.video.id, stamp: Date.now() }
+                            : { kind: request?.version ? 'scenario' : 'document', id: null, stamp: Date.now() }))}
                     onOpen={open}
                     onRequest={onRequest}
                     tick={tick}
@@ -2367,7 +2478,7 @@ export function Chat() {
                 />
             </section>
             {target && (
-                <Suspense fallback={<aside className="w-full border-l border-hairline bg-surface md:w-[min(46vw,640px)]" />}>
+                <Suspense fallback={<aside className="w-full border-l border-hairline bg-surface md:w-[min(48vw,660px)]" />}>
                     <Canvas
                         workspace={workspace}
                         thread={id}
@@ -2378,6 +2489,8 @@ export function Chat() {
                             setRequest(data);
                             setTick((t) => t + 1);
                         }}
+                        onSwitchTarget={open}
+                        onVideoReady={() => setTick((t) => t + 1)}
                         onClose={() => setTarget(null)}
                     />
                 </Suspense>

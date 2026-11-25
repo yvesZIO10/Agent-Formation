@@ -368,14 +368,16 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         }
     };
 
-    // A step clicked in the canvas plays here, in the video of the thread, brought into view.
+    // A step clicked in the canvas plays here, in the video of the thread or studio canvas.
     useEffect(() => {
-        if (layout !== 'thread') {
+        if (layout !== 'thread' && layout !== 'studio') {
             return undefined;
         }
         const play = (e) => {
             if (e.detail?.mediaId === mediaId && video.current) {
-                video.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (layout === 'thread') {
+                    video.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
                 video.current.currentTime = e.detail.ms / 1000;
                 video.current.play().catch(() => {});
             }
@@ -383,6 +385,13 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         window.addEventListener(SEEK, play);
         return () => window.removeEventListener(SEEK, play);
     }, [layout, mediaId]);
+
+    useEffect(() => {
+        if (ready && startAt > 0 && video.current) {
+            video.current.currentTime = startAt / 1000;
+            video.current.play().catch(() => {});
+        }
+    }, [ready, startAt]);
 
     if (!media) {
         return error
@@ -411,11 +420,19 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const isPortrait = ratio < 0.85;
 
     const inThread = layout === 'thread';
+    const inStudio = layout === 'studio';
     const captions = media.captions;
     const cueId = `video-${mediaId}`;
     const screen = (
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
-            <div ref={frame} className={cn('grid overflow-hidden rounded-xl bg-black', isSquare && 'mx-auto w-full max-w-[540px]', isPortrait && 'mx-auto w-full max-w-[360px]')}>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2.5">
+            <div
+                ref={frame}
+                className={cn(
+                    'grid overflow-hidden rounded-xl bg-black shadow-[0_2px_16px_rgba(0,0,0,0.12)] ring-1 ring-black/10',
+                    isSquare && (inStudio ? 'mx-auto w-full max-w-[min(560px,100%)]' : 'mx-auto w-full max-w-[540px]'),
+                    isPortrait && (inStudio ? 'mx-auto w-full max-w-[min(340px,100%)]' : 'mx-auto w-full max-w-[360px]'),
+                )}
+            >
                 {captions && (
                     <style>{`#${cueId}::cue { font-size: ${Math.max(11, Math.round((captions.size_px * (height || 360)) / 1080))}px; color: ${captions.color}; `
                         + `background: ${PLATES[captions.plate] || PLATES.dark}; text-shadow: ${captions.plate === 'none' ? '0 1px 3px rgba(0, 0, 0, 0.9)' : 'none'}; }`}</style>
@@ -428,6 +445,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     className={cn(
                         'size-full max-w-full cursor-pointer bg-black object-contain',
                         isSquare ? 'aspect-square' : isPortrait ? 'aspect-[9/16]' : 'aspect-video',
+                        inStudio && 'max-h-[min(62vh,560px)]',
                     )}
                     onClick={(e) => (e.currentTarget.paused ? e.currentTarget.play().catch(() => {}) : e.currentTarget.pause())}
                     onLoadedMetadata={(e) => {

@@ -1,0 +1,448 @@
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { AudioLines, Captions, ChevronLeft, ChevronRight, Clapperboard, FileText, Film, Images, ListOrdered, ListVideo, Loader2, Maximize2, Music, Sparkles, TriangleAlert } from 'lucide-react';
+import { __ } from '../../base/translate';
+import { api, cn } from '../lib';
+
+const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
+const VideoSteps = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.VideoSteps })));
+
+const RENDER_STEPS = [
+    { icon: AudioLines, label: 'Voix off' },
+    { icon: Music, label: 'Bande-son' },
+    { icon: Sparkles, label: 'Motion blur 60 i/s' },
+    { icon: Clapperboard, label: 'Assemblage' },
+];
+
+const WORKSTATION_STEPS = [
+    { icon: AudioLines, label: () => __('Voice-over') },
+    { icon: Captions, label: () => __('Subtitles') },
+    { icon: ListOrdered, label: () => __('Chapters') },
+    { icon: Clapperboard, label: () => __('Assembly') },
+];
+
+const DRAFT_LABELS = {
+    prepare_voiceover: 'Enregistrement de la voix off et détection des temps…',
+    generate_music: 'Composition de la bande-son originale et analyse du rythme…',
+    fetch_stock_media: 'Préparation des visuels et médias de scène…',
+    generate_scene_images: 'Création des visuels de studio…',
+    generate_scene_videos: 'Génération des plans vidéo…',
+    draft_2d_scene: 'Mise en scène et aperçu de la séquence…',
+    draft_2d_video: 'Composition des scènes, rendu des aperçus clés et audit visuel…',
+    render_2d_video: 'Lancement du rendu vidéo final…',
+    mount_video: 'Lancement du montage vidéo…',
+};
+
+function formatClock(ms) {
+    if (!ms || ms <= 0) {
+        return null;
+    }
+    const s = Math.round(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function StoryboardViewer({ frames, activeIndex, onSelect, onZoom, footer }) {
+    const count = frames.length;
+    const idx = Math.max(0, Math.min(activeIndex, count - 1));
+    const currentUrl = frames[idx];
+
+    return (
+        <div className="grid min-w-0 gap-3" data-testid="canvas-video-storyboard">
+            <div className="group relative flex items-center justify-center overflow-hidden rounded-xl border border-hairline bg-fill-1/80 p-3">
+                <button
+                    type="button"
+                    onClick={() => onZoom?.(currentUrl)}
+                    className="relative block max-w-full cursor-zoom-in focus:outline-none"
+                    title="Agrandir l'aperçu"
+                >
+                    <img
+                        src={currentUrl}
+                        alt={__('Frame :n', { n: idx + 1 })}
+                        className="max-h-[min(56vh,520px)] max-w-full rounded-lg object-contain shadow-[0_2px_12px_rgba(0,0,0,0.08)]"
+                    />
+                </button>
+                {count > 1 && (
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => onSelect((idx - 1 + count) % count)}
+                            aria-label="Image précédente"
+                            className="absolute left-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-surface/90 text-label-1 shadow-sm ring-1 ring-stroke transition hover:bg-surface"
+                        >
+                            <ChevronLeft className="size-4" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => onSelect((idx + 1) % count)}
+                            aria-label="Image suivante"
+                            className="absolute right-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-surface/90 text-label-1 shadow-sm ring-1 ring-stroke transition hover:bg-surface"
+                        >
+                            <ChevronRight className="size-4" />
+                        </button>
+                    </>
+                )}
+                <div className="pointer-events-none absolute right-2.5 bottom-2.5 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white tabular-nums backdrop-blur-xs">
+                    <span>Image {idx + 1} / {count}</span>
+                    <Maximize2 className="size-3 opacity-75" />
+                </div>
+            </div>
+
+            {count > 1 && (
+                <div className="flex gap-2 overflow-x-auto pb-1" role="listbox" aria-label="Aperçus clés">
+                    {frames.map((url, i) => (
+                        <button
+                            key={url}
+                            type="button"
+                            role="option"
+                            aria-selected={i === idx}
+                            onClick={() => onSelect(i)}
+                            className={cn(
+                                'relative shrink-0 overflow-hidden rounded-lg border bg-fill-1 transition-all',
+                                i === idx
+                                    ? 'border-primary ring-2 ring-primary/25'
+                                    : 'border-hairline opacity-75 hover:opacity-100',
+                            )}
+                        >
+                            <img src={url} alt={`Aperçu ${i + 1}`} className="h-16 w-auto min-w-14 max-w-28 object-contain" />
+                            <span className="absolute right-1 bottom-1 rounded bg-black/65 px-1 text-[10px] leading-4 text-white tabular-nums">
+                                {i + 1}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            {footer && <p className="text-center text-xs text-label-3">{footer}</p>}
+        </div>
+    );
+}
+
+/**
+ * Antigravity-style Studio Video Canvas inside the right panel:
+ * shows live generation progress, interactive preview storyboard frames,
+ * live rendering stage, and the full interactive video player + chapters once ready.
+ */
+export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, onSwitchScenario, onZoom, onVideoReady, onMeta }) {
+    const [media, setMedia] = useState(null);
+    const [tab, setTab] = useState('video');
+    const [frameIdx, setFrameIdx] = useState(0);
+    const [lit, setLit] = useState(0);
+    const [seekMs, setSeekMs] = useState(0);
+    const wasReady = useRef(false);
+
+    const activeId = mediaId || request?.video?.id || null;
+
+    useEffect(() => {
+        setTab('video');
+        setFrameIdx(0);
+        setSeekMs(0);
+        wasReady.current = false;
+    }, [activeId]);
+
+    useEffect(() => {
+        if (!activeId) {
+            setMedia(null);
+            return undefined;
+        }
+        let alive = true;
+        let timer;
+        const poll = async () => {
+            try {
+                const { data } = await api('GET', `/api/workspaces/${workspace.id}/media/${activeId}`);
+                if (!alive) {
+                    return;
+                }
+                setMedia(data);
+                const isReadyNow = data.status === 'ready' && data.retouch?.montage !== 'pending';
+                if (isReadyNow && !wasReady.current) {
+                    wasReady.current = true;
+                    onVideoReady?.(data);
+                } else if (!isReadyNow) {
+                    wasReady.current = false;
+                }
+                const busy = Boolean(draftingTool)
+                    || data.status === 'processing'
+                    || (data.status === 'uploading' && !data.is_2d)
+                    || data.retouch?.status === 'pending'
+                    || data.retouch?.montage === 'pending';
+                if (busy) {
+                    timer = setTimeout(poll, 3000);
+                }
+            } catch {
+                if (alive && draftingTool) {
+                    timer = setTimeout(poll, 3000);
+                }
+            }
+        };
+        poll();
+        return () => {
+            alive = false;
+            clearTimeout(timer);
+        };
+    }, [workspace.id, activeId, draftingTool, stamp, request?.video?.status, request?.video?.montage, request?.video?.retouch]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const frames = Array.isArray(media?.retouch?.frames) && media.retouch.frames.length > 0
+        ? media.retouch.frames
+        : [media?.retouch?.title_url, media?.retouch?.caption_url].filter(Boolean);
+
+    const status = media?.status || request?.video?.status || null;
+    const is2d = Boolean(media?.is_2d ?? request?.video?.is_2d ?? (request?.software === 'animation_2d'));
+    const montage = media?.retouch?.montage ?? request?.video?.montage ?? null;
+    const retouchStatus = media?.retouch?.status ?? request?.video?.retouch ?? null;
+
+    const isRendering = status === 'processing'
+        || montage === 'pending'
+        || (status === 'uploading' && !is2d);
+    const isReady = status === 'ready' && !isRendering;
+    const isFailed = status === 'failed';
+    const isDrafting = Boolean(draftingTool) || retouchStatus === 'pending';
+
+    // Keep header metadata in Canvas.jsx in sync with live video state.
+    useEffect(() => {
+        onMeta?.({
+            title: media?.title || request?.video?.title || request?.prompt || 'Vidéo studio',
+            status: isFailed ? 'failed' : isRendering ? 'rendering' : isDrafting ? 'drafting' : isReady ? 'ready' : frames.length > 0 ? 'preview' : 'drafting',
+            downloadUrl: isReady ? (media?.download_url || null) : null,
+            exports: isReady ? (media?.presentation?.exports || null) : null,
+            width: media?.width || request?.video?.width || null,
+            height: media?.height || request?.video?.height || null,
+            fps: media?.fps || null,
+            durationMs: media?.duration_ms || request?.video?.duration_ms || null,
+            bpm: media?.music?.bpm || null,
+        });
+    }, [media, request?.video?.title, request?.video?.width, request?.video?.height, request?.video?.duration_ms, request?.prompt, isFailed, isRendering, isDrafting, isReady, frames.length, onMeta]);
+
+    // Cycle active highlight pill while rendering or drafting.
+    useEffect(() => {
+        if (!isRendering && !isDrafting) {
+            return undefined;
+        }
+        const timer = setInterval(() => setLit((n) => (n + 1) % RENDER_STEPS.length), 1800);
+        return () => clearInterval(timer);
+    }, [isRendering, isDrafting]);
+
+    // Jump back to Video tab when a step is clicked inside VideoSteps.
+    useEffect(() => {
+        const onSeek = (e) => {
+            if (e.detail?.mediaId === activeId && typeof e.detail?.ms === 'number') {
+                setSeekMs(e.detail.ms);
+                setTab('video');
+            }
+        };
+        window.addEventListener('agent-video-seek', onSeek);
+        return () => window.removeEventListener('agent-video-seek', onSeek);
+    }, [activeId]);
+
+    const width = media?.width || request?.video?.width || null;
+    const height = media?.height || request?.video?.height || null;
+    const duration = formatClock(media?.duration_ms || request?.video?.duration_ms);
+    const bpm = media?.music?.bpm ? `${Math.round(media.music.bpm)} BPM` : null;
+    const specs = [
+        width && height ? `${width}×${height}` : null,
+        media?.fps ? `${media.fps} i/s` : null,
+        duration,
+        bpm ? `♪ ${bpm}` : null,
+    ].filter(Boolean);
+
+    const hasStepsTab = isReady && Array.isArray(media?.chapters) && media.chapters.length > 0;
+    const hasFramesTab = isReady && frames.length > 0;
+    const hasScenarioTab = Boolean(request?.version);
+    const showTabs = hasStepsTab || hasFramesTab || hasScenarioTab;
+    const stepsList = is2d ? RENDER_STEPS : WORKSTATION_STEPS;
+
+    return (
+        <div className="flex min-h-0 flex-1 flex-col" data-testid="canvas-video">
+            {(showTabs || specs.length > 0) && (
+                <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 pb-3">
+                    {showTabs && (
+                        <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
+                            <button
+                                type="button"
+                                aria-pressed={tab === 'video'}
+                                onClick={() => setTab('video')}
+                                data-testid="canvas-pane-video"
+                                className={cn(
+                                    'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5',
+                                    tab === 'video' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1',
+                                )}
+                            >
+                                <Film />Vidéo
+                            </button>
+                            {hasFramesTab && (
+                                <button
+                                    type="button"
+                                    aria-pressed={tab === 'frames'}
+                                    onClick={() => setTab('frames')}
+                                    data-testid="canvas-pane-frames"
+                                    className={cn(
+                                        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5',
+                                        tab === 'frames' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1',
+                                    )}
+                                >
+                                    <Images />Aperçus ({frames.length})
+                                </button>
+                            )}
+                            {hasStepsTab && (
+                                <button
+                                    type="button"
+                                    aria-pressed={tab === 'steps'}
+                                    onClick={() => setTab('steps')}
+                                    data-testid="canvas-pane-steps"
+                                    className={cn(
+                                        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5',
+                                        tab === 'steps' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1',
+                                    )}
+                                >
+                                    <ListVideo />{__('Steps')}
+                                </button>
+                            )}
+                            {hasScenarioTab && onSwitchScenario && (
+                                <button
+                                    type="button"
+                                    onClick={onSwitchScenario}
+                                    data-testid="canvas-pane-scenario"
+                                    className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 hover:text-label-1 [&_svg]:size-3.5"
+                                >
+                                    <FileText />{__('Scenario')}
+                                </button>
+                            )}
+                        </div>
+                    )}
+                    {specs.length > 0 && (
+                        <span className="ml-auto text-xs text-label-3 tabular-nums" data-testid="canvas-video-specs">
+                            {specs.join(' · ')}
+                        </span>
+                    )}
+                </div>
+            )}
+
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5">
+                {tab === 'steps' && hasStepsTab ? (
+                    <Suspense fallback={<Loader2 className="mx-auto size-5 animate-spin text-label-3" />}>
+                        <VideoSteps workspace={workspace} mediaId={activeId} />
+                    </Suspense>
+                ) : tab === 'frames' && frames.length > 0 ? (
+                    <StoryboardViewer
+                        frames={frames}
+                        activeIndex={frameIdx}
+                        onSelect={setFrameIdx}
+                        onZoom={onZoom}
+                        footer="Cliquez sur une image pour l'agrandir."
+                    />
+                ) : isReady && activeId ? (
+                    <Suspense fallback={<div className="grid h-64 place-items-center rounded-xl bg-fill-1"><Loader2 className="size-5 animate-spin text-label-3" /></div>}>
+                        <Player workspace={workspace} mediaId={activeId} layout="studio" startAt={seekMs} />
+                    </Suspense>
+                ) : isFailed ? (
+                    <div className="grid place-items-center gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-8 text-center" data-testid="canvas-video-failed">
+                        <TriangleAlert className="size-8 text-destructive" />
+                        <p className="text-sm font-medium text-label-1">La vidéo n&apos;a pas pu être générée</p>
+                        <p className="max-w-md text-xs text-label-2">{media?.failure_reason || request?.video?.failure_reason || __('The video could not be prepared.')}</p>
+                    </div>
+                ) : isRendering ? (
+                    <div className="grid gap-4" data-testid="canvas-video-rendering" role="status" aria-live="polite">
+                        <div className="relative overflow-hidden rounded-2xl border border-hairline bg-fill-1/80 p-6">
+                            {frames.length > 0 && (
+                                <div className="mb-5 flex justify-center">
+                                    <img
+                                        src={frames[Math.min(frameIdx, frames.length - 1)]}
+                                        alt="Aperçu en cours de rendu"
+                                        className="max-h-[min(42vh,380px)] rounded-xl object-contain opacity-90 shadow-sm"
+                                    />
+                                </div>
+                            )}
+                            <div className="mx-auto flex max-w-md flex-col items-center gap-3 text-center">
+                                <span className="relative grid size-11 place-items-center rounded-full bg-surface text-primary shadow-xs ring-1 ring-hairline">
+                                    <span className="absolute inset-0 animate-ping rounded-full bg-primary/15 motion-reduce:hidden" aria-hidden />
+                                    <Film className="relative size-5" />
+                                </span>
+                                <div className="grid gap-1">
+                                    <p className="text-[15px] font-medium text-label-1">
+                                        {status === 'uploading' && !is2d
+                                            ? __('The workstation sends the video.')
+                                            : is2d
+                                                ? 'Rendu de la vidéo finale en cours…'
+                                                : __('The video is being prepared for playback.')}
+                                    </p>
+                                    <p className="text-xs text-label-3">
+                                        La vidéo apparaîtra automatiquement ici dès que le rendu est prêt.
+                                    </p>
+                                </div>
+                                <ul className="mt-1 flex flex-wrap justify-center gap-1.5" aria-hidden>
+                                    {stepsList.map((part, i) => {
+                                        const PartIcon = part.icon;
+                                        const label = typeof part.label === 'function' ? part.label() : part.label;
+                                        return (
+                                            <li
+                                                key={label}
+                                                className={cn(
+                                                    'flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors duration-300',
+                                                    i === lit ? 'bg-primary/15 font-medium text-primary' : 'bg-fill-2 text-label-3',
+                                                )}
+                                            >
+                                                <PartIcon className="size-3" />
+                                                {label}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </div>
+                        </div>
+
+                        {frames.length > 1 && (
+                            <div className="grid gap-1.5">
+                                <p className="text-xs font-medium text-label-3">Aperçus clés ({frames.length})</p>
+                                <div className="flex gap-2 overflow-x-auto pb-1">
+                                    {frames.map((url, i) => (
+                                        <button
+                                            key={url}
+                                            type="button"
+                                            onClick={() => setFrameIdx(i)}
+                                            className={cn(
+                                                'relative shrink-0 overflow-hidden rounded-lg border bg-fill-1 transition-all',
+                                                i === frameIdx ? 'border-primary ring-2 ring-primary/25' : 'border-hairline opacity-75 hover:opacity-100',
+                                            )}
+                                        >
+                                            <img src={url} alt={`Aperçu ${i + 1}`} className="h-14 w-auto min-w-12 max-w-24 object-contain" />
+                                            <span className="absolute right-1 bottom-1 rounded bg-black/65 px-1 text-[10px] leading-4 text-white tabular-nums">{i + 1}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                ) : frames.length > 0 ? (
+                    <div className="grid gap-3">
+                        {isDrafting && (
+                            <div className="flex items-center gap-2 rounded-xl bg-fill-1 px-3.5 py-2 text-xs text-label-2" role="status">
+                                <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+                                <span>{DRAFT_LABELS[draftingTool] || 'Mise à jour des aperçus clés…'}</span>
+                            </div>
+                        )}
+                        <StoryboardViewer
+                            frames={frames}
+                            activeIndex={frameIdx}
+                            onSelect={setFrameIdx}
+                            onZoom={onZoom}
+                            footer="Aperçus clés prêts — cliquez sur Confirmer dans la conversation pour lancer le rendu vidéo final."
+                        />
+                    </div>
+                ) : (
+                    <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-stroke bg-fill-1/50 p-8 text-center" data-testid="canvas-video-drafting" role="status">
+                        <span className="relative grid size-12 place-items-center rounded-2xl bg-surface text-primary shadow-xs ring-1 ring-hairline">
+                            <span className="absolute inset-0 animate-ping rounded-2xl bg-primary/15 motion-reduce:hidden" aria-hidden />
+                            <Film className="relative size-6" />
+                        </span>
+                        <div className="grid max-w-sm gap-1.5">
+                            <p className="text-[15px] font-medium text-label-1">
+                                {DRAFT_LABELS[draftingTool] || 'Préparation de la vidéo studio…'}
+                            </p>
+                            <p className="text-xs leading-5 text-label-3">
+                                Les aperçus clés et la vidéo finale s&apos;afficheront ici au fil de la génération.
+                            </p>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}

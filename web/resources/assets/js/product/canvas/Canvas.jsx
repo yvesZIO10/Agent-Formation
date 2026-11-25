@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { BookOpen, Check, ChevronDown, Copy, Download, FileText, History, ListVideo, Loader2, Maximize2, Minimize2, MoreHorizontal, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Copy, Download, FileText, Film, History, ListVideo, Loader2, Maximize2, Minimize2, MoreHorizontal, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { markdown, wordExtensions } from './extensions.js';
 import { BlockHandle, BubbleBar, SlashCommand } from './menus.jsx';
 import { fromMarkdown, sameGestures, ScenarioError, toMarkdown } from './scenario-doc.js';
+import { VideoCanvas } from './VideoCanvas.jsx';
 
 /** The statuses where the creator may change the scenario: the agent is not on it. */
 const CORRECTABLE = ['proposed', 'validated'];
@@ -212,10 +213,12 @@ export function DocumentEditor({ content, onChange, assist, scenario, autofocus 
  * is read from the scenario and whose gestures are read back at the save.
  * Nothing here validates nor films: those stay the cards of the conversation.
  */
-export function Canvas({ workspace, thread, target, request, live, onSaved, onClose }) {
+export function Canvas({ workspace, thread, target, request, live, onSaved, onSwitchTarget, onVideoReady, onClose }) {
     const base = `/api/workspaces/${workspace.id}/conversations/${thread}`;
+    const isVideo = target?.kind === 'video';
     const scenario = target?.kind === 'scenario';
     const [data, setData] = useState(null);
+    const [videoMeta, setVideoMeta] = useState(null);
     const [shown, setShown] = useState(null);
     const [mode, setMode] = useState('read');
     const [draft, setDraft] = useState(null);
@@ -224,9 +227,9 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
     const [wide, setWide] = useState(false);
     const [width, setWidth] = useState(() => {
         try {
-            return Number(localStorage.getItem(WIDTH_KEY)) || 600;
+            return Number(localStorage.getItem(WIDTH_KEY)) || Math.min(680, Math.max(520, Math.round(window.innerWidth * 0.48)));
         } catch {
-            return 600;
+            return 640;
         }
     });
     const assist = useAssist(workspace, thread);
@@ -248,6 +251,9 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
     }, [workspace.id, video?.id, target?.stamp]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const load = useCallback(async () => {
+        if (isVideo) {
+            return;
+        }
         try {
             if (scenario) {
                 const { data: versions } = await api('GET', `${base}/request/versions`);
@@ -259,7 +265,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
         } catch (e) {
             toast.error(humanError(e));
         }
-    }, [base, scenario, target?.id, shown]);
+    }, [base, isVideo, scenario, target?.id, shown]);
 
     // Another document, a new version (Claude, the agent, another tab), or a new state: read again.
     useEffect(() => {
@@ -441,8 +447,19 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
         window.addEventListener('pointerup', up);
     };
 
-    const editing = mode === 'edit' && view;
-    const title = writing?.title || view?.title || '';
+    const editing = !isVideo && mode === 'edit' && view;
+    const activeExports = isVideo ? videoMeta?.exports : exports;
+    const title = isVideo
+        ? (videoMeta?.title || request?.video?.title || request?.prompt || 'Vidéo studio')
+        : (writing?.title || view?.title || '');
+
+    const videoBadge = isVideo && videoMeta?.status ? {
+        ready: { dot: 'bg-success', label: 'Prête' },
+        rendering: { spin: true, label: 'Rendu…' },
+        drafting: { spin: true, label: 'Création…' },
+        preview: { dot: 'bg-primary', label: 'Aperçus' },
+        failed: { dot: 'bg-destructive', label: 'Échec' },
+    }[videoMeta.status] : null;
 
     return (
         <aside
@@ -457,9 +474,29 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
             <div role="separator" aria-orientation="vertical" aria-label={__('Resize the canvas')} onPointerDown={resize} className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize md:block" />
 
             <div className="flex h-[52px] shrink-0 items-center gap-2 px-4">
-                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2"><FileText className="size-4" /></span>
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2">
+                    {isVideo ? <Film className="size-4" /> : <FileText className="size-4" />}
+                </span>
                 <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-label-1" title={title}>{title}</p>
-                {exports && !editing && (
+                {videoBadge && (
+                    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-fill-1 px-2.5 text-[11px] font-medium text-label-2">
+                        {videoBadge.spin
+                            ? <Loader2 className="size-3 animate-spin text-primary" />
+                            : <span className={cn('size-1.5 rounded-full', videoBadge.dot)} />}
+                        {videoBadge.label}
+                    </span>
+                )}
+                {isVideo && videoMeta?.downloadUrl && (
+                    <a
+                        href={videoMeta.downloadUrl}
+                        download
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-stroke px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 [&_svg]:size-3.5"
+                        data-testid="canvas-download-mp4"
+                    >
+                        <Download />MP4
+                    </a>
+                )}
+                {activeExports && !editing && (
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
                             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-stroke px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1 [&_svg]:size-3.5"
@@ -473,8 +510,8 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
                                 ['slides', __('Slides (PDF, 16:9)')],
                                 ['steps', __('Captures (PNG, zip)')],
                                 ['clips', __('Animations (MP4, zip)')],
-                            ].map(([key, label]) => (exports[key]
-                                ? <DropdownMenuItem key={key} asChild><a href={exports[key]} download>{label}</a></DropdownMenuItem>
+                            ].map(([key, label]) => (activeExports[key]
+                                ? <DropdownMenuItem key={key} asChild><a href={activeExports[key]} download>{label}</a></DropdownMenuItem>
                                 : <DropdownMenuItem key={key} disabled>{label}<span className="ml-auto text-[11px] text-label-3">{__('Being prepared')}</span></DropdownMenuItem>))}
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -484,7 +521,12 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
                         {gesturesChanged ? <><Play />{__('Save and rehearse')}</> : <><Check />{__('Save')}</>}
                     </Button>
                 )}
-                {view && !writing && (
+                {isVideo && (
+                    <IconButton size="sm" label={wide ? __('Narrow the canvas') : __('Widen the canvas')} onClick={() => setWide((w) => !w)} className="hidden md:inline-flex">
+                        {wide ? <Minimize2 /> : <Maximize2 />}
+                    </IconButton>
+                )}
+                {!isVideo && view && !writing && (
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
                             aria-label={__('More actions')}
@@ -505,91 +547,117 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
                 <IconButton size="sm" label={__('Close the canvas')} onClick={onClose}><X /></IconButton>
             </div>
 
-            {/* What is shown, and what is done with it: read the version, or modify it. */}
-            {!writing && view && (
-                <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 pb-3">
-                    {video && !editing && (
-                        <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
-                            {[['scenario', FileText, __('Scenario')], ['video', ListVideo, __('Steps')]].map(([key, Icon, label]) => (
-                                <button
-                                    key={key}
-                                    type="button"
-                                    aria-pressed={pane === key}
-                                    onClick={() => setPane(key)}
-                                    data-testid={`canvas-pane-${key}`}
-                                    className={cn(
-                                        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5',
-                                        pane === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1',
-                                    )}
-                                >
-                                    <Icon />{label}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                    {!editing && !showVideo && <VersionPicker versions={view.versions} shown={view.number} onShow={setShown} />}
-                    {!showVideo && <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
-                        {[['read', BookOpen, __('Reading')], ['edit', Pencil, __('Modify')]].map(([key, Icon, label]) => {
-                            const locked = key === 'edit' && !view.editable;
-                            return (
-                                <button
-                                    key={key}
-                                    type="button"
-                                    aria-pressed={mode === key}
-                                    disabled={locked}
-                                    title={locked ? (view.note || __('An earlier version, read only.')) : undefined}
-                                    onClick={() => (key === 'edit' ? setMode('edit') : leave())}
-                                    data-testid={key === 'edit' ? 'canvas-edit' : 'canvas-read'}
-                                    className={cn(
-                                        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
-                                        mode === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'enabled:hover:text-label-1',
-                                    )}
-                                >
-                                    <Icon />{label}
-                                </button>
-                            );
-                        })}
-                    </div>}
-                    {editing
-                        ? <span className="ml-auto text-xs text-label-3">{draft === null ? __('No change yet.') : __('Changes not saved.')}</span>
-                        : view.note && <span className="ml-auto text-xs text-label-3">{view.note}</span>}
-                </div>
-            )}
-
-            {writing ? (
-                <>
-                    <p className="mx-4 mt-3 flex items-center gap-2 rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-2" role="status" data-testid="canvas-writing">
-                        <Loader2 className="size-4 animate-spin" />
-                        {__('Claude is writing…')}
-                    </p>
-                    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"><Page content={writing.content} /></div>
-                </>
-            ) : !view ? (
-                <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-label-3">
-                    {data === null && (scenario || target?.id) ? <Loader2 className="size-5 animate-spin" /> : __('The documents Claude writes show here.')}
-                </div>
-            ) : showVideo ? (
-                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4" data-testid="canvas-video">
-                    <Suspense fallback={<Loader2 className="mx-auto size-5 animate-spin text-label-3" />}>
-                        <VideoSteps workspace={workspace} mediaId={video.id} />
-                    </Suspense>
-                </div>
-            ) : editing ? (
-                <DocumentEditor key={`${target.kind}-${target.id}-${view.number}`} content={view.content} onChange={setDraft} assist={assist} scenario={scenario} />
+            {isVideo ? (
+                <VideoCanvas
+                    workspace={workspace}
+                    mediaId={target.mediaId || request?.video?.id || null}
+                    request={request}
+                    draftingTool={target.drafting || null}
+                    stamp={target.stamp}
+                    onSwitchScenario={request?.version ? () => onSwitchTarget?.({ kind: 'scenario', stamp: Date.now() }) : null}
+                    onZoom={setZoom}
+                    onVideoReady={onVideoReady}
+                    onMeta={setVideoMeta}
+                />
             ) : (
                 <>
-                    {!view.latest && (
-                        <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-fill-1/60 px-3.5 py-2.5 text-sm text-label-2">
-                            <History className="size-4 shrink-0 text-label-3" />
-                            <span className="flex-1">{__('You are reading version :n, an earlier one: it cannot be changed.', { n: view.number })}</span>
-                            <Button size="sm" variant="outline" className="rounded-full" disabled={saving || (scenario && !(request && CORRECTABLE.includes(request.status)))} onClick={() => save(view.content)}>
-                                {__('Start again from this version')}
-                            </Button>
+                    {/* What is shown, and what is done with it: read the version, or modify it. */}
+                    {!writing && view && (
+                        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 pb-3">
+                            {video && !editing && (
+                                <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
+                                    {onSwitchTarget && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onSwitchTarget({ kind: 'video', mediaId: video.id, stamp: Date.now() })}
+                                            data-testid="canvas-pane-open-video"
+                                            className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 hover:text-label-1 [&_svg]:size-3.5"
+                                        >
+                                            <Film />Vidéo
+                                        </button>
+                                    )}
+                                    {[['scenario', FileText, __('Scenario')], ['video', ListVideo, __('Steps')]].map(([key, Icon, label]) => (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            aria-pressed={pane === key}
+                                            onClick={() => setPane(key)}
+                                            data-testid={`canvas-pane-${key}`}
+                                            className={cn(
+                                                'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5',
+                                                pane === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1',
+                                            )}
+                                        >
+                                            <Icon />{label}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            {!editing && !showVideo && <VersionPicker versions={view.versions} shown={view.number} onShow={setShown} />}
+                            {!showVideo && <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
+                                {[['read', BookOpen, __('Reading')], ['edit', Pencil, __('Modify')]].map(([key, Icon, label]) => {
+                                    const locked = key === 'edit' && !view.editable;
+                                    return (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            aria-pressed={mode === key}
+                                            disabled={locked}
+                                            title={locked ? (view.note || __('An earlier version, read only.')) : undefined}
+                                            onClick={() => (key === 'edit' ? setMode('edit') : leave())}
+                                            data-testid={key === 'edit' ? 'canvas-edit' : 'canvas-read'}
+                                            className={cn(
+                                                'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
+                                                mode === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'enabled:hover:text-label-1',
+                                            )}
+                                        >
+                                            <Icon />{label}
+                                        </button>
+                                    );
+                                })}
+                            </div>}
+                            {editing
+                                ? <span className="ml-auto text-xs text-label-3">{draft === null ? __('No change yet.') : __('Changes not saved.')}</span>
+                                : view.note && <span className="ml-auto text-xs text-label-3">{view.note}</span>}
                         </div>
                     )}
-                    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-                        <Page content={view.content} onZoom={setZoom} />
-                    </div>
+
+                    {writing ? (
+                        <>
+                            <p className="mx-4 mt-3 flex items-center gap-2 rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-2" role="status" data-testid="canvas-writing">
+                                <Loader2 className="size-4 animate-spin" />
+                                {__('Claude is writing…')}
+                            </p>
+                            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"><Page content={writing.content} /></div>
+                        </>
+                    ) : !view ? (
+                        <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-label-3">
+                            {data === null && (scenario || target?.id) ? <Loader2 className="size-5 animate-spin" /> : __('The documents Claude writes show here.')}
+                        </div>
+                    ) : showVideo ? (
+                        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4" data-testid="canvas-video">
+                            <Suspense fallback={<Loader2 className="mx-auto size-5 animate-spin text-label-3" />}>
+                                <VideoSteps workspace={workspace} mediaId={video.id} />
+                            </Suspense>
+                        </div>
+                    ) : editing ? (
+                        <DocumentEditor key={`${target.kind}-${target.id}-${view.number}`} content={view.content} onChange={setDraft} assist={assist} scenario={scenario} />
+                    ) : (
+                        <>
+                            {!view.latest && (
+                                <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-fill-1/60 px-3.5 py-2.5 text-sm text-label-2">
+                                    <History className="size-4 shrink-0 text-label-3" />
+                                    <span className="flex-1">{__('You are reading version :n, an earlier one: it cannot be changed.', { n: view.number })}</span>
+                                    <Button size="sm" variant="outline" className="rounded-full" disabled={saving || (scenario && !(request && CORRECTABLE.includes(request.status)))} onClick={() => save(view.content)}>
+                                        {__('Start again from this version')}
+                                    </Button>
+                                </div>
+                            )}
+                            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+                                <Page content={view.content} onZoom={setZoom} />
+                            </div>
+                        </>
+                    )}
                 </>
             )}
 
