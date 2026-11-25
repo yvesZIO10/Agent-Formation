@@ -94,6 +94,85 @@ final class MemoryTool implements ConversationTool
         return implode("\n", $lines);
     }
 
+    /**
+     * Lists all memory files for the workspace UI panel (with content preview).
+     *
+     * @return list<array{path: string, name: string, size: int, preview: string}>
+     */
+    public function listWorkspaceFiles(WorkspaceEntity $workspace): array
+    {
+        if (!$this->store->isConfigured()) {
+            return [];
+        }
+        $prefix = $this->prefix($workspace);
+        $items = $this->store->listKeys($prefix, self::MAX_FILES);
+        $out = [];
+        foreach ($items as $item) {
+            $rel = substr($item['key'], strlen($prefix));
+            if ($rel === '') {
+                continue;
+            }
+            $raw = $this->store->read($item['key']);
+            $out[] = [
+                'path' => self::ROOT . '/' . $rel,
+                'name' => $rel,
+                'size' => (int) $item['size'],
+                'preview' => mb_substr(trim($raw), 0, 200),
+            ];
+        }
+
+        return $out;
+    }
+
+    public function readWorkspaceFile(WorkspaceEntity $workspace, string $path): ?string
+    {
+        if (!$this->store->isConfigured()) {
+            return null;
+        }
+        $rel = self::normalizePath($path, allowRoot: false);
+        $key = $this->prefix($workspace) . $rel;
+        if ($this->store->size($key) === null) {
+            return null;
+        }
+
+        return $this->store->read($key);
+    }
+
+    /** @return array{path: string, name: string, size: int} */
+    public function writeWorkspaceFile(WorkspaceEntity $workspace, string $path, string $content): array
+    {
+        if (!$this->store->isConfigured()) {
+            throw new RuntimeException("Le stockage mémoire n'est pas configuré sur cette plateforme.");
+        }
+        $rel = self::normalizePath($path, allowRoot: false);
+        if (strlen($content) > self::MAX_FILE_BYTES) {
+            throw new RuntimeException('Fichier mémoire trop volumineux (max 32 Ko).');
+        }
+        $prefix = $this->prefix($workspace);
+        $key = $prefix . $rel;
+        if ($this->store->size($key) === null && count($this->store->listKeys($prefix, self::MAX_FILES)) >= self::MAX_FILES) {
+            throw new RuntimeException('Limite de ' . self::MAX_FILES . ' fichiers mémoire atteinte.');
+        }
+        $this->store->put($key, $content, 'text/plain; charset=utf-8');
+
+        return ['path' => self::ROOT . '/' . $rel, 'name' => $rel, 'size' => strlen($content)];
+    }
+
+    public function deleteWorkspaceFile(WorkspaceEntity $workspace, string $path): bool
+    {
+        if (!$this->store->isConfigured()) {
+            return false;
+        }
+        $rel = self::normalizePath($path, allowRoot: false);
+        $key = $this->prefix($workspace) . $rel;
+        if ($this->store->size($key) === null) {
+            return false;
+        }
+        $this->store->delete($key);
+
+        return true;
+    }
+
     public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
         if (!$this->store->isConfigured()) {

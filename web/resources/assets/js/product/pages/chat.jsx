@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ArrowUpRight, AudioLines, Building2, Captions, Check, Clapperboard, Film, GraduationCap, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, WifiOff, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, AudioLines, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml, markdownToProductHtml } from '../../base/markdown';
@@ -210,15 +210,63 @@ function FolderPicker({ workspace, thread }) {
 
 const fileIcons = { image: FileImage, pdf: FileText, text: FileText, office: FileText, audio: FileAudio, video: FileVideo, other: File };
 
-/** A file shown in a message or waiting in the composer. */
-function FileChip({ file, onRemove }) {
+function formatBytes(bytes) {
+    if (!bytes) return '';
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+    if (bytes >= 1024) return `${Math.round(bytes / 1024)} ko`;
+    return `${bytes} o`;
+}
+
+/** A file shown in a message or waiting in the composer (with image thumbnails, size, zoom & download). */
+function FileChip({ file, onRemove, onZoom }) {
     const Icon = fileIcons[file.kind] || File;
+    const thumb = file.kind === 'image' ? (file.preview || file.url) : null;
+    if (thumb) {
+        return (
+            <span className="group/img relative inline-flex overflow-hidden rounded-xl border border-stroke bg-surface shadow-xs" data-testid="file-thumb">
+                <button
+                    type="button"
+                    onClick={() => onZoom?.({ url: thumb, name: file.name })}
+                    className="block focus:outline-none"
+                    title={file.name}
+                >
+                    <img src={thumb} alt={file.name} className={cn('h-16 w-24 object-cover transition', file.uploading && 'opacity-60')} />
+                </button>
+                {file.uploading && (
+                    <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
+                        <Loader2 className="size-4 animate-spin text-white" />
+                    </span>
+                )}
+                {onRemove && (
+                    <button
+                        type="button"
+                        onClick={onRemove}
+                        aria-label={__('Remove the file')}
+                        className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                    >
+                        <X className="size-3" />
+                    </button>
+                )}
+            </span>
+        );
+    }
     return (
-        <span className="inline-flex h-8 max-w-60 items-center gap-1.5 rounded-md border border-stroke bg-surface px-2 text-xs text-label-2">
+        <span className="inline-flex h-8 max-w-64 items-center gap-1.5 rounded-md border border-stroke bg-surface px-2 text-xs text-label-2">
             {file.uploading ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <Icon className="size-4 shrink-0" />}
             <span className="truncate text-label-1">{file.name}</span>
+            {file.size > 0 && <span className="shrink-0 text-[11px] text-label-4">{formatBytes(file.size)}</span>}
+            {!onRemove && file.url && (
+                <a
+                    href={`${file.url}?download=1`}
+                    download={file.name}
+                    aria-label={`Télécharger ${file.name}`}
+                    className="grid size-5 shrink-0 place-items-center rounded-sm text-label-3 hover:bg-fill-1 hover:text-label-1"
+                >
+                    <Download className="size-3.5" />
+                </a>
+            )}
             {onRemove && (
-                <button type="button" onClick={onRemove} aria-label={__('Remove the file')} className="grid size-5 place-items-center rounded-sm hover:bg-fill-1">
+                <button type="button" onClick={onRemove} aria-label={__('Remove the file')} className="grid size-5 shrink-0 place-items-center rounded-sm hover:bg-fill-1">
                     <X className="size-3.5" />
                 </button>
             )}
@@ -272,8 +320,53 @@ function Dictation({ workspace, onText }) {
 /** The width of the thread and of its composer. */
 const COLUMN = 'mx-auto w-full max-w-[768px] px-4';
 
+let mermaidLoader = null;
+function loadMermaid() {
+    if (!mermaidLoader) {
+        mermaidLoader = import('mermaid').then((m) => m.default || m);
+    }
+    return mermaidLoader;
+}
+
 function Markdown({ text, scope = '' }) {
+    const ref = useRef(null);
     const html = useMemo(() => markdownToProductHtml(text || '', scope), [text, scope]);
+
+    // Lazily render any ```mermaid``` blocks into crisp inline SVG diagrams without adding to initial bundle.
+    useEffect(() => {
+        const root = ref.current;
+        if (!root) {
+            return undefined;
+        }
+        const blocks = [...root.querySelectorAll('.mermaid-block[data-mermaid]')];
+        if (blocks.length === 0) {
+            return undefined;
+        }
+        let cancelled = false;
+        loadMermaid().then(async (mermaid) => {
+            if (cancelled) return;
+            const dark = document.documentElement.dataset.mode === 'dark';
+            mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'neutral' });
+            for (let i = 0; i < blocks.length; i++) {
+                if (cancelled) return;
+                const el = blocks[i];
+                const source = decodeURIComponent(el.getAttribute('data-mermaid') || '');
+                const canvas = el.querySelector('.mermaid-canvas');
+                if (!source.trim() || !canvas) continue;
+                try {
+                    const id = `mmd-${String(scope || 'm').replace(/[^a-z0-9]/gi, '')}-${i}-${Math.random().toString(36).slice(2, 7)}`;
+                    const { svg } = await mermaid.render(id, source);
+                    if (!cancelled && canvas) {
+                        canvas.innerHTML = svg;
+                    }
+                } catch {
+                    // Partial diagram while streaming or invalid syntax: keep clean fallback source.
+                }
+            }
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [html, scope]);
+
     const onClick = useCallback(async (event) => {
         const btn = event.target?.closest?.('.code-copy');
         if (!btn) {
@@ -290,7 +383,7 @@ function Markdown({ text, scope = '' }) {
         }
     }, []);
     // markdownToProductHtml renders without raw HTML and sanitizes what it renders.
-    return <div className="prose-thread break-words" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
+    return <div ref={ref} className="prose-thread break-words" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 /**
@@ -676,9 +769,8 @@ function DocumentCard({ call, onOpen }) {
     );
 }
 
-/** Under a finished answer: copy, regenerate (the last answer), thumbs up and down. */
-function Actions({ message, last, onRegenerate, onRate, onOpenAnswer }) {
-    // Quiet until the answer is hovered, except the last one: the thread reads, the tools wait.
+/** Under a finished answer: copy, regenerate (or switch model), open in canvas, feedback, plus model & time metadata. */
+function Actions({ message, last, models, onRegenerate, onRate, onOpenAnswer }) {
     const copy = async () => {
         try {
             await navigator.clipboard.writeText(message.text);
@@ -687,10 +779,42 @@ function Actions({ message, last, onRegenerate, onRate, onOpenAnswer }) {
             toast.error(__('The text could not be copied.'));
         }
     };
+    const modelName = models?.find((m) => m.key === message.model)?.name || message.model;
+    const time = message.created_at
+        ? new Date(message.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+        : null;
+
     return (
-        <div className={cn('-ml-1.5 mt-1 flex h-7 items-center gap-0.5 transition-opacity duration-200', !last && 'opacity-0 group-hover/answer:opacity-100 focus-within:opacity-100')}>
+        <div className={cn('-ml-1.5 mt-1 flex min-h-7 flex-wrap items-center gap-0.5 transition-opacity duration-200 [@media(hover:none)]:opacity-100', !last && 'opacity-0 group-hover/answer:opacity-100 focus-within:opacity-100')}>
             <IconButton size="sm" tooltip="top" label={__('Copy')} onClick={copy}><Copy /></IconButton>
-            {last && <IconButton size="sm" tooltip="top" label={__('Regenerate')} onClick={onRegenerate}><RotateCcw /></IconButton>}
+            {last && (
+                models && models.length > 1 ? (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger
+                            aria-label={__('Regenerate')}
+                            className="inline-flex h-7 items-center gap-0.5 rounded-md px-1.5 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                            data-testid="retry-menu"
+                        >
+                            <RotateCcw className="size-3.5" />
+                            <ChevronDown className="size-3 text-label-3" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-60">
+                            <DropdownMenuItem onSelect={() => onRegenerate()}>
+                                <RotateCcw />Réessayer avec le même modèle
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            {models.slice(0, 6).map((m) => (
+                                <DropdownMenuItem key={m.key} onSelect={() => onRegenerate(m.key, m.default_effort)}>
+                                    <Sparkles className="text-label-3" />
+                                    <span className="truncate">Réessayer avec {m.name}</span>
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                ) : (
+                    <IconButton size="sm" tooltip="top" label={__('Regenerate')} onClick={() => onRegenerate()}><RotateCcw /></IconButton>
+                )
+            )}
             {onOpenAnswer && <IconButton size="sm" tooltip="top" label={__('Open in the canvas')} onClick={() => onOpenAnswer(message)}><FilePen /></IconButton>}
             <IconButton size="sm" tooltip="top" label={__('Good answer')} aria-pressed={message.feedback === 'up'} onClick={() => onRate(message, message.feedback === 'up' ? null : 'up')}>
                 <ThumbsUp className={cn(message.feedback === 'up' && 'fill-current text-primary')} />
@@ -698,12 +822,17 @@ function Actions({ message, last, onRegenerate, onRate, onOpenAnswer }) {
             <IconButton size="sm" tooltip="top" label={__('Bad answer')} aria-pressed={message.feedback === 'down'} onClick={() => onRate(message, message.feedback === 'down' ? null : 'down')}>
                 <ThumbsDown className={cn(message.feedback === 'down' && 'fill-current text-destructive')} />
             </IconButton>
+            {(modelName || time) && (
+                <span className="ml-2 text-xs text-label-4">
+                    {[modelName, time].filter(Boolean).join(' · ')}
+                </span>
+            )}
         </div>
     );
 }
 
-/** Under a message of the creator, on hover: edit it again, or copy it. */
-function UserActions({ message, onEdit }) {
+/** Under a message of the creator, on hover (and always on touch): edit in-place, or copy. */
+function UserActions({ message, onStartEdit, disabled }) {
     const copy = async () => {
         try {
             await navigator.clipboard.writeText(message.text);
@@ -712,10 +841,10 @@ function UserActions({ message, onEdit }) {
             toast.error(__('The text could not be copied.'));
         }
     };
-    const link = 'inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-label-3 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-3.5';
+    const link = 'inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-label-3 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 disabled:opacity-40 [&_svg]:size-3.5';
     return (
-        <div className="absolute top-full right-0 z-10 mt-1 flex gap-1 opacity-0 transition-opacity duration-200 group-hover/user:opacity-100 focus-within:opacity-100">
-            <button type="button" className={link} onClick={() => onEdit(message.text)}><Pencil />{__('Edit')}</button>
+        <div className="absolute top-full right-0 z-10 mt-1 flex gap-1 opacity-0 transition-opacity duration-200 group-hover/user:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+            <button type="button" className={link} disabled={disabled} onClick={() => onStartEdit(message)} data-testid="edit-user-message"><Pencil />{__('Edit')}</button>
             <button type="button" className={link} onClick={copy}><Copy />{__('Copy')}</button>
         </div>
     );
@@ -732,17 +861,63 @@ function noteTone(text) {
     return { icon: Info, icon_class: 'text-label-3', box: 'border-hairline bg-fill-1/60' };
 }
 
-function Message({ message, onDecide, last, running, hasPendingCard, onRegenerate, onRate, onEdit, onOpen, onOpenAnswer, workspace, video, threadVideo }) {
+function Message({ message, onDecide, last, running, models, hasPendingCard, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo }) {
+    const [editText, setEditText] = useState(message.text || '');
+    useEffect(() => {
+        if (editing) {
+            setEditText(message.text || '');
+        }
+    }, [editing, message.text]);
+
     if (message.role === 'user') {
+        if (editing) {
+            return (
+                <div className="motion-message grid gap-2 rounded-2xl border border-separator bg-surface p-3 shadow-float" data-testid="edit-message-box">
+                    <textarea
+                        autoFocus
+                        rows={3}
+                        value={editText}
+                        onChange={(e) => setEditText(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                                e.preventDefault();
+                                onCancelEdit();
+                            } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && editText.trim()) {
+                                e.preventDefault();
+                                onSubmitEdit(message.id, editText.trim());
+                            }
+                        }}
+                        className="w-full resize-none bg-transparent text-message text-label-1 focus:outline-none"
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-label-3">Les réponses suivantes seront régénérées à partir de cette modification.</span>
+                        <div className="flex gap-1.5">
+                            <Button type="button" variant="outline" size="sm" onClick={onCancelEdit}>Annuler</Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                disabled={!editText.trim() || running}
+                                onClick={() => onSubmitEdit(message.id, editText.trim())}
+                                data-testid="save-edit-message"
+                            >
+                                Enregistrer et renvoyer
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
         return (
             <div className="motion-message group/user relative grid justify-items-end gap-1.5">
                 {message.files?.length > 0 && (
-                    <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{message.files.map((f) => <FileChip key={f.id} file={f} />)}</div>
+                    <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
+                        {message.files.map((f) => <FileChip key={f.id} file={f} onZoom={onZoomFile} />)}
+                    </div>
                 )}
                 {message.text && (
                     <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-message text-label-1">{message.text}</div>
                 )}
-                {message.text && <UserActions message={message} onEdit={onEdit} />}
+                {message.text && <UserActions message={message} onStartEdit={onStartEdit} disabled={running} />}
             </div>
         );
     }
@@ -796,7 +971,7 @@ function Message({ message, onDecide, last, running, hasPendingCard, onRegenerat
                     )}
                 </div>
             )}
-            {finished && message.text && <Actions message={message} last={last} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} />}
+            {finished && message.text && <Actions message={message} last={last} models={models} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} />}
         </div>
     );
 }
@@ -835,6 +1010,7 @@ function applyEvent(messages, type, data) {
                         citations: [],
                         progress: null,
                         _startedAt: Date.now(),
+                        created_at: new Date().toISOString(),
                         status: data.text === undefined ? 'streaming' : 'complete',
                         tool_calls: [],
                     },
@@ -895,7 +1071,14 @@ function applyEvent(messages, type, data) {
                 : [...messages, { id: data.message_id, role: 'assistant', text: data.text, status: 'complete', tool_calls: [], note: true }];
         case 'regenerate': {
             const at = messages.findIndex((m) => m.id === data.after_message_id);
-            return at >= 0 ? messages.slice(0, at + 1) : messages;
+            if (at < 0) {
+                return messages;
+            }
+            const kept = messages.slice(0, at + 1);
+            if (typeof data.edited_text === 'string') {
+                kept[at] = { ...kept[at], text: data.edited_text };
+            }
+            return kept;
         }
         default:
             return messages;
@@ -1185,7 +1368,7 @@ function ComposerPanel({ items, active, onChoose, onHover }) {
     );
 }
 
-function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, queued, onRemoveQueued, folder, onVoice }) {
+function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, onZoomFile, onEditLast, queued, onRemoveQueued, folder, onVoice }) {
     const area = useRef(null);
     const picker = useRef(null);
     const navigate = useNavigate();
@@ -1254,8 +1437,8 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
                 )}
             >
                 {(files.length > 0 || queued.length > 0) && (
-                    <div className="flex flex-wrap gap-1.5 px-3 pt-3">
-                        {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} />)}
+                    <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
+                        {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} onZoom={onZoomFile} />)}
                         {queued.map((q, i) => (
                             <span key={i} className="inline-flex h-8 max-w-72 items-center gap-1.5 rounded-md bg-fill-1 px-2 text-xs text-label-2">
                                 <Clock className="size-3.5 shrink-0" />
@@ -1291,6 +1474,11 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
                         }
                     }}
                     onKeyDown={(e) => {
+                        if (!open && e.key === 'ArrowUp' && text === '' && !running && onEditLast) {
+                            e.preventDefault();
+                            onEditLast();
+                            return;
+                        }
                         if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
                             e.preventDefault();
                             const at = choosable.indexOf(active);
@@ -1430,7 +1618,7 @@ const STARTER_INTENTS = [
 ];
 
 function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onRequest, tick, request, onLive, onOpen }) {
-    const { reload } = useConversations();
+    const { reload, openMemory } = useConversations();
     const location = useLocation();
     const navigate = useNavigate();
     const path = `/api/workspaces/${workspace.id}/conversations/${id}`;
@@ -1438,6 +1626,8 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
     const [running, setRunning] = useState(false);
     const [reconnecting, setReconnecting] = useState(false);
     const [error, setError] = useState(null);
+    const [editingId, setEditingId] = useState(null);
+    const [zoomFile, setZoomFile] = useState(null);
     // A template or a former request arrives written in the composer; otherwise restore persisted draft.
     const [text, setText] = useState(() => location.state?.draft || readDraft(id));
     const [sending, setSending] = useState(false);
@@ -1671,15 +1861,70 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
         }
     };
 
-    const regenerate = async () => {
+    // Esc stops an active answer cleanly (when no dialog/menu is open).
+    useEffect(() => {
+        if (!running) {
+            return undefined;
+        }
+        const onKey = (event) => {
+            if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="menu"]')) {
+                stop();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const regenerate = async (overrideModel = null, overrideEffort = null) => {
         try {
-            const again = await api('POST', `${path}/regenerate`);
+            const payload = overrideModel ? { model: overrideModel, ...(overrideEffort ? { effort: overrideEffort } : {}) } : {};
+            const again = await api('POST', `${path}/regenerate`, payload);
+            if (overrideModel) {
+                setModel(overrideModel);
+                setEffort(overrideEffort || null);
+            }
             cursor.current = Math.max(cursor.current, again.after);
+            pinnedToBottom.current = true;
             setRunning(true);
             listen();
         } catch (e) {
             toast.error(e.code === 'turn_running' ? __('Claude is still answering. Wait for the end of the answer.') : humanError(e));
         }
+    };
+
+    const editMessage = async (messageId, newText) => {
+        setEditingId(null);
+        try {
+            const res = await api('PATCH', `${path}/messages/${messageId}`, { text: newText });
+            cursor.current = Math.max(cursor.current, res.after);
+            pinnedToBottom.current = true;
+            setRunning(true);
+            listen();
+        } catch (e) {
+            toast.error(e.code === 'turn_running' ? __('Claude is still answering. Wait for the end of the answer.') : humanError(e));
+        }
+    };
+
+    const exportMarkdown = () => {
+        if (!messages || messages.length === 0) {
+            return;
+        }
+        const header = `# ${title || 'Conversation'}\n\n`;
+        const body = messages.map((m) => {
+            const who = m.role === 'user' ? '## Vous' : (m.note ? '### Plateforme' : '## Assistant');
+            const filesLine = m.files?.length ? `\n*Fichiers joints : ${m.files.map((f) => f.name).join(', ')}*\n` : '';
+            const sources = m.citations?.length
+                ? `\n**Sources :**\n${m.citations.map((c, i) => `${i + 1}. [${c.title || c.domain}](${c.url})`).join('\n')}\n`
+                : '';
+            return `${who}${filesLine}\n${m.text || ''}${sources}`;
+        }).join('\n---\n\n');
+        const blob = new Blob([header + body], { type: 'text/markdown;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${(title || 'conversation').toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'conversation'}.md`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        toast.success('Conversation exportée en Markdown.');
     };
 
     const rate = async (message, feedback) => {
@@ -1691,7 +1936,7 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
         }
     };
 
-    /** Each file goes up at once; the message sends their ids. 95 MB at most each. */
+    /** Each file goes up at once with an instant local thumbnail for images. 95 MB at most each. */
     const addFiles = (list) => {
         for (const file of list.slice(0, 10)) {
             const key = `${file.name}-${file.size}-${Math.random()}`;
@@ -1699,12 +1944,15 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
                 toast.error(__(':name is too large: 95 MB at most.', { name: file.name }));
                 continue;
             }
-            setFiles((now) => [...now, { key, name: file.name, kind: 'other', uploading: true }]);
+            const isImg = file.type?.startsWith('image/');
+            const preview = isImg ? URL.createObjectURL(file) : null;
+            setFiles((now) => [...now, { key, name: file.name, kind: isImg ? 'image' : 'other', size: file.size, preview, uploading: true }]);
             const form = new FormData();
             form.append('file', file, file.name);
             upload(`${path}/files`, form)
-                .then((stored) => setFiles((now) => now.map((f) => (f.key === key ? { ...stored, key } : f))))
+                .then((stored) => setFiles((now) => now.map((f) => (f.key === key ? { ...stored, key, preview } : f))))
                 .catch((e) => {
+                    if (preview) URL.revokeObjectURL(preview);
                     setFiles((now) => now.filter((f) => f.key !== key));
                     toast.error(humanError(e));
                 });
@@ -1770,8 +2018,22 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
                     workspace={workspace}
                     files={files}
                     onFiles={addFiles}
-                    onRemoveFile={(key) => setFiles((now) => now.filter((f) => f.key !== key))}
+                    onRemoveFile={(key) => setFiles((now) => {
+                        const target = now.find((f) => f.key === key);
+                        if (target?.preview) URL.revokeObjectURL(target.preview);
+                        return now.filter((f) => f.key !== key);
+                    })}
+                    onZoomFile={setZoomFile}
+                    onEditLast={() => {
+                        const lastUser = messages?.findLast((m) => m.role === 'user' && m.text);
+                        if (lastUser) setEditingId(lastUser.id);
+                    }}
                 />
+    );
+
+    const docCount = messages.reduce(
+        (acc, m) => acc + (m.tool_calls || []).filter((c) => c.status === 'done' && CANVAS_TOOLS.includes(c.name)).length,
+        0,
     );
 
     return (
@@ -1789,9 +2051,26 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
                         )}
                     />
                 ) : <p className="min-w-0 truncate px-2 text-base text-label-1">{title || __('New conversation')}</p>}
-                <IconButton className="ml-auto" label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
-                    <PanelRight />
-                </IconButton>
+                <div className="ml-auto flex items-center gap-0.5">
+                    <IconButton label="Mémoire de l'entreprise" onClick={openMemory} data-testid="open-memory">
+                        <Brain />
+                    </IconButton>
+                    {messages.length > 0 && (
+                        <IconButton label="Exporter la conversation (.md)" onClick={exportMarkdown} data-testid="export-thread">
+                            <Download />
+                        </IconButton>
+                    )}
+                    <div className="relative">
+                        <IconButton label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
+                            <PanelRight />
+                        </IconButton>
+                        {docCount > 0 && !canvas && (
+                            <span className="pointer-events-none absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+                                {docCount}
+                            </span>
+                        )}
+                    </div>
+                </div>
             </header>
 
             {messages.length === 0 ? (
@@ -1839,11 +2118,16 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
                                     message={message}
                                     onDecide={decide}
                                     running={running}
+                                    models={models}
                                     hasPendingCard={messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending'))}
                                     last={!running && message === messages.findLast((m) => m.role === 'assistant')}
                                     onRegenerate={regenerate}
                                     onRate={rate}
-                                    onEdit={(said) => setText(said)}
+                                    editing={editingId === message.id}
+                                    onStartEdit={(m) => setEditingId(m.id)}
+                                    onCancelEdit={() => setEditingId(null)}
+                                    onSubmitEdit={editMessage}
+                                    onZoomFile={setZoomFile}
                                     onOpen={onOpen}
                                     onOpenAnswer={openAnswer}
                                     workspace={workspace}
@@ -1891,6 +2175,26 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
                         </p>
                     </div>
                 </>
+            )}
+            {zoomFile && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+                    onClick={() => setZoomFile(null)}
+                >
+                    <div className="relative max-h-[90vh] max-w-5xl" onClick={(e) => e.stopPropagation()}>
+                        <button
+                            type="button"
+                            onClick={() => setZoomFile(null)}
+                            aria-label="Fermer"
+                            className="absolute -top-10 right-0 grid size-8 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                        >
+                            <X className="size-4" />
+                        </button>
+                        <img src={zoomFile.url} alt={zoomFile.name} className="max-h-[85vh] max-w-full rounded-xl object-contain shadow-2xl" />
+                    </div>
+                </div>
             )}
         </div>
     );

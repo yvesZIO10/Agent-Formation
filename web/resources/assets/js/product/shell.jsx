@@ -2,11 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Banknote, Bell, BookMarked, BookOpen, Building2, CalendarClock, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Flag, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, Menu, MessageCircleQuestion, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Route as RouteIcon, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound,
+    Award, Banknote, Bell, BookMarked, BookOpen, Building2, CalendarClock, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Flag, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, Menu, MessageCircleQuestion, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Route as RouteIcon, Search, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
 import { api, boot, canFollow, canManage, canSeeTeams, cn, humanError, roleLabels, useResource } from './lib';
+import { MemoryDialog, SearchPalette } from './pages/ChatModals';
 import { Dialog, DialogContent, SheetContent } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -20,7 +21,19 @@ const Session = createContext(null);
 export const useSession = () => useContext(Session);
 
 /** The threads of the creator, shown in the sidebar and opened by the conversation page. */
-const Conversations = createContext({ threads: [], folders: [], reload: () => {}, create: () => {}, creating: false, loaded: false });
+const Conversations = createContext({
+    threads: [],
+    folders: [],
+    hasMore: false,
+    loadingMore: false,
+    loadMore: () => {},
+    reload: () => {},
+    create: () => {},
+    creating: false,
+    loaded: false,
+    openSearch: () => {},
+    openMemory: () => {},
+});
 export const useConversations = () => useContext(Conversations);
 
 /** Whether the sidebar is folded away, remembered on this browser. */
@@ -170,24 +183,41 @@ function Navigation({ role, leads, onNavigate }) {
 }
 
 function NewConversation({ onNavigate }) {
-    const { create, creating } = useConversations();
+    const { create, creating, openSearch } = useConversations();
     return (
-        <button
-            type="button"
-            onClick={() => {
-                create();
-                onNavigate?.();
-            }}
-            disabled={creating}
-            className="flex h-[42px] w-full items-center gap-2 rounded-lg border border-separator bg-surface px-3 text-sm text-label-1 transition-[box-shadow,background-color] duration-150 hover:shadow-float disabled:opacity-60 [&_svg]:size-[18px]"
-        >
-            <MessageSquarePlus aria-hidden />
-            <span className="truncate whitespace-nowrap">{__('New chat')}</span>
-            <span className="ml-auto flex shrink-0 gap-1 text-xs text-label-3" aria-hidden>
-                <kbd className="rounded-sm bg-fill-2 px-1.5 font-sans">{isMac ? '⌘' : 'Ctrl'}</kbd>
-                <kbd className="rounded-sm bg-fill-2 px-1.5 font-sans">K</kbd>
-            </span>
-        </button>
+        <div className="grid gap-1.5">
+            <button
+                type="button"
+                onClick={() => {
+                    create();
+                    onNavigate?.();
+                }}
+                disabled={creating}
+                className="flex h-[40px] w-full items-center gap-2 rounded-lg border border-separator bg-surface px-3 text-sm text-label-1 transition-[box-shadow,background-color] duration-150 hover:shadow-float disabled:opacity-60 [&_svg]:size-[18px]"
+            >
+                <MessageSquarePlus aria-hidden />
+                <span className="truncate whitespace-nowrap">{__('New chat')}</span>
+                <span className="ml-auto flex shrink-0 gap-1 text-xs text-label-3" aria-hidden>
+                    <kbd className="rounded-sm bg-fill-2 px-1 font-sans">{isMac ? '⇧⌘O' : 'Ctrl+Maj+O'}</kbd>
+                </span>
+            </button>
+            <button
+                type="button"
+                onClick={() => {
+                    openSearch();
+                    onNavigate?.();
+                }}
+                className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-4"
+                data-testid="open-search"
+            >
+                <Search aria-hidden />
+                <span className="truncate">Rechercher</span>
+                <span className="ml-auto flex shrink-0 gap-0.5 text-xs text-label-3" aria-hidden>
+                    <kbd className="rounded-sm bg-fill-2 px-1.5 font-sans">{isMac ? '⌘' : 'Ctrl'}</kbd>
+                    <kbd className="rounded-sm bg-fill-2 px-1.5 font-sans">K</kbd>
+                </span>
+            </button>
+        </div>
     );
 }
 
@@ -351,17 +381,45 @@ function ThreadLink({ thread, onNavigate, inset }) {
     );
 }
 
-/** The folders, open or closed, with their threads; then the threads sorted in no folder. */
+function groupThreadsByDate(list) {
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startYesterday = startToday - 86400000;
+    const startWeek = startToday - 7 * 86400000;
+
+    const groups = { pinned: [], today: [], yesterday: [], week: [], older: [] };
+    for (const t of list) {
+        if (t.pinned) {
+            groups.pinned.push(t);
+            continue;
+        }
+        const ts = new Date(t.updated_at || t.created_at || 0).getTime();
+        if (ts >= startToday) groups.today.push(t);
+        else if (ts >= startYesterday) groups.yesterday.push(t);
+        else if (ts >= startWeek) groups.week.push(t);
+        else groups.older.push(t);
+    }
+    return [
+        ['Épinglées', groups.pinned],
+        ['Aujourd\'hui', groups.today],
+        ['Hier', groups.yesterday],
+        ['7 derniers jours', groups.week],
+        ['Plus ancien', groups.older],
+    ].filter(([, items]) => items.length > 0);
+}
+
+/** The folders, open or closed, with their threads; then the threads grouped by date with pagination. */
 function Threads({ onNavigate }) {
-    const { threads, folders } = useConversations();
+    const { threads, folders, hasMore, loadingMore, loadMore } = useConversations();
     const [open, setOpen] = useState({});
     const [dialog, setDialog] = useState(null);
     const loose = threads.filter((t) => !t.folder_id);
+    const groups = groupThreadsByDate(loose);
 
     return (
         <>
             <section className="grid grid-cols-1 gap-px" aria-label={__('Folders')}>
-                <p className="flex h-9 items-center px-2 text-sm text-label-3">{__('Folders')}</p>
+                <p className="flex h-9 items-center px-2 text-xs font-medium text-label-3">{__('Folders')}</p>
                 <button type="button" className={entry(false)} onClick={() => setDialog({ folder: null })}>
                     <FolderPlus aria-hidden />{__('New folder')}
                 </button>
@@ -382,11 +440,21 @@ function Threads({ onNavigate }) {
                     );
                 })}
             </section>
-            {loose.length > 0 && (
-                <section className="grid grid-cols-1 gap-px" aria-label={__('Conversations')}>
-                    <p className="flex h-9 items-center px-2 text-sm text-label-3">{__('Conversations')}</p>
-                    {loose.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} />)}
+            {groups.map(([label, items]) => (
+                <section key={label} className="grid grid-cols-1 gap-px" aria-label={label}>
+                    <p className="flex h-8 items-center px-2 text-xs font-medium text-label-3">{label}</p>
+                    {items.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} />)}
                 </section>
+            ))}
+            {hasMore && (
+                <button
+                    type="button"
+                    onClick={loadMore}
+                    disabled={loadingMore}
+                    className="mx-2 my-1 h-8 rounded-lg border border-stroke text-xs text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-50"
+                >
+                    {loadingMore ? 'Chargement…' : 'Charger plus de conversations'}
+                </button>
             )}
             <FolderDialog open={dialog !== null} onOpenChange={(next) => !next && setDialog(null)} folder={dialog?.folder} />
         </>
@@ -607,11 +675,38 @@ export function UnfoldSidebar({ className }) {
 function useThreads(session) {
     const allowed = Boolean(session) && canSeeTeams(session.role);
     const base = session ? `/api/workspaces/${session.workspace.id}/conversations` : '';
-    const { data, reload: reloadThreads } = useResource(() => (allowed ? api('GET', base) : null), base);
+    const { data, reload: reloadThreads } = useResource(() => (allowed ? api('GET', `${base}?limit=60`) : null), base);
     const folders = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/conversation-folders`) : null), base);
+    const [extra, setExtra] = useState([]);
+    const [nextOffset, setNextOffset] = useState(null);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [memoryOpen, setMemoryOpen] = useState(false);
+
+    useEffect(() => {
+        setExtra([]);
+        setNextOffset(data?.has_more ? (data.next_offset ?? 60) : null);
+    }, [data]);
+
     const reload = useCallback(() => Promise.all([reloadThreads(), folders.reload()]), [reloadThreads, folders.reload]);
     const navigate = useNavigate();
     const [creating, setCreating] = useState(false);
+
+    const loadMore = useCallback(async () => {
+        if (!allowed || loadingMore || nextOffset === null) {
+            return;
+        }
+        setLoadingMore(true);
+        try {
+            const page = await api('GET', `${base}?limit=60&offset=${nextOffset}`);
+            setExtra((prev) => [...prev, ...(page.data || [])]);
+            setNextOffset(page.has_more ? (page.next_offset ?? nextOffset + 60) : null);
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setLoadingMore(false);
+        }
+    }, [allowed, base, loadingMore, nextOffset]);
 
     /** A new thread; `draft` is written in its composer, to adapt before sending. */
     const create = useCallback(async (draft = '') => {
@@ -630,13 +725,16 @@ function useThreads(session) {
         }
     }, [allowed, base, creating, navigate, reload]);
 
-    // Ctrl+K, or Cmd+K on a Mac: a new conversation, from anywhere.
+    // ⌘K / Ctrl+K opens global search palette; ⇧⌘O / Ctrl+Shift+O creates a new chat.
     useEffect(() => {
         if (!allowed) {
             return undefined;
         }
         const onKey = (event) => {
-            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+            if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                setSearchOpen((v) => !v);
+            } else if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'o') {
                 event.preventDefault();
                 create();
             }
@@ -645,7 +743,27 @@ function useThreads(session) {
         return () => window.removeEventListener('keydown', onKey);
     }, [allowed, create]);
 
-    return { threads: data?.data || [], folders: folders.data?.data || [], reload, create, creating, loaded: Boolean(data) || !allowed };
+    const threads = [...(data?.data || []), ...extra].filter(
+        (t, idx, all) => all.findIndex((x) => x.id === t.id) === idx,
+    );
+
+    return {
+        threads,
+        folders: folders.data?.data || [],
+        hasMore: nextOffset !== null,
+        loadingMore,
+        loadMore,
+        reload,
+        create,
+        creating,
+        loaded: Boolean(data) || !allowed,
+        searchOpen,
+        setSearchOpen,
+        openSearch: () => setSearchOpen(true),
+        memoryOpen,
+        setMemoryOpen,
+        openMemory: () => setMemoryOpen(true),
+    };
 }
 
 /**
@@ -775,6 +893,23 @@ export function AppShell() {
                     )}
                     <Outlet />
                 </Frame>
+                {canSeeTeams(session.role) && (
+                    <>
+                        <SearchPalette
+                            open={conversations.searchOpen}
+                            onOpenChange={conversations.setSearchOpen}
+                            workspace={user.workspace}
+                            threads={conversations.threads}
+                            onNewChat={conversations.create}
+                            onOpenMemory={conversations.openMemory}
+                        />
+                        <MemoryDialog
+                            open={conversations.memoryOpen}
+                            onOpenChange={conversations.setMemoryOpen}
+                            workspace={user.workspace}
+                        />
+                    </>
+                )}
             </Conversations.Provider>
         </Session.Provider>
     );

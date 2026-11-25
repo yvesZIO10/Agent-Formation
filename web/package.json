@@ -76,6 +76,7 @@
     "lexical": "0.50.0",
     "libphonenumber-js": "^1.12.6",
     "lucide-react": "0.544.0",
+    "mermaid": "^12.3.0",
     "morphdom": "^2.7.5",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

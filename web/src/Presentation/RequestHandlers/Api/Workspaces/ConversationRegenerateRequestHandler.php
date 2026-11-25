@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Ai\Application\AiModels;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
 use Conversation\Infrastructure\AfterResponse;
@@ -14,11 +15,13 @@ use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Response\JsonResponse;
+use Presentation\Validation\ValidationException;
+use Presentation\Validation\Validator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** Regenerate: the last answer goes, Claude answers the last words of the creator again. */
+/** Regenerate: drops the last answer and lets Claude (or another chosen model) answer again. */
 #[Route(path: '/[uuid:id]/conversations/[uuid:cid]/regenerate', method: RequestMethod::POST)]
 class ConversationRegenerateRequestHandler extends ConversationApi implements RequestHandlerInterface
 {
@@ -28,6 +31,8 @@ class ConversationRegenerateRequestHandler extends ConversationApi implements Re
         private ConversationTurns $turns,
         private ConversationEvents $events,
         private AfterResponse $after,
+        private Validator $validator,
+        private AiModels $models,
     ) {
     }
 
@@ -37,9 +42,30 @@ class ConversationRegenerateRequestHandler extends ConversationApi implements Re
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->ensureSubscribed($workspace);
 
+        $body = $request->getParsedBody();
+        $model = is_object($body) && isset($body->model) && is_string($body->model) && trim($body->model) !== ''
+            ? trim($body->model)
+            : null;
+        $effort = is_object($body) && isset($body->effort) && is_string($body->effort) && trim($body->effort) !== ''
+            ? trim($body->effort)
+            : null;
+        if ($model !== null) {
+            $offered = $this->models->forConversation($workspace, $model);
+            if ($offered === null) {
+                throw new ValidationException("Ce modèle n'est pas proposé à votre forfait.", 'model');
+            }
+            if ($effort !== null && !in_array($effort, $offered->getEfforts(), true)) {
+                throw new ValidationException("Ce modèle ne propose pas cet effort.", 'effort');
+            }
+        }
+
         $since = $this->events->last($conversation);
         if (!$this->turns->claim($conversation)) {
             throw $this->busy();
+        }
+        if ($model !== null) {
+            $conversation->useModel($model);
+            $conversation->useEffort($effort);
         }
         if (!$this->turns->forgetLastAnswer($conversation)) {
             $this->turns->release($conversation);
@@ -51,6 +77,6 @@ class ConversationRegenerateRequestHandler extends ConversationApi implements Re
         }
         $this->after->later($this->turns->later($conversation, $this->user($request)));
 
-        return new JsonResponse(['after' => $since], StatusCode::ACCEPTED);
+        return new JsonResponse(['after' => $since, 'model' => $conversation->getModel()], StatusCode::ACCEPTED);
     }
 }
