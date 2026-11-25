@@ -44,6 +44,10 @@ function toolDetail(call) {
             return Array.isArray(input.clips) ? `${input.clips.length} plan${input.clips.length > 1 ? 's' : ''} vidéo` : null;
         case 'generate_scene_images':
             return Array.isArray(input.images) ? `${input.images.length} visuel${input.images.length > 1 ? 's' : ''}` : null;
+        case 'fetch_stock_media':
+            return input.count ? `${input.count} photos réelles` : null;
+        case 'prepare_voiceover':
+            return Array.isArray(input.lines) ? `${input.lines.length} lignes + Whisper` : null;
         default:
             return null;
     }

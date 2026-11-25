@@ -23,7 +23,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Nothing is cached anywhere: the links expire, the key is never stored.
  */
 #[Route(path: '/[uuid:id]/media/[uuid:mid]/hls/[:name]', method: RequestMethod::GET)]
-#[Route(path: '/[uuid:id]/media/[uuid:mid]/assets/[:asset]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/media/[uuid:mid]/assets/[*:asset]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/media/[uuid:mid]/[key|subtitles|guide|slides|steps|clips|download:part]', method: RequestMethod::GET)]
 class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterface
 {
@@ -41,11 +41,15 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $asset = $this->asset($this->ac, $this->em, $request, catalogue: $this->catalogue);
         $assetName = $request->getAttribute('asset');
         if (is_string($assetName) && $assetName !== '') {
+            // Scene assets (generated visuals / stock photos) are previewed by the creator BEFORE final render.
+            $asset = $this->asset($this->ac, $this->em, $request, ready: false, catalogue: $this->catalogue);
+
             return $this->serveSceneAsset($asset, $assetName);
         }
+
+        $asset = $this->asset($this->ac, $this->em, $request, catalogue: $this->catalogue);
 
         return $this->serveMedia($asset, $request, $this->base($request));
     }

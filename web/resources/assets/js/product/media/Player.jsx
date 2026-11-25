@@ -242,6 +242,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const [speed, setSpeed] = useState('1');
     const [subtitles, setSubtitles] = useState(true);
     const [height, setHeight] = useState(0);
+    const [naturalRatio, setNaturalRatio] = useState(null);
     const [time, setTime] = useState(0);
     const [guide, setGuide] = useState(false);
     const video = useRef(null);
@@ -399,19 +400,22 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         return (
             <p className="flex items-center gap-2 rounded-xl bg-fill-1 px-3 py-2 text-sm text-label-2" role="status" data-testid="video-waiting">
                 <Loader2 className="size-4 animate-spin" />
-                {media.status === 'uploading' ? __('The video is on its way from the workstation…') : __('The video is being prepared for streaming…')}
+                {media.status === 'uploading' && !media.is_2d ? __('The video is on its way from the workstation…') : __('The video is being prepared for streaming…')}
             </p>
         );
     }
 
     const current = media.chapters.findLast((c) => time >= c.start_ms) || media.chapters[0];
+    const ratio = naturalRatio || (media.width && media.height ? media.width / media.height : 16 / 9);
+    const isSquare = ratio >= 0.85 && ratio <= 1.18;
+    const isPortrait = ratio < 0.85;
 
     const inThread = layout === 'thread';
     const captions = media.captions;
     const cueId = `video-${mediaId}`;
     const screen = (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
-            <div ref={frame} className="grid overflow-hidden rounded-xl bg-black">
+            <div ref={frame} className={cn('grid overflow-hidden rounded-xl bg-black', isSquare && 'mx-auto w-full max-w-[540px]', isPortrait && 'mx-auto w-full max-w-[360px]')}>
                 {captions && (
                     <style>{`#${cueId}::cue { font-size: ${Math.max(11, Math.round((captions.size_px * (height || 360)) / 1080))}px; color: ${captions.color}; `
                         + `background: ${PLATES[captions.plate] || PLATES.dark}; text-shadow: ${captions.plate === 'none' ? '0 1px 3px rgba(0, 0, 0, 0.9)' : 'none'}; }`}</style>
@@ -421,9 +425,15 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     ref={video}
                     playsInline
                     poster={media.poster_url || undefined}
-                    className="aspect-video size-full max-w-full cursor-pointer bg-black object-contain"
+                    className={cn(
+                        'size-full max-w-full cursor-pointer bg-black object-contain',
+                        isSquare ? 'aspect-square' : isPortrait ? 'aspect-[9/16]' : 'aspect-video',
+                    )}
                     onClick={(e) => (e.currentTarget.paused ? e.currentTarget.play().catch(() => {}) : e.currentTarget.pause())}
                     onLoadedMetadata={(e) => {
+                        if (e.currentTarget.videoWidth > 0 && e.currentTarget.videoHeight > 0) {
+                            setNaturalRatio(e.currentTarget.videoWidth / e.currentTarget.videoHeight);
+                        }
                         if (startAt > 0) {
                             e.currentTarget.currentTime = startAt / 1000;
                         }

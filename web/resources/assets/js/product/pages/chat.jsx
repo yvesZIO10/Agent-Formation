@@ -57,6 +57,8 @@ const toolLabels = () => ({
     retouch_in_openscreen: __('Retouch in OpenScreen'),
     draft_2d_scene: 'Scène animée réalisée',
     draft_2d_video: 'Vidéo animée préparée',
+    fetch_stock_media: 'Banque photo préparée',
+    prepare_voiceover: 'Voix off & timings Whisper prêts',
     generate_scene_videos: 'Plans vidéo générés',
     generate_scene_images: 'Visuels studio générés',
     render_2d_video: 'Rendre la vidéo finale',
@@ -1120,12 +1122,14 @@ function requestLine(request) {
 }
 
 /** The video after the film: sent from the workstation, made ready to play, then mounted with its voice-over. */
-function videoPhase(video) {
+function videoPhase(video, request = null) {
     if (!video) {
         return null;
     }
+    const is2d = Boolean(video.is_2d || request?.software === 'animation_2d');
     if (video.status === 'uploading') {
-        return 'sending';
+        // A 2D server-rendered video stays in 'uploading' while drafting/awaiting creator confirmation — no workstation upload!
+        return is2d ? null : 'sending';
     }
     if (video.status === 'processing') {
         return 'processing';
@@ -1150,8 +1154,8 @@ const MONTAGE_PARTS = [
 ];
 
 /** In the thread, after the last answer, while the video is prepared: something moves, and says to wait. */
-function Preparing({ video }) {
-    const phase = videoPhase(video);
+function Preparing({ video, request }) {
+    const phase = videoPhase(video, request);
     const [lit, setLit] = useState(0);
     useEffect(() => {
         if (!phase) {
@@ -1246,7 +1250,7 @@ function RequestProgress({ path, onChange, onRequest, tick }) {
     }
     const run = request.run && request.run.status === 'running' ? request.run : null;
     const share = run?.step && run.total ? Math.round((100 * run.step) / run.total) : null;
-    const phase = videoPhase(request.video);
+    const phase = videoPhase(request.video, request);
     const line = phase ? phaseLine(phase) : requestLine(request);
     return (
         <div className="flex h-7 min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-full bg-fill-1 px-2.5 text-xs text-label-2" data-testid="request-progress" role="status">
@@ -2143,9 +2147,9 @@ function Thread({ workspace, user, id, thread, title, canvas, onCanvas, onReques
                                     threadVideo={request?.video}
                                 />
                             ))}
-                            {!running && <Preparing video={request?.video} />}
+                            {!running && <Preparing video={request?.video} request={request} />}
                             {/* No suggestion while a card waits for its click, nor while the video is prepared: the card is the answer. */}
-                            {!running && !videoPhase(request?.video) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
+                            {!running && !videoPhase(request?.video, request) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
                                 <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
                             )}
                             <div ref={bottom} />

@@ -625,7 +625,7 @@ fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) 
         let _ = fs::create_dir_all(&dir_scenes_assets);
     }
     let mut svgs: Vec<(String, String)> = Vec::new();
-    for item in liste.iter().take(12) {
+    for item in liste.iter().take(64) {
         let Some(nom) = item["name"].as_str().filter(|n| {
             !n.is_empty()
                 && n.len() <= 64
@@ -798,7 +798,7 @@ fn preparer_composition_2d(dir_hf: &Path, tache: &Value, logo: Option<&Path>) ->
     }
     let html_brut = tache["html"].as_str().unwrap_or_default();
     hyperframes::verifier_html(html_brut)?;
-    let html = hyperframes::injecter_timing(html_brut, &tache["audio_timing"]);
+    let html = hyperframes::injecter_studio_meta(html_brut, &tache["audio_timing"], &tache["word_timings"]);
     hyperframes::preparer_dossier(dir_hf, &html, logo)
 }
 
@@ -867,8 +867,10 @@ fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Resu
     let noms: Vec<String> = (1..=instants.len())
         .map(|i| format!("{prefixe}frame_{i}.png"))
         .collect();
+    let largeur = (tache["width"].as_u64().unwrap_or(1920).clamp(360, 1920) as u32) & !1;
+    let hauteur = (tache["height"].as_u64().unwrap_or(1080).clamp(360, 1920) as u32) & !1;
     let sorties: Vec<PathBuf> = noms.iter().map(|n| dossier.join(n)).collect();
-    let qa = match hyperframes::auditer_et_capturer(&dir_hf, &instants, &sorties) {
+    let qa = match hyperframes::auditer_et_capturer(&dir_hf, &instants, &sorties, largeur, hauteur) {
         Ok(rapport) => rapport,
         Err(e) => {
             eprintln!("qa-audit repli sur snapshot simple : {e}");
@@ -916,19 +918,42 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
     preparer_composition_2d(&dir_hf, tache, logo.as_deref())?;
     telecharger_assets_2d(plateforme, &dir_hf, tache)?;
     let fps = tache["fps"].as_u64().unwrap_or(60).clamp(15, 60) as u32;
+    let largeur = (tache["width"].as_u64().unwrap_or(1920).clamp(360, 1920) as u32) & !1;
+    let hauteur = (tache["height"].as_u64().unwrap_or(1080).clamp(360, 1920) as u32) & !1;
     let duree_plan_s = (tache["duration_ms"].as_u64().unwrap_or(10_000).max(1000)) as f64 / 1000.0;
     let motion_blur = tache["motion_blur"].as_bool().unwrap_or(false);
+    let subframes = tache["motion_blur_subframes"]
+        .as_u64()
+        .map(|n| n.clamp(1, 8) as u32)
+        .unwrap_or(if motion_blur { 3 } else { 1 });
     let html_brut = tache["html"].as_str().unwrap_or_default();
     let est_modulaire = tache["scenes_html"].as_array().is_some_and(|a| !a.is_empty());
     let est_cinema = !est_modulaire
-        && (motion_blur || (html_brut.contains("window.seek") && !html_brut.contains("<video")));
+        && (motion_blur
+            || subframes > 1
+            || largeur != 1920
+            || hauteur != 1080
+            || (html_brut.contains("window.seek") && !html_brut.contains("<video")));
     let brute = dossier.join("scene_2d.mp4");
+    let cinema_qa_path = dossier.join("cinema_qa.json");
     if est_cinema {
-        let subframes = if motion_blur { 3 } else { 1 };
-        hyperframes::rendre_cinema_mp4(&dir_hf, &brute, duree_plan_s, fps, subframes)?;
+        hyperframes::rendre_cinema_mp4(
+            &dir_hf,
+            &brute,
+            duree_plan_s,
+            fps,
+            subframes,
+            largeur,
+            hauteur,
+            Some(&cinema_qa_path),
+        )?;
     } else {
         hyperframes::rendre_mp4(&dir_hf, &brute, fps)?;
     }
+    let video_qa: Value = fs::read_to_string(&cinema_qa_path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or(Value::Null);
 
     let soundtrack_wav = dossier.join("soundtrack.wav");
     let a_soundtrack = hyperframes::rendre_audio_web(&dir_hf, &soundtrack_wav)?;
@@ -976,9 +1001,11 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
     let tapis_musical = tache["music_bed"]
         .as_bool()
         .unwrap_or(!a_soundtrack && !pistes.is_empty());
+    let end_fade_s = tache["end_fade_s"].as_f64().unwrap_or(0.0).clamp(0.0, 10.0);
+    let mut audio_qa = Value::Null;
     let finale = if !pistes.is_empty() || !sfx_events.is_empty() || incruste.is_some() || a_soundtrack {
         let out = dossier.join("scene_2d_montee.mp4");
-        hyperframes::monter_2d(
+        if let Some(aqa) = hyperframes::monter_2d(
             &brute,
             &pistes,
             &debuts_ms,
@@ -988,8 +1015,11 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
             duree_ms,
             Some(tempo),
             incruste,
+            end_fade_s,
             &out,
-        )?;
+        )? {
+            audio_qa = aqa;
+        }
         out
     } else {
         brute
@@ -1053,6 +1083,10 @@ fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(
             "end_ms": f.min(fait.duree_ms),
         })).collect::<Vec<_>>(),
         "placements": placements,
+        "render_qa": json!({
+            "video": video_qa,
+            "audio": audio_qa,
+        }),
     });
     match plateforme.appel(&format!("/jobs/{id}/complete"), corps)? {
         (200, _) => Ok(()),
