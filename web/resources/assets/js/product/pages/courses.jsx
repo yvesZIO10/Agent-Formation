@@ -107,6 +107,7 @@ export function Courses() {
                                             <span className="line-clamp-2 text-sm font-medium text-label-1">{course.title}</span>
                                             <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
                                                 <Badge variant={courseStatusVariant[course.status]}>{labels[course.status]}</Badge>
+                                                {course.planned_count > 0 && <Badge variant="warning">{course.planned_count} à produire</Badge>}
                                                 <span>{contents(course)}</span>
                                                 {course.category && <span>· {course.category.name}</span>}
                                             </span>

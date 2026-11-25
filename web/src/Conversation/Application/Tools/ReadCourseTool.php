@@ -60,11 +60,15 @@ final class ReadCourseTool extends TrainingTool
             'title' => $view['title'],
             'status' => $view['status'],
             'progressive' => $view['progressive'],
+            'planned_count' => (int) ($view['planned_count'] ?? 0),
             'sections' => array_map(fn(array $s): array => [
                 'id' => $s['id'],
                 'title' => $s['title'],
                 'lessons' => array_map(function (array $l) use ($workspace): array {
                     $lesson = ['id' => $l['id'], 'type' => $l['type'], 'title' => $l['title']];
+                    if ($l['type'] === LessonEntity::PLANNED) {
+                        return $lesson + ['planned' => true, 'brief' => (string) ($l['brief'] ?? '')];
+                    }
                     $entity = $l['type'] === LessonEntity::QUIZ ? $this->courses->find(LessonEntity::class, $l['id'], $workspace) : null;
 
                     return $entity === null ? $lesson : $lesson + ['quiz' => $this->quizzes->view($entity)];

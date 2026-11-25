@@ -134,6 +134,12 @@ class Courses
                 if ($lessons === []) {
                     throw new InvalidArgumentException('A course is published with one lesson at least.');
                 }
+                $planned = array_values(array_filter($lessons, static fn(LessonEntity $l): bool => $l->isPlanned()));
+                if ($planned !== []) {
+                    $names = implode(', ', array_map(static fn(LessonEntity $l): string => '« ' . $l->getTitle() . ' »', array_slice($planned, 0, 3)));
+                    $more = count($planned) > 3 ? ' (+' . (count($planned) - 3) . ')' : '';
+                    throw new InvalidArgumentException("Des leçons restent à produire avant de publier : {$names}{$more}.");
+                }
                 foreach ($lessons as $lesson) {
                     if ($lesson->getType() === LessonEntity::QUIZ && $this->quizzes->questions($this->quizzes->of($lesson)) === []) {
                         throw new InvalidArgumentException('A quiz has no question yet: write its questions before publishing.');
@@ -163,12 +169,13 @@ class Courses
     }
 
     /**
-     * A draft made at once from tutorials of the library, as the conversation
-     * asks it (build_course). Everything is checked before anything is kept:
-     * a wrong tutorial, a title too long, and no course is left half made.
+     * A draft made at once as a complete programme (build_course, PR 4): mixes ready
+     * tutorials of the library, written texts, links, quizzes, and « à produire » (planned)
+     * slots that block publication until filled. Also stays 100% compatible with legacy
+     * `tutorials: [id, ...]` sections. Everything is checked before anything is kept.
      *
-     * @param array<string,mixed> $sheet subtitle, description, objectives, level
-     * @param list<array{title: string, tutorials: list<mixed>}> $sections
+     * @param array<string,mixed> $sheet subtitle, description, objectives, requirements, level
+     * @param list<array{title: string, tutorials?: list<mixed>, lessons?: list<array<string,mixed>>}> $sections
      * @return array<string,mixed>
      */
     public function assemble(WorkspaceEntity $workspace, UserEntity $by, string $title, array $sheet, array $sections): array
@@ -176,7 +183,12 @@ class Courses
         if ($sections === [] || count($sections) > self::SECTIONS_MAX) {
             throw new InvalidArgumentException('A course has from 1 to ' . self::SECTIONS_MAX . ' sections.');
         }
-        if (array_sum(array_map(static fn(array $s): int => count($s['tutorials']), $sections)) > self::LESSONS_MAX) {
+        $totalLessons = 0;
+        foreach ($sections as $s) {
+            $items = is_array($s['lessons'] ?? null) ? $s['lessons'] : (is_array($s['tutorials'] ?? null) ? $s['tutorials'] : []);
+            $totalLessons += count($items);
+        }
+        if ($totalLessons > self::LESSONS_MAX) {
             throw new InvalidArgumentException('A course has ' . self::LESSONS_MAX . ' lessons at most.');
         }
         $course = new CourseEntity($workspace, $by, $title, 'fr');
@@ -184,24 +196,68 @@ class Courses
             is_string($sheet['subtitle'] ?? null) ? $sheet['subtitle'] : null,
             is_string($sheet['description'] ?? null) ? $sheet['description'] : null,
             is_array($sheet['objectives'] ?? null) ? array_values($sheet['objectives']) : [],
-            [],
+            is_array($sheet['requirements'] ?? null) ? array_values($sheet['requirements']) : [],
             is_string($sheet['level'] ?? null) ? $sheet['level'] : $course->getLevel(),
             $course->getLanguage(),
         );
         $made = [$course];
+        $quizzesToWrite = [];
         foreach ($sections as $rank => $s) {
             $made[] = $section = new CourseSectionEntity($course, $s['title'], $rank);
-            if ($s['tutorials'] === []) {
-                throw new InvalidArgumentException("The section « {$s['title']} » has no tutorial.");
-            }
-            foreach ($s['tutorials'] as $i => $id) {
-                $request = $this->request($id, $workspace);
-                $made[] = $lesson = new LessonEntity($section, LessonEntity::TUTORIAL, $this->tutorialTitle($request), $i);
-                $this->fill($lesson, ['request_id' => $id], true);
+            $richLessons = is_array($s['lessons'] ?? null) ? array_values($s['lessons']) : null;
+            if ($richLessons !== null) {
+                if ($richLessons === []) {
+                    throw new InvalidArgumentException("The section « {$s['title']} » has no lesson.");
+                }
+                foreach ($richLessons as $i => $item) {
+                    if (!is_array($item)) {
+                        throw new InvalidArgumentException('Each lesson must be an object with a type.');
+                    }
+                    $type = is_string($item['type'] ?? null) ? $item['type'] : '';
+                    $lTitle = is_string($item['title'] ?? null) ? trim($item['title']) : '';
+                    if ($type === LessonEntity::TUTORIAL) {
+                        $reqId = $item['request_id'] ?? $item['tutorial_id'] ?? null;
+                        $request = $this->request($reqId, $workspace);
+                        $lesson = new LessonEntity($section, LessonEntity::TUTORIAL, $lTitle !== '' ? $lTitle : $this->tutorialTitle($request), $i);
+                        $this->fill($lesson, ['request_id' => $reqId], true);
+                        $made[] = $lesson;
+                    } elseif ($type === LessonEntity::PLANNED) {
+                        $lesson = new LessonEntity($section, LessonEntity::PLANNED, $lTitle, $i);
+                        $lesson->plan(is_string($item['brief'] ?? null) ? $item['brief'] : (is_string($item['body'] ?? null) ? $item['body'] : ''));
+                        $made[] = $lesson;
+                    } elseif ($type === LessonEntity::TEXT) {
+                        $lesson = new LessonEntity($section, LessonEntity::TEXT, $lTitle, $i);
+                        $this->fill($lesson, ['body' => is_string($item['body'] ?? null) ? $item['body'] : ''], true);
+                        $made[] = $lesson;
+                    } elseif ($type === LessonEntity::LINK) {
+                        $lesson = new LessonEntity($section, LessonEntity::LINK, $lTitle, $i);
+                        $this->fill($lesson, ['url' => is_string($item['url'] ?? null) ? $item['url'] : ''], true);
+                        $made[] = $lesson;
+                    } elseif ($type === LessonEntity::QUIZ) {
+                        $lesson = new LessonEntity($section, LessonEntity::QUIZ, $lTitle !== '' ? $lTitle : 'Quiz', $i);
+                        $made[] = $lesson;
+                        $quizzesToWrite[] = [$lesson, is_array($item['quiz'] ?? null) ? $item['quiz'] : $item];
+                    } else {
+                        throw new InvalidArgumentException("Unsupported lesson type in programme: {$type}.");
+                    }
+                }
+            } else {
+                $tutorials = is_array($s['tutorials'] ?? null) ? array_values($s['tutorials']) : [];
+                if ($tutorials === []) {
+                    throw new InvalidArgumentException("The section « {$s['title']} » has no tutorial.");
+                }
+                foreach ($tutorials as $i => $id) {
+                    $request = $this->request($id, $workspace);
+                    $made[] = $lesson = new LessonEntity($section, LessonEntity::TUTORIAL, $this->tutorialTitle($request), $i);
+                    $this->fill($lesson, ['request_id' => $id], true);
+                }
             }
         }
         foreach ($made as $entity) {
             $this->em->persist($entity);
+        }
+        foreach ($quizzesToWrite as [$quizLesson, $quizInput]) {
+            $this->quizzes->write($quizLesson, $quizInput);
         }
         $this->em->flush();
 
@@ -250,6 +306,7 @@ class Courses
                 match (true) {
                     $lesson->getVideo() !== null => $lessonCopy->show($lesson->getVideo()),
                     $lesson->getType() === LessonEntity::TEXT => $lessonCopy->write((string) $lesson->getBody()),
+                    $lesson->getType() === LessonEntity::PLANNED => $lessonCopy->plan((string) $lesson->getBody()),
                     $lesson->getType() === LessonEntity::LINK => $lessonCopy->link((string) $lesson->getUrl()),
                     $lesson->getFile() !== null => $lessonCopy->attach($lesson->getFile()),
                     $lesson->getType() === LessonEntity::QUIZ => $this->quizzes->copy($lesson, $lessonCopy),
@@ -408,6 +465,7 @@ class Courses
         $lesson = new LessonEntity($section, $type, $title, $rank);
         $this->fill($lesson, $input + match ($type) {
             LessonEntity::TEXT => ['body' => ''],
+            LessonEntity::PLANNED => ['brief' => ''],
             default => [],
         }, true);
         $this->em->persist($lesson);
@@ -418,7 +476,7 @@ class Courses
     }
 
     /**
-     * @param array<string,mixed> $changes title, and request_id, body or url by type
+     * @param array<string,mixed> $changes title, optional `type` (to fulfill a `planned` lesson), and request_id, body/brief, url or quiz by type
      * @return array<string,mixed>
      */
     public function editLesson(LessonEntity $lesson, array $changes): array
@@ -427,7 +485,12 @@ class Courses
             $lesson->entitle(is_string($changes['title']) ? $changes['title'] : '');
         }
         $former = $lesson->getFile();
-        $this->fill($lesson, $changes, false);
+        $converting = false;
+        if ($lesson->isPlanned() && is_string($changes['type'] ?? null) && $changes['type'] !== '' && $changes['type'] !== LessonEntity::PLANNED) {
+            $lesson->fulfillAs($changes['type']);
+            $converting = true;
+        }
+        $this->fill($lesson, $changes + ($converting && $lesson->getType() === LessonEntity::TEXT && !array_key_exists('body', $changes) ? ['body' => ''] : []), $converting);
         $course = $lesson->getSection()->getCourse();
         $course->touch();
         $this->em->flush();
@@ -685,6 +748,12 @@ class Courses
                     $lesson->write(is_string($input['body']) ? $input['body'] : throw new InvalidArgumentException('body is a text.'));
                 }
                 break;
+            case LessonEntity::PLANNED:
+                if ($given('brief') || $given('body')) {
+                    $raw = $given('brief') ? $input['brief'] : $input['body'];
+                    $lesson->plan(is_string($raw) ? $raw : throw new InvalidArgumentException('brief is a text.'));
+                }
+                break;
             case LessonEntity::LINK:
                 if ($new || $given('url')) {
                     $lesson->link(is_string($input['url'] ?? null) ? $input['url'] : '');
@@ -804,6 +873,7 @@ class Courses
                 'parent_id' => $category->getParent() === null ? null : (string) $category->getParent()->getId(),
             ],
             'lessons_count' => count($lessons),
+            'planned_count' => count(array_filter($lessons, static fn(LessonEntity $l): bool => $l->isPlanned())),
             'duration_ms' => $duration,
             'poster_url' => $poster,
             'has_image' => $image !== null,
@@ -841,6 +911,7 @@ class Courses
                 'newer_video' => ($latest[(string) $video->getTrainingRequest()->getId()] ?? '') !== (string) $video->getId(),
             ],
             LessonEntity::TEXT => ['body' => (string) $lesson->getBody()],
+            LessonEntity::PLANNED => ['brief' => (string) ($lesson->getBody() ?? ''), 'planned' => true],
             // Its rules only: the questions and their answers are read by the editor alone (Quizzes::view).
             LessonEntity::QUIZ => ['quiz' => $this->quizzes->rules($this->quizzes->of($lesson))],
             LessonEntity::LINK => ['url' => (string) $lesson->getUrl(), 'embed' => self::embed((string) $lesson->getUrl())],

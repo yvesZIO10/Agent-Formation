@@ -13,8 +13,10 @@ use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /**
- * A course made from tutorials of the library, a draft: runs only on the
- * click of its card (ConversationToolbox::CONFIRMED).
+ * Builds a complete course programme in draft (PR 4): combines ready tutorials/videos from
+ * the library, written Markdown lessons, links, quizzes, and « à produire » (`planned`) slots
+ * that block publication until filled progressively via `manage_course_lessons`.
+ * Runs only on the click of its confirmation card (ConversationToolbox::CONFIRMED).
  */
 final class BuildCourseTool extends TrainingTool
 {
@@ -35,14 +37,15 @@ final class BuildCourseTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Propose d'assembler une formation, en brouillon, à partir de tutos de la bibliothèque : chaque tuto devient une leçon, dans l'ordre donné. "
-                . "Prends les identifiants avec find_tutorials. Une carte apparaît dans le fil : seul le clic du créateur la crée, jamais une réponse écrite. "
-                . "La formation n'est pas publiée : c'est une autre décision (publish_course). Le créateur peut ensuite y ajouter d'autres leçons dans le constructeur.",
+            'description' => "Propose de créer une formation complète, en brouillon, avec tout son programme : sections, tutos/vidéos déjà prêts de la bibliothèque (`find_tutorials`), fiches écrites (`text`), quiz (`quiz`), liens (`link`) ET leçons « à produire » (`planned`) pour les vidéos pas encore tournées ou créées. "
+                . "Les leçons « à produire » apparaissent clairement dans le programme et bloquent la publication tant qu'elles ne sont pas remplies au fil de l'eau (via `manage_course_lessons`). "
+                . "Une carte apparaît dans le fil : seul le clic du créateur crée la formation, jamais une réponse écrite. La publication reste une décision séparée (`publish_course`).",
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre de la formation, ' . CourseEntity::TITLE_MAX . ' caractères au plus.'],
                 'subtitle' => ['type' => 'string', 'description' => 'Une phrase qui dit pour qui et pourquoi.'],
                 'description' => ['type' => 'string', 'description' => 'Ce dont parle la formation, en texte simple.'],
                 'objectives' => ['type' => 'array', 'maxItems' => CourseEntity::LINES_MAX, 'items' => ['type' => 'string'], 'description' => 'Ce que la personne saura faire, une ligne courte chacun.'],
+                'requirements' => ['type' => 'array', 'maxItems' => CourseEntity::LINES_MAX, 'items' => ['type' => 'string'], 'description' => 'Prérequis éventuels, une ligne chacun.'],
                 'level' => ['type' => 'string', 'enum' => CourseEntity::LEVELS],
                 'sections' => [
                     'type' => 'array',
@@ -52,9 +55,47 @@ final class BuildCourseTool extends TrainingTool
                         'type' => 'object',
                         'properties' => [
                             'title' => ['type' => 'string'],
-                            'tutorials' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string'], 'description' => 'Les identifiants des tutos (id de find_tutorials), dans leur ordre.'],
+                            'lessons' => [
+                                'type' => 'array',
+                                'minItems' => 1,
+                                'description' => 'Les leçons de la section dans leur ordre : mix libre de `tutorial`, `text`, `link`, `quiz` et `planned` (leçon « à produire »).',
+                                'items' => [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'type' => ['type' => 'string', 'enum' => ['tutorial', 'text', 'link', 'quiz', 'planned']],
+                                        'title' => ['type' => 'string', 'description' => 'Titre de la leçon (optionnel pour tutorial : reprend le titre du tuto).'],
+                                        'request_id' => ['type' => 'string', 'description' => 'Requis si type=tutorial : identifiant du tuto prêt (de find_tutorials).'],
+                                        'brief' => ['type' => 'string', 'description' => 'Pour type=planned : ce que cette leçon « à produire » devra montrer (ex. vidéo animée 45 s sur…, tuto filmé dans Excel pour…).'],
+                                        'body' => ['type' => 'string', 'description' => 'Pour type=text : contenu Markdown complet de la fiche/leçon écrite.'],
+                                        'url' => ['type' => 'string', 'description' => 'Pour type=link : adresse HTTPS.'],
+                                        'quiz' => [
+                                            'type' => 'object',
+                                            'description' => 'Pour type=quiz : règles et questions (`type`: single|multiple|true_false|blank, `prompt`, `choices`, `answers`).',
+                                            'properties' => [
+                                                'pass_percent' => ['type' => 'integer'],
+                                                'questions' => [
+                                                    'type' => 'array',
+                                                    'items' => [
+                                                        'type' => 'object',
+                                                        'properties' => [
+                                                            'type' => ['type' => 'string', 'enum' => ['single', 'multiple', 'true_false', 'blank']],
+                                                            'prompt' => ['type' => 'string'],
+                                                            'choices' => ['type' => 'array', 'items' => ['type' => 'string']],
+                                                            'answers' => ['type' => 'array', 'items' => ['type' => ['integer', 'boolean', 'string']]],
+                                                            'explanation' => ['type' => 'string'],
+                                                        ],
+                                                        'required' => ['type', 'prompt', 'answers'],
+                                                    ],
+                                                ],
+                                            ],
+                                        ],
+                                    ],
+                                    'required' => ['type'],
+                                ],
+                            ],
+                            'tutorials' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string'], 'description' => 'Raccourci alternatif si la section ne contient que des identifiants de tutos prêts (de find_tutorials).'],
                         ],
-                        'required' => ['title', 'tutorials'],
+                        'required' => ['title'],
                     ],
                 ],
             ], ['title', 'sections']),
@@ -65,19 +106,43 @@ final class BuildCourseTool extends TrainingTool
     {
         $sections = [];
         foreach (is_array($input['sections'] ?? null) ? $input['sections'] : [] as $s) {
-            if (!is_array($s) || !is_string($s['title'] ?? null) || !is_array($s['tutorials'] ?? null)) {
-                throw new RuntimeException('Chaque section a un titre et la liste de ses tutos.');
+            if (!is_array($s) || !is_string($s['title'] ?? null)) {
+                throw new RuntimeException('Chaque section doit avoir un titre et des leçons (ou tutos).');
             }
-            $sections[] = ['title' => $s['title'], 'tutorials' => array_values($s['tutorials'])];
+            if (is_array($s['lessons'] ?? null)) {
+                $sections[] = ['title' => $s['title'], 'lessons' => array_values($s['lessons'])];
+            } elseif (is_array($s['tutorials'] ?? null)) {
+                $sections[] = ['title' => $s['title'], 'tutorials' => array_values($s['tutorials'])];
+            } else {
+                throw new RuntimeException("La section « {$s['title']} » doit contenir `lessons` ou `tutorials`.");
+            }
         }
         $course = $this->courses->assemble($conversation->getWorkspace(), $user, (string) ($input['title'] ?? ''), $input, $sections);
+        $plannedCount = (int) ($course['planned_count'] ?? 0);
 
         return [
             'built' => true,
-            'course' => ['id' => $course['id'], 'title' => $course['title'], 'status' => $course['status'], 'lessons' => $course['lessons_count']],
+            'course' => [
+                'id' => $course['id'],
+                'title' => $course['title'],
+                'status' => $course['status'],
+                'lessons' => $course['lessons_count'],
+                'planned_count' => $plannedCount,
+            ],
+            'sections' => array_map(static fn(array $sec): array => [
+                'id' => $sec['id'],
+                'title' => $sec['title'],
+                'lessons' => array_map(static fn(array $l): array => array_filter([
+                    'id' => $l['id'],
+                    'type' => $l['type'],
+                    'title' => $l['title'],
+                    'planned' => !empty($l['planned']) ? true : null,
+                ], static fn(mixed $v): bool => $v !== null), $sec['lessons']),
+            ], $course['sections']),
             'url' => "/app/courses/{$course['id']}",
-            'next' => "La formation est créée en brouillon. Dis au créateur qu'il peut l'ouvrir pour la compléter (image, autres leçons) ou la voir comme un apprenant ; "
-                . 'propose publish_course quand il veut la mettre à disposition des salariés.',
+            'next' => $plannedCount > 0
+                ? "La formation complète est créée en brouillon avec {$plannedCount} leçon(s) « à produire » (elles bloquent la publication jusqu'à être remplies). Propose au créateur de produire la première leçon « à produire » (en vidéo animée ou en tuto filmé) puis utilise `manage_course_lessons` pour la placer directement dans son emplacement."
+                : "La formation complète est créée en brouillon et toutes ses leçons sont prêtes. Propose au créateur de l'ouvrir pour la vérifier ou de lancer `publish_course` pour la publier aux salariés.",
         ];
     }
 }

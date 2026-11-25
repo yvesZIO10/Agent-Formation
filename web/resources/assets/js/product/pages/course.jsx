@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Copy, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
@@ -37,6 +37,7 @@ const lessonTypes = () => ({
     audio: { label: __('Audio'), icon: Headphones },
     document: { label: __('PDF document'), icon: File },
     quiz: { label: __('Quiz'), icon: ListChecks },
+    planned: { label: __('À produire'), icon: Clock },
 });
 
 /** The kinds of lesson whose content is a file. */
@@ -319,29 +320,35 @@ function TutorialPicker({ tutorials, chosen, multiple, onChange }) {
 /** A lesson, new (`lesson` is `{ type }`, in `section`) or changed: what it shows depends on its kind. */
 function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, onClose }) {
     const fresh = !lesson.id;
-    const withFile = WITH_FILE.includes(lesson.type);
+    const wasPlanned = !fresh && lesson.type === 'planned';
+    const [activeType, setActiveType] = useState(lesson.type);
+    const withFile = WITH_FILE.includes(activeType);
     // A new tutorial lesson may take several tutorials, one lesson each; a lesson changed shows one.
     const [picked, setPicked] = useState(lesson.request_id ? [{ request_id: lesson.request_id, title: lesson.title }] : []);
-    const many = fresh && lesson.type === 'tutorial' && picked.length > 1;
+    const many = fresh && activeType === 'tutorial' && picked.length > 1;
     const [title, setTitle] = useState(lesson.title ?? '');
     const [body, setBody] = useState(lesson.body ?? '');
+    const [brief, setBrief] = useState(lesson.brief ?? '');
     const [file, setFile] = useState(lesson.file ?? null);
     const [downloadable, setDownloadable] = useState(lesson.downloadable ?? false);
     const [resources, setResources] = useState(lesson.resources ?? []);
     // The questions of a quiz are read by its editor only: the programme carries its rules alone.
-    const isQuiz = lesson.type === 'quiz';
-    const [quiz, setQuiz] = useState(isQuiz && fresh ? quizValue(null) : null);
+    const isQuiz = activeType === 'quiz';
+    const [quiz, setQuiz] = useState(isQuiz && (fresh || wasPlanned) ? quizValue(null) : null);
     useEffect(() => {
-        if (isQuiz && !fresh) {
+        if (isQuiz && !fresh && !wasPlanned) {
             api('GET', `${coursePath}/lessons/${lesson.id}/quiz`).then(({ data }) => setQuiz(quizValue(data)), (error) => toast.error(humanError(error)));
+        } else if (isQuiz && (fresh || wasPlanned) && !quiz) {
+            setQuiz(quizValue(null));
         }
-    }, [isQuiz, fresh, coursePath, lesson.id]);
+    }, [isQuiz, fresh, wasPlanned, coursePath, lesson.id]); // eslint-disable-line react-hooks/exhaustive-deps
     // The files sent in this dialog and not yet kept by a save: removed if it closes without one.
     const unsaved = useRef([]);
     useEffect(() => () => {
         unsaved.current.forEach((id) => api('DELETE', `${base}/course-files/${id}`).catch(() => {}));
     }, [base]);
-    const type = lessonTypes()[lesson.type];
+    const allTypes = lessonTypes();
+    const type = allTypes[activeType];
     const save = useSubmit(async ({ url }) => {
         if (many) {
             // One lesson per tutorial, in the order they were ticked, each with the title of its tutorial.
@@ -358,15 +365,16 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
         const content = {
             tutorial: { request_id: picked[0]?.request_id },
             text: { body },
+            planned: { brief },
             link: { url },
             video: { file_id: file?.id },
             audio: { file_id: file?.id, downloadable },
             document: { file_id: file?.id, downloadable },
             quiz: { quiz: quiz && quizInput(quiz) },
-        }[lesson.type];
+        }[activeType];
         const { data } = fresh
-            ? await api('POST', `${coursePath}/sections/${section}/lessons`, { type: lesson.type, title, ...content })
-            : await api('PATCH', `${coursePath}/lessons/${lesson.id}`, { title, ...content });
+            ? await api('POST', `${coursePath}/sections/${section}/lessons`, { type: activeType, title, ...content })
+            : await api('PATCH', `${coursePath}/lessons/${lesson.id}`, { ...(wasPlanned && activeType !== 'planned' ? { type: activeType } : {}), title, ...content });
         // The file of the lesson is kept; one it replaced in this dialog goes.
         unsaved.current = unsaved.current.filter((id) => id !== file?.id);
         onSaved(data);
@@ -403,12 +411,24 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent
-                title={fresh ? type.label : __('Edit the lesson')}
-                className={lesson.type === 'text' || isQuiz ? 'max-w-3xl' : undefined}
+                title={fresh ? type.label : (wasPlanned ? __('Remplir ou modifier la leçon à produire') : __('Edit the lesson'))}
+                className={activeType === 'text' || isQuiz ? 'max-w-3xl' : undefined}
             >
                 <form className="grid gap-4" onSubmit={save.submit} data-testid="lesson-dialog">
                     <FormError submission={save} />
-                    {lesson.type === 'tutorial' && (
+                    {wasPlanned && (
+                        <div className="grid gap-1.5 rounded-md border border-warning/30 bg-warning/10 p-3">
+                            <Label htmlFor="fulfill-type">{__('Contenu de cette leçon')}</Label>
+                            <Select
+                                id="fulfill-type"
+                                value={activeType}
+                                onValueChange={setActiveType}
+                                options={Object.entries(allTypes).map(([k, v]) => ({ value: k, label: k === 'planned' ? __('Garder « À produire »') : v.label }))}
+                            />
+                            <p className="text-xs text-muted-foreground">{__('Choisis un type concret (tuto vidéo, texte, quiz…) pour remplir cet emplacement et débloquer la publication.')}</p>
+                        </div>
+                    )}
+                    {activeType === 'tutorial' && (
                         <>
                             <TutorialPicker
                                 tutorials={tutorials}
@@ -445,11 +465,25 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                         />
                     </div>
                         )}
-                    {lesson.type === 'text' && (
+                    {activeType === 'text' && (
                         <div className="flex h-[50dvh] flex-col overflow-hidden rounded-md border border-separator">
                             <Suspense fallback={<Loading />}>
                                 <DocumentEditor content={lesson.body ?? ''} onChange={setBody} autofocus={false} />
                             </Suspense>
+                        </div>
+                    )}
+                    {activeType === 'planned' && (
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="lesson-brief">{__('Ce qu\'il faudra produire')}</Label>
+                            <Textarea
+                                id="lesson-brief"
+                                rows={4}
+                                maxLength={4000}
+                                value={brief}
+                                onChange={(event) => setBrief(event.target.value)}
+                                placeholder={__('Ex. Vidéo animée 45 s sur les 3 réflexes sécurité, ou tuto filmé dans Excel…')}
+                            />
+                            <p className="text-xs text-muted-foreground">{__('Cette leçon reste marquée « À produire » et bloque la publication tant qu\'elle n\'est pas remplie.')}</p>
                         </div>
                     )}
                     {isQuiz && (quiz
@@ -464,7 +498,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                         : <Loading />)}
                     {withFile && (
                         <div className="grid gap-3">
-                            {lesson.type === 'video' && file?.status === 'ready' && lesson.file?.id === file.id && (
+                            {activeType === 'video' && file?.status === 'ready' && lesson.file?.id === file.id && (
                                 <Suspense fallback={<Loading />}>
                                     <VideoFile master={`${base}/course-files/${file.id}/hls/master`} poster={lesson.poster_url} />
                                 </Suspense>
@@ -485,8 +519,8 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                             )}
                             <FileSender
                                 base={base}
-                                kind={lesson.type}
-                                label={file ? __('Replace the file') : { video: __('Choose a video'), audio: __('Choose an audio file'), document: __('Choose a PDF') }[lesson.type]}
+                                kind={activeType}
+                                label={file ? __('Replace the file') : { video: __('Choose a video'), audio: __('Choose an audio file'), document: __('Choose a PDF') }[activeType]}
                                 onSent={sent}
                             />
                             <p className="text-xs text-muted-foreground">
@@ -494,9 +528,9 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                                     video: __('MP4, MOV, WEBM or MKV, 2 GB at most.'),
                                     audio: __('MP3, M4A, WAV, OGG or AAC, 200 MB at most.'),
                                     document: __('PDF, 100 MB at most.'),
-                                }[lesson.type]}
+                                }[activeType]}
                             </p>
-                            {lesson.type !== 'video' && (
+                            {activeType !== 'video' && (
                             <label className="flex items-center gap-3 text-sm">
                                 <Switch checked={downloadable} onCheckedChange={setDownloadable} />
                                 <span>
@@ -507,7 +541,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                             )}
                         </div>
                     )}
-                    {lesson.type === 'link' && (
+                    {activeType === 'link' && (
                         <Field
                             label={__('Address')}
                             name="url"
@@ -540,8 +574,8 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                     )}
                     <div className="flex justify-end gap-2">
                         <Button type="button" variant="ghost" onClick={onClose}>{fresh ? __('Cancel') : __('Close')}</Button>
-                        <Button type="submit" busy={save.busy} disabled={(lesson.type === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz)}>
-                            {many ? __('Add :count lessons', { count: picked.length }) : fresh ? __('Add the lesson') : __('Save')}
+                        <Button type="submit" busy={save.busy} disabled={(activeType === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz)}>
+                            {many ? __('Add :count lessons', { count: picked.length }) : fresh ? __('Add the lesson') : (wasPlanned && activeType !== 'planned' ? __('Remplir la leçon') : __('Save'))}
                         </Button>
                     </div>
                 </form>
@@ -681,8 +715,12 @@ function Programme({ course, base, coursePath, tutorials, onSaved }) {
                                     )}
                                 >
                                     <GripVertical className="size-4 shrink-0 cursor-grab text-label-3" aria-hidden />
-                                    <Icon className="size-4 shrink-0 text-label-2" aria-hidden />
-                                    <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
+                                    <Icon className={cn('size-4 shrink-0', lesson.type === 'planned' ? 'text-warning' : 'text-label-2')} aria-hidden />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate">{lesson.title}</span>
+                                        {lesson.type === 'planned' && lesson.brief && <span className="block truncate text-xs text-label-3">{lesson.brief}</span>}
+                                    </span>
+                                    {lesson.type === 'planned' && <Badge variant="warning">{__('À produire')}</Badge>}
                                     {lesson.newer_video && <Badge variant="warning">{__('New version')}</Badge>}
                                     <VideoState file={lesson.type === 'video' ? lesson.file : null} />
                                     {lesson.resources?.length > 0 && <span className="flex items-center gap-0.5 text-xs text-label-3"><Paperclip className="size-3" aria-hidden />{lesson.resources.length}</span>}
@@ -761,9 +799,17 @@ function Publication({ course, coursePath, onSaved }) {
     };
     const lessons = course.sections.flatMap((s) => s.lessons);
     const waiting = lessons.filter((l) => l.type === 'video' && l.file?.status !== 'ready');
+    const planned = lessons.filter((l) => l.type === 'planned');
     // What holds the publication back, then what is only advised: as the server checks it, and more.
     const checks = [
         { ok: lessons.length > 0, required: true, label: __('One lesson at least') },
+        {
+            ok: planned.length === 0,
+            required: true,
+            label: planned.length
+                ? __('Leçons à produire (:count) : :names', { count: planned.length, names: planned.slice(0, 3).map((l) => l.title).join(', ') })
+                : __('Toutes les leçons sont produites'),
+        },
         { ok: waiting.length === 0, required: true, label: waiting.length ? __('Videos not ready: :names', { names: waiting.map((l) => l.title).join(', ') }) : __('Every video is ready') },
         { ok: Boolean(course.description), label: __('A description') },
         { ok: course.objectives.length > 0, label: __('What the person will learn') },

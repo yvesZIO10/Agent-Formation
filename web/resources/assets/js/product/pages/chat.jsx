@@ -39,6 +39,7 @@ const toolLabels = () => ({
     start_recording: __('Start the recording'),
     find_tutorials: __('Library searched'),
     build_course: __('Build the course'),
+    manage_course_lessons: __('Programme mis à jour'),
     publish_course: __('Publish the course'),
     read_course: __('Course read'),
     write_quiz: __('Write the quiz'),
@@ -375,6 +376,7 @@ function CourseOfCard({ call, workspace }) {
             ? <p className="text-sm"><span className="font-medium text-label-1">{known.title}</span> <span className="text-label-3">· {__(':n lessons', { n: known.lessons_count })}</span></p>
             : <p className="text-sm text-destructive">{__('This course does not exist.')}</p>;
     }
+    const lessonBadge = { planned: __('À produire'), text: __('Texte'), quiz: __('Quiz'), link: __('Lien'), tutorial: __('Vidéo') };
     return (
         <div className="grid gap-2 text-sm" data-testid="course-plan">
             <p className="font-medium text-label-1">{call.input?.title}</p>
@@ -382,11 +384,26 @@ function CourseOfCard({ call, workspace }) {
                 <div key={i}>
                     <p className="text-label-2">{section.title}</p>
                     <ol className="ml-5 list-decimal text-label-3">
-                        {(section.tutorials || []).map((id, j) => (
-                            <li key={j} className={cn(known && !known[id] && 'text-destructive')}>
-                                {known ? known[id] || __('Tutorial not found in the library') : id}
-                            </li>
-                        ))}
+                        {Array.isArray(section.lessons)
+                            ? section.lessons.map((l, j) => {
+                                const missing = l.type === 'tutorial' && known && !known[l.request_id];
+                                const label = l.title || (l.type === 'tutorial' && known ? known[l.request_id] || __('Tutorial not found in the library') : l.type);
+                                return (
+                                    <li key={j} className={cn(missing && 'text-destructive')}>
+                                        <span>{label}</span>
+                                        {lessonBadge[l.type] && (
+                                            <span className={cn('ml-1.5 text-[11px]', l.type === 'planned' ? 'font-medium text-warning' : 'text-label-3')}>
+                                                · {lessonBadge[l.type]}
+                                            </span>
+                                        )}
+                                    </li>
+                                );
+                            })
+                            : (section.tutorials || []).map((id, j) => (
+                                <li key={j} className={cn(known && !known[id] && 'text-destructive')}>
+                                    {known ? known[id] || __('Tutorial not found in the library') : id}
+                                </li>
+                            ))}
                     </ol>
                 </div>
             ))}
