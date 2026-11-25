@@ -978,13 +978,30 @@ pub fn auditer_et_capturer(
     serde_json::from_str(&brut).map_err(|e| format!("rapport QA JSON invalide : {e}"))
 }
 
-/// Injecte `window.__AUDIO_TIMING`, `window.__WORD_TIMINGS` (quand disponible) et les polices locales `Geist`
-/// dans la composition HTML, et met à jour `data-duration` à la durée totale réelle.
-pub fn injecter_studio_meta(html: &str, timing: &Value, word_timings: &Value) -> String {
+/// Piste musicale studio dédiée (ex. générée via Lyria 3) avec alignement automatique du drop.
+pub struct PisteMusique<'a> {
+    pub chemin: &'a Path,
+    pub offset_s: f64,
+    pub bpm: Option<f64>,
+    pub drop_s: Option<f64>,
+    pub target_drop_s: Option<f64>,
+}
+
+/// Injecte `window.__AUDIO_TIMING`, `window.__WORD_TIMINGS`, `window.__MUSIC_TIMING` (quand disponibles)
+/// et les polices locales `Geist` dans la composition HTML, et met à jour `data-duration` à la durée totale réelle.
+pub fn injecter_studio_meta(
+    html: &str,
+    timing: &Value,
+    word_timings: &Value,
+    music_timing: &Value,
+) -> String {
     let mut out = injecter_timing(html, timing);
     let mut extra = String::new();
     if !word_timings.is_null() {
         extra.push_str(&format!("<script>window.__WORD_TIMINGS={word_timings};</script>"));
+    }
+    if !music_timing.is_null() {
+        extra.push_str(&format!("<script>window.__MUSIC_TIMING={music_timing};</script>"));
     }
     if !out.contains("vendor/fonts/geist-400.woff2") {
         extra.push_str(
@@ -1050,6 +1067,7 @@ fn mixer_audio_cinema(
     debuts_ms: &[u64],
     sfx: &[(PathBuf, u64, f64)],
     soundtrack: Option<&Path>,
+    musique: Option<&PisteMusique<'_>>,
     tapis_musical: bool,
     duree_ms: u64,
     tempo: Option<f64>,
@@ -1092,6 +1110,11 @@ fn mixer_audio_cinema(
         "music_bed": tapis_musical,
         "end_fade_s": end_fade_s.max(0.0),
         "soundtrack_path": soundtrack.map(|p| p.display().to_string()),
+        "music_path": musique.map(|m| m.chemin.display().to_string()),
+        "music_offset_s": musique.map(|m| m.offset_s.max(0.0)).unwrap_or(0.0),
+        "music_bpm": musique.and_then(|m| m.bpm),
+        "music_drop_s": musique.and_then(|m| m.drop_s),
+        "music_target_drop_s": musique.and_then(|m| m.target_drop_s),
         "tracks": tracks_json,
         "sfx": sfx_json,
     });
@@ -1124,6 +1147,7 @@ pub fn monter_2d(
     debuts_ms: &[u64],
     sfx: &[(PathBuf, u64, f64)],
     soundtrack: Option<&Path>,
+    musique: Option<&PisteMusique<'_>>,
     tapis_musical: bool,
     duree_ms: u64,
     tempo: Option<f64>,
@@ -1136,7 +1160,8 @@ pub fn monter_2d(
     let s = |ms: u64| format!("{:.3}", ms as f64 / 1000.0);
     let a_voix = !pistes.is_empty();
     let a_sfx = !sfx.is_empty();
-    let a_mus = soundtrack.is_some();
+    let mus_eff = musique.map(|m| m.chemin).or(soundtrack);
+    let a_mus = mus_eff.is_some();
     let son = a_voix || a_sfx || a_mus;
 
     // Fast path cinéma : mix-audio.mjs (3-band sidechain + calibration +9 dB par phrase + loudnorm -14 LUFS)
@@ -1148,6 +1173,7 @@ pub fn monter_2d(
             debuts_ms,
             sfx,
             soundtrack,
+            musique,
             tapis_musical,
             duree_ok,
             tempo,
@@ -1288,7 +1314,7 @@ pub fn monter_2d(
         args.push("-i".into());
         args.push(sfx_path.display().to_string());
     }
-    if let Some(mus_path) = soundtrack {
+    if let Some(mus_path) = mus_eff {
         args.push("-i".into());
         args.push(mus_path.display().to_string());
     }
@@ -1349,6 +1375,20 @@ mod tests {
         let out = injecter_timing(html, &json!({"total_ms": 24500, "scenes": [{"step": 1, "start": 0, "duration": 24500}]}));
         assert!(out.contains("data-duration=\"24.500\""));
         assert!(out.contains("window.__AUDIO_TIMING="));
+    }
+
+    #[test]
+    fn injecter_studio_meta_injecte_word_et_music_timings() {
+        let html = r#"<html><head><meta charset="utf-8"></head><body><svg id="s"></svg><script>window.seek=()=>{};</script></body></html>"#;
+        let out = injecter_studio_meta(
+            html,
+            &json!({"total_ms": 20000, "scenes": []}),
+            &json!({"words": [{"word": "Klara", "start": 1.2, "end": 1.6}]}),
+            &json!({"bpm": 124.0, "beat_s": 0.4839, "drop_s": 8.4, "target_drop_s": 5.0, "offset_s": 3.4}),
+        );
+        assert!(out.contains("window.__WORD_TIMINGS="));
+        assert!(out.contains("window.__MUSIC_TIMING="));
+        assert!(out.contains("vendor/fonts/geist-400.woff2"));
     }
 
     #[test]

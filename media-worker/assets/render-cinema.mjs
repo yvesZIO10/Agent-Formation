@@ -227,7 +227,8 @@ async function main() {
   let workerResults = [];
   try {
     const executablePath = process.env.HYPERFRAMES_BROWSER_PATH || '/usr/local/bin/chromium-offline';
-    const workers = Math.min(4, Math.max(1, os.cpus().length), totalFrames);
+    const maxWorkers = useCpu2d ? 6 : 4;
+    const workers = Math.min(maxWorkers, Math.max(1, os.cpus().length), totalFrames);
     const chunkSize = Math.ceil(totalFrames / workers);
     const jobs = [];
     for (let w = 0; w < workers; w++) {

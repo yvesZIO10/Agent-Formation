@@ -59,6 +59,7 @@ const toolLabels = () => ({
     draft_2d_video: 'Vidéo animée préparée',
     fetch_stock_media: 'Banque photo préparée',
     prepare_voiceover: 'Voix off & timings Whisper prêts',
+    generate_music: 'Bande-son composée',
     generate_scene_videos: 'Plans vidéo générés',
     generate_scene_images: 'Visuels studio générés',
     render_2d_video: 'Rendre la vidéo finale',

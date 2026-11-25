@@ -25,6 +25,7 @@ use Conversation\Application\Tools\EditVideoTool;
 use Conversation\Application\Tools\Draft2dSceneTool;
 use Conversation\Application\Tools\Draft2dVideoTool;
 use Conversation\Application\Tools\FetchStockMediaTool;
+use Conversation\Application\Tools\GenerateMusicTool;
 use Conversation\Application\Tools\GenerateSceneImagesTool;
 use Conversation\Application\Tools\GenerateSceneVideosTool;
 use Conversation\Application\Tools\ManageCourseLessonsTool;
@@ -63,6 +64,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         Draft2dVideoTool::class,
         FetchStockMediaTool::class,
         PrepareVoiceoverTool::class,
+        GenerateMusicTool::class,
         GenerateSceneImagesTool::class,
         GenerateSceneVideosTool::class,
         MemoryTool::class,
