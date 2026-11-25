@@ -18,6 +18,8 @@ class ConversationToolbox
     /** Validate, record, and later publish, assign, send to employees. */
     public const CONFIRMED = [
         'validate_scenario',
+        // A montage replaces the video its learners see (23/11): after the preview, on a click.
+        'mount_video',
         'start_recording',
         'build_course',
         'publish_course',

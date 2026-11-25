@@ -281,7 +281,26 @@ class WorkspaceEntity
         if (mb_strlen($welcome) > 500) {
             throw new \InvalidArgumentException('Write the welcome in 500 characters at most.');
         }
-        $this->appearance = ['accent' => $accent === '' ? null : $accent, 'welcome' => $welcome === '' ? null : $welcome];
+        $this->appearance = ['accent' => $accent === '' ? null : $accent, 'welcome' => $welcome === '' ? null : $welcome]
+            + array_intersect_key($this->appearance ?? [], ['captions' => true]);
+    }
+
+    /**
+     * The style of the subtitles of its videos, as Agent\Application\Captions reads it: only the fields chosen.
+     *
+     * @return array<string,string|bool>
+     */
+    public function getCaptions(): array
+    {
+        $captions = $this->appearance['captions'] ?? [];
+
+        return is_array($captions) ? $captions : [];
+    }
+
+    /** @param array<string,string|bool> $captions checked by Agent\Application\Captions::read */
+    public function setCaptions(array $captions): void
+    {
+        $this->appearance = ['captions' => $captions] + ($this->appearance ?? []);
     }
 
     public function showsAssistantNames(): bool

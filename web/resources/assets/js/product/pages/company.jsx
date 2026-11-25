@@ -166,13 +166,15 @@ function Logo({ company, reload }) {
     );
 }
 
-/** The colour and the welcome of the space of the members (lot 6, palier 7, PR 5). */
+/** The colour and the welcome of the space of the members (lot 6, palier 7, PR 5), and the subtitles of its videos (23/11). */
 function Appearance({ company, reload }) {
     const { reload: reloadSession } = useSession();
     const [accent, setAccent] = useState(company.appearance?.accent ?? '');
     const [welcome, setWelcome] = useState(company.appearance?.welcome ?? '');
+    const [captions, setCaptions] = useState(company.appearance?.captions ?? { size: 'medium', color: '#ffffff', plate: 'dark', position: 'bottom', burned: false, shown: true });
+    const caption = (key) => (value) => setCaptions((c) => ({ ...c, [key]: value }));
     const submission = useSubmit(async () => {
-        await api('PUT', `/api/workspaces/${company.id}/appearance`, { accent, welcome });
+        await api('PUT', `/api/workspaces/${company.id}/appearance`, { accent, welcome, captions });
         await Promise.all([reload(), reloadSession()]);
         toast.success(__('Appearance saved: your members see it at once.'));
     });
@@ -189,6 +191,29 @@ function Appearance({ company, reload }) {
                 <div className="grid gap-1.5">
                     <Label htmlFor="appearance-welcome">{__('Welcome')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
                     <Textarea id="appearance-welcome" rows={3} maxLength={500} value={welcome} onChange={(e) => setWelcome(e.target.value)} placeholder={__('Welcome to the training space of :company.', { company: company.name })} />
+                </div>
+                <div className="grid gap-3 border-t border-hairline pt-4" data-testid="appearance-captions">
+                    <div>
+                        <p className="text-sm font-medium">{__('Subtitles of the videos')}</p>
+                        <p className="text-sm text-muted-foreground">{__('How new videos start. Each video can then be retouched from the agent.')}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                        <Segmented label={__('Size')} value={captions.size} onChange={caption('size')} options={[['small', __('Small')], ['medium', __('Medium')], ['large', __('Large')]]} />
+                        <Segmented label={__('Position')} value={captions.position} onChange={caption('position')} options={[['bottom', __('At the bottom')], ['top', __('Top')]]} />
+                        <Segmented label={__('Background')} value={captions.plate} onChange={caption('plate')} options={[['none', __('No background')], ['dark', __('Dark')], ['light', __('Light')]]} />
+                    </div>
+                    <div className="grid justify-items-start gap-1.5">
+                        <Label htmlFor="appearance-captions-color">{__('Text colour')}</Label>
+                        <ColorPicker id="appearance-captions-color" value={captions.color} onChange={(v) => caption('color')(v || '#ffffff')} aria-label={__('Text colour')} />
+                    </div>
+                    <label className="flex items-center gap-3 text-sm">
+                        <Switch checked={captions.burned} onCheckedChange={caption('burned')} />
+                        {__('Burned into the image (the learner can no longer hide them)')}
+                    </label>
+                    <label className="flex items-center gap-3 text-sm">
+                        <Switch checked={captions.shown} disabled={captions.burned} onCheckedChange={caption('shown')} />
+                        {__('Shown when the video opens')}
+                    </label>
                 </div>
                 <Button type="submit" busy={submission.busy} className="justify-self-start">{__('Save')}</Button>
             </form>

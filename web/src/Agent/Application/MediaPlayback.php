@@ -53,7 +53,16 @@ class MediaPlayback
             'failure_reason' => $asset->getFailureReason(),
             'poster_url' => $image($output['poster'] ?? null),
             'master_url' => $ready ? "{$base}/hls/master" : null,
-            'subtitles_url' => $ready ? "{$base}/subtitles" : null,
+            // Burned into the image by the montage, they are not drawn a second time by the player (23/11).
+            'subtitles_url' => $ready && ($output['burned'] ?? false) !== true ? "{$base}/subtitles" : null,
+            'captions' => Captions::of($asset) + ['size_px' => Captions::SIZES[Captions::of($asset)['size']]],
+            // The preview of a retouch, before its montage: the title screen and a step with its subtitles.
+            'retouch' => [
+                'status' => $asset->getRetouch(),
+                'title_url' => $image($asset->getNarration()['preview']['images']['title'] ?? null),
+                'caption_url' => $image($asset->getNarration()['preview']['images']['caption'] ?? null),
+                'montage' => $asset->getMontage(),
+            ],
             'chapters' => array_map(fn(array $c): array => $c + [
                 'thumbnail_url' => $image($output['thumbnails'][(string) $c['step']] ?? null),
                 'image_url' => $image($output['guide'][(string) $c['step']] ?? null),
@@ -87,14 +96,16 @@ class MediaPlayback
     }
 
     /**
-     * The title of the tutorial: the title of its conversation; without one,
-     * the short title Claude gave the request, or the first line of what was
-     * asked while there is none.
+     * The title of the tutorial: the one of the request, given by the creator
+     * or made by Claude from what was asked; without one, the title of its
+     * conversation, or the first line of what was asked. The conversation
+     * comes after (essai du 23/11): it is titled by its first message, which
+     * can be a greeting.
      */
     public function tutorialTitle(MediaAssetEntity $asset): string
     {
         $request = $asset->getTrainingRequest();
-        $title = $this->conversationTitle($request) ?: (string) $request->getTitle();
+        $title = trim((string) $request->getTitle()) ?: $this->conversationTitle($request);
         if ($title === '') {
             $title = trim(strtok($request->getPrompt(), "\n") ?: '');
         }
