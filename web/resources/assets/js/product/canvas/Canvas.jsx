@@ -446,7 +446,10 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onCl
 
     return (
         <aside
-            className={cn('relative flex w-full flex-col border-l border-hairline bg-surface', wide ? 'md:w-[min(72vw,1200px)]' : 'md:w-[var(--canvas-width)]')}
+            className={cn(
+                'fixed inset-0 z-40 flex w-full flex-col bg-surface md:relative md:inset-auto md:z-auto md:border-l md:border-hairline',
+                wide ? 'md:w-[min(72vw,1200px)]' : 'md:w-[var(--canvas-width)]',
+            )}
             style={{ '--canvas-width': `${width}px` }}
             aria-label={__('Canvas')}
             data-testid="canvas"

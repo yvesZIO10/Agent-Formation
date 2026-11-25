@@ -315,6 +315,40 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
         const lang = match ? match[1] : 'text';
 
         if (nativeCode) {
+            if (lang.toLowerCase() === 'mermaid') {
+                const box = document.createElement('div');
+                box.className = 'mermaid-block';
+                box.setAttribute('data-mermaid', encodeURIComponent(rawText));
+
+                const head = document.createElement('div');
+                head.className = 'code-header';
+
+                const label = document.createElement('span');
+                label.className = 'code-lang';
+                label.textContent = 'diagramme';
+
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.className = 'code-copy';
+                copyBtn.setAttribute('data-code', encodeURIComponent(rawText));
+                copyBtn.textContent = __('Copy');
+
+                head.appendChild(label);
+                head.appendChild(copyBtn);
+
+                const canvas = document.createElement('div');
+                canvas.className = 'mermaid-canvas';
+                const fallback = document.createElement('pre');
+                fallback.className = 'mermaid-source';
+                fallback.textContent = rawText;
+                canvas.appendChild(fallback);
+
+                box.appendChild(head);
+                box.appendChild(canvas);
+                pre.replaceWith(box);
+                return;
+            }
+
             // Product React UI: render real syntax-highlighted block with language header & Copy button (no <x-code>).
             el.classList.add('hljs');
             const box = document.createElement('div');

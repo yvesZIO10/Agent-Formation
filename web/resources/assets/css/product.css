@@ -245,6 +245,22 @@
 /* KaTeX display blocks */
 .prose-thread .katex-block { overflow-x: auto; padding: 8px 0; text-align: center; }
 
+/* Native Mermaid diagrams inside chat */
+.prose-thread .mermaid-block { margin: 12px 0; border-radius: 12px; border: 1px solid var(--stroke); background: var(--surface-2); overflow: hidden; }
+.prose-thread .mermaid-block .code-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--hairline); background: var(--fill-1); font-size: 12px; color: var(--label-3); }
+.prose-thread .mermaid-block .code-lang { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 500; }
+.prose-thread .mermaid-block .code-copy { font-size: 12px; color: var(--label-2); padding: 2px 8px; border-radius: 6px; transition: background-color 150ms, color 150ms; }
+.prose-thread .mermaid-block .code-copy:hover { background: var(--fill-2); color: var(--label-1); }
+.prose-thread .mermaid-canvas { padding: 16px; overflow-x: auto; display: flex; justify-content: center; }
+.prose-thread .mermaid-canvas svg { max-width: 100%; height: auto; }
+.prose-thread .mermaid-source { margin: 0; font-size: 12.5px; color: var(--label-2); background: transparent; padding: 0; }
+
+/* Clean print / Save as PDF of a conversation */
+@media print {
+  aside, header, form, [data-testid="scroll-to-bottom"], [data-testid="suggestions"] { display: none !important; }
+  main#content { overflow: visible !important; height: auto !important; border: 0 !important; }
+}
+
 /* Highlight.js syntax tokens (light + dark) */
 .hljs-comment, .hljs-quote { color: #6a737d; font-style: italic; }
 .hljs-keyword, .hljs-selector-tag, .hljs-subst { color: #cf222e; font-weight: 500; }

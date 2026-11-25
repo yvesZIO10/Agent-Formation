@@ -143,6 +143,26 @@ class ConversationTurns
         return true;
     }
 
+    /**
+     * In-place user message edit: rewrites the prompt text, discards all messages after it
+     * so Claude answers freshly from that exact point (Claude.ai / ChatGPT edit & replay).
+     */
+    public function editAndTruncate(ConversationEntity $conversation, ConversationMessageEntity $target, string $newText): void
+    {
+        $target->rewrite([['type' => 'text', 'text' => $newText]]);
+        foreach ($this->messages($conversation) as $message) {
+            if ($message->getPosition() > $target->getPosition()) {
+                $this->em->remove($message);
+            }
+        }
+        $conversation->touch();
+        $this->em->flush();
+        $this->events->append($conversation, 'regenerate', [
+            'after_message_id' => (string) $target->getId(),
+            'edited_text' => $newText,
+        ]);
+    }
+
     private function stopRequested(ConversationEntity $conversation): bool
     {
         if (microtime(true) - $this->lastStopCheck < self::STOP_SECONDS) {
@@ -1072,7 +1092,14 @@ class ConversationTurns
             'id' => (string) $file->getId(),
             'name' => $file->getName(),
             'kind' => $file->getKind(),
+            'media_type' => $file->getMediaType(),
             'size' => $file->getSize(),
+            'url' => sprintf(
+                '/api/workspaces/%s/conversations/%s/files/%s',
+                $file->getWorkspace()->getId(),
+                $file->getConversation()->getId(),
+                $file->getId(),
+            ),
         ];
     }
 
