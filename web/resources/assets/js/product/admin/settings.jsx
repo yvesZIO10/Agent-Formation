@@ -754,7 +754,40 @@ const PAGES = () => ({
     },
     openrouter: {
         title: 'OpenRouter',
-        sections: [{ fields: [secret('openrouter.api_key', __('OpenRouter API key'), { hint: [__('The models of the catalog, other than Claude, go through OpenRouter with this key. It stays on the server.'), __('Every call refuses the providers that store the data or train on it.')] })] }],
+        sections: [
+            {
+                fields: [
+                    secret('openrouter.api_key', __('OpenRouter API key'), {
+                        hint: [
+                            __('The models of the catalog, other than Claude, go through OpenRouter with this key. It stays on the server.'),
+                            __('Every call refuses the providers that store the data or train on it.'),
+                        ],
+                    }),
+                ],
+            },
+            {
+                title: __('AI video generation'),
+                fields: [
+                    {
+                        key: 'openrouter.video_model',
+                        type: 'select',
+                        label: __('Video model'),
+                        default: 'google/veo-3.1',
+                        wide: true,
+                        options: opts([
+                            ['google/veo-3.1', 'Google Veo 3.1 (cinéma 1080p — recommandé)'],
+                            ['google/veo-3.1-fast', 'Google Veo 3.1 Fast (rapide 1080p)'],
+                            ['bytedance/seedance-2.5', 'ByteDance Seedance 2.5 (1080p, tous formats)'],
+                            ['black-forest-labs/flux-3-video', 'Black Forest Labs FLUX.3 Video (cinéma 1080p)'],
+                            ['alibaba/wan-3.0-prime', 'Alibaba Wan 3.0 Prime (rapide 1080p)'],
+                            ['x-ai/grok-imagine-video-1.5', 'Grok Imagine Video 1.5 (1080p)'],
+                            ['google/gemini-omni-1.2-flash', 'Google Gemini Omni 1.2 Flash (1080p)'],
+                        ]),
+                        hint: __('Used when the agent embeds AI-generated video clips inside animated lessons.'),
+                    },
+                ],
+            },
+        ],
     },
     'identity-providers/google': provider('google', 'Google', { urlLabel: __('Authorized redirect URI') }),
     'identity-providers/github': provider('github', 'GitHub', { urlLabel: __('Authorization callback URL') }),

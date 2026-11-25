@@ -374,10 +374,10 @@ class MediaJobs
     }
 
     /**
-     * Extracts ordered modular scenes (`[{step, html, transition}]`) when built via `draft_2d_scene`.
+     * Extracts ordered modular scenes (`[{step, html, transition, video_asset}]`) when built via `draft_2d_scene`.
      *
      * @param array<string,mixed> $comp
-     * @return list<array{step:int,html:string,transition:string}>
+     * @return list<array{step:int,html:string,transition:string,video_asset:?string}>
      */
     private function modularScenesPayload(array $comp): array
     {
@@ -391,10 +391,12 @@ class MediaJobs
             if (!is_array($s) || !is_string($s['html'] ?? null) || $s['html'] === '') {
                 continue;
             }
+            $videoAsset = is_string($s['video_asset'] ?? null) && $s['video_asset'] !== '' ? $s['video_asset'] : null;
             $out[] = [
                 'step' => (int) ($s['step'] ?? (count($out) + 1)),
                 'html' => $s['html'],
                 'transition' => is_string($s['transition'] ?? null) ? $s['transition'] : 'wipe_left',
+                'video_asset' => $videoAsset,
             ];
         }
 

@@ -28,6 +28,8 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.json': 'application/json; charset=utf-8',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
@@ -92,12 +94,14 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
     // Support modular multi-scene iframe orchestrator: audit the active scene iframe's document when present!
     let targetDoc = document;
     let targetWin = window;
+    let hasAiVideo = false;
     const frames = Array.from(document.querySelectorAll('iframe.scene-frame'));
     if (frames.length > 0) {
       let best = null;
       let bestZ = -Infinity;
       for (const f of frames) {
-        const cs = getComputedStyle(f);
+        const container = f.closest('.scene-stage') || f;
+        const cs = getComputedStyle(container);
         if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') <= 0.1) continue;
         const z = parseInt(cs.zIndex, 10) || 0;
         if (z >= bestZ) {
@@ -108,7 +112,11 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
       if (best && best.contentDocument && best.contentWindow) {
         targetDoc = best.contentDocument;
         targetWin = best.contentWindow;
+        const st = best.closest('.scene-stage');
+        if (st && st.querySelector('video.scene-ai-video')) hasAiVideo = true;
       }
+    } else if (document.querySelector('video')) {
+      hasAiVideo = true;
     }
 
     const W = 1920;
@@ -195,7 +203,7 @@ async function auditCurrentFrame(page, sceneIndex, timeSec) {
     const textLeaves = [];
     const cards = [];
     const canvases = [];
-    let visibleForegroundCount = 0;
+    let visibleForegroundCount = hasAiVideo ? 1 : 0;
 
     for (const el of allEls) {
       const tag = el.tagName;
@@ -575,6 +583,17 @@ async function main() {
           f.addEventListener('load', done, { once: true });
           setTimeout(resolve, 6000);
         }
+      })));
+      // Preload AI video poster images so preview screenshots always show the real video frame
+      const posters = Array.from(document.querySelectorAll('video.scene-ai-video'))
+        .map((v) => v.getAttribute('poster'))
+        .filter(Boolean);
+      await Promise.all(posters.map((src) => new Promise((resolve) => {
+        const img = new Image();
+        img.onload = resolve;
+        img.onerror = resolve;
+        img.src = src;
+        setTimeout(resolve, 4000);
       })));
     });
 

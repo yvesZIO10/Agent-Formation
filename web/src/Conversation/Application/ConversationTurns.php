@@ -47,7 +47,7 @@ class ConversationTurns
     private const MAX_ROUNDS = 20;
 
     /** A turn older than this died with its process: the thread is free again. */
-    private const STALE_SECONDS = 540;
+    private const STALE_SECONDS = 660;
 
     /** Text is written by pieces of this size, or this often, whichever comes first. */
     private const DELTA_BYTES = 200;

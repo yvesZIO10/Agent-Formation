@@ -68,7 +68,11 @@ final class Draft2dSceneTool extends TrainingTool
                     . '1) Consacre toute la richesse à CETTE scène (250–450 lignes) : un sujet héros massif (≥ 60 % de l\'écran), ombres 3 couches réalistes, micro-interactions physiques (curseur qui se déplace et clique, barre liquide `Motion.dualSpring`, compteurs animés, courbes vectorielles qui se dessinent). '
                     . '2) RÈGLE « SHOW, DON\'T TELL » : la voix explique, l\'écran MONTRE une action concrète en direct (max 5–7 mots de titre, ZÉRO liste à puces `01/02/03`, ZÉRO gros rond décoratif vide, ZÉRO slide PowerPoint). Varie radicalement le cadrage et la couleur de fond d\'une scène à l\'autre ! '
                     . '3) Physique de ressorts analytiques via `<script src="vendor/motion-physics.js"></script>` (`Motion.spring`, `Motion.multiSpring`, `Motion.dualSpring`, `Motion.remap`, `Motion.staggerAsym`), zéro transition CSS, zéro `will-change` sur du texte zoomé. Chiffres en `white-space: nowrap; font-variant-numeric: tabular-nums;`, bande basse de 130 px libre pour les sous-titres. '
-                    . '4) Librairies locales disponibles dans la scène : `vendor/motion-physics.js`, `vendor/anime.min.js`, `vendor/three.min.js`, `vendor/lucide.min.js`, `vendor/open-peeps.js`, `vendor/studio-kit.css`, `logo.png`.'],
+                    . '4) Librairies locales disponibles dans la scène : `vendor/motion-physics.js`, `vendor/anime.min.js`, `vendor/three.min.js`, `vendor/lucide.min.js`, `vendor/open-peeps.js`, `vendor/studio-kit.css`, `logo.png`. '
+                    . '5) **INCRUSTATION VIDÉO IA (`assets/<nom>.mp4` créé par `generate_scene_videos`)** : '
+                    . 'Pour un fond cinéma plein écran, passe `video_asset: "assets/nom.mp4"`, mets `html, body { background: transparent; }`, ajoute un voile dégradé sombre (`linear-gradient`) pour la lisibilité et anime tes titres/cartes par-dessus. '
+                    . 'Pour un encart vidéo dans un cadre arrondi / écran partagé / mockup, passe `video_asset: "assets/nom.mp4"` ET place `<div data-ai-video="assets/nom.mp4" style="position:absolute; left:920px; top:140px; width:880px; height:640px; border-radius:28px;"></div>` dans le HTML (ajoute `data-layer="behind"` si tu veux des badges/textes HTML par-dessus cet encart transparent).'],
+                'video_asset' => ['type' => 'string', 'description' => 'Chemin local d\'un plan vidéo IA généré par `generate_scene_videos` à incruster dans cette scène, ex. "assets/intro_bureau.mp4".'],
                 'transition' => ['type' => 'string', 'enum' => self::TRANSITIONS, 'description' => 'Transition physique cinéma avec flou directionnel de mouvement (`push_left` whip-pan horizontal, `push_up` whip-tilt vertical, `clock_wipe` balayage radial, `wipe_left`, `wipe_up`, `circle_reveal`, `zoom_in`, `morph_flash`, `cut`). Jamais un simple fondu mou.'],
                 'sfx' => [
                     'type' => 'array',
@@ -122,6 +126,16 @@ final class Draft2dSceneTool extends TrainingTool
             ? $input['transition']
             : ($sceneNum === 1 ? 'cut' : 'wipe_left');
         $voiceText = is_string($input['voice_text'] ?? null) ? trim($input['voice_text']) : '';
+        $videoAsset = null;
+        if (is_string($input['video_asset'] ?? null)) {
+            $candidate = strtolower(trim($input['video_asset']));
+            if (preg_match('/\Aassets\/[a-z0-9][a-z0-9_-]{0,40}\.mp4\z/', $candidate) === 1) {
+                $videoAsset = $candidate;
+            }
+        }
+        if ($videoAsset === null && preg_match('/data-ai-video\s*=\s*["\'](assets\/[a-z0-9][a-z0-9_-]{0,40}\.mp4)["\']/i', $html, $vm) === 1) {
+            $videoAsset = strtolower($vm[1]);
+        }
 
         $sfx = [];
         foreach (is_array($input['sfx'] ?? null) ? array_slice($input['sfx'], 0, 10) : [] as $item) {
@@ -190,6 +204,7 @@ final class Draft2dSceneTool extends TrainingTool
             'html' => $html,
             'transition' => $transition,
             'sfx' => $sfx,
+            'video_asset' => $videoAsset,
         ];
         uksort($modular, static fn(string $a, string $b): int => (int) $a <=> (int) $b);
 

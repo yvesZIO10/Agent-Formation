@@ -315,13 +315,54 @@ pub fn preparer_dossier(dossier: &Path, html: &str, logo: Option<&Path>) -> Resu
     fs::write(dossier.join("index.html"), html).map_err(|e| e.to_string())
 }
 
+/// Une scène isolée dans le moteur modulaire scène-par-scène (optionnellement accompagnée d'un plan vidéo IA).
+#[derive(Clone, Debug)]
+pub struct SceneModulaire {
+    pub num: usize,
+    pub html: String,
+    pub transition: String,
+    pub video_asset: Option<String>,
+}
+
+/// Vérifie qu'un chemin de vidéo IA locale reste strictement dans `assets/<nom>.mp4`.
+pub fn valider_asset_video(chemin: &str) -> Option<String> {
+    let clean = chemin.trim().to_ascii_lowercase();
+    let nom = clean.strip_prefix("assets/")?;
+    let base = nom.strip_suffix(".mp4")?;
+    if base.is_empty()
+        || base.len() > 48
+        || base.contains("..")
+        || !base
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-'))
+    {
+        return None;
+    }
+    Some(format!("assets/{base}.mp4"))
+}
+
+/// Extrait `data-ai-video="assets/nom.mp4"` si la scène déclare un encart vidéo dans son HTML.
+fn detecter_video_html(html: &str) -> Option<String> {
+    let lower = html.to_ascii_lowercase();
+    let idx = lower.find("data-ai-video=")?;
+    let rest = &lower[idx + 14..];
+    let quote = rest.as_bytes().first().copied()?;
+    if quote != b'"' && quote != b'\'' {
+        return None;
+    }
+    let after = &rest[1..];
+    let end = after.find(quote as char)?;
+    valider_asset_video(&after[..end])
+}
+
 /// Prépare un dossier HyperFrames modulaire scène-par-scène :
 /// chaque scène est isolée dans `scenes/scene_N.html` (CSS/JS 100 % isolés, accès identique à `vendor/` et `logo.png`),
-/// pilotée par un orchestrateur maître `index.html` qui gère `window.__AUDIO_TIMING` (converti en secondes !)
-/// et les transitions physiques (`wipe_left`, `wipe_up`, `circle_reveal`, `zoom_in`, `morph_flash`, `cut`).
+/// pilotée par un orchestrateur maître `index.html` qui gère `window.__AUDIO_TIMING` (converti en secondes !),
+/// les transitions cinéma avec flou directionnel (`push_left`, `push_up`, `clock_wipe`, etc.)
+/// et l'incrustation native de plans vidéo IA (`<video class="scene-ai-video" data-start="..." data-duration="...">`).
 pub fn preparer_scenes_modulaires(
     dossier: &Path,
-    scenes: &[(usize, String, String)],
+    scenes: &[SceneModulaire],
     timing: &Value,
     logo: Option<&Path>,
 ) -> Result<(), String> {
@@ -351,26 +392,54 @@ pub fn preparer_scenes_modulaires(
         fs::copy(fichier_logo, dir_scenes.join("logo.png")).map_err(|e| e.to_string())?;
     }
 
-    let mut iframes = String::new();
+    let total_ms = timing["total_ms"].as_u64().unwrap_or(10_000).max(1000);
+    let total_s_f = total_ms as f64 / 1000.0;
+    let total_s = format!("{:.3}", total_s_f);
+    let raw_timing = timing["scenes"].as_array();
+
+    let mut stages_html = String::new();
     let mut transitions_js = Vec::new();
-    for (idx, (num, html, transition)) in scenes.iter().enumerate() {
-        verifier_html(html)?;
-        let fname = format!("scene_{num}.html");
-        fs::write(dir_scenes.join(&fname), html).map_err(|e| e.to_string())?;
-        let tr = match transition.as_str() {
+    for (idx, sc) in scenes.iter().enumerate() {
+        verifier_html(&sc.html)?;
+        let fname = format!("scene_{}.html", sc.num);
+        fs::write(dir_scenes.join(&fname), &sc.html).map_err(|e| e.to_string())?;
+        let tr = match sc.transition.as_str() {
             "wipe_left" | "wipe_up" | "push_left" | "push_up" | "clock_wipe" | "circle_reveal"
-            | "zoom_in" | "morph_flash" | "cut" => transition.as_str(),
+            | "zoom_in" | "morph_flash" | "cut" => sc.transition.as_str(),
             _ => "push_left",
         };
         transitions_js.push(format!("\"{tr}\""));
-        iframes.push_str(&format!(
-            r#"  <iframe class="scene-frame" id="sc-{idx}" src="scenes/{fname}" scrolling="no"></iframe>
+
+        let (start_s, dur_s) = raw_timing
+            .and_then(|arr| arr.get(idx))
+            .and_then(|v| Some((v["start"].as_f64()? / 1000.0, (v["duration"].as_f64()? / 1000.0).max(0.5))))
+            .unwrap_or_else(|| {
+                let step = total_s_f / (scenes.len().max(1) as f64);
+                (idx as f64 * step, step)
+            });
+
+        let video_opt = sc
+            .video_asset
+            .as_deref()
+            .and_then(valider_asset_video)
+            .or_else(|| detecter_video_html(&sc.html));
+
+        let video_tag = match video_opt {
+            Some(va) => format!(
+                r#"    <video class="scene-ai-video" id="vid-{idx}" data-scene-idx="{idx}" data-asset="{va}" src="{va}" poster="{va}.poster.jpg" muted playsinline preload="auto" data-start="{start_s:.3}" data-duration="{dur_s:.3}" data-track-index="0" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:1;background:url('{va}.poster.jpg') center/cover no-repeat;"></video>
+"#
+            ),
+            None => String::new(),
+        };
+
+        stages_html.push_str(&format!(
+            r#"  <div class="scene-stage" id="stage-{idx}">
+{video_tag}    <iframe class="scene-frame" id="sc-{idx}" src="scenes/{fname}" scrolling="no" allowtransparency="true"></iframe>
+  </div>
 "#
         ));
     }
 
-    let total_ms = timing["total_ms"].as_u64().unwrap_or(10_000).max(1000);
-    let total_s = format!("{:.3}", total_ms as f64 / 1000.0);
     let transitions_arr = transitions_js.join(",");
     let master = format!(
         r#"<!DOCTYPE html>
@@ -383,11 +452,15 @@ pub fn preparer_scenes_modulaires(
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{ width: 1920px; height: 1080px; overflow: hidden; background: #0B0D12; }}
   #root {{ position: relative; width: 1920px; height: 1080px; overflow: hidden; }}
+  .scene-stage {{
+    position: absolute; inset: 0; width: 1920px; height: 1080px;
+    overflow: hidden; opacity: 0; visibility: hidden; z-index: 1;
+    transform-origin: center center;
+  }}
   .scene-frame {{
     position: absolute; inset: 0; width: 1920px; height: 1080px;
     border: 0; display: block; pointer-events: none;
-    opacity: 0; visibility: hidden; z-index: 1;
-    transform-origin: center center;
+    background: transparent; z-index: 2;
   }}
 </style>
 </head>
@@ -399,22 +472,24 @@ pub fn preparer_scenes_modulaires(
       <filter id="hf-blur-y"><feGaussianBlur id="hf-blur-y-node" in="SourceGraphic" stdDeviation="0,0" /></filter>
     </defs>
   </svg>
-{iframes}</div>
+{stages_html}</div>
 <script>
 window.__timelines = window.__timelines || {{}};
 (function () {{
-  var frames = Array.from(document.querySelectorAll('iframe.scene-frame'));
+  var stages = Array.from(document.querySelectorAll('.scene-stage'));
+  var frames = stages.map(function (st) {{ return st.querySelector('iframe.scene-frame'); }});
+  var videos = stages.map(function (st) {{ return st.querySelector('video.scene-ai-video'); }});
   var transitions = [{transitions_arr}];
   var blurX = document.getElementById('hf-blur-x-node');
   var blurY = document.getElementById('hf-blur-y-node');
   var raw = (window.__AUDIO_TIMING && Array.isArray(window.__AUDIO_TIMING.scenes)) ? window.__AUDIO_TIMING.scenes : [];
   var totalSec = {total_s};
-  var plan = frames.map(function (_, i) {{
+  var plan = stages.map(function (_, i) {{
     var s = raw[i];
     if (s && typeof s.start === 'number' && typeof s.duration === 'number') {{
       return {{ start: s.start / 1000, dur: Math.max(0.5, s.duration / 1000) }};
     }}
-    var step = totalSec / Math.max(1, frames.length);
+    var step = totalSec / Math.max(1, stages.length);
     return {{ start: i * step, dur: step }};
   }});
 
@@ -439,6 +514,47 @@ window.__timelines = window.__timelines || {{}};
     return 'polygon(' + pts.join(', ') + ')';
   }}
 
+  function syncVideoSlot(idx) {{
+    var vid = videos[idx];
+    var f = frames[idx];
+    if (!vid || !f || !f.contentDocument) return;
+    try {{
+      var asset = vid.getAttribute('data-asset') || '';
+      var slot = f.contentDocument.querySelector('[data-ai-video="' + asset + '"]') || f.contentDocument.querySelector('[data-ai-video]');
+      var next = vid.nextElementSibling;
+      var renderImg = (next && next.classList && next.classList.contains('__render_frame__')) ? next : null;
+      if (!slot) {{
+        vid.style.left = '0px';
+        vid.style.top = '0px';
+        vid.style.width = '1920px';
+        vid.style.height = '1080px';
+        vid.style.borderRadius = '0px';
+        vid.style.boxShadow = 'none';
+        vid.style.zIndex = '1';
+        vid.style.opacity = '1';
+        return;
+      }}
+      var r = slot.getBoundingClientRect();
+      var cs = f.contentWindow.getComputedStyle(slot);
+      var fit = slot.getAttribute('data-fit') || 'cover';
+      var isInset = r.width < 1850 || r.height < 1030;
+      var z = isInset ? (slot.getAttribute('data-layer') === 'behind' ? '1' : '3') : '1';
+      var targets = renderImg ? [vid, renderImg] : [vid];
+      for (var k = 0; k < targets.length; k++) {{
+        var el = targets[k];
+        el.style.left = r.left.toFixed(2) + 'px';
+        el.style.top = r.top.toFixed(2) + 'px';
+        el.style.width = Math.max(2, r.width).toFixed(2) + 'px';
+        el.style.height = Math.max(2, r.height).toFixed(2) + 'px';
+        el.style.borderRadius = cs.borderRadius || '0px';
+        el.style.boxShadow = cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : 'none';
+        el.style.opacity = cs.opacity || '1';
+        el.style.objectFit = fit;
+        el.style.zIndex = z;
+      }}
+    }} catch (_e) {{}}
+  }}
+
   function seekFrame(idx, localSec) {{
     var f = frames[idx];
     if (!f || !f.contentWindow) return;
@@ -455,6 +571,7 @@ window.__timelines = window.__timelines || {{}};
       }}
       if (!called && typeof w.seek === 'function') w.seek(clamped);
     }} catch (_e) {{}}
+    syncVideoSlot(idx);
   }}
 
   function seek(sec) {{
@@ -476,8 +593,8 @@ window.__timelines = window.__timelines || {{}};
     if (blurX) blurX.setAttribute('stdDeviation', (kind === 'push_left' ? (vel * 22).toFixed(2) : (kind === 'wipe_left' ? (vel * 8).toFixed(2) : '0')) + ',0');
     if (blurY) blurY.setAttribute('stdDeviation', '0,' + (kind === 'push_up' ? (vel * 18).toFixed(2) : (kind === 'wipe_up' ? (vel * 7).toFixed(2) : '0')));
 
-    for (var j = 0; j < frames.length; j++) {{
-      var el = frames[j];
+    for (var j = 0; j < stages.length; j++) {{
+      var el = stages[j];
       if (j === active) {{
         el.style.visibility = 'visible';
         el.style.opacity = '1';
@@ -550,7 +667,7 @@ window.__timelines = window.__timelines || {{}};
   }}
 
   frames.forEach(function (f, idx) {{
-    f.addEventListener('load', function () {{ seekFrame(idx, 0); }});
+    if (f) f.addEventListener('load', function () {{ seekFrame(idx, 0); }});
   }});
   seek(0);
   window.__timelines['main'] = {{ seek: seek, time: seek }};
@@ -900,5 +1017,25 @@ mod tests {
         let out = injecter_timing(html, &json!({"total_ms": 24500, "scenes": [{"step": 1, "start": 0, "duration": 24500}]}));
         assert!(out.contains("data-duration=\"24.500\""));
         assert!(out.contains("window.__AUDIO_TIMING="));
+    }
+
+    #[test]
+    fn preparer_scenes_modulaires_incruste_video_ia() {
+        let tmp = std::env::temp_dir().join(format!("hf_test_vid_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let sc = vec![SceneModulaire {
+            num: 1,
+            html: r#"<!DOCTYPE html><html><body><div data-composition-id="main" data-duration="8"><div data-ai-video="assets/intro_bureau.mp4"></div></div></body></html>"#.into(),
+            transition: "push_left".into(),
+            video_asset: None,
+        }];
+        let timing = json!({"total_ms": 8000, "scenes": [{"step": 1, "start": 0, "duration": 8000}]});
+        preparer_scenes_modulaires(&tmp, &sc, &timing, None).expect("prep ok");
+        let master = fs::read_to_string(tmp.join("index.html")).expect("index");
+        assert!(master.contains(r#"<video class="scene-ai-video""#));
+        assert!(master.contains(r#"src="assets/intro_bureau.mp4""#));
+        assert!(master.contains(r#"poster="assets/intro_bureau.mp4.poster.jpg""#));
+        assert!(master.contains(r#"data-start="0.000" data-duration="8.000""#));
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

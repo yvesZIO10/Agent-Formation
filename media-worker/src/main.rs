@@ -610,9 +610,9 @@ fn apercevoir(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<
     }
 }
 
-/// Télécharge les visuels générés (illustrations, personnages, décors) depuis le stockage interne dans `hf/assets/`.
-/// Si le HTML contient `data-inline-svg="assets/nom.svg"`, injecte aussi le SVG directement dans le DOM
-/// pour permettre à Anime.js d'animer ses `<path>` et `<g>` internes (style Kurzgesagt / Duolingo / After Effects).
+/// Télécharge les visuels et plans vidéo IA (`assets/<nom>.mp4`, `.svg`, `.png`) depuis le stockage interne dans `hf/assets/`.
+/// Pour chaque `.mp4` : extrait une image poster (`<nom>.mp4.poster.jpg`) pour les aperçus QA/Vision,
+/// et adapte en douceur sa durée si la scène Audio-First est plus longue que le clip (ralenti cinéma ou boucle propre).
 fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) -> Result<(), String> {
     let Some(liste) = tache["assets"].as_array().filter(|a| !a.is_empty()) else {
         return Ok(());
@@ -638,7 +638,9 @@ fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) 
         };
         let chemin = dir_assets.join(nom);
         recuperer(&plateforme.http, url, &chemin)?;
-        if nom.ends_with(".svg") {
+        if nom.ends_with(".mp4") {
+            preparer_clip_video_ia(&chemin, nom, tache);
+        } else if nom.ends_with(".svg") {
             if let Ok(contenu) = fs::read_to_string(&chemin) {
                 svgs.push((nom.to_string(), contenu));
             }
@@ -667,6 +669,105 @@ fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) 
     Ok(())
 }
 
+/// Prépare un clip vidéo IA téléchargé : extrait son poster haute netteté (`<nom>.mp4.poster.jpg`)
+/// et l'adapte automatiquement si la scène Audio-First dure plus longtemps que le clip (zéro image figée).
+fn preparer_clip_video_ia(chemin: &Path, nom: &str, tache: &Value) {
+    let (_, _, clip_ms) = hls::sonder(chemin).unwrap_or((1920, 1080, 6000));
+    let poster = chemin.with_file_name(format!("{nom}.poster.jpg"));
+    let poster_s = ((clip_ms as f64 / 1000.0) * 0.40).clamp(0.2, 4.0);
+    let _ = hls::ffmpeg(&[
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-y".into(),
+        "-ss".into(),
+        format!("{poster_s:.2}"),
+        "-i".into(),
+        chemin.display().to_string(),
+        "-frames:v".into(),
+        "1".into(),
+        "-q:v".into(),
+        "2".into(),
+        poster.display().to_string(),
+    ]);
+
+    // Trouve la durée cible maximale parmi les scènes utilisant `assets/<nom>`
+    let ref_path = format!("assets/{nom}");
+    let timing_scenes = tache["audio_timing"]["scenes"].as_array();
+    let mut target_ms: u64 = 0;
+    if let Some(scenes) = tache["scenes_html"].as_array() {
+        for (idx, sc) in scenes.iter().enumerate() {
+            let uses = sc["video_asset"].as_str() == Some(ref_path.as_str())
+                || sc["html"].as_str().is_some_and(|h| h.to_ascii_lowercase().contains(&ref_path));
+            if uses {
+                if let Some(d) = timing_scenes.and_then(|arr| arr.get(idx)).and_then(|v| v["duration"].as_u64()) {
+                    target_ms = target_ms.max(d);
+                }
+            }
+        }
+    }
+    if target_ms <= clip_ms + 250 || clip_ms < 1000 {
+        return;
+    }
+    let tmp = chemin.with_file_name(format!("ext_{nom}"));
+    let ratio = target_ms as f64 / clip_ms as f64;
+    let target_s = (target_ms as f64 / 1000.0) + 0.5;
+    let res = if ratio <= 1.38 {
+        hls::ffmpeg(&[
+            "-hide_banner".into(),
+            "-loglevel".into(),
+            "error".into(),
+            "-y".into(),
+            "-i".into(),
+            chemin.display().to_string(),
+            "-an".into(),
+            "-vf".into(),
+            format!("setpts={ratio:.4}*PTS"),
+            "-c:v".into(),
+            "libx264".into(),
+            "-preset".into(),
+            "veryfast".into(),
+            "-crf".into(),
+            "18".into(),
+            "-pix_fmt".into(),
+            "yuv420p".into(),
+            "-movflags".into(),
+            "+faststart".into(),
+            tmp.display().to_string(),
+        ])
+    } else {
+        hls::ffmpeg(&[
+            "-hide_banner".into(),
+            "-loglevel".into(),
+            "error".into(),
+            "-y".into(),
+            "-stream_loop".into(),
+            "-1".into(),
+            "-i".into(),
+            chemin.display().to_string(),
+            "-an".into(),
+            "-t".into(),
+            format!("{target_s:.2}"),
+            "-c:v".into(),
+            "libx264".into(),
+            "-preset".into(),
+            "veryfast".into(),
+            "-crf".into(),
+            "18".into(),
+            "-pix_fmt".into(),
+            "yuv420p".into(),
+            "-movflags".into(),
+            "+faststart".into(),
+            tmp.display().to_string(),
+        ])
+    };
+    if res.is_ok() && fs::metadata(&tmp).is_ok_and(|m| m.len() > 5000) {
+        let _ = fs::rename(&tmp, chemin);
+    } else {
+        let _ = fs::remove_file(&tmp);
+    }
+}
+
 /// Prépare un dossier HyperFrames à partir soit de scènes modulaires (`scenes_html`), soit d'un HTML monolithique.
 fn preparer_composition_2d(dir_hf: &Path, tache: &Value, logo: Option<&Path>) -> Result<(), String> {
     if let Some(arr) = tache["scenes_html"].as_array().filter(|a| !a.is_empty()) {
@@ -675,7 +776,13 @@ fn preparer_composition_2d(dir_hf: &Path, tache: &Value, logo: Option<&Path>) ->
             let num = item["step"].as_u64().map(|v| v as usize).unwrap_or(idx + 1);
             let html = item["html"].as_str().unwrap_or_default().to_string();
             let tr = item["transition"].as_str().unwrap_or("wipe_left").to_string();
-            scenes.push((num, html, tr));
+            let video_asset = item["video_asset"].as_str().map(str::to_string);
+            scenes.push(hyperframes::SceneModulaire {
+                num,
+                html,
+                transition: tr,
+                video_asset,
+            });
         }
         return hyperframes::preparer_scenes_modulaires(dir_hf, &scenes, &tache["audio_timing"], logo);
     }
@@ -923,7 +1030,7 @@ fn recuperer(http: &Agent, url: &str, fichier: &Path) -> Result<(), String> {
     let octets = reponse
         .body_mut()
         .with_config()
-        .limit(64 << 20)
+        .limit(128 << 20)
         .read_to_vec()
         .map_err(|e| format!("voix coupée : {e}"))?;
     fs::write(fichier, octets).map_err(|e| e.to_string())
