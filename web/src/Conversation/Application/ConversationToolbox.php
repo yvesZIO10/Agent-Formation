@@ -20,6 +20,8 @@ class ConversationToolbox
         'validate_scenario',
         // A montage replaces the video its learners see (23/11): after the preview, on a click.
         'mount_video',
+        // A 2D HyperFrames lesson renders on the server after preview keyframes, on a click (PR 3).
+        'render_2d_video',
         'start_recording',
         'build_course',
         'publish_course',

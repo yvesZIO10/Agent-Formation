@@ -58,12 +58,13 @@ class MediaJobs
     {
         $stale = (new DateTimeImmutable())->modify('-' . self::STALE_MINUTES . ' minutes');
         $connection = $this->em->getConnection();
-        // A video to prepare, a montage to make, or a guide to render once no montage waits (retours du 10/11).
-        // A preview of a retouch goes before all (23/11): it takes seconds, and the creator waits for it.
-        $waiting = '(status = ? OR (status = ? AND (montage = ? OR retouch = ?)) OR (status = ? AND (montage IS NULL OR montage <> ?) AND render = ?))'
+        // A video to prepare, a montage to make, a 2D lesson to render, or a guide to render once no montage waits.
+        // A preview of a retouch or 2D draft goes before all (23/11): it takes seconds, and the creator waits for it.
+        $waiting = '(status = ? OR (status = ? AND retouch = ?) OR (status = ? AND (montage = ? OR retouch = ?)) OR (status = ? AND (montage IS NULL OR montage <> ?) AND render = ?))'
             . ' AND attempts < ? AND (attempts = 0 OR updated_at < ?)';
         $params = [
-            MediaAssetEntity::PROCESSING, MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, MediaAssetEntity::RENDER_PENDING,
+            MediaAssetEntity::PROCESSING, MediaAssetEntity::UPLOADING, MediaAssetEntity::RENDER_PENDING,
+            MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, MediaAssetEntity::RENDER_PENDING,
             MediaAssetEntity::READY, MediaAssetEntity::MONTAGE_PENDING, MediaAssetEntity::RENDER_PENDING,
             self::MAX_ATTEMPTS, $stale->format('Y-m-d H:i:s'),
         ];
@@ -82,7 +83,10 @@ class MediaJobs
             }
             $this->em->refresh($asset);
             if (self::isPreviewing($asset)) {
-                return $this->previewing($asset);
+                return $asset->is2d() ? $this->preview2d($asset) : $this->previewing($asset);
+            }
+            if ($asset->is2d()) {
+                return $this->render2d($asset);
             }
             if ($asset->getStatus() === MediaAssetEntity::READY) {
                 if ($asset->getMontage() !== MediaAssetEntity::MONTAGE_PENDING) {
@@ -144,9 +148,10 @@ class MediaJobs
             // The retouches of 23/11: the pace of the voice, and its subtitles burned in when the creator wants them so.
             'tempo' => Narrations::tempo($asset),
             'captions' => Captions::of($asset)['burned'] ? Captions::forWorker(Captions::of($asset)) : null,
-            // The title screen, while the introduction is said (lot 5, D).
+            // The title screen, while the introduction is said (lot 5, D; HyperFrames animated intro/outro in PR 3).
             'title' => $this->playback->tutorialTitle($asset),
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+            'brand' => self::brand($asset),
             'tracks' => array_map(fn(array $t): array => [
                 'part' => $t['part'],
                 'step' => $t['step'],
@@ -220,7 +225,272 @@ class MediaJobs
 
     private static function isPreviewing(MediaAssetEntity $asset): bool
     {
-        return $asset->getStatus() === MediaAssetEntity::READY && $asset->getRetouch() === MediaAssetEntity::RENDER_PENDING;
+        return in_array($asset->getStatus(), [MediaAssetEntity::READY, MediaAssetEntity::UPLOADING], true)
+            && $asset->getRetouch() === MediaAssetEntity::RENDER_PENDING;
+    }
+
+    /** @return array{accent:string,background:string,text:string} */
+    private static function brand(MediaAssetEntity $asset): array
+    {
+        $a = $asset->getWorkspace()->getAppearance();
+        $accent = is_string($a['accent'] ?? null) && preg_match('/\A#[0-9a-f]{6}\z/i', $a['accent']) === 1 ? $a['accent'] : '#1D4B3E';
+
+        return [
+            'accent' => $accent,
+            'background' => '#F7F6F2',
+            'text' => '#1D1D1F',
+        ];
+    }
+
+    /**
+     * Audio-First timing (PR 3): synthesizes the voice-over tracks first (cached by SHA-256),
+     * then computes the exact start/duration of every scene so HyperFrames renders at the exact
+     * voice duration with ZERO freeze-frames.
+     *
+     * @return array{total_ms:int,chapters:list<array{step:int,start_ms:int,end_ms:int}>,tracks:list<array<string,mixed>>,audio_timing:array<string,mixed>}
+     */
+    private function audioFirst2d(MediaAssetEntity $asset): array
+    {
+        $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+        $tempo = Narrations::tempo($asset);
+        $rawTracks = [];
+        if ($this->voices->current()->isConfigured()) {
+            try {
+                foreach ($this->narrations->prepare2d($asset)['tracks'] as $t) {
+                    $rawTracks[(int) ($t['step'] ?? 0)] = $t;
+                }
+            } catch (VoiceUnavailable) {
+                // Render without voice-over if provider is unavailable.
+            }
+        }
+        $cursor = 0;
+        $chapters = [];
+        $tracks = [];
+        $scenesTiming = [];
+        foreach (is_array($comp['scenes'] ?? null) ? $comp['scenes'] : [] as $idx => $s) {
+            if (!is_array($s)) {
+                continue;
+            }
+            $step = (int) ($s['step'] ?? ($idx + 1));
+            $planned = max(1000, (int) ($s['duration_ms'] ?? 4000));
+            $t = $rawTracks[$step] ?? null;
+            $voiceDur = $t !== null ? (int) round(((int) $t['duration_ms']) / $tempo) : 0;
+            $sceneDur = $t !== null ? max($planned, 300 + $voiceDur + 450) : $planned;
+            $chapters[] = ['step' => $step, 'start_ms' => $cursor, 'end_ms' => $cursor + $sceneDur];
+            $scenesTiming[] = [
+                'step' => $step,
+                'start' => $cursor,
+                'duration' => $sceneDur,
+                'voiceStart' => $cursor + 300,
+                'voiceDuration' => $voiceDur,
+            ];
+            if ($t !== null) {
+                $tracks[] = [
+                    'part' => $t['part'],
+                    'step' => $step,
+                    'start_ms' => $cursor + 300,
+                    'text' => $t['text'],
+                    'duration_ms' => $t['duration_ms'],
+                    'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
+                ];
+            }
+            $cursor += $sceneDur;
+        }
+        $total = max(1000, $cursor ?: (int) ($comp['duration_ms'] ?? $asset->getDurationMs()));
+
+        return [
+            'total_ms' => $total,
+            'chapters' => $chapters !== [] ? $chapters : $asset->getChapters(),
+            'tracks' => $tracks,
+            'audio_timing' => ['total_ms' => $total, 'scenes' => $scenesTiming],
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    private function preview2d(MediaAssetEntity $asset): array
+    {
+        $version = (int) ($asset->getNarration()['preview']['version'] ?? 0) + 1;
+        $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+        $plan = $this->audioFirst2d($asset);
+        $scenes = is_array($plan['audio_timing']['scenes'] ?? null) ? $plan['audio_timing']['scenes'] : [];
+        $snapshots = [];
+        if ($scenes !== []) {
+            $count = count($scenes);
+            $indices = $count <= 6
+                ? range(0, $count - 1)
+                : array_values(array_unique(array_map(static fn(int $k): int => (int) round($k * ($count - 1) / 5), range(0, 5))));
+            foreach ($indices as $idx) {
+                $sc = $scenes[$idx];
+                $start = (int) ($sc['start'] ?? 0);
+                $dur = max(1000, (int) ($sc['duration'] ?? 4000));
+                $snapshots[] = round(($start + $dur * 0.55) / 1000, 2);
+            }
+        }
+
+        $modular = $this->modularScenesPayload($comp);
+
+        return [
+            'id' => (string) $asset->getId(),
+            'kind' => 'preview_2d',
+            'attempt' => $asset->getAttempts(),
+            'prefix' => "p{$version}_",
+            'html' => (string) ($comp['html'] ?? ''),
+            'scenes_html' => $modular,
+            'duration_ms' => $plan['total_ms'],
+            'audio_timing' => $plan['audio_timing'],
+            'snapshots_s' => $snapshots,
+            'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+            'assets' => $this->sceneAssets($asset),
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    private function render2d(MediaAssetEntity $asset): array
+    {
+        $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+        $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
+        $plan = $this->audioFirst2d($asset);
+        $modular = $this->modularScenesPayload($comp);
+        $sfx = $this->sfxTimeline($comp, $plan['audio_timing']);
+
+        $hasVideoAsset = array_filter($modular, static fn(array $s): bool => !empty($s['video_asset'])) !== [];
+        $fps = (int) ($comp['fps'] ?? ($modular !== [] ? 60 : 30));
+        if ($hasVideoAsset) {
+            $fps = min(30, $fps);
+        }
+
+        return [
+            'id' => (string) $asset->getId(),
+            'kind' => 'render_2d',
+            'attempt' => $asset->getAttempts(),
+            'prefix' => "m{$number}_",
+            'html' => (string) ($comp['html'] ?? ''),
+            'scenes_html' => $modular,
+            'sfx' => $sfx,
+            'fps' => $fps,
+            'duration_ms' => $plan['total_ms'],
+            'audio_timing' => $plan['audio_timing'],
+            'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+            'assets' => $this->sceneAssets($asset),
+            'tempo' => Narrations::tempo($asset),
+            'captions' => Captions::of($asset)['burned'] ? Captions::forWorker(Captions::of($asset)) : null,
+            'chapters' => $plan['chapters'],
+            'tracks' => $plan['tracks'],
+        ];
+    }
+
+    /**
+     * Extracts ordered modular scenes (`[{step, html, transition, video_asset}]`) when built via `draft_2d_scene`.
+     *
+     * @param array<string,mixed> $comp
+     * @return list<array{step:int,html:string,transition:string,video_asset:?string}>
+     */
+    private function modularScenesPayload(array $comp): array
+    {
+        $raw = is_array($comp['modular_scenes'] ?? null) ? $comp['modular_scenes'] : [];
+        if ($raw === []) {
+            return [];
+        }
+        uksort($raw, static fn(string|int $a, string|int $b): int => (int) $a <=> (int) $b);
+        $out = [];
+        foreach ($raw as $s) {
+            if (!is_array($s) || !is_string($s['html'] ?? null) || $s['html'] === '') {
+                continue;
+            }
+            $videoAsset = is_string($s['video_asset'] ?? null) && $s['video_asset'] !== '' ? $s['video_asset'] : null;
+            $out[] = [
+                'step' => (int) ($s['step'] ?? (count($out) + 1)),
+                'html' => $s['html'],
+                'transition' => is_string($s['transition'] ?? null) ? $s['transition'] : 'wipe_left',
+                'video_asset' => $videoAsset,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Resolves per-scene SFX (`at_ratio` / `at_s`) into absolute millisecond timestamps aligned to
+     * Audio-First scene timing, and automatically adds a subtle transition `whoosh` on non-cut scene changes.
+     *
+     * @param array<string,mixed> $comp
+     * @param array<string,mixed> $audioTiming
+     * @return list<array{at_ms:int,kind:string,volume:float}>
+     */
+    private function sfxTimeline(array $comp, array $audioTiming): array
+    {
+        $raw = is_array($comp['modular_scenes'] ?? null) ? $comp['modular_scenes'] : [];
+        if ($raw === []) {
+            return [];
+        }
+        uksort($raw, static fn(string|int $a, string|int $b): int => (int) $a <=> (int) $b);
+        $timingByStep = [];
+        foreach (is_array($audioTiming['scenes'] ?? null) ? $audioTiming['scenes'] : [] as $t) {
+            if (is_array($t) && isset($t['step'])) {
+                $timingByStep[(int) $t['step']] = $t;
+            }
+        }
+        $events = [];
+        $idx = 0;
+        foreach ($raw as $s) {
+            if (!is_array($s)) {
+                continue;
+            }
+            $step = (int) ($s['step'] ?? ($idx + 1));
+            $t = $timingByStep[$step] ?? null;
+            $startMs = (int) ($t['start'] ?? 0);
+            $durMs = max(1000, (int) ($t['duration'] ?? ($s['duration_ms'] ?? 4000)));
+            $transition = is_string($s['transition'] ?? null) ? $s['transition'] : 'wipe_left';
+            $hasTransitionSfx = false;
+
+            foreach (is_array($s['sfx'] ?? null) ? $s['sfx'] : [] as $item) {
+                if (!is_array($item) || !is_string($item['kind'] ?? null)) {
+                    continue;
+                }
+                $offsetMs = isset($item['at_ratio']) && (is_int($item['at_ratio']) || is_float($item['at_ratio']))
+                    ? (int) round($durMs * max(0.0, min(0.98, (float) $item['at_ratio'])))
+                    : (int) round(max(0.0, (float) ($item['at_s'] ?? 0)) * 1000);
+                $offsetMs = min($offsetMs, max(0, $durMs - 100));
+                if ($offsetMs <= 300 && in_array($item['kind'], ['whoosh', 'swoosh'], true)) {
+                    $hasTransitionSfx = true;
+                }
+                $events[] = [
+                    'at_ms' => $startMs + $offsetMs,
+                    'kind' => $item['kind'],
+                    'volume' => isset($item['volume']) && (is_int($item['volume']) || is_float($item['volume'])) ? (float) $item['volume'] : 0.36,
+                ];
+            }
+            if ($idx > 0 && $transition !== 'cut' && !$hasTransitionSfx) {
+                $events[] = ['at_ms' => max(0, $startMs - 40), 'kind' => 'whoosh', 'volume' => 0.26];
+            }
+            $idx++;
+        }
+        usort($events, static fn(array $a, array $b): int => $a['at_ms'] <=> $b['at_ms']);
+
+        return array_slice($events, 0, 40);
+    }
+
+    /**
+     * Signed internal MinIO URLs for AI-generated scene visuals (`assets/<name>.png`) so media-worker
+     * downloads them locally before running Chromium completely offline.
+     *
+     * @return list<array{name:string,url:string}>
+     */
+    private function sceneAssets(MediaAssetEntity $asset): array
+    {
+        $raw = is_array($asset->getNarration()['assets'] ?? null) ? $asset->getNarration()['assets'] : [];
+        $out = [];
+        foreach ($raw as $name => $meta) {
+            if (!is_string($name) || !is_array($meta) || !is_string($meta['key'] ?? null)) {
+                continue;
+            }
+            $out[] = [
+                'name' => $name,
+                'url' => $this->store->getUrl($meta['key'], self::LINK_SECONDS, inside: true),
+            ];
+        }
+
+        return $out;
     }
 
     /**
@@ -254,6 +524,7 @@ class MediaJobs
             'sha256' => $asset->getSha256(),
             'title' => $this->playback->tutorialTitle($asset),
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
+            'brand' => self::brand($asset),
             'frame_ms' => $chapter === null ? 0 : ($chapter['click_ms'] ?? $chapter['start_ms']),
             'sample' => $sentence,
             'captions' => Captions::forWorker(Captions::of($asset)),
@@ -346,6 +617,11 @@ class MediaJobs
         $duration = is_int($made['duration_ms'] ?? null) && $made['duration_ms'] > 0 ? $made['duration_ms'] : $asset->getDurationMs();
         $encrypted = $this->encrypter->encrypt($key, self::keyContext($asset));
 
+        if ($asset->is2d()) {
+            $this->complete2d($asset, $made, $output, $encrypted, $duration);
+
+            return;
+        }
         if ($asset->getStatus() === MediaAssetEntity::READY) {
             $this->completeMontage($asset, $made, $output, $encrypted, $duration);
 
@@ -487,6 +763,48 @@ class MediaJobs
     }
 
     /**
+     * Completes a 2D HyperFrames lesson render (first render or re-render after edits).
+     *
+     * @param array<string,mixed> $made
+     * @param array<string,mixed> $output
+     */
+    private function complete2d(MediaAssetEntity $asset, array $made, array $output, string $encrypted, int $duration): void
+    {
+        $placements = [];
+        foreach (is_array($made['placements'] ?? null) ? $made['placements'] : [] as $p) {
+            if (!is_array($p)) {
+                continue;
+            }
+            $part = $p['part'] ?? 'step';
+            $start = $p['start_ms'] ?? null;
+            $length = $p['duration_ms'] ?? null;
+            $step = $p['step'] ?? null;
+            if (is_string($part) && is_int($start) && is_int($length) && $start >= 0 && $length > 0) {
+                $placements[] = ['part' => $part, 'step' => is_int($step) ? $step : null, 'start_ms' => $start, 'duration_ms' => $length];
+            }
+        }
+        $narration = $asset->getNarration() ?? [];
+        $asset->narrate(['placements' => $placements] + $narration);
+        $sceneCount = count(is_array($narration['composition']['scenes'] ?? null) ? $narration['composition']['scenes'] : []);
+        $chapters = isset($made['chapters'])
+            ? MediaAssets::chapters($made['chapters'], $duration, max($sceneCount, count($asset->getChapters())))
+            : $asset->getChapters();
+        $wasReady = $asset->getStatus() === MediaAssetEntity::READY;
+        $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
+        $meta = ['montage' => $number, 'burned' => Captions::of($asset)['burned']] + $output;
+        if ($wasReady) {
+            $asset->remount($meta, $encrypted, $duration, $chapters);
+            $this->em->flush();
+            $this->notes->montageReady($asset->getTrainingRequest());
+        } else {
+            $asset->ready($meta, $encrypted, $duration);
+            $asset->remount($meta, $encrypted, $duration, $chapters);
+            $this->em->flush();
+            $this->notes->videoReady($asset->getTrainingRequest(), false);
+        }
+    }
+
+    /**
      * What the preview made: its images, named by it, in the storage.
      *
      * @param array<string,mixed> $made untrusted
@@ -495,17 +813,27 @@ class MediaJobs
     {
         $version = (int) ($asset->getNarration()['preview']['version'] ?? 0) + 1;
         $images = [];
+        $frames = [];
         foreach (is_array($made['files'] ?? null) ? $made['files'] : [] as $name) {
-            $kind = is_string($name) && preg_match('/\Ap' . $version . '_(title|caption)\.png\z/', $name, $m) === 1 ? $m[1] : null;
-            if ($kind === null || $this->store->size($asset->prefix() . 'hls/' . $name) === null) {
+            if (!is_string($name) || $this->store->size($asset->prefix() . 'hls/' . $name) === null) {
                 throw new InvalidArgumentException('A preview is named by its version, and is in the storage.');
             }
-            $images[$kind] = $name;
+            if (preg_match('/\Ap' . $version . '_(title|caption)\.png\z/', $name, $m) === 1) {
+                $images[$m[1]] = $name;
+            } elseif (preg_match('/\Ap' . $version . '_frame_(\d+)\.png\z/', $name, $m) === 1) {
+                $frames[(int) $m[1]] = $name;
+            } else {
+                throw new InvalidArgumentException('A preview is named by its version, and is in the storage.');
+            }
         }
-        if (!isset($images['caption'])) {
-            throw new InvalidArgumentException('A preview shows the subtitles at least.');
+        if ($frames !== []) {
+            ksort($frames);
+            $images['frames'] = array_values($frames);
+        } elseif (!isset($images['caption'])) {
+            throw new InvalidArgumentException('A preview shows the subtitles or 2D frames at least.');
         }
-        $asset->retouched($version, $images);
+        $qa = is_array($made['qa'] ?? null) ? $made['qa'] : null;
+        $asset->retouched($version, $images, $qa);
         $this->em->flush();
     }
 

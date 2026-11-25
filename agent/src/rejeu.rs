@@ -15,6 +15,7 @@ use crate::gestes::{Arret, Echec, Fenetre, Poste, R, banc, executer, glisser, ho
 use crate::journal::{self, Evenement};
 use crate::jpeg::jpeg;
 use crate::mcp::{Mcp, Prise};
+use crate::retouche::{Plage, Projet};
 
 const PAUSE_LECTURE: f64 = 0.5; // le spectateur doit voir chaque action
 #[cfg(not(test))]
@@ -302,9 +303,28 @@ pub fn chapitres(
         .collect()
 }
 
+/// Les étapes sur la règle d'OpenScreen, en secondes de la prise brute, comme les chapitres : pour les retouches.
+pub fn sur_regle(debuts: &[(usize, f64, Option<f64>)], decalage: f64, duree: f64) -> Vec<Plage> {
+    let departs: Vec<f64> = debuts
+        .iter()
+        .enumerate()
+        .map(|(i, &(_, t, _))| if i == 0 { 0.0 } else { (t + decalage - AVANT_GESTE).clamp(0.0, duree) })
+        .collect();
+    debuts
+        .iter()
+        .enumerate()
+        .map(|(i, &(step, _, clic))| Plage {
+            step,
+            start_s: departs[i],
+            end_s: departs.get(i + 1).copied().unwrap_or(duree).max(departs[i]),
+            click_s: clic.map(|c| (c + decalage).clamp(0.0, duree)),
+        })
+        .collect()
+}
+
 /// Raccourcit les attentes du regard. Le premier clic cale notre horloge sur celle de la vidéo ;
 /// sans clic, `startedAt` d'OpenScreen sert de repère. Rend le temps retiré et les chapitres de la vidéo montée.
-fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapitre>, u64), String> {
+fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapitre>, u64, Vec<Plage>), String> {
     let (plages, premier_clic) = (&mesures.plages, mesures.premier_clic);
     let decalage = match (premier_clic_video(&prise.video_path), premier_clic) {
         (Some(video), Some(nous)) => video - nous,
@@ -325,7 +345,8 @@ fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapi
         }
     }
     let duree_ms = sur_export(prise.duration_sec, &trims, &vitesses).round() as u64;
-    Ok((attentes.iter().map(|(a, b)| b - a).sum(), chapitres, duree_ms))
+    let regle = sur_regle(&mesures.debuts, decalage, prise.duration_sec);
+    Ok((attentes.iter().map(|(a, b)| b - a).sum(), chapitres, duree_ms, regle))
 }
 
 #[derive(Serialize)]
@@ -341,6 +362,9 @@ pub struct Export {
     pub chapitres: Vec<Chapitre>,
     /// Les zooms posés par OpenScreen sur les clics.
     pub zooms: u32,
+    /// Le projet OpenScreen de la prise, gardé pour les retouches.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub openscreen: Option<Projet>,
 }
 
 /// Une exécution, mesurée. `usage` et `cout_usd` préparent C12.
@@ -553,9 +577,11 @@ fn tourner(
 
 fn exporter(mcp: &Mcp, prise: &Prise, mesures: &Mesures, sortie: &Path) -> Export {
     let debut = Instant::now();
-    let (mut coupe, mut chapitres, mut duree_ms) = (0.0, Vec::new(), 0);
-    let resultat = monter(mcp, prise, mesures).and_then(|(c, ch, d)| {
+    let (mut coupe, mut chapitres, mut duree_ms, mut openscreen) = (0.0, Vec::new(), 0, None);
+    let resultat = monter(mcp, prise, mesures).and_then(|(c, ch, d, steps)| {
         (coupe, chapitres, duree_ms) = (c, ch, d);
+        let (project_id, video_path) = (prise.project_id.clone(), prise.video_path.clone());
+        openscreen = Some(Projet { project_id, video_path, steps, annotations: vec![] });
         mcp.exporter(&prise.project_id, sortie)
     });
     let octets = fs::metadata(sortie).map(|m| m.len()).unwrap_or(0);
@@ -569,6 +595,7 @@ fn exporter(mcp: &Mcp, prise: &Prise, mesures: &Mesures, sortie: &Path) -> Expor
         duree_ms,
         chapitres,
         zooms: prise.auto_zooms,
+        openscreen,
     }
 }
 
@@ -909,6 +936,12 @@ mod tests {
         assert_eq!(export.zooms, 2, "les zooms posés par OpenScreen à l'arrêt");
         let clics: Vec<bool> = export.chapitres.iter().map(|c| c.click_ms.is_some()).collect();
         assert_eq!(clics, [true, false], "un instant de clic pour le clic, aucun pour la saisie");
+        let projet = export.openscreen.as_ref().unwrap();
+        assert_eq!((projet.project_id.as_str(), projet.video_path.as_str()), ("projet", "C:/absent/prise.mp4"));
+        let (a, b) = (&projet.steps[0], &projet.steps[1]);
+        assert_eq!((a.step, a.start_s, b.step, b.end_s), (1, 0.0, 2, 30.0), "de zéro à la fin de la prise");
+        assert_eq!(a.end_s, b.start_s, "chaque étape finit où la suivante commence");
+        assert!(a.click_s.is_some() && b.click_s.is_none());
         assert_eq!(bilan.usage.appels, 3);
         assert_eq!(bilan.usage.entree, 3000);
         assert!((bilan.cout_usd - (3000.0 * 0.10 + 600.0 * 0.50) / 1e6).abs() < 1e-12);
@@ -1323,6 +1356,15 @@ mod chapitres_tests {
             ],
             "une étape facultative sautée garde son numéro"
         );
+    }
+
+    #[test]
+    fn sur_la_regle_en_secondes_de_la_prise_brute() {
+        // Notre horloge a 1,5 s d'avance sur la vidéo : la règle ignore les coupes et les accélérations.
+        let r = sur_regle(&[(1, 3.0, Some(4.0)), (2, 8.3, None), (4, 21.3, Some(22.0))], -1.5, 30.0);
+        let vu: Vec<_> = r.iter().map(|p| (p.step, p.start_s, p.end_s, p.click_s)).collect();
+        let (deux, quatre) = (8.3 - 1.5 - AVANT_GESTE, 21.3 - 1.5 - AVANT_GESTE);
+        assert_eq!(vu, [(1, 0.0, deux, Some(2.5)), (2, deux, quatre, None), (4, quatre, 30.0, Some(20.5))]);
     }
 
     #[test]

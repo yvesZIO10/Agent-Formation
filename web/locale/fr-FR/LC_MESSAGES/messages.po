@@ -49025,3 +49025,30 @@ msgstr "Ouvrir mon espace"
 
 msgid "At the bottom"
 msgstr "En bas"
+
+msgid "Retouch in OpenScreen"
+msgstr "Retouche dans OpenScreen"
+
+msgid "Waiting for the workstation that filmed it to retouch it."
+msgstr "En attente du poste qui l’a filmé, pour la retoucher."
+
+msgid "The workstation is retouching the video in OpenScreen."
+msgstr "Le poste retouche la vidéo dans OpenScreen."
+
+msgid "Waiting for the agent to retouch"
+msgstr "En attente de la retouche"
+
+msgid "Being retouched"
+msgstr "En retouche"
+
+msgid "2D lesson drafted"
+msgstr "Leçon 2D préparée"
+
+msgid "Render the 2D video"
+msgstr "Rendre la vidéo 2D"
+
+msgid "Frame :n"
+msgstr "Image :n"
+
+msgid "The 2D video will be rendered on the server with its voice-over."
+msgstr "La vidéo 2D sera rendue sur le serveur avec sa voix off."

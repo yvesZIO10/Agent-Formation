@@ -51,8 +51,17 @@ final class GetJobStatusTool extends TrainingTool
 
         $request = $this->request($conversation);
         $asset = $this->playback->ofRequest($request);
+        $extra = $asset?->getStatus() === MediaAssetEntity::READY ? ['voice_over' => $this->narrations->summary($asset)] : [];
+        if ($asset?->is2d()) {
+            $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
+            $extra['composition_2d'] = [
+                'title' => $this->playback->tutorialTitle($asset),
+                'duration_ms' => $asset->getDurationMs(),
+                'scenes' => $comp['scenes'] ?? [],
+                'html' => $comp['html'] ?? '',
+            ];
+        }
 
-        return $this->requests->progress($request)
-            + ($asset?->getStatus() === MediaAssetEntity::READY ? ['voice_over' => $this->narrations->summary($asset)] : []);
+        return $this->requests->progress($request) + $extra;
     }
 }

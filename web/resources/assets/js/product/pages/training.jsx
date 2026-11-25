@@ -20,6 +20,8 @@ const statusLabels = () => ({
     rehearsing: __('The agent is rehearsing'),
     validated: __('Validated, ready to record'),
     recording_queued: __('Waiting for the agent to record'),
+    retouch_queued: __('Waiting for the agent to retouch'),
+    retouching: __('Being retouched'),
     recording: __('The agent is recording'),
     completed: __('Finished'),
     rejected: __('Rejected'),

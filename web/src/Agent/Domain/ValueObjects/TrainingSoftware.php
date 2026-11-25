@@ -17,4 +17,6 @@ enum TrainingSoftware: string
     case ACCESS = 'access';
     case WEB = 'web';
     case APPLICATION = 'application';
+    /** Une leçon 2D animée rendue côté serveur avec HyperFrames (PR 3). */
+    case ANIMATION_2D = 'animation_2d';
 }

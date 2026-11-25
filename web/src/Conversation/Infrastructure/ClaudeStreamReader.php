@@ -35,9 +35,14 @@ final class ClaudeStreamReader
      * @param Closure(string):void $onText Each piece of text, as it comes.
      * @param (Closure(string,string,string):void)|null $onToolInput The input of a tool call written so far
      *  (its id, its name, the JSON up to here): shown, never run, before the call is complete.
+     * @param (Closure(string,string):void)|null $onServerTool Fired when Anthropic runs a server-side tool
+     *  (`web_search`, `web_fetch`, `code_execution`) so the UI can show live progress.
      */
-    public function __construct(private Closure $onText, private ?Closure $onToolInput = null)
-    {
+    public function __construct(
+        private Closure $onText,
+        private ?Closure $onToolInput = null,
+        private ?Closure $onServerTool = null,
+    ) {
     }
 
     /** @param iterable<string> $chunks */
@@ -113,8 +118,15 @@ final class ClaudeStreamReader
                 break;
             case 'content_block_start':
                 $this->blocks[$index] = (array) ($event['content_block'] ?? []);
-                if (($this->blocks[$index]['type'] ?? '') === 'tool_use') {
+                $bType = (string) ($this->blocks[$index]['type'] ?? '');
+                if ($bType === 'tool_use' || $bType === 'server_tool_use') {
                     $this->partialJson[$index] = '';
+                    if ($bType === 'server_tool_use' && $this->onServerTool !== null) {
+                        ($this->onServerTool)(
+                            (string) ($this->blocks[$index]['id'] ?? ''),
+                            (string) ($this->blocks[$index]['name'] ?? ''),
+                        );
+                    }
                 }
                 break;
             case 'content_block_delta':
@@ -124,6 +136,8 @@ final class ClaudeStreamReader
                     'input_json_delta' => $this->toolInput($index, (string) ($delta['partial_json'] ?? '')),
                     'thinking_delta' => $this->blocks[$index]['thinking'] = ($this->blocks[$index]['thinking'] ?? '') . ($delta['thinking'] ?? ''),
                     'signature_delta' => $this->blocks[$index]['signature'] = ($this->blocks[$index]['signature'] ?? '') . ($delta['signature'] ?? ''),
+                    'compaction_delta' => $this->blocks[$index]['content'] = ($this->blocks[$index]['content'] ?? '') . ($delta['content'] ?? ''),
+                    'citations_delta' => $this->citation($index, $delta['citation'] ?? null),
                     default => null,
                 };
                 break;
@@ -155,5 +169,15 @@ final class ClaudeStreamReader
     {
         $this->blocks[$index]['text'] = ($this->blocks[$index]['text'] ?? '') . $text;
         ($this->onText)($text);
+    }
+
+    private function citation(int $index, mixed $citation): void
+    {
+        if (!is_array($citation)) {
+            return;
+        }
+        $existing = is_array($this->blocks[$index]['citations'] ?? null) ? $this->blocks[$index]['citations'] : [];
+        $existing[] = $citation;
+        $this->blocks[$index]['citations'] = $existing;
     }
 }

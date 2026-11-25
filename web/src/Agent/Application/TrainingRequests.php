@@ -115,7 +115,7 @@ final class TrainingRequests
         $version = $request->correct($scenario, $user, $source);
         if ($version === null) {
             // A finished request is not a busy one: said apart, so no one waits for it (seen by voice on 10/11).
-            throw in_array($request->getStatus(), [TrainingRequestStatus::COMPLETED, TrainingRequestStatus::REJECTED, TrainingRequestStatus::FAILED], true)
+            throw $request->getStatus()->isFinished()
                 ? new TrainingRequestConflict(TrainingRequestConflict::FINISHED, 'This request is finished: its scenario no longer changes.')
                 : new TrainingRequestConflict(TrainingRequestConflict::BUSY, 'The agent is working on this request: wait for it to finish.');
         }

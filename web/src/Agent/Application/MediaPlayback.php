@@ -45,6 +45,9 @@ class MediaPlayback
         $ready = $asset->getStatus() === MediaAssetEntity::READY;
         $output = $asset->getOutput();
         $image = fn(mixed $name): ?string => $ready && is_string($name) ? $this->store->getUrl($asset->prefix() . 'hls/' . $name, self::LINK_SECONDS) : null;
+        $previewImage = fn(mixed $name): ?string => is_string($name) ? $this->store->getUrl($asset->prefix() . 'hls/' . $name, self::LINK_SECONDS) : null;
+        $rawFrames = $asset->getNarration()['preview']['images']['frames'] ?? [];
+        $frames = array_values(array_filter(array_map($previewImage, is_array($rawFrames) ? $rawFrames : [])));
 
         return [
             'id' => (string) $asset->getId(),
@@ -56,11 +59,12 @@ class MediaPlayback
             // Burned into the image by the montage, they are not drawn a second time by the player (23/11).
             'subtitles_url' => $ready && ($output['burned'] ?? false) !== true ? "{$base}/subtitles" : null,
             'captions' => Captions::of($asset) + ['size_px' => Captions::SIZES[Captions::of($asset)['size']]],
-            // The preview of a retouch, before its montage: the title screen and a step with its subtitles.
+            // The preview of a retouch or 2D lesson, before its montage/render.
             'retouch' => [
                 'status' => $asset->getRetouch(),
-                'title_url' => $image($asset->getNarration()['preview']['images']['title'] ?? null),
-                'caption_url' => $image($asset->getNarration()['preview']['images']['caption'] ?? null),
+                'title_url' => $previewImage($asset->getNarration()['preview']['images']['title'] ?? null),
+                'caption_url' => $previewImage($asset->getNarration()['preview']['images']['caption'] ?? null),
+                'frames' => $frames,
                 'montage' => $asset->getMontage(),
             ],
             'chapters' => array_map(fn(array $c): array => $c + [
@@ -164,6 +168,23 @@ class MediaPlayback
      */
     public function chapters(MediaAssetEntity $asset): array
     {
+        if ($asset->is2d()) {
+            $scenes = [];
+            foreach ($asset->getNarration()['composition']['scenes'] ?? [] as $s) {
+                if (is_array($s) && isset($s['step'])) {
+                    $scenes[(int) $s['step']] = $s;
+                }
+            }
+
+            return array_map(static function (array $c) use ($scenes, $asset): array {
+                $scene = $scenes[$c['step']] ?? [];
+                $title = is_string($scene['title'] ?? null) && trim($scene['title']) !== ''
+                    ? trim($scene['title'])
+                    : "Scène {$c['step']}";
+
+                return $c + ['title' => $title, 'comment' => Narrations::said($asset, "step:{$c['step']}", (string) ($scene['voice_text'] ?? ''))];
+            }, $asset->getChapters());
+        }
         $steps = $asset->getScenario()?->getScenario()['etapes'] ?? [];
 
         return array_map(static function (array $c) use ($steps, $asset): array {

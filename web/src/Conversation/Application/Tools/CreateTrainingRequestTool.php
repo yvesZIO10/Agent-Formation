@@ -54,7 +54,7 @@ final class CreateTrainingRequestTool extends TrainingTool
     protected function run(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
         $current = $conversation->getTrainingRequest();
-        $over = [TrainingRequestStatus::COMPLETED, TrainingRequestStatus::REJECTED, TrainingRequestStatus::FAILED];
+        $over = array_values(array_filter(TrainingRequestStatus::cases(), static fn(TrainingRequestStatus $s): bool => $s->isFinished()));
         if ($current !== null && !in_array($current->getStatus(), $over, true)) {
             throw new ToolRefusal('Ce fil a déjà une demande en cours.', 'Suis-la avec get_job_status.');
         }

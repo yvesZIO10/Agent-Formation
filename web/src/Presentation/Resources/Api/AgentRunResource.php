@@ -13,6 +13,8 @@ class AgentRunResource implements JsonSerializable
         private AgentRunEntity $run,
         /** @var list<string>|null What the guard of the agent refuses, for the agent only. */
         private ?array $forbiddenActions = null,
+        /** @var array<string,mixed>|null What a retouch run does to the OpenScreen project (23/11), for the agent only. */
+        private ?array $retouch = null,
     ) {
     }
 
@@ -24,7 +26,8 @@ class AgentRunResource implements JsonSerializable
             'status' => $this->run->getStatus(),
             'duration_seconds' => $this->run->getDurationSeconds(),
             'request' => (new TrainingRequestResource($this->run->getTrainingRequest()))->jsonSerialize()
-                + ($this->forbiddenActions === null ? [] : ['forbidden_actions' => $this->forbiddenActions]),
+                + ($this->forbiddenActions === null ? [] : ['forbidden_actions' => $this->forbiddenActions])
+                + ($this->retouch === null ? [] : ['retouch' => $this->retouch]),
         ];
     }
 }

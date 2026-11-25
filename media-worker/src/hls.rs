@@ -210,7 +210,7 @@ pub fn preparer(
     })
 }
 
-fn sonder(source: &Path) -> Result<(u32, u32, u64), String> {
+pub fn sonder(source: &Path) -> Result<(u32, u32, u64), String> {
     let sortie = Command::new("ffprobe")
         .args([
             "-v",

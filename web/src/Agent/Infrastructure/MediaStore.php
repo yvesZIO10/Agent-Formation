@@ -210,6 +210,42 @@ class MediaStore
         $this->client()->putObject(['Bucket' => $this->bucket, 'Key' => $key, 'Body' => $bytes, 'ContentType' => $type]);
     }
 
+    /** Deletes a single object from the bucket (no-op if already absent). */
+    public function delete(string $key): void
+    {
+        try {
+            $this->client()->deleteObject(['Bucket' => $this->bucket, 'Key' => $key]);
+        } catch (S3Exception) {
+            // Already gone.
+        }
+    }
+
+    /**
+     * Lists keys and byte sizes under a prefix (used for workspace persistent memory).
+     *
+     * @return list<array{key:string,size:int}>
+     */
+    public function listKeys(string $prefix, int $maxKeys = 100): array
+    {
+        try {
+            $page = $this->client()->listObjectsV2([
+                'Bucket' => $this->bucket,
+                'Prefix' => $prefix,
+                'MaxKeys' => max(1, min(1000, $maxKeys)),
+            ]);
+        } catch (S3Exception) {
+            return [];
+        }
+        $out = [];
+        foreach ($page['Contents'] ?? [] as $obj) {
+            if (is_string($obj['Key'] ?? null)) {
+                $out[] = ['key' => $obj['Key'], 'size' => (int) ($obj['Size'] ?? 0)];
+            }
+        }
+
+        return $out;
+    }
+
     /** A link to write one object from inside: what the worker made of a video. */
     /** A short link to write an object: from inside for the worker, from the public address for a workstation. */
     public function putUrl(string $key, int $seconds, bool $public = false): string

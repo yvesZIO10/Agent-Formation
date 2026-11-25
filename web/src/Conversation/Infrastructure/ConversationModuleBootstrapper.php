@@ -20,7 +20,14 @@ use Conversation\Application\Tools\ReadDocumentTool;
 use Conversation\Application\Tools\StartRecordingTool;
 use Conversation\Application\Tools\StartRehearsalTool;
 use Conversation\Application\Tools\EditVideoTool;
+use Conversation\Application\Tools\Draft2dSceneTool;
+use Conversation\Application\Tools\Draft2dVideoTool;
+use Conversation\Application\Tools\GenerateSceneImagesTool;
+use Conversation\Application\Tools\GenerateSceneVideosTool;
+use Conversation\Application\Tools\MemoryTool;
 use Conversation\Application\Tools\MountVideoTool;
+use Conversation\Application\Tools\Render2dVideoTool;
+use Conversation\Application\Tools\RetouchInOpenScreenTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
 use Conversation\Application\Tools\WriteDocumentTool;
@@ -45,6 +52,13 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         ReadDocumentTool::class,
         EditVideoTool::class,
         MountVideoTool::class,
+        RetouchInOpenScreenTool::class,
+        Draft2dSceneTool::class,
+        Draft2dVideoTool::class,
+        GenerateSceneImagesTool::class,
+        GenerateSceneVideosTool::class,
+        MemoryTool::class,
+        Render2dVideoTool::class,
         FindTutorialsTool::class,
         BuildCourseTool::class,
         PublishCourseTool::class,

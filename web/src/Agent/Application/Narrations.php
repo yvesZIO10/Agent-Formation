@@ -76,7 +76,61 @@ class Narrations
 
         $narration = ['provider' => $provider->key(), 'voice' => $voice, 'spent_micro_usd' => $spent, 'tracks' => $tracks];
         // The filmed chapters and the corrections stay: the next montage starts from them. The old placements go with the old voice.
-        $asset->narrate($narration + array_intersect_key($asset->getNarration() ?? [], ['filmed' => true, 'edits' => true]));
+        $asset->narrate($narration + array_intersect_key($asset->getNarration() ?? [], ['filmed' => true, 'edits' => true, 'composition' => true, 'preview' => true]));
+        $this->em->flush();
+
+        return $narration;
+    }
+
+    /**
+     * Synthesizes voice tracks for a 2D HyperFrames lesson (PR 3), reusing the SHA-256 cache.
+     *
+     * @return array{provider:string,voice:string,spent_micro_usd:int,tracks:list<array{part:string,step:?int,start_ms:int,text:string,key:string,duration_ms:int,hash:string,chars?:int,cost_micro_usd?:?int}>}
+     * @throws VoiceUnavailable
+     */
+    public function prepare2d(MediaAssetEntity $asset): array
+    {
+        $provider = $this->voices->current();
+        if (!$provider->isConfigured()) {
+            throw new VoiceUnavailable('Aucune voix off n\'est réglée dans l\'administration.');
+        }
+        $chosen = $asset->getNarration()['edits']['voice'] ?? null;
+        $voice = in_array($chosen, array_column($provider->voices(), 'id'), true) ? (string) $chosen : $provider->defaultVoice();
+        $spent = (int) ($asset->getNarration()['spent_micro_usd'] ?? 0);
+        $known = [];
+        foreach ($asset->getNarration()['tracks'] ?? [] as $track) {
+            if (is_array($track) && isset($track['hash'])) {
+                $known[$track['hash']] = $track;
+            }
+        }
+        $tracks = [];
+        foreach ($asset->getNarration()['composition']['scenes'] ?? [] as $scene) {
+            if (!is_array($scene)) {
+                continue;
+            }
+            $step = (int) ($scene['step'] ?? 0);
+            $text = self::said($asset, "step:{$step}", (string) ($scene['voice_text'] ?? ''));
+            if ($text === '') {
+                continue;
+            }
+            $startMs = max(0, (int) ($scene['start_ms'] ?? 0));
+            $hash = hash('sha256', $provider->key() . "\0" . $voice . "\0" . $text);
+            if (isset($known[$hash])) {
+                $tracks[] = ['part' => 'step', 'step' => $step, 'start_ms' => $startMs] + $known[$hash];
+                continue;
+            }
+            $speech = $provider->synthesize($text, $voice);
+            $key = $asset->prefix() . 'voice/' . substr($hash, 0, 32) . '.wav';
+            $this->store->put($key, $speech->wav, 'audio/wav');
+            $cost = $provider->costMicroUsd($text, $speech);
+            $spent += $cost ?? 0;
+            $tracks[] = [
+                'part' => 'step', 'step' => $step, 'start_ms' => $startMs, 'text' => $text, 'key' => $key,
+                'duration_ms' => $speech->durationMs, 'hash' => $hash, 'chars' => mb_strlen($text), 'cost_micro_usd' => $cost,
+            ];
+        }
+        $narration = ['provider' => $provider->key(), 'voice' => $voice, 'spent_micro_usd' => $spent, 'tracks' => $tracks];
+        $asset->narrate($narration + array_intersect_key($asset->getNarration() ?? [], ['edits' => true, 'composition' => true, 'preview' => true, 'assets' => true]));
         $this->em->flush();
 
         return $narration;

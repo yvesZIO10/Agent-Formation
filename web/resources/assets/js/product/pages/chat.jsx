@@ -52,6 +52,16 @@ const toolLabels = () => ({
     open_questions: __('Questions waiting'),
     edit_video: __('Video retouched'),
     mount_video: __('Mount the video'),
+    retouch_in_openscreen: __('Retouch in OpenScreen'),
+    draft_2d_scene: __('Scene crafted'),
+    draft_2d_video: __('2D lesson drafted'),
+    generate_scene_videos: __('Cinema footage generated'),
+    generate_scene_images: __('Visuals generated'),
+    render_2d_video: __('Render the 2D video'),
+    memory: __('Company memory'),
+    web_search: __('Web research'),
+    web_fetch: __('Web page read'),
+    code_execution: __('Analysis & calculation'),
 });
 
 const toolLabel = (name) => toolLabels()[name] || name;
@@ -436,15 +446,20 @@ function MountOfCard({ call, video, workspace }) {
     }, [video?.id, workspace.id]);
 
     const retouch = media?.retouch;
-    const images = [retouch?.title_url && [retouch.title_url, __('Title screen')], retouch?.caption_url && [retouch.caption_url, __('Subtitles')]].filter(Boolean);
+    const is2d = call.name === 'render_2d_video';
+    const frames = Array.isArray(retouch?.frames) ? retouch.frames : [];
+    const images = is2d && frames.length > 0
+        ? frames.map((url, i) => [url, __('Frame :n', { n: i + 1 })])
+        : [retouch?.title_url && [retouch.title_url, __('Title screen')], retouch?.caption_url && [retouch.caption_url, __('Subtitles')]].filter(Boolean);
+    const note = call.input?.summary || call.input?.changes;
     return (
         <div className="grid gap-2 text-sm" data-testid="mount-plan">
-            {call.input?.changes && <p className="text-label-1">{call.input.changes}</p>}
+            {note && <p className="text-label-1">{note}</p>}
             {(media === null && video?.id) || retouch?.status === 'pending'
                 ? <p className="flex items-center gap-2 text-label-2"><Loader2 className="size-4 animate-spin" />{__('The preview is being made…')}</p>
                 : images.length > 0 && retouch?.status === 'ready'
                     ? (
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className={cn('grid gap-2', images.length >= 3 ? 'grid-cols-3' : 'grid-cols-2')}>
                             {images.map(([url, label]) => (
                                 <figure key={label} className="grid gap-1">
                                     <img src={url} alt={label} className="aspect-video w-full rounded-lg border border-hairline object-cover" />
@@ -459,7 +474,7 @@ function MountOfCard({ call, video, workspace }) {
                     {media.captions.burned ? __('Subtitles burned into the image.') : __('Subtitles drawn by the player.')}
                 </p>
             )}
-            <p className="text-xs text-label-3">{__('The montage replaces the video its learners see.')}</p>
+            <p className="text-xs text-label-3">{is2d ? __('The 2D video will be rendered on the server with its voice-over.') : __('The montage replaces the video its learners see.')}</p>
         </div>
     );
 }
@@ -525,7 +540,7 @@ function ConfirmationCard({ call, onDecide, workspace, video }) {
                     {call.name === 'build_path' && <PathOfCard input={call.input} workspace={workspace} />}
                     {call.name === 'assign_course' && <AssignOfCard input={call.input} workspace={workspace} />}
                     {call.name === 'post_announcement' && <AnnouncementOfCard input={call.input} workspace={workspace} />}
-                    {call.name === 'mount_video' && <MountOfCard call={call} video={video} workspace={workspace} />}
+                    {(call.name === 'mount_video' || call.name === 'render_2d_video') && <MountOfCard call={call} video={video} workspace={workspace} />}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>
@@ -772,7 +787,7 @@ function applyEvent(messages, type, data) {
 const TYPES = ['user-message', 'message', 'text-delta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta'];
 
 /** While the agent works, the bar asks often; otherwise it only follows what the turns change. */
-const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording'];
+const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording', 'retouch_queued', 'retouching'];
 
 function requestLine(request) {
     const run = request.run && request.run.status === 'running' ? request.run : null;
@@ -788,6 +803,8 @@ function requestLine(request) {
         rehearsing: __('Rehearsal of version :n', { n }) + step + '.',
         validated: __('Version :n is validated. The recording starts on your click.', { n }),
         recording_queued: __('Waiting for a workstation to record.'),
+        retouch_queued: __('Waiting for the workstation that filmed it to retouch it.'),
+        retouching: __('The workstation is retouching the video in OpenScreen.'),
         recording: __('Recording') + step + '.',
         completed: __('The tutorial is recorded.'),
         rejected: __('The scenario was rejected.'),

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Conversation\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Agent\Infrastructure\MediaStore;
 use Ai\Application\AiModels;
 use Ai\Domain\Entities\AiModelEntity;
+use Conversation\Application\Tools\MemoryTool;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
@@ -42,11 +44,14 @@ class ConversationTurns
     /** What GPT reads, at the voice, for a call that waits for the click. */
     public const WAITING_FOR_CLICK = ['waiting' => 'La carte est affichée : le créateur doit cliquer sur Confirmer. Un « oui » dit à voix haute ne vaut pas confirmation.'];
 
-    /** Rounds of tools in one turn, as in Avatawork. */
-    private const MAX_ROUNDS = 20;
+    /** Rounds of tools in one turn (raised to 40 for autonomous Claude Code-style multi-step work). */
+    private const MAX_ROUNDS = 40;
+
+    /** Anthropic beta headers for native context editing and automatic server-side compaction. */
+    private const ANTHROPIC_BETAS = ['context-management-2025-06-27', 'compact-2026-01-12'];
 
     /** A turn older than this died with its process: the thread is free again. */
-    private const STALE_SECONDS = 360;
+    private const STALE_SECONDS = 660;
 
     /** Text is written by pieces of this size, or this often, whichever comes first. */
     private const DELTA_BYTES = 200;
@@ -77,6 +82,10 @@ class ConversationTurns
         private string $root,
         #[Inject('option.conversation.model')]
         private ?string $model = null,
+        #[Inject(MediaStore::class)]
+        private ?MediaStore $mediaStore = null,
+        #[Inject(MemoryTool::class)]
+        private ?MemoryTool $memoryTool = null,
     ) {
     }
 
@@ -262,6 +271,18 @@ class ConversationTurns
                     $this->finish($conversation, 'stopped');
                     return;
                 }
+                if ($reader->stopReason() === 'max_tokens') {
+                    $hasToolUse = array_filter($reader->blocks(), static fn(array $b): bool => ($b['type'] ?? '') === 'tool_use') !== [];
+                    $hasText = array_filter($reader->blocks(), static fn(array $b): bool => ($b['type'] ?? '') === 'text' && trim((string) ($b['text'] ?? '')) !== '') !== [];
+                    if ($hasToolUse || !$hasText) {
+                        throw new RuntimeException('La composition générée a dépassé la limite de longueur autorisée sur ce tour. Construis une seule scène à la fois ou réessaie.');
+                    }
+                }
+                if ($reader->stopReason() === 'pause_turn') {
+                    // Long server-side tool loop (web search / fetch / code execution): continue cleanly.
+                    $message = null;
+                    continue;
+                }
                 if ($reader->stopReason() !== 'tool_use') {
                     $this->entitleAfterFirstAnswer($conversation);
                     $this->finish($conversation, 'complete');
@@ -295,6 +316,7 @@ class ConversationTurns
         $this->lastDelta = microtime(true);
         // The first piece of text looks at the stop button at once.
         $this->lastStopCheck = 0.0;
+        $serverTools = [];
         $reader = new ClaudeStreamReader(function (string $text) use ($conversation, $id): void {
             $this->pending .= $text;
             if (strlen($this->pending) >= self::DELTA_BYTES || microtime(true) - $this->lastDelta >= self::DELTA_SECONDS) {
@@ -313,6 +335,12 @@ class ConversationTurns
             if ($this->stopRequested($conversation)) {
                 throw new StopRequested();
             }
+        }, function (string $toolUseId, string $name) use ($conversation, &$serverTools): void {
+            if ($toolUseId === '' || $name === '') {
+                return;
+            }
+            $serverTools[] = ['tool_use_id' => $toolUseId, 'name' => $name];
+            $this->events->append($conversation, 'tool-call', ['tool_use_id' => $toolUseId, 'name' => $name]);
         });
 
         $model = $this->model($conversation);
@@ -320,7 +348,8 @@ class ConversationTurns
         if (!$this->relay->isConfigured($openRouter)) {
             throw new RuntimeException($openRouter ? "OpenRouter n'est pas configuré sur cette plateforme." : "Claude n'est pas configuré sur cette plateforme.");
         }
-        $response = $this->relay->stream(json_encode($this->body($conversation), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $openRouter);
+        $betas = $openRouter ? [] : self::ANTHROPIC_BETAS;
+        $response = $this->relay->stream(json_encode($this->body($conversation), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $openRouter, $betas);
         if ($response->getStatusCode() !== 200) {
             $error = json_decode($response->body(), true)['error']['message'] ?? '';
             throw new RuntimeException($model->getLabel() . ' a répondu ' . $response->getStatusCode() . ($error !== '' ? " : {$error}" : '.'));
@@ -331,6 +360,14 @@ class ConversationTurns
             // What was written stays; a tool call half written does not.
             $response->cancel();
             $reader->stop();
+        }
+        foreach ($serverTools as $st) {
+            $this->events->append($conversation, 'tool-result', [
+                'tool_use_id' => $st['tool_use_id'],
+                'name' => $st['name'],
+                'status' => 'done',
+                'result' => [],
+            ]);
         }
         $this->delta($conversation, $id);
 
@@ -350,11 +387,29 @@ class ConversationTurns
     private function body(ConversationEntity $conversation): array
     {
         $model = $this->model($conversation);
+        $openRouter = $model->getProvider() === 'openrouter';
+        $memorySummary = $this->memoryTool?->promptSummary($conversation->getWorkspace()) ?? '';
+        $systemText = (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today() . $memorySummary;
+        $history = $this->history($conversation, $openRouter);
+
+        // Prompt caching on Anthropic direct: caches system prompt + full toolbox + recent conversation prefix (~85% cost & latency cut).
+        if (!$openRouter && $history !== []) {
+            $lastIdx = array_key_last($history);
+            if ($lastIdx !== null && $history[$lastIdx]['role'] === 'user' && $history[$lastIdx]['content'] !== []) {
+                $lastBlock = array_key_last($history[$lastIdx]['content']);
+                if ($lastBlock !== null && is_array($history[$lastIdx]['content'][$lastBlock])) {
+                    $history[$lastIdx]['content'][$lastBlock]['cache_control'] = ['type' => 'ephemeral'];
+                }
+            }
+        }
+
         $body = [
             'model' => $model->getModelKey(),
-            'max_tokens' => 8000,
-            'system' => (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today(),
-            'messages' => $this->history($conversation),
+            'max_tokens' => 16000,
+            'system' => $openRouter
+                ? $systemText
+                : [['type' => 'text', 'text' => $systemText, 'cache_control' => ['type' => 'ephemeral']]],
+            'messages' => $history,
             'stream' => true,
         ];
         // The same field at Anthropic and on the Messages API of OpenRouter.
@@ -362,17 +417,53 @@ class ConversationTurns
         if ($effort !== null) {
             $body['output_config'] = ['effort' => $effort];
         }
-        if ($model->getProvider() === 'openrouter') {
+        if ($openRouter) {
             // Only the providers that neither keep nor train on what is sent.
             $body['provider'] = ['data_collection' => 'deny'];
+        } else {
+            // Native Claude Code context management: clear stale bulky tool results + auto-compact ultra-long threads server-side.
+            $body['context_management'] = [
+                'edits' => [
+                    [
+                        'type' => 'clear_tool_uses_20250919',
+                        'trigger' => ['type' => 'input_tokens', 'value' => 65000],
+                        'keep' => ['type' => 'tool_uses', 'value' => 6],
+                        'clear_at_least' => ['type' => 'input_tokens', 'value' => 12000],
+                        'exclude_tools' => ['memory'],
+                    ],
+                    [
+                        'type' => 'compact_20260112',
+                        'trigger' => ['type' => 'input_tokens', 'value' => 140000],
+                        'pause_after_compaction' => false,
+                        'instructions' => 'Résume en français en conservant fidèlement : l\'objectif du créateur, la direction artistique validée, les fichiers mémoire /memories consultés ou modifiés, l\'état exact des scènes ou formations en cours, les assets vidéo/image générés et toutes les décisions confirmées.',
+                    ],
+                ],
+            ];
         }
         $tools = $this->toolbox->definitions();
-        if ($model->getProvider() !== 'openrouter') {
-            // The input comes as it is written, not in one block at the end: the canvas follows Claude.
+        if (!$openRouter) {
             $tools = array_map(
-                static fn(array $tool): array => in_array($tool['name'] ?? '', self::STREAMED_TOOLS, true) ? $tool + ['eager_input_streaming' => true] : $tool,
+                static function (array $tool): array {
+                    $name = (string) ($tool['name'] ?? '');
+                    if ($name === 'memory') {
+                        return MemoryTool::anthropicDefinition();
+                    }
+                    if (in_array($name, [...self::STREAMED_TOOLS, 'draft_2d_video', 'draft_2d_scene'], true)) {
+                        return $tool + ['eager_input_streaming' => true];
+                    }
+
+                    return $tool;
+                },
                 $tools,
             );
+            // Native Anthropic Claude Code server tools: real-time web search, full web fetch, and sandboxed code execution.
+            $tools[] = ['type' => 'web_search_20260209', 'name' => 'web_search', 'max_uses' => 5];
+            $tools[] = ['type' => 'web_fetch_20260209', 'name' => 'web_fetch', 'max_uses' => 4];
+            $tools[] = ['type' => 'code_execution_20260120', 'name' => 'code_execution'];
+            $lastTool = array_key_last($tools);
+            if ($lastTool !== null) {
+                $tools[$lastTool]['cache_control'] = ['type' => 'ephemeral'];
+            }
         }
         if ($tools !== []) {
             $body['tools'] = $tools;
@@ -387,7 +478,7 @@ class ConversationTurns
      *
      * @return list<array{role:string,content:list<array<string,mixed>>}>
      */
-    private function history(ConversationEntity $conversation): array
+    private function history(ConversationEntity $conversation, bool $openRouter = false): array
     {
         $history = [];
         $model = $this->model($conversation)->getModelKey();
@@ -411,7 +502,7 @@ class ConversationTurns
             $content = [...$read, ...$content];
             // A tool called without arguments was {}: stored and read back, it is []. Claude wants an object.
             $content = array_map(
-                static fn(array $block): array => ($block['type'] ?? '') === 'tool_use' && ($block['input'] ?? []) === []
+                static fn(array $block): array => in_array($block['type'] ?? '', ['tool_use', 'server_tool_use'], true) && ($block['input'] ?? []) === []
                     ? ['input' => new \stdClass()] + $block
                     : $block,
                 $content,
@@ -423,6 +514,30 @@ class ConversationTurns
                     static fn(array $block): bool => !in_array($block['type'] ?? '', ['thinking', 'redacted_thinking'], true),
                 ));
             }
+            if ($openRouter) {
+                // Strip Anthropic-specific server tool / compaction blocks when switching to OpenRouter mid-thread.
+                $content = array_values(array_filter(
+                    array_map(static function (array $block): array {
+                        if (($block['type'] ?? '') === 'text' && isset($block['citations'])) {
+                            unset($block['citations']);
+                        }
+
+                        return $block;
+                    }, $content),
+                    static fn(array $block): bool => !in_array($block['type'] ?? '', [
+                        'server_tool_use',
+                        'web_search_tool_result',
+                        'web_fetch_tool_result',
+                        'code_execution_tool_result',
+                        'bash_code_execution_tool_result',
+                        'text_editor_code_execution_tool_result',
+                        'compaction',
+                    ], true),
+                ));
+            }
+            if ($content === []) {
+                continue;
+            }
             $last = array_key_last($history);
             if ($last !== null && $history[$last]['role'] === $role) {
                 $history[$last]['content'] = [...$history[$last]['content'], ...$content];
@@ -431,12 +546,117 @@ class ConversationTurns
             $history[] = ['role' => $role, 'content' => $content];
         }
         $history = self::answeredRightAfter($history);
+        $history = $this->hydratePreviewVision($history);
         // A thread opened at the voice can start with GPT, if the words of the creator were not heard: Claude wants a user first.
         if (($history[0]['role'] ?? 'user') === 'assistant') {
             array_unshift($history, ['role' => 'user', 'content' => [['type' => 'text', 'text' => '(conversation orale)']]]);
         }
 
         return $history;
+    }
+
+    /**
+     * Attaches the real rendered PNG scene frames of the latest `draft_2d_video` tool_result
+     * as multimodal Vision image blocks so Claude actually inspects its own output before asking
+     * the creator to confirm. Older drafts keep only their clean JSON summary (no token bloat).
+     *
+     * @param list<array{role:string,content:list<array<string,mixed>>}> $history
+     * @return list<array{role:string,content:list<array<string,mixed>>}>
+     */
+    private function hydratePreviewVision(array $history): array
+    {
+        $latestPos = null;
+        foreach ($history as $i => $message) {
+            if ($message['role'] !== 'user') {
+                continue;
+            }
+            foreach ($message['content'] as $j => $block) {
+                if (($block['type'] ?? '') === 'tool_result' && is_string($block['content'] ?? null) && str_contains($block['content'], '"preview_keys"')) {
+                    $latestPos = [$i, $j];
+                }
+            }
+        }
+        if ($latestPos === null) {
+            return $history;
+        }
+        foreach ($history as $i => $message) {
+            if ($message['role'] !== 'user') {
+                continue;
+            }
+            foreach ($message['content'] as $j => $block) {
+                if (($block['type'] ?? '') !== 'tool_result' || !is_string($block['content'] ?? null) || !str_contains($block['content'], '"preview_keys"')) {
+                    continue;
+                }
+                $decoded = json_decode($block['content'], true);
+                if (!is_array($decoded) || !is_array($decoded['preview_keys'] ?? null)) {
+                    continue;
+                }
+                $keys = $decoded['preview_keys'];
+                unset($decoded['preview_keys']);
+                $cleanJson = json_encode($decoded, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                if ([$i, $j] !== $latestPos || $this->mediaStore === null) {
+                    $history[$i]['content'][$j]['content'] = $cleanJson;
+                    continue;
+                }
+                $parts = [['type' => 'text', 'text' => $cleanJson]];
+                foreach (array_slice($keys, 0, 6) as $frame) {
+                    if (!is_array($frame) || !is_string($frame['key'] ?? null)) {
+                        continue;
+                    }
+                    $raw = $this->mediaStore->read($frame['key']);
+                    if ($raw === null || $raw === '') {
+                        continue;
+                    }
+                    [$imgBytes, $mime] = self::optimizeVisionFrame($raw);
+                    if ($imgBytes === null) {
+                        continue;
+                    }
+                    $sceneNum = (int) ($frame['scene'] ?? 0);
+                    $parts[] = ['type' => 'text', 'text' => "Capture réelle rendue — Scène {$sceneNum} :"];
+                    $parts[] = ['type' => 'image', 'source' => [
+                        'type' => 'base64',
+                        'media_type' => $mime,
+                        'data' => base64_encode($imgBytes),
+                    ]];
+                }
+                $history[$i]['content'][$j]['content'] = count($parts) > 1 ? $parts : $cleanJson;
+            }
+        }
+
+        return $history;
+    }
+
+    /** @return array{0:?string,1:string} */
+    private static function optimizeVisionFrame(string $pngBytes): array
+    {
+        if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+            $src = @imagecreatefromstring($pngBytes);
+            if ($src instanceof \GdImage) {
+                $w = imagesx($src);
+                $h = imagesy($src);
+                $targetW = min(960, max(1, $w));
+                $targetH = max(1, (int) round($h * ($targetW / max(1, $w))));
+                $dst = imagecreatetruecolor($targetW, $targetH);
+                if ($dst instanceof \GdImage) {
+                    imagecopyresampled($dst, $src, 0, 0, 0, 0, $targetW, $targetH, $w, $h);
+                    ob_start();
+                    imagejpeg($dst, null, 82);
+                    $jpeg = (string) ob_get_clean();
+                    imagedestroy($dst);
+                    imagedestroy($src);
+                    if ($jpeg !== '') {
+                        return [$jpeg, 'image/jpeg'];
+                    }
+                } else {
+                    imagedestroy($src);
+                }
+            }
+        }
+        if (strlen($pngBytes) <= 4 * 1024 * 1024) {
+            return [$pngBytes, 'image/png'];
+        }
+
+        return [null, 'image/png'];
     }
 
     /**
@@ -547,10 +767,15 @@ class ConversationTurns
     /** @return array<string,mixed> */
     private function resultBlock(ConversationToolCallEntity $call): array
     {
+        $res = $call->getResult() ?? [];
+        $content = $call->getName() === 'memory' && is_string($res['output'] ?? null)
+            ? $res['output']
+            : json_encode($res, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+
         return [
             'type' => 'tool_result',
             'tool_use_id' => $call->getToolUseId(),
-            'content' => json_encode($call->getResult() ?? [], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'content' => $content,
             'is_error' => $call->getStatus() !== ToolCallStatus::DONE,
         ];
     }

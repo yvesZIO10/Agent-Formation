@@ -137,11 +137,14 @@ pub fn planifier(chapitres: &[Chapitre], voix: &[(Partie, u64)]) -> Plan {
 }
 
 /// Le montage par ffmpeg : `source` (la vidéo filmée) et les pistes WAV, dans l'ordre de `plan.voix`.
-/// Les réglages du montage hors du plan : le rythme de la voix (1 : tel quel) et les sous-titres à incruster (ASS).
+/// Les réglages du montage hors du plan : le rythme de la voix (1 : tel quel), les sous-titres à incruster (ASS),
+/// et les scènes animées HyperFrames d'intro / fin quand elles ont été rendues.
 #[derive(Default)]
 pub struct Rendu<'a> {
     pub tempo: Option<f64>,
     pub sous_titres: Option<&'a Path>,
+    pub intro_video: Option<&'a Path>,
+    pub outro_video: Option<(&'a Path, u64)>,
 }
 
 /// L'écran de titre sur une image : un fond clair, le titre au centre, la place du logo au-dessus.
@@ -174,36 +177,80 @@ pub fn monter(
 ) -> Result<(), String> {
     let s = |ms: u64| format!("{:.3}", ms as f64 / 1000.0);
     let mut filtres = Vec::new();
+    let idx_logo = pistes.len() + 1;
+    let idx_intro = idx_logo + usize::from(carton.and_then(|c| c.logo.as_ref()).is_some());
+    let idx_outro = idx_intro + usize::from(rendu.intro_video.is_some());
+    let dernier = plan.morceaux.len().saturating_sub(1);
     for (k, m) in plan.morceaux.iter().enumerate() {
         let morceau = format!(
             "[0:v]trim=start={}:end={},setpts=PTS-STARTPTS",
             s(m.debut),
             s(m.fin)
         );
-        match carton.filter(|_| k == 0 && m.avant > 0) {
-            // L'écran de titre : la première image, couverte d'un fond clair, avec le titre et le logo.
-            Some(c) => {
-                filtres.push(format!("{morceau},split[f0][g0]"));
-                let ecran = format!(
-                    "[g0]trim=end_frame=1,{},tpad=stop_mode=clone:stop_duration={a},trim=duration={a},setpts=PTS-STARTPTS",
-                    ecran_titre(c),
-                    a = s(m.avant)
-                );
-                match &c.logo {
-                    Some(_) => {
-                        filtres.push(format!("{ecran}[c0]"));
-                        filtres.push(poser_logo(pistes.len() + 1, "c0", "t0"));
-                    }
-                    None => filtres.push(format!("{ecran}[t0]")),
+        let (apres_film, avec_outro) = match rendu.outro_video {
+            Some((_, d)) if k == dernier && d > 0 && m.apres >= d => (m.apres - d, Some(d)),
+            _ => (m.apres, None),
+        };
+        let mut segments = Vec::new();
+        if k == 0 && m.avant > 0 && rendu.intro_video.is_some() {
+            // L'écran d'intro animé HyperFrames, mis à la taille de la vidéo filmée.
+            filtres.push(format!("{morceau},split[f0][ref_in]"));
+            filtres.push(format!(
+                "[{idx_intro}:v][ref_in]scale2ref=w=iw:h=ih[in_s][ref_in_d];[ref_in_d]nullsink;[in_s]trim=duration={a},tpad=stop_mode=clone:stop_duration={a},trim=duration={a},setpts=PTS-STARTPTS,setsar=1[t0]",
+                a = s(m.avant)
+            ));
+            filtres.push(format!(
+                "[f0]tpad=stop_mode=clone:stop_duration={},setsar=1[m0]",
+                s(apres_film)
+            ));
+            segments.push("[t0]");
+            segments.push("[m0]");
+        } else if let Some(c) = carton.filter(|_| k == 0 && m.avant > 0) {
+            // L'écran de titre statique (repli si HyperFrames est absent) : fond clair, titre et logo.
+            filtres.push(format!("{morceau},split[f0][g0]"));
+            let ecran = format!(
+                "[g0]trim=end_frame=1,{},tpad=stop_mode=clone:stop_duration={a},trim=duration={a},setpts=PTS-STARTPTS",
+                ecran_titre(c),
+                a = s(m.avant)
+            );
+            match &c.logo {
+                Some(_) => {
+                    filtres.push(format!("{ecran}[c0]"));
+                    filtres.push(poser_logo(idx_logo, "c0", "t0"));
                 }
-                filtres.push(format!("[f0]tpad=stop_mode=clone:stop_duration={}[m0]", s(m.apres)));
-                filtres.push("[t0][m0]concat=n=2:v=1:a=0[v0]".into());
+                None => filtres.push(format!("{ecran}[t0]")),
             }
-            None => filtres.push(format!(
-                "{morceau},tpad=start_mode=clone:start_duration={}:stop_mode=clone:stop_duration={}[v{k}]",
+            filtres.push(format!(
+                "[f0]tpad=stop_mode=clone:stop_duration={}[m0]",
+                s(apres_film)
+            ));
+            segments.push("[t0]");
+            segments.push("[m0]");
+        } else {
+            filtres.push(format!(
+                "{morceau},tpad=start_mode=clone:start_duration={}:stop_mode=clone:stop_duration={},setsar=1[m{k}]",
                 s(m.avant),
-                s(m.apres)
-            )),
+                s(apres_film)
+            ));
+            segments.push(if k == 0 { "[m0]" } else { "" });
+        }
+
+        if let Some(d_outro) = avec_outro {
+            filtres.push(format!(
+                "[{idx_outro}:v][0:v]scale2ref=w=iw:h=ih[out_s][ref_out_d];[ref_out_d]nullsink;[out_s]trim=duration={d},tpad=stop_mode=clone:stop_duration={d},trim=duration={d},setpts=PTS-STARTPTS,setsar=1[o{k}]",
+                d = s(d_outro)
+            ));
+            let liste = if segments.len() == 2 {
+                format!("[t0][m0][o{k}]")
+            } else {
+                format!("[m{k}][o{k}]")
+            };
+            let n = if segments.len() == 2 { 3 } else { 2 };
+            filtres.push(format!("{liste}concat=n={n}:v=1:a=0[v{k}]"));
+        } else if segments.len() == 2 {
+            filtres.push(format!("[t0][m0]concat=n=2:v=1:a=0[v{k}]"));
+        } else {
+            filtres.push(format!("[m{k}]null[v{k}]"));
         }
     }
     let entrees: String = (0..plan.morceaux.len())
@@ -247,6 +294,14 @@ pub fn monter(
     if let Some(logo) = carton.and_then(|c| c.logo.as_ref()) {
         args.push("-i".into());
         args.push(logo.display().to_string());
+    }
+    if let Some(intro) = rendu.intro_video {
+        args.push("-i".into());
+        args.push(intro.display().to_string());
+    }
+    if let Some((outro, _)) = rendu.outro_video {
+        args.push("-i".into());
+        args.push(outro.display().to_string());
     }
     args.extend([
         "-filter_complex".into(),
@@ -489,6 +544,7 @@ mod tests {
             let rendu = Rendu {
                 tempo: Some(1.25),
                 sous_titres: Some(&ass),
+                ..Rendu::default()
             };
             monter(
                 &source,

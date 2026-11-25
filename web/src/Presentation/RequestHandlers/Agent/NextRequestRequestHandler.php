@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Agent;
 
+use Agent\Application\MediaAssets;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Doctrine\ORM\EntityManagerInterface;
@@ -23,7 +24,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '/requests/next', method: RequestMethod::GET)]
 class NextRequestRequestHandler extends WorkstationApi implements RequestHandlerInterface
 {
-    public function __construct(private EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $em, private MediaAssets $media)
     {
     }
 
@@ -34,11 +35,21 @@ class NextRequestRequestHandler extends WorkstationApi implements RequestHandler
             return new EmptyResponse();
         }
 
-        $next = $this->em->getRepository(TrainingRequestEntity::class)->findOneBy(
+        $waiting = $this->em->getRepository(TrainingRequestEntity::class)->findBy(
             // A validated request waits for the second click: only `recording_queued` is filmed.
             ['status' => TrainingRequestStatus::waitingForARun(), 'requestedBy' => $owner],
             ['createdAt' => 'ASC', 'id.value' => 'ASC'],
+            20,
         );
+        // A retouch waits for the workstation that filmed (23/11): another one skips it.
+        $here = (string) $this->workstation($request)->getId();
+        $next = null;
+        foreach ($waiting as $candidate) {
+            if ($candidate->getStatus() !== TrainingRequestStatus::RETOUCH_QUEUED || $this->media->filmedOn($candidate) === $here) {
+                $next = $candidate;
+                break;
+            }
+        }
 
         return $next === null ? new EmptyResponse() : new JsonResponse(new TrainingRequestResource($next));
     }

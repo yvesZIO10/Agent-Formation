@@ -3,6 +3,7 @@
 //! miniature par chapitre, puis rend la clé à la plateforme, qui la garde chiffrée. Il ne parle qu'à la plateforme, par
 //! son jeton ; le stockage, il ne le voit que par des liens signés.
 mod hls;
+mod hyperframes;
 mod montage;
 mod rendu;
 mod sous_titres;
@@ -91,6 +92,8 @@ fn traiter(plateforme: &Plateforme, travail: &Path, tache: &Value) {
     let resultat = match tache["kind"].as_str() {
         Some("render") => rendre(plateforme, &dossier, tache),
         Some("preview") => apercevoir(plateforme, &dossier, tache),
+        Some("preview_2d") => apercevoir_2d(plateforme, &dossier, tache),
+        Some("render_2d") => rendre_2d(plateforme, &dossier, tache),
         _ => preparer(plateforme, &dossier, tache),
     };
     let _ = fs::remove_dir_all(&dossier);
@@ -381,9 +384,60 @@ fn monter(
         None => None,
     };
     let video = dossier.join("montage.mp4");
+    let marque = hyperframes::Marque::lire(&tache["brand"]);
+    let (largeur, hauteur, _) = hls::sonder(source).unwrap_or((1920, 1080, 0));
+    let mut intro_mp4: Option<PathBuf> = None;
+    let mut outro_mp4: Option<(PathBuf, u64)> = None;
+    if hyperframes::disponible().is_some() {
+        if let (Some(titre), Some(premier)) = (
+            tache["title"].as_str().filter(|t| !t.trim().is_empty()),
+            plan.morceaux.first().filter(|m| m.avant > 0),
+        ) {
+            let dir_in = dossier.join("hf_intro");
+            let logo = carton.as_ref().and_then(|c| c.logo.as_deref());
+            let html = hyperframes::intro_html(
+                titre,
+                premier.avant,
+                largeur.max(640),
+                hauteur.max(360),
+                logo.is_some(),
+                &marque,
+            );
+            let out = dossier.join("hf_intro.mp4");
+            if hyperframes::preparer_dossier(&dir_in, &html, logo).is_ok()
+                && hyperframes::rendre_mp4(&dir_in, &out, 30).is_ok()
+            {
+                intro_mp4 = Some(out);
+            }
+        }
+        if let (Some(titre), Some((_, d_outro))) = (
+            tache["title"].as_str().filter(|t| !t.trim().is_empty()),
+            voix.iter().find(|(p, _)| *p == montage::Partie::Conclusion),
+        ) {
+            let duree_outro = 300 + *d_outro + 400;
+            let dir_out = dossier.join("hf_outro");
+            let logo = carton.as_ref().and_then(|c| c.logo.as_deref());
+            let html = hyperframes::outro_html(
+                titre,
+                duree_outro,
+                largeur.max(640),
+                hauteur.max(360),
+                logo.is_some(),
+                &marque,
+            );
+            let out = dossier.join("hf_outro.mp4");
+            if hyperframes::preparer_dossier(&dir_out, &html, logo).is_ok()
+                && hyperframes::rendre_mp4(&dir_out, &out, 30).is_ok()
+            {
+                outro_mp4 = Some((out, duree_outro));
+            }
+        }
+    }
     let rendu = montage::Rendu {
         tempo: Some(tempo),
         sous_titres: incruste,
+        intro_video: intro_mp4.as_deref(),
+        outro_video: outro_mp4.as_ref().map(|(p, d)| (p.as_path(), *d)),
     };
     montage::monter(source, &fichiers, carton.as_ref(), &plan, &video, &rendu)?;
     let placements = parties
@@ -460,28 +514,52 @@ fn apercevoir(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<
 
     if let Some(c) = carton(plateforme, dossier, tache)? {
         let nom = format!("{prefixe}title.png");
-        let mut args = vec!["-i".into(), source.display().to_string()];
-        let graphe = match &c.logo {
-            Some(logo) => {
-                args.extend(["-i".into(), logo.display().to_string()]);
-                format!(
-                    "[0:v]trim=end_frame=1,{}[c0];{}",
-                    montage::ecran_titre(&c),
-                    montage::poser_logo(1, "c0", "t0")
-                )
+        let dst = dossier.join(&nom);
+        let mut fait_hf = false;
+        if hyperframes::disponible().is_some() {
+            if let Some(titre) = tache["title"].as_str().filter(|t| !t.trim().is_empty()) {
+                let (largeur, hauteur, _) = hls::sonder(&source).unwrap_or((1920, 1080, 0));
+                let marque = hyperframes::Marque::lire(&tache["brand"]);
+                let dir_in = dossier.join("hf_preview_title");
+                let html = hyperframes::intro_html(
+                    titre,
+                    3000,
+                    largeur.max(640),
+                    hauteur.max(360),
+                    c.logo.is_some(),
+                    &marque,
+                );
+                if hyperframes::preparer_dossier(&dir_in, &html, c.logo.as_deref()).is_ok()
+                    && hyperframes::instantanes(&dir_in, &[1.5], std::slice::from_ref(&dst)).is_ok()
+                {
+                    fait_hf = true;
+                }
             }
-            None => format!("[0:v]trim=end_frame=1,{}[t0]", montage::ecran_titre(&c)),
-        };
-        args.extend([
-            "-filter_complex".into(),
-            graphe,
-            "-map".into(),
-            "[t0]".into(),
-            "-frames:v".into(),
-            "1".into(),
-        ]);
-        args.push(dossier.join(&nom).display().to_string());
-        ff(args)?;
+        }
+        if !fait_hf {
+            let mut args = vec!["-i".into(), source.display().to_string()];
+            let graphe = match &c.logo {
+                Some(logo) => {
+                    args.extend(["-i".into(), logo.display().to_string()]);
+                    format!(
+                        "[0:v]trim=end_frame=1,{}[c0];{}",
+                        montage::ecran_titre(&c),
+                        montage::poser_logo(1, "c0", "t0")
+                    )
+                }
+                None => format!("[0:v]trim=end_frame=1,{}[t0]", montage::ecran_titre(&c)),
+            };
+            args.extend([
+                "-filter_complex".into(),
+                graphe,
+                "-map".into(),
+                "[t0]".into(),
+                "-frames:v".into(),
+                "1".into(),
+            ]);
+            args.push(dst.display().to_string());
+            ff(args)?;
+        }
         noms.push(nom);
     }
 
@@ -532,6 +610,424 @@ fn apercevoir(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<
     }
 }
 
+/// Télécharge les visuels et plans vidéo IA (`assets/<nom>.mp4`, `.svg`, `.png`) depuis le stockage interne dans `hf/assets/`.
+/// Pour chaque `.mp4` : extrait une image poster (`<nom>.mp4.poster.jpg`) pour les aperçus QA/Vision,
+/// et adapte en douceur sa durée si la scène Audio-First est plus longue que le clip (ralenti cinéma ou boucle propre).
+fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) -> Result<(), String> {
+    let Some(liste) = tache["assets"].as_array().filter(|a| !a.is_empty()) else {
+        return Ok(());
+    };
+    let dir_assets = dir_hf.join("assets");
+    fs::create_dir_all(&dir_assets).map_err(|e| e.to_string())?;
+    let dir_scenes_assets = dir_hf.join("scenes").join("assets");
+    let a_scenes = dir_hf.join("scenes").is_dir();
+    if a_scenes {
+        let _ = fs::create_dir_all(&dir_scenes_assets);
+    }
+    let mut svgs: Vec<(String, String)> = Vec::new();
+    for item in liste.iter().take(12) {
+        let Some(nom) = item["name"].as_str().filter(|n| {
+            !n.is_empty()
+                && n.len() <= 64
+                && !n.contains("..")
+                && n.bytes().all(|b| {
+                    b.is_ascii_lowercase()
+                        || b.is_ascii_digit()
+                        || matches!(b, b'_' | b'-' | b'.')
+                })
+        }) else {
+            continue;
+        };
+        let Some(url) = item["url"].as_str().filter(|u| !u.is_empty()) else {
+            continue;
+        };
+        let chemin = dir_assets.join(nom);
+        recuperer(&plateforme.http, url, &chemin)?;
+        if nom.ends_with(".mp4") {
+            preparer_clip_video_ia(&chemin, nom, tache);
+        } else {
+            if a_scenes {
+                let _ = fs::copy(&chemin, dir_scenes_assets.join(nom));
+            }
+            if nom.ends_with(".svg") {
+                if let Ok(contenu) = fs::read_to_string(&chemin) {
+                    svgs.push((nom.to_string(), contenu));
+                }
+            }
+        }
+    }
+    if !svgs.is_empty() {
+        let index = dir_hf.join("index.html");
+        if let Ok(mut html) = fs::read_to_string(&index) {
+            let mut modifie = false;
+            for (nom, svg) in &svgs {
+                for motif in [
+                    format!(r#"<div data-inline-svg="assets/{nom}"></div>"#),
+                    format!(r#"<div data-inline-svg='assets/{nom}'></div>"#),
+                ] {
+                    if html.contains(&motif) {
+                        html = html.replace(&motif, &format!(r#"<div class="inline-svg" data-inline-svg="assets/{nom}">{svg}</div>"#));
+                        modifie = true;
+                    }
+                }
+            }
+            if modifie {
+                let _ = fs::write(&index, html);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Prépare un clip vidéo IA téléchargé : extrait son poster haute netteté (`<nom>.mp4.poster.jpg`)
+/// et l'adapte automatiquement si la scène Audio-First dure plus longtemps que le clip (zéro image figée).
+fn preparer_clip_video_ia(chemin: &Path, nom: &str, tache: &Value) {
+    let (_, _, clip_ms) = hls::sonder(chemin).unwrap_or((1920, 1080, 6000));
+    let poster = chemin.with_file_name(format!("{nom}.poster.jpg"));
+    let poster_s = ((clip_ms as f64 / 1000.0) * 0.40).clamp(0.2, 4.0);
+    let _ = hls::ffmpeg(&[
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-y".into(),
+        "-ss".into(),
+        format!("{poster_s:.2}"),
+        "-i".into(),
+        chemin.display().to_string(),
+        "-frames:v".into(),
+        "1".into(),
+        "-q:v".into(),
+        "2".into(),
+        poster.display().to_string(),
+    ]);
+
+    // Trouve la durée cible maximale parmi les scènes utilisant `assets/<nom>`
+    let ref_path = format!("assets/{nom}");
+    let timing_scenes = tache["audio_timing"]["scenes"].as_array();
+    let mut target_ms: u64 = 0;
+    if let Some(scenes) = tache["scenes_html"].as_array() {
+        for (idx, sc) in scenes.iter().enumerate() {
+            let uses = sc["video_asset"].as_str() == Some(ref_path.as_str())
+                || sc["html"].as_str().is_some_and(|h| h.to_ascii_lowercase().contains(&ref_path));
+            if uses {
+                if let Some(d) = timing_scenes.and_then(|arr| arr.get(idx)).and_then(|v| v["duration"].as_u64()) {
+                    target_ms = target_ms.max(d);
+                }
+            }
+        }
+    }
+    if target_ms <= clip_ms + 250 || clip_ms < 1000 {
+        return;
+    }
+    let tmp = chemin.with_file_name(format!("ext_{nom}"));
+    let ratio = target_ms as f64 / clip_ms as f64;
+    let target_s = (target_ms as f64 / 1000.0) + 0.5;
+    let res = if ratio <= 1.38 {
+        hls::ffmpeg(&[
+            "-hide_banner".into(),
+            "-loglevel".into(),
+            "error".into(),
+            "-y".into(),
+            "-i".into(),
+            chemin.display().to_string(),
+            "-an".into(),
+            "-vf".into(),
+            format!("setpts={ratio:.4}*PTS"),
+            "-c:v".into(),
+            "libx264".into(),
+            "-preset".into(),
+            "veryfast".into(),
+            "-crf".into(),
+            "18".into(),
+            "-pix_fmt".into(),
+            "yuv420p".into(),
+            "-movflags".into(),
+            "+faststart".into(),
+            tmp.display().to_string(),
+        ])
+    } else {
+        hls::ffmpeg(&[
+            "-hide_banner".into(),
+            "-loglevel".into(),
+            "error".into(),
+            "-y".into(),
+            "-stream_loop".into(),
+            "-1".into(),
+            "-i".into(),
+            chemin.display().to_string(),
+            "-an".into(),
+            "-t".into(),
+            format!("{target_s:.2}"),
+            "-c:v".into(),
+            "libx264".into(),
+            "-preset".into(),
+            "veryfast".into(),
+            "-crf".into(),
+            "18".into(),
+            "-pix_fmt".into(),
+            "yuv420p".into(),
+            "-movflags".into(),
+            "+faststart".into(),
+            tmp.display().to_string(),
+        ])
+    };
+    if res.is_ok() && fs::metadata(&tmp).is_ok_and(|m| m.len() > 5000) {
+        let _ = fs::rename(&tmp, chemin);
+    } else {
+        let _ = fs::remove_file(&tmp);
+    }
+}
+
+/// Prépare un dossier HyperFrames à partir soit de scènes modulaires (`scenes_html`), soit d'un HTML monolithique.
+fn preparer_composition_2d(dir_hf: &Path, tache: &Value, logo: Option<&Path>) -> Result<(), String> {
+    if let Some(arr) = tache["scenes_html"].as_array().filter(|a| !a.is_empty()) {
+        let mut scenes = Vec::with_capacity(arr.len());
+        for (idx, item) in arr.iter().enumerate() {
+            let num = item["step"].as_u64().map(|v| v as usize).unwrap_or(idx + 1);
+            let html = item["html"].as_str().unwrap_or_default().to_string();
+            let tr = item["transition"].as_str().unwrap_or("wipe_left").to_string();
+            let video_asset = item["video_asset"].as_str().map(str::to_string);
+            scenes.push(hyperframes::SceneModulaire {
+                num,
+                html,
+                transition: tr,
+                video_asset,
+            });
+        }
+        return hyperframes::preparer_scenes_modulaires(dir_hf, &scenes, &tache["audio_timing"], logo);
+    }
+    let html_brut = tache["html"].as_str().unwrap_or_default();
+    hyperframes::verifier_html(html_brut)?;
+    let html = hyperframes::injecter_timing(html_brut, &tache["audio_timing"]);
+    hyperframes::preparer_dossier(dir_hf, &html, logo)
+}
+
+/// Résout les bruitages SFX demandés (`click`, `pop`, `whoosh`, `swoosh`, `chime`, `success`, `typing`, `tick`).
+fn resoudre_sfx(tache: &Value, duree_ms: u64) -> Vec<(PathBuf, u64, f64)> {
+    let dir_sfx = std::env::var("HYPERFRAMES_SFX_DIR").unwrap_or_else(|_| "/opt/hyperframes/sfx".into());
+    let base = Path::new(&dir_sfx);
+    let mut out = Vec::new();
+    for item in tache["sfx"].as_array().into_iter().flatten().take(40) {
+        let Some(kind) = item["kind"].as_str() else {
+            continue;
+        };
+        if !matches!(
+            kind,
+            "click" | "pop" | "whoosh" | "swoosh" | "chime" | "success" | "typing" | "tick"
+        ) {
+            continue;
+        }
+        let wav = base.join(format!("{kind}.wav"));
+        if !wav.exists() {
+            continue;
+        }
+        let at_ms = item["at_ms"].as_u64().unwrap_or(0).min(duree_ms.saturating_sub(50));
+        let vol = item["volume"].as_f64().unwrap_or(0.38).clamp(0.05, 0.9);
+        out.push((wav, at_ms, vol));
+    }
+    out
+}
+
+/// L'aperçu d'une leçon 2D HyperFrames : images clés par scène + audit QA avant le rendu complet.
+fn apercevoir_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), String> {
+    let id = tache["id"].as_str().unwrap_or_default();
+    let prefixe = tache["prefix"]
+        .as_str()
+        .filter(|p| {
+            !p.is_empty()
+                && p.len() <= 16
+                && p.bytes()
+                    .all(|o| o.is_ascii_lowercase() || o.is_ascii_digit() || o == b'_')
+        })
+        .ok_or("aperçu 2D sans préfixe sûr")?;
+    fs::create_dir_all(dossier).map_err(|e| e.to_string())?;
+    let logo = match tache["logo_url"].as_str() {
+        Some(url) => {
+            let f = dossier.join("logo.png");
+            recuperer(&plateforme.http, url, &f)?;
+            Some(f)
+        }
+        None => None,
+    };
+    let dir_hf = dossier.join("hf");
+    preparer_composition_2d(&dir_hf, tache, logo.as_deref())?;
+    telecharger_assets_2d(plateforme, &dir_hf, tache)?;
+    let duree_s = (tache["duration_ms"].as_u64().unwrap_or(10_000).max(1000)) as f64 / 1000.0;
+    let instants: Vec<f64> = tache["snapshots_s"]
+        .as_array()
+        .filter(|a| !a.is_empty())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_f64)
+                .map(|s| s.clamp(0.0, duree_s))
+                .take(6)
+                .collect()
+        })
+        .unwrap_or_else(|| vec![duree_s * 0.15, duree_s * 0.50, duree_s * 0.85]);
+    let noms: Vec<String> = (1..=instants.len())
+        .map(|i| format!("{prefixe}frame_{i}.png"))
+        .collect();
+    let sorties: Vec<PathBuf> = noms.iter().map(|n| dossier.join(n)).collect();
+    let qa = match hyperframes::auditer_et_capturer(&dir_hf, &instants, &sorties) {
+        Ok(rapport) => rapport,
+        Err(e) => {
+            eprintln!("qa-audit repli sur snapshot simple : {e}");
+            hyperframes::instantanes(&dir_hf, &instants, &sorties)?;
+            Value::Null
+        }
+    };
+
+    let liens = match plateforme.appel(&format!("/jobs/{id}/uploads"), json!({"files": noms}))? {
+        (200, corps) => corps["urls"].as_object().cloned().unwrap_or_default(),
+        (statut, corps) => return Err(format!("liens refusés ({statut}) : {}", corps["message"])),
+    };
+    for nom in &noms {
+        let url = liens
+            .get(nom)
+            .and_then(Value::as_str)
+            .ok_or(format!("pas de lien pour {nom}"))?;
+        envoyer(&plateforme.http, url, &dossier.join(nom))?;
+    }
+    let corps_fin = if qa.is_null() {
+        json!({"files": noms})
+    } else {
+        json!({"files": noms, "qa": qa})
+    };
+    match plateforme.appel(&format!("/jobs/{id}/complete"), corps_fin)? {
+        (200, _) => Ok(()),
+        (statut, corps) => Err(format!("résultat refusé ({statut}) : {}", corps["message"])),
+    }
+}
+
+/// Le rendu complet d'une leçon 2D HyperFrames (Audio-First) : la composition est rendue à la durée exacte
+/// des voix off (aucun gel d'image), puis mixée avec les voix normalisées + tapis musical studio + HLS chiffré.
+fn rendre_2d(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), String> {
+    let id = tache["id"].as_str().unwrap_or_default();
+    fs::create_dir_all(dossier.join("hls")).map_err(|e| e.to_string())?;
+    let logo = match tache["logo_url"].as_str() {
+        Some(url) => {
+            let f = dossier.join("logo.png");
+            recuperer(&plateforme.http, url, &f)?;
+            Some(f)
+        }
+        None => None,
+    };
+    let dir_hf = dossier.join("hf");
+    preparer_composition_2d(&dir_hf, tache, logo.as_deref())?;
+    telecharger_assets_2d(plateforme, &dir_hf, tache)?;
+    let fps = tache["fps"].as_u64().unwrap_or(60).clamp(15, 60) as u32;
+    let brute = dossier.join("scene_2d.mp4");
+    hyperframes::rendre_mp4(&dir_hf, &brute, fps)?;
+
+    let tempo = tache["tempo"].as_f64().unwrap_or(1.0).clamp(0.75, 1.5);
+    let mut pistes = Vec::new();
+    let mut debuts_ms = Vec::new();
+    let mut placements = Vec::new();
+    let mut cues = Vec::new();
+    for (i, piste) in tache["tracks"].as_array().into_iter().flatten().enumerate() {
+        let fichier = dossier.join(format!("voix_{i}.wav"));
+        recuperer(
+            &plateforme.http,
+            piste["url"].as_str().unwrap_or_default(),
+            &fichier,
+        )?;
+        let debut = piste["start_ms"].as_u64().unwrap_or(0);
+        let duree = (piste["duration_ms"].as_u64().unwrap_or(0) as f64 / tempo).round() as u64;
+        pistes.push(fichier);
+        debuts_ms.push(debut);
+        placements.push(json!({
+            "part": piste["part"],
+            "step": piste["step"],
+            "start_ms": debut,
+            "duration_ms": duree,
+        }));
+        cues.extend(sous_titres::phrases(
+            piste["text"].as_str().unwrap_or_default(),
+            debut,
+            duree,
+        ));
+    }
+
+    let (_, _, duree_video) = hls::sonder(&brute)?;
+    let duree_ms = tache["duration_ms"].as_u64().unwrap_or(duree_video).max(duree_video);
+    let fichier_ass = dossier.join("sous_titres.ass");
+    let incruste = match sous_titres::Style::lire(&tache["captions"]) {
+        Some(style) if !cues.is_empty() => {
+            fs::write(&fichier_ass, sous_titres::ass(&cues, &style)).map_err(|e| e.to_string())?;
+            Some(fichier_ass.as_path())
+        }
+        _ => None,
+    };
+    let sfx_events = resoudre_sfx(tache, duree_ms);
+    let finale = if !pistes.is_empty() || !sfx_events.is_empty() || incruste.is_some() {
+        let out = dossier.join("scene_2d_montee.mp4");
+        hyperframes::monter_2d(&brute, &pistes, &debuts_ms, &sfx_events, duree_ms, Some(tempo), incruste, &out)?;
+        out
+    } else {
+        brute
+    };
+
+    let chapitres_finaux: Vec<(u64, u64, u64)> = tache["chapters"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| {
+            let etape = c["step"].as_u64()?;
+            let debut = c["start_ms"].as_u64()?.min(duree_ms);
+            let fin = c["end_ms"].as_u64()?.min(duree_ms).max(debut);
+            Some((etape, debut, fin))
+        })
+        .collect();
+    let debuts: Vec<(u64, u64, u64)> = chapitres_finaux
+        .iter()
+        .map(|&(e, d, f)| (e, d, d + f.saturating_sub(d) / 2))
+        .collect();
+    let prefixe = tache["prefix"].as_str().unwrap_or_default();
+    let fait = hls::preparer(&finale, &dossier.join("hls"), &debuts, prefixe)?;
+
+    let noms = fait.fichiers.clone();
+    let mut liens = serde_json::Map::new();
+    for paquet in noms.chunks(PAQUET_LIENS) {
+        match plateforme.appel(&format!("/jobs/{id}/uploads"), json!({"files": paquet}))? {
+            (200, corps) => liens.extend(corps["urls"].as_object().cloned().unwrap_or_default()),
+            (statut, corps) => {
+                return Err(format!("liens refusés ({statut}) : {}", corps["message"]));
+            }
+        }
+    }
+    for nom in &noms {
+        let url = liens
+            .get(nom)
+            .and_then(Value::as_str)
+            .ok_or(format!("pas de lien pour {nom}"))?;
+        envoyer(&plateforme.http, url, &dossier.join("hls").join(nom))?;
+    }
+
+    let rendus: Vec<Value> = fait
+        .rendus
+        .iter()
+        .map(|r| json!({"playlist": r.playlist, "height": r.hauteur, "width": r.largeur, "bandwidth": r.debit}))
+        .collect();
+    let corps = json!({
+        "duration_ms": fait.duree_ms,
+        "renditions": rendus,
+        "poster": fait.apercu,
+        "thumbnails": fait.miniatures.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
+        "guide": fait.guide.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
+        "key": base64::engine::general_purpose::STANDARD.encode(fait.cle),
+        "chapters": chapitres_finaux.iter().map(|&(e, d, f)| json!({
+            "step": e,
+            "start_ms": d.min(fait.duree_ms),
+            "end_ms": f.min(fait.duree_ms),
+        })).collect::<Vec<_>>(),
+        "placements": placements,
+    });
+    match plateforme.appel(&format!("/jobs/{id}/complete"), corps)? {
+        (200, _) => Ok(()),
+        (statut, corps) => Err(format!("résultat refusé ({statut}) : {}", corps["message"])),
+    }
+}
+
 /// Une piste de voix, par un lien signé : quelques Mo au plus.
 fn recuperer(http: &Agent, url: &str, fichier: &Path) -> Result<(), String> {
     let mut reponse = http
@@ -544,7 +1040,7 @@ fn recuperer(http: &Agent, url: &str, fichier: &Path) -> Result<(), String> {
     let octets = reponse
         .body_mut()
         .with_config()
-        .limit(64 << 20)
+        .limit(128 << 20)
         .read_to_vec()
         .map_err(|e| format!("voix coupée : {e}"))?;
     fs::write(fichier, octets).map_err(|e| e.to_string())

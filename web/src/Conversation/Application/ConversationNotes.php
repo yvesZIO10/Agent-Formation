@@ -73,6 +73,9 @@ final class ConversationNotes
             $kind === AgentRunKind::REHEARSAL => "La répétition{$of} a échoué{$why}. Dites ce qu'il faut corriger.",
             $kind === AgentRunKind::RECORDING && !$failed => $this->report($run),
             $kind === AgentRunKind::RECORDING => "L'enregistrement a échoué{$why}.",
+            $kind === AgentRunKind::RETOUCH && $status === AgentRunStatus::SUCCEEDED
+                => 'La retouche est faite sur le poste : la vidéo retouchée arrive, avec sa voix off.',
+            $kind === AgentRunKind::RETOUCH => "La retouche sur le poste a échoué{$why}. La vidéo reste telle qu'elle était.",
             // A finished exploration already said its scenario is ready.
             default => null,
         };
