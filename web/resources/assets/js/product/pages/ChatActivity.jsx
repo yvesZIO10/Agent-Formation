@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Brain, CheckCircle2, ChevronRight, Circle, CircleAlert, ExternalLink, Film, Globe, Image as ImageIcon, Loader2, Sparkles, X } from 'lucide-react';
+import { ArrowUpRight, Brain, CheckCircle2, ChevronRight, Circle, CircleAlert, Download, ExternalLink, FileDown, Film, Globe, Image as ImageIcon, Loader2, Sparkles, X } from 'lucide-react';
 import { cn } from '../lib';
 import { badgeLink } from '../ui/misc';
 
@@ -25,7 +25,10 @@ function toolDetail(call) {
         case 'web_fetch':
             return input.url || result.url || null;
         case 'code_execution':
-            return result.stdout ? result.stdout.split('\n')[0].slice(0, 120) : (input.code ? 'Exécution de calcul…' : null);
+        case 'bash_code_execution':
+            return result.stdout ? result.stdout.split('\n')[0].slice(0, 120) : (input.command ? input.command.split('\n')[0].slice(0, 100) : (input.code ? 'Exécution de calcul…' : null));
+        case 'text_editor_code_execution':
+            return input.path ? `${input.command || 'édition'} · ${input.path}` : null;
         case 'call_app_api':
             if (input.summary) {
                 return input.summary;
@@ -212,7 +215,7 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
                                 <ul className="grid gap-1.5">
                                     {visibleCalls.map((call) => {
                                         const detail = toolDetail(call);
-                                        const stdout = call.name === 'code_execution' ? call.result?.stdout : null;
+                                        const stdout = (call.name === 'code_execution' || call.name === 'bash_code_execution') ? call.result?.stdout : null;
                                         return (
                                             <li key={call.tool_use_id} className="grid gap-1">
                                                 <div className="flex items-center gap-2 text-label-2">
@@ -361,6 +364,68 @@ export function GeneratedMediaGallery({ calls }) {
                     </div>
                 </div>
             )}
+        </div>
+    );
+}
+
+/** Files produced inside the code execution sandbox (Anthropic Files API), with inline preview & direct download. */
+export function GeneratedSandboxFiles({ files }) {
+    if (!Array.isArray(files) || files.length === 0) {
+        return null;
+    }
+    return (
+        <div className="mt-3 grid gap-2" data-testid="generated-sandbox-files">
+            {files.map((f) => {
+                const name = f.filename || `Fichier généré (${f.file_id.slice(-6)})`;
+                const lower = name.toLowerCase();
+                const isVideo = (f.mime_type || '').startsWith('video/') || /\.(mp4|webm|mov)$/.test(lower);
+                const isImage = (f.mime_type || '').startsWith('image/') || /\.(png|jpe?g|webp|gif|svg)$/.test(lower);
+                if (isVideo) {
+                    return (
+                        <figure key={f.file_id} className="max-w-lg overflow-hidden rounded-xl border border-stroke bg-surface-2">
+                            <video src={f.url} controls playsInline preload="metadata" className="aspect-video w-full bg-black object-contain" />
+                            <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-label-2">
+                                <span className="inline-flex min-w-0 items-center gap-1.5">
+                                    <Film className="size-3.5 shrink-0 text-label-3" />
+                                    <span className="truncate font-medium text-label-1">{name}</span>
+                                </span>
+                                <a href={f.download_url} download={f.filename || undefined} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fill-1 px-2.5 py-1 text-xs font-medium text-label-1 hover:bg-fill-2">
+                                    <Download className="size-3" />Télécharger
+                                </a>
+                            </figcaption>
+                        </figure>
+                    );
+                }
+                if (isImage) {
+                    return (
+                        <figure key={f.file_id} className="max-w-md overflow-hidden rounded-xl border border-stroke bg-fill-1">
+                            <img src={f.url} alt={name} loading="lazy" className="max-h-80 w-full object-contain bg-surface" />
+                            <figcaption className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-label-2">
+                                <span className="truncate">{name}</span>
+                                <a href={f.download_url} download={f.filename || undefined} className="inline-flex shrink-0 items-center gap-1 text-primary hover:underline">
+                                    <Download className="size-3" />Télécharger
+                                </a>
+                            </figcaption>
+                        </figure>
+                    );
+                }
+                return (
+                    <div key={f.file_id} className="flex items-center justify-between gap-3 rounded-xl border border-stroke bg-fill-1/60 px-3.5 py-2.5 text-sm">
+                        <span className="inline-flex min-w-0 items-center gap-2 text-label-1">
+                            <FileDown className="size-4 shrink-0 text-primary" />
+                            <span className="truncate font-medium">{name}</span>
+                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                            <a href={f.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-7 items-center gap-1 rounded-full border border-stroke bg-surface px-2.5 text-xs font-medium text-label-2 hover:bg-fill-1 hover:text-label-1">
+                                <ExternalLink className="size-3" />Ouvrir
+                            </a>
+                            <a href={f.download_url} download={f.filename || undefined} className="inline-flex h-7 items-center gap-1 rounded-full bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:opacity-90">
+                                <Download className="size-3" />Télécharger
+                            </a>
+                        </div>
+                    </div>
+                );
+            })}
         </div>
     );
 }

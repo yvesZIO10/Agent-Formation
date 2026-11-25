@@ -21,6 +21,8 @@ COPY assets/open-peeps.js /opt/hyperframes/vendor/open-peeps.js
 COPY assets/studio-kit.css /opt/hyperframes/vendor/studio-kit.css
 COPY assets/motion-physics.js /opt/hyperframes/vendor/motion-physics.js
 COPY assets/qa-audit.mjs /opt/hyperframes/qa-audit.mjs
+COPY assets/render-audio.mjs /opt/hyperframes/render-audio.mjs
+COPY assets/render-cinema.mjs /opt/hyperframes/render-cinema.mjs
 COPY assets/build-sfx.mjs /opt/hyperframes/build-sfx.mjs
 RUN node /opt/hyperframes/build-sfx.mjs /opt/hyperframes/sfx
 

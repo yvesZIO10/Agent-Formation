@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpRight, AudioLines, Brain, Building2, Caption
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml, markdownToProductHtml } from '../../base/markdown';
-import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery } from './ChatActivity';
+import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles } from './ChatActivity';
 import { Forbidden, LoadError, Loading } from '../common';
 import { api, cn, humanError, upload } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
@@ -64,6 +64,8 @@ const toolLabels = () => ({
     web_search: 'Recherche web',
     web_fetch: 'Lecture de page web',
     code_execution: 'Analyse et calcul',
+    bash_code_execution: 'Analyse et calcul',
+    text_editor_code_execution: 'Édition de fichier',
     list_app_endpoints: 'Capacités de l\'application',
     call_app_api: 'Action dans l\'application',
     update_progress: 'Suivi des étapes',
@@ -957,6 +959,7 @@ function Message({ message, onDecide, last, running, models, hasPendingCard, onR
                 </span>
             )}
             <GeneratedMediaGallery calls={message.tool_calls} />
+            <GeneratedSandboxFiles files={message.generated_files} />
             {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
             {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} workspace={workspace} video={threadVideo} />)}
             <CitationsBar citations={message.citations} />
@@ -965,7 +968,7 @@ function Message({ message, onDecide, last, running, models, hasPendingCard, onR
                     <CircleAlert className="size-4 shrink-0" />
                     <span className="min-w-0 flex-1">{message.error || __('The answer could not be finished.')}</span>
                     {!running && (
-                        <Button variant="outline" size="sm" onClick={onRegenerate}>
+                        <Button variant="outline" size="sm" onClick={() => onRegenerate()}>
                             <RotateCcw className="size-3.5" />Réessayer
                         </Button>
                     )}
@@ -1049,6 +1052,9 @@ function applyEvent(messages, type, data) {
                 model: data.model || m.model,
                 citations: Array.isArray(data.citations) ? data.citations : (m.citations || []),
                 compacted: Boolean(data.compacted || m.compacted),
+                generated_files: Array.isArray(data.generated_files) && data.generated_files.length > 0
+                    ? data.generated_files
+                    : (m.generated_files || []),
             }));
         case 'tool-call':
             return withCall({ ...data, status: 'running' }, false);

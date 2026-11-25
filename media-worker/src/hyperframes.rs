@@ -83,8 +83,10 @@ pub fn verifier_html(html: &str) -> Result<(), String> {
     if html.is_empty() || html.len() > TAILLE_HTML_MAX {
         return Err("la composition HTML doit faire entre 1 octet et 256 Ko".into());
     }
-    if !html.contains("data-composition-id") || !html.contains("data-duration") {
-        return Err("la composition HyperFrames doit déclarer data-composition-id et data-duration".into());
+    let a_hf = html.contains("data-composition-id") && html.contains("data-duration");
+    let a_seek = html.contains("window.seek");
+    if !a_hf && !a_seek {
+        return Err("la composition HTML doit déclarer data-composition-id et data-duration, ou exposer window.seek(t)".into());
     }
     let min = html.to_ascii_lowercase();
     for motif in [
@@ -750,6 +752,105 @@ pub fn rendre_mp4(dossier: &Path, sortie: &Path, fps: u32) -> Result<(), String>
     }
 }
 
+/// Rend une composition HTML pilotée par `window.seek(t)` ou `window.__timelines` via Chromium + ffmpeg
+/// avec option flou de mouvement optique cinéma (`subframes = 3` mélangés par `ffmpeg tmix`).
+pub fn rendre_cinema_mp4(
+    dossier: &Path,
+    sortie: &Path,
+    duree_s: f64,
+    fps: u32,
+    subframes: u32,
+) -> Result<(), String> {
+    let script = std::env::var("HYPERFRAMES_CINEMA_SCRIPT")
+        .unwrap_or_else(|_| "/opt/hyperframes/render-cinema.mjs".into());
+    if !Path::new(&script).exists() {
+        return rendre_mp4(dossier, sortie, fps);
+    }
+    let journal = dossier.join("cinema.log");
+    let out = fs::File::create(&journal).map_err(|e| e.to_string())?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
+    let mut enfant = Command::new("node")
+        .arg(&script)
+        .arg(dossier)
+        .arg(sortie)
+        .arg(format!("{:.3}", duree_s.max(0.5)))
+        .arg(fps.clamp(15, 60).to_string())
+        .arg(subframes.clamp(1, 5).to_string())
+        .stdout(std::process::Stdio::from(out))
+        .stderr(std::process::Stdio::from(err))
+        .spawn()
+        .map_err(|e| format!("impossible de lancer render-cinema : {e}"))?;
+    let limite = Instant::now() + Duration::from_secs(TIMEOUT_RENDU_S);
+    loop {
+        if let Some(statut) = enfant.try_wait().map_err(|e| e.to_string())? {
+            if statut.success() {
+                break;
+            }
+            let texte = fs::read_to_string(&journal).unwrap_or_default();
+            let trimmed = texte.trim().to_string();
+            let chars: Vec<char> = trimmed.chars().collect();
+            let extrait: String = if chars.len() > 400 {
+                chars[chars.len() - 400..].iter().collect()
+            } else {
+                trimmed
+            };
+            return Err(format!("render-cinema a échoué ({statut}) : {extrait}"));
+        }
+        if Instant::now() > limite {
+            let _ = enfant.kill();
+            let _ = enfant.wait();
+            return Err("render-cinema n'a pas fini dans les temps".into());
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    if fs::metadata(sortie).is_ok_and(|m| m.len() > 1000) {
+        Ok(())
+    } else {
+        Err("vidéo render-cinema vide".into())
+    }
+}
+
+/// Si la composition définit `window.renderAudio()`, évalue la bande-son Web Audio API (`OfflineAudioContext`)
+/// hors ligne dans Chromium et écrit un WAV 48 kHz stéréo prêt à être muxé en AAC.
+pub fn rendre_audio_web(dossier: &Path, sortie_wav: &Path) -> Result<bool, String> {
+    let html = fs::read_to_string(dossier.join("index.html")).unwrap_or_default();
+    if !html.contains("renderAudio") {
+        return Ok(false);
+    }
+    let script = std::env::var("HYPERFRAMES_AUDIO_SCRIPT")
+        .unwrap_or_else(|_| "/opt/hyperframes/render-audio.mjs".into());
+    if !Path::new(&script).exists() {
+        return Ok(false);
+    }
+    let journal = dossier.join("audio.log");
+    let out = fs::File::create(&journal).map_err(|e| e.to_string())?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
+    let mut enfant = Command::new("node")
+        .arg(&script)
+        .arg(dossier)
+        .arg(sortie_wav)
+        .stdout(std::process::Stdio::from(out))
+        .stderr(std::process::Stdio::from(err))
+        .spawn()
+        .map_err(|e| format!("impossible de lancer render-audio : {e}"))?;
+    let limite = Instant::now() + Duration::from_secs(TIMEOUT_APERCU_S);
+    loop {
+        if let Some(statut) = enfant.try_wait().map_err(|e| e.to_string())? {
+            if statut.success() {
+                return Ok(fs::metadata(sortie_wav).is_ok_and(|m| m.len() > 44));
+            }
+            let texte = fs::read_to_string(&journal).unwrap_or_default();
+            return Err(format!("render-audio a échoué ({statut}) : {}", texte.trim()));
+        }
+        if Instant::now() > limite {
+            let _ = enfant.kill();
+            let _ = enfant.wait();
+            return Err("render-audio n'a pas fini dans les temps".into());
+        }
+        std::thread::sleep(Duration::from_millis(120));
+    }
+}
+
 /// Capture une ou plusieurs images d'aperçu à des instants donnés (en secondes) et les copie vers `sorties`.
 pub fn instantanes(dossier: &Path, instants_s: &[f64], sorties: &[PathBuf]) -> Result<(), String> {
     if instants_s.is_empty() || instants_s.len() != sorties.len() {
@@ -895,13 +996,16 @@ fn remplacer_attribut(html: &str, attr: &str, valeur: &str) -> String {
     html.to_string()
 }
 
-/// Assemble une vidéo 2D HyperFrames (déjà rendue à la durée exacte Audio-First) avec ses pistes de voix off,
-/// des bruitages SFX studio calés au millième de seconde, un tapis musical ambiant discret et des sous-titres incrustés.
+/// Assemble une vidéo 2D (HyperFrames ou Cinema tmix) avec ses pistes de voix off,
+/// des bruitages SFX studio, une éventuelle bande-son Web Audio API (`soundtrack`),
+/// un tapis musical ambiant discret (quand `tapis_musical` est actif) et des sous-titres incrustés.
 pub fn monter_2d(
     video: &Path,
     pistes: &[PathBuf],
     debuts_ms: &[u64],
     sfx: &[(PathBuf, u64, f64)],
+    soundtrack: Option<&Path>,
+    tapis_musical: bool,
     duree_ms: u64,
     tempo: Option<f64>,
     sous_titres: Option<&Path>,
@@ -920,7 +1024,8 @@ pub fn monter_2d(
     ));
     let a_voix = !pistes.is_empty();
     let a_sfx = !sfx.is_empty();
-    let son = a_voix || a_sfx;
+    let a_mus = soundtrack.is_some();
+    let son = a_voix || a_sfx || a_mus;
     for (j, debut) in debuts_ms.iter().enumerate() {
         filtres.push(format!(
             "[{}:a]aresample=48000,aformat=channel_layouts=stereo{},adelay={debut}:all=1[a{j}]",
@@ -936,6 +1041,13 @@ pub fn monter_2d(
         filtres.push(format!(
             "[{}:a]aresample=48000,aformat=channel_layouts=stereo,volume={v:.3},adelay={debut_ms}:all=1[sfx{k}]",
             sfx_offset + k
+        ));
+    }
+    let mus_idx = sfx_offset + sfx.len();
+    if a_mus {
+        let mus_vol = if a_voix { 0.28 } else { 1.0 };
+        filtres.push(format!(
+            "[{mus_idx}:a]aresample=48000,aformat=channel_layouts=stereo,volume={mus_vol:.3},apad[mus]"
         ));
     }
     if son {
@@ -956,17 +1068,26 @@ pub fn monter_2d(
             ));
             mix_inputs.push("[sfxbus]".to_string());
         }
-        // Tapis musical studio doux (accord majeur 9e chaleureux filtré passe-bas, discret sous la voix et les SFX).
-        let fade_out_start = (duree_s - 2.2).max(0.5);
-        filtres.push(format!(
-            "aevalsrc=exprs='0.032*sin(2*PI*130.81*t)+0.024*sin(2*PI*196.00*t)+0.018*sin(2*PI*246.94*t)+0.015*sin(2*PI*293.66*t)+0.012*sin(2*PI*329.63*t)*(0.85+0.15*sin(2*PI*0.25*t))':s=48000:c=stereo:d={duree_s:.3},lowpass=f=680,afade=t=in:st=0:d=1.4,afade=t=out:st={fade_out_start:.3}:d=2.2,volume=0.11[lit]"
-        ));
-        mix_inputs.push("[lit]".to_string());
-        let joined = mix_inputs.join("");
-        filtres.push(format!(
-            "{joined}amix=inputs={}:duration=longest:normalize=0:dropout_transition=0[a]",
-            mix_inputs.len()
-        ));
+        if a_mus {
+            mix_inputs.push("[mus]".to_string());
+        }
+        // Tapis musical studio doux uniquement si aucune bande-son dédiée n'est fournie et que le tapis est activé.
+        if !a_mus && tapis_musical {
+            let fade_out_start = (duree_s - 2.2).max(0.5);
+            filtres.push(format!(
+                "aevalsrc=exprs='0.032*sin(2*PI*130.81*t)+0.024*sin(2*PI*196.00*t)+0.018*sin(2*PI*246.94*t)+0.015*sin(2*PI*293.66*t)+0.012*sin(2*PI*329.63*t)*(0.85+0.15*sin(2*PI*0.25*t))':s=48000:c=stereo:d={duree_s:.3},lowpass=f=680,afade=t=in:st=0:d=1.4,afade=t=out:st={fade_out_start:.3}:d=2.2,volume=0.11[lit]"
+            ));
+            mix_inputs.push("[lit]".to_string());
+        }
+        if mix_inputs.len() == 1 {
+            filtres.push(format!("{}anull[a]", mix_inputs[0]));
+        } else {
+            let joined = mix_inputs.join("");
+            filtres.push(format!(
+                "{joined}amix=inputs={}:duration=longest:normalize=0:dropout_transition=0[a]",
+                mix_inputs.len()
+            ));
+        }
     }
     let mut args: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y", "-i"]
         .map(String::from)
@@ -980,6 +1101,10 @@ pub fn monter_2d(
         args.push("-i".into());
         args.push(sfx_path.display().to_string());
     }
+    if let Some(mus_path) = soundtrack {
+        args.push("-i".into());
+        args.push(mus_path.display().to_string());
+    }
     args.extend([
         "-filter_complex".into(),
         filtres.join(";"),
@@ -989,7 +1114,10 @@ pub fn monter_2d(
     if son {
         args.extend(["-map", "[a]", "-c:a", "aac", "-b:a", "192k"].map(String::from));
     }
-    args.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-t"].map(String::from));
+    args.extend(
+        ["-c:v", "libx264", "-preset", "fast", "-crf", "17", "-movflags", "+faststart", "-t"]
+            .map(String::from),
+    );
     args.push(s(duree_ok));
     args.push(sortie.display().to_string());
     ffmpeg(&args)
@@ -1016,6 +1144,8 @@ mod tests {
         assert!(ok.contains("vendor/anime.min.js"));
         let mal = ok.replace("vendor/anime.min.js", "https://cdn.example.com/x.js");
         assert!(verifier_html(&mal).is_err());
+        let seek_only = "<!DOCTYPE html><html><body><canvas id=\"c\"></canvas><script>window.seek = (t) => {};</script></body></html>";
+        assert!(verifier_html(seek_only).is_ok());
     }
 
     #[test]

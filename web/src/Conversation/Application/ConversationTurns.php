@@ -49,11 +49,11 @@ class ConversationTurns
     /** Rounds of tools in one turn (raised to 40 for autonomous Claude Code-style multi-step work). */
     private const MAX_ROUNDS = 40;
 
-    /** Anthropic beta headers for native context editing and automatic server-side compaction. */
-    private const ANTHROPIC_BETAS = ['context-management-2025-06-27', 'compact-2026-01-12'];
+    /** Anthropic beta headers for native context editing, automatic compaction and Files API downloads. */
+    private const ANTHROPIC_BETAS = ['context-management-2025-06-27', 'compact-2026-01-12', ClaudeRelay::FILES_BETA];
 
     /** A turn older than this died with its process: the thread is free again. */
-    private const STALE_SECONDS = 660;
+    private const STALE_SECONDS = 1080;
 
     /** Text is written by pieces of this size, or this often, whichever comes first. */
     private const DELTA_BYTES = 200;
@@ -347,6 +347,7 @@ class ConversationTurns
         // The first piece of text looks at the stop button at once.
         $this->lastStopCheck = 0.0;
         $serverTools = [];
+        $announcedToolInput = [];
         $reader = new ClaudeStreamReader(function (string $text) use ($conversation, $id): void {
             // Flush any buffered thinking before text begins so UI transitions cleanly.
             $this->thinkingDelta($conversation, $id);
@@ -357,7 +358,17 @@ class ConversationTurns
             if ($this->stopRequested($conversation)) {
                 throw new StopRequested();
             }
-        }, function (string $toolUseId, string $name, string $partial) use ($conversation, $id): void {
+        }, function (string $toolUseId, string $name, string $partial) use ($conversation, $id, &$announcedToolInput): void {
+            if (!isset($announcedToolInput[$toolUseId]) && in_array($name, ['draft_2d_video', 'draft_2d_scene'], true)) {
+                $announcedToolInput[$toolUseId] = true;
+                $this->thinkingDelta($conversation, $id);
+                $this->events->append($conversation, 'progress', [
+                    'message_id' => $id,
+                    'focus' => $name === 'draft_2d_scene'
+                        ? 'Écriture d\'une scène vidéo animée…'
+                        : 'Écriture de la composition vidéo animée…',
+                ]);
+            }
             // Shown in the canvas as it is written; the tool itself runs only once its input is complete.
             if (!in_array($name, self::STREAMED_TOOLS, true) || microtime(true) - $this->lastToolInput < self::TOOL_INPUT_SECONDS) {
                 return;
@@ -391,7 +402,17 @@ class ConversationTurns
             throw new RuntimeException($openRouter ? "OpenRouter n'est pas configuré sur cette plateforme." : "Claude n'est pas configuré sur cette plateforme.");
         }
         $betas = $openRouter ? [] : self::ANTHROPIC_BETAS;
+        $hadContainer = !$openRouter && $conversation->getActiveContainerId() !== null;
         $response = $this->relay->stream(json_encode($this->body($conversation), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $openRouter, $betas);
+        if ($hadContainer && in_array($response->getStatusCode(), [400, 404], true)) {
+            $errBody = (string) $response->body();
+            if (stripos($errBody, 'container') !== false) {
+                // Container expired or evicted server-side: fall back cleanly to a fresh container.
+                $conversation->clearContainer();
+                $this->em->flush();
+                $response = $this->relay->stream(json_encode($this->body($conversation), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $openRouter, $betas);
+            }
+        }
         if ($response->getStatusCode() !== 200) {
             $error = json_decode($response->body(), true)['error']['message'] ?? '';
             throw new RuntimeException($model->getLabel() . ' a répondu ' . $response->getStatusCode() . ($error !== '' ? " : {$error}" : '.'));
@@ -402,6 +423,9 @@ class ConversationTurns
             // What was written stays; a tool call half written does not.
             $response->cancel();
             $reader->stop();
+        }
+        if (!$openRouter && $reader->containerId() !== null) {
+            $conversation->rememberContainer($reader->containerId(), $reader->containerExpiresAt());
         }
         $this->thinkingDelta($conversation, $id);
         $this->delta($conversation, $id);
@@ -423,12 +447,18 @@ class ConversationTurns
                 ]);
             }
         }
-        if ($meta['citations'] !== [] || $meta['compacted'] || $model->getModelKey() !== '') {
+        $generatedFiles = ConversationResource::generatedFileViews(
+            (string) $conversation->getWorkspace()->getId(),
+            (string) $conversation->getId(),
+            $meta['generated_files'],
+        );
+        if ($meta['citations'] !== [] || $meta['compacted'] || $generatedFiles !== [] || $model->getModelKey() !== '') {
             $this->events->append($conversation, 'message-meta', [
                 'message_id' => $id,
                 'model' => $model->getModelKey(),
                 'citations' => $meta['citations'],
                 'compacted' => $meta['compacted'],
+                'generated_files' => $generatedFiles,
             ]);
         }
 
@@ -475,17 +505,25 @@ class ConversationTurns
 
         $body = [
             'model' => $model->getModelKey(),
-            'max_tokens' => 16000,
+            'max_tokens' => self::maxTokensFor($model),
             'system' => $openRouter
                 ? $systemText
                 : [['type' => 'text', 'text' => $systemText, 'cache_control' => ['type' => 'ephemeral']]],
             'messages' => $history,
             'stream' => true,
         ];
+        if (!$openRouter && ($containerId = $conversation->getActiveContainerId()) !== null) {
+            $body['container'] = $containerId;
+        }
         // The same field at Anthropic and on the Messages API of OpenRouter.
         $effort = $this->effort($conversation, $model);
         if ($effort !== null) {
             $body['output_config'] = ['effort' => $effort];
+            // Request summarized adaptive thinking on Anthropic direct so thinking streams live
+            // into the activity drawer and prevents silent omitted-thinking HTTP idle timeouts.
+            if (!$openRouter && $effort !== 'none') {
+                $body['thinking'] = ['type' => 'adaptive', 'display' => 'summarized'];
+            }
         }
         if ($openRouter) {
             // Only the providers that neither keep nor train on what is sent.
@@ -669,7 +707,8 @@ class ConversationTurns
                     continue;
                 }
                 $parts = [['type' => 'text', 'text' => $cleanJson]];
-                foreach (array_slice($keys, 0, 6) as $frame) {
+                $frames = [];
+                foreach (array_slice($keys, 0, 16) as $frame) {
                     if (!is_array($frame) || !is_string($frame['key'] ?? null)) {
                         continue;
                     }
@@ -677,17 +716,37 @@ class ConversationTurns
                     if ($raw === null || $raw === '') {
                         continue;
                     }
-                    [$imgBytes, $mime] = self::optimizeVisionFrame($raw);
-                    if ($imgBytes === null) {
-                        continue;
+                    $frames[] = ['scene' => (int) ($frame['scene'] ?? (count($frames) + 1)), 'raw' => $raw];
+                }
+                if (count($frames) <= 6) {
+                    foreach ($frames as $frame) {
+                        [$imgBytes, $mime] = self::optimizeVisionFrame($frame['raw']);
+                        if ($imgBytes === null) {
+                            continue;
+                        }
+                        $parts[] = ['type' => 'text', 'text' => "Capture réelle rendue — Instant/Scène {$frame['scene']} :"];
+                        $parts[] = ['type' => 'image', 'source' => [
+                            'type' => 'base64',
+                            'media_type' => $mime,
+                            'data' => base64_encode($imgBytes),
+                        ]];
                     }
-                    $sceneNum = (int) ($frame['scene'] ?? 0);
-                    $parts[] = ['type' => 'text', 'text' => "Capture réelle rendue — Scène {$sceneNum} :"];
-                    $parts[] = ['type' => 'image', 'source' => [
-                        'type' => 'base64',
-                        'media_type' => $mime,
-                        'data' => base64_encode($imgBytes),
-                    ]];
+                } else {
+                    // Pack 7..16 beat/scene captures into crisp 2x2 contact sheets (max 4 Vision images total).
+                    foreach (array_chunk($frames, 4) as $chunk) {
+                        [$sheetBytes, $mime] = self::buildContactSheet($chunk);
+                        if ($sheetBytes === null) {
+                            continue;
+                        }
+                        $first = $chunk[0]['scene'];
+                        $last = $chunk[array_key_last($chunk)]['scene'];
+                        $parts[] = ['type' => 'text', 'text' => "Planche contact réelle (instants #{$first} à #{$last}, gauche→droite, haut→bas) :"];
+                        $parts[] = ['type' => 'image', 'source' => [
+                            'type' => 'base64',
+                            'media_type' => $mime,
+                            'data' => base64_encode($sheetBytes),
+                        ]];
+                    }
                 }
                 $history[$i]['content'][$j]['content'] = count($parts) > 1 ? $parts : $cleanJson;
             }
@@ -727,6 +786,51 @@ class ConversationTurns
         }
 
         return [null, 'image/png'];
+    }
+
+    /**
+     * Arranges up to 4 rendered frames into a labeled 2x2 1280x720 JPEG contact sheet so Claude can
+     * inspect up to 16 beat-by-beat frames visually using at most 4 Vision image blocks.
+     *
+     * @param list<array{scene:int,raw:string}> $chunk
+     * @return array{0:?string,1:string}
+     */
+    private static function buildContactSheet(array $chunk): array
+    {
+        if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
+            return self::optimizeVisionFrame($chunk[0]['raw']);
+        }
+        $cellW = 640;
+        $cellH = 360;
+        $cols = 2;
+        $rows = count($chunk) > 2 ? 2 : 1;
+        $sheet = imagecreatetruecolor($cellW * $cols, $cellH * $rows);
+        if (!$sheet instanceof \GdImage) {
+            return self::optimizeVisionFrame($chunk[0]['raw']);
+        }
+        $bg = imagecolorallocate($sheet, 14, 16, 20);
+        $badgeBg = imagecolorallocatealpha($sheet, 0, 0, 0, 42);
+        $white = imagecolorallocate($sheet, 255, 255, 255);
+        imagefilledrectangle($sheet, 0, 0, $cellW * $cols, $cellH * $rows, $bg);
+
+        foreach (array_slice($chunk, 0, 4) as $idx => $item) {
+            $src = @imagecreatefromstring($item['raw']);
+            if (!$src instanceof \GdImage) {
+                continue;
+            }
+            $dx = ($idx % $cols) * $cellW;
+            $dy = intdiv($idx, $cols) * $cellH;
+            imagecopyresampled($sheet, $src, $dx, $dy, 0, 0, $cellW, $cellH, imagesx($src), imagesy($src));
+            imagedestroy($src);
+            imagefilledrectangle($sheet, $dx + 8, $dy + 8, $dx + 64, $dy + 30, $badgeBg);
+            imagestring($sheet, 4, $dx + 14, $dy + 11, '#' . $item['scene'], $white);
+        }
+        ob_start();
+        imagejpeg($sheet, null, 84);
+        $jpeg = (string) ob_get_clean();
+        imagedestroy($sheet);
+
+        return $jpeg !== '' ? [$jpeg, 'image/jpeg'] : [null, 'image/jpeg'];
     }
 
     /**
@@ -850,7 +954,8 @@ class ConversationTurns
         return match ($toolName) {
             'web_search' => 'Recherche d\'informations sur le web…',
             'web_fetch' => 'Lecture d\'une page web…',
-            'code_execution' => 'Calcul et analyse de données…',
+            'code_execution', 'bash_code_execution' => 'Calcul et analyse de données…',
+            'text_editor_code_execution' => 'Édition de fichier dans l\'environnement de calcul…',
             'memory' => match ((string) ($input['command'] ?? '')) {
                 'create', 'str_replace', 'insert' => 'Enregistrement dans la mémoire de l\'entreprise…',
                 default => 'Consultation de la mémoire de l\'entreprise…',
@@ -1181,6 +1286,19 @@ class ConversationTurns
         }
 
         throw new RuntimeException("Aucun modèle n'est proposé à votre forfait.");
+    }
+
+    /** Generous output budget so Opus/Sonnet adaptive thinking + code/HTML compositions never truncate prematurely. */
+    public static function maxTokensFor(AiModelEntity $model): int
+    {
+        if ($model->getProvider() === 'openrouter') {
+            return 16000;
+        }
+        if (preg_match('/claude-(opus|sonnet)-(4|5)/i', $model->getModelKey()) === 1) {
+            return 64000;
+        }
+
+        return 32000;
     }
 
     /** The effort chosen, if the model offers it, else its default. */

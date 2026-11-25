@@ -79,6 +79,13 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(name: 'turn_started_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeInterface $turnStartedAt = null;
 
+    /** Anthropic `code_execution` sandbox container reused across tool rounds and follow-ups. */
+    #[ORM\Column(name: 'container_id', type: Types::STRING, length: 128, nullable: true)]
+    private ?string $containerId = null;
+
+    #[ORM\Column(name: 'container_expires_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $containerExpiresAt = null;
+
     public function __construct(WorkspaceEntity $workspace, UserEntity $owner, string $title = '')
     {
         $this->id = new Id();
@@ -216,5 +223,35 @@ class ConversationEntity implements WorkspaceScoped
     public function getTurnStartedAt(): ?DateTimeInterface
     {
         return $this->turnStartedAt;
+    }
+
+    /** Returns the active Anthropic code_execution container id if still valid (30s safety margin). */
+    public function getActiveContainerId(?DateTimeImmutable $now = null): ?string
+    {
+        if ($this->containerId === null || $this->containerId === '') {
+            return null;
+        }
+        $now ??= new DateTimeImmutable();
+        if ($this->containerExpiresAt !== null && $this->containerExpiresAt <= $now->modify('+30 seconds')) {
+            return null;
+        }
+
+        return $this->containerId;
+    }
+
+    public function rememberContainer(string $containerId, ?DateTimeImmutable $expiresAt = null): void
+    {
+        $clean = trim($containerId);
+        if ($clean === '' || strlen($clean) > 128) {
+            return;
+        }
+        $this->containerId = $clean;
+        $this->containerExpiresAt = $expiresAt;
+    }
+
+    public function clearContainer(): void
+    {
+        $this->containerId = null;
+        $this->containerExpiresAt = null;
     }
 }

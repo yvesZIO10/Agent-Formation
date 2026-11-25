@@ -31,6 +31,10 @@ final class ClaudeStreamReader
 
     private int $outputTokens = 0;
 
+    private ?string $containerId = null;
+
+    private ?\DateTimeImmutable $containerExpiresAt = null;
+
     /**
      * @param Closure(string):void $onText Each piece of text, as it comes.
      * @param (Closure(string,string,string):void)|null $onToolInput The input of a tool call written so far
@@ -94,6 +98,16 @@ final class ClaudeStreamReader
         return $this->outputTokens;
     }
 
+    public function containerId(): ?string
+    {
+        return $this->containerId;
+    }
+
+    public function containerExpiresAt(): ?\DateTimeImmutable
+    {
+        return $this->containerExpiresAt;
+    }
+
     private function frame(string $frame): void
     {
         $data = '';
@@ -117,6 +131,7 @@ final class ClaudeStreamReader
                     + (int) ($usage['cache_read_input_tokens'] ?? 0)
                     + (int) ($usage['cache_creation_input_tokens'] ?? 0);
                 $this->outputTokens = (int) ($usage['output_tokens'] ?? 0);
+                $this->captureContainer($event['message']['container'] ?? null);
                 break;
             case 'content_block_start':
                 $this->blocks[$index] = (array) ($event['content_block'] ?? []);
@@ -153,6 +168,7 @@ final class ClaudeStreamReader
             case 'message_delta':
                 $this->stopReason = $event['delta']['stop_reason'] ?? $this->stopReason;
                 $this->outputTokens = (int) ($event['usage']['output_tokens'] ?? $this->outputTokens);
+                $this->captureContainer($event['delta']['container'] ?? $event['container'] ?? null);
                 break;
             case 'error':
                 throw new RuntimeException('Claude a renvoyé une erreur : ' . ($event['error']['message'] ?? 'inconnue'));
@@ -189,5 +205,24 @@ final class ClaudeStreamReader
         $existing = is_array($this->blocks[$index]['citations'] ?? null) ? $this->blocks[$index]['citations'] : [];
         $existing[] = $citation;
         $this->blocks[$index]['citations'] = $existing;
+    }
+
+    private function captureContainer(mixed $container): void
+    {
+        if (!is_array($container) || !is_string($container['id'] ?? null)) {
+            return;
+        }
+        $id = trim($container['id']);
+        if ($id === '' || strlen($id) > 128) {
+            return;
+        }
+        $this->containerId = $id;
+        if (is_string($container['expires_at'] ?? null) && $container['expires_at'] !== '') {
+            try {
+                $this->containerExpiresAt = new \DateTimeImmutable($container['expires_at']);
+            } catch (\Throwable) {
+                $this->containerExpiresAt = null;
+            }
+        }
     }
 }

@@ -23,9 +23,12 @@ use Shared\Infrastructure\Http\StreamedResponse;
 class ClaudeRelay
 {
     private const API_VERSION = '2026-10-21';
+    public const FILES_BETA = 'files-api-2025-04-14';
     private const MAX_ANSWER_BYTES = 10 * 1024 * 1024;
-    /** Under STALE_SECONDS (540 s) so complex Opus 5.5 Moyen compositions stream cleanly to completion. */
-    private const MAX_SECONDS = 480.0;
+    private const MAX_FILE_BYTES = 100 * 1024 * 1024;
+    /** Under STALE_SECONDS (1080 s) so complex Opus 5.5 compositions stream cleanly to completion. */
+    private const MAX_SECONDS = 900.0;
+    private const IDLE_SECONDS = 180.0;
 
     public function __construct(
         private GuardedClientInterface $http,
@@ -65,6 +68,59 @@ class ClaudeRelay
         return $this->client($openRouter)->sendStreaming($this->request($body, $openRouter, $betas));
     }
 
+    /**
+     * Retrieves metadata (`filename`, `mime_type`, `size_bytes`) for a file produced by Anthropic `code_execution`.
+     *
+     * @return array<string,mixed>
+     * @throws ClientExceptionInterface
+     */
+    public function fileMetadata(string $fileId): array
+    {
+        $id = self::validFileId($fileId);
+        $req = $this->requests->createRequest('GET', $this->baseUrl . '/v1/files/' . $id)
+            ->withHeader('x-api-key', trim((string) $this->apiKey))
+            ->withHeader('anthropic-version', self::API_VERSION)
+            ->withHeader('anthropic-beta', self::FILES_BETA);
+        $res = $this->client()->sendRequest($req);
+        if ($res->getStatusCode() !== 200) {
+            return [];
+        }
+        $decoded = json_decode((string) $res->getBody(), true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * Downloads raw bytes of a file produced by Anthropic `code_execution` (Files API).
+     *
+     * @throws ClientExceptionInterface
+     */
+    public function downloadFile(string $fileId): ResponseInterface
+    {
+        $id = self::validFileId($fileId);
+        $req = $this->requests->createRequest('GET', $this->baseUrl . '/v1/files/' . $id . '/content')
+            ->withHeader('x-api-key', trim((string) $this->apiKey))
+            ->withHeader('anthropic-version', self::API_VERSION)
+            ->withHeader('anthropic-beta', self::FILES_BETA);
+        $http = str_starts_with($this->baseUrl, 'https://') ? $this->http->withHttpsOnly() : $this->http;
+
+        return $http
+            ->withMaxBytes(self::MAX_FILE_BYTES)
+            ->withMaxDuration(120.0)
+            ->withIdleTimeout(60.0)
+            ->sendRequest($req);
+    }
+
+    private static function validFileId(string $fileId): string
+    {
+        $clean = trim($fileId);
+        if (preg_match('/\Afile_[A-Za-z0-9_-]{8,96}\z/', $clean) !== 1) {
+            throw new \InvalidArgumentException('Identifiant de fichier Anthropic invalide.');
+        }
+
+        return $clean;
+    }
+
     private function client(bool $openRouter = false): GuardedClientInterface
     {
         $url = $openRouter ? $this->openRouterUrl : $this->baseUrl;
@@ -73,7 +129,7 @@ class ClaudeRelay
         return $http
             ->withMaxBytes(self::MAX_ANSWER_BYTES)
             ->withMaxDuration(self::MAX_SECONDS)
-            ->withIdleTimeout(self::MAX_SECONDS);
+            ->withIdleTimeout(self::IDLE_SECONDS);
     }
 
     /** @param list<string> $betas */

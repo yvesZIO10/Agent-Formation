@@ -56,6 +56,7 @@ class MediaPlayback
             'failure_reason' => $asset->getFailureReason(),
             'poster_url' => $image($output['poster'] ?? null),
             'master_url' => $ready ? "{$base}/hls/master" : null,
+            'download_url' => $ready && is_string($output['mp4'] ?? null) ? "{$base}/download" : null,
             // Burned into the image by the montage, they are not drawn a second time by the player (23/11).
             'subtitles_url' => $ready && ($output['burned'] ?? false) !== true ? "{$base}/subtitles" : null,
             'captions' => Captions::of($asset) + ['size_px' => Captions::SIZES[Captions::of($asset)['size']]],

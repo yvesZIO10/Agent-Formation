@@ -41,7 +41,7 @@ class AfterResponse
             fastcgi_finish_request();
         }
         ignore_user_abort(true);
-        set_time_limit(600);
+        set_time_limit(1200);
         while (($work = array_shift($this->work)) !== null) {
             try {
                 $work();

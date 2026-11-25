@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Gauge, LayoutTemplate, ListVideo, Loader2, Settings2, TriangleAlert } from 'lucide-react';
+import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Download, Gauge, LayoutTemplate, ListVideo, Loader2, Settings2, TriangleAlert } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { MediaControls } from './Controls';
@@ -472,6 +472,11 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     <button type="button" onClick={onSteps} className={PILL} data-testid="video-open-steps">
                         <ListVideo />{__('Steps')}
                     </button>
+                )}
+                {media.download_url && (
+                    <a href={media.download_url} download className={PILL} data-testid="video-download-mp4">
+                        <Download />MP4
+                    </a>
                 )}
                 {!inThread && current && (
                     <span className="min-w-0 flex-1 truncate px-2 text-sm text-label-2" data-testid="video-current-step">{stepTitle(current.title)}</span>
