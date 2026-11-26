@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml, markdownToProductHtml } from '../../base/markdown';
 import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles } from './ChatActivity';
+import { QuestionCard } from './QuestionCard';
 import { Forbidden, LoadError, Loading } from '../common';
 import { api, cn, humanError, upload } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
@@ -30,6 +31,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 
 
 const toolLabels = () => ({
+    ask_questions: 'Questions de cadrage',
     create_training_request: __('Tutorial request'),
     get_job_status: __('State of the request'),
     update_scenario: __('Scenario corrected'),
@@ -1049,7 +1051,8 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
             </div>
         );
     }
-    const cards = message.tool_calls.filter((call) => call.confirm);
+    const questionCards = message.tool_calls.filter((call) => call.name === 'ask_questions');
+    const cards = message.tool_calls.filter((call) => call.confirm && call.name !== 'ask_questions');
     const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name));
     const finished = message.status === 'complete' || message.status === 'waiting';
     const hasActivity = Boolean(message.thinking?.trim()) || Boolean(message.progress?.steps?.length) || message.tool_calls.some((c) => !c.confirm && c.name !== 'update_progress');
@@ -1085,6 +1088,14 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
             <GeneratedMediaGallery calls={message.tool_calls} />
             <GeneratedSandboxFiles files={message.generated_files} />
             {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
+            {questionCards.map((call) => (
+                <QuestionCard
+                    key={call.tool_use_id}
+                    call={call}
+                    onSubmit={(payload) => onDecide(call, 'confirm', payload)}
+                    onSkip={() => onDecide(call, 'confirm', { skipped: true })}
+                />
+            ))}
             {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} onOpen={onOpen} workspace={workspace} video={threadVideo} />)}
             <CitationsBar citations={message.citations} />
             {message.status === 'failed' && (
@@ -2113,9 +2124,9 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         }
     };
 
-    const decide = async (call, decision) => {
+    const decide = async (call, decision, extra = {}) => {
         try {
-            const answer = await api('POST', `${path}/tool-calls/${call.tool_call_id}`, { decision });
+            const answer = await api('POST', `${path}/tool-calls/${call.tool_call_id}`, { decision, ...extra });
             cursor.current = Math.max(cursor.current, answer.after);
             if (decision === 'confirm' && (call.name === 'render_2d_video' || call.name === 'mount_video')) {
                 setRan((n) => n + 1);

@@ -44,7 +44,18 @@ class ConversationToolCallRequestHandler extends ConversationApi implements Requ
         $workspace = $this->workspace($this->ac, $request);
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->validator->validateRequest($request, ['decision' => 'required|string|in:confirm,cancel']);
-        $confirmed = $request->getParsedBody()->decision === 'confirm';
+        $body = $request->getParsedBody();
+        $confirmed = $body->decision === 'confirm';
+        $payload = [];
+        if (isset($body->answers)) {
+            $decodedAnswers = json_decode(json_encode($body->answers, JSON_THROW_ON_ERROR), true);
+            if (is_array($decodedAnswers)) {
+                $payload['answers'] = $decodedAnswers;
+            }
+        }
+        if (isset($body->skipped)) {
+            $payload['skipped'] = (bool) $body->skipped;
+        }
         if ($confirmed) {
             $this->ensureSubscribed($workspace);
         }
@@ -67,7 +78,7 @@ class ConversationToolCallRequestHandler extends ConversationApi implements Requ
                     errorCode: 'tool_call_decided',
                 );
             }
-            $answer = $this->turns->decide($call, $user, $confirmed);
+            $answer = $this->turns->decide($call, $user, $confirmed, $payload);
         } catch (HttpException $e) {
             $this->turns->release($conversation);
             throw $e;
