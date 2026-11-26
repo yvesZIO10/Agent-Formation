@@ -838,7 +838,7 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
                         )}
                     >
                         {bare ? children : (
-                            <div className={cn('mx-auto w-full px-4 py-6 sm:px-6 lg:py-10', wide ? 'max-w-6xl' : 'max-w-4xl')}>
+                            <div className={cn('mx-auto w-full min-w-0 px-4 py-6 sm:px-6 lg:py-10', wide ? 'max-w-6xl' : 'max-w-4xl')}>
                                 <UnfoldSidebar className="-mt-4 mb-4" />
                                 {children}
                             </div>
@@ -881,7 +881,7 @@ export function AppShell() {
     return (
         <Session.Provider value={session}>
             <Conversations.Provider value={conversations}>
-                <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={chat} wide={/^\/app\/(catalogue|my-courses|learn\/|courses\/[^/]+\/preview)/.test(pathname)} sidebar={(props) => <SidebarContent session={session} {...props} />}>
+                <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={chat} wide={/^\/app\/(catalogue|my-courses|learn\/|courses\/[^/]+\/preview|inspiration)/.test(pathname)} sidebar={(props) => <SidebarContent session={session} {...props} />}>
                     {!chat && user.is_email_verified === false && pathname !== '/app/account' && (
                         <Alert variant="warning" className="mb-6">
                             <Mail />

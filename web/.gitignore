@@ -46,6 +46,10 @@ pnpm-debug.log*
 !/public/.htaccess
 !/public/app.webmanifest
 !/public/index.php
+!/public/images/
+/public/images/*
+!/public/images/styles/
+!/public/images/styles/*.webp
 !/public/push/
 /public/push/*
 !/public/push/onesignal/

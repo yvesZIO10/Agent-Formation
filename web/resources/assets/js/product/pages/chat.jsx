@@ -13,6 +13,7 @@ import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
 import { Badge, badgeLink } from '../ui/misc';
 import { InspirationButton } from './inspiration';
+import { InspirationMasonry } from './StyleGallery';
 import { templates } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
 import { VoiceMode } from './VoiceMode.jsx';
@@ -2244,37 +2245,33 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             </header>
 
             {messages.length === 0 ? (
-                // An empty thread: multi-capability welcome screen reflecting full platform power.
-                <div className="flex flex-1 flex-col justify-center overflow-y-auto pt-[8vh] pb-6">
-                    <div className={COLUMN}>
-                        <h1 className="mb-2 text-center text-[24px] leading-9 font-semibold tracking-tight text-label-1">
-                            {user?.first_name ? `Bonjour ${user.first_name}, que souhaitez-vous créer ou piloter ?` : 'Que souhaitez-vous créer ou piloter ?'}
-                        </h1>
-                        <p className="mb-6 text-center text-sm text-label-3">
-                            Vidéos animées ou filmées, formations complètes, recherche documentaire ou pilotage de votre entreprise.
-                        </p>
-                        {composer}
-                        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            {STARTER_INTENTS.map((item) => (
-                                <button
-                                    key={item.title}
-                                    type="button"
-                                    onClick={() => setText(item.prompt)}
-                                    className="group flex items-start gap-3 rounded-xl border border-stroke bg-surface p-3 text-left transition-colors duration-150 hover:border-separator hover:bg-fill-1"
-                                >
-                                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-fill-1 text-primary transition-colors group-hover:bg-primary/10">
-                                        <item.icon className="size-4" />
-                                    </span>
-                                    <span className="min-w-0">
-                                        <span className="block text-sm font-medium text-label-1">{item.title}</span>
-                                        <span className="block text-xs text-label-3">{item.hint}</span>
-                                    </span>
-                                </button>
-                            ))}
+                // Empty thread: Kimi / Pinterest-style Inspiration masonry gallery by category with floating bottom composer.
+                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="chat-home-inspiration">
+                    <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 pt-3 sm:px-8">
+                        <div className="mx-auto w-full min-w-0 max-w-[1360px]">
+                            <InspirationMasonry
+                                workspace={workspace}
+                                showHeader
+                                includeTemplates
+                                allowDirectSend
+                                actionLabel="Injecter dans le chat"
+                                bottomPaddingClass="pb-52"
+                                onApplyPrompt={(prompt, opts) => {
+                                    if (opts?.sendImmediately) {
+                                        post(prompt, []);
+                                    } else {
+                                        setText(prompt);
+                                    }
+                                }}
+                            />
                         </div>
                     </div>
-                    <div className="mt-auto pt-8">
-                        <InspirationButton onClick={() => navigate('/app/inspiration')} />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-surface via-surface/92 to-transparent pt-12 pb-4">
+                        <div className={cn(COLUMN, 'pointer-events-auto')}>
+                            <div className="rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.12)]">
+                                {composer}
+                            </div>
+                        </div>
                     </div>
                 </div>
             ) : (

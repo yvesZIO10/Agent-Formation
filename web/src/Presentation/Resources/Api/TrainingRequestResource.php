@@ -22,6 +22,7 @@ class TrainingRequestResource implements JsonSerializable
     {
         return [
             'id' => $this->request->getId(),
+            'title' => $this->request->getTitle(),
             'prompt' => $this->request->getPrompt(),
             'software' => $this->request->getSoftware(),
             'url' => $this->request->getUrl(),
