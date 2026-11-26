@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Learning\Application;
 
 use Agent\Application\MediaPlayback;
+use Agent\Application\TutorialReplays;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\Entities\TutorialReplayEntity;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Agent\Infrastructure\MediaStore;
 use Doctrine\ORM\EntityManagerInterface;
@@ -42,27 +44,37 @@ class Library
     public function items(): array
     {
         $videos = $this->em->getRepository(MediaAssetEntity::class)
-            ->findBy(['status' => MediaAssetEntity::READY], ['createdAt' => 'DESC', 'id.value' => 'DESC']);
+            ->findBy(['status' => MediaAssetEntity::READY, 'reviewStatus' => null], ['createdAt' => 'DESC', 'id.value' => 'DESC']);
         $filed = [];
         foreach ($this->em->getRepository(TutorialEntity::class)->findAll() as $tutorial) {
             $filed[(string) $tutorial->getTrainingRequest()->getId()] = $tutorial;
+        }
+        $activeReplays = [];
+        foreach (
+            $this->em->getRepository(TutorialReplayEntity::class)->findBy(
+                ['status' => TutorialReplayEntity::ACTIVE_STATUSES],
+                ['createdAt' => 'DESC', 'id.value' => 'DESC'],
+            ) as $replay
+        ) {
+            $reqId = (string) $replay->getTrainingRequest()->getId();
+            $activeReplays[$reqId] ??= $replay;
         }
 
         $items = [];
         foreach ($videos as $video) {
             $key = (string) $video->getTrainingRequest()->getId();
-            // The latest ready video of a request is the one the library shows.
-            $items[$key] ??= $this->view($video, $filed[$key] ?? null);
+            // The latest active ready video of a request is the one the library shows.
+            $items[$key] ??= $this->view($video, $filed[$key] ?? null, $activeReplays[$key] ?? null);
         }
 
         return array_values($items);
     }
 
-    /** The latest ready video of a request: without one, a tutorial is not in the library. */
+    /** The latest active (non-candidate) ready video of a request: without one, a tutorial is not in the library. */
     public function latest(TrainingRequestEntity $request): ?MediaAssetEntity
     {
         return $this->em->getRepository(MediaAssetEntity::class)
-            ->findOneBy(['trainingRequest' => $request, 'status' => MediaAssetEntity::READY], ['createdAt' => 'DESC', 'id.value' => 'DESC']);
+            ->findOneBy(['trainingRequest' => $request, 'status' => MediaAssetEntity::READY, 'reviewStatus' => null], ['createdAt' => 'DESC', 'id.value' => 'DESC']);
     }
 
     /** The title a tutorial was made with: the one of its conversation, or of its request. */
@@ -139,7 +151,13 @@ class Library
     /** @return list<array<string,mixed>> */
     public function software(): array
     {
-        return array_map(self::softwareView(...), $this->em->getRepository(SoftwareEntity::class)->findBy([], ['name' => 'ASC']));
+        $all = $this->em->getRepository(SoftwareEntity::class)->findBy([], ['name' => 'ASC']);
+        $outdated = $this->outdatedCounts($all);
+
+        return array_map(
+            static fn(SoftwareEntity $s): array => self::softwareView($s, $outdated[(string) $s->getId()] ?? 0),
+            $all,
+        );
     }
 
     /**
@@ -187,11 +205,24 @@ class Library
     /** @return array<string,mixed> */
     public function renameSoftware(SoftwareEntity $software, string $name): array
     {
-        $software->rename($name);
-        $this->unique(SoftwareEntity::class, ['kind' => $software->getKind(), 'name' => $software->getName()], $software->getId());
+        return $this->updateSoftware($software, $name, null, false);
+    }
+
+    /** @return array<string,mixed> */
+    public function updateSoftware(SoftwareEntity $software, ?string $name, ?string $version, bool $hasVersion): array
+    {
+        if ($name !== null) {
+            $software->rename($name);
+            $this->unique(SoftwareEntity::class, ['kind' => $software->getKind(), 'name' => $software->getName()], $software->getId());
+        }
+        if ($hasVersion) {
+            $software->bumpVersion($version);
+        }
         $this->em->flush();
 
-        return self::softwareView($software);
+        $outdated = $this->outdatedCounts([$software]);
+
+        return self::softwareView($software, $outdated[(string) $software->getId()] ?? 0);
     }
 
     /**
@@ -227,8 +258,56 @@ class Library
         }
     }
 
+    /**
+     * Counts non-archived tutorials per software whose latest active video is behind the software's current version.
+     *
+     * @param list<SoftwareEntity> $softwares
+     * @return array<string,int>
+     */
+    private function outdatedCounts(array $softwares): array
+    {
+        $versionBySoftware = [];
+        foreach ($softwares as $s) {
+            if ($s->getVersion() !== null) {
+                $versionBySoftware[(string) $s->getId()] = $s->getVersion();
+            }
+        }
+        if ($versionBySoftware === []) {
+            return [];
+        }
+
+        $latestByReq = [];
+        foreach (
+            $this->em->getRepository(MediaAssetEntity::class)->findBy(
+                ['status' => MediaAssetEntity::READY, 'reviewStatus' => null],
+                ['createdAt' => 'DESC', 'id.value' => 'DESC'],
+            ) as $video
+        ) {
+            $reqId = (string) $video->getTrainingRequest()->getId();
+            $latestByReq[$reqId] ??= $video;
+        }
+
+        $counts = [];
+        foreach ($this->em->getRepository(TutorialEntity::class)->findBy(['archivedAt' => null]) as $tutorial) {
+            $sw = $tutorial->getSoftware();
+            if ($sw === null) {
+                continue;
+            }
+            $swId = (string) $sw->getId();
+            if (!isset($versionBySoftware[$swId])) {
+                continue;
+            }
+            $video = $latestByReq[(string) $tutorial->getTrainingRequest()->getId()] ?? null;
+            if ($video !== null && !$video->is2d() && $video->getSoftwareVersion() !== $versionBySoftware[$swId]) {
+                $counts[$swId] = ($counts[$swId] ?? 0) + 1;
+            }
+        }
+
+        return $counts;
+    }
+
     /** @return array<string,mixed> */
-    private function view(MediaAssetEntity $latest, ?TutorialEntity $tutorial): array
+    private function view(MediaAssetEntity $latest, ?TutorialEntity $tutorial, ?TutorialReplayEntity $activeReplay = null): array
     {
         $request = $latest->getTrainingRequest();
         $poster = $latest->getOutput()['poster'] ?? null;
@@ -243,6 +322,15 @@ class Library
             'software' => $software === null ? null : self::softwareView($software),
             // Before it is filed, a tutorial shows the software it was asked for.
             'software_kind' => $request->getSoftware()->value,
+            'software_version' => $latest->getSoftwareVersion(),
+            'freshness' => TutorialReplays::freshnessOf($latest, $software, $activeReplay),
+            'active_replay' => $activeReplay === null ? null : [
+                'id' => (string) $activeReplay->getId(),
+                'status' => $activeReplay->getStatus(),
+                'target_version' => $activeReplay->getTargetVersion(),
+                'changed_steps' => $activeReplay->getChangedSteps(),
+                'candidate_asset_id' => $activeReplay->getCandidateAsset() === null ? null : (string) $activeReplay->getCandidateAsset()->getId(),
+            ],
             'video_id' => (string) $latest->getId(),
             'duration_ms' => $latest->getDurationMs(),
             'poster_url' => is_string($poster)
@@ -253,9 +341,20 @@ class Library
     }
 
     /** @return array<string,mixed> */
-    private static function softwareView(SoftwareEntity $s): array
+    private static function softwareView(SoftwareEntity $s, ?int $outdatedCount = null): array
     {
-        return ['id' => (string) $s->getId(), 'name' => $s->getName(), 'kind' => $s->getKind()->value];
+        $view = [
+            'id' => (string) $s->getId(),
+            'name' => $s->getName(),
+            'kind' => $s->getKind()->value,
+            'version' => $s->getVersion(),
+            'version_updated_at' => $s->getVersionUpdatedAt()?->getTimestamp(),
+        ];
+        if ($outdatedCount !== null) {
+            $view['outdated_count'] = $outdatedCount;
+        }
+
+        return $view;
     }
 
     /** @return array<string,mixed> */

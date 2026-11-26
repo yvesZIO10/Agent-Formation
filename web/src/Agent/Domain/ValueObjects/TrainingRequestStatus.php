@@ -30,6 +30,10 @@ enum TrainingRequestStatus: string
     case FAILED = 'failed';
     case RETOUCH_QUEUED = 'retouch_queued';
     case RETOUCHING = 'retouching';
+    case CHECK_QUEUED = 'check_queued';
+    case CHECKING = 'checking';
+    case REPLAY_QUEUED = 'replay_queued';
+    case REPLAYING = 'replaying';
 
     /** The kind of run that can start from here, if any. */
     public function nextRun(): ?AgentRunKind
@@ -39,6 +43,8 @@ enum TrainingRequestStatus: string
             self::REHEARSAL_QUEUED => AgentRunKind::REHEARSAL,
             self::RECORDING_QUEUED => AgentRunKind::RECORDING,
             self::RETOUCH_QUEUED => AgentRunKind::RETOUCH,
+            self::CHECK_QUEUED => AgentRunKind::REPLAY_CHECK,
+            self::REPLAY_QUEUED => AgentRunKind::REPLAY_CHAPTERS,
             default => null,
         };
     }
@@ -49,10 +55,20 @@ enum TrainingRequestStatus: string
         return array_values(array_filter(self::cases(), static fn(self $s): bool => $s->nextRun() !== null));
     }
 
-    /** Filmed, refused or failed: its scenario no longer changes, a retouch of its video included. */
+    /** Filmed, refused or failed: its scenario no longer changes, a retouch or chapter replay included. */
     public function isFinished(): bool
     {
-        return in_array($this, [self::COMPLETED, self::REJECTED, self::FAILED, self::RETOUCH_QUEUED, self::RETOUCHING], true);
+        return in_array($this, [
+            self::COMPLETED,
+            self::REJECTED,
+            self::FAILED,
+            self::RETOUCH_QUEUED,
+            self::RETOUCHING,
+            self::CHECK_QUEUED,
+            self::CHECKING,
+            self::REPLAY_QUEUED,
+            self::REPLAYING,
+        ], true);
     }
 
     /** Whether the scenario can still be corrected: never while a run works on it. */

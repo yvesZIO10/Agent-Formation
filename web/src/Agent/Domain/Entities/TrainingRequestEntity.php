@@ -288,6 +288,36 @@ class TrainingRequestEntity implements WorkspaceScoped
         return true;
     }
 
+    /** Queue a dry chapter check on the workstation after a software update (Lot 8). */
+    public function queueReplayCheck(): bool
+    {
+        if ($this->status !== TrainingRequestStatus::COMPLETED) {
+            return false;
+        }
+        $this->status = TrainingRequestStatus::CHECK_QUEUED;
+
+        return true;
+    }
+
+    /** Queue selective re-recording of only the changed chapters (Lot 8). */
+    public function queueReplayChapters(): bool
+    {
+        if ($this->status !== TrainingRequestStatus::COMPLETED) {
+            return false;
+        }
+        $this->status = TrainingRequestStatus::REPLAY_QUEUED;
+
+        return true;
+    }
+
+    /** Release a queued check/replay back to completed if cancelled before pickup (Lot 8). */
+    public function cancelReplayQueue(): void
+    {
+        if (in_array($this->status, [TrainingRequestStatus::CHECK_QUEUED, TrainingRequestStatus::REPLAY_QUEUED], true)) {
+            $this->status = TrainingRequestStatus::COMPLETED;
+        }
+    }
+
     /** Server-side 2D lessons (PR 3) never go to a workstation queue. */
     public function markServerRendered(): void
     {
@@ -311,13 +341,15 @@ class TrainingRequestEntity implements WorkspaceScoped
                 TrainingRequestStatus::REHEARSING => TrainingRequestStatus::REHEARSAL_QUEUED,
                 TrainingRequestStatus::RECORDING => TrainingRequestStatus::RECORDING_QUEUED,
                 TrainingRequestStatus::RETOUCHING => TrainingRequestStatus::RETOUCH_QUEUED,
+                TrainingRequestStatus::CHECKING => TrainingRequestStatus::CHECK_QUEUED,
+                TrainingRequestStatus::REPLAYING => TrainingRequestStatus::REPLAY_QUEUED,
                 default => $this->status,
             };
 
             return;
         }
-        // A retouch, done or not, leaves the request filmed: its video stays as it was until the new one is ready.
-        if ($this->status === TrainingRequestStatus::RETOUCHING) {
+        // A retouch, check or selective chapter replay leaves the request filmed: published videos stay untouched until validated.
+        if (in_array($this->status, [TrainingRequestStatus::RETOUCHING, TrainingRequestStatus::CHECKING, TrainingRequestStatus::REPLAYING], true)) {
             $this->status = TrainingRequestStatus::COMPLETED;
 
             return;

@@ -44,6 +44,7 @@ final class PrivacyDatabaseEraser
         'training_request',
         'training_request_scenario',
         'scenario_preview',
+        'tutorial_replay',
         'media_asset',
         'tutorial',
         'enrollment',

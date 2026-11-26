@@ -7,6 +7,7 @@ namespace Agent\Application;
 use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\Entities\TutorialReplayEntity;
 use Agent\Domain\ValueObjects\AgentRunKind;
 use Agent\Domain\ValueObjects\AgentRunStatus;
 use Agent\Infrastructure\MediaStore;
@@ -62,7 +63,8 @@ class MediaAssets
     public function start(AgentRunEntity $run, int $size, string $sha256, int $durationMs, mixed $chapters, mixed $captures = null): MediaAssetEntity
     {
         $retouch = $run->getKind() === AgentRunKind::RETOUCH;
-        if (!in_array($run->getKind(), [AgentRunKind::RECORDING, AgentRunKind::RETOUCH], true) || !in_array($run->getStatus(), [AgentRunStatus::RUNNING, AgentRunStatus::SUCCEEDED], true)) {
+        $replayChapters = $run->getKind() === AgentRunKind::REPLAY_CHAPTERS;
+        if (!in_array($run->getKind(), [AgentRunKind::RECORDING, AgentRunKind::RETOUCH, AgentRunKind::REPLAY_CHAPTERS], true) || !in_array($run->getStatus(), [AgentRunStatus::RUNNING, AgentRunStatus::SUCCEEDED], true)) {
             throw new MediaConflict(MediaConflict::NOT_A_RECORDING);
         }
         $sha256 = strtolower($sha256);
@@ -76,8 +78,22 @@ class MediaAssets
             throw new InvalidArgumentException('Une vidéo dure entre une milliseconde et quatre heures.');
         }
         $raw = $chapters;
-        $chapters = self::chapters($chapters, $durationMs, count($run->getTrainingRequest()->getCurrentScenario()?->getScenario()['etapes'] ?? []));
+        $chapters = self::chapters($chapters, $durationMs, count($run->getTrainingRequest()->getCurrentScenario()?->getScenario()['etapes'] ?? []), partial: $replayChapters);
         $captured = self::captured($raw, $captures);
+
+        $activeReplay = null;
+        if ($replayChapters) {
+            $activeReplay = $this->em->getRepository(TutorialReplayEntity::class)->findOneBy(
+                ['trainingRequest' => $run->getTrainingRequest(), 'status' => TutorialReplayEntity::ACTIVE_STATUSES],
+                ['createdAt' => 'DESC', 'id.value' => 'DESC'],
+            );
+            if (!$activeReplay instanceof TutorialReplayEntity) {
+                throw new MediaConflict(MediaConflict::NOT_A_RECORDING);
+            }
+            if ($chapters === []) {
+                throw new InvalidArgumentException('Un ré-enregistrement partiel doit inclure au moins un chapitre.');
+            }
+        }
 
         $asset = $this->ofRun($run);
         if ($asset !== null) {
@@ -92,7 +108,7 @@ class MediaAssets
         $author = self::author($run->getTrainingRequest());
         $seconds = (int) ceil($durationMs / 1000);
         // The minutes of the author of the request (décision du 10/11), the storage of the company. A retouch films
-        // nothing: it counts its storage only.
+        // nothing: it counts its storage only. A chapter replay only consumes minutes for the re-filmed chapters.
         if (!$retouch && !$this->minutes->consume($workspace, $author, $seconds)) {
             throw new MediaConflict(MediaConflict::QUOTA);
         }
@@ -109,13 +125,29 @@ class MediaAssets
         }
         // The video retouched keeps what was said and chosen on the former one: its voice-over and its retouches,
         // the captures of its steps, the layouts of its guide. Its chapters are the filmed ones, sent again.
-        $former = $retouch ? $this->latestReady($run->getTrainingRequest()) : null;
+        $former = $retouch ? $this->latestReady($run->getTrainingRequest()) : ($activeReplay?->getBaseAsset());
         if ($former !== null) {
-            $asset->narrate(array_diff_key($former->getNarration() ?? [], ['filmed' => true, 'placements' => true, 'preview' => true, 'openscreen' => true]));
-            if ($captured === [] && $former->getSteps() !== null) {
+            $carried = array_diff_key($former->getNarration() ?? [], ['filmed' => true, 'placements' => true, 'preview' => true, 'openscreen' => true, 'splice' => true]);
+            if ($activeReplay !== null) {
+                $carried['splice'] = [
+                    'replay_id' => (string) $activeReplay->getId(),
+                    'base_asset_id' => (string) $former->getId(),
+                    'target_steps' => array_values(array_map(static fn(array $c): int => $c['step'], $chapters)),
+                    'recorded_chapters' => $chapters,
+                ];
+            }
+            $asset->narrate($carried);
+            if ($replayChapters && $former->getSteps() !== null) {
+                $asset->captured($captured + $former->getSteps());
+            } elseif ($captured === [] && $former->getSteps() !== null) {
                 $asset->captured($former->getSteps());
             }
             $asset->choose($former->getPresentation()['chosen'] ?? []);
+        }
+        if ($activeReplay !== null) {
+            $asset->markPendingValidation();
+            $asset->tagSoftwareVersion($activeReplay->getTargetVersion());
+            $activeReplay->attachCandidate($asset);
         }
         $asset->startUpload($this->store->createUpload($asset->sourceKey()));
         $this->em->persist($asset);
@@ -124,12 +156,12 @@ class MediaAssets
         return $asset;
     }
 
-    /** The latest ready video of a request. */
+    /** The latest active (published, non-candidate) ready video of a request. */
     public function latestReady(TrainingRequestEntity $request): ?MediaAssetEntity
     {
         $asset = $this->em->getRepository(MediaAssetEntity::class)->findOneBy(
-            ['trainingRequest' => $request, 'status' => MediaAssetEntity::READY],
-            ['createdAt' => 'DESC'],
+            ['trainingRequest' => $request, 'status' => MediaAssetEntity::READY, 'reviewStatus' => null],
+            ['createdAt' => 'DESC', 'id.value' => 'DESC'],
         );
 
         return $asset instanceof MediaAssetEntity ? $asset : null;
@@ -327,13 +359,14 @@ class MediaAssets
      *
      * @return list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}>
      */
-    public static function chapters(mixed $chapters, int $durationMs, int $steps): array
+    public static function chapters(mixed $chapters, int $durationMs, int $steps, bool $partial = false): array
     {
         if (!is_array($chapters) || !array_is_list($chapters) || count($chapters) > max($steps, 1) * 2) {
             throw new InvalidArgumentException('Les chapitres sont une liste, une entrée par étape.');
         }
         $clean = [];
         $previous = 0;
+        $seenSteps = [];
         foreach ($chapters as $chapter) {
             $step = is_array($chapter) ? ($chapter['step'] ?? null) : null;
             $start = is_array($chapter) ? ($chapter['start_ms'] ?? null) : null;
@@ -341,10 +374,12 @@ class MediaAssets
             $click = is_array($chapter) ? ($chapter['click_ms'] ?? null) : null;
             $valid = is_int($step) && is_int($start) && is_int($end) && $step >= 1 && ($steps === 0 || $step <= $steps)
                 && $start >= $previous && $end >= $start && $end <= $durationMs
-                && ($click === null || (is_int($click) && $click >= 0 && $click <= $durationMs));
+                && ($click === null || (is_int($click) && $click >= 0 && $click <= $durationMs))
+                && (!$partial || !isset($seenSteps[$step]));
             if (!$valid) {
                 throw new InvalidArgumentException('Un chapitre doit suivre le précédent, dans la durée de la vidéo.');
             }
+            $seenSteps[$step] = true;
             $clean[] = ['step' => $step, 'start_ms' => $start, 'end_ms' => $end] + ($click === null ? [] : ['click_ms' => $click]);
             $previous = $start;
         }

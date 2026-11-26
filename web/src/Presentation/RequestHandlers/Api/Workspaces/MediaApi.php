@@ -45,7 +45,7 @@ abstract class MediaApi extends WorkspaceApi
             !$asset instanceof MediaAssetEntity
             || !$asset->getWorkspace()->getId()->equals($workspace->getId())
             || (($ready || $learner) && $asset->getStatus() !== MediaAssetEntity::READY)
-            || ($learner && $catalogue?->shows($asset, $user) !== true)
+            || ($learner && ($asset->isCandidate() || $catalogue?->shows($asset, $user) !== true))
         ) {
             throw new NotFoundException(param: 'mid');
         }

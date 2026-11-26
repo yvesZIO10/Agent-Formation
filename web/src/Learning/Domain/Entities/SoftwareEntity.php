@@ -24,6 +24,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class SoftwareEntity implements WorkspaceScoped
 {
     public const NAME_MAX = 120;
+    public const VERSION_MAX = 64;
 
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -37,6 +38,13 @@ class SoftwareEntity implements WorkspaceScoped
 
     #[ORM\Column(type: Types::STRING, length: self::NAME_MAX)]
     private string $name;
+
+    /** Current declared version of this software (Lot 8), e.g. "2026.2" or "v4.1". */
+    #[ORM\Column(type: Types::STRING, length: self::VERSION_MAX, nullable: true)]
+    private ?string $version = null;
+
+    #[ORM\Column(name: 'version_updated_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $versionUpdatedAt = null;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
@@ -70,6 +78,16 @@ class SoftwareEntity implements WorkspaceScoped
         return $this->name;
     }
 
+    public function getVersion(): ?string
+    {
+        return $this->version;
+    }
+
+    public function getVersionUpdatedAt(): ?DateTimeInterface
+    {
+        return $this->versionUpdatedAt;
+    }
+
     public function getCreatedAt(): DateTimeInterface
     {
         return $this->createdAt;
@@ -82,5 +100,27 @@ class SoftwareEntity implements WorkspaceScoped
             throw new InvalidArgumentException('A software has a name of ' . self::NAME_MAX . ' characters at most.');
         }
         $this->name = $name;
+    }
+
+    /**
+     * Records a new software version (Lot 8). Passing null or blank clears the declared version.
+     * Returns true when the version value actually changed.
+     */
+    public function bumpVersion(?string $version): bool
+    {
+        $clean = $version === null ? null : trim($version);
+        if ($clean === '') {
+            $clean = null;
+        }
+        if ($clean !== null && mb_strlen($clean) > self::VERSION_MAX) {
+            throw new InvalidArgumentException('A software version has ' . self::VERSION_MAX . ' characters at most.');
+        }
+        if ($this->version === $clean) {
+            return false;
+        }
+        $this->version = $clean;
+        $this->versionUpdatedAt = $clean === null ? null : new DateTimeImmutable();
+
+        return true;
     }
 }

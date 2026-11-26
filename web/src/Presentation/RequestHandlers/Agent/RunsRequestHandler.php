@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Agent;
 
 use Agent\Application\ForbiddenActions;
 use Agent\Application\MediaAssets;
+use Agent\Application\TutorialReplays;
 use Agent\Application\WorkstationAudit;
 use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
@@ -40,6 +41,7 @@ class RunsRequestHandler extends WorkstationApi implements RequestHandlerInterfa
         private WorkstationAudit $audit,
         private ForbiddenActions $forbidden,
         private MediaAssets $media,
+        private TutorialReplays $replays,
     ) {
     }
 
@@ -82,7 +84,16 @@ class RunsRequestHandler extends WorkstationApi implements RequestHandlerInterfa
         $this->audit->record($this->workstation($request), 'agent.run.started', 'agent_run', (string) $run->getId(), metadata: ['kind' => $kind->value]);
 
         $forbidden = $this->forbidden->of($training->getWorkspace(), $training->getSoftware());
+        $replay = $this->replays->payloadForRun($training, $kind);
 
-        return new JsonResponse(new AgentRunResource($run, $forbidden, $kind === AgentRunKind::RETOUCH ? $this->media->retouchOf($training) : null), StatusCode::CREATED);
+        return new JsonResponse(
+            new AgentRunResource(
+                $run,
+                $forbidden,
+                $kind === AgentRunKind::RETOUCH ? $this->media->retouchOf($training) : null,
+                $replay,
+            ),
+            StatusCode::CREATED,
+        );
     }
 }

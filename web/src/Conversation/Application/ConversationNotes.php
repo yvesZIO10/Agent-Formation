@@ -76,6 +76,12 @@ final class ConversationNotes
             $kind === AgentRunKind::RETOUCH && $status === AgentRunStatus::SUCCEEDED
                 => 'La retouche est faite sur le poste : la vidéo retouchée arrive, avec sa voix off.',
             $kind === AgentRunKind::RETOUCH => "La retouche sur le poste a échoué{$why}. La vidéo reste telle qu'elle était.",
+            $kind === AgentRunKind::REPLAY_CHECK && $status === AgentRunStatus::SUCCEEDED
+                => 'Vérification du logiciel terminée : le détail des chapitres modifiés est disponible pour décision.',
+            $kind === AgentRunKind::REPLAY_CHECK => "La vérification du logiciel a échoué{$why}. Les formations publiées restent intactes.",
+            $kind === AgentRunKind::REPLAY_CHAPTERS && $status === AgentRunStatus::SUCCEEDED
+                => 'Les chapitres modifiés ont été refilmés : assemblage partiel en cours avant validation.',
+            $kind === AgentRunKind::REPLAY_CHAPTERS => "Le ré-enregistrement partiel a échoué{$why}. Les formations publiées restent intactes.",
             // A finished exploration already said its scenario is ready.
             default => null,
         };

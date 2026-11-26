@@ -35,6 +35,10 @@ class MediaAssetEntity implements WorkspaceScoped
     public const RENDER_PENDING = 'pending';
     public const RENDER_READY = 'ready';
     public const RENDER_FAILED = 'failed';
+    /** Replay review lifecycle (Lot 8): null = active/published; pending_validation = draft awaiting creator OK. */
+    public const REVIEW_PENDING = 'pending_validation';
+    public const REVIEW_REJECTED = 'rejected';
+    public const REVIEW_ARCHIVED = 'archived';
 
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -125,6 +129,14 @@ class MediaAssetEntity implements WorkspaceScoped
 
     #[ORM\Column(name: 'failure_reason', type: Types::STRING, length: 500, nullable: true)]
     private ?string $failureReason = null;
+
+    /** Software version recorded when this video was filmed or validated (Lot 8). */
+    #[ORM\Column(name: 'software_version', type: Types::STRING, length: 64, nullable: true)]
+    private ?string $softwareVersion = null;
+
+    /** Null for normal published assets; `pending_validation`, `rejected`, or `archived` for Lot 8 revisions. */
+    #[ORM\Column(name: 'review_status', type: Types::STRING, length: 24, nullable: true)]
+    private ?string $reviewStatus = null;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
@@ -405,6 +417,58 @@ class MediaAssetEntity implements WorkspaceScoped
     public function getFailureReason(): ?string
     {
         return $this->failureReason;
+    }
+
+    public function getSoftwareVersion(): ?string
+    {
+        return $this->softwareVersion;
+    }
+
+    public function tagSoftwareVersion(?string $version): void
+    {
+        $clean = $version === null ? null : trim($version);
+        $this->softwareVersion = $clean === '' || $clean === null ? null : mb_substr($clean, 0, 64);
+        $this->touch();
+    }
+
+    public function getReviewStatus(): ?string
+    {
+        return $this->reviewStatus;
+    }
+
+    /** True for any revision not currently published as the default active video (pending, rejected, archived). */
+    public function isCandidate(): bool
+    {
+        return $this->reviewStatus !== null;
+    }
+
+    public function isPendingValidation(): bool
+    {
+        return $this->reviewStatus === self::REVIEW_PENDING;
+    }
+
+    public function markPendingValidation(): void
+    {
+        $this->reviewStatus = self::REVIEW_PENDING;
+        $this->touch();
+    }
+
+    public function publishCandidate(): void
+    {
+        $this->reviewStatus = null;
+        $this->touch();
+    }
+
+    public function rejectCandidate(): void
+    {
+        $this->reviewStatus = self::REVIEW_REJECTED;
+        $this->touch();
+    }
+
+    public function archiveVersion(): void
+    {
+        $this->reviewStatus = self::REVIEW_ARCHIVED;
+        $this->touch();
     }
 
     public function getCreatedAt(): DateTimeInterface
