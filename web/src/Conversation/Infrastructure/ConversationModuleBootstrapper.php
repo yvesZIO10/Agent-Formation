@@ -32,6 +32,7 @@ use Conversation\Application\Tools\GenerateSceneVideosTool;
 use Conversation\Application\Tools\ManageCourseLessonsTool;
 use Conversation\Application\Tools\MemoryTool;
 use Conversation\Application\Tools\MountVideoTool;
+use Conversation\Application\Tools\NavigateAppTool;
 use Conversation\Application\Tools\PrepareVoiceoverTool;
 use Conversation\Application\Tools\Render2dVideoTool;
 use Conversation\Application\Tools\RetouchInOpenScreenTool;
@@ -92,6 +93,8 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         CallAppApiTool::class,
         // Live Antigravity-style checklist & focus progress updates in the thread.
         UpdateProgressTool::class,
+        // Safe read-only in-app navigation (keeps live voice calls active across screens).
+        NavigateAppTool::class,
     ];
 
     public function __construct(

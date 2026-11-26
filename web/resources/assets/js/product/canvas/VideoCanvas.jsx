@@ -185,7 +185,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
         : [media?.retouch?.title_url, media?.retouch?.caption_url].filter(Boolean);
 
     const status = media?.status || request?.video?.status || null;
-    const is2d = Boolean(media?.is_2d ?? request?.video?.is_2d ?? (request?.software === 'animation_2d'));
+    const is2d = Boolean(media?.is_2d || request?.video?.is_2d || request?.software === 'animation_2d');
     const montage = media?.retouch?.montage ?? request?.video?.montage ?? null;
     const retouchStatus = media?.retouch?.status ?? request?.video?.retouch ?? null;
 
@@ -194,7 +194,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
         || (status === 'uploading' && !is2d);
     const isReady = status === 'ready' && !isRendering;
     const isFailed = status === 'failed';
-    const isDrafting = Boolean(draftingTool) || retouchStatus === 'pending';
+    const isDrafting = Boolean(draftingTool) || retouchStatus === 'pending' || (is2d && status === 'uploading' && frames.length === 0);
 
     // Keep header metadata in Canvas.jsx in sync with live video state.
     useEffect(() => {
@@ -234,7 +234,11 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
 
     const width = media?.width || request?.video?.width || null;
     const height = media?.height || request?.video?.height || null;
-    const duration = formatClock(media?.duration_ms || request?.video?.duration_ms);
+    const rawDurationMs = media?.duration_ms || request?.video?.duration_ms || null;
+    // Ignore the temporary 10s placeholder created before draft_2d_video computes the real composition length.
+    const duration = (is2d && status === 'uploading' && frames.length === 0 && rawDurationMs === 10000)
+        ? null
+        : formatClock(rawDurationMs);
     const bpm = media?.music?.bpm ? `${Math.round(media.music.bpm)} BPM` : null;
     const specs = [
         width && height ? `${width}×${height}` : null,

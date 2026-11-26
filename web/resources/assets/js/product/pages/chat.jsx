@@ -16,12 +16,12 @@ import { InspirationButton } from './inspiration';
 import { InspirationMasonry } from './StyleGallery';
 import { templates } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
-import { VoiceMode } from './VoiceMode.jsx';
+import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 // The editor of the canvas is loaded when the canvas opens, not with the thread.
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
 const VIDEO_READY = 'La vidéo est prête';
 /** Video production tools whose draft, preview, and final playback live in the Canvas panel. */
-const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'mount_video'];
+const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'fetch_stock_media', 'generate_scene_images', 'generate_scene_videos', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'mount_video'];
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 /**
@@ -75,6 +75,7 @@ const toolLabels = () => ({
     text_editor_code_execution: 'Édition de fichier',
     list_app_endpoints: 'Capacités de l\'application',
     call_app_api: 'Action dans l\'application',
+    navigate_app: 'Ouverture d\'un écran',
     update_progress: 'Suivi des étapes',
 });
 
@@ -1234,6 +1235,13 @@ const TYPES = ['user-message', 'message', 'text-delta', 'thinking-delta', 'progr
 const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording', 'retouch_queued', 'retouching'];
 
 function requestLine(request) {
+    if (request.software === 'animation_2d') {
+        const vStatus = request.video?.status;
+        if (vStatus === 'ready') return 'La vidéo studio est prête.';
+        if (vStatus === 'processing') return 'Rendu de la vidéo studio en cours…';
+        if (vStatus === 'failed') return 'La génération vidéo a échoué.';
+        return 'Vidéo studio en préparation…';
+    }
     const run = request.run && request.run.status === 'running' ? request.run : null;
     const step = run?.step && run.total ? __(': step :step of :total', { step: run.step, total: run.total }) : '';
     const n = request.version ?? 1;
@@ -1400,7 +1408,9 @@ function RequestProgress({ path, onChange, onRequest, tick }) {
     const line = phase ? phaseLine(phase) : requestLine(request);
     return (
         <div className="flex h-7 min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-full bg-fill-1 px-2.5 text-xs text-label-2" data-testid="request-progress" role="status">
-            {ACTIVE.includes(request.status) || phase ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : <FileVideo className="size-3.5 shrink-0" />}
+            {ACTIVE.includes(request.status) || phase || (request.software === 'animation_2d' && request.video?.status === 'uploading')
+                ? <Loader2 className="size-3.5 shrink-0 animate-spin" />
+                : <FileVideo className="size-3.5 shrink-0" />}
             <span className="min-w-0 flex-1 truncate" title={[line, workstationLine(request)].filter(Boolean).join(' ')}>
                 {line}
                 {workstationLine(request) && <span className="text-label-3"> {workstationLine(request)}</span>}
@@ -1795,9 +1805,12 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [queued, setQueued] = useState([]);
     // A tool that ran (a click on a card included) changed the request: the bar reads it at once.
     const [ran, setRan] = useState(0);
-    // The voice mode, and what it hears of the cards clicked.
-    const [voice, setVoice] = useState(false);
-    const voiceBus = useRef(null);
+    // Persistent app-wide live voice session (survives navigating across pages).
+    const voiceSession = useVoice();
+    const voiceHere = Boolean(
+        (voiceSession?.active && voiceSession?.owner?.id === id)
+        || (voiceSession?.needsNotice && voiceSession?.pendingConversationId === id),
+    );
     const cursor = useRef(0);
     const source = useRef(null);
     const scrollBox = useRef(null);
@@ -1907,6 +1920,9 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
                     onOpen?.({ kind: 'document', id: data.result.id });
                 }
+                if (type === 'tool-result' && data.status === 'done' && data.name === 'navigate_app' && data.result?.route) {
+                    navigate(data.result.route);
+                }
                 if (type === 'tool-result' && VIDEO_TOOLS.includes(data.name)) {
                     onOpen?.({ kind: 'video', mediaId: data.result?.video_id || undefined, drafting: null });
                 }
@@ -1925,7 +1941,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 }
             });
         }
-    }, [path, reload, onLive, onOpen]);
+    }, [path, reload, onLive, onOpen, navigate]);
 
     useEffect(() => {
         let alive = true;
@@ -2142,11 +2158,41 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             // No turn of Claude: a card of the voice, or one of several. The voice mode tells GPT.
             setMessages((now) => applyEvent(now, 'tool-result', answer.tool_call));
             setRan((n) => n + 1);
-            voiceBus.current?.decided(answer.tool_call);
+            voiceSession?.notifyDecided(answer.tool_call);
         } catch (e) {
             toast.error(e.code === 'tool_call_decided' ? __('This action was already decided.') : humanError(e));
         }
     };
+
+    // Bridge persistent VoiceProvider events into this mounted thread + Studio Canvas.
+    useEffect(() => {
+        if (!voiceSession) return undefined;
+        return voiceSession.registerSink(id, {
+            onToolStart: (call) => {
+                if (VIDEO_TOOLS.includes(call.name)) {
+                    onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: call.name });
+                }
+            },
+            onEvent: (type, data) => {
+                setMessages((now) => applyEvent(now || [], type, data));
+                if (type === 'tool-result' || type === 'confirmation') {
+                    setRan((n) => n + 1);
+                }
+                if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
+                    onOpen?.({ kind: 'document', id: data.result.id });
+                }
+                if (type === 'tool-result' && data.status === 'done' && data.name === 'update_scenario') {
+                    onOpen?.({ kind: 'scenario' });
+                }
+                if (type === 'tool-result' && VIDEO_TOOLS.includes(data.name)) {
+                    onOpen?.({ kind: 'video', mediaId: data.result?.video_id || request?.video?.id || undefined, drafting: null });
+                }
+                if (type === 'user-message') {
+                    reload();
+                }
+            },
+        });
+    }, [voiceSession, id, onOpen, reload, request?.video?.id]);
 
     if (error) {
         return <div className="p-6"><LoadError error={error} retry={() => window.location.reload()} /></div>;
@@ -2155,24 +2201,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         return <div className="p-6"><Loading /></div>;
     }
 
-    const composer = voice ? (
-        <VoiceMode
-            path={path}
-            bus={voiceBus}
-            onEvent={(type, data) => {
-                setMessages((now) => applyEvent(now, type, data));
-                if (type === 'tool-result') {
-                    setRan((n) => n + 1);
-                }
-                if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
-                    onOpen?.({ kind: 'document', id: data.result.id });
-                }
-            }}
-            onClose={() => setVoice(false)}
+    const composer = voiceHere ? (
+        <VoiceConsole
+            onOpenVideo={() => onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: voiceSession?.activeTool?.name || null })}
         />
     ) : (
                 <Composer
-                    onVoice={() => setVoice(true)}
+                    onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
                     folder={thread ? <FolderPicker workspace={workspace} thread={thread} /> : null}
                     text={text}
                     setText={setText}
@@ -2351,9 +2386,11 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
                         </div>
                         {composer}
-                        <p className="mt-2 text-center text-xs text-label-3">
-                            {running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.')}
-                        </p>
+                        {!voiceHere && (
+                            <p className="mt-2 text-center text-xs text-label-3">
+                                {running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.')}
+                            </p>
+                        )}
                     </div>
                 </>
             )}

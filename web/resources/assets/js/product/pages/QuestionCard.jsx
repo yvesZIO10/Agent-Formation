@@ -135,6 +135,11 @@ export function QuestionCard({ call, onSubmit, onSkip }) {
 
     const activeIdx = Math.min(step, questions.length - 1);
     const q = questions[activeIdx];
+    const distinctSwatches = new Set(
+        q.options.map((opt) => (opt.swatch || []).map((c) => c.toLowerCase()).join(',')).filter(Boolean),
+    );
+    const showSwatches = distinctSwatches.size > 1
+        || (distinctSwatches.size === 1 && q.options.some((opt) => Boolean(opt.style_id)));
     const current = answers[q.id] || { selected: [], custom: '' };
     const answeredCount = questions.filter((item) => hasAnswer(answers[item.id])).length;
     const isMultiStep = questions.length > 1;
@@ -301,7 +306,7 @@ export function QuestionCard({ call, onSubmit, onSkip }) {
                                                 <Sparkles className="size-2.5" />Recommandé
                                             </span>
                                         )}
-                                        {opt.swatch?.length > 0 && (
+                                        {showSwatches && opt.swatch?.length > 0 && (
                                             <span className="ml-auto inline-flex items-center -space-x-1" aria-hidden>
                                                 {opt.swatch.map((hex, cIdx) => (
                                                     <span

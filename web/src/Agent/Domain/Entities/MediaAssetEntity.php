@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Agent\Domain\Entities;
 
+use Agent\Domain\ValueObjects\TrainingSoftware;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
@@ -162,7 +163,8 @@ class MediaAssetEntity implements WorkspaceScoped
 
     public function is2d(): bool
     {
-        return is_array($this->narration['composition'] ?? null);
+        return is_array($this->narration['composition'] ?? null)
+            || $this->trainingRequest->getSoftware() === TrainingSoftware::ANIMATION_2D;
     }
 
     /** @param list<array{step:int,start_ms:int,end_ms:int}> $chapters */

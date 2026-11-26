@@ -104,6 +104,25 @@ class ConversationTurns
         ) === 1;
     }
 
+    /**
+     * Short retryable lock for quick voice persistence writes (~10ms), so concurrent
+     * full-duplex spoken items never fail with spurious HTTP 409 conflicts while
+     * still respecting an active Claude text turn.
+     */
+    public function claimWithRetry(ConversationEntity $conversation, int $attempts = 12, int $sleepMs = 120): bool
+    {
+        for ($i = 0; $i < $attempts; $i++) {
+            if ($this->claim($conversation)) {
+                return true;
+            }
+            if ($i + 1 < $attempts) {
+                usleep($sleepMs * 1000);
+            }
+        }
+
+        return false;
+    }
+
     /** The stop button: the turn sees it within half a second. */
     public function requestStop(ConversationEntity $conversation): void
     {
@@ -1028,6 +1047,7 @@ class ConversationTurns
             'who_is_late' => 'Vérification du suivi des apprenants…',
             'open_questions', 'list_learner_questions' => 'Lecture des questions des apprenants…',
             'list_app_endpoints' => 'Vérification des actions disponibles dans l\'application…',
+            'navigate_app' => 'Ouverture de la page demandée…',
             'call_app_api' => is_string($input['summary'] ?? null) && trim($input['summary']) !== ''
                 ? mb_substr(trim($input['summary']), 0, 90)
                 : ((strtoupper((string) ($input['method'] ?? 'GET')) === 'GET')
@@ -1087,10 +1107,24 @@ class ConversationTurns
     }
 
     /**
+     * Finds an existing spoken tool call by its call_id inside this thread (idempotency on network retry).
+     */
+    public function findSpokenCall(ConversationEntity $conversation, string $callId): ?ConversationToolCallEntity
+    {
+        return $this->em->getRepository(ConversationToolCallEntity::class)->findOneBy([
+            'conversation' => $conversation,
+            'toolUseId' => $callId,
+        ]);
+    }
+
+    /**
      * A tool GPT called at the voice, kept as Claude would have called it: a
      * `tool_use`, then its `tool_result` at once, so the history stays valid.
-     * A call that waits for the click gets a result that says so; the click
-     * writes the real one in its place (answerSpoken).
+     *
+     * Crucially, long executable tools (video/image/audio generation, 2D drafting)
+     * run OUTSIDE the conversation DB lock so live speech transcripts continue
+     * saving with zero HTTP 409 conflicts, and `[tool_use, tool_result]` are then
+     * committed atomically back-to-back so no spoken message can ever wedge between them.
      *
      * @param array<string,mixed> $input
      */
@@ -1104,31 +1138,62 @@ class ConversationTurns
         int $inputTokens = 0,
         int $outputTokens = 0,
     ): ConversationToolCallEntity {
-        $message = $this->message($conversation, MessageRole::ASSISTANT, []);
-        $message->finish([['type' => 'tool_use', 'id' => $callId, 'name' => $name, 'input' => $input]], MessageStatus::COMPLETE, $model, $inputTokens, $outputTokens);
-        $call = new ConversationToolCallEntity($message, $callId, $name, $input, $this->toolbox->needsConfirmation($name, $conversation, $input));
-        $this->em->persist($call);
-        $conversation->touch();
-        $this->em->flush();
-        $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId(), 'text' => '']);
-        if ($call->isPending()) {
-            $this->message($conversation, MessageRole::USER, [[
-                'type' => 'tool_result',
-                'tool_use_id' => $callId,
-                'content' => json_encode(self::WAITING_FOR_CLICK, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-                'is_error' => false,
-            ]]);
-            $this->em->flush();
+        $existing = $this->findSpokenCall($conversation, $callId);
+        if ($existing instanceof ConversationToolCallEntity) {
+            return $existing;
+        }
+
+        $needsConfirmation = $this->toolbox->needsConfirmation($name, $conversation, $input);
+
+        if ($needsConfirmation) {
+            $locked = $this->claimWithRetry($conversation, 25, 150);
+            try {
+                $message = $this->message($conversation, MessageRole::ASSISTANT, []);
+                $message->finish([['type' => 'tool_use', 'id' => $callId, 'name' => $name, 'input' => $input]], MessageStatus::COMPLETE, $model, $inputTokens, $outputTokens);
+                $call = new ConversationToolCallEntity($message, $callId, $name, $input, true);
+                $this->em->persist($call);
+                $this->message($conversation, MessageRole::USER, [[
+                    'type' => 'tool_result',
+                    'tool_use_id' => $callId,
+                    'content' => json_encode(self::WAITING_FOR_CLICK, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                    'is_error' => false,
+                ]]);
+                $conversation->touch();
+                $this->em->flush();
+            } finally {
+                if ($locked) {
+                    $this->release($conversation);
+                }
+            }
+            $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId(), 'text' => '']);
             $this->events->append($conversation, 'confirmation', $this->callView($call));
 
             return $call;
         }
-        $this->events->append($conversation, 'tool-call', ['tool_use_id' => $callId, 'name' => $name]);
+
+        // Run the tool WITHOUT holding turn_started_at so live voice transcripts keep flowing smoothly.
+        $this->events->append($conversation, 'tool-call', ['tool_use_id' => $callId, 'name' => $name, 'input' => $input]);
         [$result, $failed] = $this->toolbox->call($name, $conversation, $user, $input);
-        $call->complete($result, $failed);
-        $this->audit($call, $user);
-        $this->toolResults($message);
-        $this->em->flush();
+
+        // Atomically persist [tool_use, tool_result] back-to-back under a brief lock.
+        $locked = $this->claimWithRetry($conversation, 25, 150);
+        try {
+            $message = $this->message($conversation, MessageRole::ASSISTANT, []);
+            $message->finish([['type' => 'tool_use', 'id' => $callId, 'name' => $name, 'input' => $input]], MessageStatus::COMPLETE, $model, $inputTokens, $outputTokens);
+            $call = new ConversationToolCallEntity($message, $callId, $name, $input, false);
+            $call->complete($result, $failed);
+            $this->em->persist($call);
+            $this->audit($call, $user);
+            $this->message($conversation, MessageRole::USER, [$this->resultBlock($call)]);
+            $conversation->touch();
+            $this->em->flush();
+        } finally {
+            if ($locked) {
+                $this->release($conversation);
+            }
+        }
+
+        $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId(), 'text' => '']);
         $this->events->append($conversation, 'tool-result', $this->callView($call));
 
         return $call;
