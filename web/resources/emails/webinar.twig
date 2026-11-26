@@ -1,0 +1,17 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{{ subject }}{% endblock %}
+
+{% block content %}
+	<div>
+		{% if heading is defined and heading %}
+			<h2 style="margin: 0 0 12px; font-size: 18px;">{{ heading }}</h2>
+		{% endif %}
+
+		<p>{{ body|nl2br }}</p>
+
+		<p>
+			<a href="{{ url }}" class="button">{{ cta_label|default('Ouvrir le webinaire') }}</a>
+		</p>
+	</div>
+{% endblock %}

@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Workspaces;
+
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use InvalidArgumentException;
+use Learning\Application\ComposioConnector;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
+use Presentation\Response\JsonResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use RuntimeException;
+use User\Domain\Entities\UserEntity;
+
+/**
+ * Workspace external tools integration via Composio v3.1 & MCP (Lot 10, PR 2).
+ * Restricted to company managers, admins and owners (`Permission::WORKSPACE_MANAGE`).
+ */
+#[Route(path: '/[uuid:id]/integrations/composio', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/integrations/composio/connect', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/integrations/composio/sync', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/integrations/composio/tools', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/integrations/composio/[:toolkit]', method: RequestMethod::DELETE)]
+class ComposioIntegrationRequestHandler extends WorkspaceApi implements RequestHandlerInterface
+{
+    public function __construct(
+        private WorkspaceAccessControl $ac,
+        private ComposioConnector $composio,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var UserEntity $user */
+        $user = $request->getAttribute(UserEntity::class);
+        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_MANAGE, $user, $request->getAttribute('id'));
+
+        $method = $request->getMethod();
+        $path = $request->getUri()->getPath();
+
+        try {
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/connect')) {
+                $body = json_decode((string) json_encode($request->getParsedBody()), true);
+                $toolkit = is_array($body) && is_string($body['toolkit'] ?? null) ? $body['toolkit'] : '';
+                $res = $this->composio->initiateConnection($workspace, $user, $toolkit);
+
+                return new JsonResponse(['data' => $res], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/sync')) {
+                return new JsonResponse(['data' => $this->composio->syncConnections($workspace)], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::GET->value && str_ends_with($path, '/tools')) {
+                $query = $request->getQueryParams();
+                $tk = is_string($query['toolkit'] ?? null) && trim($query['toolkit']) !== '' ? [trim($query['toolkit'])] : [];
+
+                return new JsonResponse(['data' => $this->composio->discoverTools($workspace, $tk)], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::DELETE->value) {
+                $toolkit = (string) $request->getAttribute('toolkit');
+                $this->composio->disconnect($workspace, $user, $toolkit);
+
+                return new JsonResponse(['data' => $this->composio->overview($workspace)], headers: ['Cache-Control' => 'no-store']);
+            }
+        } catch (InvalidArgumentException $e) {
+            throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_composio_request');
+        } catch (RuntimeException $e) {
+            throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::BAD_GATEWAY, errorCode: 'composio_unavailable');
+        }
+
+        return new JsonResponse(['data' => $this->composio->overview($workspace)], headers: ['Cache-Control' => 'no-store']);
+    }
+}

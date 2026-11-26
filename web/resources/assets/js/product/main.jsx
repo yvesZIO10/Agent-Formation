@@ -19,6 +19,7 @@ import { Training } from './pages/training';
 import { Library } from './pages/library';
 import { Courses } from './pages/courses';
 import { Webinars, WebinarStudio } from './pages/webinars';
+import { PublicWebinarPage } from './pages/webinar-public';
 import { LearnPath, PathBuilder, Paths } from './pages/paths';
 import { Assignments } from './pages/assignments';
 import { Tracking } from './pages/tracking';
@@ -81,6 +82,7 @@ function App() {
                 <Route path="/formations/panier" element={<BasketPage />} />
                 <Route path="/formations/mes-achats" element={<MyPurchases />} />
                 <Route path="/formations/mes-achats/:workspace/:id" element={<BoughtCourse />} />
+                <Route path="/w/:slug" element={<PublicWebinarPage />} />
                 <Route path="/app" element={<AppShell />}>
                     <Route index element={<Home />} />
                     <Route path="members" element={<Members />} />

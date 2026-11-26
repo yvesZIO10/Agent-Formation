@@ -20,6 +20,7 @@ use Cron\Infrastructure\Listeners\RenewSubscriptions;
 use Cron\Infrastructure\Listeners\RetireMedia;
 use Cron\Infrastructure\Listeners\SaveLastRun;
 use Cron\Infrastructure\Listeners\SendAlerts;
+use Cron\Infrastructure\Listeners\SendWebinarReminders;
 use Easy\EventDispatcher\Attributes\Listener;
 use Easy\EventDispatcher\Priority;
 use Learning\Application\Certificates;
@@ -48,6 +49,8 @@ use Learning\Application\Reminders;
 #[Listener(CheckWorkstationHealth::class)]
 // Outbound xAPI 1.0.3 LRS outbox dispatcher with exponential backoff (Lot 9, PR 3).
 #[Listener(DispatchXapiStatements::class)]
+// Webinar funnel email reminders (J-1, H-1, live start, replay) (Lot 10, PR 2).
+#[Listener(SendWebinarReminders::class)]
 // The serious errors, in one e-mail every 15 minutes at most (mise en service pilote, PR 4).
 #[Listener(SendAlerts::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker
