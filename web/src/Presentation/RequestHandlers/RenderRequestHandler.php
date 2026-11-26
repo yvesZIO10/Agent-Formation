@@ -73,7 +73,10 @@ class RenderRequestHandler implements RequestHandlerInterface
     public static function html(string $body, string $storage, string $frames = "'none'"): ResponseInterface
     {
         $parts = parse_url($storage);
-        $origin = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : '');
+        $origin = !empty($parts['host'])
+            ? ($parts['scheme'] ?? 'https') . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '')
+            : '';
+        $imgSrc = $origin !== '' ? "data: {$origin}" : 'data:';
         $stream = new Stream('php://temp', 'wb+');
         $stream->write($body);
         $stream->rewind();
@@ -82,7 +85,7 @@ class RenderRequestHandler implements RequestHandlerInterface
             'Content-Type' => 'text/html; charset=utf-8',
             'Cache-Control' => 'no-store, private',
             'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'; img-src data: {$origin}; style-src 'unsafe-inline'; font-src data:; frame-ancestors {$frames}",
+            'Content-Security-Policy' => "default-src 'none'; img-src {$imgSrc}; style-src 'unsafe-inline'; font-src data:; frame-ancestors {$frames}",
         ]);
     }
 }

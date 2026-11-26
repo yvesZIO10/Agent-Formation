@@ -2,15 +2,15 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 26/11/2026, avec la fiabilisation du rendu cinéma long (`render-cinema`) et la mise à jour du bilan Agent autonome / Studio Vidéo (PR 117 à 134).
+Dernière mise à jour : 26/11/2026, avec la clôture des chantiers techniques « hors palier » (retrait Alpine/Avatawork & mobile admin, purge des fichiers de cours orphelins, remise au vert des tests E2E Playwright & correctif CSP, PR 135 à 137).
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : la mise en service pilote (PR 1 à 5 bis fusionnées ; reste la PR 6, la mise en ligne) et les chantiers techniques « hors palier » (section 5) avant les lots 8 et 9.
-- **Livré cette semaine** : l'Agent autonome et le Studio Vidéo Cinéma (PR 118 à 134) : retouches vidéo, HyperFrames 60 ips / flou optique / Lyria 3 / QA Vision / films longs de 3 min+, formation complète, accès API général, Chat moderne, galerie Inspiration Pinterest et refonte GPT-Live.
-- **Prochaine étape** : terminer les chantiers « hors palier » (nettoyage Alpine/admin + mobile, purge des fichiers orphelins, tests E2E), puis soumettre les plans des lots 8 et 9 ; la PR 6 de mise en ligne part dès que tes comptes sont créés (essai MSIX sur ton PC en mode développeur).
+- **En cours** : la mise en service pilote (PR 1 à 5 bis fusionnées ; reste la PR 6, la mise en ligne) ; les plans des lots 8 et 9 sont prêts à valider.
+- **Livré cette semaine** : l'Agent autonome, le Studio Vidéo Cinéma (PR 118 à 134) et les chantiers techniques « hors palier » (PR 135 à 137 : retrait complet d'Alpine/Avatawork + correctifs mobile admin, purge planifiée des fichiers de cours orphelins, remise au vert des tests E2E Playwright ordinateur/téléphone + correctif CSP).
+- **Prochaine étape** : valider les plans des lots 8 (Mise à jour automatique par chapitre) et 9 (Supervision des postes + exports SCORM / xAPI) ; la PR 6 de mise en ligne part dès que tes comptes sont créés (essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
 - **Ce qui t'attend** : 9 choses à faire, 2 décisions, 5 tests à jouer (section 3).
 
@@ -110,12 +110,12 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 
 ## 5. De mon côté, hors palier
 
-- Le mode vocal du chat passe sur GPT-Live 1.1 (ta décision du 22/11) : fusionné le 22/11 (PR 116).
-- L'administration : retirer l'ancien style d'Avatawork (Alpine) et vérifier l'affichage sur téléphone.
-- Les tests de parcours dans le navigateur (e2e) à corriger.
-- Une exploration n'a envoyé aucun aperçu (vu le 09/11).
-- Le nettoyage des fichiers de cours envoyés puis abandonnés.
-- Les PR 69 et 76 : ouvertes, en attente de ton accord.
+- ☑ Le mode vocal du chat passe sur GPT-Live 1.1 (ta décision du 22/11) : fusionné le 22/11 (PR 116).
+- ☑ L'administration : retrait complet d'Alpine/Avatawork (-11 365 lignes, `/policies/*` migré en React), vérification et correctifs responsive téléphone (`390×844`) et ordinateur (`1440×900`) : fusionné le 26/11 (PR 135).
+- ☑ Le nettoyage planifié des fichiers de cours envoyés puis abandonnés (`CourseFiles::purgeOrphans()` + tâche `PurgeOrphanCourseFiles` dans `cron.php` + test d'intégration MySQL/S3) : fusionné le 26/11 (PR 136).
+- ☑ Les tests de parcours dans le navigateur (Playwright `parcours.spec.js`, ordinateur et téléphone : 2/2 verts) + correctif CSP `data:` dans `RenderRequestHandler` : PR 137 (26/11).
+- ☐ Une exploration n'a envoyé aucun aperçu (vu le 09/11, côté dépôt de capture Windows).
+- ⏸ Les PR 69 et 76 : anciens plans des paliers 3 et 4 du lot 6 (code déjà fusionné dans les PR 70 à 83) — obsolètes, en attente de ton accord pour les fermer.
 
 ## 6. Les décisions qui comptent
 
