@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Agent;
 
 use Agent\Application\ScenarioPreviews;
+use Agent\Application\TutorialReplays;
 use Agent\Application\WorkstationAudit;
 use Agent\Domain\ValueObjects\AgentRunKind;
 use Agent\Domain\ValueObjects\AgentRunStatus;
@@ -31,6 +32,7 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
         private WorkstationAudit $audit,
         private ConversationNotes $notes,
         private ScenarioPreviews $previews,
+        private TutorialReplays $replays,
     ) {
     }
 
@@ -53,6 +55,7 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
         }
 
         $run->finish(AgentRunStatus::from($payload['status']), $payload['reason'] ?? null);
+        $this->replays->onRunEnded($run, $payload['reason'] ?? null);
         $this->audit->record(
             $this->workstation($request),
             'agent.run.finished',

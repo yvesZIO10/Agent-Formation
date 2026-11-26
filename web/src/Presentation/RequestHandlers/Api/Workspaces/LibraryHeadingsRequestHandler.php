@@ -80,7 +80,15 @@ class LibraryHeadingsRequestHandler extends WorkspaceApi implements
             }
 
             if ($heading instanceof SoftwareEntity) {
-                return new JsonResponse(['data' => $this->library->renameSoftware($heading, $name)]);
+                $hasName = is_object($body) && property_exists($body, 'name');
+                $hasVersion = is_object($body) && property_exists($body, 'version');
+                if (!$hasName && !$hasVersion) {
+                    throw new InvalidArgumentException('Indiquez un nom ou une version de logiciel.');
+                }
+                $nextName = $hasName ? (is_string($body->name) ? $body->name : '') : null;
+                $nextVersion = $hasVersion ? (is_string($body->version) ? $body->version : ($body->version === null ? null : throw new InvalidArgumentException('La version du logiciel doit être un texte.'))) : null;
+
+                return new JsonResponse(['data' => $this->library->updateSoftware($heading, $nextName, $nextVersion, $hasVersion)]);
             }
             if ($method === RequestMethod::DELETE->value) {
                 $this->library->removeCategory($heading);

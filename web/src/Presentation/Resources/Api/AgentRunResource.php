@@ -15,6 +15,8 @@ class AgentRunResource implements JsonSerializable
         private ?array $forbiddenActions = null,
         /** @var array<string,mixed>|null What a retouch run does to the OpenScreen project (23/11), for the agent only. */
         private ?array $retouch = null,
+        /** @var array<string,mixed>|null What a replay check or selective chapter recording targets (Lot 8). */
+        private ?array $replay = null,
     ) {
     }
 
@@ -27,7 +29,8 @@ class AgentRunResource implements JsonSerializable
             'duration_seconds' => $this->run->getDurationSeconds(),
             'request' => (new TrainingRequestResource($this->run->getTrainingRequest()))->jsonSerialize()
                 + ($this->forbiddenActions === null ? [] : ['forbidden_actions' => $this->forbiddenActions])
-                + ($this->retouch === null ? [] : ['retouch' => $this->retouch]),
+                + ($this->retouch === null ? [] : ['retouch' => $this->retouch])
+                + ($this->replay === null ? [] : ['replay' => $this->replay]),
         ];
     }
 }

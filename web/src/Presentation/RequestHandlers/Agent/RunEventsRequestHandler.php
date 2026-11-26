@@ -40,7 +40,7 @@ class RunEventsRequestHandler extends WorkstationApi implements RequestHandlerIn
         $payload = $this->payload($request);
         $this->validator->validate($payload, [
             'events' => 'required|array|max:' . self::MAX_EVENTS,
-            'events.*.phase' => 'required|in:exploration,repetition,recording',
+            'events.*.phase' => 'required|in:exploration,repetition,recording,replay_check,replay_chapters',
             'events.*.step' => 'required|integer|min:0',
             'events.*.action' => 'required|string|max:32',
             'events.*.decision' => 'required|string|max:64',

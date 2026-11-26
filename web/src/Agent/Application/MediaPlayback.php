@@ -33,10 +33,13 @@ class MediaPlayback
     ) {
     }
 
-    /** The latest video of a request, whatever its state. */
+    /** The latest active (non-candidate) video of a request, whatever its state. */
     public function ofRequest(TrainingRequestEntity $request): ?MediaAssetEntity
     {
-        return $this->em->getRepository(MediaAssetEntity::class)->findOneBy(['trainingRequest' => $request], ['createdAt' => 'DESC']);
+        return $this->em->getRepository(MediaAssetEntity::class)->findOneBy(
+            ['trainingRequest' => $request, 'reviewStatus' => null],
+            ['createdAt' => 'DESC', 'id.value' => 'DESC'],
+        );
     }
 
     /** Lightweight card summary for the thread progress bar and clickable video artifact card. */
@@ -58,6 +61,8 @@ class MediaPlayback
             'id' => (string) $asset->getId(),
             'title' => $this->tutorialTitle($asset),
             'status' => $asset->getStatus(),
+            'software_version' => $asset->getSoftwareVersion(),
+            'review_status' => $asset->getReviewStatus(),
             'is_2d' => $asset->is2d(),
             'width' => $width > 0 ? $width : 1920,
             'height' => $height > 0 ? $height : 1080,
@@ -98,6 +103,8 @@ class MediaPlayback
             'id' => (string) $asset->getId(),
             'title' => $this->tutorialTitle($asset),
             'status' => $asset->getStatus(),
+            'software_version' => $asset->getSoftwareVersion(),
+            'review_status' => $asset->getReviewStatus(),
             'is_2d' => $asset->is2d(),
             'width' => $width > 0 ? $width : 1920,
             'height' => $height > 0 ? $height : 1080,
