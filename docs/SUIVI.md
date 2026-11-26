@@ -2,14 +2,15 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 23/11/2026, avec la PR des finitions avant la mise en ligne.
+Dernière mise à jour : 26/11/2026, avec la fiabilisation du rendu cinéma long (`render-cinema`) et la mise à jour du bilan Agent autonome / Studio Vidéo (PR 117 à 134).
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : la mise en service pilote, pour un premier client avant le lot 8. Les PR 1 à 5 sont fusionnées ; reste la PR 6, la mise en ligne.
-- **Prochaine étape** : la PR 6, la mise en ligne ensemble, dès que tes comptes sont créés. L'essai du paquet MSIX sur ton PC reste à faire (mode développeur).
+- **En cours** : la mise en service pilote (PR 1 à 5 bis fusionnées ; reste la PR 6, la mise en ligne) et les chantiers techniques « hors palier » (section 5) avant les lots 8 et 9.
+- **Livré cette semaine** : l'Agent autonome et le Studio Vidéo Cinéma (PR 118 à 134) : retouches vidéo, HyperFrames 60 ips / flou optique / Lyria 3 / QA Vision / films longs de 3 min+, formation complète, accès API général, Chat moderne, galerie Inspiration Pinterest et refonte GPT-Live.
+- **Prochaine étape** : terminer les chantiers « hors palier » (nettoyage Alpine/admin + mobile, purge des fichiers orphelins, tests E2E), puis soumettre les plans des lots 8 et 9 ; la PR 6 de mise en ligne part dès que tes comptes sont créés (essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
 - **Ce qui t'attend** : 9 choses à faire, 2 décisions, 5 tests à jouer (section 3).
 
@@ -25,7 +26,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ☑ | 3. Les sauvegardes | Fusionné le 19/11 (PR 113). Chaque nuit à 3 h, la base et les fichiers envoyés, chiffrés, vont dans un second compartiment R2 avec sa propre clé, gardés 30 jours. La restauration vérifie la sauvegarde puis demande RESTAURER ; essayée en local sur une pile jetable : base et fichiers identiques |
 | ☑ | 4. Les e-mails et les alertes | Fusionné le 19/11 (PR 114). Chaque erreur grave t'arrive par e-mail, 15 minutes au moins entre deux, la même comptée une fois. /health dit aussi les tâches planifiées, le stockage, le préparateur et la sauvegarde de la nuit, que Better Stack (gratuit) surveille. Statut montre la dernière sauvegarde. Le guide pose Brevo, DKIM et DMARC |
 | ☑ | 5. L'agent au Microsoft Store | Fusionné le 22/11 (PR 115, et PR 3 du dépôt de capture). Le paquet MSIX avec l'agent : démarrage avec la session et liens agent-formation://, identité provisoire jusqu'à Partner Center. L'agent sans console. Postes montre le Store et l'installateur de secours, réglés dans le super-admin. La fiche et la publication dans le guide. Les PR 1 et 2 du dépôt de capture fusionnées, avec sa CI activée. Reste l'essai du paquet sur ton PC (mode développeur) |
-| ◐ | 5 bis. Les finitions avant la mise en ligne | Après le test local complet du 22/11 : 8 bugs (en-tête de la vitrine sur téléphone, accueil après une formation finie, fiche du super-admin, sièges d'un abonnement offert, « Titre : », composants natifs, favicon) et l'expérience (menu en groupes, e-mails soignés, fin de formation avec l'attestation, page de vérification à l'entreprise, page d'accueil publique, libellés). PR ouverte, en attente de ton accord |
+| ☑ | 5 bis. Les finitions avant la mise en ligne | Fusionné le 23/11 (PR 117), après ton test dans Chrome. 8 bugs corrigés (en-tête de la vitrine sur téléphone, accueil après une formation finie, fiche du super-admin, sièges d'un abonnement offert, « Titre : », composants natifs, favicon) et améliorations d'expérience (menu en groupes, e-mails soignés, fin de formation avec l'attestation, page de vérification à l'entreprise, page d'accueil publique, libellés) |
 | ☐ | **6. La mise en ligne, ensemble** ← prochaine | Le vrai serveur, le domaine, tes clés, et le parcours client complet |
 
 **Ton test du lot** : à la PR 6, sur le vrai serveur. Tu inscris une entreprise, tu reçois ses e-mails, un tuto est filmé, la vidéo se lit, et une sauvegarde se restaure.
@@ -98,11 +99,12 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 
 | | PR | Contenu |
 | --- | --- | --- |
-| ◐ | 1. Retouches de la vidéo | Le titre de l'écran de titre (il ne vient plus du premier message de la conversation), le style des sous-titres (taille, couleur, fond, position ; incrustés dans l'image ou dessinés par le lecteur ; affichés ou masqués), le rythme de la voix, une étape retirée. Un aperçu en quelques secondes, puis « Monter la vidéo » d'un clic. Le style de départ dans Entreprise, Apparence |
+| ☑ | 1. Retouches de la vidéo | Fusionné le 25/11 (PR 118). Le titre de l'écran de titre, le style des sous-titres (taille, couleur, fond, position ; incrustés ou lecteur, masquables), le rythme de la voix, une étape retirée. Aperçu en quelques secondes, puis « Monter la vidéo » d'un clic. Style de départ dans Entreprise, Apparence |
 | ◐ | 2. Retouches dans OpenScreen | Sur le PC qui a filmé, l'agent retouche le projet OpenScreen sans changer le minutage : textes et bulles, flèches, flou qui suit les zooms, zooms, fond et cadre ; il place chaque élément en voyant l'image, réexporte, et la vidéo revient avec sa voix off. Coupes dans une étape, vitesse et musique : plus tard, sur le serveur |
-| ☐ | 3. HyperFrames | Écran de titre et scènes animées, leçons 2D complètes (Lucide, Open Peeps, Anime.js ou Motion ; pas de GSAP) |
-| ☐ | 4. Formation complète | Le programme entier, avec des leçons « à produire » qui bloquent la publication, remplies au fil de l'eau |
-| ☐ | 5. Toute l'application | Un outil général sur toute l'API, avec les droits du créateur ; le clic reste pour l'irréversible et ce qui sort |
+| ☑ | 3. HyperFrames & Studio Cinéma | Fusionné du 25 au 26/11 (PR 121, 126, 127, 128, 131, 134). Scènes animées et leçons 2D serveur 60 ips (16:9, 1:1, 9:16), flou optique 8 sous-images, Whisper mot-à-mot, musique Lyria 3 synchro BPM/drop, mixage 3 bandes -14 LUFS, QA Vision 24 frames, bibliothèque Style DNA (`/app/inspiration`) et rendu chunké en flux pour les films longs de 3 min+ (zéro saturation `/work`, recyclage Chromium et reprise par segment) |
+| ☑ | 4. Formation complète | Fusionné le 25/11 (PR 122). Le programme entier, avec des leçons « à produire » qui bloquent la publication, remplies au fil de l'eau |
+| ☑ | 5. Toute l'application | Fusionné le 25/11 (PR 123). Un outil général sur toute l'API, avec les droits du créateur ; le clic reste pour l'irréversible et ce qui sort |
+| ☑ | 6. Chat moderne, Inspiration & GPT-Live | Fusionné du 23 au 26/11 (PR 119, 124, 125, 129, 132, 133). Chat moderne (étapes en direct, Thinking, sources, code, tableaux, Cmd+K, Mémoire, édition in-place, Mermaid, Canvas mobile), cartes d'élicitation `ask_questions` avec garde-fous de palettes, accueil en galerie Inspiration Pinterest par catégories, et refonte GPT-Live (outils atomiques non bloquants, navigation dans l'app, console studio et dock persistant) |
 
 **L'ordre de la suite** : la mise en service pilote, puis les lots 8 et 9. Au début de chaque lot, je te soumets son plan et je ne code rien avant ton accord.
 
