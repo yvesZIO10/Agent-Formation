@@ -7,6 +7,7 @@ namespace Cron\Domain\Events;
 use Assistant\Application\KnowledgeIndex;
 use Assistant\Application\UnansweredQuestions;
 use Cron\Infrastructure\Listeners\CalculateMRR;
+use Cron\Infrastructure\Listeners\CheckWorkstationHealth;
 use Cron\Infrastructure\Listeners\EndCancelledSubscriptions;
 use Cron\Infrastructure\Listeners\ErasePreviews;
 use Cron\Infrastructure\Listeners\PruneCache;
@@ -42,6 +43,8 @@ use Learning\Application\Reminders;
 #[Listener(KnowledgeIndex::class)]
 // The questions left unanswered put in their group by Haiku (lot 7, PR 3).
 #[Listener(UnansweredQuestions::class)]
+// Workstation fleet supervision: offline-with-queue & repeated-failure alerts (Lot 9, PR 1).
+#[Listener(CheckWorkstationHealth::class)]
 // The serious errors, in one e-mail every 15 minutes at most (mise en service pilote, PR 4).
 #[Listener(SendAlerts::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker
