@@ -98,7 +98,7 @@ async function adminActions(browser, project, company, email) {
 
     await page.goto(`/admin/workspaces?query=${encodeURIComponent(company)}`);
     await page.getByRole('link', { name: company }).first().click();
-    await page.getByRole('button', { name: /Changer de forfait|Créer un abonnement/ }).click();
+    await page.getByRole('button', { name: /Changer de plan|Créer un abonnement/ }).click();
     await page.getByRole('dialog').getByRole('combobox').click();
     await page.getByRole('option').first().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Attribuer ce forfait' }).click();
@@ -135,14 +135,31 @@ test('le test client du lot 1', async ({ browser, page, request }, info) => {
     const company = `Banque Atlantique ${project} ${run.slice(-5)}`;
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => message.type() === 'error' && !/status of 4\d\d/.test(message.text()) && errors.push(message.text()));
+    page.on('console', (message) => {
+        if (message.type() !== 'error') {
+            return;
+        }
+        const text = message.text();
+        if (/status of 4\d\d/.test(text)) {
+            return;
+        }
+        // Playwright injects its own instrumentation script into every frame, which Chromium blocks inside our intentionally sandbox="" guide preview iframe.
+        if (/Blocked script execution in '[^']*\/guide-theme\/preview/.test(text) && text.includes('sandboxed')) {
+            return;
+        }
+        errors.push(text);
+    });
 
     await configureBackOffice(browser, project);
 
     // Le chronomètre part à l'ouverture de l'inscription, comme pour le fondateur.
     const started = Date.now();
 
+    // La page d'accueil publique s'affiche pour un visiteur, puis mène à la connexion et l'inscription.
     await page.goto('/');
+    await expect(page.getByTestId('welcome')).toBeVisible();
+    await shot(page, project, 'vitrine');
+    await page.getByRole('link', { name: 'Se connecter' }).click();
     await page.waitForURL('**/login**');
     await shot(page, project, 'connexion');
     await page.getByRole('link', { name: 'Inscrivez votre entreprise' }).click();
@@ -174,15 +191,19 @@ test('le test client du lot 1', async ({ browser, page, request }, info) => {
     await expect(page.getByText('Votre adresse est confirmée.')).toBeVisible();
     await shot(page, project, 'compte');
 
-    // Paiement en mode test.
+    // Paiement en mode test (facturation par siège : 2 Créateur + 16 Apprenant pour 15 invitations, 1 promotion admin et 1 membre de plus).
     await page.goto('/app');
     await menu(page, 'Abonnement');
     await expect(page.getByRole('heading', { name: "Pas encore d'abonnement" })).toBeVisible();
     await shot(page, project, 'abonnement-vide');
     await page.getByRole('link', { name: 'Voir les plans' }).click();
-    await expect(page.getByTestId('plans').getByRole('heading')).toHaveCount(3);
+    await expect(page.getByTestId('plans').getByRole('heading')).toHaveCount(2);
+    const planCard = page.getByTestId('plans').locator(':scope > *', { hasText: /Équipe mensuel/i }).first();
+    await expect(planCard).toBeVisible();
+    await planCard.locator('#creator_seats').fill('2');
+    await planCard.locator('#learner_seats').fill('16');
     await shot(page, project, 'plans');
-    await page.getByTestId('plans').locator('section', { hasText: 'Equipe' }).getByRole('button', { name: 'Payer et activer' }).click();
+    await planCard.getByRole('button', { name: 'Payer et activer' }).click();
     await page.waitForURL('**/checkout/**');
     await page.getByRole('button', { name: 'Payer' }).click();
     await page.waitForURL('**/receipt');
@@ -191,7 +212,8 @@ test('le test client du lot 1', async ({ browser, page, request }, info) => {
     const orderUrl = new URL(page.url()).pathname;
     await page.getByRole('link', { name: "Retour à l'abonnement" }).click();
     await expect(page.getByText('Actif', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('quotas')).toContainText('0 / 50');
+    await expect(page.getByTestId('seats')).toContainText('1 pris sur 2');
+    await expect(page.getByTestId('seats')).toContainText('0 pris sur 16');
     await shot(page, project, 'abonnement');
 
     // Trois équipes.
@@ -218,7 +240,7 @@ test('le test client du lot 1', async ({ browser, page, request }, info) => {
     await menu(page, 'Invitations');
     await page.getByLabel('Adresses e-mail').fill([...people, 'pas-une-adresse', owner].join('\n'));
     await page.getByRole('button', { name: 'Envoyer 17 invitations' }).click();
-    await expect(page.getByTestId('invite-summary')).toHaveText('15 envoyée(s), 2 refusée(s), sur 17', { timeout: 120000 });
+    await expect(page.getByTestId('invite-summary')).toHaveText('15 invitations envoyées · 2 adresses refusées', { timeout: 120000 });
     await expect(page.getByText("Cette adresse e-mail n'est pas valide.")).toBeVisible();
     await expect(page.getByText("Cette personne fait déjà partie de l'entreprise.")).toBeVisible();
     await expect(page.getByTestId('pending-invitations').getByRole('listitem')).toHaveCount(15);
@@ -257,7 +279,7 @@ test('le test client du lot 1', async ({ browser, page, request }, info) => {
     await shot(page, project, 'equipe-detail');
     await page.keyboard.press('Escape');
 
-    await menu(page, 'Entreprise');
+    await menu(page, 'Paramètres');
     await shot(page, project, 'entreprise');
 
     // L'apprenant n'a pas l'écran de gestion, ni par le menu, ni par l'adresse, ni par l'API.
@@ -306,7 +328,7 @@ test('le test client du lot 1', async ({ browser, page, request }, info) => {
     await menu(page, 'Invitations');
     await page.getByLabel('Adresses e-mail').fill(mail('koffi'));
     await page.getByRole('button', { name: "Envoyer l'invitation" }).click();
-    await expect(page.getByTestId('invite-summary')).toHaveText('1 envoyée(s), 0 refusée(s), sur 1');
+    await expect(page.getByTestId('invite-summary')).toHaveText('1 invitation envoyée');
     await clickInMail(stranger, request, mail('koffi'), /invit/i, '/invitations/');
     await stranger.getByRole('button', { name: /Rejoindre/ }).click();
     await expect(stranger.getByText("Confirmez d'abord votre adresse")).toBeVisible();

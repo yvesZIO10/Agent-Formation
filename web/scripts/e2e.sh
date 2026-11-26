@@ -11,11 +11,12 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 
+export ENVIRONMENT=test
 export SITE_DOMAIN=127.0.0.1:8080
 export PAYSTACK_BASE_URL=http://fake-paystack:8080
 
 restore() {
-    unset SITE_DOMAIN PAYSTACK_BASE_URL
+    unset ENVIRONMENT SITE_DOMAIN PAYSTACK_BASE_URL
     docker compose --profile test rm -sf fake-paystack >/dev/null 2>&1 || true
     docker compose up -d --wait app >/dev/null 2>&1 || true
 }
