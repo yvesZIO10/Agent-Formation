@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Agent\Application;
 
 use Agent\Domain\Entities\MediaAssetEntity;
+use Agent\Domain\Entities\TutorialReplayEntity;
 use Agent\Infrastructure\MediaStore;
 use Ai\Application\Voice\Voices;
 use Ai\Application\Voice\VoiceUnavailable;
@@ -98,6 +99,15 @@ class MediaJobs
                 }
 
                 return $montage;
+            }
+
+            if (self::isSplicing($asset)) {
+                $splice = $this->spliceJob($asset);
+                if ($splice === null) {
+                    continue;
+                }
+
+                return $splice;
             }
 
             return [
@@ -213,6 +223,48 @@ class MediaJobs
             'source_url' => $source,
             'size' => $asset->getSize(),
             'sha256' => $asset->getSha256(),
+        ];
+    }
+
+    private static function isSplicing(MediaAssetEntity $asset): bool
+    {
+        return $asset->getStatus() === MediaAssetEntity::PROCESSING
+            && is_array($asset->getNarration()['splice'] ?? null);
+    }
+
+    /**
+     * Builds a `splice_chapters` worker job (Lot 8, PR 2): hands the worker the untouched base master,
+     * the newly filmed partial chapters, and a signed PUT URL to write back the spliced full master.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function spliceJob(MediaAssetEntity $asset): ?array
+    {
+        $splice = $asset->getNarration()['splice'] ?? null;
+        $baseId = is_array($splice) && is_string($splice['base_asset_id'] ?? null) ? $splice['base_asset_id'] : '';
+        $base = preg_match('/\A[0-9a-f-]{36}\z/i', $baseId) === 1
+            ? $this->em->find(MediaAssetEntity::class, new Id($baseId))
+            : null;
+        if (!$base instanceof MediaAssetEntity) {
+            $this->fail($asset, "La vidéo d'origine est introuvable pour l'assemblage partiel.");
+
+            return null;
+        }
+        $baseChapters = $this->filmed($base);
+
+        return [
+            'id' => (string) $asset->getId(),
+            'kind' => 'splice_chapters',
+            'attempt' => $asset->getAttempts(),
+            'base_source_url' => $this->store->getUrl($base->sourceKey(), self::LINK_SECONDS, inside: true),
+            'base_size' => $base->getSize(),
+            'base_sha256' => $base->getSha256(),
+            'base_chapters' => $baseChapters,
+            'patch_source_url' => $this->store->getUrl($asset->sourceKey(), self::LINK_SECONDS, inside: true),
+            'patch_size' => $asset->getSize(),
+            'patch_sha256' => $asset->getSha256(),
+            'patch_chapters' => is_array($splice['recorded_chapters'] ?? null) ? $splice['recorded_chapters'] : $asset->getChapters(),
+            'merged_source_upload_url' => $this->store->putUrl($asset->sourceKey(), self::LINK_SECONDS),
         ];
     }
 
@@ -740,6 +792,11 @@ class MediaJobs
 
             return;
         }
+        if (self::isSplicing($asset)) {
+            $this->completeSplice($asset, $made, $output, $encrypted, $duration);
+
+            return;
+        }
         if ($asset->getStatus() === MediaAssetEntity::READY) {
             $this->completeMontage($asset, $made, $output, $encrypted, $duration);
 
@@ -758,6 +815,52 @@ class MediaJobs
         $asset->queueRender();
         $this->em->flush();
         $this->notes->videoReady($asset->getTrainingRequest(), $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING);
+    }
+
+    /**
+     * Completes a `splice_chapters` job (Lot 8, PR 2): keeps the candidate isolated as
+     * `pending_validation`, updates its recalculated chapters and spliced master fingerprint,
+     * queues voice-over montage (reusing cached untouched tracks) + guide render, and flips
+     * the linked `TutorialReplayEntity` to `ready_for_validation`.
+     *
+     * @param array<string,mixed> $made
+     * @param array<string,mixed> $output
+     */
+    private function completeSplice(MediaAssetEntity $asset, array $made, array $output, string $encrypted, int $duration): void
+    {
+        $steps = count($asset->getScenario()?->getScenario()['etapes'] ?? []);
+        $chapters = MediaAssets::chapters($made['chapters'] ?? null, $duration, $steps);
+        $mergedSize = is_int($made['merged_size'] ?? null) && $made['merged_size'] > 0 ? $made['merged_size'] : null;
+        $mergedSha = is_string($made['merged_sha256'] ?? null) ? $made['merged_sha256'] : null;
+
+        $narration = $asset->getNarration() ?? [];
+        $splice = is_array($narration['splice'] ?? null) ? $narration['splice'] : [];
+        unset($narration['splice']);
+        $narration['spliced_from'] = $splice;
+        $narration['filmed'] = $chapters;
+        $asset->narrate($narration);
+
+        $asset->spliced($output, $encrypted, $duration, $chapters, $mergedSize, $mergedSha);
+        $this->entitle($asset);
+
+        if ($this->voices->current()->isConfigured()) {
+            $this->texts->complete($asset);
+        }
+        if ($this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== []) {
+            $asset->queueMontage();
+        }
+        $asset->queueRender();
+
+        $replayId = is_string($splice['replay_id'] ?? null) ? $splice['replay_id'] : '';
+        $replay = preg_match('/\A[0-9a-f-]{36}\z/i', $replayId) === 1
+            ? $this->em->find(TutorialReplayEntity::class, new Id($replayId))
+            : null;
+        if ($replay instanceof TutorialReplayEntity && $replay->isActive()) {
+            $replay->markReadyForValidation();
+        }
+
+        $this->em->flush();
+        $this->notes->replayReadyForValidation($asset->getTrainingRequest(), $replay?->getChangedSteps() ?? []);
     }
 
     /**
@@ -1001,6 +1104,7 @@ class MediaJobs
             return;
         }
         if ($asset->getAttempts() >= self::MAX_ATTEMPTS) {
+            $this->syncReplayFailed($asset, $reason);
             $this->media->fail($asset, $reason);
             $this->notes->videoFailed($asset->getTrainingRequest(), $reason);
 
@@ -1054,6 +1158,7 @@ class MediaJobs
             $reason = $asset->getStatus() === MediaAssetEntity::UPLOADING
                 ? "La vidéo n'est jamais arrivée du poste."
                 : "La préparation de la vidéo n'a pas abouti.";
+            $this->syncReplayFailed($asset, $reason);
             $this->media->fail($asset, $reason);
             $this->notes->videoFailed($asset->getTrainingRequest(), $reason);
             $retired++;
@@ -1061,6 +1166,20 @@ class MediaJobs
         $this->em->flush();
 
         return $retired;
+    }
+
+    /** Marks any linked active replay as failed when its candidate asset permanently fails. */
+    private function syncReplayFailed(MediaAssetEntity $asset, string $reason): void
+    {
+        $splice = $asset->getNarration()['splice'] ?? $asset->getNarration()['spliced_from'] ?? null;
+        $replayId = is_array($splice) && is_string($splice['replay_id'] ?? null) ? $splice['replay_id'] : '';
+        if (preg_match('/\A[0-9a-f-]{36}\z/i', $replayId) !== 1) {
+            return;
+        }
+        $replay = $this->em->find(TutorialReplayEntity::class, new Id($replayId));
+        if ($replay instanceof TutorialReplayEntity && $replay->isActive()) {
+            $replay->fail($reason);
+        }
     }
 
     public static function keyContext(MediaAssetEntity $asset): string

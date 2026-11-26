@@ -131,6 +131,17 @@ final class ConversationNotes
         $this->write($request, "La vidéo n'a pas pu être préparée : " . rtrim($reason, '.') . ". Relancez l'enregistrement pour la refaire.");
     }
 
+    /** @param list<int> $steps */
+    public function replayReadyForValidation(TrainingRequestEntity $request, array $steps): void
+    {
+        $count = count($steps);
+        $label = $count === 1 ? "le chapitre {$steps[0]}" : ($count > 1 ? "{$count} chapitres (" . implode(', ', $steps) . ')' : 'les chapitres modifiés');
+        $this->write(
+            $request,
+            "La nouvelle version est prête à valider ({$label} mis à jour). Comparez avant/après et validez pour mettre à jour vos formations publiées.",
+        );
+    }
+
     private function write(TrainingRequestEntity $request, string $text): void
     {
         try {
