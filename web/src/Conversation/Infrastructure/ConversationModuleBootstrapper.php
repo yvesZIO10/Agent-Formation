@@ -35,6 +35,7 @@ use Conversation\Application\Tools\MountVideoTool;
 use Conversation\Application\Tools\PrepareVoiceoverTool;
 use Conversation\Application\Tools\Render2dVideoTool;
 use Conversation\Application\Tools\RetouchInOpenScreenTool;
+use Conversation\Application\Tools\SearchStyleReferencesTool;
 use Conversation\Application\Tools\UpdateProgressTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
@@ -51,6 +52,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
 {
     public const TOOLS = [
         AskQuestionsTool::class,
+        SearchStyleReferencesTool::class,
         CreateTrainingRequestTool::class,
         GetJobStatusTool::class,
         UpdateScenarioTool::class,

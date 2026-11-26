@@ -32,6 +32,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 
 const toolLabels = () => ({
     ask_questions: 'Questions de cadrage',
+    search_style_references: 'Directions artistiques',
     create_training_request: __('Tutorial request'),
     get_job_status: __('State of the request'),
     update_scenario: __('Scenario corrected'),
