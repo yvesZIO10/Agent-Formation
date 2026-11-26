@@ -41,17 +41,26 @@ function Tile({ icon: Icon, title, meta, text, onClick, action }) {
         <button
             type="button"
             onClick={onClick}
-            className="grid content-start gap-2 rounded-lg border border-stroke bg-surface p-4 text-left transition-[box-shadow,border-color] duration-150 hover:border-separator hover:shadow-float"
+            className="flex h-full min-w-0 flex-col gap-2 rounded-lg border border-stroke bg-surface p-4 text-left transition-[box-shadow,border-color] duration-150 hover:border-separator hover:shadow-float"
         >
             <span className="flex items-center gap-2 text-xs text-label-3">
-                {Icon && <Icon className="size-4" />}
-                {meta}
+                {Icon && <Icon className="size-4 shrink-0" />}
+                <span className="truncate">{meta}</span>
             </span>
-            <span className="text-sm font-semibold text-label-1">{title}</span>
-            {text && <span className="line-clamp-3 text-sm text-label-2">{text}</span>}
-            {action && <span className="mt-1 text-sm text-primary">{action}</span>}
+            <span className="line-clamp-2 break-words text-sm font-semibold text-label-1">{title}</span>
+            {text && <span className="line-clamp-3 break-words text-sm text-label-2">{text}</span>}
+            {action && <span className="mt-auto pt-1 text-sm text-primary">{action}</span>}
         </button>
     );
+}
+
+/** Prefer the short generated title over the full raw prompt so cards stay compact and aligned. */
+function tutorialTitle(request) {
+    const explicit = (request?.title || request?.scenario?.title || '').trim();
+    if (explicit) {
+        return explicit;
+    }
+    return String(request?.prompt || '').split(/\r?\n/)[0].trim();
 }
 
 function StyleDnaGallery({ workspace, create }) {
@@ -208,7 +217,7 @@ function Made({ workspace, onUse }) {
                     key={r.id}
                     icon={FileVideo}
                     meta={dateTimeOf(r.created_at)}
-                    title={r.prompt}
+                    title={tutorialTitle(r)}
                     action={__('Start a request from it')}
                     onClick={() => onUse(r.prompt)}
                 />
