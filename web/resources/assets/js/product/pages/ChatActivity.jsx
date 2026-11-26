@@ -55,6 +55,15 @@ function toolDetail(call) {
             if (typeof result.duration_s === 'number') parts.push(`${Math.round(result.duration_s)}s`);
             return parts.length ? parts.join(' · ') : (input.duration_mode === 'full' ? 'piste complète' : 'piste 30s');
         }
+        case 'search_style_references': {
+            if (result.style?.name) {
+                return `Style « ${result.style.name} »`;
+            }
+            if (input.query) {
+                return `« ${input.query} »${result.count ? ` · ${result.count} piste${result.count > 1 ? 's' : ''}` : ''}`;
+            }
+            return result.count ? `${result.count} direction${result.count > 1 ? 's' : ''}` : null;
+        }
         default:
             return null;
     }
