@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Admin\Api;
 
 use Agent\Application\MediaJobs;
+use Agent\Application\WorkstationSupervision;
 use Agent\Infrastructure\MediaStore;
 use Agent\Infrastructure\MediaWorkerHeartbeat;
 use Easy\Container\Attributes\Inject;
@@ -35,6 +36,7 @@ class StatusApi extends AdminApi implements
         private string $version,
         private MediaStore $store,
         private MediaWorkerHeartbeat $worker,
+        private WorkstationSupervision $supervision,
         #[Inject('config.dirs.private')]
         private string $privateDir,
     ) {
@@ -76,6 +78,7 @@ class StatusApi extends AdminApi implements
         $data['version'] = $this->version;
         $data['cron'] = $this->scheduler->status();
         $data['videos'] = $this->videos($request);
+        $data['workstations'] = $this->supervision->fleetHealthCounts();
         // The backup of the night (scripts/backup.sh), on the server only.
         $backup = HealthRequestHandler::lastBackup($this->privateDir);
         $data['backup'] = [

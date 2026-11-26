@@ -26,7 +26,7 @@ final class AdminScreensTest extends HttpTestCase
     /** @return iterable<string,array{string}> */
     public static function screens(): iterable
     {
-        $paths = ['', '/dashboard', '/users', '/workspaces', '/plans', '/subscriptions', '/orders', '/coupons', '/models'];
+        $paths = ['', '/dashboard', '/users', '/workspaces', '/plans', '/subscriptions', '/orders', '/coupons', '/models', '/workstations'];
         $paths = [...$paths, '/users/new', '/plans/new', '/coupons/new', '/plans/duplicate/' . self::SOME_ID];
         $paths = [...$paths, '/settings', '/settings/general', '/settings/identity-providers/google', '/status'];
         foreach (['users', 'workspaces', 'plans', 'subscriptions', 'orders', 'coupons', 'plan-snapshots'] as $record) {

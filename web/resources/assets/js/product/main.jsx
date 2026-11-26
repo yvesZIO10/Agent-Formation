@@ -46,6 +46,7 @@ import {
     CouponsList, OrdersList, PlansList, SubscriptionsList, UsersList, WorkspacesList,
 } from './admin/lists';
 import { Models } from './admin/models';
+import { AdminWorkstations } from './admin/workstations';
 import {
     CouponScreen, OrderScreen, PlanScreen, SnapshotScreen, SubscriptionScreen, UserScreen, WorkspaceScreen,
 } from './admin/records';
@@ -140,6 +141,7 @@ function App() {
                     <Route path="moderation" element={<PlatformModeration />} />
                     <Route path="audit" element={<AuditJournal />} />
                     <Route path="models" element={<Models />} />
+                    <Route path="workstations" element={<AdminWorkstations />} />
                     <Route path="settings" element={<SettingsIndex />} />
                     <Route path="settings/*" element={<SettingsScreen />} />
                     <Route path="status" element={<StatusScreen />} />

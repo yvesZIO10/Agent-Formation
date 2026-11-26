@@ -30,7 +30,17 @@ class NextRequestRequestHandler extends WorkstationApi implements RequestHandler
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $owner = $this->workstation($request)->getUser();
+        $ws = $this->workstation($request);
+        $agentVer = trim($request->getHeaderLine('X-Agent-Version'));
+        $agentOs = trim($request->getHeaderLine('X-Agent-Os'));
+        if ($agentVer !== '' || $agentOs !== '') {
+            $ws->recordHeartbeat(
+                $agentVer !== '' ? $agentVer : null,
+                $agentOs !== '' ? $agentOs : null,
+            );
+        }
+
+        $owner = $ws->getUser();
         if ($owner === null) {
             return new EmptyResponse();
         }
