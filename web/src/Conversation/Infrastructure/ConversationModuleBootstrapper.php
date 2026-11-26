@@ -12,14 +12,17 @@ use Conversation\Application\Tools\OpenQuestionsTool;
 use Conversation\Application\Tools\BuildCourseTool;
 use Conversation\Application\Tools\BuildPathTool;
 use Conversation\Application\Tools\CallAppApiTool;
+use Conversation\Application\Tools\CheckSoftwareUpdatesTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\FindTutorialsTool;
+use Conversation\Application\Tools\GetReplayDiffTool;
 use Conversation\Application\Tools\ListAppEndpointsTool;
 use Conversation\Application\Tools\PublishCourseTool;
 use Conversation\Application\Tools\ReadCourseTool;
 use Conversation\Application\Tools\SetCourseRulesTool;
 use Conversation\Application\Tools\GetJobStatusTool;
 use Conversation\Application\Tools\ReadDocumentTool;
+use Conversation\Application\Tools\StartChapterReplayTool;
 use Conversation\Application\Tools\StartRecordingTool;
 use Conversation\Application\Tools\StartRehearsalTool;
 use Conversation\Application\Tools\EditVideoTool;
@@ -95,6 +98,10 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         UpdateProgressTool::class,
         // Safe read-only in-app navigation (keeps live voice calls active across screens).
         NavigateAppTool::class,
+        // Chapter-level software update checks & selective chapter replays (Lot 8, PR 3).
+        CheckSoftwareUpdatesTool::class,
+        GetReplayDiffTool::class,
+        StartChapterReplayTool::class,
     ];
 
     public function __construct(

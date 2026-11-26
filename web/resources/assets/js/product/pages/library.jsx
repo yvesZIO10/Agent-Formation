@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { Clock, CornerDownRight, FileVideo, FolderCog, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Clock, CornerDownRight, FileVideo, FolderCog, GitCompare, Pencil, Plus, RefreshCw, RotateCcw, Layers, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -7,9 +7,10 @@ import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
-import { Label, Textarea } from '../ui/input';
+import { Input, Label, Textarea } from '../ui/input';
 import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
+import { ReplayCompareDialog } from './ReplayCompareDialog';
 
 /** No software: Radix refuses an empty value. */
 const NONE = 'none';
@@ -18,6 +19,21 @@ const kindLabels = () => ({
     word: 'Word', excel: 'Excel', powerpoint: 'PowerPoint', access: 'Access', web: __('A website'), application: __('Other software'),
 });
 
+const freshnessBadge = (freshness) => {
+    switch (freshness) {
+        case 'outdated':
+            return { label: __('Software updated'), className: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300' };
+        case 'diff_ready':
+            return { label: __('Changes detected'), className: 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200' };
+        case 'updating':
+            return { label: __('Updating'), className: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300' };
+        case 'pending_validation':
+            return { label: __('Ready to validate'), className: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' };
+        default:
+            return null;
+    }
+};
+
 /** 9000 → « 0:09 », 754000 → « 12:34 ». */
 export function duration(ms) {
     const seconds = Math.round((ms || 0) / 1000);
@@ -25,15 +41,118 @@ export function duration(ms) {
 }
 
 function Poster({ item, className }) {
+    const badge = freshnessBadge(item.freshness);
     return (
         <div className={cn('relative aspect-video overflow-hidden rounded-md bg-fill-2', className)}>
             {item.poster_url
                 ? <img src={item.poster_url} alt="" loading="lazy" className="size-full object-cover" />
                 : <FileVideo className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
+            {badge && (
+                <span className={cn('absolute left-1.5 top-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm', badge.className)}>
+                    {badge.label}
+                </span>
+            )}
             <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-sm bg-black/70 px-1.5 py-0.5 text-xs text-white">
                 <Clock className="size-3" aria-hidden />{duration(item.duration_ms)}
             </span>
         </div>
+    );
+}
+
+/** One software row with version declaration and bulk chapter-check trigger (Lot 8). */
+function SoftwareVersionRow({ software, base, reload }) {
+    const [version, setVersion] = useState(software.version ?? '');
+    const [saving, setSaving] = useState(false);
+    const [checking, setChecking] = useState(false);
+
+    const saveVersion = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        try {
+            await api('PATCH', `${base}/software/${software.id}`, { version: version.trim() || null });
+            await reload();
+            toast.success(__('Software version updated.'));
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const checkAll = async () => {
+        setChecking(true);
+        try {
+            const res = await api('POST', `${base}/replays`, { software_id: software.id });
+            const n = res.data?.length ?? 0;
+            await reload();
+            toast.success(n > 0 ? __(':count tutorial check(s) queued on workstation.', { count: n }) : __('All tutorials are already up to date or being checked.'));
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setChecking(false);
+        }
+    };
+
+    return (
+        <li className="grid gap-2.5 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-label-1">{software.name}</span>
+                    {software.outdated_count > 0 && (
+                        <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-300">
+                            {__(':count to update', { count: software.outdated_count })}
+                        </Badge>
+                    )}
+                </div>
+                <Button size="sm" variant="outline" busy={checking} onClick={checkAll}>
+                    <RefreshCw className="size-3.5" aria-hidden />
+                    {__('Check tutorials')}
+                </Button>
+            </div>
+            <form className="flex flex-wrap items-center gap-2" onSubmit={saveVersion}>
+                <Input
+                    value={version}
+                    onChange={(e) => setVersion(e.target.value)}
+                    placeholder={__('Current version (e.g. 2026.2)')}
+                    maxLength={64}
+                    aria-label={__('Version of :name', { name: software.name })}
+                    className="h-8 min-w-0 flex-1 text-sm"
+                />
+                <Button type="submit" size="sm" variant="outline" busy={saving}>
+                    {__('Save')}
+                </Button>
+            </form>
+        </li>
+    );
+}
+
+/** Software versions manager modal (Lot 8). */
+function SoftwareVersionsDialog({ base, software, reload }) {
+    const [open, setOpen] = useState(false);
+    const totalOutdated = software.reduce((sum, s) => sum + (s.outdated_count || 0), 0);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <Button variant="outline" onClick={() => setOpen(true)}>
+                <Layers className="size-4" aria-hidden />
+                {__('Software versions')}
+                {totalOutdated > 0 && <Badge className="ml-1">{totalOutdated}</Badge>}
+            </Button>
+            <DialogContent
+                title={__('Software versions')}
+                description={__('Declare when a software changes version to detect and re-record only the impacted chapters.')}
+            >
+                {software.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{__('No software tracked yet. File a tutorial first.')}</p>
+                ) : (
+                    <ul className="divide-y divide-border rounded-md border border-border">
+                        {software.map((s) => (
+                            <SoftwareVersionRow key={s.id} software={s} base={base} reload={reload} />
+                        ))}
+                    </ul>
+                )}
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -129,9 +248,10 @@ function Categories({ base, categories, reload }) {
     );
 }
 
-/** The sheet of one tutorial: its words, its software, archived or not. */
-function TutorialPanel({ item, base, software, reload }) {
+/** The sheet of one tutorial: its words, its software, chapter-level maintenance, archived or not. */
+function TutorialPanel({ item, base, software, reload, onCompare }) {
     const [chosen, setChosen] = useState(item.software?.id ?? NONE);
+    const [replayBusy, setReplayBusy] = useState(false);
     const path = `${base}/library/${item.request_id}`;
     const save = useSubmit(async ({ title, description }) => {
         await api('PATCH', path, {
@@ -153,10 +273,92 @@ function TutorialPanel({ item, base, software, reload }) {
         }
     };
 
+    const launchCheck = async () => {
+        setReplayBusy(true);
+        try {
+            await api('POST', `${base}/replays`, { request_id: item.request_id, mode: 'check' });
+            await reload();
+            toast.success(__('Chapter check queued on workstation.'));
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setReplayBusy(false);
+        }
+    };
+
+    const launchSelectiveRecord = async () => {
+        if (!item.active_replay) return;
+        setReplayBusy(true);
+        try {
+            await api('POST', `${base}/replays/${item.active_replay.id}/record`, {});
+            await reload();
+            toast.success(__('Selective recording of modified chapters queued.'));
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setReplayBusy(false);
+        }
+    };
+
+    const active = item.active_replay;
+
     return (
         <div className="grid gap-6 p-6 pt-10" data-testid="tutorial-panel">
             <Poster item={item} />
             {item.archived && <Badge variant="outline" className="justify-self-start">{__('Archived tutorial')}</Badge>}
+
+            <section className="grid gap-2.5 rounded-lg border border-border bg-fill-1/40 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-label-2">{__('Automatic update')}</span>
+                    {item.software_version && <Badge variant="outline">v{item.software_version}</Badge>}
+                </div>
+                {!active && (
+                    <>
+                        <p className="text-xs text-label-2">
+                            {item.freshness === 'outdated'
+                                ? __('The software moved to a newer version. Check which chapters changed before re-recording.')
+                                : __('Verify whether the software interface changed since this tutorial was filmed.')}
+                        </p>
+                        <Button size="sm" variant="outline" busy={replayBusy} className="justify-self-start" onClick={launchCheck}>
+                            <RefreshCw className="size-3.5" aria-hidden />
+                            {__('Check chapters')}
+                        </Button>
+                    </>
+                )}
+                {active && active.status === 'diff_ready' && (
+                    <>
+                        <p className="text-xs text-label-2">
+                            {__('Modified chapters detected: :steps', { steps: active.changed_steps.join(', ') })}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                            <Button size="sm" busy={replayBusy} onClick={launchSelectiveRecord}>
+                                <RefreshCw className="size-3.5" aria-hidden />
+                                {__('Re-record modified chapters')}
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => onCompare(active.id)}>
+                                <GitCompare className="size-3.5" aria-hidden />
+                                {__('View diff')}
+                            </Button>
+                        </div>
+                    </>
+                )}
+                {active && active.status === 'ready_for_validation' && (
+                    <>
+                        <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                            {__('The updated version is assembled and ready for your validation. Published courses keep the previous video until you validate.')}
+                        </p>
+                        <Button size="sm" className="justify-self-start" onClick={() => onCompare(active.id)}>
+                            <GitCompare className="size-3.5" aria-hidden />
+                            {__('Compare and validate')}
+                        </Button>
+                    </>
+                )}
+                {active && !['diff_ready', 'ready_for_validation'].includes(active.status) && (
+                    <p className="text-xs text-label-2">
+                        {__('Update in progress on workstation or media worker.')}
+                    </p>
+                )}
+            </section>
 
             <form className="grid gap-4" onSubmit={save.submit}>
                 <FormError submission={save} fields={['title']} />
@@ -173,7 +375,7 @@ function TutorialPanel({ item, base, software, reload }) {
                         onValueChange={setChosen}
                         options={[
                             { value: NONE, label: item.tutorial_id ? __('No software') : __(':name (by default)', { name: kindLabels()[item.software_kind] }) },
-                            ...software.map((one) => ({ value: one.id, label: one.name })),
+                            ...software.map((one) => ({ value: one.id, label: one.version ? `${one.name} (v${one.version})` : one.name })),
                         ]}
                     />
                 </div>
@@ -197,6 +399,7 @@ function TutorialPanel({ item, base, software, reload }) {
 export function Library() {
     const { role, workspace } = useSession();
     const [selected, setSelected] = useState(null);
+    const [compareId, setCompareId] = useState(null);
     const [shown, setShown] = useState('active');
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
@@ -204,12 +407,18 @@ export function Library() {
         if (!allowed) {
             return null;
         }
-        const [items, software, categories] = await Promise.all([
+        const [items, software, categories, replays] = await Promise.all([
             api('GET', `${base}/library`),
             api('GET', `${base}/software`),
             api('GET', `${base}/categories`),
+            api('GET', `${base}/replays`),
         ]);
-        return { items: items.data, software: software.data, categories: categories.data };
+        return {
+            items: items.data,
+            software: software.data,
+            categories: categories.data,
+            replays: replays.data,
+        };
     }, workspace.id);
 
     if (!allowed) {
@@ -217,15 +426,28 @@ export function Library() {
     }
 
     const item = data?.items.find((one) => one.request_id === selected);
-    const tabs = [['active', __('Tutorials')], ['archived', __('Archived tutorials')]];
-    const count = (value) => (data?.items ?? []).filter((one) => one.archived === (value === 'archived')).length;
-    const items = (data?.items ?? []).filter((one) => one.archived === (shown === 'archived'));
+    const activeItems = (data?.items ?? []).filter((one) => !one.archived);
+    const archivedItems = (data?.items ?? []).filter((one) => one.archived);
+    const updateItems = activeItems.filter((one) => one.freshness && one.freshness !== 'up_to_date');
+    const validatedReplays = (data?.replays ?? []).filter((r) => r.status === 'validated').slice(0, 10);
+
+    const tabs = [
+        ['active', __('Tutorials'), activeItems.length],
+        ['updates', __('Updates'), updateItems.length],
+        ['archived', __('Archived tutorials'), archivedItems.length],
+    ];
+    const items = shown === 'archived' ? archivedItems : shown === 'updates' ? updateItems : activeItems;
     const labels = kindLabels();
 
     return (
         <>
             <PageHeader title={__('Library')} description={__('The tutorials made by the agent, ready to enter your courses.')}>
-                {data && <Categories base={base} categories={data.categories} reload={reload} />}
+                {data && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <SoftwareVersionsDialog base={base} software={data.software} reload={reload} />
+                        <Categories base={base} categories={data.categories} reload={reload} />
+                    </div>
+                )}
             </PageHeader>
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
@@ -237,7 +459,7 @@ export function Library() {
             {data && data.items.length > 0 && (
                 <>
                     <div className="mb-4 flex flex-wrap gap-1.5" role="tablist" aria-label={__('State')}>
-                        {tabs.map(([value, label]) => (
+                        {tabs.map(([value, label, n]) => (
                             <button
                                 key={value}
                                 type="button"
@@ -250,16 +472,16 @@ export function Library() {
                                 )}
                             >
                                 {label}
-                                <span className="ml-1.5 text-label-3">{count(value)}</span>
+                                <span className="ml-1.5 text-label-3">{n}</span>
                             </button>
                         ))}
                     </div>
                     {items.length === 0
-                        ? <p className="text-sm text-muted-foreground">{__('No tutorial in this state.')}</p>
+                        ? <p className="text-sm text-muted-foreground">{shown === 'updates' ? __('All tutorials are up to date.') : __('No tutorial in this state.')}</p>
                         : (
                             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="library">
                                 {items.map((one) => (
-                                    <li key={one.request_id}>
+                                    <li key={one.request_id} className="grid gap-1">
                                         <button
                                             type="button"
                                             onClick={() => setSelected(one.request_id)}
@@ -267,21 +489,74 @@ export function Library() {
                                         >
                                             <Poster item={one} />
                                             <span className="line-clamp-2 text-sm font-medium text-label-1">{one.title}</span>
-                                            <span className="text-xs text-label-2">{one.software?.name ?? labels[one.software_kind]}</span>
+                                            <span className="flex items-center justify-between gap-2 text-xs text-label-2">
+                                                <span className="truncate">{one.software?.name ?? labels[one.software_kind]}</span>
+                                                {one.software_version && <span className="shrink-0 text-label-3">v{one.software_version}</span>}
+                                            </span>
                                         </button>
+                                        {one.active_replay?.status === 'ready_for_validation' && (
+                                            <Button
+                                                size="sm"
+                                                className="mx-2 justify-self-start"
+                                                onClick={() => setCompareId(one.active_replay.id)}
+                                            >
+                                                <GitCompare className="size-3.5" aria-hidden />
+                                                {__('Compare and validate')}
+                                            </Button>
+                                        )}
                                     </li>
                                 ))}
                             </ul>
                         )}
+                    {shown === 'updates' && validatedReplays.length > 0 && (
+                        <section className="mt-8 grid gap-3 border-t border-border pt-6">
+                            <h2 className="text-sm font-medium text-label-1">{__('Recently validated updates')}</h2>
+                            <ul className="divide-y divide-border rounded-lg border border-border">
+                                {validatedReplays.map((r) => (
+                                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm">
+                                        <div className="min-w-0">
+                                            <span className="font-medium text-label-1">{r.title}</span>
+                                            <span className="ml-2 text-xs text-label-2">
+                                                {r.target_version ? `v${r.target_version} · ` : ''}
+                                                {__(':count chapter(s) updated', { count: r.changed_steps.length })}
+                                            </span>
+                                        </div>
+                                        <Button size="sm" variant="outline" onClick={() => setCompareId(r.id)}>
+                                            <RotateCcw className="size-3.5" aria-hidden />
+                                            {__('Inspect / Rollback')}
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
                 </>
             )}
             <Dialog open={Boolean(item)} onOpenChange={(open) => !open && setSelected(null)}>
                 {item && (
                     <SheetContent side="right" title={item.title}>
-                        <TutorialPanel key={`${item.request_id}:${item.tutorial_id}`} item={item} base={base} software={data.software} reload={reload} />
+                        <TutorialPanel
+                            key={`${item.request_id}:${item.tutorial_id}:${item.active_replay?.id ?? ''}`}
+                            item={item}
+                            base={base}
+                            software={data.software}
+                            reload={reload}
+                            onCompare={(rid) => {
+                                setSelected(null);
+                                setCompareId(rid);
+                            }}
+                        />
                     </SheetContent>
                 )}
             </Dialog>
+            <ReplayCompareDialog
+                open={Boolean(compareId)}
+                onOpenChange={(open) => !open && setCompareId(null)}
+                replayId={compareId}
+                workspace={workspace}
+                base={base}
+                onDone={reload}
+            />
         </>
     );
 }
