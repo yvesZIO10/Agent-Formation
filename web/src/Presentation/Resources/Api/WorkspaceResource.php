@@ -48,6 +48,7 @@ class WorkspaceResource implements JsonSerializable
                 'logo_url' => CompanyLogos::url($ws),
                 // Its colour and its welcome, for every member (lot 6, palier 7, PR 5).
                 'appearance' => $ws->getAppearance() + ['captions' => $ws->getCaptions() + Captions::DEFAULT],
+                'webinar_defaults' => $ws->getWebinarDefaults(),
                 // Who asked the questions left unanswered, shown to its creators or not (lot 7, PR 3).
                 'assistant_show_names' => $ws->showsAssistantNames(),
                 'is_eligible_for_trial' => $ws->isEligibleForTrial(),

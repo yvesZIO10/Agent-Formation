@@ -8,6 +8,7 @@ use Billing\Application\Commands\CountPlansCommand;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
+use Learning\Application\ComposioConnector;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -21,10 +22,15 @@ class DashboardApi extends AdminApi implements RequestHandlerInterface
     /** @param array<mixed> $site */
     public function __construct(
         private Dispatcher $dispatcher,
+        private ComposioConnector $composio,
         #[Inject('option.paystack.secret_key')]
         private ?string $paystackKey = null,
         #[Inject('option.anthropic.api_key')]
         private ?string $anthropicKey = null,
+        #[Inject('option.openai.api_key')]
+        private ?string $openaiKey = null,
+        #[Inject('option.openrouter.api_key')]
+        private ?string $openrouterKey = null,
         #[Inject('option.site')]
         private array $site = [],
     ) {
@@ -38,6 +44,9 @@ class DashboardApi extends AdminApi implements RequestHandlerInterface
                 'payments' => (bool) $this->paystackKey,
                 'company' => $this->site !== [],
                 'claude' => (bool) $this->anthropicKey,
+                'openai' => trim((string) $this->openaiKey) !== '',
+                'openrouter' => trim((string) $this->openrouterKey) !== '',
+                'composio' => $this->composio->isConfigured(),
             ],
         ]);
     }

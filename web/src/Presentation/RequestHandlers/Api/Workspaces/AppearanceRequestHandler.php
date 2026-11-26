@@ -26,6 +26,7 @@ use User\Domain\Entities\UserEntity;
  * Since 23/11, the style its videos' subtitles start with (Captions): a video retouched keeps its own.
  */
 #[Route(path: '/[uuid:id]/appearance', method: RequestMethod::PUT)]
+#[Route(path: '/[uuid:id]/webinar-defaults', method: RequestMethod::PUT)]
 class AppearanceRequestHandler extends WorkspaceApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -42,6 +43,19 @@ class AppearanceRequestHandler extends WorkspaceApi implements RequestHandlerInt
         $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_MANAGE, $user, $request->getAttribute('id'));
         $body = json_decode((string) $request->getBody(), true);
         $body = is_array($body) ? $body : [];
+
+        if (str_ends_with($request->getUri()->getPath(), '/webinar-defaults')) {
+            try {
+                $workspace->setWebinarDefaults($body);
+            } catch (InvalidArgumentException $invalid) {
+                throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_webinar_defaults');
+            }
+            $this->em->flush();
+            $this->audit->recordBestEffort('workspace.webinar_defaults.updated', 'success', 'user', (string) $user->getId(), 'workspace', (string) $workspace->getId(), (string) $workspace->getId());
+
+            return new JsonResponse(['data' => $workspace->getWebinarDefaults()], headers: ['Cache-Control' => 'no-store']);
+        }
+
         $now = $workspace->getAppearance();
 
         try {
@@ -52,12 +66,15 @@ class AppearanceRequestHandler extends WorkspaceApi implements RequestHandlerInt
             if (array_key_exists('captions', $body)) {
                 $workspace->setCaptions(Captions::read($body['captions']) + $workspace->getCaptions());
             }
+            if (array_key_exists('webinar_defaults', $body) && is_array($body['webinar_defaults'])) {
+                $workspace->setWebinarDefaults($body['webinar_defaults']);
+            }
         } catch (InvalidArgumentException $invalid) {
             throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_appearance');
         }
         $this->em->flush();
         $this->audit->recordBestEffort('workspace.appearance.updated', 'success', 'user', (string) $user->getId(), 'workspace', (string) $workspace->getId(), (string) $workspace->getId());
 
-        return new JsonResponse(['data' => $workspace->getAppearance() + ['captions' => $workspace->getCaptions() + Captions::DEFAULT]]);
+        return new JsonResponse(['data' => $workspace->getAppearance() + ['captions' => $workspace->getCaptions() + Captions::DEFAULT, 'webinar_defaults' => $workspace->getWebinarDefaults()]]);
     }
 }

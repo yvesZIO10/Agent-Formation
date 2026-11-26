@@ -10,11 +10,20 @@ use Override;
 /** The preferences of a user. */
 class Preferences implements JsonSerializable
 {
+    public const ALLOWED_THEMES = ['system', 'light', 'dark'];
+    public const ALLOWED_CREATION_MODES = ['tutorial', 'capsule', 'webinar'];
+
     /**
      * Whether the user consented to receiving news and offers. Consent is
      * given, not assumed.
      */
     public readonly bool $marketing;
+
+    /** Preferred UI theme ('system' | 'light' | 'dark' | null). */
+    public readonly ?string $theme;
+
+    /** Default studio creation mode ('tutorial' | 'capsule' | 'webinar' | null). */
+    public readonly ?string $defaultCreationMode;
 
     /**
      * Keys that were present in the input: only these are carried over by
@@ -24,29 +33,64 @@ class Preferences implements JsonSerializable
      */
     private readonly array $defined;
 
-    /** @param array{marketing?: bool}|null $data */
+    /** @param array{marketing?: bool, theme?: ?string, default_creation_mode?: ?string}|null $data */
     public function __construct(?array $data = null)
     {
         $data = $data ?? [];
 
         $this->marketing = (bool) ($data['marketing'] ?? false);
 
-        $this->defined = array_values(array_intersect(['marketing'], array_keys($data)));
+        $rawTheme = isset($data['theme']) && is_string($data['theme'])
+            ? strtolower(trim($data['theme']))
+            : null;
+        $this->theme = $rawTheme !== null && in_array($rawTheme, self::ALLOWED_THEMES, true)
+            ? $rawTheme
+            : null;
+
+        $rawMode = isset($data['default_creation_mode']) && is_string($data['default_creation_mode'])
+            ? strtolower(trim($data['default_creation_mode']))
+            : null;
+        $this->defaultCreationMode = $rawMode !== null && in_array($rawMode, self::ALLOWED_CREATION_MODES, true)
+            ? $rawMode
+            : null;
+
+        $this->defined = array_values(array_intersect(
+            ['marketing', 'theme', 'default_creation_mode'],
+            array_keys($data),
+        ));
     }
 
-    /** @return array{marketing: bool} */
+    /** @return array{marketing: bool, theme?: string, default_creation_mode?: string} */
     #[Override]
     public function jsonSerialize(): array
     {
-        return ['marketing' => $this->marketing];
+        $out = ['marketing' => $this->marketing];
+        if ($this->theme !== null) {
+            $out['theme'] = $this->theme;
+        }
+        if ($this->defaultCreationMode !== null) {
+            $out['default_creation_mode'] = $this->defaultCreationMode;
+        }
+        return $out;
     }
 
     /** Applies $preferences on top of this set, taking only the keys it carried. */
     public function mergeWith(Preferences $preferences): static
     {
+        $base = [
+            'marketing' => $this->marketing,
+            'theme' => $this->theme,
+            'default_creation_mode' => $this->defaultCreationMode,
+        ];
+        $incoming = [
+            'marketing' => $preferences->marketing,
+            'theme' => $preferences->theme,
+            'default_creation_mode' => $preferences->defaultCreationMode,
+        ];
+
         return new static(array_merge(
-            $this->jsonSerialize(),
-            array_intersect_key($preferences->jsonSerialize(), array_flip($preferences->defined)),
+            $base,
+            array_intersect_key($incoming, array_flip($preferences->defined)),
         ));
     }
 }

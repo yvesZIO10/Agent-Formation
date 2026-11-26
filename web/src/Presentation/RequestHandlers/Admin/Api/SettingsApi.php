@@ -75,6 +75,8 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
             'pwa' => json_decode(file_exists($manifest) ? (string) file_get_contents($manifest) : '{}'),
             // What applies when the admin field is left empty.
             'retention_version' => (string) env('PRIVACY_RETENTION_POLICY_VERSION', ''),
+            'composio_env_configured' => trim((string) ($_ENV['COMPOSIO_API_KEY'] ?? getenv('COMPOSIO_API_KEY') ?: '')) !== '',
+            'agent_env_target_version' => trim((string) ($_ENV['AGENT_TARGET_VERSION'] ?? getenv('AGENT_TARGET_VERSION') ?: '')),
             'languages' => $this->languages(),
             'language_default' => $this->localeSettings->default(),
             'language_source' => LocaleSettings::SOURCE,

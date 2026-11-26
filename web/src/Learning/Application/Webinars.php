@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Easy\Container\Attributes\Inject;
 use InvalidArgumentException;
 use Presentation\Security\CanonicalPublicUrl;
 use Ramsey\Uuid\Uuid;
@@ -51,6 +52,12 @@ final class Webinars
         private Connection $db,
         private CanonicalPublicUrl $urls,
         private SecurityAuditTrail $audit,
+        #[Inject('option.webinar.default_voice')]
+        private ?string $platformVoice = null,
+        #[Inject('option.webinar.default_duration_min')]
+        private ?int $platformDurationMin = null,
+        #[Inject('option.webinar.default_timezone')]
+        private ?string $platformTimezone = null,
     ) {
     }
 
@@ -113,17 +120,28 @@ final class Webinars
      */
     public function create(WorkspaceEntity $workspace, UserEntity $actor, array $input): array
     {
+        $defaults = $workspace->getWebinarDefaults();
+        $fallbackDuration = $defaults['duration_min'] ?? $this->platformDurationMin ?? 30;
+        $fallbackTimezone = $defaults['timezone'] ?? $this->platformTimezone ?? 'Europe/Paris';
+        $fallbackVoice = $defaults['voice'] ?? $this->platformVoice ?? LiveSessions::DEFAULT_VOICE;
+
         $title = self::requireTitle($input['title'] ?? null);
         $subtitle = self::optionalText($input['subtitle'] ?? null, self::SUBTITLE_MAX);
         $description = self::optionalText($input['description'] ?? null, 8000);
         $scheduleMode = self::scheduleMode($input['schedule_mode'] ?? self::SCHEDULE_FIXED);
         $startsAt = self::parseSqlDate($input['starts_at'] ?? null);
-        $durationMin = self::durationMin($input['duration_min'] ?? 30);
-        $timezone = self::timezone($input['timezone'] ?? 'Europe/Paris');
+        $durationMin = self::durationMin($input['duration_min'] ?? $fallbackDuration);
+        $timezone = self::timezone($input['timezone'] ?? $fallbackTimezone);
         $maxSeats = self::maxSeats($input['max_seats'] ?? null);
-        $voice = self::voice($input['voice'] ?? LiveSessions::DEFAULT_VOICE);
-        $instructions = self::optionalText($input['presenter_instructions'] ?? null, 6000);
-        $cta = self::cleanCta($input['cta'] ?? null);
+        $voice = self::voice($input['voice'] ?? $fallbackVoice);
+        $instructions = self::optionalText(
+            array_key_exists('presenter_instructions', $input) ? $input['presenter_instructions'] : $defaults['presenter_instructions'],
+            6000,
+        );
+        $defaultCta = ($defaults['cta_label'] || $defaults['cta_url'])
+            ? ['label' => $defaults['cta_label'] ?? '', 'url' => $defaults['cta_url'] ?? '']
+            : null;
+        $cta = self::cleanCta(array_key_exists('cta', $input) ? $input['cta'] : $defaultCta);
         $mcpPolicy = self::cleanMcpPolicy($input['mcp_policy'] ?? null);
         $courseIdBytes = $this->resolveWorkspaceCourseId($workspace, $input['course_id'] ?? null);
 

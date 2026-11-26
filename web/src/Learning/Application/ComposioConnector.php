@@ -69,6 +69,53 @@ final class ComposioConnector
         return $this->apiKey !== '';
     }
 
+    /**
+     * Verifies that the platform Composio API key authenticates cleanly against Composio v3.1.
+     *
+     * @return array{ok:bool,configured:bool,http_status:?int,error:?string}
+     */
+    public function testConnection(): array
+    {
+        if (!$this->isConfigured()) {
+            return [
+                'ok' => false,
+                'configured' => false,
+                'http_status' => null,
+                'error' => 'Aucune clé API Composio n’est configurée.',
+            ];
+        }
+
+        try {
+            $req = $this->requests->createRequest('GET', self::API_BASE . '/toolkits?limit=1')
+                ->withHeader('x-api-key', $this->apiKey)
+                ->withHeader('Accept', 'application/json');
+            $resp = $this->http
+                ->withHttpsOnly()
+                ->withMaxBytes(65536)
+                ->withMaxDuration(15.0)
+                ->withIdleTimeout(10.0)
+                ->sendRequest($req);
+            $status = $resp->getStatusCode();
+            if ($status >= 200 && $status < 300) {
+                return ['ok' => true, 'configured' => true, 'http_status' => $status, 'error' => null];
+            }
+
+            return [
+                'ok' => false,
+                'configured' => true,
+                'http_status' => $status,
+                'error' => sprintf('Composio a répondu HTTP %d.', $status),
+            ];
+        } catch (ClientExceptionInterface|Throwable $e) {
+            return [
+                'ok' => false,
+                'configured' => true,
+                'http_status' => null,
+                'error' => mb_substr($e->getMessage(), 0, 300),
+            ];
+        }
+    }
+
     public static function userIdFor(WorkspaceEntity $workspace): string
     {
         return 'ws_' . $workspace->getId();

@@ -72,6 +72,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         $this->normalizeMarketOptions($payload);
         $this->normalizeAssistantOptions($payload);
         $this->normalizeAgentOptions($payload);
+        $this->normalizeWebinarOptions($payload);
         $this->normalizeTemplateOptions($payload);
         $this->normalizeServerSettings($payload);
 
@@ -203,7 +204,63 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
             }
             $agent[$key] = $url;
         }
+        if (array_key_exists('target_version', $agent)) {
+            $ver = trim((string) $agent['target_version']);
+            if ($ver !== '' && preg_match('/\A[A-Za-z0-9._-]{1,32}\z/', $ver) !== 1) {
+                throw new UnprocessableEntityException('Invalid agent version format.', 'agent.target_version');
+            }
+            $agent['target_version'] = $ver;
+        }
+        if (array_key_exists('offline_alert_minutes', $agent) && $agent['offline_alert_minutes'] !== '') {
+            $min = $agent['offline_alert_minutes'];
+            if (!is_numeric($min) || (int) $min < 5 || (int) $min > 1440) {
+                throw new UnprocessableEntityException('Give a value from 5 to 1440.', 'agent.offline_alert_minutes');
+            }
+            $agent['offline_alert_minutes'] = (int) $min;
+        }
+        if (array_key_exists('consecutive_failures_alert', $agent) && $agent['consecutive_failures_alert'] !== '') {
+            $cnt = $agent['consecutive_failures_alert'];
+            if (!is_numeric($cnt) || (int) $cnt < 1 || (int) $cnt > 20) {
+                throw new UnprocessableEntityException('Give a value from 1 to 20.', 'agent.consecutive_failures_alert');
+            }
+            $agent['consecutive_failures_alert'] = (int) $cnt;
+        }
         $payload->agent = $agent;
+    }
+
+    /** Platform defaults for new webinars (voice, duration, timezone). */
+    private function normalizeWebinarOptions(object $payload): void
+    {
+        if (!isset($payload->webinar)) {
+            return;
+        }
+        $wb = (array) $payload->webinar;
+        if (array_key_exists('default_voice', $wb)) {
+            $v = strtolower(trim((string) $wb['default_voice']));
+            if ($v !== '' && !in_array($v, \Conversation\Infrastructure\LiveSessions::VOICES, true)) {
+                throw new UnprocessableEntityException('Choose a GPT-Live voice from the list.', 'webinar.default_voice');
+            }
+            $wb['default_voice'] = $v !== '' ? $v : \Conversation\Infrastructure\LiveSessions::DEFAULT_VOICE;
+        }
+        if (array_key_exists('default_duration_min', $wb) && $wb['default_duration_min'] !== '') {
+            $dur = $wb['default_duration_min'];
+            if (!is_numeric($dur) || (int) $dur < 5 || (int) $dur > 240) {
+                throw new UnprocessableEntityException('Give a value from 5 to 240.', 'webinar.default_duration_min');
+            }
+            $wb['default_duration_min'] = (int) $dur;
+        }
+        if (array_key_exists('default_timezone', $wb)) {
+            $tz = trim((string) $wb['default_timezone']);
+            if ($tz !== '') {
+                try {
+                    new \DateTimeZone($tz);
+                } catch (\Throwable) {
+                    throw new UnprocessableEntityException('Invalid time zone.', 'webinar.default_timezone');
+                }
+            }
+            $wb['default_timezone'] = $tz !== '' ? $tz : 'Europe/Paris';
+        }
+        $payload->webinar = $wb;
     }
 
     /**

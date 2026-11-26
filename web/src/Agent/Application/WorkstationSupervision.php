@@ -13,6 +13,7 @@ use Agent\Domain\ValueObjects\WorkstationStatus;
 use DateTimeImmutable;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
+use Easy\Container\Attributes\Inject;
 use Shared\Infrastructure\Alerts\Alerts;
 use Shared\Infrastructure\Notifications\Notifications;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
@@ -34,15 +35,39 @@ final class WorkstationSupervision
         private WorkspaceScope $scope,
         private Alerts $alerts,
         private Notifications $notifications,
+        #[Inject('option.agent.target_version')]
+        private ?string $optionTargetVersion = null,
+        #[Inject('option.agent.offline_alert_minutes')]
+        private ?int $optionOfflineAlertMinutes = null,
+        #[Inject('option.agent.consecutive_failures_alert')]
+        private ?int $optionFailureAlert = null,
     ) {
     }
 
-    /** Target minimum agent version from env (`AGENT_TARGET_VERSION`) or null if unconstrained. */
+    /** Target minimum agent version from admin option (`agent.target_version`) or env (`AGENT_TARGET_VERSION`). */
     public function targetAgentVersion(): ?string
     {
+        $opt = trim((string) $this->optionTargetVersion);
+        if ($opt !== '') {
+            return mb_substr($opt, 0, 32);
+        }
         $raw = trim((string) ($_ENV['AGENT_TARGET_VERSION'] ?? getenv('AGENT_TARGET_VERSION') ?: ''));
 
         return $raw === '' ? null : mb_substr($raw, 0, 32);
+    }
+
+    public function offlineAlertMinutes(): int
+    {
+        $n = (int) ($this->optionOfflineAlertMinutes ?? self::OFFLINE_ALERT_MINUTES);
+
+        return max(5, min(1440, $n));
+    }
+
+    public function consecutiveFailuresThreshold(): int
+    {
+        $n = (int) ($this->optionFailureAlert ?? self::CONSECUTIVE_FAILURES_ALERT);
+
+        return max(1, min(20, $n));
     }
 
     /**
@@ -243,7 +268,9 @@ final class WorkstationSupervision
                 return 0;
             }
             $queuedByUser = $this->queuedRequestsByOwner(null);
-            $offlineCutoff = new DateTimeImmutable('-' . self::OFFLINE_ALERT_MINUTES . ' minutes');
+            $offlineMinutes = $this->offlineAlertMinutes();
+            $failureThreshold = $this->consecutiveFailuresThreshold();
+            $offlineCutoff = new DateTimeImmutable("-{$offlineMinutes} minutes");
             $recentCutoff = new DateTimeImmutable('-24 hours');
             $raised = 0;
 
@@ -253,21 +280,21 @@ final class WorkstationSupervision
                 $ownerId = $owner === null ? null : (string) $owner->getId();
                 $queued = $ownerId !== null ? ($queuedByUser[$ownerId] ?? 0) : 0;
 
-                // 1. Offline > 15 min while requests wait in queue for this workstation's owner.
+                // 1. Offline > threshold while requests wait in queue for this workstation's owner.
                 if ($queued > 0 && ($ws->getLastSeenAt() === null || $ws->getLastSeenAt() < $offlineCutoff)) {
                     $msg = sprintf(
                         'Poste hors ligne (%s · %s) : %d demande(s) en attente depuis plus de %d min.',
                         $ws->getName()->value,
                         $company->getName()->value,
                         $queued,
-                        self::OFFLINE_ALERT_MINUTES,
+                        $offlineMinutes,
                     );
                     $this->alerts->add($msg);
                     $this->notifyCompanyOwner($company, $ws, 'Poste hors ligne avec demandes en attente', $msg);
                     $raised++;
                 }
 
-                // 2. 3+ consecutive failed runs in the last 24 hours.
+                // 2. Repeated consecutive failed runs in the last 24 hours.
                 $recent = $this->em->createQueryBuilder()
                     ->select('r')
                     ->from(AgentRunEntity::class, 'r')
@@ -276,11 +303,11 @@ final class WorkstationSupervision
                     ->setParameter('since', $recentCutoff)
                     ->setParameter('running', AgentRunStatus::RUNNING->value)
                     ->orderBy('r.startedAt', 'DESC')
-                    ->setMaxResults(self::CONSECUTIVE_FAILURES_ALERT)
+                    ->setMaxResults($failureThreshold)
                     ->getQuery()
                     ->getResult();
 
-                if (count($recent) === self::CONSECUTIVE_FAILURES_ALERT) {
+                if (count($recent) === $failureThreshold) {
                     $allFailed = true;
                     foreach ($recent as $run) {
                         if ($run->getStatus() !== AgentRunStatus::FAILED) {
@@ -293,7 +320,7 @@ final class WorkstationSupervision
                             'Poste en échec répété (%s · %s) : %d échecs consécutifs sur les dernières 24 h.',
                             $ws->getName()->value,
                             $company->getName()->value,
-                            self::CONSECUTIVE_FAILURES_ALERT,
+                            $failureThreshold,
                         );
                         $this->alerts->add($msg);
                         $this->notifyCompanyOwner($company, $ws, 'Échecs répétés sur un poste', $msg);

@@ -12,6 +12,7 @@ use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Cron\Application\Services\SchedulerHealthProbe;
+use Learning\Application\ComposioConnector;
 use Presentation\RequestHandlers\Health\HealthRequestHandler;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -37,8 +38,19 @@ class StatusApi extends AdminApi implements
         private MediaStore $store,
         private MediaWorkerHeartbeat $worker,
         private WorkstationSupervision $supervision,
+        private ComposioConnector $composio,
         #[Inject('config.dirs.private')]
         private string $privateDir,
+        #[Inject('option.anthropic.api_key')]
+        private ?string $anthropicKey = null,
+        #[Inject('option.openai.api_key')]
+        private ?string $openaiKey = null,
+        #[Inject('option.openrouter.api_key')]
+        private ?string $openrouterKey = null,
+        #[Inject('option.paystack.secret_key')]
+        private ?string $paystackKey = null,
+        #[Inject('option.mail.transport')]
+        private ?string $mailTransport = null,
     ) {
     }
 
@@ -79,6 +91,14 @@ class StatusApi extends AdminApi implements
         $data['cron'] = $this->scheduler->status();
         $data['videos'] = $this->videos($request);
         $data['workstations'] = $this->supervision->fleetHealthCounts();
+        $data['integrations'] = [
+            'claude' => trim((string) $this->anthropicKey) !== '',
+            'openai' => trim((string) $this->openaiKey) !== '',
+            'openrouter' => trim((string) $this->openrouterKey) !== '',
+            'composio' => $this->composio->isConfigured(),
+            'paystack' => trim((string) $this->paystackKey) !== '' || trim((string) ($_ENV['PAYSTACK_SECRET_KEY'] ?? getenv('PAYSTACK_SECRET_KEY') ?: '')) !== '',
+            'mail_transport' => trim((string) ($this->mailTransport ?: env('MAIL_TRANSPORT', 'null'))),
+        ];
         // The backup of the night (scripts/backup.sh), on the server only.
         $backup = HealthRequestHandler::lastBackup($this->privateDir);
         $data['backup'] = [
