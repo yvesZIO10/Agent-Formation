@@ -2,15 +2,15 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 26/11/2026, avec la clôture des chantiers techniques « hors palier » (retrait Alpine/Avatawork & mobile admin, purge des fichiers de cours orphelins, remise au vert des tests E2E Playwright & correctif CSP, PR 135 à 137).
+Dernière mise à jour : 26/11/2026, avec la livraison complète du **Lot 8** (Mise à jour automatique par chapitre, PR 138 à 140) et du **Lot 9** (Supervision temps réel des postes Windows, export SCORM 1.2 autonome et connecteur xAPI 1.0.3 vers LRS externe, PR 141 à 143), ainsi que la fermeture des PR obsolètes 69 et 76.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
-- **En cours** : la mise en service pilote (PR 1 à 5 bis fusionnées ; reste la PR 6, la mise en ligne) ; les plans des lots 8 et 9 sont prêts à valider.
-- **Livré cette semaine** : l'Agent autonome, le Studio Vidéo Cinéma (PR 118 à 134) et les chantiers techniques « hors palier » (PR 135 à 137 : retrait complet d'Alpine/Avatawork + correctifs mobile admin, purge planifiée des fichiers de cours orphelins, remise au vert des tests E2E Playwright ordinateur/téléphone + correctif CSP).
-- **Prochaine étape** : valider les plans des lots 8 (Mise à jour automatique par chapitre) et 9 (Supervision des postes + exports SCORM / xAPI) ; la PR 6 de mise en ligne part dès que tes comptes sont créés (essai MSIX sur ton PC en mode développeur).
+- **En cours** : la mise en service pilote (PR 1 à 5 bis fusionnées ; reste la PR 6, la mise en ligne sur serveur réel).
+- **Livré cette semaine** : l'Agent autonome, le Studio Vidéo Cinéma (PR 118 à 134), les chantiers techniques « hors palier » (PR 135 à 137), le **Lot 8 — Mise à jour automatique par chapitre** (PR 138 à 140) et le **Lot 9 — Industrialisation** (PR 141 à 143 : supervision temps réel des postes, export SCORM 1.2 autonome et connecteur xAPI / LRS).
+- **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
 - **Ce qui t'attend** : 9 choses à faire, 2 décisions, 5 tests à jouer (section 3).
 
@@ -80,7 +80,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ◐ | **Mise en service pilote** | Tirée du lot 9 pour un premier client : serveur, vidéos sur R2, sauvegardes, e-mails et alertes, agent au Store (section 2) |
 | ◐ | **Agent autonome** | Demandé le 23/11 : tout retoucher et tout créer depuis l'agent, comme Claude Code (détail ci-dessous) |
 | ☑ | 8. Mise à jour automatique | Fusionné le 26/11 (PR 138 à 140). Suivi de version des logiciels, détection d'écarts par chapitre, ré-enregistrement sélectif et assemblage partiel (`splice_chapters` dans `media-worker`), comparaison Avant/Après avec bascule atomique des formations publiées, ré-indexation Qdrant, retour arrière en 1 clic et outils chat |
-| ☐ | 9. Industrialisation | Ce que le pilote n'a pas pris : la supervision des postes, l'export SCORM et xAPI |
+| ☑ | 9. Industrialisation | Fusionné le 26/11 (PR 141 à 143). Supervision temps réel des postes Windows (heartbeat, télémétrie, alertes file bloquée / échecs répétés, console `/admin/workstations`), export ADL SCORM 1.2 autonome par formation (modes embarqué hors ligne et liens signés) et connecteur xAPI 1.0.3 vers LRS externe (identifiants chiffrés, protection SSRF, file asynchrone avec backoff et journal d'envois) |
 | ⏸ | Fonctions C1 à C13 | Seulement quand tu les demandes |
 
 **Le lot 6, palier par palier**
@@ -115,7 +115,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 - ☑ Le nettoyage planifié des fichiers de cours envoyés puis abandonnés (`CourseFiles::purgeOrphans()` + tâche `PurgeOrphanCourseFiles` dans `cron.php` + test d'intégration MySQL/S3) : fusionné le 26/11 (PR 136).
 - ☑ Les tests de parcours dans le navigateur (Playwright `parcours.spec.js`, ordinateur et téléphone : 2/2 verts) + correctif CSP `data:` dans `RenderRequestHandler` : PR 137 (26/11).
 - ☐ Une exploration n'a envoyé aucun aperçu (vu le 09/11, côté dépôt de capture Windows).
-- ⏸ Les PR 69 et 76 : anciens plans des paliers 3 et 4 du lot 6 (code déjà fusionné dans les PR 70 à 83) — obsolètes, en attente de ton accord pour les fermer.
+- ☑ Les PR 69 et 76 : anciens plans des paliers 3 et 4 du lot 6 (code déjà fusionné dans les PR 70 à 83) — fermées le 26/11.
 
 ## 6. Les décisions qui comptent
 

@@ -58,6 +58,8 @@ final class PrivacyDatabaseEraser
         'quiz_attempt_grant',
         'reminder_rule',
         'reminder_log',
+        'xapi_outbox',
+        'xapi_config',
         'certificate_template',
         'certificate',
         'course_announcement',

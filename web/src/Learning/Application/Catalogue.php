@@ -35,6 +35,7 @@ class Catalogue
         private Courses $courses,
         private QuizAttempts $attempts,
         private Reviews $reviews,
+        private XapiConnector $xapi,
     ) {
     }
 
@@ -198,13 +199,16 @@ class Catalogue
             $enrollment = new EnrollmentEntity($course, $user);
             $this->em->persist($enrollment);
         }
+        $wasCourseCompleted = $enrollment->getCompletedAt() !== null;
         $enrollment->open($lesson);
 
         $progress = $this->em->getRepository(LessonProgressEntity::class)->findOneBy(['lesson' => $lesson, 'user' => $user]);
+        $wasNewProgress = $progress === null;
         if ($progress === null) {
             $progress = new LessonProgressEntity($lesson, $user);
             $this->em->persist($progress);
         }
+        $wasLessonCompleted = $progress->getCompletedAt() !== null;
         if ($positionMs !== null) {
             $progress->play($positionMs);
         }
@@ -219,6 +223,16 @@ class Catalogue
 
         $enrollment->complete($this->finished($course, $user) ? ($enrollment->getCompletedAt() ?? new DateTimeImmutable()) : null);
         $this->em->flush();
+
+        if ($wasNewProgress) {
+            $this->xapi->recordLessonExperienced($course, $lesson, $user);
+        }
+        if (!$wasLessonCompleted && $progress->getCompletedAt() !== null) {
+            $this->xapi->recordLessonCompleted($course, $lesson, $user);
+        }
+        if (!$wasCourseCompleted && $enrollment->getCompletedAt() !== null) {
+            $this->xapi->recordCourseCompleted($course, $user);
+        }
     }
 
     /** How long a lesson that plays lasts; null for what is finished by its button, or a length unknown. */

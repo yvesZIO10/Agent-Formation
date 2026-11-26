@@ -53,6 +53,7 @@ class Certificates
         private WorkspaceRepositoryInterface $workspaces,
         private Notifications $notifications,
         private CanonicalPublicUrl $urls,
+        private XapiConnector $xapi,
     ) {
     }
 
@@ -147,7 +148,7 @@ class Certificates
         $params = $user === null ? [] : [$user->getValue()->getBytes()];
         $types = $user === null ? [] : [ParameterType::BINARY];
         $courses = $this->db->fetchAllAssociative(
-            "SELECT e.workspace_id, e.user_id, e.course_id AS item_id, c.title, u.first_name, u.last_name, e.completed_at AS done
+            "SELECT e.workspace_id, e.user_id, e.course_id AS item_id, c.title, u.first_name, u.last_name, u.email, e.completed_at AS done
              FROM enrollment e JOIN course c ON c.id = e.course_id JOIN user u ON u.id = e.user_id
              LEFT JOIN certificate x ON x.user_id = e.user_id AND x.item_kind = 'course' AND x.item_id = e.course_id
              WHERE e.completed_at IS NOT NULL AND x.id IS NULL{$only} LIMIT " . self::BATCH,
@@ -155,7 +156,7 @@ class Certificates
             $types,
         );
         $paths = $this->db->fetchAllAssociative(
-            "SELECT p.workspace_id, e.user_id, p.id AS item_id, p.title, u.first_name, u.last_name, MAX(e.completed_at) AS done
+            "SELECT p.workspace_id, e.user_id, p.id AS item_id, p.title, u.first_name, u.last_name, u.email, MAX(e.completed_at) AS done
              FROM learning_path p
              JOIN learning_path_item i ON i.path_id = p.id
              JOIN course c ON c.id = i.course_id AND c.status = ?
@@ -185,6 +186,8 @@ class Certificates
         $workspace = $this->workspaces->ofId(new Id(Uuid::fromBytes($row['workspace_id'])->toString()));
         $done = new DateTimeImmutable((string) $row['done']);
         $template = $this->template($workspace) + ['company' => $workspace->getName()->value];
+        $code = self::code();
+        $learnerName = mb_substr(trim($row['first_name'] . ' ' . $row['last_name']), 0, 255);
         try {
             $this->db->insert('certificate', [
                 'id' => $id = Uuid::uuid7()->getBytes(),
@@ -192,8 +195,8 @@ class Certificates
                 'user_id' => $row['user_id'],
                 'item_kind' => $kind,
                 'item_id' => $row['item_id'],
-                'code' => self::code(),
-                'name' => mb_substr(trim($row['first_name'] . ' ' . $row['last_name']), 0, 255),
+                'code' => $code,
+                'name' => $learnerName,
                 'title' => mb_substr((string) $row['title'], 0, 255),
                 'completed_on' => $done->format('Y-m-d'),
                 'issued_at' => time(),
@@ -206,6 +209,15 @@ class Certificates
             // ponytail: a code drawn twice (1 in 2^60) waits for the next minute, as two crons at once do.
             return false;
         }
+        $this->xapi->recordCertificateEarned(
+            $workspace,
+            (string) ($row['email'] ?? ''),
+            $learnerName,
+            $kind,
+            Uuid::fromBytes($row['item_id'])->toString(),
+            (string) $row['title'],
+            $code,
+        );
         if (time() - $done->getTimestamp() < self::RECENT) {
             $this->notifications->notify(Uuid::fromBytes($row['user_id'])->toString(), (string) $workspace->getId(), 'certificate', (string) $row['title'], '/app/certificates');
         }
