@@ -79,7 +79,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ◐ | 7. Assistant des apprenants | Les 5 PR sont fusionnées le 18/11 (106 à 110). L'assistant répond à partir des formations de l'entreprise et ouvre la vidéo au bon moment. Reste ton test (section 3) |
 | ◐ | **Mise en service pilote** | Tirée du lot 9 pour un premier client : serveur, vidéos sur R2, sauvegardes, e-mails et alertes, agent au Store (section 2) |
 | ◐ | **Agent autonome** | Demandé le 23/11 : tout retoucher et tout créer depuis l'agent, comme Claude Code (détail ci-dessous) |
-| ☐ | 8. Mise à jour automatique | Quand un logiciel change, seuls les chapitres touchés sont refilmés, validés par toi |
+| ☑ | 8. Mise à jour automatique | Fusionné le 26/11 (PR 138 à 140). Suivi de version des logiciels, détection d'écarts par chapitre, ré-enregistrement sélectif et assemblage partiel (`splice_chapters` dans `media-worker`), comparaison Avant/Après avec bascule atomique des formations publiées, ré-indexation Qdrant, retour arrière en 1 clic et outils chat |
 | ☐ | 9. Industrialisation | Ce que le pilote n'a pas pris : la supervision des postes, l'export SCORM et xAPI |
 | ⏸ | Fonctions C1 à C13 | Seulement quand tu les demandes |
 

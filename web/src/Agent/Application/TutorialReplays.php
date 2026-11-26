@@ -11,12 +11,19 @@ use Agent\Domain\Entities\TutorialReplayEntity;
 use Agent\Domain\ValueObjects\AgentRunKind;
 use Agent\Domain\ValueObjects\AgentRunStatus;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
+use Agent\Infrastructure\MediaStore;
+use DateTimeImmutable;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use Learning\Domain\Entities\CourseEntity;
+use Learning\Domain\Entities\EnrollmentEntity;
+use Learning\Domain\Entities\LessonEntity;
 use Learning\Domain\Entities\SoftwareEntity;
 use Learning\Domain\Entities\TutorialEntity;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
+use Shared\Infrastructure\Notifications\Notifications;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -34,6 +41,8 @@ final class TutorialReplays
         private EntityManagerInterface $em,
         private MediaAssets $media,
         private MediaPlayback $playback,
+        private MediaStore $store,
+        private Notifications $notifications,
         private SecurityAuditTrail $audit,
     ) {
     }
@@ -336,6 +345,345 @@ final class TutorialReplays
         $this->journal('agent.replay.cancelled', $user, $replay, []);
 
         return $replay;
+    }
+
+    /**
+     * Side-by-side Before / After comparison payload for the creator validation dialog (Lot 8, PR 3):
+     * shows impacted published courses, chapter-by-chapter screenshots, change scores and video timestamps.
+     *
+     * @return array<string,mixed>
+     */
+    public function compare(TutorialReplayEntity $replay): array
+    {
+        $base = $replay->getBaseAsset();
+        $candidate = $replay->getCandidateAsset();
+        $assetForLessons = $replay->getStatus() === TutorialReplayEntity::STATUS_VALIDATED && $candidate !== null
+            ? $candidate
+            : $base;
+        $impacted = $this->impactedCourses($assetForLessons);
+
+        $baseChapters = $this->chapterSnapshots($base);
+        $candChapters = $candidate !== null && $candidate->getStatus() === MediaAssetEntity::READY
+            ? $this->chapterSnapshots($candidate)
+            : [];
+        $diffsByStep = [];
+        foreach ($replay->getStepDiffs() as $d) {
+            if (is_array($d) && isset($d['step'])) {
+                $diffsByStep[(int) $d['step']] = $d;
+            }
+        }
+        $changedSet = array_flip($replay->getChangedSteps());
+
+        $comparisons = [];
+        $allSteps = array_unique(array_merge(array_keys($baseChapters), array_keys($candChapters), array_keys($diffsByStep)));
+        sort($allSteps, SORT_NUMERIC);
+        foreach ($allSteps as $step) {
+            $before = $baseChapters[$step] ?? null;
+            $after = $candChapters[$step] ?? null;
+            $diff = $diffsByStep[$step] ?? [];
+            $comparisons[] = [
+                'step' => $step,
+                'title' => $after['title'] ?? $before['title'] ?? "Chapitre {$step}",
+                'changed' => isset($changedSet[$step]),
+                'status' => $diff['status'] ?? (isset($changedSet[$step]) ? TutorialReplayEntity::DIFF_MANUAL : TutorialReplayEntity::DIFF_UNCHANGED),
+                'change_score' => $diff['change_score'] ?? null,
+                'reason' => $diff['reason'] ?? null,
+                'before_start_ms' => $before['start_ms'] ?? null,
+                'before_end_ms' => $before['end_ms'] ?? null,
+                'before_image_url' => $before['image_url'] ?? $before['thumbnail_url'] ?? null,
+                'after_start_ms' => $after['start_ms'] ?? null,
+                'after_end_ms' => $after['end_ms'] ?? null,
+                'after_image_url' => $after['image_url'] ?? $after['thumbnail_url'] ?? null,
+            ];
+        }
+
+        return [
+            'replay' => $this->view($replay),
+            'impacted_courses' => $impacted,
+            'base_video' => [
+                'id' => (string) $base->getId(),
+                'status' => $base->getStatus(),
+                'duration_ms' => $base->getDurationMs(),
+                'software_version' => $base->getSoftwareVersion(),
+                'chapters' => array_values($baseChapters),
+            ],
+            'candidate_video' => $candidate === null ? null : [
+                'id' => (string) $candidate->getId(),
+                'status' => $candidate->getStatus(),
+                'duration_ms' => $candidate->getDurationMs(),
+                'software_version' => $candidate->getSoftwareVersion(),
+                'chapters' => array_values($candChapters),
+            ],
+            'chapter_comparisons' => $comparisons,
+        ];
+    }
+
+    /**
+     * Creator validates a ready candidate revision: atomically swaps every lesson using the old video
+     * to the new video, archives the old video (for 1-click rollback), triggers Qdrant re-indexing on
+     * touched courses, and optionally notifies enrolled learners.
+     *
+     * @return array<string,mixed>
+     */
+    public function validate(TutorialReplayEntity $replay, UserEntity $user, bool $notifyLearners = false): array
+    {
+        if ($replay->getStatus() !== TutorialReplayEntity::STATUS_READY_FOR_VALIDATION) {
+            throw new TrainingRequestConflict(
+                TrainingRequestConflict::BUSY,
+                "Cette mise à jour n'est pas encore prête à être validée.",
+            );
+        }
+        $candidate = $replay->getCandidateAsset();
+        if (!$candidate instanceof MediaAssetEntity || $candidate->getStatus() !== MediaAssetEntity::READY) {
+            throw new TrainingRequestConflict(
+                TrainingRequestConflict::BUSY,
+                'La vidéo assemblée est encore en cours de préparation.',
+            );
+        }
+        $base = $replay->getBaseAsset();
+
+        /** @var array{swapped_lessons:int,courses:list<CourseEntity>} $result */
+        $result = $this->em->wrapInTransaction(function () use ($replay, $base, $candidate, $user): array {
+            $candidate->publishCandidate();
+            if ($replay->getTargetVersion() !== null) {
+                $candidate->tagSoftwareVersion($replay->getTargetVersion());
+            }
+            $base->archiveVersion();
+
+            $swapped = $this->swapLessonsVideo($base, $candidate);
+            $replay->validate($user);
+            $this->em->flush();
+
+            return $swapped;
+        });
+
+        $this->markCoursesForReindex($result['courses']);
+
+        $notified = 0;
+        if ($notifyLearners && $result['courses'] !== []) {
+            $notified = $this->notifyEnrolledLearners($result['courses'], $replay);
+        }
+
+        $courseIds = array_values(array_map(static fn(CourseEntity $c): string => (string) $c->getId(), $result['courses']));
+        $this->journal('agent.replay.validated', $user, $replay, [
+            'base_asset_id' => (string) $base->getId(),
+            'candidate_asset_id' => (string) $candidate->getId(),
+            'swapped_lessons' => $result['swapped_lessons'],
+            'updated_courses' => $courseIds,
+            'notified_learners' => $notified,
+        ]);
+
+        return [
+            'replay' => $this->view($replay),
+            'swapped_lessons' => $result['swapped_lessons'],
+            'updated_courses' => $courseIds,
+            'notified_learners' => $notified,
+        ];
+    }
+
+    /**
+     * Creator rejects a diff or candidate revision: published videos and courses stay completely untouched.
+     */
+    public function reject(TutorialReplayEntity $replay, UserEntity $user, ?string $reason = null): TutorialReplayEntity
+    {
+        if (!in_array($replay->getStatus(), [TutorialReplayEntity::STATUS_DIFF_READY, TutorialReplayEntity::STATUS_READY_FOR_VALIDATION], true)) {
+            throw new TrainingRequestConflict(
+                TrainingRequestConflict::BUSY,
+                'Ce cycle ne peut pas être rejeté dans son état actuel.',
+            );
+        }
+        $replay->getCandidateAsset()?->rejectCandidate();
+        $replay->reject($user);
+        $this->em->flush();
+
+        $this->journal('agent.replay.rejected', $user, $replay, [
+            'reason' => $reason !== null ? mb_substr(trim($reason), 0, 500) : null,
+        ]);
+
+        return $replay;
+    }
+
+    /**
+     * One-click atomic rollback of a validated replay back to the previous published video.
+     *
+     * @return array<string,mixed>
+     */
+    public function rollback(TutorialReplayEntity $replay, UserEntity $user): array
+    {
+        if ($replay->getStatus() !== TutorialReplayEntity::STATUS_VALIDATED) {
+            throw new TrainingRequestConflict(
+                TrainingRequestConflict::BUSY,
+                'Seule une mise à jour déjà validée peut être annulée par retour arrière.',
+            );
+        }
+        $base = $replay->getBaseAsset();
+        $candidate = $replay->getCandidateAsset();
+        if (!$candidate instanceof MediaAssetEntity || $base->getStatus() !== MediaAssetEntity::READY) {
+            throw new TrainingRequestConflict(
+                TrainingRequestConflict::BUSY,
+                "La version précédente n'est plus disponible pour un retour arrière.",
+            );
+        }
+
+        /** @var array{swapped_lessons:int,courses:list<CourseEntity>} $result */
+        $result = $this->em->wrapInTransaction(function () use ($replay, $base, $candidate, $user): array {
+            $base->publishCandidate();
+            $candidate->archiveVersion();
+
+            $swapped = $this->swapLessonsVideo($candidate, $base);
+            $replay->reject($user);
+            $this->em->flush();
+
+            return $swapped;
+        });
+
+        $this->markCoursesForReindex($result['courses']);
+        $courseIds = array_values(array_map(static fn(CourseEntity $c): string => (string) $c->getId(), $result['courses']));
+
+        $this->journal('agent.replay.rolled_back', $user, $replay, [
+            'restored_asset_id' => (string) $base->getId(),
+            'archived_asset_id' => (string) $candidate->getId(),
+            'swapped_lessons' => $result['swapped_lessons'],
+            'updated_courses' => $courseIds,
+        ]);
+
+        return [
+            'replay' => $this->view($replay),
+            'swapped_lessons' => $result['swapped_lessons'],
+            'updated_courses' => $courseIds,
+        ];
+    }
+
+    /**
+     * @return array{swapped_lessons:int,courses:list<CourseEntity>}
+     */
+    private function swapLessonsVideo(MediaAssetEntity $from, MediaAssetEntity $to): array
+    {
+        /** @var list<LessonEntity> $lessons */
+        $lessons = $this->em->getRepository(LessonEntity::class)->findBy([
+            'workspace' => $from->getWorkspace(),
+            'video' => $from,
+        ]);
+        $courses = [];
+        foreach ($lessons as $lesson) {
+            if ($lesson->getType() !== LessonEntity::TUTORIAL) {
+                continue;
+            }
+            $lesson->show($to);
+            $course = $lesson->getSection()->getCourse();
+            $courses[(string) $course->getId()] = $course;
+        }
+
+        return [
+            'swapped_lessons' => count($lessons),
+            'courses' => array_values($courses),
+        ];
+    }
+
+    /** @param list<CourseEntity> $courses */
+    private function markCoursesForReindex(array $courses): void
+    {
+        if ($courses === []) {
+            return;
+        }
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+        $conn = $this->em->getConnection();
+        foreach ($courses as $course) {
+            $bytes = $course->getId()->getValue()->getBytes();
+            $conn->executeStatement(
+                'UPDATE course SET updated_at = ? WHERE id = ?',
+                [$now, $bytes],
+                [ParameterType::STRING, ParameterType::BINARY],
+            );
+            $conn->executeStatement(
+                "UPDATE knowledge_course SET indexed_at = '2000-01-01 00:00:00' WHERE course_id = ?",
+                [$bytes],
+                [ParameterType::BINARY],
+            );
+        }
+    }
+
+    /** @param list<CourseEntity> $courses */
+    private function notifyEnrolledLearners(array $courses, TutorialReplayEntity $replay): int
+    {
+        $wsId = (string) $replay->getWorkspace()->getId();
+        $version = $replay->getTargetVersion();
+        $suffix = $version !== null ? " (version {$version})" : '';
+        $notified = 0;
+
+        foreach ($courses as $course) {
+            if ($course->getStatus() !== CourseEntity::PUBLISHED) {
+                continue;
+            }
+            /** @var list<EnrollmentEntity> $enrollments */
+            $enrollments = $this->em->getRepository(EnrollmentEntity::class)->findBy([
+                'workspace' => $replay->getWorkspace(),
+                'course' => $course,
+            ]);
+            foreach ($enrollments as $enrollment) {
+                $this->notifications->notify(
+                    (string) $enrollment->getUser()->getId(),
+                    $wsId,
+                    'course_updated',
+                    "Formation mise à jour : {$course->getTitle()}{$suffix}",
+                    "/app/courses/{$course->getId()}",
+                    'Des chapitres ont été mis à jour pour refléter la nouvelle version du logiciel.',
+                );
+                $notified++;
+            }
+        }
+
+        return $notified;
+    }
+
+    /** @return list<array{id:string,title:string,status:string,lessons_count:int}> */
+    private function impactedCourses(MediaAssetEntity $asset): array
+    {
+        /** @var list<LessonEntity> $lessons */
+        $lessons = $this->em->getRepository(LessonEntity::class)->findBy([
+            'workspace' => $asset->getWorkspace(),
+            'video' => $asset,
+        ]);
+        $byCourse = [];
+        foreach ($lessons as $lesson) {
+            $course = $lesson->getSection()->getCourse();
+            $cid = (string) $course->getId();
+            if (!isset($byCourse[$cid])) {
+                $byCourse[$cid] = [
+                    'id' => $cid,
+                    'title' => $course->getTitle(),
+                    'status' => $course->getStatus(),
+                    'lessons_count' => 0,
+                ];
+            }
+            $byCourse[$cid]['lessons_count']++;
+        }
+
+        return array_values($byCourse);
+    }
+
+    /** @return array<int,array<string,mixed>> */
+    private function chapterSnapshots(MediaAssetEntity $asset): array
+    {
+        $ready = $asset->getStatus() === MediaAssetEntity::READY;
+        $output = $asset->getOutput();
+        $image = fn(mixed $name): ?string => $ready && is_string($name)
+            ? $this->store->getUrl($asset->prefix() . 'hls/' . $name, MediaPlayback::LINK_SECONDS)
+            : null;
+        $out = [];
+        foreach ($this->playback->chapters($asset) as $c) {
+            $step = (int) $c['step'];
+            $out[$step] = [
+                'step' => $step,
+                'start_ms' => (int) $c['start_ms'],
+                'end_ms' => (int) $c['end_ms'],
+                'title' => (string) $c['title'],
+                'thumbnail_url' => $image($output['thumbnails'][(string) $step] ?? null),
+                'image_url' => $image($output['guide'][(string) $step] ?? null),
+            ];
+        }
+
+        return $out;
     }
 
     /**

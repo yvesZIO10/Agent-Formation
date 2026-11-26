@@ -33,7 +33,11 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/replays', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/replays', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/replays/[uuid:rid]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/replays/[uuid:rid]/compare', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/replays/[uuid:rid]/record', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/replays/[uuid:rid]/validate', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/replays/[uuid:rid]/reject', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/replays/[uuid:rid]/rollback', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/replays/[uuid:rid]/cancel', method: RequestMethod::POST)]
 class TutorialReplaysRequestHandler extends WorkspaceApi implements RequestHandlerInterface
 {
@@ -115,6 +119,10 @@ class TutorialReplaysRequestHandler extends WorkspaceApi implements RequestHandl
             }
 
             if ($method === RequestMethod::GET->value) {
+                if (str_ends_with($path, '/compare')) {
+                    return new JsonResponse(['data' => $this->replays->compare($replay)]);
+                }
+
                 return new JsonResponse(['data' => $this->replays->view($replay)]);
             }
 
@@ -124,6 +132,22 @@ class TutorialReplaysRequestHandler extends WorkspaceApi implements RequestHandl
                     : null;
 
                 return new JsonResponse(['data' => $this->replays->view($this->replays->queueChapterRecording($replay, $user, $steps))]);
+            }
+
+            if (str_ends_with($path, '/validate')) {
+                $notify = ($body['notify_learners'] ?? false) === true;
+
+                return new JsonResponse(['data' => $this->replays->validate($replay, $user, $notify)]);
+            }
+
+            if (str_ends_with($path, '/reject')) {
+                $reason = is_string($body['reason'] ?? null) ? $body['reason'] : null;
+
+                return new JsonResponse(['data' => $this->replays->view($this->replays->reject($replay, $user, $reason))]);
+            }
+
+            if (str_ends_with($path, '/rollback')) {
+                return new JsonResponse(['data' => $this->replays->rollback($replay, $user)]);
             }
 
             if (str_ends_with($path, '/cancel')) {
