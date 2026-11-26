@@ -18,6 +18,7 @@ import { Workstations } from './pages/workstations';
 import { Training } from './pages/training';
 import { Library } from './pages/library';
 import { Courses } from './pages/courses';
+import { Webinars, WebinarStudio } from './pages/webinars';
 import { LearnPath, PathBuilder, Paths } from './pages/paths';
 import { Assignments } from './pages/assignments';
 import { Tracking } from './pages/tracking';
@@ -91,6 +92,8 @@ function App() {
                     <Route path="courses" element={<Courses />} />
                     <Route path="courses/:id" element={<Course />} />
                     <Route path="courses/:id/preview" element={<CoursePreview />} />
+                    <Route path="webinars" element={<Webinars />} />
+                    <Route path="webinars/:id" element={<WebinarStudio />} />
                     <Route path="paths" element={<Paths />} />
                     <Route path="paths/:id" element={<PathBuilder />} />
                     <Route path="assignments" element={<Assignments />} />

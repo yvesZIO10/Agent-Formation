@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ArrowUpRight, AudioLines, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, PanelRight, Paperclip, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, WifiOff, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, AudioLines, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, MonitorSmartphone, PanelRight, Paperclip, Pencil, Plus, Radio, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml, markdownToProductHtml } from '../../base/markdown';
@@ -61,6 +61,7 @@ const toolLabels = () => ({
     retouch_in_openscreen: __('Retouch in OpenScreen'),
     draft_2d_scene: 'Scène animée réalisée',
     draft_2d_video: 'Vidéo animée préparée',
+    draft_webinar: 'Webinaire live préparé',
     fetch_stock_media: 'Banque photo préparée',
     prepare_voiceover: 'Voix off & timings Whisper prêts',
     generate_music: 'Bande-son composée',
@@ -1534,7 +1535,13 @@ function ComposerPanel({ items, active, onChoose, onHover }) {
     );
 }
 
-function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, workspace, files, onFiles, onRemoveFile, onZoomFile, onEditLast, queued, onRemoveQueued, folder, onVoice }) {
+const CREATION_MODES = () => [
+    { key: 'tutorial', label: __('Software tutorial'), icon: MonitorSmartphone, placeholder: __('Ask for a software tutorial, or type / for a template…') },
+    { key: 'capsule', label: __('Video capsule'), icon: Film, placeholder: __('Describe your animated capsule or documentary training…') },
+    { key: 'webinar', label: __('Live webinar'), icon: Radio, placeholder: __('Describe your live webinar: topic, duration, audience and offer…') },
+];
+
+function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, creationMode, setCreationMode, workspace, files, onFiles, onRemoveFile, onZoomFile, onEditLast, queued, onRemoveQueued, folder, onVoice }) {
     const area = useRef(null);
     const picker = useRef(null);
     const navigate = useNavigate();
@@ -1623,13 +1630,36 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
                         ))}
                     </div>
                 )}
+                <div className="flex flex-wrap items-center gap-1 border-b border-hairline px-3 py-2" role="group" aria-label={__('Creation mode')} data-testid="creation-mode-switcher">
+                    {CREATION_MODES().map((m) => {
+                        const Icon = m.icon;
+                        const selected = creationMode === m.key;
+                        return (
+                            <button
+                                key={m.key}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => setCreationMode(selected ? null : m.key)}
+                                className={cn(
+                                    'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors',
+                                    selected ? 'bg-primary text-primary-foreground' : 'bg-fill-1 text-label-2 hover:bg-fill-2 hover:text-label-1',
+                                )}
+                            >
+                                <Icon className="size-3.5" />
+                                {m.label}
+                            </button>
+                        );
+                    })}
+                </div>
                 <textarea
                     ref={area}
                     aria-label={__('Your message')}
                     autoFocus
                     rows={2}
                     value={text}
-                    placeholder={running ? __('Keep going: your messages are sent one after the other…') : __('Ask for a tutorial, or type / for a template…')}
+                    placeholder={running
+                        ? __('Keep going: your messages are sent one after the other…')
+                        : (CREATION_MODES().find((m) => m.key === creationMode)?.placeholder || __('Ask for a tutorial, or type / for a template…'))}
                     className="block w-full resize-none bg-transparent px-4 pt-3.5 text-base leading-6 text-label-1 placeholder:text-label-4 focus:outline-none focus-visible:outline-none"
                     onChange={(e) => { setText(e.target.value); setPlus(false); }}
                     onBlur={() => setTimeout(() => setPlus(false), 150)}
@@ -1800,6 +1830,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const models = useModels(workspace);
     const [model, setModel] = useState(DEFAULT_MODEL);
     const [effort, setEffort] = useState(null);
+    const [creationMode, setCreationMode] = useState(() => location.state?.creationMode || null);
     const [files, setFiles] = useState([]);
     // What the creator writes while Claude answers: sent one after the other.
     const [queued, setQueued] = useState([]);
@@ -1993,7 +2024,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             // The model sent is one the plan offers: the picker shows no other.
             const offered = models?.find((m) => m.key === model) || models?.find((m) => m.key === DEFAULT_MODEL) || models?.[0];
             const chosen = offered && (offered.efforts.includes(effort) ? effort : offered.default_effort);
-            const sent = await api('POST', `${path}/messages`, { text: value, model: offered?.key, effort: chosen || undefined, files: attached.map((f) => f.id) });
+            const sent = await api('POST', `${path}/messages`, {
+                text: value,
+                model: offered?.key,
+                effort: chosen || undefined,
+                creation_mode: creationMode || undefined,
+                files: attached.map((f) => f.id),
+            });
             cursor.current = Math.max(cursor.current, sent.after);
             if (attached === files) {
                 setText('');
@@ -2221,6 +2258,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     model={model}
                     effort={effort}
                     setModel={(key, e) => { setModel(key); setEffort(e || null); }}
+                    creationMode={creationMode}
+                    setCreationMode={setCreationMode}
                     workspace={workspace}
                     files={files}
                     onFiles={addFiles}

@@ -517,7 +517,8 @@ class ConversationTurns
         $model = $this->model($conversation);
         $openRouter = $model->getProvider() === 'openrouter';
         $memorySummary = $this->memoryTool?->promptSummary($conversation->getWorkspace()) ?? '';
-        $systemText = (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today() . $memorySummary;
+        $modeNote = self::creationModeNote($conversation->getCreationMode());
+        $systemText = (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today() . $modeNote . $memorySummary;
         $history = $this->history($conversation, $openRouter);
 
         // Prompt caching on Anthropic direct: caches system prompt + full toolbox + recent conversation prefix (~85% cost & latency cut).
@@ -1027,6 +1028,7 @@ class ConversationTurns
                 ? 'Réalisation de la scène ' . (int) $input['scene_number'] . '…'
                 : 'Réalisation d\'une scène animée…',
             'draft_2d_video' => 'Préparation de l\'animation vidéo…',
+            'draft_webinar' => 'Préparation du conducteur et du tunnel webinaire…',
             'prepare_voiceover' => 'Enregistrement de la voix off…',
             'generate_music' => 'Composition de la bande-son originale…',
             'fetch_stock_media' => 'Sélection de photos réelles…',
@@ -1431,5 +1433,15 @@ class ConversationTurns
 
         return "\n\n# Aujourd'hui\n\nNous sommes le " . $now->format('d/m/Y') . ' (' . $now->format('Y-m-d') . ').'
             . ' Une date donnée sans année est la prochaine à venir : jamais une date passée.';
+    }
+
+    private static function creationModeNote(?string $mode): string
+    {
+        return match ($mode) {
+            'tutorial' => "\n\n# Mode de création actif : Tuto logiciel\n\nLe créateur travaille en mode Tuto logiciel : privilégie la capture pas-à-pas sur logiciel (create_training_request, scénario, répétition, enregistrement) et l'intégration en formation E-Learning.",
+            'capsule' => "\n\n# Mode de création actif : Capsule vidéo / Documentaire\n\nLe créateur travaille en mode Capsule vidéo / Documentaire : privilégie le Studio Vidéo 2D / Cinéma (search_style_references, draft_2d_video, draft_2d_scene, generate_scene_images, generate_scene_videos, prepare_voiceover, render_2d_video).",
+            'webinar' => "\n\n# Mode de création actif : Webinaire live & Funnel\n\nLe créateur travaille en mode Webinaire live : privilégie la préparation du webinaire complet avec `draft_webinar` (titre, promesse, conducteur de slides/démos/sondages/CTA, consignes de l'animateur IA GPT-Live et page d'inscription /w/slug), puis propose d'ouvrir le Studio Webinaire via `navigate_app(page=\"webinars\", item_id=...)`.",
+            default => '',
+        };
     }
 }

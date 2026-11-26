@@ -28,6 +28,7 @@ use Conversation\Application\Tools\StartRehearsalTool;
 use Conversation\Application\Tools\EditVideoTool;
 use Conversation\Application\Tools\Draft2dSceneTool;
 use Conversation\Application\Tools\Draft2dVideoTool;
+use Conversation\Application\Tools\DraftWebinarTool;
 use Conversation\Application\Tools\FetchStockMediaTool;
 use Conversation\Application\Tools\GenerateMusicTool;
 use Conversation\Application\Tools\GenerateSceneImagesTool;
@@ -102,6 +103,8 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         CheckSoftwareUpdatesTool::class,
         GetReplayDiffTool::class,
         StartChapterReplayTool::class,
+        // Interactive AI-hosted Webinar & Funnel studio drafting (Lot 10, PR 1).
+        DraftWebinarTool::class,
     ];
 
     public function __construct(

@@ -1,0 +1,789 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Learning\Application;
+
+use Conversation\Infrastructure\LiveSessions;
+use DateTimeImmutable;
+use DateTimeZone;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use InvalidArgumentException;
+use Presentation\Security\CanonicalPublicUrl;
+use Ramsey\Uuid\Uuid;
+use Shared\Infrastructure\Audit\SecurityAuditTrail;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * Webinar & Webinar Funnel studio service (Lot 10, PR 1).
+ *
+ * Manages company-scoped webinars, their ordered Run-of-Show slide decks
+ * (editorial slides, embedded library tutorials, live polls, CTA cards),
+ * schedule modes (fixed / evergreen / both), presenter persona and Composio MCP policy.
+ */
+final class Webinars
+{
+    public const DRAFT = 'draft';
+    public const SCHEDULED = 'scheduled';
+    public const LIVE = 'live';
+    public const ENDED = 'ended';
+    public const ARCHIVED = 'archived';
+    public const STATUSES = [self::DRAFT, self::SCHEDULED, self::LIVE, self::ENDED, self::ARCHIVED];
+
+    public const SCHEDULE_FIXED = 'fixed';
+    public const SCHEDULE_EVERGREEN = 'evergreen';
+    public const SCHEDULE_BOTH = 'both';
+    public const SCHEDULE_MODES = [self::SCHEDULE_FIXED, self::SCHEDULE_EVERGREEN, self::SCHEDULE_BOTH];
+
+    public const SLIDE_EDITORIAL = 'slide';
+    public const SLIDE_VIDEO = 'tutorial_video';
+    public const SLIDE_POLL = 'poll';
+    public const SLIDE_CTA = 'cta';
+    public const SLIDE_KINDS = [self::SLIDE_EDITORIAL, self::SLIDE_VIDEO, self::SLIDE_POLL, self::SLIDE_CTA];
+
+    public const SLIDES_MAX = 40;
+    public const TITLE_MAX = 160;
+    public const SUBTITLE_MAX = 260;
+
+    public function __construct(
+        private Connection $db,
+        private CanonicalPublicUrl $urls,
+        private SecurityAuditTrail $audit,
+    ) {
+    }
+
+    /**
+     * Lists all webinars of a workspace, newest updated first.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function list(WorkspaceEntity $workspace): array
+    {
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT w.*,
+                    (SELECT COUNT(*) FROM webinar_slide s WHERE s.webinar_id = w.id) AS slides_count,
+                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run') AS registrations_count,
+                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.attended_at IS NOT NULL) AS attendees_count
+             FROM webinar w
+             WHERE w.workspace_id = ?
+             ORDER BY w.updated_at DESC",
+            [$wsBytes],
+            [ParameterType::BINARY],
+        );
+
+        return array_map(fn(array $row): array => $this->summaryView($row), $rows);
+    }
+
+    /**
+     * Full studio detail of one webinar (metadata + ordered slides + funnel summary).
+     *
+     * @return array<string,mixed>|null
+     */
+    public function find(WorkspaceEntity $workspace, string $id): ?array
+    {
+        if (!Uuid::isValid($id)) {
+            return null;
+        }
+        $row = $this->db->fetchAssociative(
+            "SELECT w.*,
+                    (SELECT COUNT(*) FROM webinar_slide s WHERE s.webinar_id = w.id) AS slides_count,
+                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run') AS registrations_count,
+                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.attended_at IS NOT NULL) AS attendees_count,
+                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.cta_clicked_at IS NOT NULL) AS cta_clicks_count
+             FROM webinar w
+             WHERE w.workspace_id = ? AND w.id = ?",
+            [$workspace->getId()->getValue()->getBytes(), Uuid::fromString($id)->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($row === false) {
+            return null;
+        }
+
+        return $this->detailView($row);
+    }
+
+    /**
+     * Creates a new webinar (and optional initial Run-of-Show slides).
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function create(WorkspaceEntity $workspace, UserEntity $actor, array $input): array
+    {
+        $title = self::requireTitle($input['title'] ?? null);
+        $subtitle = self::optionalText($input['subtitle'] ?? null, self::SUBTITLE_MAX);
+        $description = self::optionalText($input['description'] ?? null, 8000);
+        $scheduleMode = self::scheduleMode($input['schedule_mode'] ?? self::SCHEDULE_FIXED);
+        $startsAt = self::parseSqlDate($input['starts_at'] ?? null);
+        $durationMin = self::durationMin($input['duration_min'] ?? 30);
+        $timezone = self::timezone($input['timezone'] ?? 'Europe/Paris');
+        $maxSeats = self::maxSeats($input['max_seats'] ?? null);
+        $voice = self::voice($input['voice'] ?? LiveSessions::DEFAULT_VOICE);
+        $instructions = self::optionalText($input['presenter_instructions'] ?? null, 6000);
+        $cta = self::cleanCta($input['cta'] ?? null);
+        $mcpPolicy = self::cleanMcpPolicy($input['mcp_policy'] ?? null);
+        $courseIdBytes = $this->resolveWorkspaceCourseId($workspace, $input['course_id'] ?? null);
+
+        $id = Uuid::uuid7();
+        $slug = $this->uniqueSlug(is_string($input['slug'] ?? null) && trim($input['slug']) !== '' ? $input['slug'] : $title);
+        $now = self::nowSql();
+
+        $this->db->insert('webinar', [
+            'id' => $id->getBytes(),
+            'workspace_id' => $workspace->getId()->getValue()->getBytes(),
+            'created_by' => $actor->getId()->getValue()->getBytes(),
+            'slug' => $slug,
+            'title' => $title,
+            'subtitle' => $subtitle,
+            'description' => $description,
+            'status' => self::DRAFT,
+            'schedule_mode' => $scheduleMode,
+            'starts_at' => $startsAt,
+            'duration_min' => $durationMin,
+            'timezone' => $timezone,
+            'max_seats' => $maxSeats,
+            'voice' => $voice,
+            'presenter_instructions' => $instructions,
+            'cta_json' => $cta === null ? null : json_encode($cta, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'mcp_policy_json' => json_encode($mcpPolicy, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'replay_json' => null,
+            'course_id' => $courseIdBytes,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'created_by' => ParameterType::BINARY,
+            'course_id' => ParameterType::BINARY,
+        ]);
+
+        if (isset($input['slides']) && is_array($input['slides']) && $input['slides'] !== []) {
+            $this->writeSlides($workspace, $id->getBytes(), $input['slides']);
+        }
+
+        $this->audit->recordBestEffort(
+            'learning.webinar.created',
+            'success',
+            'user',
+            (string) $actor->getId(),
+            'webinar',
+            $id->toString(),
+            (string) $workspace->getId(),
+            ['slug' => $slug, 'schedule_mode' => $scheduleMode],
+        );
+
+        return $this->find($workspace, $id->toString()) ?? throw new InvalidArgumentException('Webinaire introuvable.');
+    }
+
+    /**
+     * Updates metadata, schedule, CTA, MCP policy or status of a webinar.
+     *
+     * @param array<string,mixed> $changes
+     * @return array<string,mixed>|null
+     */
+    public function update(WorkspaceEntity $workspace, UserEntity $actor, string $id, array $changes): ?array
+    {
+        $current = $this->find($workspace, $id);
+        if ($current === null) {
+            return null;
+        }
+
+        $updates = [];
+        $types = ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY];
+
+        if (array_key_exists('title', $changes)) {
+            $updates['title'] = self::requireTitle($changes['title']);
+        }
+        if (array_key_exists('subtitle', $changes)) {
+            $updates['subtitle'] = self::optionalText($changes['subtitle'], self::SUBTITLE_MAX);
+        }
+        if (array_key_exists('description', $changes)) {
+            $updates['description'] = self::optionalText($changes['description'], 8000);
+        }
+        if (array_key_exists('slug', $changes) && is_string($changes['slug']) && trim($changes['slug']) !== '') {
+            $candidate = self::slugify($changes['slug']);
+            if ($candidate !== $current['slug']) {
+                $updates['slug'] = $this->uniqueSlug($candidate, $id);
+            }
+        }
+        if (array_key_exists('schedule_mode', $changes)) {
+            $updates['schedule_mode'] = self::scheduleMode($changes['schedule_mode']);
+        }
+        if (array_key_exists('starts_at', $changes)) {
+            $updates['starts_at'] = self::parseSqlDate($changes['starts_at']);
+        }
+        if (array_key_exists('duration_min', $changes)) {
+            $updates['duration_min'] = self::durationMin($changes['duration_min']);
+        }
+        if (array_key_exists('timezone', $changes)) {
+            $updates['timezone'] = self::timezone($changes['timezone']);
+        }
+        if (array_key_exists('max_seats', $changes)) {
+            $updates['max_seats'] = self::maxSeats($changes['max_seats']);
+        }
+        if (array_key_exists('voice', $changes)) {
+            $updates['voice'] = self::voice($changes['voice']);
+        }
+        if (array_key_exists('presenter_instructions', $changes)) {
+            $updates['presenter_instructions'] = self::optionalText($changes['presenter_instructions'], 6000);
+        }
+        if (array_key_exists('cta', $changes)) {
+            $cta = self::cleanCta($changes['cta']);
+            $updates['cta_json'] = $cta === null ? null : json_encode($cta, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        if (array_key_exists('mcp_policy', $changes)) {
+            $policy = self::cleanMcpPolicy($changes['mcp_policy']);
+            $updates['mcp_policy_json'] = json_encode($policy, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        if (array_key_exists('course_id', $changes)) {
+            $updates['course_id'] = $this->resolveWorkspaceCourseId($workspace, $changes['course_id']);
+            $types['course_id'] = ParameterType::BINARY;
+        }
+        if (array_key_exists('status', $changes)) {
+            $status = is_string($changes['status']) ? strtolower(trim($changes['status'])) : '';
+            if (!in_array($status, self::STATUSES, true)) {
+                throw new InvalidArgumentException('Statut invalide (draft, scheduled, live, ended ou archived).');
+            }
+            if (in_array($status, [self::SCHEDULED, self::LIVE], true) && count($current['slides']) === 0) {
+                throw new InvalidArgumentException('Ajoutez au moins une diapositive au conducteur avant de programmer ou lancer le webinaire.');
+            }
+            $effectiveMode = $updates['schedule_mode'] ?? $current['schedule_mode'];
+            $effectiveStart = array_key_exists('starts_at', $updates) ? $updates['starts_at'] : ($current['starts_at'] ? gmdate('Y-m-d H:i:s', (int) $current['starts_at']) : null);
+            if ($status === self::SCHEDULED && $effectiveMode === self::SCHEDULE_FIXED && $effectiveStart === null) {
+                throw new InvalidArgumentException('Définissez une date de début pour un webinaire programmé à heure fixe, ou passez en mode Evergreen.');
+            }
+            $updates['status'] = $status;
+        }
+
+        if ($updates !== []) {
+            $updates['updated_at'] = self::nowSql();
+            $this->db->update(
+                'webinar',
+                $updates,
+                ['id' => Uuid::fromString($id)->getBytes(), 'workspace_id' => $workspace->getId()->getValue()->getBytes()],
+                $types,
+            );
+            $this->audit->recordBestEffort(
+                'learning.webinar.updated',
+                'success',
+                'user',
+                (string) $actor->getId(),
+                'webinar',
+                $id,
+                (string) $workspace->getId(),
+                ['fields' => array_keys($updates)],
+            );
+        }
+
+        return $this->find($workspace, $id);
+    }
+
+    /**
+     * Replaces the entire ordered Run-of-Show slide deck atomically.
+     *
+     * @param array<mixed> $slides
+     * @return array<string,mixed>|null
+     */
+    public function replaceSlides(WorkspaceEntity $workspace, UserEntity $actor, string $id, array $slides): ?array
+    {
+        if ($this->find($workspace, $id) === null) {
+            return null;
+        }
+        $webinarBytes = Uuid::fromString($id)->getBytes();
+        $this->writeSlides($workspace, $webinarBytes, $slides);
+        $this->db->update(
+            'webinar',
+            ['updated_at' => self::nowSql()],
+            ['id' => $webinarBytes, 'workspace_id' => $workspace->getId()->getValue()->getBytes()],
+            ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY],
+        );
+
+        $this->audit->recordBestEffort(
+            'learning.webinar.slides_updated',
+            'success',
+            'user',
+            (string) $actor->getId(),
+            'webinar',
+            $id,
+            (string) $workspace->getId(),
+            ['slides_count' => count($slides)],
+        );
+
+        return $this->find($workspace, $id);
+    }
+
+    /** Duplicates a webinar and all its slides as a fresh draft with a new slug. */
+    /** @return array<string,mixed>|null */
+    public function duplicate(WorkspaceEntity $workspace, UserEntity $actor, string $id): ?array
+    {
+        $source = $this->find($workspace, $id);
+        if ($source === null) {
+            return null;
+        }
+
+        return $this->create($workspace, $actor, [
+            'title' => mb_substr($source['title'] . ' (copie)', 0, self::TITLE_MAX),
+            'subtitle' => $source['subtitle'],
+            'description' => $source['description'],
+            'schedule_mode' => $source['schedule_mode'],
+            'starts_at' => null,
+            'duration_min' => $source['duration_min'],
+            'timezone' => $source['timezone'],
+            'max_seats' => $source['max_seats'],
+            'voice' => $source['voice'],
+            'presenter_instructions' => $source['presenter_instructions'],
+            'cta' => $source['cta'],
+            'mcp_policy' => $source['mcp_policy'],
+            'slides' => array_map(static fn(array $s): array => [
+                'kind' => $s['kind'],
+                'title' => $s['title'],
+                'content' => $s['content'],
+                'speaker_notes' => $s['speaker_notes'],
+                'media_asset_id' => $s['media_asset_id'],
+                'duration_sec' => $s['duration_sec'],
+            ], $source['slides']),
+        ]);
+    }
+
+    public function delete(WorkspaceEntity $workspace, UserEntity $actor, string $id): bool
+    {
+        if (!Uuid::isValid($id)) {
+            return false;
+        }
+        $deleted = $this->db->executeStatement(
+            'DELETE FROM webinar WHERE id = ? AND workspace_id = ?',
+            [Uuid::fromString($id)->getBytes(), $workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($deleted > 0) {
+            $this->audit->recordBestEffort(
+                'learning.webinar.deleted',
+                'success',
+                'user',
+                (string) $actor->getId(),
+                'webinar',
+                $id,
+                (string) $workspace->getId(),
+            );
+        }
+
+        return $deleted > 0;
+    }
+
+    /** @param array<mixed> $slides */
+    private function writeSlides(WorkspaceEntity $workspace, string $webinarBytes, array $slides): void
+    {
+        if (count($slides) > self::SLIDES_MAX) {
+            throw new InvalidArgumentException('Un webinaire peut contenir au plus ' . self::SLIDES_MAX . ' diapositives.');
+        }
+
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $cleaned = [];
+        foreach (array_values($slides) as $pos => $raw) {
+            if (!is_array($raw)) {
+                throw new InvalidArgumentException('Chaque diapositive doit être un objet valide.');
+            }
+            $kind = is_string($raw['kind'] ?? null) ? strtolower(trim($raw['kind'])) : self::SLIDE_EDITORIAL;
+            if (!in_array($kind, self::SLIDE_KINDS, true)) {
+                throw new InvalidArgumentException('Type de scène invalide (slide, tutorial_video, poll ou cta).');
+            }
+            $title = self::requireTitle($raw['title'] ?? null, 'Chaque diapositive doit avoir un titre.');
+            $content = is_array($raw['content'] ?? null) ? self::cleanSlideContent($kind, $raw['content']) : self::cleanSlideContent($kind, []);
+            $notes = self::optionalText($raw['speaker_notes'] ?? null, 4000);
+            $duration = isset($raw['duration_sec']) && is_numeric($raw['duration_sec'])
+                ? max(15, min(3600, (int) $raw['duration_sec']))
+                : 120;
+
+            $mediaBytes = null;
+            if (isset($raw['media_asset_id']) && is_string($raw['media_asset_id']) && trim($raw['media_asset_id']) !== '') {
+                $mid = trim($raw['media_asset_id']);
+                if (!Uuid::isValid($mid)) {
+                    throw new InvalidArgumentException('Identifiant de vidéo de bibliothèque invalide.');
+                }
+                $found = (bool) $this->db->fetchOne(
+                    'SELECT 1 FROM media_asset WHERE id = ? AND workspace_id = ?',
+                    [Uuid::fromString($mid)->getBytes(), $wsBytes],
+                    [ParameterType::BINARY, ParameterType::BINARY],
+                );
+                if (!$found) {
+                    throw new InvalidArgumentException('La vidéo sélectionnée n’appartient pas à cette entreprise.');
+                }
+                $mediaBytes = Uuid::fromString($mid)->getBytes();
+            }
+
+            $cleaned[] = [
+                'id' => Uuid::uuid7()->getBytes(),
+                'workspace_id' => $wsBytes,
+                'webinar_id' => $webinarBytes,
+                'position' => $pos,
+                'kind' => $kind,
+                'title' => $title,
+                'content_json' => json_encode($content, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'speaker_notes' => $notes,
+                'media_asset_id' => $mediaBytes,
+                'duration_sec' => $duration,
+                'created_at' => self::nowSql(),
+            ];
+        }
+
+        $this->db->executeStatement(
+            'DELETE FROM webinar_slide WHERE webinar_id = ? AND workspace_id = ?',
+            [$webinarBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        foreach ($cleaned as $row) {
+            $this->db->insert('webinar_slide', $row, [
+                'id' => ParameterType::BINARY,
+                'workspace_id' => ParameterType::BINARY,
+                'webinar_id' => ParameterType::BINARY,
+                'media_asset_id' => ParameterType::BINARY,
+            ]);
+        }
+    }
+
+    /** @param array<string,mixed> $row @return array<string,mixed> */
+    private function summaryView(array $row): array
+    {
+        $slug = (string) $row['slug'];
+
+        return [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'slug' => $slug,
+            'public_path' => "/w/{$slug}",
+            'public_url' => $this->urls->forPath("/w/{$slug}"),
+            'title' => (string) $row['title'],
+            'subtitle' => is_string($row['subtitle']) ? $row['subtitle'] : null,
+            'status' => (string) $row['status'],
+            'schedule_mode' => (string) $row['schedule_mode'],
+            'starts_at' => self::ts($row['starts_at']),
+            'duration_min' => (int) $row['duration_min'],
+            'timezone' => (string) $row['timezone'],
+            'max_seats' => $row['max_seats'] === null ? null : (int) $row['max_seats'],
+            'voice' => (string) $row['voice'],
+            'slides_count' => (int) ($row['slides_count'] ?? 0),
+            'registrations_count' => (int) ($row['registrations_count'] ?? 0),
+            'attendees_count' => (int) ($row['attendees_count'] ?? 0),
+            'has_replay' => is_string($row['replay_json']) && $row['replay_json'] !== '',
+            'created_at' => self::ts($row['created_at']),
+            'updated_at' => self::ts($row['updated_at']),
+        ];
+    }
+
+    /** @param array<string,mixed> $row @return array<string,mixed> */
+    private function detailView(array $row): array
+    {
+        $slidesRows = $this->db->fetchAllAssociative(
+            'SELECT s.id, s.position, s.kind, s.title, s.content_json, s.speaker_notes, s.media_asset_id, s.duration_sec,
+                    m.duration_ms AS media_duration_ms, m.status AS media_status
+             FROM webinar_slide s
+             LEFT JOIN media_asset m ON m.id = s.media_asset_id
+             WHERE s.webinar_id = ?
+             ORDER BY s.position ASC',
+            [$row['id']],
+            [ParameterType::BINARY],
+        );
+
+        $slides = array_map(static function (array $s): array {
+            $content = is_string($s['content_json']) ? json_decode($s['content_json'], true) : [];
+
+            return [
+                'id' => Uuid::fromBytes($s['id'])->toString(),
+                'position' => (int) $s['position'],
+                'kind' => (string) $s['kind'],
+                'title' => (string) $s['title'],
+                'content' => is_array($content) ? $content : [],
+                'speaker_notes' => is_string($s['speaker_notes']) ? $s['speaker_notes'] : '',
+                'media_asset_id' => is_string($s['media_asset_id']) ? Uuid::fromBytes($s['media_asset_id'])->toString() : null,
+                'media_status' => is_string($s['media_status']) ? $s['media_status'] : null,
+                'media_duration_ms' => $s['media_duration_ms'] === null ? null : (int) $s['media_duration_ms'],
+                'duration_sec' => (int) $s['duration_sec'],
+            ];
+        }, $slidesRows);
+
+        $cta = is_string($row['cta_json']) ? json_decode($row['cta_json'], true) : null;
+        $mcp = is_string($row['mcp_policy_json']) ? json_decode($row['mcp_policy_json'], true) : null;
+        $replay = is_string($row['replay_json']) ? json_decode($row['replay_json'], true) : null;
+
+        return $this->summaryView($row) + [
+            'description' => is_string($row['description']) ? $row['description'] : '',
+            'presenter_instructions' => is_string($row['presenter_instructions']) ? $row['presenter_instructions'] : '',
+            'cta' => is_array($cta) ? $cta : null,
+            'mcp_policy' => is_array($mcp) ? $mcp : ['funnel_actions' => [], 'live_tools' => []],
+            'replay' => is_array($replay) ? $replay : null,
+            'course_id' => is_string($row['course_id']) ? Uuid::fromBytes($row['course_id'])->toString() : null,
+            'cta_clicks_count' => (int) ($row['cta_clicks_count'] ?? 0),
+            'slides' => $slides,
+        ];
+    }
+
+    private function resolveWorkspaceCourseId(WorkspaceEntity $workspace, mixed $raw): ?string
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (!is_string($raw) || !Uuid::isValid(trim($raw))) {
+            throw new InvalidArgumentException('Identifiant de formation invalide.');
+        }
+        $bytes = Uuid::fromString(trim($raw))->getBytes();
+        $exists = (bool) $this->db->fetchOne(
+            'SELECT 1 FROM course WHERE id = ? AND workspace_id = ?',
+            [$bytes, $workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$exists) {
+            throw new InvalidArgumentException('Formation introuvable dans cette entreprise.');
+        }
+
+        return $bytes;
+    }
+
+    private function uniqueSlug(string $source, ?string $ignoreId = null): string
+    {
+        $base = self::slugify($source);
+        $slug = $base;
+        for ($i = 0; $i < 10; $i++) {
+            $sql = 'SELECT id FROM webinar WHERE slug = ?';
+            $existing = $this->db->fetchOne($sql, [$slug]);
+            if ($existing === false) {
+                return $slug;
+            }
+            if ($ignoreId !== null && Uuid::fromBytes((string) $existing)->toString() === $ignoreId) {
+                return $slug;
+            }
+            $slug = mb_substr($base, 0, 108) . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+        }
+
+        return mb_substr($base, 0, 100) . '-' . substr(bin2hex(random_bytes(5)), 0, 10);
+    }
+
+    public static function slugify(string $value): string
+    {
+        $s = mb_strtolower(trim($value));
+        $trans = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
+        if (is_string($trans) && $trans !== '') {
+            $s = $trans;
+        }
+        $s = trim((string) preg_replace('/[^a-z0-9]+/', '-', $s), '-');
+
+        return $s !== '' ? mb_substr($s, 0, 110) : 'webinaire-' . substr(bin2hex(random_bytes(3)), 0, 6);
+    }
+
+    /** @param array<string,mixed> $raw @return array<string,mixed> */
+    private static function cleanSlideContent(string $kind, array $raw): array
+    {
+        if ($kind === self::SLIDE_POLL) {
+            $question = is_string($raw['question'] ?? null) ? mb_substr(trim($raw['question']), 0, 300) : '';
+            $options = [];
+            if (isset($raw['options']) && is_array($raw['options'])) {
+                foreach (array_slice($raw['options'], 0, 6) as $opt) {
+                    if (is_string($opt) && trim($opt) !== '') {
+                        $options[] = mb_substr(trim($opt), 0, 160);
+                    }
+                }
+            }
+
+            return ['question' => $question, 'options' => $options];
+        }
+        if ($kind === self::SLIDE_CTA) {
+            return [
+                'heading' => is_string($raw['heading'] ?? null) ? mb_substr(trim($raw['heading']), 0, 200) : '',
+                'body' => is_string($raw['body'] ?? null) ? mb_substr(trim($raw['body']), 0, 1200) : '',
+                'button_label' => is_string($raw['button_label'] ?? null) ? mb_substr(trim($raw['button_label']), 0, 80) : '',
+                'button_url' => is_string($raw['button_url'] ?? null) ? mb_substr(trim($raw['button_url']), 0, 500) : '',
+            ];
+        }
+
+        $bullets = [];
+        if (isset($raw['bullets']) && is_array($raw['bullets'])) {
+            foreach (array_slice($raw['bullets'], 0, 8) as $b) {
+                if (is_string($b) && trim($b) !== '') {
+                    $bullets[] = mb_substr(trim($b), 0, 260);
+                }
+            }
+        }
+
+        return [
+            'heading' => is_string($raw['heading'] ?? null) ? mb_substr(trim($raw['heading']), 0, 200) : '',
+            'bullets' => $bullets,
+            'highlight' => is_string($raw['highlight'] ?? null) ? mb_substr(trim($raw['highlight']), 0, 300) : '',
+        ];
+    }
+
+    /** @return array<string,mixed>|null */
+    private static function cleanCta(mixed $raw): ?array
+    {
+        if ($raw === null || $raw === [] || $raw === '') {
+            return null;
+        }
+        if (!is_array($raw)) {
+            throw new InvalidArgumentException('Le CTA doit être un objet.');
+        }
+        $label = is_string($raw['label'] ?? null) ? mb_substr(trim($raw['label']), 0, 80) : '';
+        $url = is_string($raw['url'] ?? null) ? trim($raw['url']) : '';
+        $description = is_string($raw['description'] ?? null) ? mb_substr(trim($raw['description']), 0, 400) : '';
+        $courseId = is_string($raw['course_id'] ?? null) && Uuid::isValid(trim($raw['course_id'])) ? trim($raw['course_id']) : null;
+        if ($url !== '' && !preg_match('#\Ahttps?://#i', $url) && !str_starts_with($url, '/')) {
+            throw new InvalidArgumentException('Le lien CTA doit commencer par https://, http:// ou /.');
+        }
+        if ($label === '' && $url === '' && $courseId === null) {
+            return null;
+        }
+
+        return [
+            'label' => $label !== '' ? $label : 'Continuer',
+            'url' => mb_substr($url, 0, 500),
+            'description' => $description,
+            'course_id' => $courseId,
+        ];
+    }
+
+    /** @return array{funnel_actions:list<array<string,mixed>>,live_tools:list<array{toolkit:string,tool:string}>} */
+    private static function cleanMcpPolicy(mixed $raw): array
+    {
+        $funnel = [];
+        $live = [];
+        if (is_array($raw)) {
+            if (isset($raw['funnel_actions']) && is_array($raw['funnel_actions'])) {
+                foreach (array_slice($raw['funnel_actions'], 0, 20) as $action) {
+                    if (!is_array($action)) {
+                        continue;
+                    }
+                    $trigger = is_string($action['trigger'] ?? null) ? trim($action['trigger']) : '';
+                    $toolkit = is_string($action['toolkit'] ?? null) ? strtolower(trim($action['toolkit'])) : '';
+                    $tool = is_string($action['tool'] ?? null) ? trim($action['tool']) : '';
+                    if ($trigger !== '' && $toolkit !== '' && $tool !== '') {
+                        $funnel[] = [
+                            'trigger' => mb_substr($trigger, 0, 32),
+                            'toolkit' => mb_substr($toolkit, 0, 64),
+                            'tool' => mb_substr($tool, 0, 128),
+                            'params' => is_array($action['params'] ?? null) ? $action['params'] : [],
+                        ];
+                    }
+                }
+            }
+            if (isset($raw['live_tools']) && is_array($raw['live_tools'])) {
+                foreach (array_slice($raw['live_tools'], 0, 15) as $item) {
+                    if (!is_array($item)) {
+                        continue;
+                    }
+                    $toolkit = is_string($item['toolkit'] ?? null) ? strtolower(trim($item['toolkit'])) : '';
+                    $tool = is_string($item['tool'] ?? null) ? trim($item['tool']) : '';
+                    if ($toolkit !== '' && $tool !== '') {
+                        $live[] = ['toolkit' => mb_substr($toolkit, 0, 64), 'tool' => mb_substr($tool, 0, 128)];
+                    }
+                }
+            }
+        }
+
+        return ['funnel_actions' => $funnel, 'live_tools' => $live];
+    }
+
+    private static function requireTitle(mixed $raw, string $error = 'Le titre du webinaire est requis.'): string
+    {
+        $title = is_string($raw) ? trim((string) preg_replace('/\s+/u', ' ', $raw)) : '';
+        if ($title === '' || mb_strlen($title) > self::TITLE_MAX) {
+            throw new InvalidArgumentException($error);
+        }
+
+        return $title;
+    }
+
+    private static function optionalText(mixed $raw, int $max): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $text = is_string($raw) ? trim($raw) : '';
+
+        return $text === '' ? null : mb_substr($text, 0, $max);
+    }
+
+    private static function scheduleMode(mixed $raw): string
+    {
+        $mode = is_string($raw) ? strtolower(trim($raw)) : self::SCHEDULE_FIXED;
+        if (!in_array($mode, self::SCHEDULE_MODES, true)) {
+            throw new InvalidArgumentException('Le mode de planification doit être fixed, evergreen ou both.');
+        }
+
+        return $mode;
+    }
+
+    private static function durationMin(mixed $raw): int
+    {
+        $min = is_numeric($raw) ? (int) $raw : 30;
+        if ($min < 5 || $min > 240) {
+            throw new InvalidArgumentException('La durée doit être comprise entre 5 et 240 minutes.');
+        }
+
+        return $min;
+    }
+
+    private static function timezone(mixed $raw): string
+    {
+        $tz = is_string($raw) && trim($raw) !== '' ? trim($raw) : 'Europe/Paris';
+        try {
+            new DateTimeZone($tz);
+        } catch (\Throwable) {
+            throw new InvalidArgumentException('Fuseau horaire invalide.');
+        }
+
+        return $tz;
+    }
+
+    private static function maxSeats(mixed $raw): ?int
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (!is_numeric($raw) || (int) $raw < 1 || (int) $raw > 100000) {
+            throw new InvalidArgumentException('Le nombre de places doit être compris entre 1 et 100 000.');
+        }
+
+        return (int) $raw;
+    }
+
+    private static function voice(mixed $raw): string
+    {
+        $v = is_string($raw) ? strtolower(trim($raw)) : LiveSessions::DEFAULT_VOICE;
+
+        return in_array($v, LiveSessions::VOICES, true) ? $v : LiveSessions::DEFAULT_VOICE;
+    }
+
+    private static function parseSqlDate(mixed $raw): ?string
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        try {
+            if (is_int($raw) || (is_string($raw) && ctype_digit($raw))) {
+                $dt = (new DateTimeImmutable('@' . (int) $raw))->setTimezone(new DateTimeZone('UTC'));
+            } elseif (is_string($raw)) {
+                $dt = (new DateTimeImmutable($raw))->setTimezone(new DateTimeZone('UTC'));
+            } else {
+                throw new InvalidArgumentException('Date invalide.');
+            }
+        } catch (\Throwable) {
+            throw new InvalidArgumentException('Date de début du webinaire invalide.');
+        }
+
+        return $dt->format('Y-m-d H:i:s');
+    }
+
+    private static function nowSql(): string
+    {
+        return (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+    }
+
+    private static function ts(mixed $sql): ?int
+    {
+        if (!is_string($sql) || trim($sql) === '') {
+            return null;
+        }
+
+        return (new DateTimeImmutable($sql, new DateTimeZone('UTC')))->getTimestamp();
+    }
+}

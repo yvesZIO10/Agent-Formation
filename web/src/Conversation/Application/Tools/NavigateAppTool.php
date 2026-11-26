@@ -23,6 +23,7 @@ final class NavigateAppTool implements ConversationTool
         'inspiration' => ['path' => '/app/inspiration', 'label' => 'Inspiration'],
         'paths' => ['path' => '/app/paths', 'label' => 'Parcours', 'item_prefix' => '/app/paths/'],
         'courses' => ['path' => '/app/courses', 'label' => 'Formations', 'item_prefix' => '/app/courses/'],
+        'webinars' => ['path' => '/app/webinars', 'label' => 'Webinaires', 'item_prefix' => '/app/webinars/'],
         'library' => ['path' => '/app/library', 'label' => 'Bibliothèque'],
         'training' => ['path' => '/app/training', 'label' => 'Demandes de tuto'],
         'catalogue' => ['path' => '/app/catalogue', 'label' => 'Catalogue'],
