@@ -1,4 +1,4 @@
-/* The screens of the product (resources/assets/js/product). The super-admin keeps index.css.
+/* All screens of Agent-Formation (product + super-admin: resources/assets/js/product).
  * The meaning of every token is in docs/DESIGN.md. */
 @import "tailwindcss" source("../js/product");
 @plugin "@tailwindcss/typography";

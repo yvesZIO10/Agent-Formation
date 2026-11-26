@@ -59,7 +59,7 @@ final class AlpineConfigurationIntegrityTest extends TestCase
     public function testPrimaryApplicationScriptsAreOutsideTemplateElements(): void
     {
         $files = [
-            '/resources/views/layouts/base.twig' => '/resources/assets/js/base/index.js',
+            '/resources/views/templates/product.twig' => '/resources/assets/js/product/main.jsx',
         ];
 
         foreach ($files as $file => $needle) {
@@ -72,6 +72,9 @@ final class AlpineConfigurationIntegrityTest extends TestCase
                 "Primary script is nested in a template in {$file}"
             );
         }
+
+        // Legacy Avatawork Alpine layout has been retired: no template may rely on it.
+        self::assertFileDoesNotExist($this->root . '/resources/views/layouts/base.twig');
     }
 
     private function templateDepth(string $source): int

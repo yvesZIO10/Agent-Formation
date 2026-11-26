@@ -113,10 +113,10 @@ function LatestOrders({ query, title = __('Latest orders') }) {
         <Section title={title} action={<Button asChild variant="ghost" size="sm"><Link to={`/admin/orders?${query}`}>{__('See all')}</Link></Button>}>
             <ul className="-mx-5 divide-y divide-border sm:-mx-6">
                 {data.data.map((order) => (
-                    <li key={order.id} className="flex items-center gap-3 px-5 py-3 text-sm sm:px-6">
+                    <li key={order.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm sm:flex-nowrap sm:px-6">
                         <Link to={`/admin/orders/${order.id}`} className="min-w-0 flex-1 truncate hover:underline">{order.workspace?.name || order.plan.title}</Link>
                         <span className="hidden text-muted-foreground sm:inline">{dateOf(order.created_at)}</span>
-                        <span className="tabular-nums">{price(order.total, order.currency.code)}</span>
+                        <span className="shrink-0 tabular-nums">{price(order.total, order.currency.code)}</span>
                         <Status status={order.status} labels={orderStatusLabels()} />
                     </li>
                 ))}

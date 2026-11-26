@@ -166,7 +166,7 @@ export function Signup() {
                 <Button type="submit" busy={submission.busy}>{__('Create my account')}</Button>
                 {boot.policies.tos && (
                     <p className="text-xs text-muted-foreground">
-                        {__('By creating an account you accept the')} <a className="underline" href="/policies/tos">{__('terms of service')}</a>.
+                        {__('By creating an account you accept the')} <a className="underline" href="/policies/terms">{__('terms of service')}</a>.
                     </p>
                 )}
             </form>

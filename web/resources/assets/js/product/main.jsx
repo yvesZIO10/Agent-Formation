@@ -30,6 +30,7 @@ import { AuditJournal, SupportScreen } from './admin/support';
 import { MarketCourse, MarketHome } from './pages/market';
 import { BoughtCourse, BuyerSignup, MyPurchases } from './pages/purchases';
 import { BasketPage } from './pages/basket';
+import { Policy } from './pages/policy';
 import { Welcome } from './pages/welcome';
 import { Sales } from './pages/sales';
 import { CompanyCertificates, MyCertificates } from './pages/certificates';
@@ -71,6 +72,7 @@ function App() {
                 <Route path="/recovery" element={<Recovery />} />
                 <Route path="/recovery/:id" element={<Reset />} />
                 <Route path="/invitations/:token" element={<Invitation />} />
+                <Route path="/policies/:policy" element={<Policy />} />
                 <Route path="/formations" element={<MarketHome />} />
                 <Route path="/formations/:id" element={<MarketCourse />} />
                 <Route path="/formations/inscription" element={<BuyerSignup />} />

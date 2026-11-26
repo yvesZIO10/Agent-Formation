@@ -88,7 +88,7 @@ export function Welcome() {
                 <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-label-3">
                     <span>{boot.site_name}</span>
                     <nav className="flex flex-wrap gap-4" aria-label={__('Policies')}>
-                        {boot.policies?.tos && <a href="/policies/tos" className="hover:text-label-1">{__('Terms of service')}</a>}
+                        {boot.policies?.tos && <a href="/policies/terms" className="hover:text-label-1">{__('Terms of service')}</a>}
                         {boot.policies?.privacy && <a href="/policies/privacy" className="hover:text-label-1">{__('Privacy policy')}</a>}
                     </nav>
                 </div>

@@ -154,7 +154,7 @@ function Categories() {
                                     : (
                                         <>
                                             <span className={cn('min-w-0 flex-1 truncate text-sm', !c.parent_id && 'font-medium')}>{c.name}</span>
-                                            <span className="flex opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+                                            <span className="flex transition-opacity duration-150 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                                                 <IconButton size="sm" label={__('Rename')} onClick={() => setEditing(c.id)}><Pencil /></IconButton>
                                                 <ConfirmDialog
                                                     trigger={<IconButton size="sm" label={__('Delete')}><Trash2 /></IconButton>}
@@ -341,8 +341,8 @@ export function MarketAdmin() {
     return (
         <>
             <PageHeader title={__('Market place')} description={__('The courses the companies put on sale: checked here before they go online. The commission, refunds and payouts are under Settings, Billing.')} />
-            <div className="grid max-w-3xl gap-4">
-                <div role="tablist" aria-label={__('Market place')} className="flex gap-1 border-b border-hairline">
+            <div className="grid min-w-0 max-w-3xl gap-4">
+                <div role="tablist" aria-label={__('Market place')} className="flex gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
                     {tabs.map(([key, label, n]) => (
                         <button
                             key={key}
@@ -350,7 +350,7 @@ export function MarketAdmin() {
                             role="tab"
                             aria-selected={tab === key}
                             onClick={() => setTab(key)}
-                            className={cn('-mb-px border-b-2 px-3 pb-2 text-sm transition-colors duration-150', tab === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
+                            className={cn('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-sm transition-colors duration-150', tab === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
                         >
                             {label} {n !== undefined && <span className="tabular-nums text-label-3">{n}</span>}
                         </button>

@@ -42,7 +42,7 @@ final class BrowserSessionContractTest extends TestCase
 
     public function testBrowserApiUsesCookieCsrfInsteadOfBearerStorage(): void
     {
-        $api = $this->read('resources/assets/js/api.js');
+        $api = $this->read('resources/assets/js/product/lib.js');
 
         self::assertStringContainsString('getCsrfToken()', $api);
         self::assertStringContainsString("'X-CSRF-Token'", $api);

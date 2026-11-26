@@ -31,15 +31,15 @@ function Setup() {
             <h2 className="mb-4 font-semibold">{__('Configure Agent-Formation')}</h2>
             <ul className="grid gap-4">
                 {steps.map(({ key, icon: Icon, title, text, href, action }) => (
-                    <li key={key} className="flex items-center gap-3">
+                    <li key={key} className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
                         <span className="grid size-9 shrink-0 place-items-center rounded-md bg-fill-2 [&_svg]:size-4"><Icon aria-hidden /></span>
                         <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium">{title}</p>
                             <p className="text-sm text-muted-foreground">{text}</p>
                         </div>
                         {data.setup[key]
-                            ? <span className="flex items-center gap-1.5 text-sm font-medium text-success"><CircleCheck className="size-4" aria-hidden />{__('Done')}</span>
-                            : <Button asChild variant="outline" size="sm"><a href={href}>{action}</a></Button>}
+                            ? <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-success"><CircleCheck className="size-4" aria-hidden />{__('Done')}</span>
+                            : <Button asChild variant="outline" size="sm" className="shrink-0"><a href={href}>{action}</a></Button>}
                     </li>
                 ))}
             </ul>
@@ -61,16 +61,16 @@ function Stat({ icon: Icon, label, path, to }) {
 function Recent({ title, path, to, row }) {
     const { data } = useResource(() => adminApi('GET', `${path}?sort=created_at:desc&limit=5`));
     return (
-        <Card className="flex flex-col">
-            <div className="flex items-center justify-between px-4 pt-4 pb-2">
-                <h2 className="font-semibold">{title}</h2>
-                <Link to={to} className={badgeLink}>{__('See all')}<ArrowRight className="size-3" aria-hidden /></Link>
+        <Card className="flex min-w-0 flex-col">
+            <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+                <h2 className="min-w-0 truncate font-semibold">{title}</h2>
+                <Link to={to} className={cn(badgeLink, 'shrink-0')}>{__('See all')}<ArrowRight className="size-3" aria-hidden /></Link>
             </div>
             {!data && <div className="grid gap-2 p-4">{[1, 2, 3].map((n) => <Skeleton key={n} className="h-10" />)}</div>}
             {data && data.data.length === 0 && <p className="px-4 pb-4 text-sm text-muted-foreground">{__('Nothing yet.')}</p>}
             {data && data.data.length > 0 && (
                 <ul className="divide-y divide-border">
-                    {data.data.map((item) => <li key={item.id} className="flex items-center gap-3 px-4 py-3 text-sm">{row(item)}</li>)}
+                    {data.data.map((item) => <li key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-3 text-sm sm:gap-3">{row(item)}</li>)}
                 </ul>
             )}
         </Card>
@@ -80,9 +80,9 @@ function Recent({ title, path, to, row }) {
 /** One figure of the learning or of the market place. */
 function Figure({ label, value, hint }) {
     return (
-        <Card className="grid content-start gap-1 p-4">
+        <Card className="grid min-w-0 content-start gap-1 p-4">
             <span className="text-sm text-muted-foreground">{label}</span>
-            <span className="font-serif text-2xl font-semibold tabular-nums">{value}</span>
+            <span className="break-words font-serif text-xl font-semibold tabular-nums sm:text-2xl">{value}</span>
             {hint && <span className="text-xs text-label-3">{hint}</span>}
         </Card>
     );
@@ -118,7 +118,7 @@ function Learning() {
     const days = data.data.active_days;
     const sortBy = (key) => setSort(([k, way]) => [key, k === key && way === 'desc' ? 'asc' : 'desc']);
     return (
-        <section className="mb-6 grid gap-3" data-testid="platform-figures">
+        <section className="mb-6 grid min-w-0 gap-3" data-testid="platform-figures">
             <h2 className="font-semibold">{__('Learning and market place')}</h2>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Figure label={__('Companies that train')} value={p.teaching} hint={p.courses === 1 ? __('1 published course') : __(':n published courses', { n: p.courses })} />
@@ -130,7 +130,7 @@ function Learning() {
                 <Figure label={__('To be paid to the companies')} value={price(p.due, 'XOF')} hint={__('Past the refund delay')} />
                 <Figure label={__('Paid to the companies')} value={price(p.paid_out, 'XOF')} />
             </div>
-            <Card className="overflow-hidden">
+            <Card className="min-w-0 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-2">
                     <h3 className="font-semibold">{__('Companies')}</h3>
                     <div className="relative w-full max-w-64">
@@ -187,7 +187,7 @@ export function Dashboard() {
                 <Stat icon={Receipt} label={__('Completed orders')} path="/orders/count?status=completed" to="/admin/orders?status=completed" />
             </div>
             <Learning />
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid min-w-0 gap-4 lg:grid-cols-3">
                 <Recent
                     title={__('New users')}
                     path="/users"
@@ -195,7 +195,7 @@ export function Dashboard() {
                     row={(u) => (
                         <>
                             <Link to={`/admin/users/${u.id}`} className="min-w-0 flex-1 truncate hover:underline">{u.first_name} {u.last_name}</Link>
-                            <span className="text-muted-foreground">{dateOf(u.created_at)}</span>
+                            <span className="shrink-0 text-muted-foreground">{dateOf(u.created_at)}</span>
                         </>
                     )}
                 />
@@ -206,7 +206,7 @@ export function Dashboard() {
                     row={(s) => (
                         <>
                             <Link to={`/admin/subscriptions/${s.id}`} className="min-w-0 flex-1 truncate hover:underline">{s.workspace?.name || s.plan.title}</Link>
-                            <Badge variant={statusVariant(s.status)}>{subscriptionStatusLabels()[s.status] || s.status}</Badge>
+                            <Badge variant={statusVariant(s.status)} className="shrink-0">{subscriptionStatusLabels()[s.status] || s.status}</Badge>
                         </>
                     )}
                 />
@@ -217,8 +217,8 @@ export function Dashboard() {
                     row={(o) => (
                         <>
                             <Link to={`/admin/orders/${o.id}`} className="min-w-0 flex-1 truncate hover:underline">{o.workspace?.name || o.plan.title}</Link>
-                            <span className="tabular-nums">{price(o.total, o.currency.code)}</span>
-                            <Badge variant={statusVariant(o.status)}>{orderStatusLabels()[o.status] || o.status}</Badge>
+                            <span className="shrink-0 tabular-nums">{price(o.total, o.currency.code)}</span>
+                            <Badge variant={statusVariant(o.status)} className="shrink-0">{orderStatusLabels()[o.status] || o.status}</Badge>
                         </>
                     )}
                 />

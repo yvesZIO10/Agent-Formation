@@ -78,8 +78,8 @@ export function PlatformModeration() {
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {queue && (
-                <div className="grid max-w-3xl gap-4">
-                    <div role="tablist" aria-label={__('Moderation')} className="flex gap-1 overflow-x-auto border-b border-hairline">
+                <div className="grid min-w-0 max-w-3xl gap-4">
+                    <div role="tablist" aria-label={__('Moderation')} className="flex gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
                         {tabs.map(([key, label, n]) => (
                             <button
                                 key={key}
@@ -87,7 +87,7 @@ export function PlatformModeration() {
                                 role="tab"
                                 aria-selected={tab === key}
                                 onClick={() => setTab(key)}
-                                className={cn('-mb-px shrink-0 border-b-2 px-3 pb-2 text-sm transition-colors duration-150', tab === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
+                                className={cn('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-sm transition-colors duration-150', tab === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
                             >
                                 {label} {n !== undefined && <span className="tabular-nums text-label-3">{n}</span>}
                             </button>
