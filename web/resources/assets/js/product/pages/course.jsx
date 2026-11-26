@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
@@ -893,7 +893,75 @@ function Publication({ course, coursePath, onSaved }) {
                         </div>
                     </>
                 )}
+            {course.status !== 'draft' && <ScormExportCard coursePath={coursePath} courseTitle={course.title} />}
         </div>
+    );
+}
+
+/** SCORM 1.2 package exporter for external LMS platforms (Lot 9, PR 2). */
+function ScormExportCard({ coursePath, courseTitle }) {
+    const [mediaMode, setMediaMode] = useState('embedded');
+    const [busy, setBusy] = useState(false);
+
+    const downloadScorm = async () => {
+        setBusy(true);
+        try {
+            const response = await fetch(`${coursePath}/export/scorm?media=${encodeURIComponent(mediaMode)}`, {
+                credentials: 'same-origin',
+            });
+            if (!response.ok) {
+                let msg = __('SCORM export failed.');
+                try {
+                    const err = await response.json();
+                    if (err?.message) msg = err.message;
+                } catch {}
+                throw new Error(msg);
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const slug = String(courseTitle || 'formation').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'formation';
+            a.href = url;
+            a.download = `${slug}-scorm12.zip`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            toast.success(__('SCORM 1.2 package downloaded.'));
+        } catch (e) {
+            toast.error(e.message || __('SCORM export failed.'));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <section className="mt-4 grid gap-3 rounded-lg border border-border bg-fill-1/40 p-4" data-testid="scorm-export">
+            <div>
+                <h3 className="text-sm font-semibold text-label-1">{__('Export to an external LMS (SCORM 1.2)')}</h3>
+                <p className="mt-0.5 text-xs text-label-2">
+                    {__('Download a standard SCORM 1.2 ZIP package compatible with Moodle, 360Learning, TalentLMS and corporate LMS platforms.')}
+                </p>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+                <div className="grid min-w-0 flex-1 gap-1 sm:max-w-xs">
+                    <Label htmlFor="scorm-media-mode">{__('Video packaging')}</Label>
+                    <Select
+                        id="scorm-media-mode"
+                        value={mediaMode}
+                        onValueChange={setMediaMode}
+                        options={[
+                            { value: 'embedded', label: __('Embedded videos (100% offline ZIP)') },
+                            { value: 'linked', label: __('Signed links (lightweight ZIP)') },
+                        ]}
+                    />
+                </div>
+                <Button variant="outline" busy={busy} onClick={downloadScorm}>
+                    <Download className="size-4" aria-hidden />
+                    {__('Download SCORM 1.2 (.zip)')}
+                </Button>
+            </div>
+        </section>
     );
 }
 

@@ -5437,5 +5437,13 @@
   ":n working": ":n en cours",
   ":n outdated": ":n à mettre à jour",
   ":n run(s)": ":n exécution(s)",
-  "Update agent": "Mettre à jour l'agent"
+  "Update agent": "Mettre à jour l'agent",
+  "SCORM export failed.": "L'export SCORM a échoué.",
+  "SCORM 1.2 package downloaded.": "Paquet SCORM 1.2 téléchargé.",
+  "Export to an external LMS (SCORM 1.2)": "Exporter vers un LMS externe (SCORM 1.2)",
+  "Download a standard SCORM 1.2 ZIP package compatible with Moodle, 360Learning, TalentLMS and corporate LMS platforms.": "Téléchargez un paquet ZIP SCORM 1.2 standard, compatible avec Moodle, 360Learning, TalentLMS et les plateformes LMS d'entreprise.",
+  "Video packaging": "Conditionnement des vidéos",
+  "Embedded videos (100% offline ZIP)": "Vidéos embarquées (ZIP 100 % hors ligne)",
+  "Signed links (lightweight ZIP)": "Liens signés (ZIP léger)",
+  "Download SCORM 1.2 (.zip)": "Télécharger en SCORM 1.2 (.zip)"
 }
