@@ -145,7 +145,7 @@ class ConversationToolCallEntity implements WorkspaceScoped
     }
 
     /** The click of the creator. False if the call was already decided. */
-    public function decide(UserEntity $user, bool $confirmed): bool
+    public function decide(UserEntity $user, bool $confirmed, ?string $cancelReason = null): bool
     {
         if (!$this->isPending()) {
             return false;
@@ -154,7 +154,7 @@ class ConversationToolCallEntity implements WorkspaceScoped
         $this->decidedAt = new DateTimeImmutable();
         if (!$confirmed) {
             $this->status = ToolCallStatus::CANCELLED;
-            $this->result = ['error' => 'Le créateur a refusé cette action.'];
+            $this->result = ['error' => $cancelReason ?? 'Le créateur a refusé cette action.'];
         }
 
         return true;

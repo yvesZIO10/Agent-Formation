@@ -196,7 +196,10 @@ class ConversationTurns
     {
         $answers = [];
         foreach ($this->pendingCalls($conversation) as $call) {
-            $call->decide($user, false);
+            $cancelReason = $call->getName() === 'ask_questions'
+                ? 'Le créateur a préféré répondre librement dans le fil.'
+                : null;
+            $call->decide($user, false, $cancelReason);
             $this->audit($call, $user);
             $this->events->append($conversation, 'tool-result', $this->callView($call));
             if ($call->getMessage()->isSpoken()) {
@@ -229,20 +232,26 @@ class ConversationTurns
     }
 
     /**
-     * The click on a card. The turn is claimed by the caller.
+     * The click on a card (confirmation or interactive elicitation answers). The turn is claimed by the caller.
      *
+     * @param array<string,mixed> $payload Optional structured response for interactive tools like `ask_questions`.
      * @return bool Whether Claude has something to answer now.
      */
-    public function decide(ConversationToolCallEntity $call, UserEntity $user, bool $confirmed): bool
+    public function decide(ConversationToolCallEntity $call, UserEntity $user, bool $confirmed, array $payload = []): bool
     {
-        if (!$call->decide($user, $confirmed)) {
+        $cancelReason = $call->getName() === 'ask_questions'
+            ? 'Le créateur a passé ces questions — avance avec tes meilleurs choix.'
+            : null;
+        if (!$call->decide($user, $confirmed, $cancelReason)) {
             return false;
         }
         $conversation = $call->getConversation();
         if ($confirmed) {
-            [$result, $failed] = $this->toolbox->call($call->getName(), $conversation, $user, $call->getInput());
+            $isQuestions = $call->getName() === 'ask_questions';
+            $toolInput = $isQuestions ? ($call->getInput() + ['_response' => $payload]) : $call->getInput();
+            [$result, $failed] = $this->toolbox->call($call->getName(), $conversation, $user, $toolInput);
             // Claude does not see the click: said first, it does not speak of the card as still waiting.
-            $call->complete($failed ? $result : self::CLICKED + $result, $failed);
+            $call->complete($failed || $isQuestions ? $result : self::CLICKED + $result, $failed);
         }
         $this->audit($call, $user);
         $this->em->flush();
@@ -999,6 +1008,10 @@ class ConversationTurns
                 ? 'Réalisation de la scène ' . (int) $input['scene_number'] . '…'
                 : 'Réalisation d\'une scène animée…',
             'draft_2d_video' => 'Préparation de l\'animation vidéo…',
+            'prepare_voiceover' => 'Enregistrement de la voix off…',
+            'generate_music' => 'Composition de la bande-son originale…',
+            'fetch_stock_media' => 'Sélection de photos réelles…',
+            'ask_questions' => 'Préparation de quelques questions…',
             'edit_video' => 'Ajustement de la voix off et des sous-titres…',
             'retouch_in_openscreen' => 'Envoi des retouches au poste de montage…',
             'create_training_request' => 'Création de la demande de tutoriel…',

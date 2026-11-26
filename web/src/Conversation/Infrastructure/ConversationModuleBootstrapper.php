@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Conversation\Infrastructure;
 
 use Conversation\Application\ConversationToolbox;
+use Conversation\Application\Tools\AskQuestionsTool;
 use Conversation\Application\Tools\AssignCourseTool;
 use Conversation\Application\Tools\PostAnnouncementTool;
 use Conversation\Application\Tools\OpenQuestionsTool;
@@ -49,6 +50,7 @@ use Shared\Infrastructure\BootstrapperInterface;
 class ConversationModuleBootstrapper implements BootstrapperInterface
 {
     public const TOOLS = [
+        AskQuestionsTool::class,
         CreateTrainingRequestTool::class,
         GetJobStatusTool::class,
         UpdateScenarioTool::class,

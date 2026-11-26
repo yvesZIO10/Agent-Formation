@@ -15,8 +15,9 @@ use User\Domain\Entities\UserEntity;
  */
 class ConversationToolbox
 {
-    /** Validate, record, and later publish, assign, send to employees. */
+    /** Validate, record, clarify interactively, and later publish, assign, send to employees. */
     public const CONFIRMED = [
+        'ask_questions',
         'validate_scenario',
         // A montage replaces the video its learners see (23/11): after the preview, on a click.
         'mount_video',
