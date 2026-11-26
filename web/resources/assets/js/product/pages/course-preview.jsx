@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Award, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Lock, Paperclip } from 'lucide-react';
+import { ArrowLeft, Award, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, Lock, MessageSquare, Paperclip, Radio } from 'lucide-react';
+import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
-import { api, canSeeTeams, cn, useResource } from '../lib';
+import { api, canSeeTeams, cn, humanError, instantOf, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Badge, badgeLink } from '../ui/misc';
@@ -22,10 +23,10 @@ import { AssistantThread } from './assistant';
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
 
-const icons = { tutorial: FileVideo, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks, planned: Clock };
+const icons = { tutorial: FileVideo, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks, webinar: Radio, planned: Clock };
 
 /** What a lesson is, in the words of who learns. */
-const kinds = () => ({ tutorial: __('Video'), video: __('Video'), audio: __('Audio'), document: __('PDF'), text: __('Reading'), link: __('Link'), quiz: __('Quiz'), planned: __('À produire') });
+const kinds = () => ({ tutorial: __('Video'), video: __('Video'), audio: __('Audio'), document: __('PDF'), text: __('Reading'), link: __('Link'), quiz: __('Quiz'), webinar: __('Live webinar'), planned: __('À produire') });
 
 /** « 3 lessons · 12 min », for a section. */
 function sectionLine(lessons) {
@@ -130,8 +131,193 @@ const plays = (lesson) => ['tutorial', 'video', 'audio'].includes(lesson.type) &
 
 const levelLabels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
 
+/** Live webinar & chaptered replay view inside an E-Learning lesson (Lot 10, PR 4). */
+function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = false }) {
+    const wb = lesson.webinar;
+    const [busy, setBusy] = useState(false);
+    const [livePath, setLivePath] = useState(null);
+
+    if (!wb) {
+        return (
+            <div className="rounded-xl border border-stroke p-6 text-sm text-muted-foreground">
+                {__('This webinar is no longer available.')}
+            </div>
+        );
+    }
+
+    const canJoinLive = ['scheduled', 'live'].includes(wb.status) || (wb.status === 'ended' && wb.schedule_mode !== 'fixed');
+    const replay = wb.has_replay && wb.replay ? wb.replay : null;
+    const chapters = replay?.chapters?.length ? replay.chapters : (wb.agenda || []);
+
+    const joinLive = async () => {
+        setBusy(true);
+        try {
+            const res = await api('POST', `${base}/catalogue/${courseId}/lessons/${lesson.id}/webinar/register`);
+            if (res.course) {
+                onCourseUpdated?.(res.course);
+            }
+            const nextPath = res.data?.live_path;
+            if (nextPath) {
+                setLivePath(nextPath);
+                toast.success(__('You are registered for the live webinar.'));
+                window.open(nextPath, '_blank', 'noopener,noreferrer');
+            }
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const statusBadge = {
+        draft: { label: __('Draft'), variant: 'default' },
+        scheduled: { label: __('Scheduled'), variant: 'warning' },
+        live: { label: __('Live'), variant: 'success' },
+        ended: { label: __('Replay available'), variant: 'outline' },
+        archived: { label: __('Archived'), variant: 'default' },
+    }[wb.status] ?? { label: wb.status, variant: 'default' };
+
+    return (
+        <div className="grid gap-5" data-testid="webinar-lesson">
+            <section className="grid gap-4 rounded-xl border border-stroke bg-surface p-5">
+                <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={statusBadge.variant}>
+                        <Radio className="size-3" aria-hidden />
+                        {statusBadge.label}
+                    </Badge>
+                    {wb.starts_at && (
+                        <span className="inline-flex items-center gap-1 text-xs text-label-2">
+                            <Calendar className="size-3.5" aria-hidden />
+                            {instantOf(wb.starts_at)}
+                        </span>
+                    )}
+                    {!wb.starts_at && wb.schedule_mode !== 'fixed' && (
+                        <span className="text-xs text-label-2">{__('On demand')}</span>
+                    )}
+                    <span className="text-xs text-label-3">· {wb.duration_min} min</span>
+                    {wb.registered && <Badge variant="success">{__('Registered')}</Badge>}
+                </div>
+
+                {wb.subtitle && <p className="text-base font-medium text-label-1">{wb.subtitle}</p>}
+                {wb.description && <p className="whitespace-pre-line text-sm text-label-2">{wb.description}</p>}
+
+                {canJoinLive && (
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                        {preview
+                            ? <p className="text-xs text-muted-foreground">{__('In the catalogue, learners click here to register in one click and enter the live AI webinar room.')}</p>
+                            : (
+                                <>
+                                    <Button busy={busy} onClick={joinLive} data-testid="lms-webinar-join">
+                                        <Radio className="size-4" aria-hidden />
+                                        {wb.registered ? __('Enter the live AI room') : __('Register and enter live room')}
+                                    </Button>
+                                    {livePath && (
+                                        <a href={livePath} target="_blank" rel="noopener noreferrer" className={badgeLink}>
+                                            <ExternalLink className="size-3" aria-hidden />{__('Open live room')}
+                                        </a>
+                                    )}
+                                </>
+                            )}
+                    </div>
+                )}
+            </section>
+
+            {chapters.length > 0 && (
+                <section className="grid gap-3 rounded-xl border border-stroke p-5">
+                    <h2 className="font-sans text-base font-semibold">
+                        {replay ? __('Chaptered replay') : __('Webinar agenda')}
+                    </h2>
+                    <ol className="grid gap-3">
+                        {chapters.map((ch, idx) => (
+                            <li key={`${ch.position ?? idx}-${ch.title}`} className="rounded-lg border border-hairline bg-fill-1/40 p-3.5">
+                                <div className="flex items-baseline justify-between gap-2">
+                                    <p className="text-sm font-semibold text-label-1">{idx + 1}. {ch.title}</p>
+                                    {ch.duration_sec > 0 && <span className="text-xs text-label-3">{Math.max(1, Math.round(ch.duration_sec / 60))} min</span>}
+                                </div>
+                                {ch.heading && <p className="mt-1 text-sm text-label-2">{ch.heading}</p>}
+                                {Array.isArray(ch.bullets) && ch.bullets.length > 0 && (
+                                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-label-2">
+                                        {ch.bullets.map((b, bIdx) => <li key={bIdx}>{b}</li>)}
+                                    </ul>
+                                )}
+                                {ch.highlight && <p className="mt-2 text-xs font-medium text-primary">{ch.highlight}</p>}
+                            </li>
+                        ))}
+                    </ol>
+                </section>
+            )}
+
+            {replay?.qa?.length > 0 && (
+                <section className="grid gap-3 rounded-xl border border-stroke p-5" data-testid="webinar-replay-qa">
+                    <h2 className="flex items-center gap-2 font-sans text-base font-semibold">
+                        <MessageSquare className="size-4 text-primary" aria-hidden />
+                        {__('Live Q&A summary')}
+                    </h2>
+                    <div className="grid gap-3">
+                        {replay.qa.map((item, idx) => (
+                            <div key={idx} className="grid gap-1.5 rounded-lg border border-hairline p-3.5 text-sm">
+                                <p className="font-medium text-label-1">
+                                    <span className="text-primary">{__('Q:')}</span> {item.question}
+                                </p>
+                                {item.answer && (
+                                    <p className="whitespace-pre-line text-label-2">
+                                        <span className="font-medium text-label-1">{__('A:')}</span> {item.answer}
+                                    </p>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            )}
+
+            {replay?.polls?.length > 0 && (
+                <section className="grid gap-3 rounded-xl border border-stroke p-5">
+                    <h2 className="font-sans text-base font-semibold">{__('Poll results')}</h2>
+                    <div className="grid gap-3">
+                        {replay.polls.map((poll) => (
+                            <div key={poll.slide_id} className="grid gap-2 rounded-lg border border-hairline p-3.5 text-sm">
+                                <p className="font-medium text-label-1">{poll.question}</p>
+                                <div className="grid gap-1.5">
+                                    {(poll.options || []).map((opt) => {
+                                        const pct = poll.total_votes > 0 ? Math.round((opt.votes / poll.total_votes) * 100) : 0;
+                                        return (
+                                            <div key={opt.index} className="grid gap-1">
+                                                <div className="flex justify-between text-xs text-label-2">
+                                                    <span>{opt.label}</span>
+                                                    <span className="tabular-nums">{opt.votes} ({pct}%)</span>
+                                                </div>
+                                                <div className="h-1.5 overflow-hidden rounded-full bg-fill-2">
+                                                    <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            )}
+
+            {wb.cta?.url && (
+                <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
+                    <div className="grid gap-0.5">
+                        <p className="text-sm font-semibold text-label-1">{wb.cta.label || __('Next step')}</p>
+                        {wb.cta.description && <p className="text-xs text-label-2">{wb.cta.description}</p>}
+                    </div>
+                    <Button asChild size="sm">
+                        <a href={wb.cta.url} target="_blank" rel="noopener noreferrer">
+                            {wb.cta.label || __('Continue')}<ExternalLink className="size-3.5" aria-hidden />
+                        </a>
+                    </Button>
+                </section>
+            )}
+        </div>
+    );
+}
+
 /** What a lesson shows, as the learner will see it. */
-function LessonContent({ lesson, workspace, base, startAt = 0, onTime, quizOf }) {
+function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime, quizOf, onCourseUpdated, preview = false }) {
     const fileUrl = lesson.file ? `${base}/course-files/${lesson.file.id}/content` : null;
     switch (lesson.type) {
         case 'tutorial':
@@ -183,6 +369,8 @@ function LessonContent({ lesson, workspace, base, startAt = 0, onTime, quizOf })
             );
         case 'quiz':
             return <QuizPlayer quizOf={quizOf} lessonId={lesson.id} />;
+        case 'webinar':
+            return <WebinarLessonView lesson={lesson} courseId={courseId} base={base} onCourseUpdated={onCourseUpdated} preview={preview} />;
         case 'planned':
             return (
                 <div className="grid gap-2 rounded-xl border border-warning/30 bg-warning/10 p-6 text-sm">
@@ -246,7 +434,7 @@ function Finished({ to }) {
     );
 }
 
-export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, assistantLink = undefined, banner = null, crumb = null, certificatesTo = '/app/certificates', startLabel, onStart, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
+export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, assistantLink = undefined, banner = null, crumb = null, certificatesTo = '/app/certificates', startLabel, onStart, onCourseUpdated = null, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
     const [current, setCurrent] = useState(initial);
     // A moment asked by a note or a question: the lesson opens there, its player started again.
     const [seek, setSeek] = useState(initial && initialAt !== null ? { lesson: initial, at: initialAt, n: 0 } : null);
@@ -419,7 +607,7 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                                 {index > 0 && !course.waiting_for && !course.on_sale && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
                             </div>
                         )
-                        : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} />}
+                        : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} courseId={course.id} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} onCourseUpdated={onCourseUpdated} preview={!onRecord} />}
                     {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && (
                         mine?.completed
                             ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>

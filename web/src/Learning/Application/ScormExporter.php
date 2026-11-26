@@ -35,6 +35,7 @@ final class ScormExporter
         private EntityManagerInterface $em,
         private MediaStore $store,
         private MediaPlayback $playback,
+        private Webinars $webinars,
     ) {
     }
 
@@ -179,6 +180,7 @@ final class ScormExporter
             LessonEntity::LINK => $base + ['url' => (string) ($lesson->getUrl() ?? '')],
             LessonEntity::VIDEO, LessonEntity::AUDIO, LessonEntity::DOCUMENT => $base + $this->packCourseFile($lesson->getFile(), $mode, $zip, $bundledFiles, $index),
             LessonEntity::QUIZ => $base + $this->packQuiz($lesson),
+            LessonEntity::WEBINAR => $base + $this->packWebinar($lesson),
             default => $base,
         };
     }
@@ -302,6 +304,14 @@ final class ScormExporter
                 ], $questions),
             ],
         ];
+    }
+
+    /** @return array<string,mixed> */
+    private function packWebinar(LessonEntity $lesson): array
+    {
+        $summary = $this->webinars->lmsSummary($lesson->getWorkspace(), $lesson->getWebinarId());
+
+        return ['webinar' => $summary];
     }
 
     /**
@@ -826,6 +836,41 @@ JS;
       card.appendChild(docLink);
     } else if (l.type === 'quiz') {
       renderQuiz(card, l);
+    } else if (l.type === 'webinar') {
+      var wb = l.webinar || {};
+      var meta = document.createElement('p');
+      meta.style.color = 'var(--muted)';
+      meta.textContent = wb.subtitle || wb.description || 'Webinaire interactif IA';
+      card.appendChild(meta);
+      var chs = (wb.replay && wb.replay.chapters && wb.replay.chapters.length) ? wb.replay.chapters : (wb.agenda || []);
+      if (chs.length) {
+        var chH = document.createElement('h3');
+        chH.textContent = wb.has_replay ? 'Chapitres du replay' : 'Programme du webinaire';
+        card.appendChild(chH);
+        chs.forEach(function (ch, idx) {
+          var box = document.createElement('div');
+          box.className = 'guide-step';
+          var html = '<strong>' + (idx + 1) + '. ' + esc(ch.title || '') + '</strong>';
+          if (ch.heading) html += '<p>' + esc(ch.heading) + '</p>';
+          if (ch.bullets && ch.bullets.length) {
+            html += '<ul>' + ch.bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>';
+          }
+          box.innerHTML = html;
+          card.appendChild(box);
+        });
+      }
+      if (wb.replay && wb.replay.qa && wb.replay.qa.length) {
+        var qaH = document.createElement('h3');
+        qaH.style.marginTop = '16px';
+        qaH.textContent = 'Questions & Réponses';
+        card.appendChild(qaH);
+        wb.replay.qa.forEach(function (item) {
+          var qBox = document.createElement('div');
+          qBox.className = 'guide-step';
+          qBox.innerHTML = '<p><strong>Q :</strong> ' + esc(item.question || '') + '</p>' + (item.answer ? '<p><strong>R :</strong> ' + esc(item.answer) + '</p>' : '');
+          card.appendChild(qBox);
+        });
+      }
     }
 
     if (l.resources && l.resources.length) {

@@ -6,14 +6,16 @@ namespace Assistant\Application;
 
 use Agent\Application\MediaPlayback;
 use Learning\Application\Courses;
+use Learning\Application\Webinars;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\LessonEntity;
 
 /**
  * What the assistant may read of a course, cut in fragments (lot 7, PR 1): its presentation; each step of a filmed
  * tutorial with what the voice says and its time in the video; the passages of a text lesson; the title of every
- * other lesson; the pages of its PDF and Word files, and what is said in its videos and sounds sent, with their times
- * (PR 4). Never a quiz: the assistant would give its answers away.
+ * other lesson; the pages of its PDF and Word files, what is said in its videos and sounds sent, with their times
+ * (PR 4); and the chapters & Q&A replay of embedded webinars (lot 10, PR 4). Never a quiz: the assistant would give
+ * its answers away.
  */
 final class KnowledgeSources
 {
@@ -22,8 +24,12 @@ final class KnowledgeSources
     /** What is said is cut every minute or so, at the end of a sentence: a moment to open the video at. */
     private const MOMENT_MS = 60_000;
 
-    public function __construct(private Courses $courses, private MediaPlayback $playback, private KnowledgeFiles $files)
-    {
+    public function __construct(
+        private Courses $courses,
+        private MediaPlayback $playback,
+        private KnowledgeFiles $files,
+        private Webinars $webinars,
+    ) {
     }
 
     /**
@@ -55,6 +61,14 @@ final class KnowledgeSources
             }
             foreach (self::passages(self::text((string) $lesson->getBody())) as $passage) {
                 $chunks[] = self::chunk($lesson, 'text', $label, $passage);
+            }
+            if ($lesson->getType() === LessonEntity::WEBINAR && $lesson->getWebinarId() !== null) {
+                foreach ($this->webinars->knowledgeChunks($course->getWorkspace(), $lesson->getWebinarId()) as $item) {
+                    $where = $item['subtitle'] !== '' ? "$label › {$item['subtitle']}" : $label;
+                    foreach (self::passages($item['body']) as $passage) {
+                        $chunks[] = self::chunk($lesson, $item['kind'], $where, $passage);
+                    }
+                }
             }
             foreach ($this->files->ofLesson($lesson) as $file) {
                 if ($file['kind'] === 'transcript') {

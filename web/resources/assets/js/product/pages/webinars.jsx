@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    ArrowDown, ArrowLeft, ArrowUp, Calendar, Copy, ExternalLink, Film, ListOrdered, MessageSquarePlus, Plus, Radio, Sparkles, Trash2, Users,
+    ArrowDown, ArrowLeft, ArrowUp, Calendar, Copy, Download, ExternalLink, Film, ListOrdered, MessageSquarePlus, Plus, Radio, RefreshCw, Sparkles, Trash2, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -284,6 +284,203 @@ export function Webinars() {
                 </div>
             )}
         </>
+    );
+}
+
+/** Funnel analytics, chaptered replay publisher & CSV registrant export panel (Lot 10, PR 4). */
+function WebinarAudiencePanel({ workspace, webinar, onUpdated }) {
+    const [publishingReplay, setPublishingReplay] = useState(false);
+    const [exportingCsv, setExportingCsv] = useState(false);
+    const { data, error, loading, reload } = useResource(
+        () => api('GET', `/api/workspaces/${workspace.id}/webinars/${webinar.id}/analytics`),
+        `webinar-analytics-${workspace.id}-${webinar.id}-${webinar.updated_at}`,
+    );
+
+    const report = data?.data ?? null;
+    const metrics = report?.metrics ?? {
+        registrations: webinar.registrations_count ?? 0,
+        attendees: webinar.attendees_count ?? 0,
+        show_up_rate: 0,
+        cta_clicks: webinar.cta_clicks_count ?? 0,
+        cta_rate: 0,
+        avg_duration_min: 0,
+        questions_count: 0,
+    };
+
+    const publishReplay = async () => {
+        setPublishingReplay(true);
+        try {
+            await api('POST', `/api/workspaces/${workspace.id}/webinars/${webinar.id}/replay`);
+            toast.success(__('Chaptered replay & Q&A summary published.'));
+            await onUpdated?.();
+            await reload();
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setPublishingReplay(false);
+        }
+    };
+
+    const downloadCsv = async () => {
+        setExportingCsv(true);
+        try {
+            const response = await fetch(`/api/workspaces/${workspace.id}/webinars/${webinar.id}/registrants.csv`, {
+                credentials: 'same-origin',
+            });
+            if (!response.ok) {
+                throw new Error(__('CSV export failed.'));
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${webinar.slug || 'webinaire'}-inscrits.csv`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            toast.success(__('Registrants CSV downloaded.'));
+        } catch (err) {
+            toast.error(err.message || __('CSV export failed.'));
+        } finally {
+            setExportingCsv(false);
+        }
+    };
+
+    return (
+        <div className="grid gap-4" data-testid="webinar-analytics">
+            <Card className="grid gap-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 className="text-base font-semibold">{__('Funnel performance & replay')}</h2>
+                        <p className="text-xs text-muted-foreground">
+                            {__('Public registration page: :path', { path: webinar.public_path })}
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="outline" size="sm" busy={publishingReplay} onClick={publishReplay}>
+                            <RefreshCw className="size-3.5" aria-hidden />
+                            {webinar.has_replay ? __('Refresh replay') : __('Publish replay')}
+                        </Button>
+                        <Button variant="outline" size="sm" busy={exportingCsv} onClick={downloadCsv}>
+                            <Download className="size-3.5" aria-hidden />
+                            {__('Export CSV')}
+                        </Button>
+                    </div>
+                </div>
+
+                {loading && !report && <Loading />}
+                {error && <LoadError error={error} retry={reload} />}
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                    <div className="rounded-lg border border-hairline p-3">
+                        <p className="text-xs text-label-2">{__('Registered')}</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.registrations}</p>
+                    </div>
+                    <div className="rounded-lg border border-hairline p-3">
+                        <p className="text-xs text-label-2">{__('Attended')}</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums">
+                            {metrics.attendees}
+                            <span className="ml-1.5 text-xs font-normal text-label-3">({metrics.show_up_rate}%)</span>
+                        </p>
+                    </div>
+                    <div className="rounded-lg border border-hairline p-3">
+                        <p className="text-xs text-label-2">{__('Avg. watch time')}</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.avg_duration_min} min</p>
+                    </div>
+                    <div className="rounded-lg border border-hairline p-3">
+                        <p className="text-xs text-label-2">{__('Live questions')}</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.questions_count}</p>
+                    </div>
+                    <div className="rounded-lg border border-hairline p-3">
+                        <p className="text-xs text-label-2">{__('CTA clicks')}</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums">
+                            {metrics.cta_clicks}
+                            <span className="ml-1.5 text-xs font-normal text-label-3">({metrics.cta_rate}%)</span>
+                        </p>
+                    </div>
+                </div>
+
+                {webinar.has_replay && webinar.replay && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs text-label-2">
+                        <Badge variant="success">{__('Replay ready')}</Badge>
+                        <span>{__(':chapters chapter(s) · :qa Q&A pair(s) indexed for courses & assistant.', { chapters: webinar.replay.chapters?.length ?? 0, qa: webinar.replay.qa?.length ?? 0 })}</span>
+                    </div>
+                )}
+            </Card>
+
+            {report?.polls?.length > 0 && (
+                <Card className="grid gap-3 p-5">
+                    <h3 className="text-sm font-semibold">{__('Poll results')}</h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        {report.polls.map((poll) => (
+                            <div key={poll.slide_id} className="grid gap-2 rounded-lg border border-hairline p-3 text-sm">
+                                <p className="font-medium">{poll.question}</p>
+                                {(poll.options || []).map((opt) => {
+                                    const pct = poll.total_votes > 0 ? Math.round((opt.votes / poll.total_votes) * 100) : 0;
+                                    return (
+                                        <div key={opt.index} className="grid gap-0.5 text-xs">
+                                            <div className="flex justify-between text-label-2">
+                                                <span>{opt.label}</span>
+                                                <span className="tabular-nums">{opt.votes} ({pct}%)</span>
+                                            </div>
+                                            <div className="h-1.5 overflow-hidden rounded-full bg-fill-2">
+                                                <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ))}
+                    </div>
+                </Card>
+            )}
+
+            {report && (
+                <Card className="grid gap-3 p-5">
+                    <h3 className="text-sm font-semibold">{__('Registrants')} ({report.registrants.length})</h3>
+                    {report.registrants.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">{__('No registrant yet. Share the public registration link or add this webinar to a course.')}</p>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left text-sm">
+                                <thead className="border-b border-hairline text-xs text-label-3">
+                                    <tr>
+                                        <th className="py-2 pr-3 font-medium">{__('Participant')}</th>
+                                        <th className="py-2 pr-3 font-medium">{__('Source')}</th>
+                                        <th className="py-2 pr-3 font-medium">{__('Registered')}</th>
+                                        <th className="py-2 pr-3 font-medium">{__('Attendance')}</th>
+                                        <th className="py-2 font-medium">{__('CTA')}</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-hairline">
+                                    {report.registrants.map((r) => (
+                                        <tr key={r.id}>
+                                            <td className="py-2.5 pr-3">
+                                                <p className="font-medium text-label-1">{[r.first_name, r.last_name].filter(Boolean).join(' ') || r.email}</p>
+                                                <p className="text-xs text-label-3">{r.email}{r.company_name ? ` · ${r.company_name}` : ''}</p>
+                                            </td>
+                                            <td className="py-2.5 pr-3">
+                                                <Badge variant="outline">{r.source === 'lms' ? __('LMS') : __('Public')}</Badge>
+                                            </td>
+                                            <td className="py-2.5 pr-3 text-xs text-label-2">{r.registered_at ? instantOf(r.registered_at) : '—'}</td>
+                                            <td className="py-2.5 pr-3 text-xs">
+                                                {r.attended_at
+                                                    ? <Badge variant="success">{r.duration_sec > 0 ? `${Math.max(1, Math.round(r.duration_sec / 60))} min` : __('Attended')}</Badge>
+                                                    : <span className="text-label-3">—</span>}
+                                            </td>
+                                            <td className="py-2.5 text-xs">
+                                                {r.cta_clicked_at ? <Badge variant="success">{__('Clicked')}</Badge> : <span className="text-label-3">—</span>}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </Card>
+            )}
+        </div>
     );
 }
 
@@ -875,25 +1072,7 @@ export function WebinarStudio() {
                     )}
 
                     {tab === 'audience' && (
-                        <Card className="grid gap-4 p-5 sm:p-6">
-                            <div className="grid gap-3 sm:grid-cols-3">
-                                <div className="rounded-lg border border-hairline p-3">
-                                    <p className="text-xs text-label-2">{__('Registered')}</p>
-                                    <p className="mt-1 text-2xl font-semibold tabular-nums">{webinar.registrations_count}</p>
-                                </div>
-                                <div className="rounded-lg border border-hairline p-3">
-                                    <p className="text-xs text-label-2">{__('Attended')}</p>
-                                    <p className="mt-1 text-2xl font-semibold tabular-nums">{webinar.attendees_count}</p>
-                                </div>
-                                <div className="rounded-lg border border-hairline p-3">
-                                    <p className="text-xs text-label-2">{__('CTA clicks')}</p>
-                                    <p className="mt-1 text-2xl font-semibold tabular-nums">{webinar.cta_clicks_count}</p>
-                                </div>
-                            </div>
-                            <p className="text-sm text-muted-foreground">
-                                {__('Public registration page: :path', { path: webinar.public_path })}
-                            </p>
-                        </Card>
+                        <WebinarAudiencePanel workspace={workspace} webinar={webinar} onUpdated={reload} />
                     )}
                 </>
             )}
