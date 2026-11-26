@@ -579,6 +579,134 @@ function XapiIntegration({ company }) {
     );
 }
 
+/** External tools via Composio MCP (OAuth managed per company) (Lot 10, PR 2). */
+function ComposioIntegrations({ company }) {
+    const path = `/api/workspaces/${company.id}/integrations/composio`;
+    const { data, error, reload } = useResource(() => api('GET', path), `composio-${company.id}`);
+    const payload = data?.data ?? null;
+    const [busyToolkit, setBusyToolkit] = useState(null);
+    const [syncing, setSyncing] = useState(false);
+
+    const connect = async (toolkit) => {
+        setBusyToolkit(toolkit);
+        try {
+            const res = await api('POST', `${path}/connect`, { toolkit });
+            const url = res?.data?.redirect_url;
+            if (url) {
+                window.open(url, '_blank', 'noopener,noreferrer');
+                toast.success(__('Complete the sign-in in the Composio window, then click Refresh status.'));
+            }
+            await reload();
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusyToolkit(null);
+        }
+    };
+
+    const sync = async () => {
+        setSyncing(true);
+        try {
+            await api('POST', `${path}/sync`);
+            await reload();
+            toast.success(__('Composio connections synchronized.'));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setSyncing(false);
+        }
+    };
+
+    const disconnect = async (toolkit) => {
+        setBusyToolkit(toolkit);
+        try {
+            await api('DELETE', `${path}/${encodeURIComponent(toolkit)}`);
+            await reload();
+            toast.success(__('Account disconnected.'));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusyToolkit(null);
+        }
+    };
+
+    return (
+        <Card className="p-5 sm:p-6" data-testid="company-composio">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                    <h2 className="text-lg font-semibold">{__('External tools (MCP via Composio)')}</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        {__('Connect your CRM, calendar or messaging tools once via Composio so your webinar funnels and AI presenter can trigger approved actions.')}
+                    </p>
+                </div>
+                {payload && (
+                    <div className="flex items-center gap-2">
+                        <Badge variant={payload.configured ? 'success' : 'warning'}>
+                            {payload.configured ? __('Composio ready') : __('COMPOSIO_API_KEY required')}
+                        </Badge>
+                        <Button variant="outline" size="sm" busy={syncing} disabled={!payload.configured} onClick={sync}>
+                            {__('Refresh status')}
+                        </Button>
+                    </div>
+                )}
+            </div>
+
+            {error && <div className="mt-4"><LoadError error={error} retry={reload} /></div>}
+
+            {payload && (
+                <>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        {(payload.connections ?? []).map((item) => (
+                            <div key={item.toolkit} className="flex items-start justify-between gap-3 rounded-lg border border-hairline p-3.5">
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-sm font-medium text-label-1">{item.name}</span>
+                                        <Badge variant={item.status === 'active' ? 'success' : item.status === 'pending' ? 'warning' : 'default'}>
+                                            {item.status === 'active' ? __('Connected') : item.status === 'pending' ? __('Pending') : __('Not connected')}
+                                        </Badge>
+                                    </div>
+                                    <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
+                                    {item.account_label && <p className="mt-1 text-xs text-label-2">{item.account_label}</p>}
+                                </div>
+                                <div className="shrink-0">
+                                    {item.status === 'active' ? (
+                                        <Button variant="ghost" size="sm" busy={busyToolkit === item.toolkit} onClick={() => disconnect(item.toolkit)}>
+                                            {__('Disconnect')}
+                                        </Button>
+                                    ) : (
+                                        <Button variant="outline" size="sm" busy={busyToolkit === item.toolkit} disabled={!payload.configured} onClick={() => connect(item.toolkit)}>
+                                            {__('Connect')}
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {payload.logs?.length > 0 && (
+                        <div className="mt-5 border-t border-hairline pt-4">
+                            <h3 className="text-sm font-medium">{__('Recent MCP tool executions')}</h3>
+                            <ul className="mt-2 divide-y divide-border">
+                                {payload.logs.slice(0, 10).map((log) => (
+                                    <li key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                                        <span className="font-mono text-label-1">{log.toolkit} · {log.tool_name}</span>
+                                        <div className="flex items-center gap-2">
+                                            <Badge variant={log.status === 'success' ? 'success' : log.status === 'blocked' ? 'warning' : 'destructive'}>
+                                                {log.status}
+                                            </Badge>
+                                            <span className="tabular-nums text-label-2">{instantOf(log.created_at)}</span>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </>
+            )}
+        </Card>
+    );
+}
+
 export function Company() {
     const { role, workspace, reload: reloadSession } = useSession();
     const { data: company, error, loading, reload } = useResource(
@@ -615,6 +743,7 @@ export function Company() {
                     <GuideStyle company={company} />
                     <Reminders company={company} />
                     <XapiIntegration company={company} />
+                    <ComposioIntegrations company={company} />
                     <SupportVisits company={company} />
                     <AssistantNames company={company} reload={reload} />
                     {role === 'owner' && <Transfer company={company} reload={async () => { await reloadSession(); await reload(); }} />}
