@@ -390,6 +390,85 @@ final class CourseFilesTest extends AgentTestCase
         self::assertSame(404, $this->request('POST', "/api/workspaces/{$other->id()}/courses/$again/duplicate", $other->creator)->getStatusCode());
     }
 
+    public function testOrphanCourseFilesArePurgedAndGiveTheirStorageBack(): void
+    {
+        $before = $this->stored();
+        $stale = (new \DateTimeImmutable('-' . (CourseFiles::ORPHAN_HOURS + 2) . ' hours'))->format('Y-m-d H:i:s');
+
+        // 1. Abandoned incomplete upload (> 24h)
+        $abandonedUpload = $this->json($this->request('POST', "$this->base/course-files", $this->c->creator, [
+            'kind' => 'document', 'name' => 'Abandonne.pdf', 'size' => strlen(self::PDF),
+        ]))['data']['id'];
+        $this->connection()->executeStatement(
+            'UPDATE course_file SET created_at = ?, updated_at = ? WHERE id = UNHEX(REPLACE(?, "-", ""))',
+            [$stale, $stale, $abandonedUpload],
+        );
+
+        // 2. Abandoned ready file never attached to any lesson (> 24h)
+        $abandonedReady = $this->send('document', 'Orphelin.pdf', self::PDF . '   ');
+        $this->connection()->executeStatement(
+            'UPDATE course_file SET created_at = ?, updated_at = ? WHERE id = UNHEX(REPLACE(?, "-", ""))',
+            [$stale, $stale, $abandonedReady],
+        );
+
+        // 3. Abandoned failed video (> 24h): quota was already released when it failed, must not be released twice.
+        $worker = ['Authorization' => 'Bearer ' . trim((string) ($_ENV['MEDIA_WORKER_TOKEN'] ?? getenv('MEDIA_WORKER_TOKEN')))];
+        $abandonedFailed = $this->send('video', 'Casse.mp4', self::MP4);
+        for ($i = 0; $i < 3; $i++) {
+            $this->request('POST', '/api/media-worker/jobs/next', null, '{}', $worker);
+            $this->request('POST', "/api/media-worker/jobs/$abandonedFailed/fail", null, ['reason' => 'corrompu'], $worker);
+        }
+        $this->connection()->executeStatement(
+            'UPDATE course_file SET created_at = ?, updated_at = ? WHERE id = UNHEX(REPLACE(?, "-", ""))',
+            [$stale, $stale, $abandonedFailed],
+        );
+
+        // 4. Fresh unattached file (< 24h): must be kept.
+        $freshOrphan = $this->send('document', 'Recent.pdf', self::PDF);
+
+        // 5 & 6. Old (> 24h) files attached to a lesson and a lesson resource: must both be kept.
+        $course = $this->json($this->request('POST', "$this->base/courses", $this->c->creator, ['title' => 'Gardés']))['data'];
+        $coursePath = "$this->base/courses/{$course['id']}";
+        $usedLessonFile = $this->send('document', 'Utilise.pdf', self::PDF . 'X');
+        $lesson = $this->json($this->request('POST', "$coursePath/sections/{$course['sections'][0]['id']}/lessons", $this->c->creator, [
+            'type' => 'document', 'file_id' => $usedLessonFile,
+        ]))['data']['sections'][0]['lessons'][0]['id'];
+        $usedResourceFile = $this->send('attachment', 'Joint.zip', "PK\x03\x04" . str_repeat("\x00", 40));
+        $this->request('POST', "$coursePath/lessons/$lesson/resources", $this->c->creator, ['file_id' => $usedResourceFile]);
+        foreach ([$usedLessonFile, $usedResourceFile] as $keptId) {
+            $this->connection()->executeStatement(
+                'UPDATE course_file SET created_at = ?, updated_at = ? WHERE id = UNHEX(REPLACE(?, "-", ""))',
+                [$stale, $stale, $keptId],
+            );
+        }
+
+        // Trigger through CourseFiles::purgeOrphans() (cross-workspace, just like cron.php).
+        $this->entityManager()->clear();
+        $removed = $this->service(CourseFiles::class)->purgeOrphans();
+        self::assertSame(3, $removed, 'exact 3 stale unattached files purged');
+
+        // Purged files are gone from DB & storage.
+        foreach ([$abandonedUpload, $abandonedReady, $abandonedFailed] as $goneId) {
+            self::assertSame(404, $this->request('GET', "$this->base/course-files/$goneId/content", $this->c->creator)->getStatusCode());
+            self::assertSame(0, (int) $this->connection()->fetchOne(
+                'SELECT COUNT(*) FROM course_file WHERE id = UNHEX(REPLACE(?, "-", ""))',
+                [$goneId],
+            ));
+        }
+
+        // Kept files are intact and readable.
+        foreach ([$freshOrphan, $usedLessonFile, $usedResourceFile] as $keptId) {
+            self::assertSame(200, $this->request('GET', "$this->base/course-files/$keptId/content", $this->c->creator)->getStatusCode());
+        }
+
+        // Storage quota matches ONLY the 3 kept files (no leak, no double-release on the failed video).
+        $expectedStored = $before + strlen(self::PDF) + (strlen(self::PDF) + 1) + 44;
+        self::assertSame($expectedStored, $this->stored());
+
+        // CronEvent listener itself runs cleanly with zero errors.
+        $this->service(\Cron\Infrastructure\Listeners\PurgeOrphanCourseFiles::class)(new \Cron\Domain\Events\CronEvent());
+    }
+
     /**
      * A small file sent whole and made ready.
      *
