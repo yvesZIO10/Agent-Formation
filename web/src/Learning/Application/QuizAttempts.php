@@ -25,8 +25,11 @@ class QuizAttempts
     /** What the network may take on top of the clock. */
     public const GRACE_S = 10;
 
-    public function __construct(private EntityManagerInterface $em, private Quizzes $quizzes)
-    {
+    public function __construct(
+        private EntityManagerInterface $em,
+        private Quizzes $quizzes,
+        private XapiConnector $xapi,
+    ) {
     }
 
     /**
@@ -115,6 +118,7 @@ class QuizAttempts
         // What is kept of the answers: those of its questions, as they were marked.
         $attempt->handIn(array_column($correction, 'given', 'id'), $correction, $score, $passed, $late);
         $this->em->flush();
+        $this->xapi->recordQuizAttempt($lesson, $user, $score, $passed);
 
         return $passed;
     }

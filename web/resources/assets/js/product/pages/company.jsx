@@ -6,8 +6,8 @@ import { api, canManage, humanError, instantOf, upload, useResource, useSubmit }
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
-import { Label, Textarea } from '../ui/input';
-import { Card } from '../ui/misc';
+import { Input, Label, Textarea } from '../ui/input';
+import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { Reminders } from './reminders';
@@ -347,6 +347,238 @@ function GuideStyle({ company }) {
     );
 }
 
+const XAPI_VERB_LABELS = () => ({
+    experienced: __('Experienced'),
+    completed: __('Completed'),
+    passed: __('Passed'),
+    failed: __('Failed'),
+    achieved: __('Certificate earned'),
+});
+
+/** External xAPI (Tin Can) 1.0.3 LRS connector settings & delivery log (Lot 9, PR 3). */
+function XapiIntegration({ company }) {
+    const path = `/api/workspaces/${company.id}/integrations/xapi`;
+    const { data, error, reload } = useResource(() => api('GET', path), `xapi-${company.id}`);
+    const payload = data?.data ?? null;
+
+    const [enabled, setEnabled] = useState(false);
+    const [endpoint, setEndpoint] = useState('');
+    const [authType, setAuthType] = useState('basic');
+    const [authUsername, setAuthUsername] = useState('');
+    const [authSecret, setAuthSecret] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [testing, setTesting] = useState(false);
+    const [retrying, setRetrying] = useState(false);
+
+    useEffect(() => {
+        if (!payload?.config) {
+            return;
+        }
+        setEnabled(Boolean(payload.config.enabled));
+        setEndpoint(payload.config.endpoint || '');
+        setAuthType(payload.config.auth_type || 'basic');
+        setAuthUsername(payload.config.auth_username || '');
+        setAuthSecret('');
+    }, [payload?.config?.updated_at, payload?.config?.endpoint, payload?.config?.enabled, payload?.config?.auth_type]);
+
+    const save = async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        try {
+            const body = {
+                enabled,
+                endpoint,
+                auth_type: authType,
+                auth_username: authUsername,
+            };
+            if (authSecret.trim() !== '') {
+                body.auth_secret = authSecret;
+            }
+            await api('PUT', path, body);
+            setAuthSecret('');
+            await reload();
+            toast.success(__('xAPI connector saved.'));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const testConnection = async () => {
+        setTesting(true);
+        try {
+            const r = await api('POST', `${path}/test`);
+            const res = r?.data ?? r;
+            await reload();
+            if (res?.ok) {
+                toast.success(__('LRS connection verified.'));
+            } else {
+                toast.error(res?.error || __('LRS connection failed.'));
+            }
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setTesting(false);
+        }
+    };
+
+    const retryFailed = async () => {
+        setRetrying(true);
+        try {
+            const r = await api('POST', `${path}/retry`);
+            const res = r?.data ?? r;
+            await reload();
+            toast.success(__('Failed xAPI statements retried (:sent sent).', { sent: res?.flush?.sent ?? 0 }));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setRetrying(false);
+        }
+    };
+
+    const cfg = payload?.config;
+    const summary = payload?.summary ?? { pending: 0, sent: 0, failed: 0 };
+    const deliveries = payload?.deliveries ?? [];
+    const verbs = XAPI_VERB_LABELS();
+
+    return (
+        <Card className="p-5 sm:p-6" data-testid="company-xapi">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                    <h2 className="text-lg font-semibold">{__('xAPI connector (external LRS)')}</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        {__('Send learner progress (lessons, quizzes and certificates) as xAPI 1.0.3 statements to your external LRS.')}
+                    </p>
+                </div>
+                {cfg && (
+                    <Badge variant={cfg.enabled ? 'success' : 'default'}>
+                        {cfg.enabled ? __('Active') : __('Inactive')}
+                    </Badge>
+                )}
+            </div>
+
+            {error && <div className="mt-4"><LoadError error={error} retry={reload} /></div>}
+
+            {cfg && (
+                <>
+                    <form className="mt-4 grid gap-4 sm:max-w-xl" onSubmit={save}>
+                        <label className="flex items-center gap-3 text-sm">
+                            <Switch checked={enabled} onCheckedChange={setEnabled} />
+                            {__('Enable xAPI statement delivery')}
+                        </label>
+
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="xapi-endpoint">{__('LRS HTTPS endpoint')}</Label>
+                            <Input
+                                id="xapi-endpoint"
+                                type="url"
+                                value={endpoint}
+                                onChange={(e) => setEndpoint(e.target.value)}
+                                placeholder="https://lrs.exemple.com/xapi"
+                                maxLength={512}
+                            />
+                        </div>
+
+                        <div className="grid gap-1.5">
+                            <Label>{__('Authentication')}</Label>
+                            <Select
+                                value={authType}
+                                onValueChange={setAuthType}
+                                options={[
+                                    { value: 'basic', label: __('Basic (username and secret key)') },
+                                    { value: 'bearer', label: __('Bearer (API token)') },
+                                ]}
+                            />
+                        </div>
+
+                        {authType === 'basic' && (
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="xapi-username">{__('LRS username / key')}</Label>
+                                <Input
+                                    id="xapi-username"
+                                    type="text"
+                                    value={authUsername}
+                                    onChange={(e) => setAuthUsername(e.target.value)}
+                                    maxLength={255}
+                                    autoComplete="off"
+                                />
+                            </div>
+                        )}
+
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="xapi-secret">{__('Secret key or token')}</Label>
+                            <Input
+                                id="xapi-secret"
+                                type="password"
+                                value={authSecret}
+                                onChange={(e) => setAuthSecret(e.target.value)}
+                                placeholder={cfg.has_secret ? __('Secret saved — leave blank to keep') : __('Enter your LRS secret')}
+                                autoComplete="new-password"
+                            />
+                        </div>
+
+                        {cfg.last_tested_at && (
+                            <p className={`text-xs ${cfg.last_test_ok ? 'text-success' : 'text-destructive'}`}>
+                                {cfg.last_test_ok
+                                    ? __('Last connection test succeeded on :date.', { date: instantOf(cfg.last_tested_at) })
+                                    : __('Last connection test failed on :date: :error', { date: instantOf(cfg.last_tested_at), error: cfg.last_test_error || '—' })}
+                            </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button type="submit" busy={saving}>{__('Save')}</Button>
+                            <Button type="button" variant="outline" busy={testing} disabled={!cfg.endpoint} onClick={testConnection}>
+                                {__('Test connection')}
+                            </Button>
+                            {summary.failed > 0 && (
+                                <Button type="button" variant="outline" busy={retrying} onClick={retryFailed}>
+                                    {__('Retry failed (:count)', { count: summary.failed })}
+                                </Button>
+                            )}
+                        </div>
+                    </form>
+
+                    <div className="mt-5 border-t border-hairline pt-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-medium">{__('Recent xAPI deliveries')}</h3>
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <Badge variant="success">{__('Sent: :n', { n: summary.sent })}</Badge>
+                                <Badge variant="default">{__('Pending: :n', { n: summary.pending })}</Badge>
+                                {summary.failed > 0 && <Badge variant="destructive">{__('Failed: :n', { n: summary.failed })}</Badge>}
+                            </div>
+                        </div>
+
+                        {deliveries.length === 0 ? (
+                            <p className="mt-3 text-sm text-label-2">{__('No xAPI statement queued yet.')}</p>
+                        ) : (
+                            <ul className="mt-3 divide-y divide-border" data-testid="xapi-deliveries">
+                                {deliveries.map((d) => (
+                                    <li key={d.statement_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-sm">
+                                        <div className="min-w-0">
+                                            <span className="font-medium">{verbs[d.verb] ?? d.verb}</span>
+                                            <span className="text-label-2"> · {d.activity_name}</span>
+                                            <span className="text-label-3"> ({d.actor_name})</span>
+                                            {d.last_error && <p className="mt-0.5 text-xs text-destructive">{d.last_error}</p>}
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <Badge variant={d.status === 'sent' ? 'success' : d.status === 'failed' ? 'destructive' : 'warning'}>
+                                                {d.status === 'sent' ? __('Sent') : d.status === 'failed' ? __('Failed') : __('Pending')}
+                                                {d.http_status ? ` · ${d.http_status}` : ''}
+                                            </Badge>
+                                            <span className="tabular-nums text-xs text-label-2">{instantOf(d.sent_at || d.created_at)}</span>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                </>
+            )}
+        </Card>
+    );
+}
+
 export function Company() {
     const { role, workspace, reload: reloadSession } = useSession();
     const { data: company, error, loading, reload } = useResource(
@@ -382,6 +614,7 @@ export function Company() {
                     <Appearance company={company} reload={reload} />
                     <GuideStyle company={company} />
                     <Reminders company={company} />
+                    <XapiIntegration company={company} />
                     <SupportVisits company={company} />
                     <AssistantNames company={company} reload={reload} />
                     {role === 'owner' && <Transfer company={company} reload={async () => { await reloadSession(); await reload(); }} />}
