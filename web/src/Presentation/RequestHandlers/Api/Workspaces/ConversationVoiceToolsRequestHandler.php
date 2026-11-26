@@ -56,23 +56,23 @@ class ConversationVoiceToolsRequestHandler extends ConversationApi implements Re
             throw new ValidationException('The arguments must be a JSON object.', 'arguments');
         }
 
-        if (!$this->turns->claim($conversation)) {
+        // Verify no Claude text turn is running, then release immediately before long tool execution
+        // (spokenTool re-acquires a brief ~10ms lock only for the atomic DB commit).
+        if (!$this->turns->claimWithRetry($conversation)) {
             throw $this->busy();
         }
-        try {
-            $call = $this->turns->spokenTool(
-                $conversation,
-                $this->user($request),
-                (string) $body->call_id,
-                (string) $body->name,
-                $input,
-                $this->sessions->model(),
-                (int) ($body->input_tokens ?? 0),
-                (int) ($body->output_tokens ?? 0),
-            );
-        } finally {
-            $this->turns->release($conversation);
-        }
+        $this->turns->release($conversation);
+
+        $call = $this->turns->spokenTool(
+            $conversation,
+            $this->user($request),
+            (string) $body->call_id,
+            (string) $body->name,
+            $input,
+            $this->sessions->model(),
+            (int) ($body->input_tokens ?? 0),
+            (int) ($body->output_tokens ?? 0),
+        );
 
         return new JsonResponse([
             'message_id' => (string) $call->getMessage()->getId(),

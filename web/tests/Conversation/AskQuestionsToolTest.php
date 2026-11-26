@@ -116,4 +116,33 @@ final class AskQuestionsToolTest extends TestCase
         self::assertSame('a_b_', $clean[0]['id']);
         self::assertSame('#FFF,#123456,#000', $clean[0]['options'][0]['swatch']);
     }
+
+    public function testSanitizeStripsIdenticalSwatchesOnNonVisualQuestions(): void
+    {
+        $clean = AskQuestionsTool::sanitizeQuestions([
+            [
+                'id' => 'public',
+                'question' => 'Quel public ?',
+                'options' => [
+                    ['label' => 'Débutants', 'swatch' => '#F7F5F0,#17202A,#E65A3A'],
+                    ['label' => 'Étudiants', 'swatch' => '#f7f5f0,#17202a,#e65a3a'],
+                    ['label' => 'Professionnels', 'swatch' => '#F7F5F0,#17202A,#E65A3A'],
+                ],
+            ],
+            [
+                'id' => 'style',
+                'question' => 'Quelle ambiance visuelle ?',
+                'options' => [
+                    ['label' => 'Éditorial papier', 'swatch' => '#F6F3EC,#18181B,#5C7C67'],
+                    ['label' => 'Verre liquide', 'swatch' => '#09090B,#FFFFFF,#38BDF8'],
+                ],
+            ],
+        ]);
+
+        self::assertArrayNotHasKey('swatch', $clean[0]['options'][0]);
+        self::assertArrayNotHasKey('swatch', $clean[0]['options'][1]);
+        self::assertArrayNotHasKey('swatch', $clean[0]['options'][2]);
+        self::assertSame('#F6F3EC,#18181B,#5C7C67', $clean[1]['options'][0]['swatch']);
+        self::assertSame('#09090B,#FFFFFF,#38BDF8', $clean[1]['options'][1]['swatch']);
+    }
 }

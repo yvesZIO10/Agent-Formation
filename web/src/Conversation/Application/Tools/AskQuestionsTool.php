@@ -32,7 +32,7 @@ final class AskQuestionsTool implements ConversationTool
             'description' => 'Affiche une carte interactive moderne avec 1 à 4 questions courtes à choix cliquables (et option libre « Autre… ») pour clarifier rapidement une demande ouverte ou proposer 2–3 directions créatives/éditoriales avant de produire. '
                 . 'Outil 100 % libre et non systématique : utilise-le UNIQUEMENT quand une précision débloque vraiment la qualité (brief très vague, public/format/ton indéterminé, hésitation entre plusieurs directions artistiques fortes). '
                 . 'Ne l\'appelle JAMAIS si le créateur a déjà donné un brief précis, s\'il répond déjà à tes questions, ou s\'il te demande de lancer directement. '
-                . 'Rédige des libellés courts (2 à 6 mots), une description d\'une ligne max par option, marque au plus une option `recommended: true` par question, et fournis `swatch` (ex. "#F6F3EC,#18181B,#5C7C67") quand tu proposes des palettes/ambiances visuelles.',
+                . 'Rédige des libellés courts (2 à 6 mots), une description d\'une ligne max par option, marque au plus une option `recommended: true` par question, et ne fournis `swatch` (ex. "#F6F3EC,#18181B,#5C7C67") QUE pour des questions qui comparent des ambiances visuelles / palettes réellement distinctes (jamais sur le public, la durée, le format, le ton ou l\'angle).',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
@@ -85,7 +85,7 @@ final class AskQuestionsTool implements ConversationTool
                                             ],
                                             'swatch' => [
                                                 'type' => 'string',
-                                                'description' => '2 à 4 couleurs hex séparées par des virgules (ex. "#F6F3EC,#18181B,#5C7C67") pour illustrer une ambiance visuelle. Optionnel.',
+                                                'description' => 'UNIQUEMENT pour des choix visuels/couleurs aux palettes distinctes : 2 à 4 couleurs hex séparées par des virgules (ex. "#F6F3EC,#18181B,#5C7C67"). OMETS ce champ pour toute question non visuelle (public, niveau, durée, format, ton, angle).',
                                             ],
                                             'style_id' => [
                                                 'type' => 'string',
@@ -271,6 +271,28 @@ final class AskQuestionsTool implements ConversationTool
             }
             if ($options === []) {
                 continue;
+            }
+            // Strip identical decorative swatches repeated across non-visual options (e.g. audience/duration questions).
+            $normalizedSwatches = [];
+            foreach ($options as $opt) {
+                if (isset($opt['swatch']) && is_string($opt['swatch']) && $opt['swatch'] !== '') {
+                    $normalizedSwatches[strtolower($opt['swatch'])] = true;
+                }
+            }
+            if (count($normalizedSwatches) === 1 && count($options) > 1) {
+                $hasStyleRef = false;
+                foreach ($options as $opt) {
+                    if (isset($opt['style_id']) && $opt['style_id'] !== '') {
+                        $hasStyleRef = true;
+                        break;
+                    }
+                }
+                if (!$hasStyleRef) {
+                    foreach ($options as &$opt) {
+                        unset($opt['swatch']);
+                    }
+                    unset($opt);
+                }
             }
             $out[] = [
                 'id' => (string) $id,

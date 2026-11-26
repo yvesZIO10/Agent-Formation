@@ -48,7 +48,7 @@ class ConversationVoiceItemsRequestHandler extends ConversationApi implements Re
         ]);
         $body = $request->getParsedBody();
 
-        if (!$this->turns->claim($conversation)) {
+        if (!$this->turns->claimWithRetry($conversation)) {
             throw $this->busy();
         }
         try {

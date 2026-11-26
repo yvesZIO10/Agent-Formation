@@ -8,6 +8,7 @@ import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
 import { api, boot, canFollow, canManage, canSeeTeams, cn, humanError, roleLabels, useResource } from './lib';
 import { MemoryDialog, SearchPalette } from './pages/ChatModals';
+import { VoiceProvider } from './pages/VoiceMode.jsx';
 import { Dialog, DialogContent, SheetContent } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -881,35 +882,37 @@ export function AppShell() {
     return (
         <Session.Provider value={session}>
             <Conversations.Provider value={conversations}>
-                <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={chat} wide={/^\/app\/(catalogue|my-courses|learn\/|courses\/[^/]+\/preview|inspiration)/.test(pathname)} sidebar={(props) => <SidebarContent session={session} {...props} />}>
-                    {!chat && user.is_email_verified === false && pathname !== '/app/account' && (
-                        <Alert variant="warning" className="mb-6">
-                            <Mail />
-                            <span>
-                                {__('Your e-mail address is not confirmed yet.')}{' '}
-                                <Link className={badgeLink} to="/app/account">{__('Confirm it')}</Link>
-                            </span>
-                        </Alert>
+                <VoiceProvider>
+                    <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={chat} wide={/^\/app\/(catalogue|my-courses|learn\/|courses\/[^/]+\/preview|inspiration)/.test(pathname)} sidebar={(props) => <SidebarContent session={session} {...props} />}>
+                        {!chat && user.is_email_verified === false && pathname !== '/app/account' && (
+                            <Alert variant="warning" className="mb-6">
+                                <Mail />
+                                <span>
+                                    {__('Your e-mail address is not confirmed yet.')}{' '}
+                                    <Link className={badgeLink} to="/app/account">{__('Confirm it')}</Link>
+                                </span>
+                            </Alert>
+                        )}
+                        <Outlet />
+                    </Frame>
+                    {canSeeTeams(session.role) && (
+                        <>
+                            <SearchPalette
+                                open={conversations.searchOpen}
+                                onOpenChange={conversations.setSearchOpen}
+                                workspace={user.workspace}
+                                threads={conversations.threads}
+                                onNewChat={conversations.create}
+                                onOpenMemory={conversations.openMemory}
+                            />
+                            <MemoryDialog
+                                open={conversations.memoryOpen}
+                                onOpenChange={conversations.setMemoryOpen}
+                                workspace={user.workspace}
+                            />
+                        </>
                     )}
-                    <Outlet />
-                </Frame>
-                {canSeeTeams(session.role) && (
-                    <>
-                        <SearchPalette
-                            open={conversations.searchOpen}
-                            onOpenChange={conversations.setSearchOpen}
-                            workspace={user.workspace}
-                            threads={conversations.threads}
-                            onNewChat={conversations.create}
-                            onOpenMemory={conversations.openMemory}
-                        />
-                        <MemoryDialog
-                            open={conversations.memoryOpen}
-                            onOpenChange={conversations.setMemoryOpen}
-                            workspace={user.workspace}
-                        />
-                    </>
-                )}
+                </VoiceProvider>
             </Conversations.Provider>
         </Session.Provider>
     );

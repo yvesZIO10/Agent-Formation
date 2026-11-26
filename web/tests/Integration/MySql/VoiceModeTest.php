@@ -147,6 +147,11 @@ final class VoiceModeTest extends AgentTestCase
         self::assertSame('done', $tool['tool_call']['status']);
         self::assertSame(['ok' => true], json_decode($tool['output'], true));
 
+        // Idempotency: retrying the same call_id returns the stored result without re-running the tool.
+        $retry = $this->called($id, 'call_1', 'get_job_status', '{"request_id":"x"}', 0, 0);
+        self::assertSame(['get_job_status'], $this->ran, 'Retried call_id must not re-execute the tool.');
+        self::assertSame($tool['tool_call']['tool_call_id'], $retry['tool_call']['tool_call_id']);
+
         $thread = $this->json($this->request('GET', "$this->base/$id", $this->c->creator));
         self::assertSame(['Où en est ma demande ?', '', 'Elle est en cours.'], array_column($thread['messages'], 'text'));
         self::assertSame([false, false, false], array_column($thread['messages'], 'note'), 'Spoken answers are not notes.');
