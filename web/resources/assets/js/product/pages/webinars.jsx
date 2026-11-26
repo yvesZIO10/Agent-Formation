@@ -441,6 +441,11 @@ export function WebinarStudio() {
                                 <Badge variant={(statuses[webinar.status] ?? { variant: 'default' }).variant}>
                                     {(statuses[webinar.status] ?? { label: webinar.status }).label}
                                 </Badge>
+                                <Button variant="default" size="sm" asChild>
+                                    <Link to={`/app/webinars/${webinar.id}/rehearsal`}>
+                                        <Radio className="size-3.5" />{__('Rehearse with AI')}
+                                    </Link>
+                                </Button>
                                 <Button
                                     variant="outline"
                                     size="sm"

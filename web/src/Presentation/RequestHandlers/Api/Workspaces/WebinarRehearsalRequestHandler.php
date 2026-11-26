@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Workspaces;
+
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use InvalidArgumentException;
+use Learning\Application\WebinarLiveSessions;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
+use Presentation\Exceptions\NotFoundException;
+use Presentation\Response\JsonResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use RuntimeException;
+use User\Domain\Entities\UserEntity;
+
+/**
+ * Creator Rehearsal (`dry_run`) API for testing the AI webinar presenter privately
+ * before opening registrations (Lot 10, PR 3). Restricted to `Permission::TRAINING_REQUEST`.
+ */
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/state', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/session', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/tools', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/turns', method: RequestMethod::POST)]
+class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHandlerInterface
+{
+    public function __construct(
+        private WorkspaceAccessControl $ac,
+        private WebinarLiveSessions $live,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var UserEntity $user */
+        $user = $request->getAttribute(UserEntity::class);
+        $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        $ctx = $this->live->resolveDryRunContext($workspace, $user, (string) $request->getAttribute('wid'));
+        if ($ctx === null) {
+            throw new NotFoundException(param: 'wid');
+        }
+
+        $path = $request->getUri()->getPath();
+        $method = $request->getMethod();
+        $decoded = json_decode((string) json_encode($request->getParsedBody()), true);
+        $body = is_array($decoded) ? $decoded : [];
+
+        try {
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/session')) {
+                $sdp = is_string($body['sdp'] ?? null) ? trim($body['sdp']) : '';
+                if ($sdp === '' || strlen($sdp) > 65536) {
+                    throw new InvalidArgumentException('Offre SDP WebRTC invalide.');
+                }
+
+                return new JsonResponse($this->live->openLiveSession($ctx, $sdp), headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/tools')) {
+                $name = is_string($body['name'] ?? null) ? trim($body['name']) : '';
+                $args = is_array($body['arguments'] ?? null)
+                    ? $body['arguments']
+                    : (is_string($body['arguments'] ?? null) ? (json_decode($body['arguments'], true) ?: []) : []);
+                $res = $this->live->executeTool($ctx, $name, is_array($args) ? $args : []);
+
+                return new JsonResponse([
+                    'data' => $res,
+                    'output' => json_encode($res['output'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                ], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/turns')) {
+                $kind = is_string($body['kind'] ?? null) ? $body['kind'] : 'participant_q';
+                $content = is_string($body['content'] ?? null) ? $body['content'] : '';
+                $pos = isset($body['slide_position']) && is_numeric($body['slide_position']) ? (int) $body['slide_position'] : null;
+
+                return new JsonResponse(['data' => $this->live->recordTurn($ctx, $kind, $content, $pos)], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
+            }
+        } catch (InvalidArgumentException $e) {
+            throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_rehearsal_request');
+        } catch (RuntimeException $e) {
+            throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::SERVICE_UNAVAILABLE, errorCode: 'voice_unavailable');
+        }
+
+        return new JsonResponse(['data' => $this->live->roomState($ctx)], headers: ['Cache-Control' => 'no-store']);
+    }
+}

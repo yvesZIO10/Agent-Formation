@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api;
+
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Path;
+use Easy\Router\Attributes\Route;
+use InvalidArgumentException;
+use Learning\Application\WebinarLiveSessions;
+use Presentation\Exceptions\HttpException;
+use Presentation\Exceptions\UnauthorizedException;
+use Presentation\RequestHandlers\AbstractRequestHandler;
+use Presentation\Response\JsonResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use RuntimeException;
+
+/**
+ * Public Registrant Live Webinar Room API (`/api/public/webinars/{slug}/live/*`) (Lot 10, PR 3).
+ * Every call requires the registrant's personal access token matched via SHA-256 hash.
+ */
+#[Path('/api/public/webinars')]
+#[Route(path: '/[:slug]/live/state', method: RequestMethod::GET)]
+#[Route(path: '/[:slug]/live/session', method: RequestMethod::POST)]
+#[Route(path: '/[:slug]/live/tools', method: RequestMethod::POST)]
+#[Route(path: '/[:slug]/live/turns', method: RequestMethod::POST)]
+#[Route(path: '/[:slug]/live/polls/[uuid:sid]/vote', method: RequestMethod::POST)]
+class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
+{
+    public function __construct(private WebinarLiveSessions $live)
+    {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $slug = (string) $request->getAttribute('slug');
+        $path = $request->getUri()->getPath();
+        $method = $request->getMethod();
+        $body = self::body($request);
+        $token = $method === RequestMethod::GET->value
+            ? (string) ($request->getQueryParams()['token'] ?? '')
+            : (string) ($body['token'] ?? $request->getQueryParams()['token'] ?? '');
+
+        $ctx = $this->live->resolvePublicContext($slug, $token);
+        if ($ctx === null) {
+            throw new UnauthorizedException('Lien d’accès au webinaire invalide ou expiré.');
+        }
+
+        try {
+            if ($method === RequestMethod::GET->value && str_ends_with($path, '/live/state')) {
+                return new JsonResponse(['data' => $this->live->roomState($ctx)], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/session')) {
+                $sdp = is_string($body['sdp'] ?? null) ? trim($body['sdp']) : '';
+                if ($sdp === '' || strlen($sdp) > 65536) {
+                    throw new InvalidArgumentException('Offre SDP WebRTC invalide.');
+                }
+
+                return new JsonResponse($this->live->openLiveSession($ctx, $sdp), headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/tools')) {
+                $name = is_string($body['name'] ?? null) ? trim($body['name']) : '';
+                $args = is_array($body['arguments'] ?? null)
+                    ? $body['arguments']
+                    : (is_string($body['arguments'] ?? null) ? (json_decode($body['arguments'], true) ?: []) : []);
+                $res = $this->live->executeTool($ctx, $name, is_array($args) ? $args : []);
+
+                return new JsonResponse([
+                    'data' => $res,
+                    'output' => json_encode($res['output'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                ], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/turns')) {
+                $kind = is_string($body['kind'] ?? null) ? $body['kind'] : 'participant_q';
+                $content = is_string($body['content'] ?? null) ? $body['content'] : '';
+                $pos = isset($body['slide_position']) && is_numeric($body['slide_position']) ? (int) $body['slide_position'] : null;
+
+                return new JsonResponse(['data' => $this->live->recordTurn($ctx, $kind, $content, $pos)], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/vote')) {
+                $sid = (string) $request->getAttribute('sid');
+                $opt = isset($body['option_index']) && is_numeric($body['option_index']) ? (int) $body['option_index'] : -1;
+
+                return new JsonResponse(['data' => $this->live->votePoll($ctx, $sid, $opt)], headers: ['Cache-Control' => 'no-store']);
+            }
+        } catch (InvalidArgumentException $e) {
+            throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_live_request');
+        } catch (RuntimeException $e) {
+            throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::FORBIDDEN, errorCode: 'live_tool_refused');
+        }
+
+        return new JsonResponse(['data' => $this->live->roomState($ctx)], headers: ['Cache-Control' => 'no-store']);
+    }
+
+    /** @return array<string,mixed> */
+    private static function body(ServerRequestInterface $request): array
+    {
+        $decoded = json_decode((string) json_encode($request->getParsedBody()), true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+}
