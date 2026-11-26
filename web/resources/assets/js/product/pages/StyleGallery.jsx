@@ -198,7 +198,7 @@ export function InspirationMasonry({
     }
 
     return (
-        <div className={cn('grid gap-4', bottomPaddingClass)} data-testid="style-dna-gallery">
+        <div className={cn('flex w-full min-w-0 flex-col gap-4', bottomPaddingClass)} data-testid="style-dna-gallery">
             {showHeader && (
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -210,7 +210,7 @@ export function InspirationMasonry({
             )}
 
             {/* Category filter bar (Kimi / Pinterest style horizontal pills) */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 {categoryPills.map((pill) => (
                     <button
                         key={pill.id}
@@ -228,7 +228,7 @@ export function InspirationMasonry({
                     </button>
                 ))}
                 {showSearch && (
-                    <div className="relative ml-auto min-w-52">
+                    <div className="relative w-full sm:ml-auto sm:w-56">
                         <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-label-3" />
                         <input
                             type="search"
@@ -244,7 +244,7 @@ export function InspirationMasonry({
 
             {/* Pinterest-style multi-column masonry grid */}
             {category === 'templates' ? (
-                <div className={columnsClass} data-testid="pinterest-masonry">
+                <div className={cn('w-full min-w-0', columnsClass)} data-testid="pinterest-masonry">
                     {filteredTemplates.map((t) => (
                         <button
                             key={t.title}
@@ -265,7 +265,7 @@ export function InspirationMasonry({
                     Essayez un autre mot-clé ou affichez la sélection « À la une ».
                 </EmptyState>
             ) : (
-                <div className={columnsClass} data-testid="pinterest-masonry">
+                <div className={cn('w-full min-w-0', columnsClass)} data-testid="pinterest-masonry">
                     {filteredStyles.map((style) => {
                         const colors = parseSwatch(style.swatch);
                         return (

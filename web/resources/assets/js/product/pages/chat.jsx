@@ -2247,17 +2247,14 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             {messages.length === 0 ? (
                 // Empty thread: Kimi / Pinterest-style Inspiration masonry gallery by category with floating bottom composer.
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="chat-home-inspiration">
-                    <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 sm:px-8">
-                        <div className="mx-auto w-full max-w-[1360px]">
+                    <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 pt-3 sm:px-8">
+                        <div className="mx-auto w-full min-w-0 max-w-[1360px]">
                             <InspirationMasonry
                                 workspace={workspace}
                                 showHeader
                                 includeTemplates
                                 allowDirectSend
                                 actionLabel="Injecter dans le chat"
-                                greeting={user?.first_name
-                                    ? `Bonjour ${user.first_name} — choisissez une direction ou écrivez votre demande ci-dessous.`
-                                    : 'Choisissez une direction artistique ou écrivez votre demande ci-dessous.'}
                                 bottomPaddingClass="pb-52"
                                 onApplyPrompt={(prompt, opts) => {
                                     if (opts?.sendImmediately) {
