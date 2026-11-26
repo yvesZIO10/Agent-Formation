@@ -2,6 +2,7 @@
 //! en fait du HLS chiffré en AES-128 (1080p, 720p, 360p, jamais plus grand que la source), l'image d'aperçu et une
 //! miniature par chapitre, puis rend la clé à la plateforme, qui la garde chiffrée. Il ne parle qu'à la plateforme, par
 //! son jeton ; le stockage, il ne le voit que par des liens signés.
+mod epissure;
 mod hls;
 mod hyperframes;
 mod montage;
@@ -94,6 +95,7 @@ fn traiter(plateforme: &Plateforme, travail: &Path, tache: &Value) {
         Some("preview") => apercevoir(plateforme, &dossier, tache),
         Some("preview_2d") => apercevoir_2d(plateforme, &dossier, tache),
         Some("render_2d") => rendre_2d(plateforme, &dossier, tache),
+        Some("splice_chapters") => episser(plateforme, &dossier, tache),
         _ => preparer(plateforme, &dossier, tache),
     };
     let _ = fs::remove_dir_all(&dossier);
@@ -1133,8 +1135,137 @@ fn recuperer(http: &Agent, url: &str, fichier: &Path) -> Result<(), String> {
     fs::write(fichier, octets).map_err(|e| e.to_string())
 }
 
+/// Assemblage partiel par chapitre (Lot 8, PR 2) : conserve les chapitres intacts de la vidéo
+/// publiée, insère uniquement les chapitres refilmés, téléverse le nouveau master puis génère le HLS.
+fn episser(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(), String> {
+    let id = tache["id"].as_str().unwrap_or_default();
+    fs::create_dir_all(dossier.join("hls")).map_err(|e| e.to_string())?;
+
+    let base_source = dossier.join("base_source.mp4");
+    telecharger_verifie(
+        &plateforme.http,
+        tache["base_source_url"].as_str().unwrap_or_default(),
+        &base_source,
+        tache["base_size"].as_u64(),
+        tache["base_sha256"].as_str(),
+    )?;
+    let patch_source = dossier.join("patch_source.mp4");
+    telecharger_verifie(
+        &plateforme.http,
+        tache["patch_source_url"].as_str().unwrap_or_default(),
+        &patch_source,
+        tache["patch_size"].as_u64(),
+        tache["patch_sha256"].as_str(),
+    )?;
+
+    let lire_chapitres = |cle: &str| -> Vec<montage::Chapitre> {
+        tache[cle]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| {
+                Some(montage::Chapitre {
+                    etape: c["step"].as_u64()?,
+                    debut: c["start_ms"].as_u64()?,
+                    fin: c["end_ms"].as_u64()?,
+                    clic: c["click_ms"].as_u64(),
+                    pause: c["pause_ms"].as_u64().unwrap_or(0).min(10_000),
+                })
+            })
+            .collect()
+    };
+    let base_chapitres = lire_chapitres("base_chapters");
+    let patch_chapitres = lire_chapitres("patch_chapters");
+    let plan = epissure::planifier_epissure(&base_chapitres, &patch_chapitres)?;
+
+    let master = dossier.join("merged_source.mp4");
+    let (merged_size, merged_sha256) = epissure::epissoyer(&base_source, &patch_source, &plan, &master)?;
+
+    if let Some(upload_url) = tache["merged_source_upload_url"].as_str().filter(|u| !u.is_empty()) {
+        envoyer(&plateforme.http, upload_url, &master)?;
+    }
+
+    let debuts: Vec<(u64, u64, u64)> = plan
+        .chapitres
+        .iter()
+        .map(|c| {
+            (
+                c.etape,
+                c.debut,
+                c.clic.unwrap_or(c.fin.saturating_sub(150).max(c.debut)),
+            )
+        })
+        .collect();
+    let prefixe = tache["prefix"].as_str().unwrap_or_default();
+    let fait = hls::preparer(&master, &dossier.join("hls"), &debuts, prefixe)?;
+
+    let noms = fait.fichiers.clone();
+    let mut liens = serde_json::Map::new();
+    for paquet in noms.chunks(PAQUET_LIENS) {
+        match plateforme.appel(&format!("/jobs/{id}/uploads"), json!({"files": paquet}))? {
+            (200, corps) => liens.extend(corps["urls"].as_object().cloned().unwrap_or_default()),
+            (statut, corps) => {
+                return Err(format!("liens refusés ({statut}) : {}", corps["message"]));
+            }
+        }
+    }
+    for nom in &noms {
+        let url = liens
+            .get(nom)
+            .and_then(Value::as_str)
+            .ok_or(format!("pas de lien pour {nom}"))?;
+        envoyer(&plateforme.http, url, &dossier.join("hls").join(nom))?;
+    }
+
+    let rendus: Vec<Value> = fait
+        .rendus
+        .iter()
+        .map(|r| json!({"playlist": r.playlist, "height": r.hauteur, "width": r.largeur, "bandwidth": r.debit}))
+        .collect();
+    let chapitres_json: Vec<Value> = plan
+        .chapitres
+        .iter()
+        .map(|c| {
+            let mut ch = json!({
+                "step": c.etape,
+                "start_ms": c.debut.min(fait.duree_ms),
+                "end_ms": c.fin.min(fait.duree_ms).max(c.debut.min(fait.duree_ms)),
+            });
+            if let Some(k) = c.clic {
+                ch["click_ms"] = json!(k.min(fait.duree_ms));
+            }
+            ch
+        })
+        .collect();
+    let corps = json!({
+        "duration_ms": fait.duree_ms,
+        "renditions": rendus,
+        "poster": fait.apercu,
+        "thumbnails": fait.miniatures.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
+        "guide": fait.guide.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
+        "key": base64::engine::general_purpose::STANDARD.encode(fait.cle),
+        "chapters": chapitres_json,
+        "merged_size": merged_size,
+        "merged_sha256": merged_sha256,
+    });
+    match plateforme.appel(&format!("/jobs/{id}/complete"), corps)? {
+        (200, _) => Ok(()),
+        (statut, corps) => Err(format!("résultat refusé ({statut}) : {}", corps["message"])),
+    }
+}
+
 /// La source, par un lien signé, vérifiée : la taille et l'empreinte que le poste a annoncées.
 fn telecharger(http: &Agent, url: &str, fichier: &Path, tache: &Value) -> Result<(), String> {
+    telecharger_verifie(http, url, fichier, tache["size"].as_u64(), tache["sha256"].as_str())
+}
+
+fn telecharger_verifie(
+    http: &Agent,
+    url: &str,
+    fichier: &Path,
+    taille_attendue: Option<u64>,
+    sha_attendu: Option<&str>,
+) -> Result<(), String> {
     let mut reponse = http
         .get(url)
         .call()
@@ -1165,7 +1296,7 @@ fn telecharger(http: &Agent, url: &str, fichier: &Path, tache: &Value) -> Result
         .iter()
         .map(|o| format!("{o:02x}"))
         .collect();
-    if Some(total) != tache["size"].as_u64() || Some(hex.as_str()) != tache["sha256"].as_str() {
+    if Some(total) != taille_attendue || Some(hex.as_str()) != sha_attendu {
         return Err("la source ne correspond pas à ce que le poste a annoncé".into());
     }
     Ok(())

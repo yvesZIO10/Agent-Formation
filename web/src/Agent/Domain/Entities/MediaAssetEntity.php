@@ -524,6 +524,31 @@ class MediaAssetEntity implements WorkspaceScoped
         $this->touch();
     }
 
+    /**
+     * Completes an incremental chapter splice (Lot 8, PR 2): replaces metadata with the spliced master
+     * and recalculated chapters while keeping `reviewStatus` intact (`pending_validation`).
+     *
+     * @param array<string,mixed> $output
+     * @param list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}> $chapters
+     */
+    public function spliced(
+        array $output,
+        string $encryptedKey,
+        int $durationMs,
+        array $chapters,
+        ?int $mergedSize = null,
+        ?string $mergedSha256 = null,
+    ): void {
+        if ($mergedSize !== null && $mergedSize > 0) {
+            $this->size = (string) $mergedSize;
+        }
+        if ($mergedSha256 !== null && preg_match('/\A[0-9a-f]{64}\z/i', $mergedSha256) === 1) {
+            $this->sha256 = strtolower($mergedSha256);
+        }
+        $this->chapters = $chapters;
+        $this->ready($output, $encryptedKey, $durationMs);
+    }
+
     public function fail(string $reason): void
     {
         $this->status = self::FAILED;
