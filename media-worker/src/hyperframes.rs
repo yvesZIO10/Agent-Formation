@@ -800,8 +800,10 @@ pub fn rendre_cinema_mp4(
             let texte = fs::read_to_string(&journal).unwrap_or_default();
             let trimmed = texte.trim().to_string();
             let chars: Vec<char> = trimmed.chars().collect();
-            let extrait: String = if chars.len() > 400 {
-                chars[chars.len() - 400..].iter().collect()
+            let extrait: String = if chars.len() > 420 {
+                let head: String = chars[..200].iter().collect();
+                let tail: String = chars[chars.len() - 200..].iter().collect();
+                format!("{head} … {tail}")
             } else {
                 trimmed
             };
