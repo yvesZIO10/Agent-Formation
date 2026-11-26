@@ -1,0 +1,750 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+    ArrowDown, ArrowLeft, ArrowUp, Calendar, Copy, ExternalLink, Film, ListOrdered, MessageSquarePlus, Plus, Radio, Sparkles, Trash2, Users,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { __ } from '../../base/translate';
+import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { api, canSeeTeams, humanError, instantOf, useResource } from '../lib';
+import { useSession } from '../shell';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
+import { Input, Label, Textarea } from '../ui/input';
+import { Badge, Card } from '../ui/misc';
+import { Select } from '../ui/select';
+
+const STATUS_META = () => ({
+    draft: { label: __('Draft'), variant: 'default' },
+    scheduled: { label: __('Scheduled'), variant: 'warning' },
+    live: { label: __('Live'), variant: 'success' },
+    ended: { label: __('Ended'), variant: 'outline' },
+    archived: { label: __('Archived'), variant: 'default' },
+});
+
+const SCHEDULE_OPTIONS = () => [
+    { value: 'fixed', label: __('Fixed date and time') },
+    { value: 'evergreen', label: __('Evergreen (on demand)') },
+    { value: 'both', label: __('Fixed date + on demand') },
+];
+
+const VOICE_OPTIONS = () => [
+    { value: 'brise', label: 'Brise' },
+    { value: 'sillage', label: 'Sillage' },
+    { value: 'marin', label: 'Marin' },
+    { value: 'cedar', label: 'Cedar' },
+];
+
+const SLIDE_KIND_OPTIONS = () => [
+    { value: 'slide', label: __('Editorial slide') },
+    { value: 'tutorial_video', label: __('Library tutorial / video') },
+    { value: 'poll', label: __('Interactive poll') },
+    { value: 'cta', label: __('Call to action (CTA)') },
+];
+
+function formatDateTimeInput(ts) {
+    if (!ts) {
+        return '';
+    }
+    const d = new Date(ts * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function emptySlide(kind = 'slide') {
+    if (kind === 'poll') {
+        return {
+            kind,
+            title: __('Interactive poll'),
+            duration_sec: 90,
+            speaker_notes: '',
+            media_asset_id: null,
+            content: { question: '', options: ['', ''] },
+        };
+    }
+    if (kind === 'cta') {
+        return {
+            kind,
+            title: __('Next step'),
+            duration_sec: 120,
+            speaker_notes: '',
+            media_asset_id: null,
+            content: { heading: '', body: '', button_label: '', button_url: '' },
+        };
+    }
+    return {
+        kind,
+        title: kind === 'tutorial_video' ? __('Product demo') : __('New slide'),
+        duration_sec: kind === 'tutorial_video' ? 180 : 120,
+        speaker_notes: '',
+        media_asset_id: null,
+        content: { heading: '', bullets: [''], highlight: '' },
+    };
+}
+
+/** Create webinar modal from the list screen. */
+function CreateWebinarDialog({ workspace, onCreated }) {
+    const [open, setOpen] = useState(false);
+    const [title, setTitle] = useState('');
+    const [subtitle, setSubtitle] = useState('');
+    const [scheduleMode, setScheduleMode] = useState('fixed');
+    const [durationMin, setDurationMin] = useState('30');
+    const [busy, setBusy] = useState(false);
+
+    const submit = async (e) => {
+        e.preventDefault();
+        if (!title.trim()) {
+            return;
+        }
+        setBusy(true);
+        try {
+            const res = await api('POST', `/api/workspaces/${workspace.id}/webinars`, {
+                title: title.trim(),
+                subtitle: subtitle.trim() || null,
+                schedule_mode: scheduleMode,
+                duration_min: Number(durationMin) || 30,
+                slides: [
+                    {
+                        kind: 'slide',
+                        title: __('Welcome & agenda'),
+                        duration_sec: 120,
+                        speaker_notes: __('Welcome participants and introduce the webinar agenda.'),
+                        content: { heading: title.trim(), bullets: [subtitle.trim() || __('Live presentation and Q&A')] },
+                    },
+                ],
+            });
+            setOpen(false);
+            setTitle('');
+            setSubtitle('');
+            toast.success(__('Webinar created.'));
+            onCreated?.(res.data);
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button data-testid="new-webinar-btn"><Plus className="size-4" />{__('New webinar')}</Button>
+            </DialogTrigger>
+            <DialogContent title={__('New live webinar')} description={__('Prepare a presentation hosted live by your AI presenter with its registration funnel.')}>
+                <form className="grid gap-4 py-2" onSubmit={submit}>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="wb-new-title">{__('Title')}</Label>
+                        <Input
+                            id="wb-new-title"
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                            placeholder={__('e.g. Live product demo: automated invoicing')}
+                            maxLength={160}
+                            required
+                            autoFocus
+                        />
+                    </div>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="wb-new-sub">{__('Promise')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
+                        <Input
+                            id="wb-new-sub"
+                            value={subtitle}
+                            onChange={(e) => setSubtitle(e.target.value)}
+                            placeholder={__('One sentence displayed on the registration page')}
+                            maxLength={260}
+                        />
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid gap-1.5">
+                            <Label>{__('Schedule mode')}</Label>
+                            <Select value={scheduleMode} onValueChange={setScheduleMode} options={SCHEDULE_OPTIONS()} />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="wb-new-dur">{__('Duration (min)')}</Label>
+                            <Input
+                                id="wb-new-dur"
+                                type="number"
+                                min={5}
+                                max={240}
+                                value={durationMin}
+                                onChange={(e) => setDurationMin(e.target.value)}
+                            />
+                        </div>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" onClick={() => setOpen(false)}>{__('Cancel')}</Button>
+                        <Button type="submit" busy={busy}>{__('Create')}</Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/** List of company webinars (/app/webinars). */
+export function Webinars() {
+    const { role, workspace } = useSession();
+    const navigate = useNavigate();
+    const { data, error, loading, reload } = useResource(
+        () => api('GET', `/api/workspaces/${workspace.id}/webinars`),
+        `webinars-${workspace.id}`,
+    );
+
+    if (!canSeeTeams(role)) {
+        return <><PageHeader title={__('Webinars')} /><Forbidden /></>;
+    }
+
+    const list = data?.data ?? [];
+    const statuses = STATUS_META();
+
+    const duplicate = async (wid) => {
+        try {
+            const res = await api('POST', `/api/workspaces/${workspace.id}/webinars/${wid}/duplicate`);
+            toast.success(__('Webinar duplicated.'));
+            navigate(`/app/webinars/${res.data.id}`);
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
+
+    return (
+        <>
+            <PageHeader
+                title={__('Webinars')}
+                description={__('Interactive live webinars hosted by your AI presenter, with registration pages, external MCP tools and LMS replays.')}
+                actions={(
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            variant="outline"
+                            onClick={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare a live webinar about: ') } })}
+                        >
+                            <Sparkles className="size-4" />{__('Draft with the agent')}
+                        </Button>
+                        <CreateWebinarDialog workspace={workspace} onCreated={(w) => navigate(`/app/webinars/${w.id}`)} />
+                    </div>
+                )}
+            />
+
+            {loading && !data && <Loading />}
+            {error && <LoadError error={error} retry={reload} />}
+
+            {data && list.length === 0 && (
+                <EmptyState
+                    icon={Radio}
+                    title={__('No webinar yet')}
+                    action={<CreateWebinarDialog workspace={workspace} onCreated={(w) => navigate(`/app/webinars/${w.id}`)} />}
+                >
+                    {__('Ask the agent to prepare a live demo or training webinar, or build your Run-of-Show here.')}
+                </EmptyState>
+            )}
+
+            {data && list.length > 0 && (
+                <div className="grid gap-3 md:grid-cols-2" data-testid="webinars-list">
+                    {list.map((w) => {
+                        const st = statuses[w.status] ?? { label: w.status, variant: 'default' };
+                        return (
+                            <Card key={w.id} className="flex flex-col justify-between gap-4 p-5">
+                                <div className="grid gap-2">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <Link to={`/app/webinars/${w.id}`} className="text-base font-semibold text-label-1 hover:underline">
+                                            {w.title}
+                                        </Link>
+                                        <Badge variant={st.variant}>{st.label}</Badge>
+                                    </div>
+                                    {w.subtitle && <p className="text-sm text-muted-foreground">{w.subtitle}</p>}
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-label-2">
+                                        <span className="inline-flex items-center gap-1">
+                                            <ListOrdered className="size-3.5" />
+                                            {__(':n slide(s)', { n: w.slides_count })}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1">
+                                            <Calendar className="size-3.5" />
+                                            {w.starts_at ? instantOf(w.starts_at) : (w.schedule_mode === 'evergreen' ? __('On demand') : __('Date to set'))}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1">
+                                            <Users className="size-3.5" />
+                                            {__(':n registered', { n: w.registrations_count })}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
+                                    <span className="truncate font-mono text-xs text-label-3">{w.public_path}</span>
+                                    <div className="flex items-center gap-1.5">
+                                        <Button variant="ghost" size="sm" onClick={() => duplicate(w.id)}>
+                                            <Copy className="size-3.5" />{__('Duplicate')}
+                                        </Button>
+                                        <Button variant="outline" size="sm" asChild>
+                                            <Link to={`/app/webinars/${w.id}`}>{__('Open studio')}</Link>
+                                        </Button>
+                                    </div>
+                                </div>
+                            </Card>
+                        );
+                    })}
+                </div>
+            )}
+        </>
+    );
+}
+
+/** Studio detail screen (/app/webinars/:id). */
+export function WebinarStudio() {
+    const { id } = useParams();
+    const { role, workspace } = useSession();
+    const navigate = useNavigate();
+    const [tab, setTab] = useState('deck');
+
+    const { data, error, loading, reload } = useResource(
+        () => api('GET', `/api/workspaces/${workspace.id}/webinars/${id}`),
+        `webinar-${workspace.id}-${id}`,
+    );
+    const { data: libraryRes } = useResource(
+        () => api('GET', `/api/workspaces/${workspace.id}/library`),
+        `webinar-library-${workspace.id}`,
+    );
+
+    const webinar = data?.data ?? null;
+    const tutorials = (libraryRes?.data ?? []).filter((t) => t.video?.id && t.video?.status === 'ready');
+
+    const [slides, setSlides] = useState([]);
+    const [savingSlides, setSavingSlides] = useState(false);
+
+    const [meta, setMeta] = useState(null);
+    const [savingMeta, setSavingMeta] = useState(false);
+
+    useEffect(() => {
+        if (!webinar) {
+            return;
+        }
+        setSlides(webinar.slides ?? []);
+        setMeta({
+            title: webinar.title || '',
+            subtitle: webinar.subtitle || '',
+            description: webinar.description || '',
+            status: webinar.status || 'draft',
+            schedule_mode: webinar.schedule_mode || 'fixed',
+            starts_at: formatDateTimeInput(webinar.starts_at),
+            duration_min: String(webinar.duration_min || 30),
+            timezone: webinar.timezone || 'Europe/Paris',
+            max_seats: webinar.max_seats ? String(webinar.max_seats) : '',
+            voice: webinar.voice || 'brise',
+            presenter_instructions: webinar.presenter_instructions || '',
+            cta_label: webinar.cta?.label || '',
+            cta_url: webinar.cta?.url || '',
+            cta_description: webinar.cta?.description || '',
+        });
+    }, [webinar?.updated_at, webinar?.id]);
+
+    if (!canSeeTeams(role)) {
+        return <><PageHeader title={__('Webinar studio')} /><Forbidden /></>;
+    }
+
+    const updateSlide = (index, patch) => {
+        setSlides((cur) => cur.map((s, i) => (i === index ? { ...s, ...patch } : s)));
+    };
+
+    const moveSlide = (index, delta) => {
+        setSlides((cur) => {
+            const next = [...cur];
+            const target = index + delta;
+            if (target < 0 || target >= next.length) {
+                return cur;
+            }
+            [next[index], next[target]] = [next[target], next[index]];
+            return next;
+        });
+    };
+
+    const saveDeck = async () => {
+        setSavingSlides(true);
+        try {
+            await api('PUT', `/api/workspaces/${workspace.id}/webinars/${id}/slides`, { slides });
+            await reload();
+            toast.success(__('Run-of-show saved.'));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setSavingSlides(false);
+        }
+    };
+
+    const saveMeta = async (e) => {
+        e.preventDefault();
+        if (!meta) {
+            return;
+        }
+        setSavingMeta(true);
+        try {
+            const body = {
+                title: meta.title,
+                subtitle: meta.subtitle,
+                description: meta.description,
+                status: meta.status,
+                schedule_mode: meta.schedule_mode,
+                starts_at: meta.starts_at ? new Date(meta.starts_at).toISOString() : null,
+                duration_min: Number(meta.duration_min) || 30,
+                timezone: meta.timezone,
+                max_seats: meta.max_seats ? Number(meta.max_seats) : null,
+                voice: meta.voice,
+                presenter_instructions: meta.presenter_instructions,
+                cta: (meta.cta_label.trim() || meta.cta_url.trim())
+                    ? { label: meta.cta_label.trim(), url: meta.cta_url.trim(), description: meta.cta_description.trim() }
+                    : null,
+            };
+            await api('PATCH', `/api/workspaces/${workspace.id}/webinars/${id}`, body);
+            await reload();
+            toast.success(__('Webinar settings saved.'));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setSavingMeta(false);
+        }
+    };
+
+    const removeWebinar = async () => {
+        try {
+            await api('DELETE', `/api/workspaces/${workspace.id}/webinars/${id}`);
+            toast.success(__('Webinar deleted.'));
+            navigate('/app/webinars');
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
+
+    const statuses = STATUS_META();
+    const videoOptions = [
+        { value: '__none__', label: __('No video selected') },
+        ...tutorials.map((t) => ({ value: t.video.id, label: t.title })),
+    ];
+
+    return (
+        <>
+            <div className="mb-3">
+                <Link to="/app/webinars" className="inline-flex items-center gap-1.5 text-sm text-label-2 hover:text-label-1">
+                    <ArrowLeft className="size-4" />{__('All webinars')}
+                </Link>
+            </div>
+
+            {loading && !webinar && <Loading />}
+            {error && <LoadError error={error} retry={reload} />}
+
+            {webinar && meta && (
+                <>
+                    <PageHeader
+                        title={webinar.title}
+                        description={webinar.subtitle || __('Configure your live AI presentation, registration funnel and Composio tools.')}
+                        actions={(
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant={(statuses[webinar.status] ?? { variant: 'default' }).variant}>
+                                    {(statuses[webinar.status] ?? { label: webinar.status }).label}
+                                </Badge>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        navigator.clipboard?.writeText(webinar.public_url).then(() => toast.success(__('Link copied.'))).catch(() => {});
+                                    }}
+                                >
+                                    <ExternalLink className="size-3.5" />{__('Copy registration link')}
+                                </Button>
+                                <ConfirmDialog
+                                    trigger={<Button variant="ghost" size="sm" className="text-destructive"><Trash2 className="size-3.5" />{__('Delete')}</Button>}
+                                    title={__('Delete this webinar?')}
+                                    description={__('Its slides, registrations and history will be permanently deleted.')}
+                                    confirm={__('Delete')}
+                                    onConfirm={removeWebinar}
+                                />
+                            </div>
+                        )}
+                    />
+
+                    <div className="mb-4 flex flex-wrap gap-1 border-b border-hairline pb-2" role="tablist">
+                        {[
+                            ['deck', __('Run-of-Show & Slides')],
+                            ['funnel', __('Registration & Funnel')],
+                            ['mcp', __('MCP Tools (Composio)')],
+                            ['audience', __('Registrations & Stats')],
+                        ].map(([key, label]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === key}
+                                onClick={() => setTab(key)}
+                                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${tab === key ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1'}`}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {tab === 'deck' && (
+                        <div className="grid gap-4" data-testid="webinar-deck-editor">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('slide')])}>
+                                        <Plus className="size-3.5" />{__('Add slide')}
+                                    </Button>
+                                    <Button variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('tutorial_video')])}>
+                                        <Film className="size-3.5" />{__('Add demo video')}
+                                    </Button>
+                                    <Button variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('poll')])}>
+                                        <MessageSquarePlus className="size-3.5" />{__('Add poll')}
+                                    </Button>
+                                    <Button variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('cta')])}>
+                                        <Sparkles className="size-3.5" />{__('Add CTA')}
+                                    </Button>
+                                </div>
+                                <Button busy={savingSlides} onClick={saveDeck}>{__('Save run-of-show')}</Button>
+                            </div>
+
+                            {slides.length === 0 ? (
+                                <Card className="p-6 text-center text-sm text-muted-foreground">
+                                    {__('No slide yet. Add your first scene above or ask the agent to draft the full webinar.')}
+                                </Card>
+                            ) : (
+                                <div className="grid gap-3">
+                                    {slides.map((slide, idx) => (
+                                        <Card key={slide.id || `new-${idx}`} className="grid gap-3 p-4">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2">
+                                                    <Badge variant="outline">#{idx + 1}</Badge>
+                                                    <Select
+                                                        className="w-52"
+                                                        value={slide.kind}
+                                                        onValueChange={(kind) => updateSlide(idx, { ...emptySlide(kind), title: slide.title, speaker_notes: slide.speaker_notes })}
+                                                        options={SLIDE_KIND_OPTIONS()}
+                                                    />
+                                                </div>
+                                                <div className="flex items-center gap-1">
+                                                    <Button type="button" variant="ghost" size="sm" disabled={idx === 0} onClick={() => moveSlide(idx, -1)}>
+                                                        <ArrowUp className="size-3.5" />
+                                                    </Button>
+                                                    <Button type="button" variant="ghost" size="sm" disabled={idx === slides.length - 1} onClick={() => moveSlide(idx, 1)}>
+                                                        <ArrowDown className="size-3.5" />
+                                                    </Button>
+                                                    <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setSlides((s) => s.filter((_, i) => i !== idx))}>
+                                                        <Trash2 className="size-3.5" />
+                                                    </Button>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
+                                                <div className="grid gap-1">
+                                                    <Label>{__('Scene title')}</Label>
+                                                    <Input value={slide.title} onChange={(e) => updateSlide(idx, { title: e.target.value })} maxLength={160} />
+                                                </div>
+                                                <div className="grid gap-1">
+                                                    <Label>{__('Duration (sec)')}</Label>
+                                                    <Input
+                                                        type="number"
+                                                        min={15}
+                                                        max={3600}
+                                                        value={slide.duration_sec}
+                                                        onChange={(e) => updateSlide(idx, { duration_sec: Number(e.target.value) || 120 })}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            {slide.kind === 'tutorial_video' && (
+                                                <div className="grid gap-1">
+                                                    <Label>{__('Library video to play on stage')}</Label>
+                                                    <Select
+                                                        value={slide.media_asset_id || '__none__'}
+                                                        onValueChange={(v) => updateSlide(idx, { media_asset_id: v === '__none__' ? null : v })}
+                                                        options={videoOptions}
+                                                    />
+                                                </div>
+                                            )}
+
+                                            {slide.kind === 'slide' && (
+                                                <div className="grid gap-2">
+                                                    <Input
+                                                        value={slide.content?.heading || ''}
+                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, heading: e.target.value } })}
+                                                        placeholder={__('Main on-screen headline')}
+                                                    />
+                                                    <Textarea
+                                                        rows={3}
+                                                        value={(slide.content?.bullets || []).join('\n')}
+                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, bullets: e.target.value.split('\n') } })}
+                                                        placeholder={__('One key bullet point per line')}
+                                                    />
+                                                </div>
+                                            )}
+
+                                            {slide.kind === 'poll' && (
+                                                <div className="grid gap-2">
+                                                    <Input
+                                                        value={slide.content?.question || ''}
+                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, question: e.target.value } })}
+                                                        placeholder={__('Live poll question')}
+                                                    />
+                                                    <Textarea
+                                                        rows={3}
+                                                        value={(slide.content?.options || []).join('\n')}
+                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, options: e.target.value.split('\n') } })}
+                                                        placeholder={__('One poll option per line (up to 6)')}
+                                                    />
+                                                </div>
+                                            )}
+
+                                            {slide.kind === 'cta' && (
+                                                <div className="grid gap-2 sm:grid-cols-2">
+                                                    <Input
+                                                        value={slide.content?.button_label || ''}
+                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, button_label: e.target.value } })}
+                                                        placeholder={__('Button label (e.g. Book a demo)')}
+                                                    />
+                                                    <Input
+                                                        value={slide.content?.button_url || ''}
+                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, button_url: e.target.value } })}
+                                                        placeholder="https://..."
+                                                    />
+                                                </div>
+                                            )}
+
+                                            <div className="grid gap-1">
+                                                <Label>{__('AI presenter notes')}</Label>
+                                                <Textarea
+                                                    rows={2}
+                                                    value={slide.speaker_notes || ''}
+                                                    onChange={(e) => updateSlide(idx, { speaker_notes: e.target.value })}
+                                                    placeholder={__('Key talking points, examples, or what the AI should highlight on this scene')}
+                                                />
+                                            </div>
+                                        </Card>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {tab === 'funnel' && (
+                        <Card className="p-5 sm:p-6">
+                            <form className="grid gap-4 sm:max-w-2xl" onSubmit={saveMeta}>
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-title">{__('Title')}</Label>
+                                    <Input id="wb-title" value={meta.title} onChange={(e) => setMeta((m) => ({ ...m, title: e.target.value }))} required maxLength={160} />
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-sub">{__('Promise')}</Label>
+                                    <Input id="wb-sub" value={meta.subtitle} onChange={(e) => setMeta((m) => ({ ...m, subtitle: e.target.value }))} maxLength={260} />
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-desc">{__('Description')}</Label>
+                                    <Textarea id="wb-desc" rows={4} value={meta.description} onChange={(e) => setMeta((m) => ({ ...m, description: e.target.value }))} />
+                                </div>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="grid gap-1.5">
+                                        <Label>{__('Status')}</Label>
+                                        <Select
+                                            value={meta.status}
+                                            onValueChange={(status) => setMeta((m) => ({ ...m, status }))}
+                                            options={[
+                                                { value: 'draft', label: __('Draft') },
+                                                { value: 'scheduled', label: __('Scheduled') },
+                                                { value: 'live', label: __('Live') },
+                                                { value: 'ended', label: __('Ended') },
+                                                { value: 'archived', label: __('Archived') },
+                                            ]}
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>{__('Schedule mode')}</Label>
+                                        <Select
+                                            value={meta.schedule_mode}
+                                            onValueChange={(schedule_mode) => setMeta((m) => ({ ...m, schedule_mode }))}
+                                            options={SCHEDULE_OPTIONS()}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="grid gap-3 sm:grid-cols-3">
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="wb-start">{__('Start date & time')}</Label>
+                                        <Input id="wb-start" type="datetime-local" value={meta.starts_at} onChange={(e) => setMeta((m) => ({ ...m, starts_at: e.target.value }))} />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="wb-dur">{__('Duration (min)')}</Label>
+                                        <Input id="wb-dur" type="number" min={5} max={240} value={meta.duration_min} onChange={(e) => setMeta((m) => ({ ...m, duration_min: e.target.value }))} />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="wb-seats">{__('Max seats')}</Label>
+                                        <Input id="wb-seats" type="number" min={1} value={meta.max_seats} onChange={(e) => setMeta((m) => ({ ...m, max_seats: e.target.value }))} placeholder={__('Unlimited')} />
+                                    </div>
+                                </div>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="grid gap-1.5">
+                                        <Label>{__('AI presenter voice')}</Label>
+                                        <Select value={meta.voice} onValueChange={(voice) => setMeta((m) => ({ ...m, voice }))} options={VOICE_OPTIONS()} />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="wb-tz">{__('Time zone')}</Label>
+                                        <Input id="wb-tz" value={meta.timezone} onChange={(e) => setMeta((m) => ({ ...m, timezone: e.target.value }))} />
+                                    </div>
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-inst">{__('AI presenter instructions')}</Label>
+                                    <Textarea
+                                        id="wb-inst"
+                                        rows={3}
+                                        value={meta.presenter_instructions}
+                                        onChange={(e) => setMeta((m) => ({ ...m, presenter_instructions: e.target.value }))}
+                                        placeholder={__('Tone, target audience, boundaries and how to handle live interruptions')}
+                                    />
+                                </div>
+                                <div className="grid gap-3 border-t border-hairline pt-4 sm:grid-cols-2">
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="wb-cta-lbl">{__('Final CTA label')}</Label>
+                                        <Input id="wb-cta-lbl" value={meta.cta_label} onChange={(e) => setMeta((m) => ({ ...m, cta_label: e.target.value }))} placeholder={__('Book a discovery call')} />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="wb-cta-url">{__('Final CTA link')}</Label>
+                                        <Input id="wb-cta-url" value={meta.cta_url} onChange={(e) => setMeta((m) => ({ ...m, cta_url: e.target.value }))} placeholder="https://..." />
+                                    </div>
+                                </div>
+                                <Button type="submit" busy={savingMeta} className="justify-self-start">{__('Save')}</Button>
+                            </form>
+                        </Card>
+                    )}
+
+                    {tab === 'mcp' && (
+                        <Card className="grid gap-2 p-5 sm:p-6">
+                            <h2 className="text-base font-semibold">{__('External tools via Composio MCP')}</h2>
+                            <p className="text-sm text-muted-foreground">
+                                {__('Connect your external accounts (Google Calendar, HubSpot, Slack, Notion, Calendly…) via Composio in Company Settings, then select here which tools can run on registration or live during the webinar.')}
+                            </p>
+                            <div className="pt-2">
+                                <Button variant="outline" size="sm" asChild>
+                                    <Link to="/app/company">{__('Open company settings')}</Link>
+                                </Button>
+                            </div>
+                        </Card>
+                    )}
+
+                    {tab === 'audience' && (
+                        <Card className="grid gap-4 p-5 sm:p-6">
+                            <div className="grid gap-3 sm:grid-cols-3">
+                                <div className="rounded-lg border border-hairline p-3">
+                                    <p className="text-xs text-label-2">{__('Registered')}</p>
+                                    <p className="mt-1 text-2xl font-semibold tabular-nums">{webinar.registrations_count}</p>
+                                </div>
+                                <div className="rounded-lg border border-hairline p-3">
+                                    <p className="text-xs text-label-2">{__('Attended')}</p>
+                                    <p className="mt-1 text-2xl font-semibold tabular-nums">{webinar.attendees_count}</p>
+                                </div>
+                                <div className="rounded-lg border border-hairline p-3">
+                                    <p className="text-xs text-label-2">{__('CTA clicks')}</p>
+                                    <p className="mt-1 text-2xl font-semibold tabular-nums">{webinar.cta_clicks_count}</p>
+                                </div>
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                                {__('Public registration page: :path', { path: webinar.public_path })}
+                            </p>
+                        </Card>
+                    )}
+                </>
+            )}
+        </>
+    );
+}

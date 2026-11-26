@@ -57,6 +57,10 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 16, nullable: true)]
     private ?string $effort = null;
 
+    /** Selected creation mode (tutorial | capsule | webinar), or null for automatic routing (Lot 10). */
+    #[ORM\Column(name: 'creation_mode', type: Types::STRING, length: 16, nullable: true)]
+    private ?string $creationMode = null;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
@@ -203,6 +207,17 @@ class ConversationEntity implements WorkspaceScoped
     public function useEffort(?string $effort): void
     {
         $this->effort = $effort;
+    }
+
+    public function getCreationMode(): ?string
+    {
+        return $this->creationMode;
+    }
+
+    public function useCreationMode(?string $mode): void
+    {
+        $clean = is_string($mode) ? strtolower(trim($mode)) : null;
+        $this->creationMode = in_array($clean, ['tutorial', 'capsule', 'webinar'], true) ? $clean : null;
     }
 
     public function touch(): void

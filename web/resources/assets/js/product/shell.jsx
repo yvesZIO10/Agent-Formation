@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Banknote, Bell, BookMarked, BookOpen, Building2, CalendarClock, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Flag, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, Menu, MessageCircleQuestion, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Route as RouteIcon, Search, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound,
+    Award, Banknote, Bell, BookMarked, BookOpen, Building2, CalendarClock, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, FileVideo, Flag, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, Menu, MessageCircleQuestion, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Radio, Route as RouteIcon, Search, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -130,6 +130,7 @@ function navigation(role, leads) {
         { title: __('Create'), entries: [
             canSeeTeams(role) && { to: '/app/training', label: __('Training requests'), icon: FileVideo },
             canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
+            canSeeTeams(role) && { to: '/app/webinars', label: __('Webinars'), icon: Radio },
             canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
             canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
             canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },

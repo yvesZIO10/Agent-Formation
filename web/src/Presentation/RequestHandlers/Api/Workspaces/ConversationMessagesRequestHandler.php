@@ -51,12 +51,14 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             'text' => 'nullable|string|max:20000',
             'model' => 'nullable|string|max:191',
             'effort' => 'nullable|string|max:16',
+            'creation_mode' => 'nullable|string|in:tutorial,capsule,webinar',
             'files' => 'nullable|array|max:10',
             'files.*' => 'string|uuid',
         ]);
         $text = trim((string) ($request->getParsedBody()->text ?? ''));
         $model = $request->getParsedBody()->model ?? null;
         $effort = $request->getParsedBody()->effort ?? null;
+        $creationMode = $request->getParsedBody()->creation_mode ?? null;
         if ($model !== null) {
             $offered = $this->models->forConversation($workspace, (string) $model);
             if ($offered === null) {
@@ -80,6 +82,9 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             if ($model !== null) {
                 $conversation->useModel((string) $model);
                 $conversation->useEffort($effort === null ? null : (string) $effort);
+            }
+            if ($creationMode !== null) {
+                $conversation->useCreationMode((string) $creationMode);
             }
             $message = $this->turns->say($conversation, $user, $text, $files);
         } catch (\Throwable $e) {
