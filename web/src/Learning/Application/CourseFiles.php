@@ -7,6 +7,8 @@ namespace Learning\Application;
 use Agent\Infrastructure\MediaStore;
 use Billing\Application\Services\QuotaService;
 use Billing\Domain\ValueObjects\Quota;
+use DateTimeImmutable;
+use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use finfo;
 use InvalidArgumentException;
@@ -29,6 +31,9 @@ class CourseFiles
 {
     /** A piece: small enough for one request, large enough for the storage (5 MB at least but the last). */
     public const PART_BYTES = 8 * 1024 * 1024;
+    /** Grace period before an uploaded-then-abandoned file is removed from the bucket. */
+    public const ORPHAN_HOURS = 24;
+    private const PURGE_BATCH = 50;
 
     private const MB = 1024 * 1024;
     private const MAX_BYTES = [
@@ -194,6 +199,43 @@ class CourseFiles
     {
         return $this->em->getRepository(LessonEntity::class)->findOneBy(['file' => $file]) !== null
             || $this->em->getRepository(LessonResourceEntity::class)->findOneBy(['file' => $file]) !== null;
+    }
+
+    /**
+     * Removes files uploaded then abandoned (neither in a lesson nor in a
+     * resource) past ORPHAN_HOURS: aborts unfinished multipart uploads, deletes
+     * their bucket prefix, and releases the company's storage quota.
+     * Across companies: runs from the scheduler with WorkspaceScope disabled.
+     */
+    public function purgeOrphans(?DateTimeInterface $before = null): int
+    {
+        if (!$this->store->isConfigured()) {
+            return 0;
+        }
+        $cutoff = $before ?? new DateTimeImmutable(sprintf('-%d hours', self::ORPHAN_HOURS));
+        /** @var list<CourseFileEntity> $orphans */
+        $orphans = $this->em->createQueryBuilder()
+            ->select('f')
+            ->from(CourseFileEntity::class, 'f')
+            ->where('f.updatedAt < :before')
+            ->andWhere('NOT EXISTS (SELECT 1 FROM ' . LessonEntity::class . ' l WHERE l.file = f)')
+            ->andWhere('NOT EXISTS (SELECT 1 FROM ' . LessonResourceEntity::class . ' r WHERE r.file = f)')
+            ->setParameter('before', $cutoff)
+            ->orderBy('f.updatedAt', 'ASC')
+            ->setMaxResults(self::PURGE_BATCH)
+            ->getQuery()
+            ->getResult();
+
+        $removed = 0;
+        foreach ($orphans as $file) {
+            if ($this->isUsed($file)) {
+                continue;
+            }
+            $this->remove($file);
+            $removed++;
+        }
+
+        return $removed;
     }
 
     /** A file of this company by its id. */

@@ -237,6 +237,7 @@ class CourseFileEntity implements WorkspaceScoped
     {
         $this->received++;
         $this->hashState = $hashState;
+        $this->updatedAt = new DateTimeImmutable();
     }
 
     public function digest(string $sha256): void

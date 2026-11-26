@@ -12,6 +12,7 @@ use Cron\Infrastructure\Listeners\ErasePreviews;
 use Cron\Infrastructure\Listeners\PruneCache;
 use Cron\Infrastructure\Listeners\PruneSecurityRateLimits;
 use Cron\Infrastructure\Listeners\ProcessPrivacyErasureRequests;
+use Cron\Infrastructure\Listeners\PurgeOrphanCourseFiles;
 use Cron\Infrastructure\Listeners\RemindExpiringSubscriptions;
 use Cron\Infrastructure\Listeners\RenewSubscriptions;
 use Cron\Infrastructure\Listeners\RetireMedia;
@@ -30,6 +31,7 @@ use Learning\Application\Reminders;
 #[Listener(PruneCache::class)]
 #[Listener(PruneSecurityRateLimits::class)]
 #[Listener(ErasePreviews::class)]
+#[Listener(PurgeOrphanCourseFiles::class)]
 #[Listener(RetireMedia::class)]
 #[Listener(ProcessPrivacyErasureRequests::class)]
 #[Listener(Reminders::class)]
