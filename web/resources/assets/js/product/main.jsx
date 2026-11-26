@@ -20,6 +20,7 @@ import { Library } from './pages/library';
 import { Courses } from './pages/courses';
 import { Webinars, WebinarStudio } from './pages/webinars';
 import { PublicWebinarPage } from './pages/webinar-public';
+import { WebinarLiveRoom } from './pages/webinar-live';
 import { LearnPath, PathBuilder, Paths } from './pages/paths';
 import { Assignments } from './pages/assignments';
 import { Tracking } from './pages/tracking';
@@ -83,6 +84,7 @@ function App() {
                 <Route path="/formations/mes-achats" element={<MyPurchases />} />
                 <Route path="/formations/mes-achats/:workspace/:id" element={<BoughtCourse />} />
                 <Route path="/w/:slug" element={<PublicWebinarPage />} />
+                <Route path="/w/:slug/live" element={<WebinarLiveRoom />} />
                 <Route path="/app" element={<AppShell />}>
                     <Route index element={<Home />} />
                     <Route path="members" element={<Members />} />
@@ -96,6 +98,7 @@ function App() {
                     <Route path="courses/:id/preview" element={<CoursePreview />} />
                     <Route path="webinars" element={<Webinars />} />
                     <Route path="webinars/:id" element={<WebinarStudio />} />
+                    <Route path="webinars/:id/rehearsal" element={<WebinarLiveRoom dryRun />} />
                     <Route path="paths" element={<Paths />} />
                     <Route path="paths/:id" element={<PathBuilder />} />
                     <Route path="assignments" element={<Assignments />} />
