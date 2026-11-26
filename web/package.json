@@ -37,8 +37,6 @@
     }
   },
   "dependencies": {
-    "@alpinejs/mask": "^3.14.8",
-    "@alpinejs/sort": "^3.14.9",
     "@fontsource-variable/ibm-plex-sans": "5.2.8",
     "@fontsource-variable/source-serif-4": "5.2.9",
     "@lexical/history": "0.50.0",
@@ -50,7 +48,6 @@
     "@radix-ui/react-progress": "1.1.7",
     "@radix-ui/react-select": "2.2.6",
     "@radix-ui/react-slot": "1.2.3",
-    "@ryangjchandler/alpine-tooltip": "^2.0.1",
     "@tabler/icons-webfont": "^3.48.0",
     "@tiptap/extension-drag-handle-react": "^3.33.0",
     "@tiptap/extension-highlight": "^3.33.0",
@@ -63,7 +60,6 @@
     "@tiptap/react": "^3.33.0",
     "@tiptap/starter-kit": "^3.33.0",
     "@tiptap/suggestion": "^3.33.0",
-    "alpinejs": "^3.14.8",
     "apexcharts": "^4.5.0",
     "card-validator": "^10.0.2",
     "class-variance-authority": "0.7.1",

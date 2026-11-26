@@ -965,24 +965,24 @@ export function SettingsIndex() {
     return (
         <>
             <PageHeader title={__('Settings')} description={__('How the platform works, for every company.')} />
-            <div className="grid gap-6">
+            <div className="grid min-w-0 gap-6">
                 {GROUPS().map((group) => (
-                    <section key={group.title}>
+                    <section key={group.title} className="min-w-0">
                         <h2 className="mb-2 text-sm font-medium text-muted-foreground">{group.title}</h2>
-                        <Card>
+                        <Card className="min-w-0 overflow-hidden">
                             <ul className="divide-y divide-border">
                                 {group.items.map(([slug, Icon, title, text]) => {
                                     const on = data ? enabled(slug, data.options) : null;
                                     return (
-                                        <li key={slug}>
-                                            <Link to={`/admin/settings/${slug}`} className="flex items-center gap-3 px-4 py-3 hover:bg-fill-1">
+                                        <li key={slug} className="min-w-0">
+                                            <Link to={`/admin/settings/${slug}`} className="flex min-w-0 items-center gap-3 px-4 py-3 hover:bg-fill-1">
                                                 <span className="grid size-9 shrink-0 place-items-center rounded-md bg-fill-2 [&_svg]:size-4"><Icon aria-hidden /></span>
                                                 <span className="min-w-0 flex-1">
-                                                    <span className="block text-sm font-medium">{title}</span>
+                                                    <span className="block truncate text-sm font-medium">{title}</span>
                                                     <span className="block truncate text-sm text-muted-foreground">{text}</span>
                                                 </span>
-                                                {on !== null && <Badge variant={on ? 'success' : 'outline'}>{on ? __('On') : __('Off')}</Badge>}
-                                                <ChevronRight className="size-4 text-label-3" aria-hidden />
+                                                {on !== null && <Badge variant={on ? 'success' : 'outline'} className="shrink-0">{on ? __('On') : __('Off')}</Badge>}
+                                                <ChevronRight className="size-4 shrink-0 text-label-3" aria-hidden />
                                             </Link>
                                         </li>
                                     );
@@ -1114,13 +1114,13 @@ export function SettingsScreen() {
 
 function Check({ label, ok, text, hint }) {
     return (
-        <li className="flex items-center gap-3 px-4 py-3 text-sm">
+        <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm sm:flex-nowrap">
             <span className={cn('size-2 shrink-0 rounded-full', ok === null ? 'bg-fill-4' : ok ? 'bg-success' : 'bg-warning')} aria-hidden />
             <span className="min-w-0 flex-1">
                 <span className="block font-medium">{label}</span>
                 {hint && <span className="block text-xs text-muted-foreground wrap-anywhere">{hint}</span>}
             </span>
-            <span className="text-right text-muted-foreground tabular-nums">{text}</span>
+            <span className="ml-5 break-all text-left text-muted-foreground tabular-nums sm:ml-0 sm:max-w-[50%] sm:text-right">{text}</span>
         </li>
     );
 }

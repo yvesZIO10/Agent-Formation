@@ -83,9 +83,6 @@ COPY --from=composer:2.10.3@sha256:9715c7f69044da2a212a5fbde29ee7da24e364d426560
 
 WORKDIR /var/www/html
 
-# Copy application source code
-COPY . .
-
 COPY docker/php.ini /usr/local/etc/php/conf.d/custom.ini
 
 # ==============================================================================
@@ -93,6 +90,8 @@ COPY docker/php.ini /usr/local/etc/php/conf.d/custom.ini
 #   docker compose run --rm test
 # ==============================================================================
 FROM php-base AS test
+
+COPY . .
 
 RUN composer install --optimize-autoloader --no-interaction \
     && mkdir -p var/cache var/log var/private/uploads var/lock public/uploads
@@ -106,13 +105,16 @@ CMD ["vendor/bin/phpunit"]
 # ==============================================================================
 FROM php-base AS app
 
-RUN rm -rf tests
-
 # Whisper and ffmpeg (which turns any audio or video into the 16 kHz mono WAV Whisper reads).
+# Installed before COPY . . so source code edits keep these heavy layers cached.
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=whisper-builder /usr/local/bin/whisper-cli /usr/local/bin/whisper-cli
 COPY --from=whisper-builder /opt/whisper /opt/whisper
+
+# Copy application source code
+COPY . .
+RUN rm -rf tests
 
 # Copy built frontend assets from frontend-builder stage
 COPY --from=frontend-builder /app/public /var/www/html/public

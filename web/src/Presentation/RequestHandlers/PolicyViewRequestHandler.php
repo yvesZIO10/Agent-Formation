@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers;
 
 use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Middlewares\ViewMiddleware;
@@ -12,7 +13,6 @@ use Presentation\Response\ViewResponse;
 use Presentation\Response\RedirectResponse;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use Presentation\Exceptions\NotFoundException;
 use Psr\Container\NotFoundExceptionInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -37,8 +37,12 @@ class PolicyViewRequestHandler extends AbstractRequestHandler implements
 
         try {
             $content = $this->container->get('option.policies.' . $policy);
-        } catch (NotFoundExceptionInterface $th) {
-            throw new NotFoundException(previous: $th);
+        } catch (NotFoundExceptionInterface) {
+            return new ViewResponse(
+                '/templates/product.twig',
+                ['policy_page' => ['slug' => $policy, 'content' => '']],
+                StatusCode::NOT_FOUND
+            );
         }
 
         // Check if content is a valid URL and redirect if it is
@@ -47,9 +51,12 @@ class PolicyViewRequestHandler extends AbstractRequestHandler implements
         }
 
         return new ViewResponse(
-            'templates/policy.twig',
+            '/templates/product.twig',
             [
-                'policy' => $policy
+                'policy_page' => [
+                    'slug' => $policy,
+                    'content' => (string) $content,
+                ],
             ]
         );
     }

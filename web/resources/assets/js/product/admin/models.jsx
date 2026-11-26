@@ -209,7 +209,7 @@ function Added({ models, plans, reload }) {
                                     {model.facts?.zdr && <Badge variant="success">{__('Zero retention')}</Badge>}
                                     {model.type === 'llm' && !model.can_converse && <Badge variant="warning">{__('Not for the conversation')}</Badge>}
                                 </p>
-                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                <p className="mt-0.5 break-words text-xs text-muted-foreground">
                                     {model.key}
                                     {model.efforts.length > 0 && <> · {__('Efforts')} : {ordered(model.efforts).map((e) => effortLabels()[e]).join(', ')}</>}
                                     {' · '}{__('Plans')} : {planNames(model)}
@@ -316,7 +316,7 @@ function Catalog({ reload }) {
                                         {entry.zdr && <Badge variant="success">{__('Zero retention')}</Badge>}
                                         {entry.type === 'llm' && entry.tools && entry.messages_api && <Badge variant="outline">{__('Conversation')}</Badge>}
                                     </p>
-                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                    <p className="mt-0.5 break-words text-xs text-muted-foreground">
                                         {entry.id} · {(entry.context || 0).toLocaleString(document.documentElement.lang)} {__('tokens')}
                                         {' · '}{__('in')} {perMillion(entry.prices?.prompt)} · {__('out')} {perMillion(entry.prices?.completion)} {__('per million tokens')}
                                         {entry.reasoning?.supported_efforts && <> · {__('Efforts')} : {ordered(entry.reasoning.supported_efforts).map((e) => effortLabels()[e]).join(', ')}</>}
@@ -350,7 +350,7 @@ export function Models() {
     return (
         <>
             <PageHeader title={__('AI models')} description={__('Claude, reached directly, and the models of OpenRouter you add. The plans then say which ones their companies see.')} />
-            <div className="mb-4 flex gap-1 rounded-lg bg-fill-1 p-1 sm:w-fit" role="tablist">
+            <div className="mb-4 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-fill-1 p-1 [scrollbar-width:none] sm:w-fit" role="tablist">
                 {[['added', `${__('Added models')} (${models.length})`], ['catalog', __('Catalog of OpenRouter')]].map(([key, label]) => (
                     <button
                         key={key}
@@ -358,7 +358,7 @@ export function Models() {
                         role="tab"
                         aria-selected={tab === key}
                         onClick={() => setTab(key)}
-                        className={cn('h-8 flex-1 rounded-md px-3 text-sm transition-colors duration-150', tab === key ? 'bg-surface font-medium shadow-sm' : 'text-label-2 hover:text-label-1')}
+                        className={cn('h-8 flex-1 shrink-0 whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-150', tab === key ? 'bg-surface font-medium shadow-sm' : 'text-label-2 hover:text-label-1')}
                     >
                         {label}
                     </button>
