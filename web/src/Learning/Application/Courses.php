@@ -51,6 +51,7 @@ class Courses
         private CourseFiles $files,
         private CourseVideos $videos,
         private Quizzes $quizzes,
+        private Webinars $webinars,
     ) {
     }
 
@@ -237,6 +238,15 @@ class Courses
                         $lesson = new LessonEntity($section, LessonEntity::QUIZ, $lTitle !== '' ? $lTitle : 'Quiz', $i);
                         $made[] = $lesson;
                         $quizzesToWrite[] = [$lesson, is_array($item['quiz'] ?? null) ? $item['quiz'] : $item];
+                    } elseif ($type === LessonEntity::WEBINAR) {
+                        $wid = is_string($item['webinar_id'] ?? null) ? trim($item['webinar_id']) : '';
+                        $wb = $wid !== '' ? $this->webinars->find($workspace, $wid) : null;
+                        if ($wb === null) {
+                            throw new InvalidArgumentException('Ce webinaire est introuvable dans cette entreprise.');
+                        }
+                        $lesson = new LessonEntity($section, LessonEntity::WEBINAR, $lTitle !== '' ? $lTitle : mb_substr((string) $wb['title'], 0, LessonEntity::TITLE_MAX), $i);
+                        $lesson->attachWebinar($wid);
+                        $made[] = $lesson;
                     } else {
                         throw new InvalidArgumentException("Unsupported lesson type in programme: {$type}.");
                     }
@@ -310,6 +320,7 @@ class Courses
                     $lesson->getType() === LessonEntity::LINK => $lessonCopy->link((string) $lesson->getUrl()),
                     $lesson->getFile() !== null => $lessonCopy->attach($lesson->getFile()),
                     $lesson->getType() === LessonEntity::QUIZ => $this->quizzes->copy($lesson, $lessonCopy),
+                    $lesson->getType() === LessonEntity::WEBINAR && $lesson->getWebinarId() !== null => $lessonCopy->attachWebinar($lesson->getWebinarId()),
                     default => null,
                 };
                 $lessonCopy->allowDownload($lesson->isDownloadable());
@@ -455,6 +466,11 @@ class Courses
         }
         if ($title === '' && $type === LessonEntity::QUIZ) {
             $title = 'Quiz';
+        }
+        if ($title === '' && $type === LessonEntity::WEBINAR) {
+            $wid = is_string($input['webinar_id'] ?? null) ? trim($input['webinar_id']) : '';
+            $wb = $wid !== '' ? $this->webinars->find($course->getWorkspace(), $wid) : null;
+            $title = $wb === null ? '' : mb_substr((string) $wb['title'], 0, LessonEntity::TITLE_MAX);
         }
         // A lesson made of a file takes its name, without the extension.
         if ($title === '' && in_array($type, LessonEntity::WITH_FILE, true)) {
@@ -764,6 +780,15 @@ class Courses
                     $this->quizzes->write($lesson, is_array($input['quiz'] ?? null) ? $input['quiz'] : []);
                 }
                 break;
+            case LessonEntity::WEBINAR:
+                if ($new || $given('webinar_id')) {
+                    $wid = is_string($input['webinar_id'] ?? null) ? trim($input['webinar_id']) : '';
+                    if ($wid === '' || $this->webinars->find($lesson->getWorkspace(), $wid) === null) {
+                        throw new InvalidArgumentException('Ce webinaire est introuvable dans cette entreprise.');
+                    }
+                    $lesson->attachWebinar($wid);
+                }
+                break;
             case LessonEntity::VIDEO:
             case LessonEntity::AUDIO:
             case LessonEntity::DOCUMENT:
@@ -924,6 +949,10 @@ class Courses
                 'file' => $this->files->view($file),
                 'duration_ms' => $file->getDurationMs(),
                 'poster_url' => $this->videos->posterUrl($file),
+            ],
+            LessonEntity::WEBINAR => [
+                'webinar_id' => $lesson->getWebinarId(),
+                'webinar' => $this->webinars->lmsSummary($lesson->getWorkspace(), $lesson->getWebinarId()),
             ],
             default => [],
         });

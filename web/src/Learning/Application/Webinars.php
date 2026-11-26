@@ -276,6 +276,10 @@ final class Webinars
                 (string) $workspace->getId(),
                 ['fields' => array_keys($updates)],
             );
+            // Automatically build & index the chaptered replay when transitioning to `ended` for the first time.
+            if (($updates['status'] ?? null) === self::ENDED && !$current['has_replay']) {
+                return $this->publishReplay($workspace, $actor, $id);
+            }
         }
 
         return $this->find($workspace, $id);
@@ -353,12 +357,18 @@ final class Webinars
         if (!Uuid::isValid($id)) {
             return false;
         }
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
         $deleted = $this->db->executeStatement(
             'DELETE FROM webinar WHERE id = ? AND workspace_id = ?',
-            [Uuid::fromString($id)->getBytes(), $workspace->getId()->getValue()->getBytes()],
+            [Uuid::fromString($id)->getBytes(), $wsBytes],
             [ParameterType::BINARY, ParameterType::BINARY],
         );
         if ($deleted > 0) {
+            $this->db->executeStatement(
+                'UPDATE lesson SET webinar_id = NULL WHERE workspace_id = ? AND webinar_id = ?',
+                [$wsBytes, strtolower($id)],
+                [ParameterType::BINARY, ParameterType::STRING],
+            );
             $this->audit->recordBestEffort(
                 'learning.webinar.deleted',
                 'success',
@@ -371,6 +381,463 @@ final class Webinars
         }
 
         return $deleted > 0;
+    }
+
+    /**
+     * Compiles and publishes the structured chaptered replay + Q&A synthesis + poll tallies
+     * of a webinar, marks it `ended` (if not archived) and invalidates Qdrant indexing for
+     * every course referencing this webinar (Lot 10, PR 4).
+     *
+     * @return array<string,mixed>|null
+     */
+    public function publishReplay(WorkspaceEntity $workspace, UserEntity $actor, string $id): ?array
+    {
+        $detail = $this->find($workspace, $id);
+        if ($detail === null) {
+            return null;
+        }
+
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $widBytes = Uuid::fromString($id)->getBytes();
+
+        $chapters = array_map(static function (array $slide): array {
+            $content = is_array($slide['content'] ?? null) ? $slide['content'] : [];
+
+            return [
+                'position' => (int) $slide['position'],
+                'kind' => (string) $slide['kind'],
+                'title' => (string) $slide['title'],
+                'duration_sec' => (int) $slide['duration_sec'],
+                'heading' => is_string($content['heading'] ?? null) ? $content['heading'] : '',
+                'bullets' => is_array($content['bullets'] ?? null) ? array_values($content['bullets']) : [],
+                'highlight' => is_string($content['highlight'] ?? null) ? $content['highlight'] : '',
+                'question' => is_string($content['question'] ?? null) ? $content['question'] : '',
+                'options' => is_array($content['options'] ?? null) ? array_values($content['options']) : [],
+                'media_asset_id' => $slide['media_asset_id'] ?? null,
+            ];
+        }, $detail['slides']);
+
+        $turnRows = $this->db->fetchAllAssociative(
+            "SELECT kind, author_name, slide_position, content, created_at
+             FROM webinar_live_turn
+             WHERE webinar_id = ? AND workspace_id = ? AND is_dry_run = 0 AND kind IN ('participant_q', 'presenter_a')
+             ORDER BY created_at ASC, id ASC
+             LIMIT 300",
+            [$widBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        $qa = [];
+        $pendingQuestion = null;
+        foreach ($turnRows as $turn) {
+            $kind = (string) $turn['kind'];
+            $text = trim((string) $turn['content']);
+            if ($text === '') {
+                continue;
+            }
+            if ($kind === 'participant_q') {
+                if ($pendingQuestion !== null) {
+                    $qa[] = $pendingQuestion;
+                }
+                $pendingQuestion = [
+                    'question' => mb_substr($text, 0, 1200),
+                    'answer' => '',
+                    'speaker_name' => is_string($turn['author_name']) ? $turn['author_name'] : 'Participant',
+                    'slide_index' => (int) ($turn['slide_position'] ?? 0),
+                    'asked_at' => self::ts($turn['created_at']),
+                ];
+            } elseif ($kind === 'presenter_a' && $pendingQuestion !== null) {
+                $pendingQuestion['answer'] = trim($pendingQuestion['answer'] === '' ? $text : ($pendingQuestion['answer'] . "\n" . $text));
+                $pendingQuestion['answer'] = mb_substr($pendingQuestion['answer'], 0, 2400);
+                $qa[] = $pendingQuestion;
+                $pendingQuestion = null;
+            }
+        }
+        if ($pendingQuestion !== null) {
+            $qa[] = $pendingQuestion;
+        }
+        $qa = array_slice($qa, 0, 100);
+
+        $polls = $this->pollSummary($widBytes, $wsBytes);
+        $summary = trim((string) ($detail['subtitle'] ?: $detail['description'] ?: $detail['title']));
+        $replay = [
+            'generated_at' => time(),
+            'summary' => mb_substr($summary, 0, 1200),
+            'chapters' => $chapters,
+            'qa' => $qa,
+            'polls' => $polls,
+        ];
+
+        $nextStatus = $detail['status'] === self::ARCHIVED ? self::ARCHIVED : self::ENDED;
+        $now = self::nowSql();
+        $this->db->update(
+            'webinar',
+            [
+                'status' => $nextStatus,
+                'replay_json' => json_encode($replay, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'updated_at' => $now,
+            ],
+            ['id' => $widBytes, 'workspace_id' => $wsBytes],
+            ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY],
+        );
+
+        // Invalidate Qdrant indexing on every course referencing this webinar so its replay is indexed.
+        $linkedCourses = $this->db->fetchFirstColumn(
+            'SELECT DISTINCT cs.course_id
+             FROM lesson l
+             JOIN course_section cs ON cs.id = l.course_section_id
+             WHERE l.workspace_id = ? AND l.webinar_id = ?',
+            [$wsBytes, strtolower($id)],
+            [ParameterType::BINARY, ParameterType::STRING],
+        );
+        foreach ($linkedCourses as $courseBytes) {
+            $this->db->executeStatement(
+                'UPDATE course SET updated_at = ? WHERE id = ? AND workspace_id = ?',
+                [$now, $courseBytes, $wsBytes],
+                [ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY],
+            );
+            $this->db->executeStatement(
+                'DELETE FROM knowledge_course WHERE course_id = ? AND workspace_id = ?',
+                [$courseBytes, $wsBytes],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+        }
+
+        $this->audit->recordBestEffort(
+            'learning.webinar.replay_published',
+            'success',
+            'user',
+            (string) $actor->getId(),
+            'webinar',
+            $id,
+            (string) $workspace->getId(),
+            ['chapters' => count($chapters), 'qa' => count($qa), 'linked_courses' => count($linkedCourses)],
+        );
+
+        return $this->find($workspace, $id);
+    }
+
+    /**
+     * Full funnel analytics & registrant ledger for one company webinar (Lot 10, PR 4).
+     *
+     * @return array<string,mixed>|null
+     */
+    public function analytics(WorkspaceEntity $workspace, string $id): ?array
+    {
+        $detail = $this->find($workspace, $id);
+        if ($detail === null) {
+            return null;
+        }
+
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $widBytes = Uuid::fromString($id)->getBytes();
+
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT id, email, first_name, last_name, company_name, source, registered_at, attended_at, left_at, cta_clicked_at
+             FROM webinar_registration
+             WHERE webinar_id = ? AND workspace_id = ? AND source <> 'dry_run'
+             ORDER BY registered_at DESC
+             LIMIT 500",
+            [$widBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        $registrations = count($rows);
+        $attendees = 0;
+        $ctaClicks = 0;
+        $durationSum = 0;
+        $durationSamples = 0;
+        $registrants = [];
+
+        foreach ($rows as $r) {
+            $attendedAt = self::ts($r['attended_at']);
+            $leftAt = self::ts($r['left_at']);
+            $ctaAt = self::ts($r['cta_clicked_at']);
+            $dur = ($attendedAt !== null && $leftAt !== null && $leftAt > $attendedAt) ? ($leftAt - $attendedAt) : 0;
+            if ($attendedAt !== null) {
+                $attendees++;
+                if ($dur > 0) {
+                    $durationSum += $dur;
+                    $durationSamples++;
+                }
+            }
+            if ($ctaAt !== null) {
+                $ctaClicks++;
+            }
+            $registrants[] = [
+                'id' => Uuid::fromBytes($r['id'])->toString(),
+                'email' => (string) $r['email'],
+                'first_name' => (string) $r['first_name'],
+                'last_name' => (string) $r['last_name'],
+                'company_name' => is_string($r['company_name']) ? $r['company_name'] : null,
+                'source' => (string) $r['source'],
+                'registered_at' => self::ts($r['registered_at']),
+                'attended_at' => $attendedAt,
+                'left_at' => $leftAt,
+                'duration_sec' => $dur,
+                'cta_clicked_at' => $ctaAt,
+            ];
+        }
+
+        $questionsCount = (int) $this->db->fetchOne(
+            "SELECT COUNT(*) FROM webinar_live_turn WHERE webinar_id = ? AND workspace_id = ? AND is_dry_run = 0 AND kind = 'participant_q'",
+            [$widBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        $showUpRate = $registrations > 0 ? round(($attendees / $registrations) * 100, 1) : 0.0;
+        $ctaDenominator = $attendees > 0 ? $attendees : $registrations;
+        $ctaRate = $ctaDenominator > 0 ? round(($ctaClicks / $ctaDenominator) * 100, 1) : 0.0;
+        $avgDurationMin = $durationSamples > 0 ? round(($durationSum / $durationSamples) / 60, 1) : 0.0;
+
+        return [
+            'webinar_id' => $detail['id'],
+            'status' => $detail['status'],
+            'has_replay' => $detail['has_replay'],
+            'metrics' => [
+                'registrations' => $registrations,
+                'attendees' => $attendees,
+                'show_up_rate' => $showUpRate,
+                'cta_clicks' => $ctaClicks,
+                'cta_rate' => $ctaRate,
+                'avg_duration_min' => $avgDurationMin,
+                'questions_count' => $questionsCount,
+            ],
+            'polls' => $this->pollSummary($widBytes, $wsBytes),
+            'registrants' => $registrants,
+        ];
+    }
+
+    /**
+     * Generates a formula-safe UTF-8 CSV export of non-dry-run registrants for a workspace webinar.
+     */
+    public function exportRegistrantsCsv(WorkspaceEntity $workspace, string $id): ?string
+    {
+        $report = $this->analytics($workspace, $id);
+        if ($report === null) {
+            return null;
+        }
+
+        $fh = fopen('php://temp', 'wb+');
+        if ($fh === false) {
+            return null;
+        }
+        fwrite($fh, "\xEF\xBB\xBF");
+        fputcsv($fh, ['Email', 'Prénom', 'Nom', 'Entreprise', 'Source', 'Inscrit le', 'Présent le', 'Durée (min)', 'Clic CTA'], ',', '"', '');
+        foreach ($report['registrants'] as $r) {
+            fputcsv($fh, [
+                self::csvSafe((string) $r['email']),
+                self::csvSafe((string) $r['first_name']),
+                self::csvSafe((string) $r['last_name']),
+                self::csvSafe((string) ($r['company_name'] ?? '')),
+                self::csvSafe((string) $r['source']),
+                $r['registered_at'] ? gmdate('Y-m-d H:i:s', (int) $r['registered_at']) : '',
+                $r['attended_at'] ? gmdate('Y-m-d H:i:s', (int) $r['attended_at']) : '',
+                $r['duration_sec'] > 0 ? (string) round(((int) $r['duration_sec']) / 60, 1) : '0',
+                $r['cta_clicked_at'] ? gmdate('Y-m-d H:i:s', (int) $r['cta_clicked_at']) : '',
+            ], ',', '"', '');
+        }
+        rewind($fh);
+        $csv = (string) stream_get_contents($fh);
+        fclose($fh);
+
+        return $csv;
+    }
+
+    /**
+     * Learner-safe summary of a webinar embedded inside a course lesson (never exposes private `speaker_notes`).
+     *
+     * @return array<string,mixed>|null
+     */
+    public function lmsSummary(WorkspaceEntity $workspace, ?string $id, ?UserEntity $learner = null): ?array
+    {
+        if (!is_string($id) || !Uuid::isValid($id)) {
+            return null;
+        }
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $widBytes = Uuid::fromString($id)->getBytes();
+        $row = $this->db->fetchAssociative(
+            'SELECT id, slug, title, subtitle, description, status, schedule_mode, starts_at, duration_min, timezone, cta_json, replay_json
+             FROM webinar
+             WHERE id = ? AND workspace_id = ?',
+            [$widBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($row === false) {
+            return null;
+        }
+
+        $slides = $this->db->fetchAllAssociative(
+            'SELECT position, kind, title, content_json, duration_sec
+             FROM webinar_slide
+             WHERE webinar_id = ? AND workspace_id = ?
+             ORDER BY position ASC',
+            [$widBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        $cta = is_string($row['cta_json']) ? json_decode($row['cta_json'], true) : null;
+        $replay = is_string($row['replay_json']) ? json_decode($row['replay_json'], true) : null;
+        $slug = (string) $row['slug'];
+
+        $registered = false;
+        $attended = false;
+        if ($learner !== null) {
+            $reg = $this->db->fetchAssociative(
+                "SELECT attended_at FROM webinar_registration WHERE webinar_id = ? AND workspace_id = ? AND (user_id = ? OR email = ?) AND source <> 'dry_run' LIMIT 1",
+                [$widBytes, $wsBytes, $learner->getId()->getValue()->getBytes(), strtolower(trim($learner->getEmail()->value))],
+                [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+            );
+            if ($reg !== false) {
+                $registered = true;
+                $attended = $reg['attended_at'] !== null;
+            }
+        }
+
+        return [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'slug' => $slug,
+            'public_path' => "/w/{$slug}",
+            'title' => (string) $row['title'],
+            'subtitle' => is_string($row['subtitle']) ? $row['subtitle'] : null,
+            'description' => is_string($row['description']) ? $row['description'] : '',
+            'status' => (string) $row['status'],
+            'schedule_mode' => (string) $row['schedule_mode'],
+            'starts_at' => self::ts($row['starts_at']),
+            'duration_min' => (int) $row['duration_min'],
+            'timezone' => (string) $row['timezone'],
+            'cta' => is_array($cta) ? $cta : null,
+            'has_replay' => is_array($replay) && $replay !== [],
+            'replay' => is_array($replay) ? $replay : null,
+            'registered' => $registered,
+            'attended' => $attended,
+            'agenda' => array_map(static function (array $s): array {
+                $content = is_array($decoded = is_string($s['content_json']) ? json_decode($s['content_json'], true) : []) ? $decoded : [];
+
+                return [
+                    'position' => (int) $s['position'],
+                    'kind' => (string) $s['kind'],
+                    'title' => (string) $s['title'],
+                    'duration_sec' => (int) $s['duration_sec'],
+                    'heading' => is_string($content['heading'] ?? null) ? $content['heading'] : '',
+                    'bullets' => is_array($content['bullets'] ?? null) ? array_values($content['bullets']) : [],
+                ];
+            }, $slides),
+        ];
+    }
+
+    /**
+     * Public learner-visible knowledge chunks extracted from a webinar's agenda and replay Q&A
+     * for Qdrant indexing (`KnowledgeSources`). Never exposes private `speaker_notes`.
+     *
+     * @return list<array{kind:string,subtitle:string,body:string}>
+     */
+    public function knowledgeChunks(WorkspaceEntity $workspace, string $id): array
+    {
+        $summary = $this->lmsSummary($workspace, $id);
+        if ($summary === null) {
+            return [];
+        }
+
+        $chunks = [];
+        $introParts = array_filter([
+            $summary['title'],
+            (string) ($summary['subtitle'] ?? ''),
+            (string) ($summary['description'] ?? ''),
+        ], static fn(string $p): bool => trim($p) !== '');
+        if ($introParts !== []) {
+            $chunks[] = ['kind' => 'webinar', 'subtitle' => 'Présentation', 'body' => implode("\n", $introParts)];
+        }
+
+        $chapters = is_array($summary['replay']['chapters'] ?? null) && $summary['replay']['chapters'] !== []
+            ? $summary['replay']['chapters']
+            : $summary['agenda'];
+        foreach ($chapters as $ch) {
+            $lines = array_filter([
+                (string) ($ch['title'] ?? ''),
+                (string) ($ch['heading'] ?? ''),
+                implode("\n", array_map('strval', is_array($ch['bullets'] ?? null) ? $ch['bullets'] : [])),
+                (string) ($ch['highlight'] ?? ''),
+                (string) ($ch['question'] ?? ''),
+            ], static fn(string $p): bool => trim($p) !== '');
+            if ($lines !== []) {
+                $chunks[] = [
+                    'kind' => 'webinar',
+                    'subtitle' => (string) ($ch['title'] ?? 'Chapitre'),
+                    'body' => implode("\n", $lines),
+                ];
+            }
+        }
+
+        if (is_array($summary['replay']['qa'] ?? null)) {
+            foreach ($summary['replay']['qa'] as $item) {
+                $q = trim((string) ($item['question'] ?? ''));
+                $a = trim((string) ($item['answer'] ?? ''));
+                if ($q === '' && $a === '') {
+                    continue;
+                }
+                $body = trim(($q !== '' ? "Question : {$q}\n" : '') . ($a !== '' ? "Réponse : {$a}" : ''));
+                $chunks[] = [
+                    'kind' => 'webinar_qa',
+                    'subtitle' => 'Q&A',
+                    'body' => $body,
+                ];
+            }
+        }
+
+        return $chunks;
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function pollSummary(string $webinarBytes, string $workspaceBytes): array
+    {
+        $slides = $this->db->fetchAllAssociative(
+            "SELECT id, title, content_json FROM webinar_slide WHERE webinar_id = ? AND workspace_id = ? AND kind = 'poll' ORDER BY position ASC",
+            [$webinarBytes, $workspaceBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        $polls = [];
+        foreach ($slides as $s) {
+            $content = is_string($s['content_json']) ? json_decode($s['content_json'], true) : [];
+            $options = is_array($content['options'] ?? null) ? array_values($content['options']) : [];
+            $counts = [];
+            $voteRows = $this->db->fetchAllAssociative(
+                'SELECT option_index, COUNT(*) AS n FROM webinar_poll_vote WHERE webinar_id = ? AND slide_id = ? GROUP BY option_index',
+                [$webinarBytes, $s['id']],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            $total = 0;
+            foreach ($voteRows as $vr) {
+                $idx = (int) $vr['option_index'];
+                $n = (int) $vr['n'];
+                $counts[$idx] = $n;
+                $total += $n;
+            }
+            $polls[] = [
+                'slide_id' => Uuid::fromBytes($s['id'])->toString(),
+                'title' => (string) $s['title'],
+                'question' => is_string($content['question'] ?? null) ? $content['question'] : (string) $s['title'],
+                'total_votes' => $total,
+                'options' => array_map(static fn(int $i, mixed $label): array => [
+                    'index' => $i,
+                    'label' => (string) $label,
+                    'votes' => $counts[$i] ?? 0,
+                ], array_keys($options), $options),
+            ];
+        }
+
+        return $polls;
+    }
+
+    /** Neutralizes spreadsheet formula injection in exported CSV cells. */
+    private static function csvSafe(string $value): string
+    {
+        $trimmed = ltrim($value);
+        if ($trimmed !== '' && in_array($trimmed[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $value;
+        }
+
+        return $value;
     }
 
     /** @param array<mixed> $slides */

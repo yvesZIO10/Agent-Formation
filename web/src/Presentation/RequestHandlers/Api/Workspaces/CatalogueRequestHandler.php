@@ -7,8 +7,10 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
+use InvalidArgumentException;
 use Learning\Application\Catalogue;
 use Learning\Application\LessonLocked;
+use Learning\Application\WebinarFunnel;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\LessonEntity;
 use Presentation\AccessControls\Permission;
@@ -30,12 +32,14 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/enrollment', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/progress', method: RequestMethod::PUT)]
+#[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/webinar/register', method: RequestMethod::POST)]
 class CatalogueRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
 {
     public function __construct(
         private WorkspaceAccessControl $ac,
         private Catalogue $catalogue,
+        private WebinarFunnel $funnel,
     ) {
     }
 
@@ -52,6 +56,22 @@ class CatalogueRequestHandler extends WorkspaceApi implements
         $course = $this->catalogue->find($request->getAttribute('kid'), $workspace, $user) ?? throw new NotFoundException(param: 'kid');
         if ($request->getAttribute('lid') !== null) {
             $lesson = $this->lessonFor($course, $request, $user) ?? throw new NotFoundException(param: 'lid');
+            if ($request->getMethod() === RequestMethod::POST->value && str_ends_with($request->getUri()->getPath(), '/webinar/register')) {
+                try {
+                    $slug = $this->catalogue->prepareWebinarLessonRegistration($course, $lesson, $user);
+                    $registration = $this->funnel->register($slug, [], $user, 'lms');
+                } catch (LessonLocked $locked) {
+                    throw new HttpException(message: $locked->getMessage(), statusCode: StatusCode::FORBIDDEN, errorCode: 'course_locked');
+                } catch (InvalidArgumentException $e) {
+                    throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_webinar_registration');
+                }
+
+                return new JsonResponse(
+                    ['data' => $registration, 'course' => $this->catalogue->view($course, $user)],
+                    StatusCode::CREATED,
+                    ['Cache-Control' => 'no-store'],
+                );
+            }
             $body = (object) $request->getParsedBody();
             $position = isset($body->position_ms) && is_numeric($body->position_ms) ? (int) $body->position_ms : null;
             $this->catalogue->record($course, $lesson, $user, $position, ($body->completed ?? false) === true);

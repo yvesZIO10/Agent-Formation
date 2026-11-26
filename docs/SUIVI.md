@@ -2,14 +2,14 @@
 
 Le seul document de suivi. Je le mets à jour à chaque PR fusionnée et à chaque décision.
 
-Dernière mise à jour : 26/11/2026, avec la livraison complète du **Lot 8** (Mise à jour automatique par chapitre, PR 138 à 140) et du **Lot 9** (Supervision temps réel des postes Windows, export SCORM 1.2 autonome et connecteur xAPI 1.0.3 vers LRS externe, PR 141 à 143), ainsi que la fermeture des PR obsolètes 69 et 76.
+Dernière mise à jour : 26/11/2026, avec la livraison complète du **Lot 8** (Mise à jour automatique par chapitre, PR 138 à 140), du **Lot 9** (Supervision temps réel des postes Windows, export SCORM 1.2 autonome et connecteur xAPI 1.0.3 vers LRS externe, PR 141 à 143) et du **Lot 10** (Mode Webinaire Live, Webinar Funnel, salle GPT-Live interruptible, MCP via Composio et intégration E-Learning / Replay Qdrant / Analytics, PR 144 à 147), ainsi que la fermeture des PR obsolètes 69 et 76.
 
 **Les états :** ☑ fait · ◐ en cours · ☐ à faire · ⏸ ta décision.
 
 ## 1. En un coup d'œil
 
 - **En cours** : la mise en service pilote (PR 1 à 5 bis fusionnées ; reste la PR 6, la mise en ligne sur serveur réel).
-- **Livré cette semaine** : l'Agent autonome, le Studio Vidéo Cinéma (PR 118 à 134), les chantiers techniques « hors palier » (PR 135 à 137), le **Lot 8 — Mise à jour automatique par chapitre** (PR 138 à 140) et le **Lot 9 — Industrialisation** (PR 141 à 143 : supervision temps réel des postes, export SCORM 1.2 autonome et connecteur xAPI / LRS).
+- **Livré cette semaine** : l'Agent autonome, le Studio Vidéo Cinéma (PR 118 à 134), les chantiers techniques « hors palier » (PR 135 à 137), le **Lot 8 — Mise à jour automatique par chapitre** (PR 138 à 140), le **Lot 9 — Industrialisation** (PR 141 à 143 : supervision temps réel des postes, export SCORM 1.2 autonome et connecteur xAPI / LRS) et le **Lot 10 — Mode Webinaire Live, Webinar Funnel & MCP via Composio** (PR 144 à 147 : 3 modes de création unifiés, Studio Webinaire, page publique `/w/{slug}` + `.ics` + rappels, salle Live GPT-Live interruptible, intégration LMS `webinar` + replay chapitré Q&A indexé Qdrant + SCORM/xAPI + analytics CSV).
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
 - **Ce qui t'attend** : 9 choses à faire, 2 décisions, 5 tests à jouer (section 3).
@@ -81,6 +81,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ◐ | **Agent autonome** | Demandé le 23/11 : tout retoucher et tout créer depuis l'agent, comme Claude Code (détail ci-dessous) |
 | ☑ | 8. Mise à jour automatique | Fusionné le 26/11 (PR 138 à 140). Suivi de version des logiciels, détection d'écarts par chapitre, ré-enregistrement sélectif et assemblage partiel (`splice_chapters` dans `media-worker`), comparaison Avant/Après avec bascule atomique des formations publiées, ré-indexation Qdrant, retour arrière en 1 clic et outils chat |
 | ☑ | 9. Industrialisation | Fusionné le 26/11 (PR 141 à 143). Supervision temps réel des postes Windows (heartbeat, télémétrie, alertes file bloquée / échecs répétés, console `/admin/workstations`), export ADL SCORM 1.2 autonome par formation (modes embarqué hors ligne et liens signés) et connecteur xAPI 1.0.3 vers LRS externe (identifiants chiffrés, protection SSRF, file asynchrone avec backoff et journal d'envois) |
+| ☑ | 10. Mode Webinaire Live & Funnel | Fusionné le 26/11 (PR 144 à 147). Sélecteur 3 modes (*Tuto logiciel*, *Capsule vidéo / Documentaire*, *Webinaire live*) dans le chat, Studio Webinaire & outil `draft_webinar`, tunnel public `/w/{slug}` avec `.ics` et rappels automatisés, connecteur MCP via Composio cloisonné par entreprise (`ws_{id}`) avec liste blanche anti-injection, salle Live GPT-Live interruptible avec scène pilotée et mode répétition, intégration native en leçon `webinar` dans le LMS, replay chapitré + Q&A indexé dans Qdrant, support SCORM/xAPI et analytics funnel + export CSV |
 | ⏸ | Fonctions C1 à C13 | Seulement quand tu les demandes |
 
 **Le lot 6, palier par palier**

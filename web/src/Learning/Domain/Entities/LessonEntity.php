@@ -23,6 +23,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'lesson')]
+#[ORM\Index(name: 'idx_lesson_webinar', columns: ['webinar_id'])]
 class LessonEntity implements WorkspaceScoped
 {
     public const TUTORIAL = 'tutorial';
@@ -33,11 +34,13 @@ class LessonEntity implements WorkspaceScoped
     public const VIDEO = 'video';
     /** Its questions and rules are in its QuizEntity (palier 3). */
     public const QUIZ = 'quiz';
+    /** A live AI webinar (and its post-session replay) embedded in a course (lot 10, PR 4). */
+    public const WEBINAR = 'webinar';
     /** A planned placeholder lesson (« à produire ») that blocks publication until fulfilled (PR 4). */
     public const PLANNED = 'planned';
-    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::PLANNED];
+    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::WEBINAR, self::PLANNED];
     /** Concrete (non-planned) lesson kinds a planned slot can be fulfilled into. */
-    public const CONCRETE_TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ];
+    public const CONCRETE_TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::WEBINAR];
     /** The kinds whose content is a file the creator sent. */
     public const WITH_FILE = [self::AUDIO, self::DOCUMENT, self::VIDEO];
 
@@ -82,6 +85,10 @@ class LessonEntity implements WorkspaceScoped
     #[ORM\ManyToOne(targetEntity: CourseFileEntity::class)]
     #[ORM\JoinColumn(name: 'course_file_id', onDelete: 'CASCADE')]
     private ?CourseFileEntity $file = null;
+
+    /** The live webinar (and its replay) linked to a webinar lesson (lot 10, PR 4). */
+    #[ORM\Column(name: 'webinar_id', type: Types::STRING, length: 36, nullable: true)]
+    private ?string $webinarId = null;
 
     /** Whether a learner may take the file of the lesson away: read in the page only, by default. */
     #[ORM\Column(type: Types::BOOLEAN)]
@@ -160,6 +167,11 @@ class LessonEntity implements WorkspaceScoped
     public function getFile(): ?CourseFileEntity
     {
         return $this->file;
+    }
+
+    public function getWebinarId(): ?string
+    {
+        return $this->webinarId;
     }
 
     public function isDownloadable(): bool
@@ -277,6 +289,18 @@ class LessonEntity implements WorkspaceScoped
     public function allowDownload(bool $downloadable): void
     {
         $this->downloadable = $downloadable;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    /** Links a live webinar (UUID string) to a `webinar` lesson. */
+    public function attachWebinar(string $webinarId): void
+    {
+        $this->only(self::WEBINAR);
+        $clean = trim($webinarId);
+        if (preg_match('/\A[0-9a-f-]{36}\z/i', $clean) !== 1) {
+            throw new InvalidArgumentException('Identifiant de webinaire invalide.');
+        }
+        $this->webinarId = strtolower($clean);
         $this->updatedAt = new DateTimeImmutable();
     }
 

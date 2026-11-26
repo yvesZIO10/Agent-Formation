@@ -8,20 +8,23 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
+use Laminas\Diactoros\Stream;
 use Learning\Application\Webinars;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Response\JsonResponse;
+use Presentation\Response\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
 
 /**
- * Company Webinar Studio API (Lot 10, PR 1): create, edit, schedule, duplicate, delete
- * and manage ordered Run-of-Show slide decks. Restricted to creators, admins and owners.
+ * Company Webinar Studio API (Lot 10): create, edit, schedule, duplicate, delete,
+ * manage ordered Run-of-Show slide decks, publish chaptered replays, inspect funnel analytics
+ * and export registrants as CSV. Restricted to creators, admins and owners.
  */
 #[Route(path: '/[uuid:id]/webinars', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/webinars', method: RequestMethod::POST)]
@@ -30,6 +33,9 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/slides', method: RequestMethod::PUT)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/duplicate', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/replay', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/analytics', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/registrants.csv', method: RequestMethod::GET)]
 class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -68,6 +74,35 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
                 ?? throw new NotFoundException(param: 'wid');
 
             return new JsonResponse(['data' => $copy], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
+        }
+
+        if ($method === RequestMethod::POST->value && str_ends_with($path, '/replay')) {
+            $updated = $this->webinars->publishReplay($workspace, $user, (string) $wid)
+                ?? throw new NotFoundException(param: 'wid');
+
+            return new JsonResponse(['data' => $updated], headers: ['Cache-Control' => 'no-store']);
+        }
+
+        if ($method === RequestMethod::GET->value && str_ends_with($path, '/analytics')) {
+            $report = $this->webinars->analytics($workspace, (string) $wid)
+                ?? throw new NotFoundException(param: 'wid');
+
+            return new JsonResponse(['data' => $report], headers: ['Cache-Control' => 'no-store']);
+        }
+
+        if ($method === RequestMethod::GET->value && str_ends_with($path, '/registrants.csv')) {
+            $csv = $this->webinars->exportRegistrantsCsv($workspace, (string) $wid)
+                ?? throw new NotFoundException(param: 'wid');
+            $stream = new Stream('php://temp', 'wb+');
+            $stream->write($csv);
+            $stream->rewind();
+
+            return new Response($stream, StatusCode::OK, [
+                'Content-Type' => 'text/csv; charset=utf-8',
+                'Content-Disposition' => 'attachment; filename="webinaire-inscrits.csv"',
+                'Cache-Control' => 'no-store, private',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
         }
 
         if ($method === RequestMethod::PUT->value && str_ends_with($path, '/slides')) {

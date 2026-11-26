@@ -36,6 +36,7 @@ class Catalogue
         private QuizAttempts $attempts,
         private Reviews $reviews,
         private XapiConnector $xapi,
+        private Webinars $webinars,
     ) {
     }
 
@@ -117,6 +118,8 @@ class Catalogue
             foreach ($section['lessons'] as &$lesson) {
                 if (isset($locked[$lesson['id']])) {
                     $lesson = array_intersect_key($lesson, array_flip(['id', 'type', 'title', 'duration_ms'])) + ['locked' => true];
+                } elseif (($lesson['type'] ?? null) === LessonEntity::WEBINAR && is_string($lesson['webinar_id'] ?? null)) {
+                    $lesson['webinar'] = $this->webinars->lmsSummary($course->getWorkspace(), $lesson['webinar_id'], $user);
                 }
             }
             unset($lesson);
@@ -233,6 +236,26 @@ class Catalogue
         if (!$wasCourseCompleted && $enrollment->getCompletedAt() !== null) {
             $this->xapi->recordCourseCompleted($course, $user);
         }
+    }
+
+    /**
+     * Prepares a signed-in learner for a `webinar` lesson (Lot 10, PR 4): validates the lesson,
+     * enrolls in the course if needed, records xAPI `experienced`, and returns the webinar slug.
+     */
+    public function prepareWebinarLessonRegistration(CourseEntity $course, LessonEntity $lesson, UserEntity $user): string
+    {
+        if ($lesson->getType() !== LessonEntity::WEBINAR || $lesson->getWebinarId() === null) {
+            throw new \InvalidArgumentException('Cette leçon ne contient pas de webinaire.');
+        }
+        $summary = $this->webinars->lmsSummary($course->getWorkspace(), $lesson->getWebinarId(), $user);
+        if ($summary === null) {
+            throw new \InvalidArgumentException('Le webinaire associé est introuvable.');
+        }
+
+        $this->enroll($course, $user);
+        $this->record($course, $lesson, $user, null, false);
+
+        return (string) $summary['slug'];
     }
 
     /** How long a lesson that plays lasts; null for what is finished by its button, or a length unknown. */

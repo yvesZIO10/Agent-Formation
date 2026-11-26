@@ -344,6 +344,9 @@ final class XapiConnector
     /** Best-effort enqueue when a learner opens a lesson for the first time. */
     public function recordLessonExperienced(CourseEntity $course, LessonEntity $lesson, UserEntity $user): void
     {
+        $activityType = $lesson->getType() === LessonEntity::WEBINAR
+            ? 'http://adlnet.gov/expapi/activities/meeting'
+            : 'http://adlnet.gov/expapi/activities/lesson';
         $this->enqueueBestEffort(
             $course->getWorkspace(),
             $user->getEmail()->value,
@@ -354,7 +357,7 @@ final class XapiConnector
                 'objectType' => 'Activity',
                 'id' => $this->activityIri("/xapi/courses/{$course->getId()}/lessons/{$lesson->getId()}"),
                 'definition' => [
-                    'type' => 'http://adlnet.gov/expapi/activities/lesson',
+                    'type' => $activityType,
                     'name' => ['fr-FR' => $lesson->getTitle()],
                 ],
             ],
@@ -366,6 +369,9 @@ final class XapiConnector
     /** Best-effort enqueue when a learner finishes a lesson. */
     public function recordLessonCompleted(CourseEntity $course, LessonEntity $lesson, UserEntity $user): void
     {
+        $activityType = $lesson->getType() === LessonEntity::WEBINAR
+            ? 'http://adlnet.gov/expapi/activities/meeting'
+            : 'http://adlnet.gov/expapi/activities/lesson';
         $this->enqueueBestEffort(
             $course->getWorkspace(),
             $user->getEmail()->value,
@@ -376,7 +382,7 @@ final class XapiConnector
                 'objectType' => 'Activity',
                 'id' => $this->activityIri("/xapi/courses/{$course->getId()}/lessons/{$lesson->getId()}"),
                 'definition' => [
-                    'type' => 'http://adlnet.gov/expapi/activities/lesson',
+                    'type' => $activityType,
                     'name' => ['fr-FR' => $lesson->getTitle()],
                 ],
             ],

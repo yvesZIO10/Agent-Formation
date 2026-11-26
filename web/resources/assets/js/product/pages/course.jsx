@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, Radio, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
@@ -37,6 +37,7 @@ const lessonTypes = () => ({
     audio: { label: __('Audio'), icon: Headphones },
     document: { label: __('PDF document'), icon: File },
     quiz: { label: __('Quiz'), icon: ListChecks },
+    webinar: { label: __('Live webinar'), icon: Radio },
     planned: { label: __('À produire'), icon: Clock },
 });
 
@@ -318,13 +319,14 @@ function TutorialPicker({ tutorials, chosen, multiple, onChange }) {
 }
 
 /** A lesson, new (`lesson` is `{ type }`, in `section`) or changed: what it shows depends on its kind. */
-function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, onClose }) {
+function LessonDialog({ lesson, section, base, coursePath, tutorials, webinars = [], onSaved, onClose }) {
     const fresh = !lesson.id;
     const wasPlanned = !fresh && lesson.type === 'planned';
     const [activeType, setActiveType] = useState(lesson.type);
     const withFile = WITH_FILE.includes(activeType);
     // A new tutorial lesson may take several tutorials, one lesson each; a lesson changed shows one.
     const [picked, setPicked] = useState(lesson.request_id ? [{ request_id: lesson.request_id, title: lesson.title }] : []);
+    const [webinarId, setWebinarId] = useState(lesson.webinar_id ?? '');
     const many = fresh && activeType === 'tutorial' && picked.length > 1;
     const [title, setTitle] = useState(lesson.title ?? '');
     const [body, setBody] = useState(lesson.body ?? '');
@@ -371,6 +373,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
             audio: { file_id: file?.id, downloadable },
             document: { file_id: file?.id, downloadable },
             quiz: { quiz: quiz && quizInput(quiz) },
+            webinar: { webinar_id: webinarId },
         }[activeType];
         const { data } = fresh
             ? await api('POST', `${coursePath}/sections/${section}/lessons`, { type: activeType, title, ...content })
@@ -553,6 +556,39 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                             hint={__('A YouTube or Vimeo video plays in the page. Another page opens in a frame, or in a new tab if its site refuses.')}
                         />
                     )}
+                    {activeType === 'webinar' && (
+                        <div className="grid gap-2">
+                            <Label htmlFor="lesson-webinar">{__('Webinar to embed')}</Label>
+                            {webinars.length === 0
+                                ? (
+                                    <p className="rounded-md border border-hairline bg-fill-1 p-3 text-sm text-muted-foreground">
+                                        {__('No webinar created yet.')}{' '}
+                                        <Link to="/app/webinars" className="font-medium text-primary hover:underline">{__('Create a webinar')}</Link>
+                                    </p>
+                                )
+                                : (
+                                    <Select
+                                        id="lesson-webinar"
+                                        value={webinarId || NONE}
+                                        onValueChange={(value) => {
+                                            const next = value === NONE ? '' : value;
+                                            setWebinarId(next);
+                                            const chosen = webinars.find((w) => w.id === next);
+                                            if (chosen && title.trim() === '') {
+                                                setTitle(chosen.title.slice(0, 120));
+                                            }
+                                        }}
+                                        options={[
+                                            { value: NONE, label: __('Select a webinar') },
+                                            ...webinars.map((w) => ({ value: w.id, label: `${w.title}${w.has_replay ? ` (${__('Replay ready')})` : ''}` })),
+                                        ]}
+                                    />
+                                )}
+                            <p className="text-xs text-muted-foreground">
+                                {__('Learners register in one click from this course to join the AI live room, then access the chaptered replay and Q&A summary once ended.')}
+                            </p>
+                        </div>
+                    )}
                     {!fresh && (
                         <section className="grid gap-2 border-t border-hairline pt-4" data-testid="lesson-resources">
                             <h3 className="font-sans text-sm font-semibold">{__('Attachments')}</h3>
@@ -574,7 +610,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
                     )}
                     <div className="flex justify-end gap-2">
                         <Button type="button" variant="ghost" onClick={onClose}>{fresh ? __('Cancel') : __('Close')}</Button>
-                        <Button type="submit" busy={save.busy} disabled={(activeType === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz)}>
+                        <Button type="submit" busy={save.busy} disabled={(activeType === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz) || (activeType === 'webinar' && !webinarId)}>
                             {many ? __('Add :count lessons', { count: picked.length }) : fresh ? __('Add the lesson') : (wasPlanned && activeType !== 'planned' ? __('Remplir la leçon') : __('Save'))}
                         </Button>
                     </div>
@@ -585,7 +621,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, onSaved, o
 }
 
 /** The programme: the sections and their lessons, moved by a drag or by the arrows. */
-function Programme({ course, base, coursePath, tutorials, onSaved }) {
+function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved }) {
     const [editing, setEditing] = useState(null);
     const [renaming, setRenaming] = useState(null);
     const [dragged, setDragged] = useState(null);
@@ -721,6 +757,7 @@ function Programme({ course, base, coursePath, tutorials, onSaved }) {
                                         {lesson.type === 'planned' && lesson.brief && <span className="block truncate text-xs text-label-3">{lesson.brief}</span>}
                                     </span>
                                     {lesson.type === 'planned' && <Badge variant="warning">{__('À produire')}</Badge>}
+                                    {lesson.type === 'webinar' && lesson.webinar?.has_replay && <Badge variant="success">{__('Replay ready')}</Badge>}
                                     {lesson.newer_video && <Badge variant="warning">{__('New version')}</Badge>}
                                     <VideoState file={lesson.type === 'video' ? lesson.file : null} />
                                     {lesson.resources?.length > 0 && <span className="flex items-center gap-0.5 text-xs text-label-3"><Paperclip className="size-3" aria-hidden />{lesson.resources.length}</span>}
@@ -777,6 +814,7 @@ function Programme({ course, base, coursePath, tutorials, onSaved }) {
                     base={base}
                     coursePath={coursePath}
                     tutorials={tutorials}
+                    webinars={webinars}
                     onSaved={onSaved}
                     onClose={() => setEditing(null)}
                 />
@@ -980,14 +1018,15 @@ export function Course() {
         if (!allowed) {
             return null;
         }
-        const [course, library, software, categories] = await Promise.all([
+        const [course, library, software, categories, webinars] = await Promise.all([
             api('GET', coursePath),
             api('GET', `${base}/library`),
             api('GET', `${base}/software`),
             api('GET', `${base}/categories`),
+            api('GET', `${base}/webinars`).catch(() => ({ data: [] })),
         ]);
         setSaved(null);
-        return { course: course.data, tutorials: library.data.filter((one) => !one.archived), software: software.data, categories: categories.data };
+        return { course: course.data, tutorials: library.data.filter((one) => !one.archived), software: software.data, categories: categories.data, webinars: webinars.data ?? [] };
     }, `${workspace.id}:${id}`);
 
     // While a video sent by the creator is prepared, the course is read again: its lesson turns playable by itself.
@@ -1047,7 +1086,7 @@ export function Course() {
                     ))}
                 </div>
             </header>
-            {tab === 'programme' && <Programme course={course} base={base} coursePath={coursePath} tutorials={data.tutorials} onSaved={setSaved} />}
+            {tab === 'programme' && <Programme course={course} base={base} coursePath={coursePath} tutorials={data.tutorials} webinars={data.webinars} onSaved={setSaved} />}
             {tab === 'sheet' && <Sheet key={course.updated_at} course={course} base={base} software={data.software} categories={data.categories} onSaved={setSaved} />}
             {tab === 'publication' && <Publication course={course} coursePath={coursePath} onSaved={setSaved} />}
             {tab === 'announcements' && <CourseAnnouncementsEditor coursePath={coursePath} published={course.status === 'published'} />}
