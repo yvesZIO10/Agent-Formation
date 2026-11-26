@@ -61,6 +61,7 @@ function StyleDnaGallery({ workspace, create }) {
             showHeader={false}
             showSearch
             includeTemplates={false}
+            columnsClass="columns-1 gap-4 sm:columns-2 lg:columns-3 2xl:columns-4"
             actionLabel="Créer dans ce style"
             onApplyPrompt={(prompt) => create(prompt)}
         />
