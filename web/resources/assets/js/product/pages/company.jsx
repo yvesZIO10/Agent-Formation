@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Award, Building2, CreditCard, GraduationCap, MonitorSmartphone, Palette, Plug, Radio, ShieldCheck, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
-import { api, canManage, humanError, instantOf, upload, useResource, useSubmit } from '../lib';
+import { api, canManage, cn, humanError, instantOf, upload, useResource, useSubmit } from '../lib';
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
 import { Input, Label, Textarea } from '../ui/input';
-import { Badge, Card } from '../ui/misc';
+import { Badge, Card, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { Reminders } from './reminders';
@@ -580,7 +582,7 @@ function XapiIntegration({ company }) {
 }
 
 /** External tools via Composio MCP (OAuth managed per company) (Lot 10, PR 2). */
-function ComposioIntegrations({ company }) {
+function ComposioIntegrations({ company, isPlatformAdmin = false }) {
     const path = `/api/workspaces/${company.id}/integrations/composio`;
     const { data, error, reload } = useResource(() => api('GET', path), `composio-${company.id}`);
     const payload = data?.data ?? null;
@@ -640,10 +642,15 @@ function ComposioIntegrations({ company }) {
                     </p>
                 </div>
                 {payload && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Badge variant={payload.configured ? 'success' : 'warning'}>
-                            {payload.configured ? __('Composio ready') : __('COMPOSIO_API_KEY required')}
+                            {payload.configured ? __('Composio ready') : __('Composio key required')}
                         </Badge>
+                        {!payload.configured && isPlatformAdmin && (
+                            <Button variant="outline" size="sm" asChild>
+                                <Link to="/admin/settings/composio">{__('Configure in Admin')}</Link>
+                            </Button>
+                        )}
                         <Button variant="outline" size="sm" busy={syncing} disabled={!payload.configured} onClick={sync}>
                             {__('Refresh status')}
                         </Button>
@@ -707,8 +714,129 @@ function ComposioIntegrations({ company }) {
     );
 }
 
+/** Default settings pre-filled on every new live webinar created by this company. */
+function WebinarDefaults({ company, reload }) {
+    const cur = company.webinar_defaults ?? {};
+    const [voice, setVoice] = useState(cur.voice || '__platform__');
+    const [durationMin, setDurationMin] = useState(cur.duration_min ? String(cur.duration_min) : '');
+    const [timezone, setTimezone] = useState(cur.timezone || '');
+    const [instructions, setInstructions] = useState(cur.presenter_instructions || '');
+    const [ctaLabel, setCtaLabel] = useState(cur.cta_label || '');
+    const [ctaUrl, setCtaUrl] = useState(cur.cta_url || '');
+    const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        const d = company.webinar_defaults ?? {};
+        setVoice(d.voice || '__platform__');
+        setDurationMin(d.duration_min ? String(d.duration_min) : '');
+        setTimezone(d.timezone || '');
+        setInstructions(d.presenter_instructions || '');
+        setCtaLabel(d.cta_label || '');
+        setCtaUrl(d.cta_url || '');
+    }, [company.id, JSON.stringify(company.webinar_defaults)]);
+
+    const save = async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        try {
+            await api('PUT', `/api/workspaces/${company.id}/webinar-defaults`, {
+                voice: voice === '__platform__' ? '' : voice,
+                duration_min: durationMin ? Number(durationMin) : null,
+                timezone,
+                presenter_instructions: instructions,
+                cta_label: ctaLabel,
+                cta_url: ctaUrl,
+            });
+            await reload();
+            toast.success(__('Webinar defaults saved.'));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Card className="p-5 sm:p-6" data-testid="company-webinar-defaults">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                    <h2 className="text-lg font-semibold">{__('Live webinar defaults')}</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        {__('Pre-filled automatically whenever a creator or the AI agent drafts a new webinar.')}
+                    </p>
+                </div>
+                <Link to="/app/webinars" className={badgeLink}>
+                    <Radio className="size-3.5" aria-hidden />{__('Open webinars')}
+                </Link>
+            </div>
+            <form className="mt-4 grid gap-4 sm:max-w-2xl" onSubmit={save}>
+                <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid gap-1.5">
+                        <Label>{__('AI presenter voice')}</Label>
+                        <Select
+                            value={voice}
+                            onValueChange={setVoice}
+                            options={[
+                                { value: '__platform__', label: __('Platform default') },
+                                { value: 'brise', label: 'Brise' },
+                                { value: 'sillage', label: 'Sillage' },
+                                { value: 'marin', label: 'Marin' },
+                                { value: 'cedar', label: 'Cedar' },
+                            ]}
+                        />
+                    </div>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="wd-dur">{__('Duration (min)')}</Label>
+                        <Input id="wd-dur" type="number" min={5} max={240} value={durationMin} onChange={(e) => setDurationMin(e.target.value)} placeholder="30" />
+                    </div>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="wd-tz">{__('Time zone')}</Label>
+                        <Input id="wd-tz" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Europe/Paris" />
+                    </div>
+                </div>
+                <div className="grid gap-1.5">
+                    <Label htmlFor="wd-inst">{__('Brand tone & presenter guidelines')}</Label>
+                    <Textarea
+                        id="wd-inst"
+                        rows={3}
+                        maxLength={4000}
+                        value={instructions}
+                        onChange={(e) => setInstructions(e.target.value)}
+                        placeholder={__('e.g. Address participants warmly, emphasize our compliance guarantees, invite questions at any time.')}
+                    />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="wd-cta-lbl">{__('Default CTA label')}</Label>
+                        <Input id="wd-cta-lbl" maxLength={80} value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} placeholder={__('Book a discovery call')} />
+                    </div>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="wd-cta-url">{__('Default CTA link')}</Label>
+                        <Input id="wd-cta-url" maxLength={500} value={ctaUrl} onChange={(e) => setCtaUrl(e.target.value)} placeholder="https://..." />
+                    </div>
+                </div>
+                <Button type="submit" busy={busy} className="justify-self-start">{__('Save')}</Button>
+            </form>
+        </Card>
+    );
+}
+
+const COMPANY_TABS = () => [
+    ['general', Building2, __('General')],
+    ['branding', Palette, __('Branding & Studio')],
+    ['learning', GraduationCap, __('E-Learning & Webinars')],
+    ['integrations', Plug, __('Integrations (MCP & xAPI)')],
+    ['security', ShieldCheck, __('Security & Access')],
+];
+
 export function Company() {
-    const { role, workspace, reload: reloadSession } = useSession();
+    const { user, role, workspace, reload: reloadSession } = useSession();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const rawTab = searchParams.get('tab') || 'general';
+    const validTabs = ['general', 'branding', 'learning', 'integrations', 'security'];
+    const tab = validTabs.includes(rawTab) ? rawTab : 'general';
+    const setTab = (next) => setSearchParams(next === 'general' ? {} : { tab: next }, { replace: true });
+
     const { data: company, error, loading, reload } = useResource(
         () => api('GET', `/api/workspaces/${workspace.id}`),
         workspace.id,
@@ -725,63 +853,141 @@ export function Company() {
 
     return (
         <>
-            <PageHeader title={__('Company')} description={__('The name your members see in their invitations.')} />
+            <PageHeader title={__('Company settings')} description={__('Identity, studio branding, e-learning, webinars, external integrations and access controls.')} />
             {loading && !company && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {company && (
-                <div className="grid gap-4">
-                    <Card className="p-5 sm:p-6">
-                        <form className="grid gap-4 sm:max-w-md" onSubmit={submission.submit}>
-                            <FormError submission={submission} fields={['name']} />
-                            <Field label={__('Company name')} name="name" key={company.name} defaultValue={company.name} required maxLength={50} error={submission.error} />
-                            <p className="text-sm text-muted-foreground">{__('Owner: :name', { name: company.owner.name })}</p>
-                            <Button type="submit" busy={submission.busy} className="justify-self-start">{__('Save')}</Button>
-                        </form>
-                    </Card>
-                    <Logo company={company} reload={reload} />
-                    <Appearance company={company} reload={reload} />
-                    <GuideStyle company={company} />
-                    <Reminders company={company} />
-                    <XapiIntegration company={company} />
-                    <ComposioIntegrations company={company} />
-                    <SupportVisits company={company} />
-                    <AssistantNames company={company} reload={reload} />
-                    {role === 'owner' && <Transfer company={company} reload={async () => { await reloadSession(); await reload(); }} />}
-                    <Card className="p-5 sm:p-6">
-                        <h2 className="text-lg font-semibold text-destructive">{role === 'owner' ? __('Delete the company') : __('Leave the company')}</h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {role === 'owner'
-                                ? __('Every member loses access. This cannot be undone.')
-                                : __('You will lose access to this company until you are invited again.')}
-                        </p>
-                        <div className="mt-4">
-                            {role === 'owner'
-                                ? (
-                                    <ConfirmDialog
-                                        trigger={<Button variant="outline" className="text-destructive">{__('Delete the company')}</Button>}
-                                        title={__('Delete :company?', { company: company.name })}
-                                        description={__('Every member loses access. This cannot be undone.')}
-                                        confirm={__('Delete')}
-                                        requireText={company.name}
-                                        onConfirm={async () => {
-                                            await api('DELETE', `/api/workspaces/${company.id}`);
-                                            window.location.href = '/app';
-                                        }}
-                                    />
-                                ) : (
-                                    <ConfirmDialog
-                                        trigger={<Button variant="outline" className="text-destructive">{__('Leave the company')}</Button>}
-                                        title={__('Leave :company?', { company: company.name })}
-                                        confirm={__('Leave')}
-                                        onConfirm={async () => {
-                                            const me = await api('GET', '/api/account');
-                                            await api('DELETE', `/api/workspaces/${company.id}/users/${me.id}`);
-                                            await logout();
-                                        }}
-                                    />
+                <div className="grid gap-5">
+                    <div className="flex flex-wrap gap-1.5 border-b border-hairline pb-3" role="tablist" aria-label={__('Company settings sections')}>
+                        {COMPANY_TABS().map(([key, Icon, label]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === key}
+                                onClick={() => setTab(key)}
+                                className={cn(
+                                    'inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors',
+                                    tab === key ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
                                 )}
+                            >
+                                <Icon className="size-4" aria-hidden />
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {tab === 'general' && (
+                        <div className="grid gap-4">
+                            <Card className="p-5 sm:p-6">
+                                <h2 className="text-lg font-semibold">{__('Identity')}</h2>
+                                <p className="mt-1 text-sm text-muted-foreground">{__('The name your members see in their invitations and certificates.')}</p>
+                                <form className="mt-4 grid gap-4 sm:max-w-md" onSubmit={submission.submit}>
+                                    <FormError submission={submission} fields={['name']} />
+                                    <Field label={__('Company name')} name="name" key={company.name} defaultValue={company.name} required maxLength={50} error={submission.error} />
+                                    <p className="text-sm text-muted-foreground">{__('Owner: :name', { name: company.owner.name })}</p>
+                                    <Button type="submit" busy={submission.busy} className="justify-self-start">{__('Save')}</Button>
+                                </form>
+                            </Card>
+
+                            <Card className="p-5 sm:p-6">
+                                <h2 className="text-lg font-semibold">{__('Related spaces')}</h2>
+                                <p className="mt-1 text-sm text-muted-foreground">{__('Jump directly to team management, paired PCs and billing.')}</p>
+                                <div className="mt-4 flex flex-wrap gap-2">
+                                    <Link to="/app/members" className={badgeLink}><Users className="size-3.5" aria-hidden />{__('Members & roles')}</Link>
+                                    <Link to="/app/teams" className={badgeLink}><Users className="size-3.5" aria-hidden />{__('Teams')}</Link>
+                                    <Link to="/app/workstations" className={badgeLink}><MonitorSmartphone className="size-3.5" aria-hidden />{__('Workstations & forbidden actions')}</Link>
+                                    <Link to="/app/certificates/company" className={badgeLink}><Award className="size-3.5" aria-hidden />{__('Certificate template')}</Link>
+                                    {role === 'owner' && <Link to="/app/billing" className={badgeLink}><CreditCard className="size-3.5" aria-hidden />{__('Subscription & seats')}</Link>}
+                                </div>
+                            </Card>
+
+                            {role === 'owner' && <Transfer company={company} reload={async () => { await reloadSession(); await reload(); }} />}
+
+                            <Card className="p-5 sm:p-6">
+                                <h2 className="text-lg font-semibold text-destructive">{role === 'owner' ? __('Delete the company') : __('Leave the company')}</h2>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                    {role === 'owner'
+                                        ? __('Every member loses access. This cannot be undone.')
+                                        : __('You will lose access to this company until you are invited again.')}
+                                </p>
+                                <div className="mt-4">
+                                    {role === 'owner'
+                                        ? (
+                                            <ConfirmDialog
+                                                trigger={<Button variant="outline" className="text-destructive">{__('Delete the company')}</Button>}
+                                                title={__('Delete :company?', { company: company.name })}
+                                                description={__('Every member loses access. This cannot be undone.')}
+                                                confirm={__('Delete')}
+                                                requireText={company.name}
+                                                onConfirm={async () => {
+                                                    await api('DELETE', `/api/workspaces/${company.id}`);
+                                                    window.location.href = '/app';
+                                                }}
+                                            />
+                                        ) : (
+                                            <ConfirmDialog
+                                                trigger={<Button variant="outline" className="text-destructive">{__('Leave the company')}</Button>}
+                                                title={__('Leave :company?', { company: company.name })}
+                                                confirm={__('Leave')}
+                                                onConfirm={async () => {
+                                                    const me = await api('GET', '/api/account');
+                                                    await api('DELETE', `/api/workspaces/${company.id}/users/${me.id}`);
+                                                    await logout();
+                                                }}
+                                            />
+                                        )}
+                                </div>
+                            </Card>
                         </div>
-                    </Card>
+                    )}
+
+                    {tab === 'branding' && (
+                        <div className="grid gap-4">
+                            <Logo company={company} reload={reload} />
+                            <Appearance company={company} reload={reload} />
+                            <GuideStyle company={company} />
+                            <Card className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
+                                <div>
+                                    <h2 className="text-base font-semibold">{__('Certificate template')}</h2>
+                                    <p className="mt-0.5 text-sm text-muted-foreground">{__('Customize the title, completion sentence and signatory printed on your company certificates.')}</p>
+                                </div>
+                                <Button variant="outline" asChild>
+                                    <Link to="/app/certificates/company"><Award className="size-4" aria-hidden />{__('Edit certificate template')}</Link>
+                                </Button>
+                            </Card>
+                        </div>
+                    )}
+
+                    {tab === 'learning' && (
+                        <div className="grid gap-4">
+                            <WebinarDefaults company={company} reload={reload} />
+                            <AssistantNames company={company} reload={reload} />
+                            <Reminders company={company} />
+                        </div>
+                    )}
+
+                    {tab === 'integrations' && (
+                        <div className="grid gap-4">
+                            <ComposioIntegrations company={company} isPlatformAdmin={user?.role === 'admin'} />
+                            <XapiIntegration company={company} />
+                        </div>
+                    )}
+
+                    {tab === 'security' && (
+                        <div className="grid gap-4">
+                            <SupportVisits company={company} />
+                            <Card className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
+                                <div>
+                                    <h2 className="text-base font-semibold">{__('Desktop agent guardrails')}</h2>
+                                    <p className="mt-0.5 text-sm text-muted-foreground">{__('Review paired Windows workstations and define forbidden actions per software.')}</p>
+                                </div>
+                                <Button variant="outline" asChild>
+                                    <Link to="/app/workstations"><MonitorSmartphone className="size-4" aria-hidden />{__('Manage workstations')}</Link>
+                                </Button>
+                            </Card>
+                        </div>
+                    )}
                 </div>
             )}
         </>

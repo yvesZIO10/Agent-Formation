@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
     ArrowLeft, Award, AudioLines, Building2, ChevronRight, Code, Copy, CreditCard, Database, Eye, EyeOff, FileText, Fingerprint, Image,
-    Languages, Loader2, Mail, Palette, Play, Receipt, RefreshCw, Route, Server, Settings, ShieldCheck, Smartphone, Sparkles, Users,
+    Languages, Loader2, Mail, MonitorSmartphone, Palette, Play, Plug, Radio, Receipt, RefreshCw, Route, Server, Settings, ShieldCheck, Smartphone, Sparkles, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -320,6 +320,57 @@ function VoiceListen({ values, set }) {
     );
 }
 
+/** Live connectivity check for the platform Composio MCP API key. */
+function ComposioTest({ catalog }) {
+    const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState(null);
+
+    const runTest = async () => {
+        setBusy(true);
+        try {
+            const res = await adminApi('POST', '/options/composio/test');
+            const data = res?.data ?? res;
+            setResult(data);
+            if (data?.ok) {
+                toast.success(__('Composio connection verified.'));
+            } else {
+                toast.error(data?.error || __('Composio connection failed.'));
+            }
+        } catch (err) {
+            setResult({ ok: false, error: err?.message || __('Composio connection failed.') });
+            toast.error(err?.message || __('Composio connection failed.'));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="grid gap-3">
+            {catalog.composio_env_configured && (
+                <Alert variant="success">
+                    {__('A COMPOSIO_API_KEY environment variable is currently configured on the server. Saving a key above overrides it.')}
+                </Alert>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+                <Button type="button" variant="outline" size="sm" busy={busy} onClick={runTest}>
+                    <Plug className="size-4" aria-hidden />
+                    {__('Test Composio connection')}
+                </Button>
+                {result && (
+                    <span className={cn('text-xs font-medium', result.ok ? 'text-success' : 'text-destructive')}>
+                        {result.ok
+                            ? __('Connected to Composio API v3.1 (HTTP :code).', { code: result.http_status || 200 })
+                            : (result.error || __('Connection failed.'))}
+                    </span>
+                )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+                {__('Each company connects its own CRM, calendar or messaging accounts from Company → Settings → Integrations, strictly isolated under ws_{company_id}.')}
+            </p>
+        </div>
+    );
+}
+
 /* ------------------------------------------------------- Declarations */
 
 const CLAUDE_MODELS = [
@@ -381,6 +432,21 @@ const PAGES = () => ({
                     provided('reminders', 'body_after', __('Text after the due date'), { type: 'textarea', rows: 6, required: true, max: 5000, wide: true, hint: __('Fields: {prénom}, {formation}, {échéance}.') }),
                 ],
             },
+            {
+                title: __('Live webinars (platform defaults)'),
+                fields: [
+                    {
+                        key: 'webinar.default_voice',
+                        type: 'select',
+                        label: __('Default AI presenter voice'),
+                        default: 'brise',
+                        options: opts([['brise', __('Brise (French, feminine)')], ['sillage', __('Sillage (French, masculine)')], ['marin', 'Marin'], ['cedar', 'Cedar']]),
+                        hint: __('Applied to new webinars unless the company sets its own default.'),
+                    },
+                    { key: 'webinar.default_duration_min', type: 'number', min: 5, max: 240, default: '30', label: __('Default duration (min)') },
+                    txt('webinar.default_timezone', __('Default time zone'), { default: 'Europe/Paris', placeholder: 'Europe/Paris' }),
+                ],
+            },
         ],
     },
     general: {
@@ -397,10 +463,13 @@ const PAGES = () => ({
                 ],
             },
             {
-                title: __('Desktop agent'),
+                title: __('Desktop agent & supervision'),
                 fields: [
                     txt('agent.store_url', __('Microsoft Store page'), { placeholder: 'https://apps.microsoft.com/detail/…', wide: true, hint: __('Shown in Workstations, to install the agent. Its address once the Store has published it.') }),
                     txt('agent.installer_url', __('Fallback installer'), { placeholder: 'https://…', wide: true, hint: __('The installer of the agent, for a PC without the Store. Empty: not shown.') }),
+                    txt('agent.target_version', __('Minimum required agent version'), { placeholder: ({ catalog }) => catalog.agent_env_target_version || '1.0.0', max: 32, hint: __('Workstations running an older version show "Update required" in supervision. Empty: uses AGENT_TARGET_VERSION if set.') }),
+                    { key: 'agent.offline_alert_minutes', type: 'number', min: 5, max: 1440, default: '15', label: __('Offline alert delay (min)'), hint: __('Raises an alert when an active PC stays offline while tutorial requests are waiting.') },
+                    { key: 'agent.consecutive_failures_alert', type: 'number', min: 1, max: 20, default: '3', label: __('Consecutive failures before alert'), hint: __('Raises an alert when a PC fails this many runs in a row over 24 hours.') },
                 ],
             },
             {
@@ -460,6 +529,13 @@ const PAGES = () => ({
                 },
                 sw('site.disposable_emails', __('Disposable e-mail addresses'), __('On, people can register with a throwaway address.'), { show: (v) => v['site.user_accounts_enabled'] && v['site.user_signup_enabled'] }),
                 { key: 'site.workspace_cap', type: 'number', min: 1, label: __('Companies a person can own'), placeholder: __('Unlimited'), hint: __('1 is the personal space only. 2 or more lets people create a shared company. Empty for unlimited.') },
+            ],
+        },
+        {
+            title: __('Personal API keys'),
+            fields: [
+                sw('features.api.is_enabled', __('Allow REST API keys for users'), __('Lets signed-in users generate a personal API key from My account → Security.')),
+                sw('features.admin_api.is_enabled', __('Allow REST API keys for super-admins'), __('Lets super-admins generate an administration API key from My account → Security.')),
             ],
         }],
     },
@@ -695,8 +771,8 @@ const PAGES = () => ({
         ],
     },
     voice: {
-        title: __('Voice-over'),
-        note: __('The voice-over of the tutorials is read from the comments of the steps. The keys stay on the server: the workstations never see them.'),
+        title: __('Voice, GPT-Live & AI Webinars'),
+        note: __('Configures tutorial voice-overs, GPT-Live studio voice chat, AI-hosted live webinar rooms and OpenAI semantic search embeddings. Keys stay on the server.'),
         sections: [
             {
                 title: __('Provider'),
@@ -714,13 +790,13 @@ const PAGES = () => ({
             {
                 title: 'OpenAI',
                 fields: [
-                    secret('openai.api_key', __('OpenAI API key')),
+                    secret('openai.api_key', __('OpenAI API key'), { hint: __('Powers OpenAI voice-overs, GPT-Live voice chat, AI live webinar presenters and Qdrant semantic embeddings.') }),
                     txt('openai.tts_model', __('Model'), { placeholder: 'gpt-realtime-2.1-mini' }),
                     { key: 'openai.voice', type: 'select', label: __('Voice'), default: 'coral', options: opts(OPENAI_VOICES.map((v) => [v, v.charAt(0).toUpperCase() + v.slice(1)])) },
                 ],
             },
             {
-                title: __('Voice mode of the chat'),
+                title: __('GPT-Live (voice chat & live webinars)'),
                 fields: [
                     {
                         key: 'openai.live_voice',
@@ -728,8 +804,10 @@ const PAGES = () => ({
                         label: __('Voice of GPT-Live'),
                         default: 'brise',
                         options: opts([['brise', __('Brise (French, feminine)')], ['sillage', __('Sillage (French, masculine)')], ['marin', 'Marin'], ['cedar', 'Cedar']]),
-                        hint: __('The creators talk with it aloud. It uses the OpenAI key above.'),
+                        hint: __('Used in creator voice chat and as default voice for live AI webinars.'),
                     },
+                    txt('openai.live_model', __('GPT-Live WebRTC model'), { placeholder: 'gpt-live-1.1', hint: __('Leave empty for default (gpt-live-1.1).') }),
+                    txt('openai.live_brain', __('GPT-Live reasoning model'), { placeholder: 'gpt-6-luna', hint: __('Delegate brain for live studio reasoning (default: gpt-6-luna).') }),
                 ],
             },
             {
@@ -801,7 +879,42 @@ const PAGES = () => ({
                         ]),
                         hint: __('Used when the agent embeds AI-generated video clips inside animated lessons.'),
                     },
+                    {
+                        key: 'openrouter.music_model',
+                        type: 'select',
+                        label: __('Music model (Lyria 3)'),
+                        default: 'google/lyria-3-clip-preview',
+                        wide: true,
+                        options: opts([
+                            ['google/lyria-3-clip-preview', 'Google Lyria 3 Clip (~30 s, recommandé)'],
+                            ['google/lyria-3-pro-preview', 'Google Lyria 3 Pro (piste complète)'],
+                        ]),
+                        hint: __('Used by the Studio Cinema music engine to compose synchronized soundtracks.'),
+                    },
                 ],
+            },
+        ],
+    },
+    composio: {
+        title: 'Composio (MCP)',
+        note: __('Enables companies to connect external CRM, calendar, Slack and Notion accounts via Composio OAuth & Streamable HTTP MCP for webinar funnels and live AI presenters.'),
+        sections: [
+            {
+                title: __('Platform API key'),
+                fields: [
+                    secret('composio.api_key', __('Composio API key'), {
+                        wide: true,
+                        hint: [
+                            __('Stored encrypted on the server and never exposed to browsers or companies.'),
+                            __('Leave empty to fall back to the COMPOSIO_API_KEY environment variable if set.'),
+                        ],
+                    }),
+                ],
+            },
+            {
+                title: __('Connection check'),
+                fields: [],
+                render: ({ catalog }) => <ComposioTest catalog={catalog} />,
             },
         ],
     },
@@ -863,7 +976,7 @@ function SettingsForm({ page, data, reload }) {
                 <Card key={section.title || i} className="p-5 sm:p-6">
                     {section.title && <h2 className="mb-4 font-semibold">{section.title}</h2>}
                     <div className="grid gap-4 sm:grid-cols-2">
-                        {section.render && <div className="sm:col-span-2">{section.render({ values, set: (key, value) => setValues((now) => ({ ...now, [key]: value })) })}</div>}
+                        {section.render && <div className="sm:col-span-2">{section.render({ values, catalog: data, set: (key, value) => setValues((now) => ({ ...now, [key]: value })) })}</div>}
                         {section.fields.filter(visible).map((field) => (
                             <div key={field.key} className={cn((field.type === 'switch' || field.wide) && 'sm:col-span-2')}>
                                 <FieldInput field={field} value={values[field.key]} ctx={ctx} onChange={(value) => setValues((now) => ({ ...now, [field.key]: value }))} />
@@ -925,9 +1038,10 @@ const GROUPS = () => [
             ['mail', Mail, __('E-mail'), __('Sender of the e-mails')],
             ['smtp', Server, 'SMTP', __('Mail server')],
             ['storage', Database, __('Storage'), __('Where the files are stored')],
-            ['claude', Sparkles, 'Claude', __('Key used by the desktop agents')],
-            ['openrouter', Route, 'OpenRouter', __('Key of the models of the catalog')],
-            ['voice', AudioLines, __('Voice-over'), __('OpenAI, ElevenLabs or Piper')],
+            ['claude', Sparkles, 'Claude', __('Key used by the desktop agents & assistant')],
+            ['openrouter', Route, 'OpenRouter', __('Models catalog, images, videos & Lyria 3 music')],
+            ['voice', AudioLines, __('Voice, GPT-Live & AI Webinars'), __('OpenAI, GPT-Live, ElevenLabs or Piper')],
+            ['composio', Plug, 'Composio (MCP)', __('External tools (CRM, calendar, Slack) for webinars & funnels')],
         ],
     },
     {
@@ -942,7 +1056,10 @@ const GROUPS = () => [
 ];
 
 /** Whether a page is switched on, for the badge of its card. */
-function enabled(slug, options) {
+function enabled(slug, options, data) {
+    if (slug === 'composio') {
+        return SENTINELS.includes(read(options, 'composio.api_key')) || Boolean(data?.composio_env_configured);
+    }
     const on = {
         'identity-providers/google': 'google.is_sso_enabled',
         'identity-providers/github': 'github.is_sso_enabled',
@@ -972,7 +1089,7 @@ export function SettingsIndex() {
                         <Card className="min-w-0 overflow-hidden">
                             <ul className="divide-y divide-border">
                                 {group.items.map(([slug, Icon, title, text]) => {
-                                    const on = data ? enabled(slug, data.options) : null;
+                                    const on = data ? enabled(slug, data.options, data) : null;
                                     return (
                                         <li key={slug} className="min-w-0">
                                             <Link to={`/admin/settings/${slug}`} className="flex min-w-0 items-center gap-3 px-4 py-3 hover:bg-fill-1">
@@ -1269,6 +1386,36 @@ export function StatusScreen() {
                     </Card>
                     <VideosCard videos={data.videos} />
                     <KnowledgeCard />
+                    {data.integrations && (
+                        <Card data-testid="integrations-status">
+                            <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-1">
+                                <h2 className="font-semibold">{__('AI & external integrations')}</h2>
+                                <Link to="/admin/settings" className={badgeLink}>{__('Configure')}</Link>
+                            </div>
+                            <ul className="divide-y divide-border">
+                                <Check label="Claude (Anthropic)" ok={data.integrations.claude} text={data.integrations.claude ? __('Configured') : __('Missing')} hint={data.integrations.claude ? null : __('Configure in Settings → Claude.')} />
+                                <Check label={__('OpenAI (Voice, GPT-Live, Webinars & Qdrant)')} ok={data.integrations.openai} text={data.integrations.openai ? __('Configured') : __('Missing')} hint={data.integrations.openai ? null : __('Configure in Settings → Voice, GPT-Live & AI Webinars.')} />
+                                <Check label="OpenRouter (Models, Video & Lyria 3)" ok={data.integrations.openrouter} text={data.integrations.openrouter ? __('Configured') : __('Missing')} hint={data.integrations.openrouter ? null : __('Configure in Settings → OpenRouter.')} />
+                                <Check label="Composio (MCP)" ok={data.integrations.composio ? true : null} text={data.integrations.composio ? __('Configured') : __('Optional')} hint={data.integrations.composio ? null : __('Configure in Settings → Composio (MCP) to enable external CRM/calendar webinar tools.')} />
+                                <Check label="Paystack" ok={data.integrations.paystack} text={data.integrations.paystack ? __('Configured') : __('Missing')} />
+                                <Check label={__('E-mail transport')} ok={data.integrations.mail_transport !== 'null'} text={data.integrations.mail_transport || 'null'} />
+                            </ul>
+                        </Card>
+                    )}
+                    {data.workstations && (
+                        <Card data-testid="workstations-status">
+                            <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-1">
+                                <h2 className="font-semibold">{__('Desktop workstations fleet')}</h2>
+                                <Link to="/admin/workstations" className={badgeLink}>{__('Supervision')}</Link>
+                            </div>
+                            <ul className="divide-y divide-border">
+                                <Check label={__('Active workstations')} ok={data.workstations.active > 0 ? true : null} text={String(data.workstations.active ?? 0)} />
+                                <Check label={__('Online / Working')} ok={(data.workstations.online ?? 0) + (data.workstations.busy ?? 0) > 0 ? true : null} text={`${data.workstations.online ?? 0} · ${data.workstations.busy ?? 0}`} />
+                                <Check label={__('Outdated or in error')} ok={(data.workstations.outdated ?? 0) + (data.workstations.error ?? 0) === 0} text={String((data.workstations.outdated ?? 0) + (data.workstations.error ?? 0))} />
+                                <Check label={__('7-day run success rate')} ok={data.workstations.success_rate_7d === null ? null : data.workstations.success_rate_7d >= 80} text={data.workstations.success_rate_7d === null ? '—' : `${data.workstations.success_rate_7d} %`} />
+                            </ul>
+                        </Card>
+                    )}
                 </div>
             )}
         </>

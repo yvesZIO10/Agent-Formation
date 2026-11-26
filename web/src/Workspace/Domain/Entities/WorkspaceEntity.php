@@ -282,7 +282,7 @@ class WorkspaceEntity
             throw new \InvalidArgumentException('Write the welcome in 500 characters at most.');
         }
         $this->appearance = ['accent' => $accent === '' ? null : $accent, 'welcome' => $welcome === '' ? null : $welcome]
-            + array_intersect_key($this->appearance ?? [], ['captions' => true]);
+            + array_intersect_key($this->appearance ?? [], ['captions' => true, 'webinar_defaults' => true]);
     }
 
     /**
@@ -301,6 +301,74 @@ class WorkspaceEntity
     public function setCaptions(array $captions): void
     {
         $this->appearance = ['captions' => $captions] + ($this->appearance ?? []);
+    }
+
+    /**
+     * Default settings pre-filled on every new webinar created by this company (voice, duration,
+     * timezone, brand presenter instructions and default CTA).
+     *
+     * @return array{voice:?string,duration_min:?int,timezone:?string,presenter_instructions:?string,cta_label:?string,cta_url:?string}
+     */
+    public function getWebinarDefaults(): array
+    {
+        $raw = $this->appearance['webinar_defaults'] ?? [];
+        $raw = is_array($raw) ? $raw : [];
+
+        return [
+            'voice' => is_string($raw['voice'] ?? null) && $raw['voice'] !== '' ? $raw['voice'] : null,
+            'duration_min' => isset($raw['duration_min']) && is_numeric($raw['duration_min']) ? (int) $raw['duration_min'] : null,
+            'timezone' => is_string($raw['timezone'] ?? null) && $raw['timezone'] !== '' ? $raw['timezone'] : null,
+            'presenter_instructions' => is_string($raw['presenter_instructions'] ?? null) && $raw['presenter_instructions'] !== '' ? $raw['presenter_instructions'] : null,
+            'cta_label' => is_string($raw['cta_label'] ?? null) && $raw['cta_label'] !== '' ? $raw['cta_label'] : null,
+            'cta_url' => is_string($raw['cta_url'] ?? null) && $raw['cta_url'] !== '' ? $raw['cta_url'] : null,
+        ];
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @throws \InvalidArgumentException
+     */
+    public function setWebinarDefaults(array $input): void
+    {
+        $voice = is_string($input['voice'] ?? null) ? strtolower(trim($input['voice'])) : '';
+        if ($voice !== '' && !in_array($voice, ['brise', 'sillage', 'marin', 'cedar'], true)) {
+            throw new \InvalidArgumentException('Choisissez une voix IA valide (brise, sillage, marin ou cedar).');
+        }
+        $duration = null;
+        if (isset($input['duration_min']) && $input['duration_min'] !== '' && $input['duration_min'] !== null) {
+            if (!is_numeric($input['duration_min']) || (int) $input['duration_min'] < 5 || (int) $input['duration_min'] > 240) {
+                throw new \InvalidArgumentException('La durée par défaut doit être comprise entre 5 et 240 minutes.');
+            }
+            $duration = (int) $input['duration_min'];
+        }
+        $timezone = is_string($input['timezone'] ?? null) ? trim($input['timezone']) : '';
+        if ($timezone !== '') {
+            try {
+                new \DateTimeZone($timezone);
+            } catch (\Throwable) {
+                throw new \InvalidArgumentException('Fuseau horaire invalide.');
+            }
+        }
+        $instructions = is_string($input['presenter_instructions'] ?? null) ? trim($input['presenter_instructions']) : '';
+        if (mb_strlen($instructions) > 4000) {
+            throw new \InvalidArgumentException('Les consignes présentateur ne doivent pas dépasser 4 000 caractères.');
+        }
+        $ctaLabel = is_string($input['cta_label'] ?? null) ? mb_substr(trim($input['cta_label']), 0, 80) : '';
+        $ctaUrl = is_string($input['cta_url'] ?? null) ? trim($input['cta_url']) : '';
+        if ($ctaUrl !== '' && !preg_match('#\Ahttps?://#i', $ctaUrl) && !str_starts_with($ctaUrl, '/')) {
+            throw new \InvalidArgumentException('Le lien CTA par défaut doit commencer par https://, http:// ou /.');
+        }
+
+        $clean = array_filter([
+            'voice' => $voice !== '' ? $voice : null,
+            'duration_min' => $duration,
+            'timezone' => $timezone !== '' ? $timezone : null,
+            'presenter_instructions' => $instructions !== '' ? $instructions : null,
+            'cta_label' => $ctaLabel !== '' ? $ctaLabel : null,
+            'cta_url' => $ctaUrl !== '' ? mb_substr($ctaUrl, 0, 500) : null,
+        ], static fn(mixed $v): bool => $v !== null);
+
+        $this->appearance = ['webinar_defaults' => $clean] + ($this->appearance ?? []);
     }
 
     public function showsAssistantNames(): bool

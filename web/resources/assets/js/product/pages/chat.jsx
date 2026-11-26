@@ -1830,7 +1830,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const models = useModels(workspace);
     const [model, setModel] = useState(DEFAULT_MODEL);
     const [effort, setEffort] = useState(null);
-    const [creationMode, setCreationMode] = useState(() => location.state?.creationMode || null);
+    const [creationMode, setCreationMode] = useState(() => location.state?.creationMode || user?.preferences?.default_creation_mode || null);
     const [files, setFiles] = useState([]);
     // What the creator writes while Claude answers: sent one after the other.
     const [queued, setQueued] = useState([]);
