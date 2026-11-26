@@ -1012,6 +1012,7 @@ class ConversationTurns
             'generate_music' => 'Composition de la bande-son originale…',
             'fetch_stock_media' => 'Sélection de photos réelles…',
             'ask_questions' => 'Préparation de quelques questions…',
+            'search_style_references' => 'Exploration de directions artistiques…',
             'edit_video' => 'Ajustement de la voix off et des sous-titres…',
             'retouch_in_openscreen' => 'Envoi des retouches au poste de montage…',
             'create_training_request' => 'Création de la demande de tutoriel…',
