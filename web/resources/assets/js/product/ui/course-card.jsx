@@ -12,13 +12,11 @@ const formatRating = (n) => new Intl.NumberFormat(
  * Unified, animated card primitive for courses, paths, assignments, and marketplace listings.
  *
  * Structure:
- *  - Layered outer sleeve (`rounded-[22px]`) that smoothly illuminates with the brand `primary`
- *    accent on hover while elevating gently with zero layout shift.
- *  - Crisp upper surface (`rounded-[20px] bg-surface`) framing a 16:9 cover with hairline border,
- *    floating glass rating / status pills, title, subtitle, optional progress bar, and a
- *    hairline-divided horizontal metadata strip (`divide-x divide-hairline`).
- *  - Bottom CTA bar that transitions seamlessly from a soft pill into the solid brand footer
- *    sleeve with a gliding arrow on hover.
+ *  - Crisp neutral surface (`rounded-[20px] bg-surface ring-1 ring-stroke`) that elevates
+ *    gently on hover with a soft neutral shadow and zero colour wash (`docs/DESIGN.md`).
+ *  - 16:9 cover with hairline border, smooth zoom on hover, and floating glass rating / status pills.
+ *  - Title, subtitle, optional progress bar, and hairline-divided horizontal metadata strip.
+ *  - Bottom CTA pill that deepens neutrally on hover with a gliding arrow indicator.
  */
 export function CourseCardShell({
     to,
@@ -48,27 +46,17 @@ export function CourseCardShell({
         <Link
             to={to}
             className={cn(
-                'course-card group/card relative flex h-full flex-col overflow-hidden rounded-[22px] bg-surface p-[2px] text-left ring-1 ring-stroke',
-                'shadow-[0_2px_10px_-4px_rgb(0_0_0/0.06)] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                'hover:-translate-y-1 hover:ring-transparent hover:shadow-[0_18px_36px_-16px_color-mix(in_srgb,var(--accent)_38%,transparent),0_6px_16px_-6px_rgb(0_0_0/0.08)]',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                'course-card group/card relative flex h-full flex-col overflow-hidden rounded-[20px] bg-surface text-left ring-1 ring-stroke',
+                'shadow-[0_2px_10px_-4px_rgb(0_0_0/0.05)] transition-[transform,box-shadow,ring-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                'hover:-translate-y-1 hover:ring-separator hover:shadow-[0_14px_30px_-14px_rgb(0_0_0/0.12),0_4px_12px_-6px_rgb(0_0_0/0.06)]',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-label-1 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                muted && 'opacity-90',
                 className,
             )}
             {...props}
         >
-            {/* Brand emerald hover sleeve: smoothly fades in behind the rounded white upper card. */}
-            <span
-                aria-hidden
-                className={cn(
-                    'pointer-events-none absolute inset-0 rounded-[22px] opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:opacity-100 group-focus-visible/card:opacity-100',
-                    muted
-                        ? 'bg-gradient-to-b from-label-2/90 via-label-2 to-label-1'
-                        : 'bg-gradient-to-b from-primary via-primary to-[color-mix(in_srgb,var(--accent)_82%,black)]',
-                )}
-            />
-
-            {/* Upper white content card: keeps crisp rounded bottom corners resting on the footer sleeve. */}
-            <div className="relative z-10 flex flex-1 flex-col rounded-[20px] bg-surface p-3 pb-3.5 transition-colors duration-300">
+            {/* Upper content area */}
+            <div className="flex flex-1 flex-col p-3 pb-3">
                 {/* 16:9 cover image with subtle hairline frame + smooth zoom */}
                 <div className="relative aspect-video overflow-hidden rounded-[14px] border border-hairline bg-gradient-to-br from-fill-1 to-fill-2">
                     {posterUrl ? (
@@ -80,16 +68,16 @@ export function CourseCardShell({
                         />
                     ) : (
                         <div className="grid size-full place-items-center">
-                            <span className="grid size-12 place-items-center rounded-2xl bg-surface/90 text-label-3 shadow-xs ring-1 ring-hairline transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-105 group-hover/card:text-primary">
+                            <span className="grid size-12 place-items-center rounded-2xl bg-surface/90 text-label-3 shadow-xs ring-1 ring-hairline transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-105 group-hover/card:text-label-1">
                                 <FallbackIcon className="size-6" aria-hidden />
                             </span>
                         </div>
                     )}
 
-                    {/* Subtle top-edge sheen on hover */}
+                    {/* Subtle sheen on hover */}
                     <span
                         aria-hidden
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/10 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover/card:opacity-100"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/8 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover/card:opacity-100"
                     />
 
                     {/* Floating top-left pill (rating ★ 4,9 or primary status badge) */}
@@ -119,7 +107,7 @@ export function CourseCardShell({
 
                 {/* Title + description + optional notices */}
                 <div className="mt-3.5 flex flex-1 flex-col gap-1.5 px-0.5">
-                    <h3 className="line-clamp-2 font-sans text-[15px] font-semibold leading-[1.35] tracking-[-0.01em] text-label-1 transition-colors duration-200 group-hover/card:text-primary">
+                    <h3 className="line-clamp-2 font-sans text-[15px] font-semibold leading-[1.35] tracking-[-0.01em] text-label-1">
                         {title}
                     </h3>
 
@@ -151,7 +139,7 @@ export function CourseCardShell({
                         </div>
                     )}
 
-                    {/* Hairline-divided horizontal metadata strip anchored to the bottom of the white card */}
+                    {/* Hairline-divided horizontal metadata strip anchored to the bottom of the card body */}
                     {visibleStats.length > 0 && (
                         <div className="mt-auto pt-3">
                             <div className="flex items-center divide-x divide-hairline border-t border-hairline pt-2.5 text-[11.5px] font-medium text-label-2">
@@ -167,7 +155,7 @@ export function CourseCardShell({
                                         >
                                             {Icon && (
                                                 <Icon
-                                                    className="size-3.5 shrink-0 text-label-3 transition-colors duration-200 group-hover/card:text-primary"
+                                                    className="size-3.5 shrink-0 text-label-3 transition-colors duration-200 group-hover/card:text-label-2"
                                                     aria-hidden
                                                 />
                                             )}
@@ -190,14 +178,14 @@ export function CourseCardShell({
                 </div>
             </div>
 
-            {/* Bottom CTA bar: sleek pill at rest, dissolves smoothly into the emerald brand sleeve on hover */}
-            <div className="relative z-10 px-2.5 py-2">
+            {/* Bottom CTA pill: neutral monochrome hover fill with gliding arrow */}
+            <div className="px-3 pb-3">
                 <div
                     className={cn(
                         'flex items-center justify-between gap-2 rounded-xl border border-hairline bg-fill-1/70 px-3.5 py-2 text-xs font-semibold text-label-1',
                         'transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                        'group-hover/card:border-transparent group-hover/card:bg-transparent group-hover/card:text-primary-foreground',
-                        'group-focus-visible/card:border-transparent group-focus-visible/card:bg-transparent group-focus-visible/card:text-primary-foreground',
+                        'group-hover/card:border-stroke group-hover/card:bg-fill-2',
+                        'group-focus-visible/card:border-stroke group-focus-visible/card:bg-fill-2',
                     )}
                 >
                     <span className="flex min-w-0 items-center gap-2">
@@ -210,10 +198,10 @@ export function CourseCardShell({
                     </span>
                     <span
                         className={cn(
-                            'grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary',
+                            'grid size-6 shrink-0 place-items-center rounded-full bg-surface text-label-2 ring-1 ring-hairline',
                             'transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                            'group-hover/card:translate-x-0.5 group-hover/card:bg-primary-foreground/15 group-hover/card:text-primary-foreground',
-                            'group-focus-visible/card:translate-x-0.5 group-focus-visible/card:bg-primary-foreground/15 group-focus-visible/card:text-primary-foreground',
+                            'group-hover/card:translate-x-0.5 group-hover/card:bg-label-1 group-hover/card:text-surface group-hover/card:ring-transparent',
+                            'group-focus-visible/card:translate-x-0.5 group-focus-visible/card:bg-label-1 group-focus-visible/card:text-surface group-focus-visible/card:ring-transparent',
                         )}
                         aria-hidden
                     >
