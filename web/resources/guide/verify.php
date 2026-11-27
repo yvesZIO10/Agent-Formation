@@ -19,7 +19,7 @@
     *, *::before, *::after { box-sizing: border-box; }
     :root { color-scheme: light dark; --bg: #f6f6f4; --card: #fff; --text: #1a1a1a; --muted: #6b6b6b; --line: #e6e6e6; --ok: #1d7a4a; --ok-bg: #e7f4ec; --no: #b42318; --no-bg: #fdeceb; }
     @media (prefers-color-scheme: dark) { :root { --bg: #141414; --card: #1e1e1e; --text: #f2f2f2; --muted: #a3a3a3; --line: #333; --ok: #5fd08f; --ok-bg: #16301f; --no: #ff8a80; --no-bg: #3a1714; } }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--text); font: 15px/1.5 Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--text); font: 15px/1.5 "Inter Variable", Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-optical-sizing: auto; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
     main { width: 100%; max-width: 460px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
     h1 { margin: 0 0 4px; font-size: 20px; }
     .muted { color: var(--muted); margin: 0; }

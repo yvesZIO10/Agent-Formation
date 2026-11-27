@@ -2,14 +2,16 @@
  * The meaning of every token is in docs/DESIGN.md. */
 @import "tailwindcss" source("../js/product");
 @plugin "@tailwindcss/typography";
-/* The serif is the logo's, and only the logo's. */
-@import "@fontsource-variable/source-serif-4/wght.css";
+/* Inter Variable: all weights (100–900), optical size (14–32), and italic variants self-hosted. */
+@import "@fontsource-variable/inter/standard.css";
+@import "@fontsource-variable/inter/standard-italic.css";
 
 @custom-variant dark (&:is([data-mode="dark"] *));
 
 @theme inline {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Noto Sans", Ubuntu, sans-serif;
-  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-serif: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 
   /* Semantic names, as shadcn uses them. */
   --color-background: var(--ground);
@@ -129,10 +131,13 @@
 @layer base {
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-optical-sizing: auto;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   h1, h2, h3 {
     @apply font-semibold tracking-tight;
+    font-optical-sizing: auto;
   }
 
   /* Tailwind 4 gives buttons the arrow: everything that reacts to a click shows the hand. */
@@ -309,8 +314,8 @@
 [data-mode="dark"] .hljs-type, [data-mode="dark"] .hljs-class .hljs-title, [data-mode="dark"] .hljs-built_in { color: #ffa657; }
 [data-mode="dark"] .hljs-attr, [data-mode="dark"] .hljs-attribute, [data-mode="dark"] .hljs-name { color: #7ee787; }
 
-/* A document of the canvas, read or edited: the page of Avatawork's canvas, serif headings. */
-.canvas-doc h1, .canvas-doc h2, .canvas-doc h3 { font-family: var(--font-serif); letter-spacing: -0.01em; }
+/* A document of the canvas, read or edited: Inter Display optical sizing for headings. */
+.canvas-doc h1, .canvas-doc h2, .canvas-doc h3 { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.02em; }
 .canvas-doc h1 { font-size: 30px; line-height: 38px; margin: 8px 0 12px; }
 .canvas-doc h2 { font-size: 23px; line-height: 32px; margin: 28px 0 10px; }
 .canvas-doc h3 { font-size: 19px; line-height: 28px; margin: 20px 0 8px; }
