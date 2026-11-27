@@ -6027,5 +6027,9 @@
   "All roles": "Tous les rôles",
   "No member matches your search.": "Aucun membre ne correspond à votre recherche.",
   "Manage your company members, pending invitations and teams.": "Gérez les membres de votre entreprise, les invitations en attente et les équipes.",
-  "Organization sections": "Sections de l’organisation"
+  "Organization sections": "Sections de l’organisation",
+  "Cancel dictation": "Annuler la dictée",
+  "Connecting microphone…": "Connexion au micro…",
+  "Live…": "En direct…",
+  "Finish dictation": "Terminer la dictée"
 }

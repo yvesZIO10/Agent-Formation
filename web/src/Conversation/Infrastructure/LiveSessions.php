@@ -27,6 +27,7 @@ class LiveSessions
     public const DEFAULT_MODEL = 'gpt-live-1.1';
     public const DEFAULT_BRAIN = 'gpt-6-luna';
     public const DEFAULT_VOICE = 'brise';
+    public const DEFAULT_TRANSCRIPTION_MODEL = 'gpt-4o-mini-transcribe';
     /** The voices of GPT-Live a French creator would choose. */
     public const VOICES = ['brise', 'sillage', 'marin', 'cedar'];
     /** The written exchanges that continue at the voice. */
@@ -225,6 +226,92 @@ class LiveSessions
         ];
 
         return $this->sendOffer($key, $body);
+    }
+
+    /**
+     * Opens a transcription-only live WebRTC session via OpenAI Realtime (`gpt-4o-mini-transcribe`).
+     * The browser streams microphone audio over WebRTC and receives real-time word-by-word
+     * `conversation.item.input_audio_transcription.delta` and `.completed` events over the
+     * `oai-events` DataChannel. Neither the API key nor the ephemeral secret ever leaves PHP.
+     *
+     * @return array{sdp:string,model:string}
+     */
+    public function openDictation(string $offer, string $language = 'fr'): array
+    {
+        $key = trim((string) $this->apiKey);
+        if ($key === '') {
+            throw new RuntimeException("La dictée en direct n'est pas configurée sur cette plateforme.");
+        }
+
+        $lang = Whisper::normalizeLanguage($language);
+        $transcription = ['model' => self::DEFAULT_TRANSCRIPTION_MODEL];
+        if ($lang !== 'auto') {
+            $transcription['language'] = $lang;
+        }
+
+        $secretPayload = [
+            'session' => [
+                'type' => 'transcription',
+                'audio' => [
+                    'input' => [
+                        'transcription' => $transcription,
+                        'noise_reduction' => ['type' => 'near_field'],
+                        'turn_detection' => [
+                            'type' => 'server_vad',
+                            'threshold' => 0.45,
+                            'prefix_padding_ms' => 250,
+                            'silence_duration_ms' => 450,
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        try {
+            $secretResponse = $this->http->withHttpsOnly()->withMaxBytes(512 * 1024)->withMaxDuration(15.0)->sendRequest(
+                $this->requests->createRequest('POST', $this->baseUrl . '/v1/realtime/client_secrets')
+                    ->withHeader('Authorization', 'Bearer ' . $key)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream(json_encode($secretPayload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))),
+            );
+        } catch (Throwable $e) {
+            throw new RuntimeException('Le service de dictée en direct est injoignable.', previous: $e);
+        }
+
+        $secretData = json_decode((string) $secretResponse->getBody(), true);
+        $secretStatus = $secretResponse->getStatusCode();
+        $secret = is_string($secretData['value'] ?? null)
+            ? $secretData['value']
+            : (is_string($secretData['client_secret']['value'] ?? null) ? $secretData['client_secret']['value'] : '');
+
+        if (($secretStatus !== 200 && $secretStatus !== 201) || $secret === '') {
+            $error = str_replace($key, '***', (string) ($secretData['error']['message'] ?? ''));
+            throw new RuntimeException('Dictée en direct refusée (' . $secretStatus . ($error !== '' ? ' : ' . mb_substr($error, 0, 180) : '') . ').');
+        }
+
+        try {
+            $callResponse = $this->http->withHttpsOnly()->withMaxBytes(512 * 1024)->withMaxDuration(15.0)->sendRequest(
+                $this->requests->createRequest('POST', $this->baseUrl . '/v1/realtime/calls')
+                    ->withHeader('Authorization', 'Bearer ' . $secret)
+                    ->withHeader('Content-Type', 'application/sdp')
+                    ->withBody($this->streams->createStream($offer)),
+            );
+        } catch (Throwable $e) {
+            throw new RuntimeException('Connexion audio temps réel impossible.', previous: $e);
+        }
+
+        $sdpAnswer = (string) $callResponse->getBody();
+        $callStatus = $callResponse->getStatusCode();
+        if (($callStatus !== 200 && $callStatus !== 201) || !str_starts_with(ltrim($sdpAnswer), 'v=0')) {
+            $parsed = json_decode($sdpAnswer, true);
+            $error = str_replace([$key, $secret], '***', (string) ($parsed['error']['message'] ?? ''));
+            throw new RuntimeException('Échange audio refusé (' . $callStatus . ($error !== '' ? ' : ' . mb_substr($error, 0, 180) : '') . ').');
+        }
+
+        return [
+            'sdp' => $sdpAnswer,
+            'model' => self::DEFAULT_TRANSCRIPTION_MODEL,
+        ];
     }
 
     /**
