@@ -2202,9 +2202,12 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     };
 
     // Bridge persistent VoiceProvider events into this mounted thread + Studio Canvas.
+    // Throttle sidebar reload to at most once every 15s during live voice calls to avoid request storms.
+    const lastVoiceSidebarReload = useRef(0);
+    const registerVoiceSink = voiceSession?.registerSink;
     useEffect(() => {
-        if (!voiceSession) return undefined;
-        return voiceSession.registerSink(id, {
+        if (!registerVoiceSink) return undefined;
+        return registerVoiceSink(id, {
             onToolStart: (call) => {
                 if (VIDEO_TOOLS.includes(call.name)) {
                     onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: call.name });
@@ -2225,11 +2228,15 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     onOpen?.({ kind: 'video', mediaId: data.result?.video_id || request?.video?.id || undefined, drafting: null });
                 }
                 if (type === 'user-message') {
-                    reload();
+                    const now = Date.now();
+                    if (now - lastVoiceSidebarReload.current >= 15000) {
+                        lastVoiceSidebarReload.current = now;
+                        reload();
+                    }
                 }
             },
         });
-    }, [voiceSession, id, onOpen, reload, request?.video?.id]);
+    }, [registerVoiceSink, id, onOpen, reload, request?.video?.id]);
 
     if (error) {
         return <div className="p-6"><LoadError error={error} retry={() => window.location.reload()} /></div>;

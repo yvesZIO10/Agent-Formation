@@ -115,6 +115,13 @@ services:
     container_name: agent_formation_media_worker
     init: true
     restart: unless-stopped
+    # Bounded resources + low CPU weight so cinema Chromium/ffmpeg renders never starve
+    # the web server (PHP-FPM) or MySQL, nor push the Docker host into OOM-killing app workers.
+    cpus: "${MEDIA_WORKER_CPUS:-4}"
+    cpu_shares: 256
+    mem_limit: "${MEDIA_WORKER_MEM_LIMIT:-3g}"
+    memswap_limit: "${MEDIA_WORKER_MEMSWAP_LIMIT:-3584m}"
+    oom_score_adj: 500
     env_file:
       - path: .env.media
         required: false
@@ -123,7 +130,7 @@ services:
     # Chromium (le guide mis en scène) a besoin de mémoire partagée.
     shm_size: 1gb
     tmpfs:
-      - /work:size=8g,mode=1777
+      - /work:size=${MEDIA_WORKER_WORK_TMPFS:-2g},mode=1777
     depends_on:
       app:
         condition: service_healthy
