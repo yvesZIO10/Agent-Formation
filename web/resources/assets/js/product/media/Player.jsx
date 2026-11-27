@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Download, Gauge, LayoutTemplate, ListVideo, Loader2, Play, Settings2, TriangleAlert } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Download, LayoutTemplate, ListVideo, Loader2, Play, TriangleAlert } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { MediaControls } from './Controls';
@@ -10,31 +10,8 @@ const WAITING = ['uploading', 'processing'];
 /** The links of a playlist live five minutes: the player reads it again a little before. */
 const RELOAD_MS = 4 * 60 * 1000;
 /** What is behind the subtitles the player draws, as the montage burns them (Captions, 23/11). */
-const PLATES = { none: 'transparent', dark: 'rgba(0, 0, 0, 0.65)', light: 'rgba(255, 255, 255, 0.85)' };
-
-/** The look of every control under the video: one pill, the same height, the same type. */
-const PILL = 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-fill-1 px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-2 data-[state=open]:bg-fill-2 [&_svg]:size-3.5 [&_svg]:text-label-2';
-
-/** A pill that opens its choices, the one in use ticked. */
-function Choice({ icon: Icon, label, value, options, onChange }) {
-    const chosen = options.find((o) => o.value === value) || options[0];
-    return (
-        <DropdownMenu modal={false}>
-            <DropdownMenuTrigger className={PILL} aria-label={`${label} : ${chosen.label}`}>
-                <Icon />{chosen.short || chosen.label}<ChevronDown className="-mr-1" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" side="top" className="min-w-36">
-                <DropdownMenuLabel>{label}</DropdownMenuLabel>
-                {options.map((o) => (
-                    <DropdownMenuItem key={o.value} onSelect={() => onChange(o.value)}>
-                        <span className="flex-1">{o.label}</span>
-                        {o.value === chosen.value && <Check className="text-primary" />}
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
-}
+const PLATES = { none: 'transparent', dark: 'rgba(12, 12, 14, 0.78)', light: 'rgba(255, 255, 255, 0.9)' };
+const OVERLAY_ICON_BTN = 'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:size-[17px]';
 
 /** The written guide (lot 5, D): the logo, the title, then each step with its gesture, its comment and its image. */
 export function LessonGuide({ media, onSeek = null, embedded = false }) {
@@ -279,10 +256,22 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const [height, setHeight] = useState(0);
     const [naturalRatio, setNaturalRatio] = useState(null);
     const [time, setTime] = useState(0);
+    const [playing, setPlaying] = useState(false);
+    const [controlsAwake, setControlsAwake] = useState(true);
+    const [menuPinned, setMenuPinned] = useState(false);
     const [guide, setGuide] = useState(false);
     const video = useRef(null);
     const frame = useRef(null);
     const hls = useRef(null);
+    const hideTimer = useRef(null);
+
+    const wakeControls = useCallback(() => {
+        setControlsAwake(true);
+        clearTimeout(hideTimer.current);
+        hideTimer.current = setTimeout(() => setControlsAwake(false), 2400);
+    }, []);
+
+    useEffect(() => () => clearTimeout(hideTimer.current), []);
 
     const load = useCallback(async () => {
         try {
@@ -469,6 +458,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
 
     const current = currentChapter;
     const ratio = naturalRatio || (media.width && media.height ? media.width / media.height : 16 / 9);
+    const clampedRatio = Math.min(2.35, Math.max(0.5, ratio));
     const isSquare = ratio >= 0.85 && ratio <= 1.18;
     const isPortrait = ratio < 0.85;
 
@@ -477,31 +467,150 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const inLesson = layout === 'lesson';
     const captions = media.captions;
     const cueId = `video-${mediaId}`;
+    const showOverlay = controlsAwake || !playing || menuPinned;
+
+    const handleStageKeyDown = (e) => {
+        if (e.target.closest?.('input, textarea, [contenteditable]')) return;
+        const el = video.current;
+        if (!el) return;
+        const k = e.key.toLowerCase();
+        if (k === ' ' || k === 'k') {
+            e.preventDefault();
+            (el.paused ? el.play().catch(() => {}) : el.pause());
+            wakeControls();
+        } else if (k === 'arrowleft' || k === 'j') {
+            e.preventDefault();
+            el.currentTime = Math.max(0, el.currentTime - (k === 'j' ? 10 : 5));
+            wakeControls();
+        } else if (k === 'arrowright' || k === 'l') {
+            e.preventDefault();
+            el.currentTime = Math.min(el.duration || el.currentTime, el.currentTime + (k === 'l' ? 10 : 5));
+            wakeControls();
+        } else if (k === 'm') {
+            e.preventDefault();
+            el.muted = !el.muted;
+            wakeControls();
+        } else if (k === 'f') {
+            e.preventDefault();
+            (document.fullscreenElement ? document.exitFullscreen() : frame.current?.requestFullscreen?.())?.catch?.(() => {});
+        } else if (k === 'c' && media.subtitles_url) {
+            e.preventDefault();
+            setSubtitles((on) => !on);
+            wakeControls();
+        }
+    };
+
+    const extraOverlayRight = (
+        <>
+            {inThread && onSteps && media.chapters.length > 0 && (
+                <button
+                    type="button"
+                    onClick={onSteps}
+                    className={OVERLAY_ICON_BTN}
+                    aria-label={__('Steps')}
+                    title={__('Steps')}
+                    data-testid="video-open-steps"
+                >
+                    <ListVideo />
+                </button>
+            )}
+            {!inThread && !inLesson && media.guide && (
+                <button
+                    type="button"
+                    aria-pressed={guide}
+                    onClick={() => setGuide((on) => !on)}
+                    aria-label={__('Written guide')}
+                    title={__('Written guide')}
+                    className={cn(OVERLAY_ICON_BTN, guide && 'bg-white/20 text-white')}
+                >
+                    <BookOpen />
+                </button>
+            )}
+            {media.download_url && (
+                <a
+                    href={media.download_url}
+                    download
+                    className={OVERLAY_ICON_BTN}
+                    aria-label="MP4"
+                    title="MP4"
+                    data-testid="video-download-mp4"
+                >
+                    <Download />
+                </a>
+            )}
+        </>
+    );
+
     const screen = (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2.5">
             <div
                 ref={frame}
+                tabIndex={0}
+                data-controls={showOverlay ? 'open' : 'closed'}
+                onMouseMove={wakeControls}
+                onMouseEnter={wakeControls}
+                onMouseLeave={() => { if (playing && !menuPinned) setControlsAwake(false); }}
+                onKeyDown={handleStageKeyDown}
                 className={cn(
-                    'grid overflow-hidden rounded-xl bg-black shadow-[0_2px_16px_rgba(0,0,0,0.12)] ring-1 ring-black/10',
+                    'video-stage relative overflow-hidden rounded-2xl bg-neutral-950 shadow-[0_8px_30px_rgba(0,0,0,0.08)] ring-1 ring-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:ring-white/10',
                     isSquare && (inStudio ? 'mx-auto w-full max-w-[min(560px,100%)]' : 'mx-auto w-full max-w-[540px]'),
                     isPortrait && (inStudio ? 'mx-auto w-full max-w-[min(340px,100%)]' : 'mx-auto w-full max-w-[360px]'),
                 )}
             >
                 {captions && (
-                    <style>{`#${cueId}::cue { font-size: ${Math.max(11, Math.round((captions.size_px * (height || 360)) / 1080))}px; color: ${captions.color}; `
-                        + `background: ${PLATES[captions.plate] || PLATES.dark}; text-shadow: ${captions.plate === 'none' ? '0 1px 3px rgba(0, 0, 0, 0.9)' : 'none'}; }`}</style>
+                    <style>{`#${cueId}::cue { font-size: ${Math.max(12, Math.round((captions.size_px * (height || 360)) / 1220))}px; color: ${captions.color}; `
+                        + `background: ${PLATES[captions.plate] || PLATES.dark}; text-shadow: ${captions.plate === 'none' ? '0 1px 3px rgba(0, 0, 0, 0.9)' : '0 1px 2px rgba(0, 0, 0, 0.5)'}; }`}</style>
                 )}
+
+                {/* Top-left subtle glass chapter pill: glides in with controls, vanishes cleanly during playback. */}
+                {!inThread && current && (
+                    <div
+                        className={cn(
+                            'pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between transition-opacity duration-200',
+                            showOverlay ? 'opacity-100' : 'opacity-0',
+                        )}
+                    >
+                        {inLesson && onOpenSteps ? (
+                            <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); onOpenSteps(); }}
+                                className="pointer-events-auto inline-flex max-w-[85%] items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-left text-xs text-white/95 shadow-lg backdrop-blur-md transition-colors hover:bg-black/70"
+                                data-testid="video-current-step"
+                                title={stepTitle(current.title)}
+                            >
+                                <span className="shrink-0 font-semibold tabular-nums text-emerald-300">{clock(current.start_ms)}</span>
+                                <span className="truncate">{stepTitle(current.title)}</span>
+                            </button>
+                        ) : (
+                            <span
+                                className="inline-flex max-w-[85%] items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-xs text-white/95 shadow-lg backdrop-blur-md"
+                                data-testid="video-current-step"
+                            >
+                                <span className="shrink-0 font-semibold tabular-nums text-emerald-300">{clock(current.start_ms)}</span>
+                                <span className="truncate">{stepTitle(current.title)}</span>
+                            </span>
+                        )}
+                    </div>
+                )}
+
                 <video
                     id={cueId}
                     ref={video}
                     playsInline
                     poster={media.poster_url || undefined}
+                    style={{ aspectRatio: String(clampedRatio) }}
                     className={cn(
-                        'size-full max-w-full cursor-pointer bg-black object-contain',
-                        isSquare ? 'aspect-square' : isPortrait ? 'aspect-[9/16]' : 'aspect-video',
+                        'block w-full max-w-full cursor-pointer bg-neutral-950 object-contain',
                         inStudio && 'max-h-[min(62vh,560px)]',
                     )}
-                    onClick={(e) => (e.currentTarget.paused ? e.currentTarget.play().catch(() => {}) : e.currentTarget.pause())}
+                    onClick={(e) => {
+                        (e.currentTarget.paused ? e.currentTarget.play().catch(() => {}) : e.currentTarget.pause());
+                        wakeControls();
+                    }}
+                    onDoubleClick={() => (document.fullscreenElement ? document.exitFullscreen() : frame.current?.requestFullscreen?.())?.catch?.(() => {})}
+                    onPlay={() => { setPlaying(true); wakeControls(); }}
+                    onPause={(e) => { setPlaying(false); setControlsAwake(true); onTime?.(e.currentTarget.currentTime * 1000, true); }}
+                    onEnded={() => { setPlaying(false); setControlsAwake(true); }}
                     onLoadedMetadata={(e) => {
                         if (e.currentTarget.videoWidth > 0 && e.currentTarget.videoHeight > 0) {
                             setNaturalRatio(e.currentTarget.videoWidth / e.currentTarget.videoHeight);
@@ -516,78 +625,30 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                         onTime?.(ms);
                         window.dispatchEvent(new CustomEvent(TIME, { detail: { mediaId, ms } }));
                     }}
-                    onPause={(e) => onTime?.(e.currentTarget.currentTime * 1000, true)}
                 >
                     {media.subtitles_url && <track kind="subtitles" src={media.subtitles_url} srcLang="fr" label={__('Comments of the steps')} default />}
                 </video>
-                {/* Our controls, the steps marked on the bar. */}
-                <MediaControls media={video} frame={frame} marks={media.chapters.slice(1).map((c) => c.start_ms / 1000)} />
+
+                <MediaControls
+                    media={video}
+                    frame={frame}
+                    chapters={media.chapters}
+                    visible={showOverlay}
+                    onMenuOpenChange={setMenuPinned}
+                    speed={speed}
+                    onSpeedChange={setSpeed}
+                    speeds={SPEEDS}
+                    levels={levels}
+                    level={level}
+                    onLevelChange={setLevel}
+                    hasSubtitles={Boolean(media.subtitles_url)}
+                    subtitles={subtitles}
+                    onToggleSubtitles={() => setSubtitles((on) => !on)}
+                    extraRight={extraOverlayRight}
+                />
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5" data-testid="video-controls">
-                {levels.length > 1 && (
-                    <Choice
-                        icon={Settings2}
-                        label={__('Quality')}
-                        value={level}
-                        onChange={setLevel}
-                        options={[{ value: '-1', label: __('Automatic'), short: __('Auto') }, ...levels.slice().reverse()]}
-                    />
-                )}
-                <Choice
-                    icon={Gauge}
-                    label={__('Speed')}
-                    value={speed}
-                    onChange={setSpeed}
-                    options={SPEEDS.map((s) => ({ value: s, label: `${s.replace('.', ',')}×` }))}
-                />
-                {media.subtitles_url && <button
-                    type="button"
-                    aria-pressed={subtitles}
-                    onClick={() => setSubtitles((on) => !on)}
-                    className={cn(PILL, subtitles && 'bg-primary/10 text-primary hover:bg-primary/15')}
-                >
-                    {subtitles ? <Captions /> : <CaptionsOff />}
-                    {__('Subtitles')}
-                </button>}
-                {inThread && onSteps && media.chapters.length > 0 && (
-                    <button type="button" onClick={onSteps} className={PILL} data-testid="video-open-steps">
-                        <ListVideo />{__('Steps')}
-                    </button>
-                )}
-                {media.download_url && (
-                    <a href={media.download_url} download className={PILL} data-testid="video-download-mp4">
-                        <Download />MP4
-                    </a>
-                )}
-                {!inThread && current && (
-                    inLesson && onOpenSteps ? (
-                        <button
-                            type="button"
-                            onClick={onOpenSteps}
-                            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full px-2 py-1 text-left text-xs text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
-                            data-testid="video-current-step"
-                            title={stepTitle(current.title)}
-                        >
-                            <span className="shrink-0 font-medium tabular-nums text-primary">{clock(current.start_ms)}</span>
-                            <span className="truncate">{stepTitle(current.title)}</span>
-                        </button>
-                    ) : (
-                        <span className="min-w-0 flex-1 truncate px-2 text-sm text-label-2" data-testid="video-current-step">{stepTitle(current.title)}</span>
-                    )
-                )}
-                {!inThread && !inLesson && media.guide && (
-                    <button
-                        type="button"
-                        aria-pressed={guide}
-                        onClick={() => setGuide((on) => !on)}
-                        className={cn(PILL, guide && 'bg-primary/10 text-primary hover:bg-primary/15')}
-                    >
-                        <BookOpen />{__('Written guide')}
-                    </button>
-                )}
-            </div>
-            {!inThread && !inLesson && guide && media.guide && <Guide media={media} />}
+            {!inThread && !inLesson && guide && media.guide && <Guide media={media} onSeek={seek} />}
         </div>
     );
 
