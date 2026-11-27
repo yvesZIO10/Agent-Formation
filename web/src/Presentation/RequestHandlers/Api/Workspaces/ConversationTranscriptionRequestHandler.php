@@ -44,11 +44,13 @@ class ConversationTranscriptionRequestHandler extends ConversationApi implements
         if (!$audio instanceof UploadedFileInterface || $audio->getError() !== UPLOAD_ERR_OK || ($audio->getSize() ?? 0) > self::MAX_BYTES) {
             throw new ValidationException('A recording of at most 10 MB is expected.', 'audio');
         }
+        $body = (array) $request->getParsedBody();
+        $language = is_string($body['language'] ?? null) ? $body['language'] : 'fr';
         $path = (string) tempnam(sys_get_temp_dir(), 'dictation');
         try {
             $audio->moveTo($path);
 
-            return new JsonResponse(['text' => $this->whisper->transcribe($path)]);
+            return new JsonResponse(['text' => $this->whisper->transcribe($path, $language)]);
         } catch (RuntimeException $e) {
             throw new HttpException(
                 message: $e->getMessage(),

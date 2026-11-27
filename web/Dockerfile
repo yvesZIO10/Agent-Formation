@@ -26,15 +26,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN git clone --depth 1 --branch v1.7.6 https://github.com/ggml-org/whisper.cpp /src \
+    && ARCH_FLAGS="" \
+    && if [ "$(uname -m)" = "x86_64" ]; then ARCH_FLAGS="-DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON"; fi \
     && cmake -S /src -B /src/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
-        -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON \
+        -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF $ARCH_FLAGS -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON \
     && cmake --build /src/build --config Release -j"$(nproc)" --target whisper-cli \
     && install -m 0755 /src/build/bin/whisper-cli /usr/local/bin/whisper-cli
 
-# The small model: clearly better in French than base, 466 MB.
+# Quantized Q5_1 small model (~190 MB): 2-3x faster on CPU with virtually identical French accuracy.
 RUN mkdir -p /opt/whisper \
-    && curl -fL --retry 3 -o /opt/whisper/ggml-small.bin \
-        https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin
+    && curl -fL --retry 3 -o /opt/whisper/ggml-small-q5_1.bin \
+        https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin \
+    && ln -sf /opt/whisper/ggml-small-q5_1.bin /opt/whisper/ggml-small.bin
 
 # ==============================================================================
 # Stage 2: PHP runtime shared by the application and the test image
