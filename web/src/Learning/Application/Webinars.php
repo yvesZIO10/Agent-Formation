@@ -993,11 +993,31 @@ final class Webinars
         $mcp = is_string($row['mcp_policy_json']) ? json_decode($row['mcp_policy_json'], true) : null;
         $replay = is_string($row['replay_json']) ? json_decode($row['replay_json'], true) : null;
 
+        $connRows = $this->db->fetchAllAssociative(
+            "SELECT toolkit, status, meta_json FROM composio_connection WHERE workspace_id = ? AND status IN ('active', 'pending') ORDER BY updated_at DESC",
+            [$row['workspace_id']],
+            [ParameterType::BINARY],
+        );
+        $connectedToolkits = array_map(static function (array $c): array {
+            $slug = (string) $c['toolkit'];
+            $meta = is_string($c['meta_json'] ?? null) ? json_decode($c['meta_json'], true) : null;
+            $name = is_array($meta) && is_string($meta['name'] ?? null) && trim($meta['name']) !== ''
+                ? trim($meta['name'])
+                : (ComposioConnector::TOOLKITS[$slug]['name'] ?? ucwords(str_replace(['_', '-'], ' ', $slug)));
+
+            return [
+                'toolkit' => $slug,
+                'name' => $name,
+                'status' => (string) $c['status'],
+            ];
+        }, $connRows);
+
         return $this->summaryView($row) + [
             'description' => is_string($row['description']) ? $row['description'] : '',
             'presenter_instructions' => is_string($row['presenter_instructions']) ? $row['presenter_instructions'] : '',
             'cta' => is_array($cta) ? $cta : null,
             'mcp_policy' => is_array($mcp) ? $mcp : ['funnel_actions' => [], 'live_tools' => []],
+            'connected_toolkits' => $connectedToolkits,
             'replay' => is_array($replay) ? $replay : null,
             'course_id' => is_string($row['course_id']) ? Uuid::fromBytes($row['course_id'])->toString() : null,
             'cta_clicks_count' => (int) ($row['cta_clicks_count'] ?? 0),

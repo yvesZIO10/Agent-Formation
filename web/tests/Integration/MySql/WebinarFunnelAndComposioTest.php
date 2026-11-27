@@ -216,4 +216,123 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         $secondRun = $this->service(WebinarFunnel::class)->sendDueReminders();
         self::assertSame(0, $secondRun['hour_before']);
     }
+
+    public function testDynamicCatalogSearchAndArbitraryToolkitConnectionWithToolRouterFallback(): void
+    {
+        // 1. Dynamic catalog search proxies Composio /toolkits and normalizes nested meta fields.
+        $catalogHttp = new FakeGuardedClient([
+            new DiactorosJsonResponse([
+                'items' => [
+                    [
+                        'slug' => 'salesforce',
+                        'name' => 'Salesforce',
+                        'auth_schemes' => ['oauth2'],
+                        'meta' => [
+                            'description' => 'Manage CRM leads, accounts and opportunities.',
+                            'logo' => 'https://cdn.composio.dev/logos/salesforce.png',
+                            'tools_count' => 84,
+                            'categories' => [['id' => 'crm', 'name' => 'CRM']],
+                        ],
+                    ],
+                    [
+                        'slug' => 'airtable',
+                        'name' => 'Airtable',
+                        'description' => 'Sync webinar attendees into Airtable bases.',
+                        'logo' => 'https://cdn.composio.dev/logos/airtable.png',
+                        'toolCount' => 31,
+                        'category' => 'Databases',
+                    ],
+                ],
+                'next_cursor' => 'cur_page_2',
+                'total_items' => 250,
+            ], 200),
+        ]);
+        $this->fakeComposio($catalogHttp);
+
+        $catResp = $this->request('GET', "$this->base/integrations/composio/catalog?search=crm&limit=10", $this->c->owner);
+        self::assertSame(200, $catResp->getStatusCode(), (string) $catResp->getBody());
+        $catData = $this->json($catResp)['data'];
+        self::assertTrue($catData['configured']);
+        self::assertSame('cur_page_2', $catData['next_cursor']);
+        self::assertCount(2, $catData['items']);
+        self::assertSame('salesforce', $catData['items'][0]['toolkit']);
+        self::assertSame('CRM', $catData['items'][0]['category']);
+        self::assertSame('https://cdn.composio.dev/logos/salesforce.png', $catData['items'][0]['logo']);
+        self::assertSame(84, $catData['items'][0]['tools_count']);
+        self::assertStringContainsString('search=crm', (string) $catalogHttp->requests[0]->getUri());
+
+        // Malformed toolkit slugs are strictly rejected (422).
+        self::assertSame(422, $this->request('POST', "$this->base/integrations/composio/connect", $this->c->owner, [
+            'toolkit' => '../etc/passwd',
+        ])->getStatusCode());
+
+        // 2. Arbitrary toolkit (Airtable) connects via automatic Tool Router link fallback when /connected_accounts returns 400!
+        $fallbackHttp = new FakeGuardedClient([
+            new DiactorosJsonResponse(['message' => 'auth_config_id is required'], 400),
+            new DiactorosJsonResponse(['session_id' => 'tr_sess_airtable'], 200),
+            new DiactorosJsonResponse([
+                'connected_account_id' => 'ca_airtable_99',
+                'status' => 'INITIATED',
+                'redirect_url' => 'https://connect.composio.dev/link/airtable99',
+            ], 200),
+        ]);
+        $this->fakeComposio($fallbackHttp);
+
+        $connectResp = $this->request('POST', "$this->base/integrations/composio/connect", $this->c->owner, [
+            'toolkit' => 'airtable',
+            'name' => 'Airtable',
+            'category' => 'Databases',
+            'description' => 'Sync webinar attendees into Airtable bases.',
+            'logo' => 'https://cdn.composio.dev/logos/airtable.png',
+        ]);
+        self::assertSame(200, $connectResp->getStatusCode(), (string) $connectResp->getBody());
+        $connectData = $this->json($connectResp)['data'];
+        self::assertSame('airtable', $connectData['toolkit']);
+        self::assertSame('https://connect.composio.dev/link/airtable99', $connectData['redirect_url']);
+        self::assertCount(3, $fallbackHttp->requests);
+        self::assertStringEndsWith('/tool_router/session/tr_sess_airtable/link', (string) $fallbackHttp->requests[2]->getUri());
+
+        // 3. Sync activates Airtable and preserves its metadata in overview() AND exposes it in webinar detail.
+        $this->fakeComposio(new FakeGuardedClient([
+            new DiactorosJsonResponse([
+                'items' => [[
+                    'id' => 'ca_airtable_99',
+                    'toolkit' => ['slug' => 'airtable', 'name' => 'Airtable'],
+                    'status' => 'ACTIVE',
+                    'data' => ['email' => 'ops@acme.test'],
+                ]],
+            ], 200),
+        ]));
+        $syncResp = $this->request('POST', "$this->base/integrations/composio/sync", $this->c->owner);
+        self::assertSame(200, $syncResp->getStatusCode(), (string) $syncResp->getBody());
+        $airtable = array_values(array_filter(
+            $this->json($syncResp)['data']['connections'],
+            static fn(array $c): bool => $c['toolkit'] === 'airtable',
+        ))[0] ?? null;
+        self::assertNotNull($airtable);
+        self::assertSame('active', $airtable['status']);
+        self::assertSame('Airtable', $airtable['name']);
+        self::assertSame('https://cdn.composio.dev/logos/airtable.png', $airtable['logo']);
+        self::assertSame('ops@acme.test', $airtable['account_label']);
+
+        // Discover MCP tools works for any arbitrary toolkit slug (not limited to featured 8).
+        $this->fakeComposio(new FakeGuardedClient([
+            new DiactorosJsonResponse(['mcp' => ['url' => 'https://backend.composio.dev/mcp/air']], 200),
+            new DiactorosJsonResponse([
+                'jsonrpc' => '2.0',
+                'id' => 1,
+                'result' => ['tools' => [['name' => 'AIRTABLE_CREATE_RECORD', 'description' => 'Create row']]],
+            ], 200),
+        ]));
+        $toolsResp = $this->request('GET', "$this->base/integrations/composio/tools?toolkit=airtable", $this->c->owner);
+        self::assertSame(200, $toolsResp->getStatusCode(), (string) $toolsResp->getBody());
+        self::assertSame('AIRTABLE_CREATE_RECORD', $this->json($toolsResp)['data'][0]['name']);
+
+        // Webinar detail exposes Airtable in `connected_toolkits` for the Webinar Studio MCP dropdown.
+        $wb = $this->json($this->request('POST', "$this->base/webinars", $this->c->creator, [
+            'title' => 'Webinaire Airtable',
+        ]))['data'];
+        $connectedSlugs = array_column($wb['connected_toolkits'], 'toolkit');
+        self::assertContains('airtable', $connectedSlugs);
+    }
 }

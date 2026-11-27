@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Award, Building2, CreditCard, GraduationCap, MonitorSmartphone, Palette, Plug, Radio, ShieldCheck, Users } from 'lucide-react';
+import { Award, Building2, CreditCard, GraduationCap, MonitorSmartphone, Palette, Plug, Radio, Search, ShieldCheck, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -581,7 +581,42 @@ function XapiIntegration({ company }) {
     );
 }
 
-/** External tools via Composio MCP (OAuth managed per company) (Lot 10, PR 2). */
+function ToolkitLogo({ name, logo }) {
+    const [failed, setFailed] = useState(false);
+    const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
+    if (logo && !failed) {
+        return (
+            <img
+                src={logo}
+                alt=""
+                loading="lazy"
+                onError={() => setFailed(true)}
+                className="size-8 shrink-0 rounded-md border border-hairline bg-surface-1 object-contain p-1"
+            />
+        );
+    }
+    return (
+        <span
+            aria-hidden
+            className="flex size-8 shrink-0 items-center justify-center rounded-md border border-hairline bg-surface-2 text-xs font-semibold text-label-2"
+        >
+            {initial}
+        </span>
+    );
+}
+
+const QUICK_COMPOSIO_QUERIES = [
+    'Salesforce',
+    'Pipedrive',
+    'Airtable',
+    'Microsoft Teams',
+    'Mailchimp',
+    'Zoom',
+    'Stripe',
+    'Zendesk',
+];
+
+/** External tools via Composio MCP (OAuth managed per company, full dynamic catalog). */
 function ComposioIntegrations({ company, isPlatformAdmin = false }) {
     const path = `/api/workspaces/${company.id}/integrations/composio`;
     const { data, error, reload } = useResource(() => api('GET', path), `composio-${company.id}`);
@@ -589,16 +624,103 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
     const [busyToolkit, setBusyToolkit] = useState(null);
     const [syncing, setSyncing] = useState(false);
 
-    const connect = async (toolkit) => {
+    // Dynamic Composio catalog search & pagination state.
+    const [query, setQuery] = useState('');
+    const [debouncedQuery, setDebouncedQuery] = useState('');
+    const [catalogView, setCatalogView] = useState('all'); // 'all' | 'featured'
+    const [catalogItems, setCatalogItems] = useState([]);
+    const [nextCursor, setNextCursor] = useState(null);
+    const [catalogLoading, setCatalogLoading] = useState(false);
+    const [catalogLoadingMore, setCatalogLoadingMore] = useState(false);
+    const [catalogError, setCatalogError] = useState(null);
+    const [catalogNonce, setCatalogNonce] = useState(0);
+
+    useEffect(() => {
+        const t = setTimeout(() => setDebouncedQuery(query.trim()), 280);
+        return () => clearTimeout(t);
+    }, [query]);
+
+    // Fetch live Composio catalog whenever configured, query changes, or user switches to full catalog.
+    useEffect(() => {
+        if (!payload?.configured) {
+            setCatalogItems([]);
+            setNextCursor(null);
+            setCatalogError(null);
+            return;
+        }
+        if (catalogView === 'featured' && debouncedQuery === '') {
+            return;
+        }
+
+        let cancelled = false;
+        setCatalogLoading(true);
+        setCatalogError(null);
+        const qs = new URLSearchParams({ limit: '24' });
+        if (debouncedQuery !== '') {
+            qs.set('search', debouncedQuery);
+        }
+
+        api('GET', `${path}/catalog?${qs.toString()}`)
+            .then((res) => {
+                if (cancelled) return;
+                const d = res?.data ?? {};
+                setCatalogItems(Array.isArray(d.items) ? d.items : []);
+                setNextCursor(d.next_cursor || null);
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                setCatalogError(err);
+            })
+            .finally(() => {
+                if (!cancelled) setCatalogLoading(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [path, payload?.configured, debouncedQuery, catalogView, catalogNonce]);
+
+    const loadMore = async () => {
+        if (!nextCursor || catalogLoadingMore) return;
+        setCatalogLoadingMore(true);
+        try {
+            const qs = new URLSearchParams({ limit: '24', cursor: nextCursor });
+            if (debouncedQuery !== '') {
+                qs.set('search', debouncedQuery);
+            }
+            const res = await api('GET', `${path}/catalog?${qs.toString()}`);
+            const d = res?.data ?? {};
+            const extra = Array.isArray(d.items) ? d.items : [];
+            setCatalogItems((prev) => {
+                const seen = new Set(prev.map((x) => x.toolkit));
+                return [...prev, ...extra.filter((x) => !seen.has(x.toolkit))];
+            });
+            setNextCursor(d.next_cursor || null);
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setCatalogLoadingMore(false);
+        }
+    };
+
+    const connect = async (item) => {
+        const toolkit = typeof item === 'string' ? item : item.toolkit;
         setBusyToolkit(toolkit);
         try {
-            const res = await api('POST', `${path}/connect`, { toolkit });
+            const res = await api('POST', `${path}/connect`, {
+                toolkit,
+                name: item?.name || undefined,
+                category: item?.category || undefined,
+                description: item?.description || undefined,
+                logo: item?.logo || undefined,
+            });
             const url = res?.data?.redirect_url;
             if (url) {
                 window.open(url, '_blank', 'noopener,noreferrer');
                 toast.success(__('Complete the sign-in in the Composio window, then click Refresh status.'));
             }
             await reload();
+            setCatalogNonce((n) => n + 1);
         } catch (err) {
             toast.error(humanError(err));
         } finally {
@@ -611,6 +733,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
         try {
             await api('POST', `${path}/sync`);
             await reload();
+            setCatalogNonce((n) => n + 1);
             toast.success(__('Composio connections synchronized.'));
         } catch (err) {
             toast.error(humanError(err));
@@ -624,6 +747,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
         try {
             await api('DELETE', `${path}/${encodeURIComponent(toolkit)}`);
             await reload();
+            setCatalogNonce((n) => n + 1);
             toast.success(__('Account disconnected.'));
         } catch (err) {
             toast.error(humanError(err));
@@ -632,13 +756,66 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
         }
     };
 
+    const connections = payload?.connections ?? [];
+    const connectedMap = new Map(connections.map((c) => [c.toolkit, c]));
+    const activeOrPending = connections.filter((c) => c.status === 'active' || c.status === 'pending' || c.status === 'expired');
+    const featuredSuggestions = connections.filter((c) => c.featured);
+
+    const showingDynamicCatalog = Boolean(payload?.configured) && (catalogView === 'all' || debouncedQuery !== '');
+    const visibleCatalog = showingDynamicCatalog
+        ? catalogItems.map((item) => {
+            const local = connectedMap.get(item.toolkit);
+            return local ? { ...item, status: local.status, account_label: local.account_label || item.account_label } : item;
+        })
+        : featuredSuggestions.filter((item) => {
+            if (!debouncedQuery) return true;
+            const hay = `${item.toolkit} ${item.name} ${item.category || ''} ${item.description || ''}`.toLowerCase();
+            return hay.includes(debouncedQuery.toLowerCase());
+        });
+
+    const renderToolkitCard = (item) => (
+        <div key={item.toolkit} className="flex items-start justify-between gap-3 rounded-lg border border-hairline p-3.5">
+            <div className="flex min-w-0 items-start gap-3">
+                <ToolkitLogo name={item.name} logo={item.logo} />
+                <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-medium text-label-1">{item.name}</span>
+                        {item.status === 'active' && <Badge variant="success">{__('Connected')}</Badge>}
+                        {item.status === 'pending' && <Badge variant="warning">{__('Pending')}</Badge>}
+                        {item.status === 'expired' && <Badge variant="destructive">{__('Expired')}</Badge>}
+                        {item.category && <Badge variant="outline">{item.category}</Badge>}
+                    </div>
+                    {item.description && (
+                        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
+                    )}
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-label-3">
+                        <span className="font-mono">{item.toolkit}</span>
+                        {item.tools_count > 0 && <span>· {__(':count actions', { count: item.tools_count })}</span>}
+                        {item.account_label && <span className="truncate text-label-2">· {item.account_label}</span>}
+                    </div>
+                </div>
+            </div>
+            <div className="shrink-0">
+                {item.status === 'active' ? (
+                    <Button variant="ghost" size="sm" busy={busyToolkit === item.toolkit} onClick={() => disconnect(item.toolkit)}>
+                        {__('Disconnect')}
+                    </Button>
+                ) : (
+                    <Button variant="outline" size="sm" busy={busyToolkit === item.toolkit} disabled={!payload?.configured} onClick={() => connect(item)}>
+                        {item.status === 'expired' ? __('Reconnect') : __('Connect')}
+                    </Button>
+                )}
+            </div>
+        </div>
+    );
+
     return (
         <Card className="p-5 sm:p-6" data-testid="company-composio">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <h2 className="text-lg font-semibold">{__('External tools (MCP via Composio)')}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        {__('Connect your CRM, calendar or messaging tools once via Composio so your webinar funnels and AI presenter can trigger approved actions.')}
+                        {__('Search and connect any app available on Composio (CRM, calendar, messaging, database…) so your webinar funnels and AI presenter can trigger approved actions.')}
                     </p>
                 </div>
                 {payload && (
@@ -662,36 +839,133 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
 
             {payload && (
                 <>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                        {(payload.connections ?? []).map((item) => (
-                            <div key={item.toolkit} className="flex items-start justify-between gap-3 rounded-lg border border-hairline p-3.5">
-                                <div className="min-w-0">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-sm font-medium text-label-1">{item.name}</span>
-                                        <Badge variant={item.status === 'active' ? 'success' : item.status === 'pending' ? 'warning' : 'default'}>
-                                            {item.status === 'active' ? __('Connected') : item.status === 'pending' ? __('Pending') : __('Not connected')}
-                                        </Badge>
-                                    </div>
-                                    <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
-                                    {item.account_label && <p className="mt-1 text-xs text-label-2">{item.account_label}</p>}
-                                </div>
-                                <div className="shrink-0">
-                                    {item.status === 'active' ? (
-                                        <Button variant="ghost" size="sm" busy={busyToolkit === item.toolkit} onClick={() => disconnect(item.toolkit)}>
-                                            {__('Disconnect')}
-                                        </Button>
-                                    ) : (
-                                        <Button variant="outline" size="sm" busy={busyToolkit === item.toolkit} disabled={!payload.configured} onClick={() => connect(item.toolkit)}>
-                                            {__('Connect')}
-                                        </Button>
-                                    )}
-                                </div>
+                    {activeOrPending.length > 0 && (
+                        <div className="mt-5">
+                            <div className="mb-2.5 flex items-center justify-between gap-2">
+                                <h3 className="text-sm font-medium text-label-1">
+                                    {__('Connected tools (:count)', { count: activeOrPending.length })}
+                                </h3>
                             </div>
-                        ))}
+                            <div className="grid gap-3 sm:grid-cols-2" data-testid="composio-connected-list">
+                                {activeOrPending.map(renderToolkitCard)}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className={cn('grid gap-3', activeOrPending.length > 0 ? 'mt-6 border-t border-hairline pt-5' : 'mt-5')}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-medium text-label-1">{__('Composio app catalog')}</h3>
+                            {payload.configured && (
+                                <div className="inline-flex rounded-lg border border-hairline bg-surface-1 p-0.5 text-xs">
+                                    <button
+                                        type="button"
+                                        onClick={() => setCatalogView('all')}
+                                        className={cn(
+                                            'rounded-md px-2.5 py-1 font-medium transition-colors',
+                                            catalogView === 'all' ? 'bg-surface-2 text-label-1' : 'text-label-2 hover:text-label-1',
+                                        )}
+                                    >
+                                        {__('All Composio tools')}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setCatalogView('featured');
+                                            setQuery('');
+                                            setDebouncedQuery('');
+                                        }}
+                                        className={cn(
+                                            'rounded-md px-2.5 py-1 font-medium transition-colors',
+                                            catalogView === 'featured' && debouncedQuery === '' ? 'bg-surface-2 text-label-1' : 'text-label-2 hover:text-label-1',
+                                        )}
+                                    >
+                                        {__('Webinar essentials')}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                            <Input
+                                type="search"
+                                value={query}
+                                onChange={(e) => {
+                                    setQuery(e.target.value);
+                                    if (e.target.value.trim() !== '') {
+                                        setCatalogView('all');
+                                    }
+                                }}
+                                placeholder={__('Search any Composio tool (Salesforce, Pipedrive, Airtable, Teams, Mailchimp…)')}
+                                className="pl-9 pr-9"
+                                data-testid="composio-catalog-search"
+                            />
+                            {query && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setQuery('');
+                                        setDebouncedQuery('');
+                                    }}
+                                    aria-label={__('Clear search')}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-label-3 hover:text-label-1"
+                                >
+                                    <X className="size-3.5" />
+                                </button>
+                            )}
+                        </div>
+
+                        {payload.configured && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs text-label-3">{__('Examples:')}</span>
+                                {QUICK_COMPOSIO_QUERIES.map((example) => (
+                                    <button
+                                        key={example}
+                                        type="button"
+                                        onClick={() => {
+                                            setCatalogView('all');
+                                            setQuery(example);
+                                            setDebouncedQuery(example);
+                                        }}
+                                        className="rounded-full border border-hairline bg-surface-1 px-2.5 py-0.5 text-xs text-label-2 transition-colors hover:border-border hover:bg-surface-2 hover:text-label-1"
+                                    >
+                                        {example}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
+                        {catalogError && (
+                            <LoadError error={catalogError} retry={() => setCatalogNonce((n) => n + 1)} />
+                        )}
+
+                        {catalogLoading ? (
+                            <div className="py-6">
+                                <Loading label={__('Searching Composio catalog…')} />
+                            </div>
+                        ) : visibleCatalog.length === 0 ? (
+                            <p className="rounded-lg border border-dashed border-hairline p-4 text-center text-sm text-label-2">
+                                {debouncedQuery
+                                    ? __('No Composio tool matched “:query”. Try another name or slug.', { query: debouncedQuery })
+                                    : __('No tools returned by Composio.')}
+                            </p>
+                        ) : (
+                            <div className="grid gap-3 sm:grid-cols-2" data-testid="composio-catalog-results">
+                                {visibleCatalog.map(renderToolkitCard)}
+                            </div>
+                        )}
+
+                        {showingDynamicCatalog && nextCursor && !catalogLoading && (
+                            <div className="flex justify-center pt-1">
+                                <Button variant="outline" size="sm" busy={catalogLoadingMore} onClick={loadMore}>
+                                    {__('Load more tools')}
+                                </Button>
+                            </div>
+                        )}
                     </div>
 
                     {payload.logs?.length > 0 && (
-                        <div className="mt-5 border-t border-hairline pt-4">
+                        <div className="mt-6 border-t border-hairline pt-4">
                             <h3 className="text-sm font-medium">{__('Recent MCP tool executions')}</h3>
                             <ul className="mt-2 divide-y divide-border">
                                 {payload.logs.slice(0, 10).map((log) => (
