@@ -208,6 +208,31 @@
   line-height: 26px;
   color: var(--label-1);
 }
+.prose-thread.prose-thread-compact {
+  font-size: 14.5px;
+  line-height: 23px;
+}
+.prose-thread .chat-cite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin: 0 2px;
+  vertical-align: text-top;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  transition: background-color 150ms, color 150ms;
+}
+.prose-thread .chat-cite:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
 .prose-thread p { margin: 0 0 12px; }
 .prose-thread p:last-child { margin-bottom: 0; }
 .prose-thread h1 { font-size: 22px; line-height: 36px; font-weight: 600; margin: 16px 0 8px; }

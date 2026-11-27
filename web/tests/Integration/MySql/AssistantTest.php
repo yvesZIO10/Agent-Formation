@@ -162,4 +162,45 @@ final class AssistantTest extends AssistantTestCase
         self::assertSame(204, $this->request('POST', '/admin/api/options', $root, ['assistant' => ['model' => 'claude-sonnet-5-5', 'model_complex' => 'claude-opus-5-5', 'daily_limit' => '12']])->getStatusCode());
         self::assertSame(['model' => 'claude-sonnet-5-5', 'model_complex' => 'claude-opus-5-5', 'daily_limit' => 12], $this->service(LearnerAssistant::class)->settings());
     }
+
+    public function testCourseSummaryAndMultiTurnFollowUpsKeepContext(): void
+    {
+        $courseId = $this->course($this->c, 'Facturation Pro', 'Pour annuler une facture validée, ouvrez le menu Avoirs puis cliquez sur Émettre un avoir.');
+        $lessonId = $this->lessonOf($this->c, $courseId);
+        $this->service(KnowledgeIndex::class)->run();
+
+        // 1. Deictic lesson summary question ("Résume cette leçon") receives the open lesson's chunks + course/lesson context.
+        $this->claudeSays('Ouvrez **Avoirs** puis cliquez sur **Émettre un avoir** [1].');
+        $q1Resp = $this->request('POST', $this->path, $this->c->learner, [
+            'question' => 'Résume cette leçon',
+            'course' => $courseId,
+            'lesson' => $lessonId,
+        ]);
+        self::assertSame(201, $q1Resp->getStatusCode(), (string) $q1Resp->getBody());
+        $q1 = $this->json($q1Resp)['data'];
+        self::assertSame('answered', $q1['status']);
+        self::assertStringContainsString('Facturation Pro', $this->sentToClaude()[0]['messages'][0]['content']);
+        self::assertStringContainsString('Émettre un avoir', $this->sentToClaude()[0]['messages'][0]['content']);
+
+        // 2. Second and third chained follow-ups keep multi-turn history (up to 4 prior turns).
+        $this->claudeSays('Cliquez sur le menu Avoirs en haut à gauche [1].');
+        $q2 = $this->json($this->request('POST', $this->path, $this->c->learner, [
+            'question' => 'Où est ce menu ?',
+            'course' => $courseId,
+            'lesson' => $lessonId,
+            'follows' => $q1['id'],
+        ]))['data'];
+        self::assertSame('answered', $q2['status']);
+
+        $this->claudeSays('Puis validez votre avoir [1].');
+        $q3 = $this->json($this->request('POST', $this->path, $this->c->learner, [
+            'question' => 'Et ensuite ?',
+            'course' => $courseId,
+            'lesson' => $lessonId,
+            'follows' => $q2['id'],
+        ]))['data'];
+        self::assertSame('answered', $q3['status']);
+        // 2 prior user/assistant pairs (4 messages) + current user turn = 5 messages sent to Claude.
+        self::assertCount(5, $this->sentToClaude()[2]['messages']);
+    }
 }

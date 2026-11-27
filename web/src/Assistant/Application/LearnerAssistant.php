@@ -137,11 +137,12 @@ final class LearnerAssistant
      */
     public function ask(WorkspaceEntity $workspace, UserEntity $user, array $courses, string $question, ?string $course, ?string $lesson, ?string $follows, Closure $onText): array
     {
-        $previous = $follows === null ? null : $this->previous($workspace, $user, $follows);
-        $search = $previous === null ? $question : "{$previous['question']}\n$question";
+        $history = $follows === null ? [] : $this->previousChain($workspace, $user, $follows);
+        $lastPrev = $history !== [] ? $history[array_key_last($history)] : null;
+        $search = $lastPrev === null ? $question : "{$lastPrev['question']}\n$question";
         // Its meaning, once: to search, and to group it with those alike if it stays unanswered (PR 3).
         $meaning = $courses === [] ? null : $this->index->meaning($search);
-        $hits = $this->index->search((string) $workspace->getId(), $courses, $search, self::EXTRACTS, $meaning ?? false);
+        $hits = $this->findExtracts((string) $workspace->getId(), $courses, $search, $course, $lesson, $meaning ?? false);
 
         $answer = null;
         $status = 'unanswered';
@@ -153,8 +154,9 @@ final class LearnerAssistant
             $settings = $this->settings();
             // A question whose extracts come from three courses or more mixes them: the stronger model.
             $model = count(array_unique(array_column(array_slice($hits, 0, 5), 'course'))) >= 3 ? $settings['model_complex'] : $settings['model'];
+            $readingContext = $course !== null ? $this->readingContext($workspace, $course, $lesson) : null;
             try {
-                [$text, $tokens] = $this->claude($model, $question, $previous, $hits, $course, $onText);
+                [$text, $tokens] = $this->claude($model, $question, $history, $hits, $readingContext, $onText);
                 if (!str_starts_with(ltrim($text), self::UNKNOWN)) {
                     [$answer, $cited] = self::cite($text, $hits);
                     $status = 'answered';
@@ -173,7 +175,7 @@ final class LearnerAssistant
             'user_id' => $user->getId()->getValue()->getBytes(),
             'course_id' => $course === null ? null : Uuid::fromString($course)->getBytes(),
             'lesson_id' => $lesson === null ? null : Uuid::fromString($lesson)->getBytes(),
-            'follows_id' => $previous === null ? null : Uuid::fromString($previous['id'])->getBytes(),
+            'follows_id' => $lastPrev === null ? null : Uuid::fromString($lastPrev['id'])->getBytes(),
             'question' => $question,
             'answer' => $answer,
             'sources' => json_encode($cited, JSON_UNESCAPED_UNICODE),
@@ -194,25 +196,148 @@ final class LearnerAssistant
     }
 
     /**
+     * Retrieves the most relevant fragments: when the learner is reading a specific course/lesson,
+     * prioritizes that course and ensures direct lesson/course fragments are available for summary
+     * or "this video / this lesson" prompts.
+     *
+     * @param list<string> $courses
+     * @param list<float>|false $meaning
+     * @return list<array<string,mixed>>
+     */
+    private function findExtracts(string $workspaceId, array $courses, string $search, ?string $course, ?string $lesson, array|false $meaning): array
+    {
+        if ($courses === []) {
+            return [];
+        }
+        if ($course === null) {
+            return $this->index->search($workspaceId, $courses, $search, self::EXTRACTS, $meaning);
+        }
+
+        $merged = [];
+        $seen = [];
+        $push = static function (array $items) use (&$merged, &$seen): void {
+            foreach ($items as $item) {
+                $id = (string) ($item['id'] ?? '');
+                if ($id === '' || isset($seen[$id])) {
+                    continue;
+                }
+                $seen[$id] = true;
+                $merged[] = $item;
+                if (count($merged) >= self::EXTRACTS) {
+                    return;
+                }
+            }
+        };
+
+        $deictic = preg_match('/\b(r[eé]sum[eé]|synth[eè]se|[eé]tapes?\s+cl[eé]s?|points?\s+(cl[eé]s?|essentiels?)|retenir|cette\s+(vid[eé]o|le[çc]on|formation)|ce\s+cours|par\s+quoi\s+commencer|explique)\b/iu', $search) === 1;
+        $courseHits = $this->index->search($workspaceId, [$course], $search, self::EXTRACTS, $meaning);
+
+        if ($lesson !== null) {
+            $lessonHits = array_values(array_filter($courseHits, static fn(array $h): bool => ($h['lesson'] ?? null) === $lesson));
+            if ($deictic || count($lessonHits) < 4) {
+                $directLesson = $this->directChunks($workspaceId, $course, $lesson, 6);
+                $push($deictic ? $directLesson : $lessonHits);
+                $push($deictic ? $lessonHits : $directLesson);
+            } else {
+                $push($lessonHits);
+            }
+        } elseif ($deictic || count($courseHits) < 3) {
+            $directCourse = $this->directChunks($workspaceId, $course, null, 6);
+            $push($deictic ? $directCourse : $courseHits);
+            $push($deictic ? $courseHits : $directCourse);
+        }
+
+        $push($courseHits);
+
+        if (count($merged) < self::EXTRACTS && count($courses) > 1 && !$deictic) {
+            $others = array_values(array_filter($courses, static fn(string $c): bool => $c !== $course));
+            if ($others !== []) {
+                $push($this->index->search($workspaceId, $others, $search, self::EXTRACTS - count($merged), $meaning));
+            }
+        }
+
+        return array_slice($merged, 0, self::EXTRACTS);
+    }
+
+    /**
+     * Ordered indexed fragments for the currently open lesson or course (used for summary & step recap questions).
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function directChunks(string $workspaceId, string $courseId, ?string $lessonId, int $limit): array
+    {
+        $sql = 'SELECT id, course_id, lesson_id, kind, label, body, start_ms, end_ms FROM knowledge_chunk WHERE workspace_id = ? AND course_id = ?';
+        $params = [Uuid::fromString($workspaceId)->getBytes(), Uuid::fromString($courseId)->getBytes()];
+        $types = [ParameterType::BINARY, ParameterType::BINARY];
+        if ($lessonId !== null) {
+            $sql .= ' AND lesson_id = ?';
+            $params[] = Uuid::fromString($lessonId)->getBytes();
+            $types[] = ParameterType::BINARY;
+        }
+        $sql .= ' ORDER BY position ASC LIMIT ' . max(1, $limit);
+        $rows = $this->db->fetchAllAssociative($sql, $params, $types);
+
+        return array_map(static fn(array $row): array => [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'course' => Uuid::fromBytes($row['course_id'])->toString(),
+            'lesson' => $row['lesson_id'] === null ? null : Uuid::fromBytes($row['lesson_id'])->toString(),
+            'kind' => (string) $row['kind'],
+            'label' => (string) $row['label'],
+            'body' => (string) $row['body'],
+            'start_ms' => $row['start_ms'] === null ? null : (int) $row['start_ms'],
+            'end_ms' => $row['end_ms'] === null ? null : (int) $row['end_ms'],
+            'score' => 1.0,
+        ], $rows);
+    }
+
+    /** Human-readable course/lesson context sentence for Claude when the learner asks beside a course. */
+    private function readingContext(WorkspaceEntity $workspace, string $courseId, ?string $lessonId): ?string
+    {
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $courseTitle = $this->db->fetchOne(
+            'SELECT title FROM course WHERE id = ? AND workspace_id = ?',
+            [Uuid::fromString($courseId)->getBytes(), $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!is_string($courseTitle) || trim($courseTitle) === '') {
+            return "(La personne lit une formation de l'entreprise en posant sa question.)";
+        }
+        if ($lessonId !== null) {
+            $lessonTitle = $this->db->fetchOne(
+                'SELECT title FROM lesson WHERE id = ? AND workspace_id = ?',
+                [Uuid::fromString($lessonId)->getBytes(), $wsBytes],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            if (is_string($lessonTitle) && trim($lessonTitle) !== '') {
+                return "(La personne suit actuellement la formation « {$courseTitle} », leçon « {$lessonTitle} ».)";
+            }
+        }
+
+        return "(La personne consulte actuellement la formation « {$courseTitle} ».)";
+    }
+
+    /**
      * The answer of Claude, streamed: the first words held back until they cannot be « INCONNU ».
      *
-     * @param array<string,mixed>|null $previous
+     * @param list<array<string,mixed>> $history
      * @param list<array<string,mixed>> $hits
      * @param Closure(string): void $onText
      * @return array{0: string, 1: array{0: int, 1: int}}
      */
-    private function claude(string $model, string $question, ?array $previous, array $hits, ?string $course, Closure $onText): array
+    private function claude(string $model, string $question, array $history, array $hits, ?string $readingContext, Closure $onText): array
     {
         $extracts = [];
         foreach ($hits as $n => $hit) {
             $extracts[] = '[' . ($n + 1) . "] {$hit['label']}\n{$hit['body']}";
         }
         $messages = [];
-        if ($previous !== null && $previous['answer'] !== null) {
-            $messages[] = ['role' => 'user', 'content' => $previous['question']];
-            $messages[] = ['role' => 'assistant', 'content' => $previous['answer']];
+        foreach ($history as $turn) {
+            if ($turn['answer'] !== null) {
+                $messages[] = ['role' => 'user', 'content' => $turn['question']];
+                $messages[] = ['role' => 'assistant', 'content' => $turn['answer']];
+            }
         }
-        $reading = $course !== null ? "\n\n(La personne lit une formation de l'entreprise en posant sa question.)" : '';
+        $reading = $readingContext !== null ? "\n\n{$readingContext}" : '';
         $messages[] = ['role' => 'user', 'content' => "<question>\n$question\n</question>$reading\n\n<extraits>\n" . implode("\n\n", $extracts) . "\n</extraits>"];
         $body = [
             'model' => $model,
@@ -286,16 +411,37 @@ final class LearnerAssistant
         return [trim($answer), $sources];
     }
 
-    /** @return array<string,mixed>|null the question it follows, of this person in this company */
-    private function previous(WorkspaceEntity $workspace, UserEntity $user, string $id): ?array
+    /**
+     * Walks up `follows_id` up to 4 prior answered turns of this user in this workspace (oldest first).
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function previousChain(WorkspaceEntity $workspace, UserEntity $user, string $id, int $maxTurns = 4): array
     {
-        $row = $this->db->fetchAssociative(
-            'SELECT id, course_id, question, answer, sources, status, created_at FROM learner_question WHERE id = ? AND workspace_id = ? AND user_id = ?',
-            [Uuid::fromString($id)->getBytes(), $workspace->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes()],
-            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
-        );
+        $chain = [];
+        $seen = [];
+        $cursor = $id;
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $userBytes = $user->getId()->getValue()->getBytes();
 
-        return $row === false ? null : self::view($row);
+        for ($i = 0; $i < $maxTurns && $cursor !== null; $i++) {
+            if (isset($seen[$cursor])) {
+                break;
+            }
+            $seen[$cursor] = true;
+            $row = $this->db->fetchAssociative(
+                'SELECT id, course_id, follows_id, question, answer, sources, status, created_at FROM learner_question WHERE id = ? AND workspace_id = ? AND user_id = ?',
+                [Uuid::fromString($cursor)->getBytes(), $wsBytes, $userBytes],
+                [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+            );
+            if ($row === false) {
+                break;
+            }
+            $chain[] = self::view($row);
+            $cursor = $row['follows_id'] === null ? null : Uuid::fromBytes($row['follows_id'])->toString();
+        }
+
+        return array_reverse($chain);
     }
 
     /**

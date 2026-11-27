@@ -1,15 +1,18 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ArrowUpRight, AudioLines, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Info, Clock, Copy, CornerDownRight, File, FileAudio, FileImage, FilePen, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, MonitorSmartphone, PanelRight, Paperclip, Pencil, Plus, Radio, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Clock, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, Square, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { markdownToHtml, markdownToProductHtml } from '../../base/markdown';
+import { markdownToHtml } from '../../base/markdown';
 import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles } from './ChatActivity';
 import { QuestionCard } from './QuestionCard';
 import { Forbidden, LoadError, Loading } from '../common';
 import { api, cn, humanError, upload } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
+import {
+    CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatFollowUps, ChatHeader, ChatMarkdown, ChatMessageActions, ChatNoteCard, ChatThreadViewport, ChatUserActions, ChatUserBubble,
+} from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
 import { Badge, badgeLink } from '../ui/misc';
 import { InspirationButton } from './inspiration';
@@ -328,74 +331,8 @@ function Dictation({ workspace, onText }) {
         : <IconButton label={__('Dictate')} onClick={start}><Mic /></IconButton>;
 }
 
-/** The width of the thread and of its composer. */
-const COLUMN = 'mx-auto w-full max-w-[768px] px-4';
-
-let mermaidLoader = null;
-function loadMermaid() {
-    if (!mermaidLoader) {
-        mermaidLoader = import('mermaid').then((m) => m.default || m);
-    }
-    return mermaidLoader;
-}
-
-function Markdown({ text, scope = '' }) {
-    const ref = useRef(null);
-    const html = useMemo(() => markdownToProductHtml(text || '', scope), [text, scope]);
-
-    // Lazily render any ```mermaid``` blocks into crisp inline SVG diagrams without adding to initial bundle.
-    useEffect(() => {
-        const root = ref.current;
-        if (!root) {
-            return undefined;
-        }
-        const blocks = [...root.querySelectorAll('.mermaid-block[data-mermaid]')];
-        if (blocks.length === 0) {
-            return undefined;
-        }
-        let cancelled = false;
-        loadMermaid().then(async (mermaid) => {
-            if (cancelled) return;
-            const dark = document.documentElement.dataset.mode === 'dark';
-            mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'neutral' });
-            for (let i = 0; i < blocks.length; i++) {
-                if (cancelled) return;
-                const el = blocks[i];
-                const source = decodeURIComponent(el.getAttribute('data-mermaid') || '');
-                const canvas = el.querySelector('.mermaid-canvas');
-                if (!source.trim() || !canvas) continue;
-                try {
-                    const id = `mmd-${String(scope || 'm').replace(/[^a-z0-9]/gi, '')}-${i}-${Math.random().toString(36).slice(2, 7)}`;
-                    const { svg } = await mermaid.render(id, source);
-                    if (!cancelled && canvas) {
-                        canvas.innerHTML = svg;
-                    }
-                } catch {
-                    // Partial diagram while streaming or invalid syntax: keep clean fallback source.
-                }
-            }
-        }).catch(() => {});
-        return () => { cancelled = true; };
-    }, [html, scope]);
-
-    const onClick = useCallback(async (event) => {
-        const btn = event.target?.closest?.('.code-copy');
-        if (!btn) {
-            return;
-        }
-        const raw = btn.getAttribute('data-code') || '';
-        try {
-            await navigator.clipboard.writeText(decodeURIComponent(raw));
-            const prev = btn.textContent;
-            btn.textContent = '✓ Copié';
-            setTimeout(() => { btn.textContent = prev; }, 1600);
-        } catch {
-            toast.error(__('The text could not be copied.'));
-        }
-    }, []);
-    // markdownToProductHtml renders without raw HTML and sanitizes what it renders.
-    return <div ref={ref} className="prose-thread break-words" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
-}
+/** Shared width alias from ui/chat-primitives. */
+const COLUMN = CHAT_COLUMN;
 
 /**
  * What a card about a course will do, read from the platform, not from what
@@ -848,96 +785,61 @@ function VideoCard({ video, onOpen }) {
     );
 }
 
-/** Under a finished answer: copy, regenerate (or switch model), open in canvas, feedback, plus model & time metadata. */
+/** Under a finished answer: shared ChatMessageActions + multi-model retry menu. */
 function Actions({ message, last, models, onRegenerate, onRate, onOpenAnswer }) {
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(message.text);
-            toast.success(__('Copied'));
-        } catch {
-            toast.error(__('The text could not be copied.'));
-        }
-    };
     const modelName = models?.find((m) => m.key === message.model)?.name || message.model;
     const time = message.created_at
         ? new Date(message.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
         : null;
+    const meta = [modelName, time].filter(Boolean).join(' · ') || null;
+    const retryMenu = models && models.length > 1 ? (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                aria-label={__('Regenerate')}
+                className="inline-flex h-7 items-center gap-0.5 rounded-md px-1.5 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                data-testid="retry-menu"
+            >
+                <RotateCcw className="size-3.5" />
+                <ChevronDown className="size-3 text-label-3" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-60">
+                <DropdownMenuItem onSelect={() => onRegenerate()}>
+                    <RotateCcw />Réessayer avec le même modèle
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {models.slice(0, 6).map((m) => (
+                    <DropdownMenuItem key={m.key} onSelect={() => onRegenerate(m.key, m.default_effort)}>
+                        <Sparkles className="text-label-3" />
+                        <span className="truncate">Réessayer avec {m.name}</span>
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    ) : null;
 
     return (
-        <div className={cn('-ml-1.5 mt-1 flex min-h-7 flex-wrap items-center gap-0.5 transition-opacity duration-200 [@media(hover:none)]:opacity-100', !last && 'opacity-0 group-hover/answer:opacity-100 focus-within:opacity-100')}>
-            <IconButton size="sm" tooltip="top" label={__('Copy')} onClick={copy}><Copy /></IconButton>
-            {last && (
-                models && models.length > 1 ? (
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            aria-label={__('Regenerate')}
-                            className="inline-flex h-7 items-center gap-0.5 rounded-md px-1.5 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
-                            data-testid="retry-menu"
-                        >
-                            <RotateCcw className="size-3.5" />
-                            <ChevronDown className="size-3 text-label-3" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-60">
-                            <DropdownMenuItem onSelect={() => onRegenerate()}>
-                                <RotateCcw />Réessayer avec le même modèle
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            {models.slice(0, 6).map((m) => (
-                                <DropdownMenuItem key={m.key} onSelect={() => onRegenerate(m.key, m.default_effort)}>
-                                    <Sparkles className="text-label-3" />
-                                    <span className="truncate">Réessayer avec {m.name}</span>
-                                </DropdownMenuItem>
-                            ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                ) : (
-                    <IconButton size="sm" tooltip="top" label={__('Regenerate')} onClick={() => onRegenerate()}><RotateCcw /></IconButton>
-                )
-            )}
-            {onOpenAnswer && <IconButton size="sm" tooltip="top" label={__('Open in the canvas')} onClick={() => onOpenAnswer(message)}><FilePen /></IconButton>}
-            <IconButton size="sm" tooltip="top" label={__('Good answer')} aria-pressed={message.feedback === 'up'} onClick={() => onRate(message, message.feedback === 'up' ? null : 'up')}>
-                <ThumbsUp className={cn(message.feedback === 'up' && 'fill-current text-primary')} />
-            </IconButton>
-            <IconButton size="sm" tooltip="top" label={__('Bad answer')} aria-pressed={message.feedback === 'down'} onClick={() => onRate(message, message.feedback === 'down' ? null : 'down')}>
-                <ThumbsDown className={cn(message.feedback === 'down' && 'fill-current text-destructive')} />
-            </IconButton>
-            {(modelName || time) && (
-                <span className="ml-2 text-xs text-label-4">
-                    {[modelName, time].filter(Boolean).join(' · ')}
-                </span>
-            )}
-        </div>
-    );
-}
-
-/** Under a message of the creator, on hover (and always on touch): edit in-place, or copy. */
-function UserActions({ message, onStartEdit, disabled }) {
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(message.text);
-            toast.success(__('Copied'));
-        } catch {
-            toast.error(__('The text could not be copied.'));
-        }
-    };
-    const link = 'inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-label-3 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 disabled:opacity-40 [&_svg]:size-3.5';
-    return (
-        <div className="absolute top-full right-0 z-10 mt-1 flex gap-1 opacity-0 transition-opacity duration-200 group-hover/user:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-            <button type="button" className={link} disabled={disabled} onClick={() => onStartEdit(message)} data-testid="edit-user-message"><Pencil />{__('Edit')}</button>
-            <button type="button" className={link} onClick={copy}><Copy />{__('Copy')}</button>
-        </div>
+        <ChatMessageActions
+            text={message.text}
+            last={last}
+            meta={meta}
+            regenerate={retryMenu}
+            onRegenerate={() => onRegenerate()}
+            onOpenCanvas={onOpenAnswer ? () => onOpenAnswer(message) : null}
+            feedback={message.feedback}
+            onRate={(next) => onRate(message, next)}
+        />
     );
 }
 
 /** How a note of the platform looks: done, failed or on its way, by its first words. */
 function noteTone(text) {
     if (/échou|n'a pas pu|arrêté|refus/i.test(text)) {
-        return { icon: CircleAlert, icon_class: 'text-destructive', box: 'border-destructive/20 bg-destructive/5' };
+        return 'error';
     }
     if (/^(La vidéo est prête|Répétition réussie|Enregistrement terminé|Le scénario est prêt)/.test(text)) {
-        return { icon: CircleCheck, icon_class: 'text-success', box: 'border-hairline bg-fill-1/60' };
+        return 'success';
     }
-    return { icon: Info, icon_class: 'text-label-3', box: 'border-hairline bg-fill-1/60' };
+    return 'info';
 }
 
 function hasMessageContent(message) {
@@ -1042,17 +944,12 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
             );
         }
         return (
-            <div className={cn('motion-message group/user relative grid justify-items-end gap-1.5', className)}>
-                {message.files?.length > 0 && (
-                    <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
-                        {message.files.map((f) => <FileChip key={f.id} file={f} onZoom={onZoomFile} />)}
-                    </div>
-                )}
-                {message.text && (
-                    <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-message text-label-1">{message.text}</div>
-                )}
-                {message.text && <UserActions message={message} onStartEdit={onStartEdit} disabled={running} />}
-            </div>
+            <ChatUserBubble
+                className={className}
+                text={message.text}
+                attachments={message.files?.length > 0 ? message.files.map((f) => <FileChip key={f.id} file={f} onZoom={onZoomFile} />) : null}
+                actions={message.text ? <ChatUserActions text={message.text} onStartEdit={() => onStartEdit(message)} disabled={running} /> : null}
+            />
         );
     }
     const questionCards = message.tool_calls.filter((call) => call.name === 'ask_questions');
@@ -1063,13 +960,9 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
 
     // What the platform writes when the agent works: a card of its own, not a voice of Claude.
     if (message.note) {
-        const tone = noteTone(message.text);
         return (
             <div className={cn('motion-message', className)} data-testid="assistant-message">
-                <div className={cn('flex items-start gap-3 rounded-xl border px-3.5 py-3 text-sm leading-6', tone.box)} data-testid="platform-note">
-                    <tone.icon className={cn('mt-0.5 size-[18px] shrink-0', tone.icon_class)} />
-                    <p className="min-w-0 text-label-1">{message.text}</p>
-                </div>
+                <ChatNoteCard tone={noteTone(message.text)}>{message.text}</ChatNoteCard>
                 {message.text.startsWith(VIDEO_READY) && video?.id && (
                     <VideoCard video={video} onOpen={onOpen} />
                 )}
@@ -1078,43 +971,41 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
     }
 
     return (
-        <div className={cn('motion-message group/answer min-w-0', className)} data-testid="assistant-message">
-            {message.compacted && <CompactionDivider />}
-            <ActivityProgress message={message} toolLabel={toolLabel} pageTools={PAGE_TOOLS} isRunning={running} hasPendingCard={hasPendingCard} />
-            {message.text && <Markdown text={message.text} scope={message.id} />}
-            {message.status === 'streaming' && !message.text && !hasActivity && (
-                <span className="inline-flex gap-1 py-2" aria-label={__('Claude is answering')}>
-                    {[0, 1, 2].map((i) => (
-                        <span key={i} className="size-1.5 animate-pulse rounded-full bg-label-3" style={{ animationDelay: `${i * 150}ms` }} />
+        <ChatAssistantTurn
+            className={className}
+            leading={(
+                <>
+                    {message.compacted && <CompactionDivider />}
+                    <ActivityProgress message={message} toolLabel={toolLabel} pageTools={PAGE_TOOLS} isRunning={running} hasPendingCard={hasPendingCard} />
+                </>
+            )}
+            text={message.text}
+            scope={message.id}
+            streaming={message.status === 'streaming'}
+            streamingLabel={__('Claude is answering')}
+            hasActivity={hasActivity}
+            afterText={(
+                <>
+                    <GeneratedMediaGallery calls={message.tool_calls} />
+                    <GeneratedSandboxFiles files={message.generated_files} />
+                    {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
+                    {questionCards.map((call) => (
+                        <QuestionCard
+                            key={call.tool_use_id}
+                            call={call}
+                            onSubmit={(payload) => onDecide(call, 'confirm', payload)}
+                            onSkip={() => onDecide(call, 'confirm', { skipped: true })}
+                        />
                     ))}
-                </span>
+                    {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} onOpen={onOpen} workspace={workspace} video={threadVideo} />)}
+                    <CitationsBar citations={message.citations} />
+                </>
             )}
-            <GeneratedMediaGallery calls={message.tool_calls} />
-            <GeneratedSandboxFiles files={message.generated_files} />
-            {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
-            {questionCards.map((call) => (
-                <QuestionCard
-                    key={call.tool_use_id}
-                    call={call}
-                    onSubmit={(payload) => onDecide(call, 'confirm', payload)}
-                    onSkip={() => onDecide(call, 'confirm', { skipped: true })}
-                />
-            ))}
-            {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} onOpen={onOpen} workspace={workspace} video={threadVideo} />)}
-            <CitationsBar citations={message.citations} />
-            {message.status === 'failed' && (
-                <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive first:mt-0">
-                    <CircleAlert className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1">{message.error || __('The answer could not be finished.')}</span>
-                    {!running && (
-                        <Button variant="outline" size="sm" onClick={() => onRegenerate()}>
-                            <RotateCcw className="size-3.5" />Réessayer
-                        </Button>
-                    )}
-                </div>
-            )}
-            {finished && message.text && <Actions message={message} last={last} models={models} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} />}
-        </div>
+            error={message.status === 'failed' ? (message.error || __('The answer could not be finished.')) : null}
+            onRetry={() => onRegenerate()}
+            retryDisabled={running}
+            actions={finished && message.text ? <Actions message={message} last={last} models={models} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} /> : null}
+        />
     );
 }
 
@@ -1451,30 +1342,9 @@ function suggestionsFor(request) {
     }
 }
 
-/** What to say next, under the latest answer, as Perplexity lists its follow-ups: one line each, a ↳, a hairline between. */
+/** What to say next, under the latest answer: shared Perplexity-style follow-up list. */
 function Suggestions({ request, onPick, disabled }) {
-    const items = suggestionsFor(request);
-    if (!items.length) {
-        return null;
-    }
-    return (
-        <ul className="motion-message mt-4 divide-y divide-hairline border-t border-hairline" data-testid="suggestions">
-            {items.map((said) => (
-                <li key={said}>
-                    <button
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => onPick(said)}
-                        className="group flex w-full items-center gap-3 py-3 text-left text-[15px] text-label-2 transition-colors duration-150 hover:text-label-1 disabled:opacity-50"
-                    >
-                        <CornerDownRight className="size-4 shrink-0 text-label-3 transition-colors duration-150 group-hover:text-primary" />
-                        <span className="min-w-0 flex-1">{said}</span>
-                        <Plus className="size-4 shrink-0 text-label-3 opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
-                    </button>
-                </li>
-            ))}
-        </ul>
-    );
+    return <ChatFollowUps items={suggestionsFor(request)} onPick={onPick} disabled={disabled} />;
 }
 
 /** The composer: 24 px corners, a soft shadow, the send button that turns green once there is text. */
@@ -1545,18 +1415,8 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
     const area = useRef(null);
     const picker = useRef(null);
     const navigate = useNavigate();
-    const [over, setOver] = useState(false);
     const [plus, setPlus] = useState(false);
     const [active, setActive] = useState(-1);
-
-    // The field grows with what is typed, up to a third of the screen.
-    useEffect(() => {
-        const el = area.current;
-        if (el) {
-            el.style.height = 'auto';
-            el.style.height = `${Math.min(el.scrollHeight, window.innerHeight / 3)}px`;
-        }
-    }, [text]);
 
     // A "/" at the start lists the templates that match what follows it, without blocking paths like /memories.
     const slash = text.startsWith('/') && !text.includes('\n') ? text.slice(1).toLowerCase() : null;
@@ -1598,38 +1458,77 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
     const ready = hasContent && !sending && !uploading;
 
     return (
-        <div className="relative">
-            <form
-                onSubmit={onSend}
-                onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-                onDragLeave={() => setOver(false)}
-                onDrop={(e) => { e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]); }}
-                className={cn(
-                    'rounded-2xl border bg-surface shadow-float transition-[border-color,box-shadow] duration-300 focus-within:border-separator',
-                    over ? 'border-primary' : 'border-stroke',
-                )}
-            >
-                {(files.length > 0 || queued.length > 0) && (
-                    <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
-                        {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} onZoom={onZoomFile} />)}
-                        {queued.map((q, i) => (
-                            <span key={i} className="inline-flex h-8 max-w-72 items-center gap-1.5 rounded-md bg-fill-1 px-2 text-xs text-label-2">
-                                <Clock className="size-3.5 shrink-0" />
-                                <span className="truncate">{q.text || `${q.files?.length || 1} fichier(s)`}</span>
-                                {onRemoveQueued && (
-                                    <button
-                                        type="button"
-                                        onClick={() => onRemoveQueued(i)}
-                                        aria-label="Retirer de la file"
-                                        className="grid size-5 shrink-0 place-items-center rounded-sm hover:bg-fill-2"
-                                    >
-                                        <X className="size-3.5" />
-                                    </button>
-                                )}
-                            </span>
-                        ))}
-                    </div>
-                )}
+        <ChatComposer
+            textareaRef={area}
+            text={text}
+            setText={(value) => { setText(value); setPlus(false); }}
+            onSend={onSend}
+            onStop={onStop}
+            running={running}
+            sending={sending}
+            canSend={ready}
+            ariaLabel={__('Your message')}
+            placeholder={running
+                ? __('Keep going: your messages are sent one after the other…')
+                : (CREATION_MODES().find((m) => m.key === creationMode)?.placeholder || __('Ask for a tutorial, or type / for a template…'))}
+            onBlur={() => setTimeout(() => setPlus(false), 150)}
+            onDropFiles={onFiles}
+            onPaste={(e) => {
+                if (e.clipboardData.files.length > 0) {
+                    e.preventDefault();
+                    onFiles([...e.clipboardData.files]);
+                }
+            }}
+            onKeyDownExtra={(e) => {
+                if (!open && e.key === 'ArrowUp' && text === '' && !running && onEditLast) {
+                    e.preventDefault();
+                    onEditLast();
+                    return true;
+                }
+                if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                    e.preventDefault();
+                    const at = choosable.indexOf(active);
+                    const next = e.key === 'ArrowDown' ? (at + 1) % choosable.length : (at - 1 + choosable.length) % choosable.length;
+                    setActive(choosable[next]);
+                    return true;
+                }
+                if (open && e.key === 'Escape') {
+                    e.preventDefault();
+                    setPlus(false);
+                    if (slash !== null) {
+                        setText('');
+                    }
+                    return true;
+                }
+                if (open && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && items[active]) {
+                    e.preventDefault();
+                    choose(items[active]);
+                    return true;
+                }
+                return false;
+            }}
+            topTray={(files.length > 0 || queued.length > 0) ? (
+                <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
+                    {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} onZoom={onZoomFile} />)}
+                    {queued.map((q, i) => (
+                        <span key={i} className="inline-flex h-8 max-w-72 items-center gap-1.5 rounded-md bg-fill-1 px-2 text-xs text-label-2">
+                            <Clock className="size-3.5 shrink-0" />
+                            <span className="truncate">{q.text || `${q.files?.length || 1} fichier(s)`}</span>
+                            {onRemoveQueued && (
+                                <button
+                                    type="button"
+                                    onClick={() => onRemoveQueued(i)}
+                                    aria-label="Retirer de la file"
+                                    className="grid size-5 shrink-0 place-items-center rounded-sm hover:bg-fill-2"
+                                >
+                                    <X className="size-3.5" />
+                                </button>
+                            )}
+                        </span>
+                    ))}
+                </div>
+            ) : null}
+            header={(
                 <div className="flex flex-wrap items-center gap-1 border-b border-hairline px-3 py-2" role="group" aria-label={__('Creation mode')} data-testid="creation-mode-switcher">
                     {CREATION_MODES().map((m) => {
                         const Icon = m.icon;
@@ -1651,56 +1550,9 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
                         );
                     })}
                 </div>
-                <textarea
-                    ref={area}
-                    aria-label={__('Your message')}
-                    autoFocus
-                    rows={2}
-                    value={text}
-                    placeholder={running
-                        ? __('Keep going: your messages are sent one after the other…')
-                        : (CREATION_MODES().find((m) => m.key === creationMode)?.placeholder || __('Ask for a tutorial, or type / for a template…'))}
-                    className="block w-full resize-none bg-transparent px-4 pt-3.5 text-base leading-6 text-label-1 placeholder:text-label-4 focus:outline-none focus-visible:outline-none"
-                    onChange={(e) => { setText(e.target.value); setPlus(false); }}
-                    onBlur={() => setTimeout(() => setPlus(false), 150)}
-                    onPaste={(e) => {
-                        if (e.clipboardData.files.length > 0) {
-                            e.preventDefault();
-                            onFiles([...e.clipboardData.files]);
-                        }
-                    }}
-                    onKeyDown={(e) => {
-                        if (!open && e.key === 'ArrowUp' && text === '' && !running && onEditLast) {
-                            e.preventDefault();
-                            onEditLast();
-                            return;
-                        }
-                        if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-                            e.preventDefault();
-                            const at = choosable.indexOf(active);
-                            const next = e.key === 'ArrowDown' ? (at + 1) % choosable.length : (at - 1 + choosable.length) % choosable.length;
-                            setActive(choosable[next]);
-                            return;
-                        }
-                        if (open && e.key === 'Escape') {
-                            e.preventDefault();
-                            setPlus(false);
-                            if (slash !== null) {
-                                setText('');
-                            }
-                            return;
-                        }
-                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                            e.preventDefault();
-                            if (open && items[active]) {
-                                choose(items[active]);
-                            } else {
-                                onSend(e);
-                            }
-                        }
-                    }}
-                />
-                <div className="flex items-center justify-end gap-1 px-3 pb-3">
+            )}
+            leftActions={(
+                <>
                     <input ref={picker} type="file" multiple hidden onChange={(e) => { onFiles([...e.target.files]); e.target.value = ''; }} />
                     <IconButton
                         label={plus ? __('Close') : __('Add')}
@@ -1710,31 +1562,18 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
                     >
                         <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
                     </IconButton>
-                    <div className="mr-auto flex min-w-0 items-center">{folder}</div>
+                    {folder}
+                </>
+            )}
+            rightActions={(
+                <>
                     <ModelPicker models={models} value={model} effort={effort} onChange={setModel} />
                     <Dictation workspace={workspace} onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))} />
                     <IconButton label={__('Talk')} onClick={onVoice} disabled={running}><AudioLines /></IconButton>
-                    {running ? (
-                        <IconButton label={__('Stop the answer')} tooltip="top" onClick={onStop} className="rounded-full bg-label-1 text-surface hover:bg-label-1 hover:text-surface">
-                            <Square className="!size-3.5 fill-current" />
-                        </IconButton>
-                    ) : (
-                        <button
-                            type="submit"
-                            aria-label={__('Send')}
-                            disabled={!ready}
-                            className={cn(
-                                'grid size-9 place-items-center rounded-full transition-colors duration-150 [&_svg]:size-[18px]',
-                                ready ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-fill-3 text-white',
-                            )}
-                        >
-                            {sending ? <Loader2 className="animate-spin" /> : <ArrowUp />}
-                        </button>
-                    )}
-                </div>
-            </form>
-            {open && <ComposerPanel items={items} active={active} onChoose={choose} onHover={setActive} />}
-        </div>
+                </>
+            )}
+            panel={open ? <ComposerPanel items={items} active={active} onChoose={choose} onHover={setActive} /> : null}
+        />
     );
 }
 
@@ -1844,31 +1683,11 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     );
     const cursor = useRef(0);
     const source = useRef(null);
-    const scrollBox = useRef(null);
-    const bottom = useRef(null);
-    const pinnedToBottom = useRef(true);
-    const [showScrollDown, setShowScrollDown] = useState(false);
+    const viewportRef = useRef(null);
 
     useEffect(() => {
         saveDraft(id, text);
     }, [id, text]);
-
-    const scrollToBottom = useCallback((smooth = false) => {
-        pinnedToBottom.current = true;
-        setShowScrollDown(false);
-        bottom.current?.scrollIntoView({ block: 'end', behavior: smooth ? 'smooth' : 'auto' });
-    }, []);
-
-    const onThreadScroll = useCallback(() => {
-        const el = scrollBox.current;
-        if (!el) {
-            return;
-        }
-        const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-        const near = distance < 140;
-        pinnedToBottom.current = near;
-        setShowScrollDown(!near);
-    }, []);
 
     const close = () => {
         source.current?.close();
@@ -1978,8 +1797,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         let alive = true;
         setMessages(null);
         setError(null);
-        pinnedToBottom.current = true;
-        setShowScrollDown(false);
+        viewportRef.current?.reset();
         api('GET', path).then((thread) => {
             if (!alive) {
                 return;
@@ -1999,13 +1817,6 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             close();
         };
     }, [path, listen]);
-
-    // Smart auto-scroll: only follow new streamed chunks if the user hasn't scrolled up to read earlier text.
-    useEffect(() => {
-        if (pinnedToBottom.current) {
-            bottom.current?.scrollIntoView({ block: 'end' });
-        }
-    }, [messages]);
 
     // The request moved: what the platform wrote about it is read again, unless Claude is writing.
     const refresh = useCallback(() => {
@@ -2037,8 +1848,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 saveDraft(id, '');
                 setFiles([]);
             }
-            pinnedToBottom.current = true;
-            setShowScrollDown(false);
+            viewportRef.current?.pin();
             setRunning(true);
             listen();
         } catch (e) {
@@ -2104,7 +1914,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 setEffort(overrideEffort || null);
             }
             cursor.current = Math.max(cursor.current, again.after);
-            pinnedToBottom.current = true;
+            viewportRef.current?.pin();
             setRunning(true);
             listen();
         } catch (e) {
@@ -2117,7 +1927,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         try {
             const res = await api('PATCH', `${path}/messages/${messageId}`, { text: newText });
             cursor.current = Math.max(cursor.current, res.after);
-            pinnedToBottom.current = true;
+            viewportRef.current?.pin();
             setRunning(true);
             listen();
         } catch (e) {
@@ -2290,40 +2100,46 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <header className="flex h-[52px] shrink-0 items-center gap-1 px-3">
-                <UnfoldSidebar />
-                {thread ? (
-                    <ThreadMenu
-                        thread={thread}
-                        trigger={(
-                            <DropdownMenuTrigger className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-base text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1">
-                                <span className="truncate">{title || __('New conversation')}</span>
-                                <ChevronDown className="size-4 shrink-0 text-label-3" />
-                            </DropdownMenuTrigger>
-                        )}
-                    />
-                ) : <p className="min-w-0 truncate px-2 text-base text-label-1">{title || __('New conversation')}</p>}
-                <div className="ml-auto flex items-center gap-0.5">
-                    <IconButton label="Mémoire de l'entreprise" onClick={openMemory} data-testid="open-memory">
-                        <Brain />
-                    </IconButton>
-                    {messages.length > 0 && (
-                        <IconButton label="Exporter la conversation (.md)" onClick={exportMarkdown} data-testid="export-thread">
-                            <Download />
+            <ChatHeader
+                left={(
+                    <>
+                        <UnfoldSidebar />
+                        {thread ? (
+                            <ThreadMenu
+                                thread={thread}
+                                trigger={(
+                                    <DropdownMenuTrigger className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-base text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1">
+                                        <span className="truncate">{title || __('New conversation')}</span>
+                                        <ChevronDown className="size-4 shrink-0 text-label-3" />
+                                    </DropdownMenuTrigger>
+                                )}
+                            />
+                        ) : <p className="min-w-0 truncate px-2 text-base text-label-1">{title || __('New conversation')}</p>}
+                    </>
+                )}
+                right={(
+                    <>
+                        <IconButton label="Mémoire de l'entreprise" onClick={openMemory} data-testid="open-memory">
+                            <Brain />
                         </IconButton>
-                    )}
-                    <div className="relative">
-                        <IconButton label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
-                            <PanelRight />
-                        </IconButton>
-                        {docCount > 0 && !canvas && (
-                            <span className="pointer-events-none absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
-                                {docCount}
-                            </span>
+                        {messages.length > 0 && (
+                            <IconButton label="Exporter la conversation (.md)" onClick={exportMarkdown} data-testid="export-thread">
+                                <Download />
+                            </IconButton>
                         )}
-                    </div>
-                </div>
-            </header>
+                        <div className="relative">
+                            <IconButton label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
+                                <PanelRight />
+                            </IconButton>
+                            {docCount > 0 && !canvas && (
+                                <span className="pointer-events-none absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+                                    {docCount}
+                                </span>
+                            )}
+                        </div>
+                    </>
+                )}
+            />
 
             {messages.length === 0 ? (
                 // Empty thread: Kimi / Pinterest-style Inspiration masonry gallery by category with floating bottom composer.
@@ -2356,89 +2172,73 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     </div>
                 </div>
             ) : (
-                <>
-                    <div ref={scrollBox} onScroll={onThreadScroll} className="min-h-0 flex-1 overflow-y-auto">
-                        {/* minmax(0, 1fr): a wide answer (a card, a table, a long link) never makes the thread wider than its column. */}
-                        <div className={cn(COLUMN, 'grid grid-cols-[minmax(0,1fr)] pt-5 pb-14')} data-testid="thread">
-                            {(() => {
-                                const visibleMessages = messages.filter(hasMessageContent);
-                                const lastAssistant = messages.findLast((m) => m.role === 'assistant');
-                                const lastVideoReady = messages.findLast((m) => m.note && m.text.startsWith(VIDEO_READY));
-                                const pendingCard = messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending'));
-                                return visibleMessages.map((message, idx) => (
-                                    <Message
-                                        key={message.id}
-                                        className={messageSpacing(visibleMessages[idx - 1], message)}
-                                        message={message}
-                                        onDecide={decide}
-                                        running={running}
-                                        models={models}
-                                        hasPendingCard={pendingCard}
-                                        last={!running && message === lastAssistant}
-                                        onRegenerate={regenerate}
-                                        onRate={rate}
-                                        editing={editingId === message.id}
-                                        onStartEdit={(m) => setEditingId(m.id)}
-                                        onCancelEdit={() => setEditingId(null)}
-                                        onSubmitEdit={editMessage}
-                                        onZoomFile={setZoomFile}
-                                        onOpen={onOpen}
-                                        onOpenAnswer={openAnswer}
-                                        workspace={workspace}
-                                        // One player, under the latest « La vidéo est prête »: the voice-over replaces the filmed video.
-                                        video={message === lastVideoReady ? request?.video : null}
-                                        // The video of the thread, whatever the message: the card of a montage shows its preview.
-                                        threadVideo={request?.video}
-                                    />
-                                ));
-                            })()}
-                            {!running && (
-                                <Preparing
-                                    video={request?.video}
-                                    request={request}
-                                    hidden={canvasVideoOpen}
-                                    onOpenVideo={request?.video?.id ? () => onOpen?.({ kind: 'video', mediaId: request.video.id }) : null}
-                                />
+                <ChatThreadViewport
+                    viewportRef={viewportRef}
+                    scrollKey={messages}
+                    composer={composer}
+                    statusBanner={(
+                        <>
+                            {reconnecting && (
+                                <div className="mb-1.5 flex items-center justify-center gap-1.5 text-xs text-warning" role="status" data-testid="sse-reconnecting">
+                                    <WifiOff className="size-3.5" />
+                                    Reconnexion au flux en cours…
+                                </div>
                             )}
-                            {/* No suggestion while a card waits for its click, nor while the video is prepared: the card is the answer. */}
-                            {!running && !videoPhase(request?.video, request) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
-                                <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
-                            )}
-                            <div ref={bottom} />
-                        </div>
-                    </div>
-                    <div className={cn(COLUMN, 'relative pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-8 before:h-8 before:bg-gradient-to-t before:from-surface before:to-transparent')}>
-                        {showScrollDown && (
-                            <div className="pointer-events-none absolute inset-x-0 -top-11 z-10 flex justify-center">
-                                <button
-                                    type="button"
-                                    onClick={() => scrollToBottom(true)}
-                                    className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-stroke bg-surface px-3 text-xs font-medium text-label-1 shadow-float transition hover:bg-fill-1"
-                                    data-testid="scroll-to-bottom"
-                                >
-                                    <ArrowDown className="size-3.5" />
-                                    Aller en bas
-                                </button>
+                            {/* What the request stands at and what to say next, on one line: the thread keeps its height. */}
+                            <div className="mb-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
+                                <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
                             </div>
-                        )}
-                        {reconnecting && (
-                            <div className="mb-1.5 flex items-center justify-center gap-1.5 text-xs text-warning" role="status" data-testid="sse-reconnecting">
-                                <WifiOff className="size-3.5" />
-                                Reconnexion au flux en cours…
-                            </div>
-                        )}
-                        {/* What the request stands at and what to say next, on one line: the thread keeps its height. */}
-                        <div className="mb-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
-                            <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
-                        </div>
-                        {composer}
-                        {!voiceHere && (
-                            <p className="mt-2 text-center text-xs text-label-3">
-                                {running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.')}
-                            </p>
-                        )}
-                    </div>
-                </>
+                        </>
+                    )}
+                    footerHint={!voiceHere
+                        ? (running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.'))
+                        : null}
+                >
+                    {(() => {
+                        const visibleMessages = messages.filter(hasMessageContent);
+                        const lastAssistant = messages.findLast((m) => m.role === 'assistant');
+                        const lastVideoReady = messages.findLast((m) => m.note && m.text.startsWith(VIDEO_READY));
+                        const pendingCard = messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending'));
+                        return visibleMessages.map((message, idx) => (
+                            <Message
+                                key={message.id}
+                                className={messageSpacing(visibleMessages[idx - 1], message)}
+                                message={message}
+                                onDecide={decide}
+                                running={running}
+                                models={models}
+                                hasPendingCard={pendingCard}
+                                last={!running && message === lastAssistant}
+                                onRegenerate={regenerate}
+                                onRate={rate}
+                                editing={editingId === message.id}
+                                onStartEdit={(m) => setEditingId(m.id)}
+                                onCancelEdit={() => setEditingId(null)}
+                                onSubmitEdit={editMessage}
+                                onZoomFile={setZoomFile}
+                                onOpen={onOpen}
+                                onOpenAnswer={openAnswer}
+                                workspace={workspace}
+                                // One player, under the latest « La vidéo est prête »: the voice-over replaces the filmed video.
+                                video={message === lastVideoReady ? request?.video : null}
+                                // The video of the thread, whatever the message: the card of a montage shows its preview.
+                                threadVideo={request?.video}
+                            />
+                        ));
+                    })()}
+                    {!running && (
+                        <Preparing
+                            video={request?.video}
+                            request={request}
+                            hidden={canvasVideoOpen}
+                            onOpenVideo={request?.video?.id ? () => onOpen?.({ kind: 'video', mediaId: request.video.id }) : null}
+                        />
+                    )}
+                    {/* No suggestion while a card waits for its click, nor while the video is prepared: the card is the answer. */}
+                    {!running && !videoPhase(request?.video, request) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
+                        <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
+                    )}
+                </ChatThreadViewport>
             )}
             {zoomFile && (
                 <div

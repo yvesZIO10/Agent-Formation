@@ -840,7 +840,7 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
                         )}
                     >
                         {bare ? children : (
-                            <div className={cn('mx-auto w-full min-w-0 px-4 py-6 sm:px-6 lg:py-10', wide ? 'max-w-6xl' : 'max-w-4xl')}>
+                            <div className={cn('mx-auto w-full min-w-0 px-4 py-6 sm:px-6 lg:py-8', wide === 'full' ? 'max-w-[1440px]' : wide ? 'max-w-6xl' : 'max-w-4xl')}>
                                 <UnfoldSidebar className="-mt-4 mb-4" />
                                 {children}
                             </div>
@@ -858,7 +858,10 @@ export function AppShell() {
     // The teams this person leads: their tracking and their assignments (lot 6, palier 7, PR 4).
     const session = user ? { user, role: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, reload } : null;
     const conversations = useThreads(session);
-    const chat = pathname.startsWith('/app/chat');
+    const bare = pathname.startsWith('/app/chat') || pathname.startsWith('/app/assistant');
+    const wide = /^\/app\/(learn\/|courses\/[^/]+\/preview)/.test(pathname)
+        ? 'full'
+        : /^\/app\/(catalogue|my-courses|inspiration)/.test(pathname);
     // Apply the account-persisted display theme when the browser has no explicit local override.
     const accountTheme = user?.preferences?.theme;
     useEffect(() => {
@@ -905,8 +908,8 @@ export function AppShell() {
         <Session.Provider value={session}>
             <Conversations.Provider value={conversations}>
                 <VoiceProvider>
-                    <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={chat} wide={/^\/app\/(catalogue|my-courses|learn\/|courses\/[^/]+\/preview|inspiration)/.test(pathname)} sidebar={(props) => <SidebarContent session={session} {...props} />}>
-                        {!chat && user.is_email_verified === false && pathname !== '/app/account' && (
+                    <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={bare} wide={wide} sidebar={(props) => <SidebarContent session={session} {...props} />}>
+                        {!bare && user.is_email_verified === false && pathname !== '/app/account' && (
                             <Alert variant="warning" className="mb-6">
                                 <Mail />
                                 <span>
