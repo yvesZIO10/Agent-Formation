@@ -5896,5 +5896,6 @@
   "Resize assistant panel": "Redimensionner le panneau assistant",
   "Drag to resize · Double-click to reset": "Glisser pour redimensionner · Double-cliquer pour réinitialiser",
   "Restore width": "Rétablir la largeur",
-  "Widen panel": "Élargir le panneau"
+  "Widen panel": "Élargir le panneau",
+  "No speech detected. Speak clearly into your microphone and try again.": "Aucune voix détectée. Parlez près du micro et réessayez."
 }

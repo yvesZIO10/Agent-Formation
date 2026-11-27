@@ -617,23 +617,76 @@ export function formatChatModel(key, models = null) {
 /** Shared Whisper voice-to-text dictation button used in every chat composer. */
 export function ChatDictation({ endpoint, onText, size = 'default', disabled = false }) {
     const [state, setState] = useState('idle');
+    const [seconds, setSeconds] = useState(0);
     const recorder = useRef(null);
+    const streamRef = useRef(null);
+
+    useEffect(() => {
+        if (state !== 'recording') {
+            setSeconds(0);
+            return undefined;
+        }
+        const started = Date.now();
+        const id = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 250);
+        return () => clearInterval(id);
+    }, [state]);
+
+    // Release microphone cleanly if the composer unmounts while recording.
+    useEffect(() => () => {
+        try {
+            if (recorder.current && recorder.current.state !== 'inactive') {
+                recorder.current.onstop = null;
+                recorder.current.stop();
+            }
+        } catch {
+            // Ignore cleanup errors.
+        }
+        streamRef.current?.getTracks().forEach((t) => t.stop());
+    }, []);
 
     const start = async () => {
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const stream = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true,
+                    channelCount: 1,
+                },
+            });
+            streamRef.current = stream;
+            const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
+                .find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(m));
+            const media = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
             const chunks = [];
-            const media = new MediaRecorder(stream);
-            media.ondataavailable = (e) => chunks.push(e.data);
+            media.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) {
+                    chunks.push(e.data);
+                }
+            };
             media.onstop = async () => {
                 stream.getTracks().forEach((t) => t.stop());
+                streamRef.current = null;
+                const mime = media.mimeType || preferred || 'audio/webm';
+                const blob = new Blob(chunks, { type: mime });
+                if (blob.size < 400) {
+                    setState('idle');
+                    toast.info(__('No speech detected. Speak clearly into your microphone and try again.'));
+                    return;
+                }
                 setState('writing');
                 try {
+                    const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
+                    const lang = (document.documentElement.lang || 'fr').slice(0, 2).toLowerCase() || 'fr';
                     const form = new FormData();
-                    form.append('audio', new Blob(chunks, { type: media.mimeType || 'audio/webm' }), 'dictee.webm');
+                    form.append('audio', blob, `dictee.${ext}`);
+                    form.append('language', lang);
                     const { text } = await upload(endpoint, form);
-                    if (text) {
-                        onText(text);
+                    const clean = String(text || '').trim();
+                    if (clean) {
+                        onText(clean);
+                    } else {
+                        toast.info(__('No speech detected. Speak clearly into your microphone and try again.'));
                     }
                 } catch (e) {
                     toast.error(e.code === 'transcription_unavailable' ? __('Dictation is not available on this server.') : humanError(e));
@@ -642,7 +695,7 @@ export function ChatDictation({ endpoint, onText, size = 'default', disabled = f
                 }
             };
             recorder.current = media;
-            media.start();
+            media.start(250);
             setState('recording');
         } catch {
             toast.error(__('The microphone could not be opened. Check the permission of the browser.'));
@@ -652,9 +705,27 @@ export function ChatDictation({ endpoint, onText, size = 'default', disabled = f
     if (state === 'writing') {
         return <IconButton size={size} label={__('Writing what you said…')} disabled><Loader2 className="animate-spin" /></IconButton>;
     }
-    return state === 'recording'
-        ? <IconButton size={size} label={__('Stop and write')} onClick={() => recorder.current?.stop()} className="text-destructive"><Square className="fill-current" /></IconButton>
-        : <IconButton size={size} label={__('Dictate')} onClick={start} disabled={disabled}><Mic /></IconButton>;
+    if (state === 'recording') {
+        const mm = Math.floor(seconds / 60);
+        const ss = String(seconds % 60).padStart(2, '0');
+        return (
+            <button
+                type="button"
+                onClick={() => recorder.current?.stop()}
+                aria-label={__('Stop and write')}
+                title={__('Stop and write')}
+                className={cn(
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-destructive/12 px-2.5 text-xs font-medium tabular-nums text-destructive transition-colors hover:bg-destructive/20',
+                    size === 'sm' ? 'h-7' : 'h-8',
+                )}
+            >
+                <span className="size-2 animate-pulse rounded-full bg-destructive" aria-hidden />
+                <span>{`${mm}:${ss}`}</span>
+                <Square className="size-3 fill-current" aria-hidden />
+            </button>
+        );
+    }
+    return <IconButton size={size} label={__('Dictate')} onClick={start} disabled={disabled}><Mic /></IconButton>;
 }
 
 const PANEL_MAX = 320;
