@@ -367,6 +367,17 @@
   background: var(--fill-3);
 }
 
+/* Completely hide scrollbars on compact horizontal tab strips. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Subtle thin scrollbar for side-by-side course content pane. */
 .subtle-scroll::-webkit-scrollbar {
   width: 6px;
