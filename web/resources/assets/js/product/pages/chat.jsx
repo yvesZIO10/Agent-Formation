@@ -841,7 +841,7 @@ function messageSpacing(prev, cur) {
         return 'mt-6';
     }
     if (prev.role === 'user') {
-        return 'mt-4';
+        return 'mt-1.5';
     }
     const prevCompact = isCompactActivityMessage(prev);
     const curCompact = isCompactActivityMessage(cur);
