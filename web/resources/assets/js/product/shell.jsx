@@ -858,10 +858,10 @@ export function AppShell() {
     // The teams this person leads: their tracking and their assignments (lot 6, palier 7, PR 4).
     const session = user ? { user, role: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, reload } : null;
     const conversations = useThreads(session);
-    const bare = pathname.startsWith('/app/chat') || pathname.startsWith('/app/assistant');
-    const wide = /^\/app\/(learn\/|courses\/[^/]+\/preview)/.test(pathname)
-        ? 'full'
-        : /^\/app\/(catalogue|my-courses|inspiration)/.test(pathname);
+    const courseSplit = /^\/app\/learn\/(?!paths(?:\/|$))[^/]+$/.test(pathname)
+        || /^\/app\/courses\/[^/]+\/preview$/.test(pathname);
+    const bare = pathname.startsWith('/app/chat') || pathname.startsWith('/app/assistant') || courseSplit;
+    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|inspiration)/.test(pathname);
     // Apply the account-persisted display theme when the browser has no explicit local override.
     const accountTheme = user?.preferences?.theme;
     useEffect(() => {

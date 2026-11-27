@@ -345,3 +345,59 @@
   border-inline-width: 0;
   border-block-width: var(--scroll-corner, 0.75rem);
 }
+
+/* Discreet scrollbar for chat threads: invisible at rest, razor-thin thumb on hover, never arrows. */
+.chat-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.chat-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.chat-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.chat-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+}
+.chat-scroll:hover::-webkit-scrollbar-thumb {
+  background: var(--fill-3);
+}
+
+/* Subtle thin scrollbar for side-by-side course content pane. */
+.subtle-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.subtle-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.subtle-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.subtle-scroll::-webkit-scrollbar-thumb {
+  background: var(--fill-2);
+  border-radius: 9999px;
+}
+.subtle-scroll:hover::-webkit-scrollbar-thumb {
+  background: var(--fill-3);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .chat-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .chat-scroll:hover {
+    scrollbar-color: var(--fill-3) transparent;
+  }
+  .subtle-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--fill-2) transparent;
+  }
+}

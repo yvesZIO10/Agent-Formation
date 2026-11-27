@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-    ArrowDown, ArrowUp, CircleAlert, CircleCheck, Copy, CornerDownRight, FilePen, Info, Loader2, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp,
+    ArrowDown, ArrowUp, CircleAlert, CircleCheck, Clock, Copy, CornerDownRight, FilePen, Info, Loader2, Mic, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToProductHtml } from '../../base/markdown';
-import { cn } from '../lib';
+import { cn, humanError, upload } from '../lib';
 import { Button } from './button';
 import { IconButton } from './icon-button';
 
@@ -515,7 +515,7 @@ export function ChatThreadViewport({
 
     return (
         <div className={cn('flex min-h-0 flex-1 flex-col', className)}>
-            <div ref={scrollBox} onScroll={onThreadScroll} className="min-h-0 flex-1 overflow-y-auto">
+            <div ref={scrollBox} onScroll={onThreadScroll} className="chat-scroll min-h-0 flex-1 overflow-y-auto">
                 <div
                     className={cn(
                         compact ? 'grid grid-cols-[minmax(0,1fr)] px-3.5 pt-4 pb-8' : cn(CHAT_COLUMN, 'grid grid-cols-[minmax(0,1fr)] pt-5 pb-14'),
@@ -581,6 +581,213 @@ export function ChatFollowUps({ items, onPick, disabled = false, compact = false
             ))}
         </ul>
     );
+}
+
+/** Human-readable model display name shared by Creator Chat and Learner Assistant metadata bars. */
+export function formatChatModel(key, models = null) {
+    if (!key) {
+        return null;
+    }
+    const known = models?.find((m) => m.key === key)?.name;
+    if (known) {
+        return known;
+    }
+    return {
+        'claude-haiku-5-5': 'Claude Haiku',
+        'claude-sonnet-5-5': 'Claude Sonnet',
+        'claude-opus-5-5': 'Claude Opus',
+    }[key] || key;
+}
+
+/** Shared Whisper voice-to-text dictation button used in every chat composer. */
+export function ChatDictation({ endpoint, onText, size = 'default', disabled = false }) {
+    const [state, setState] = useState('idle');
+    const recorder = useRef(null);
+
+    const start = async () => {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const chunks = [];
+            const media = new MediaRecorder(stream);
+            media.ondataavailable = (e) => chunks.push(e.data);
+            media.onstop = async () => {
+                stream.getTracks().forEach((t) => t.stop());
+                setState('writing');
+                try {
+                    const form = new FormData();
+                    form.append('audio', new Blob(chunks, { type: media.mimeType || 'audio/webm' }), 'dictee.webm');
+                    const { text } = await upload(endpoint, form);
+                    if (text) {
+                        onText(text);
+                    }
+                } catch (e) {
+                    toast.error(e.code === 'transcription_unavailable' ? __('Dictation is not available on this server.') : humanError(e));
+                } finally {
+                    setState('idle');
+                }
+            };
+            recorder.current = media;
+            media.start();
+            setState('recording');
+        } catch {
+            toast.error(__('The microphone could not be opened. Check the permission of the browser.'));
+        }
+    };
+
+    if (state === 'writing') {
+        return <IconButton size={size} label={__('Writing what you said…')} disabled><Loader2 className="animate-spin" /></IconButton>;
+    }
+    return state === 'recording'
+        ? <IconButton size={size} label={__('Stop and write')} onClick={() => recorder.current?.stop()} className="text-destructive"><Square className="fill-current" /></IconButton>
+        : <IconButton size={size} label={__('Dictate')} onClick={start} disabled={disabled}><Mic /></IconButton>;
+}
+
+const PANEL_MAX = 320;
+const PANEL_MARGIN = 16;
+
+/** Shared floating `+` / `/` command & quick-action panel anchored to any ChatComposer. */
+export function ChatComposerPanel({ items, active, onChoose, onHover }) {
+    const panel = useRef(null);
+    const [place, setPlace] = useState({ above: false, height: PANEL_MAX });
+    useLayoutEffect(() => {
+        const measure = () => {
+            const box = panel.current?.parentElement?.getBoundingClientRect();
+            if (!box) {
+                return;
+            }
+            const below = window.innerHeight - box.bottom - PANEL_MARGIN;
+            const above = box.top - PANEL_MARGIN;
+            const up = below < 200 && above > below;
+            setPlace({ above: up, height: Math.max(120, Math.min(PANEL_MAX, up ? above : below)) });
+        };
+        measure();
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, []);
+    return (
+        <div
+            ref={panel}
+            className={cn(
+                'motion-menu chat-scroll scroll-rounded absolute inset-x-0 z-30 overflow-y-auto rounded-2xl bg-surface px-1.5 shadow-float ring-1 ring-stroke [--scroll-corner:1rem]',
+                place.above ? 'bottom-full mb-2' : 'top-full mt-2',
+            )}
+            style={{ maxHeight: place.height }}
+            data-state="open"
+            role="listbox"
+        >
+            {items.map((item, index) => (item.section ? (
+                <p key={`s-${item.section}`} className="px-2.5 pt-2 pb-1 text-xs text-label-3">{item.section}</p>
+            ) : (
+                <button
+                    key={item.key}
+                    type="button"
+                    role="option"
+                    aria-selected={index === active}
+                    onMouseEnter={() => onHover(index)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => onChoose(item)}
+                    className={cn(
+                        'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors duration-150 [&_svg]:size-[18px] [&_svg]:shrink-0',
+                        index === active && 'bg-fill-1',
+                    )}
+                >
+                    {item.icon && <item.icon className="text-label-2" />}
+                    <span className="min-w-0 flex-1 truncate text-label-1">{item.label}</span>
+                    {item.hint && <span className="max-w-[40%] shrink-0 truncate text-xs text-label-3">{item.hint}</span>}
+                </button>
+            )))}
+        </div>
+    );
+}
+
+/** Shared in-place edit box when editing a previously sent user message. */
+export function ChatUserEditBox({ initialText, onCancel, onSubmit, running = false, hint = null, compact = false, className }) {
+    const [editText, setEditText] = useState(initialText || '');
+    useEffect(() => {
+        setEditText(initialText || '');
+    }, [initialText]);
+
+    return (
+        <div className={cn('motion-message grid gap-2 rounded-2xl border border-separator bg-surface p-3 shadow-float', className)} data-testid="edit-message-box">
+            <textarea
+                autoFocus
+                rows={compact ? 2 : 3}
+                value={editText}
+                onChange={(e) => setEditText(e.target.value)}
+                onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                        e.preventDefault();
+                        onCancel();
+                    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && editText.trim() && !running) {
+                        e.preventDefault();
+                        onSubmit(editText.trim());
+                    }
+                }}
+                className={cn('w-full resize-none bg-transparent text-label-1 focus:outline-none', compact ? 'text-sm leading-6' : 'text-message')}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                {hint ? <span className="text-xs text-label-3">{hint}</span> : <span />}
+                <div className="ml-auto flex gap-1.5">
+                    <Button type="button" variant="outline" size="sm" onClick={onCancel}>{__('Cancel')}</Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        disabled={!editText.trim() || running}
+                        onClick={() => onSubmit(editText.trim())}
+                        data-testid="save-edit-message"
+                    >
+                        {__('Save and resend')}
+                    </Button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+/** Shared queued-messages pills shown inside ChatComposer topTray while an answer is streaming. */
+export function ChatQueuedPills({ queued, onRemove }) {
+    if (!queued?.length) {
+        return null;
+    }
+    return queued.map((q, i) => (
+        <span key={i} className="inline-flex h-8 max-w-72 items-center gap-1.5 rounded-md bg-fill-1 px-2 text-xs text-label-2">
+            <Clock className="size-3.5 shrink-0" />
+            <span className="truncate">{q.text || `${q.files?.length || 1} fichier(s)`}</span>
+            {onRemove && (
+                <button
+                    type="button"
+                    onClick={() => onRemove(i)}
+                    aria-label={__('Remove from queue')}
+                    className="grid size-5 shrink-0 place-items-center rounded-sm hover:bg-fill-2"
+                >
+                    <X className="size-3.5" />
+                </button>
+            )}
+        </span>
+    ));
+}
+
+/** Shared Markdown transcript exporter used by both Creator Chat and Learner Assistant. */
+export function exportChatMarkdown(title, entries) {
+    if (!entries || entries.length === 0) {
+        return;
+    }
+    const header = `# ${title || 'Conversation'}\n\n`;
+    const body = entries.map((entry) => {
+        const who = entry.role === 'user' ? '## Vous' : (entry.note ? '### Plateforme' : '## Assistant');
+        const filesLine = entry.files?.length ? `\n*Fichiers joints : ${entry.files.map((f) => f.name).join(', ')}*\n` : '';
+        const sources = entry.sources?.length
+            ? `\n**Sources :**\n${entry.sources.map((s, i) => `${i + 1}. ${s.url ? `[${s.label}](${s.url})` : s.label}`).join('\n')}\n`
+            : '';
+        return `${who}${filesLine}\n${entry.text || ''}${sources}`;
+    }).join('\n---\n\n');
+    const blob = new Blob([header + body], { type: 'text/markdown;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `${(title || 'conversation').toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'conversation'}.md`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    toast.success(__('Conversation exported as Markdown.'));
 }
 
 /**

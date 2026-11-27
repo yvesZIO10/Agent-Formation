@@ -1,6 +1,6 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, Clock, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, Mic, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, Square, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -11,7 +11,7 @@ import { api, cn, humanError, upload } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import {
-    CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatFollowUps, ChatHeader, ChatMarkdown, ChatMessageActions, ChatNoteCard, ChatThreadViewport, ChatUserActions, ChatUserBubble,
+    CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatComposerPanel, ChatDictation, ChatFollowUps, ChatHeader, ChatMessageActions, ChatNoteCard, ChatQueuedPills, ChatThreadViewport, ChatUserActions, ChatUserBubble, ChatUserEditBox, exportChatMarkdown, formatChatModel,
 } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
 import { Badge, badgeLink } from '../ui/misc';
@@ -286,49 +286,6 @@ function FileChip({ file, onRemove, onZoom }) {
             )}
         </span>
     );
-}
-
-/** The dictation: the browser records, Whisper on our server writes. */
-function Dictation({ workspace, onText }) {
-    const [state, setState] = useState('idle');
-    const recorder = useRef(null);
-
-    const start = async () => {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const chunks = [];
-            const media = new MediaRecorder(stream);
-            media.ondataavailable = (e) => chunks.push(e.data);
-            media.onstop = async () => {
-                stream.getTracks().forEach((t) => t.stop());
-                setState('writing');
-                try {
-                    const form = new FormData();
-                    form.append('audio', new Blob(chunks, { type: media.mimeType || 'audio/webm' }), 'dictee.webm');
-                    const { text } = await upload(`/api/workspaces/${workspace.id}/conversations/transcriptions`, form);
-                    if (text) {
-                        onText(text);
-                    }
-                } catch (e) {
-                    toast.error(e.code === 'transcription_unavailable' ? __('Dictation is not available on this server.') : humanError(e));
-                } finally {
-                    setState('idle');
-                }
-            };
-            recorder.current = media;
-            media.start();
-            setState('recording');
-        } catch {
-            toast.error(__('The microphone could not be opened. Check the permission of the browser.'));
-        }
-    };
-
-    if (state === 'writing') {
-        return <IconButton label={__('Writing what you said…')} disabled><Loader2 className="animate-spin" /></IconButton>;
-    }
-    return state === 'recording'
-        ? <IconButton label={__('Stop and write')} onClick={() => recorder.current?.stop()} className="text-destructive"><Square className="fill-current" /></IconButton>
-        : <IconButton label={__('Dictate')} onClick={start}><Mic /></IconButton>;
 }
 
 /** Shared width alias from ui/chat-primitives. */
@@ -787,7 +744,7 @@ function VideoCard({ video, onOpen }) {
 
 /** Under a finished answer: shared ChatMessageActions + multi-model retry menu. */
 function Actions({ message, last, models, onRegenerate, onRate, onOpenAnswer }) {
-    const modelName = models?.find((m) => m.key === message.model)?.name || message.model;
+    const modelName = formatChatModel(message.model, models);
     const time = message.created_at
         ? new Date(message.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
         : null;
@@ -898,49 +855,17 @@ function messageSpacing(prev, cur) {
 }
 
 function Message({ message, className, onDecide, last, running, models, hasPendingCard, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo }) {
-    const [editText, setEditText] = useState(message.text || '');
-    useEffect(() => {
-        if (editing) {
-            setEditText(message.text || '');
-        }
-    }, [editing, message.text]);
-
     if (message.role === 'user') {
         if (editing) {
             return (
-                <div className={cn('motion-message grid gap-2 rounded-2xl border border-separator bg-surface p-3 shadow-float', className)} data-testid="edit-message-box">
-                    <textarea
-                        autoFocus
-                        rows={3}
-                        value={editText}
-                        onChange={(e) => setEditText(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Escape') {
-                                e.preventDefault();
-                                onCancelEdit();
-                            } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && editText.trim()) {
-                                e.preventDefault();
-                                onSubmitEdit(message.id, editText.trim());
-                            }
-                        }}
-                        className="w-full resize-none bg-transparent text-message text-label-1 focus:outline-none"
-                    />
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs text-label-3">Les réponses suivantes seront régénérées à partir de cette modification.</span>
-                        <div className="flex gap-1.5">
-                            <Button type="button" variant="outline" size="sm" onClick={onCancelEdit}>Annuler</Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                disabled={!editText.trim() || running}
-                                onClick={() => onSubmitEdit(message.id, editText.trim())}
-                                data-testid="save-edit-message"
-                            >
-                                Enregistrer et renvoyer
-                            </Button>
-                        </div>
-                    </div>
-                </div>
+                <ChatUserEditBox
+                    className={className}
+                    initialText={message.text}
+                    onCancel={onCancelEdit}
+                    onSubmit={(nextText) => onSubmitEdit(message.id, nextText)}
+                    running={running}
+                    hint={__('Following answers will be regenerated from this edit.')}
+                />
             );
         }
         return (
@@ -1347,64 +1272,6 @@ function Suggestions({ request, onPick, disabled }) {
     return <ChatFollowUps items={suggestionsFor(request)} onPick={onPick} disabled={disabled} />;
 }
 
-/** The composer: 24 px corners, a soft shadow, the send button that turns green once there is text. */
-/**
- * The panel under the composer: what the "+" offers, or the templates that
- * match what follows a "/" (docs/DESIGN.md, Interactions).
- */
-/** The most the panel takes, and the room it always leaves at the edge of the window. */
-const PANEL_MAX = 320;
-const PANEL_MARGIN = 16;
-
-function ComposerPanel({ items, active, onChoose, onHover }) {
-    // Below the box when there is room, above it otherwise, never past the window.
-    const panel = useRef(null);
-    const [place, setPlace] = useState({ above: false, height: PANEL_MAX });
-    useLayoutEffect(() => {
-        const measure = () => {
-            const box = panel.current?.parentElement?.getBoundingClientRect();
-            if (!box) {
-                return;
-            }
-            const below = window.innerHeight - box.bottom - PANEL_MARGIN;
-            const above = box.top - PANEL_MARGIN;
-            const up = below < 200 && above > below;
-            setPlace({ above: up, height: Math.max(120, Math.min(PANEL_MAX, up ? above : below)) });
-        };
-        measure();
-        window.addEventListener('resize', measure);
-        return () => window.removeEventListener('resize', measure);
-    }, []);
-    return (
-        <div
-            ref={panel}
-            className={cn('motion-menu scroll-rounded absolute inset-x-0 z-20 overflow-y-auto rounded-2xl bg-surface px-1.5 shadow-float ring-1 ring-stroke [--scroll-corner:1rem]', place.above ? 'bottom-full mb-2' : 'top-full mt-2')}
-            style={{ maxHeight: place.height }}
-            data-state="open"
-            role="listbox"
-        >
-            {items.map((item, index) => (item.section ? (
-                <p key={`s-${item.section}`} className="px-2.5 pt-2 pb-1 text-xs text-label-3">{item.section}</p>
-            ) : (
-                <button
-                    key={item.key}
-                    type="button"
-                    role="option"
-                    aria-selected={index === active}
-                    onMouseEnter={() => onHover(index)}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => onChoose(item)}
-                    className={cn('flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors duration-150 [&_svg]:size-[18px] [&_svg]:shrink-0', index === active && 'bg-fill-1')}
-                >
-                    {item.icon && <item.icon className="text-label-2" />}
-                    <span className="shrink-0 text-label-1">{item.label}</span>
-                    <span className="truncate text-label-3">{item.hint}</span>
-                </button>
-            )))}
-        </div>
-    );
-}
-
 const CREATION_MODES = () => [
     { key: 'tutorial', label: __('Software tutorial'), icon: MonitorSmartphone, placeholder: __('Ask for a software tutorial, or type / for a template…') },
     { key: 'capsule', label: __('Video capsule'), icon: Film, placeholder: __('Describe your animated capsule or documentary training…') },
@@ -1510,22 +1377,7 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
             topTray={(files.length > 0 || queued.length > 0) ? (
                 <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
                     {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} onZoom={onZoomFile} />)}
-                    {queued.map((q, i) => (
-                        <span key={i} className="inline-flex h-8 max-w-72 items-center gap-1.5 rounded-md bg-fill-1 px-2 text-xs text-label-2">
-                            <Clock className="size-3.5 shrink-0" />
-                            <span className="truncate">{q.text || `${q.files?.length || 1} fichier(s)`}</span>
-                            {onRemoveQueued && (
-                                <button
-                                    type="button"
-                                    onClick={() => onRemoveQueued(i)}
-                                    aria-label="Retirer de la file"
-                                    className="grid size-5 shrink-0 place-items-center rounded-sm hover:bg-fill-2"
-                                >
-                                    <X className="size-3.5" />
-                                </button>
-                            )}
-                        </span>
-                    ))}
+                    <ChatQueuedPills queued={queued} onRemove={onRemoveQueued} />
                 </div>
             ) : null}
             header={(
@@ -1568,11 +1420,14 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
             rightActions={(
                 <>
                     <ModelPicker models={models} value={model} effort={effort} onChange={setModel} />
-                    <Dictation workspace={workspace} onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))} />
+                    <ChatDictation
+                        endpoint={`/api/workspaces/${workspace.id}/conversations/transcriptions`}
+                        onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))}
+                    />
                     <IconButton label={__('Talk')} onClick={onVoice} disabled={running}><AudioLines /></IconButton>
                 </>
             )}
-            panel={open ? <ComposerPanel items={items} active={active} onChoose={choose} onHover={setActive} /> : null}
+            panel={open ? <ChatComposerPanel items={items} active={active} onChoose={choose} onHover={setActive} /> : null}
         />
     );
 }
@@ -1939,22 +1794,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         if (!messages || messages.length === 0) {
             return;
         }
-        const header = `# ${title || 'Conversation'}\n\n`;
-        const body = messages.map((m) => {
-            const who = m.role === 'user' ? '## Vous' : (m.note ? '### Plateforme' : '## Assistant');
-            const filesLine = m.files?.length ? `\n*Fichiers joints : ${m.files.map((f) => f.name).join(', ')}*\n` : '';
-            const sources = m.citations?.length
-                ? `\n**Sources :**\n${m.citations.map((c, i) => `${i + 1}. [${c.title || c.domain}](${c.url})`).join('\n')}\n`
-                : '';
-            return `${who}${filesLine}\n${m.text || ''}${sources}`;
-        }).join('\n---\n\n');
-        const blob = new Blob([header + body], { type: 'text/markdown;charset=utf-8' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `${(title || 'conversation').toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'conversation'}.md`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-        toast.success('Conversation exportée en Markdown.');
+        exportChatMarkdown(title, messages.map((m) => ({
+            role: m.role,
+            note: m.note,
+            text: m.text,
+            files: m.files,
+            sources: (m.citations || []).map((c) => ({ label: c.title || c.domain, url: c.url })),
+        })));
     };
 
     const rate = async (message, feedback) => {

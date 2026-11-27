@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Award, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, Lock, MessageSquare, Paperclip, Radio, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -6,7 +6,7 @@ import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
 import { api, canSeeTeams, cn, humanError, instantOf, useResource } from '../lib';
-import { useSession } from '../shell';
+import { UnfoldSidebar, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ChatHeader } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
@@ -109,7 +109,7 @@ function Programme({ course, lessons, current, onOpen, progress, embedded = fals
                     <p className="text-xs text-label-3">{sectionLine(lessons)}</p>
                     {progress && <Done lessons={lessons} progress={progress} />}
                 </div>
-                <div ref={list} className="min-h-0 flex-1 overflow-y-auto">
+                <div ref={list} className="chat-scroll min-h-0 flex-1 overflow-y-auto">
                     <Sections course={course} lessons={lessons} current={current} onOpen={onOpen} progress={progress} />
                 </div>
             </nav>
@@ -428,7 +428,38 @@ export function CoursePreview() {
             <Button asChild variant="outline" size="sm"><Link to={`/app/courses/${data.data.id}`}><ArrowLeft />{__('Back to the builder')}</Link></Button>
         </div>
     );
-    return <CourseReader course={data.data} workspace={workspace} assistant={data.data.status === 'published'} banner={banner} quizOf={previewQuiz(`${base}/courses/${data.data.id}`)} />;
+    return <CourseReader course={data.data} workspace={workspace} split assistant={data.data.status === 'published'} banner={banner} quizOf={previewQuiz(`${base}/courses/${data.data.id}`)} />;
+}
+
+/**
+ * When rendered outside the full-height AppShell split frame (e.g. marketplace purchases),
+ * measures the rail's live distance from the top of the viewport so the docked chat ALWAYS fits
+ * 100% inside the visible window regardless of page scroll.
+ */
+function useVisibleRailHeight(enabled, ref) {
+    const [height, setHeight] = useState(null);
+    useLayoutEffect(() => {
+        if (!enabled) {
+            setHeight(null);
+            return undefined;
+        }
+        const update = () => {
+            if (window.innerWidth < 1024 || !ref.current) {
+                setHeight(null);
+                return;
+            }
+            const top = Math.max(16, Math.round(ref.current.getBoundingClientRect().top));
+            setHeight(Math.max(360, window.innerHeight - top - 16));
+        };
+        update();
+        window.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        return () => {
+            window.removeEventListener('scroll', update);
+            window.removeEventListener('resize', update);
+        };
+    }, [enabled, ref]);
+    return height;
 }
 
 /**
@@ -450,7 +481,7 @@ function Finished({ to }) {
     );
 }
 
-export function CourseReader({ course, workspace, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, assistantLink = undefined, banner = null, crumb = null, certificatesTo = '/app/certificates', startLabel, onStart, onCourseUpdated = null, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
+export function CourseReader({ course, workspace, split = false, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, assistantLink = undefined, banner = null, crumb = null, certificatesTo = '/app/certificates', startLabel, onStart, onCourseUpdated = null, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
     const [current, setCurrent] = useState(initial);
     // A moment asked by a note or a question: the lesson opens there, its player started again.
     const [seek, setSeek] = useState(initial && initialAt !== null ? { lesson: initial, at: initialAt, n: 0 } : null);
@@ -462,6 +493,8 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
     const [railTab, setRailTab] = useState('assistant');
     const at = useRef(0);
     const top = useRef(null);
+    const railRef = useRef(null);
+    const dynamicRailHeight = useVisibleRailHeight(!split && Boolean(assistant && workspace?.id) && railOpen, railRef);
     const lessons = course.sections.flatMap((s) => s.lessons);
     const index = lessons.findIndex((l) => l.id === current);
     const lesson = index >= 0 ? lessons[index] : null;
@@ -509,8 +542,9 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
 
     // The page of the course, before the first lesson (with Assistant docked right beside it).
     if (!lesson) {
-        return (
-            <div ref={top} className="scroll-mt-6">
+        const overviewBody = (
+            <div ref={top} className={cn('scroll-mt-6', split && 'mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 lg:py-7')}>
+                {split && <UnfoldSidebar className="-mt-2 mb-3" />}
                 {banner}
                 {finished && <div className="mb-4">{finished}</div>}
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -531,88 +565,110 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
                         </Button>
                     )}
                 </div>
-                <div className={cn('grid grid-cols-1 items-start gap-6', showDockedAssistant && railOpen && 'lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_25rem]')}>
-                    <article className="grid min-w-0 gap-8" data-testid="course-preview">
-                        <header className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
-                            <div className="grid content-start gap-3">
-                                {course.category && <p className="text-sm font-medium text-primary">{course.category.name}</p>}
-                                <h1 className="text-3xl font-semibold tracking-tight">{course.title}</h1>
-                                {course.subtitle && <p className="text-lg text-label-2">{course.subtitle}</p>}
-                                <p className="flex flex-wrap items-center gap-2 text-sm text-label-2">
-                                    <Badge>{levelLabels()[course.level] ?? course.level}</Badge>
-                                    {onRecord && course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
-                                    <span>{contents(course)}</span>
-                                    {course.software && <span>· {course.software.name}</span>}
-                                    {course.rating && <a href="#avis" className="hover:text-label-1"><RatingLine rating={course.rating} /></a>}
-                                </p>
-                                <div className="grid justify-items-start gap-2 pt-2">
-                                    <Button className="h-10 px-6" disabled={lessons.length === 0 || Boolean(course.waiting_for)} onClick={start}>{startLabel ?? __('Start the course')}</Button>
-                                    {course.waiting_for && (
-                                        <p className="flex items-center gap-2 text-sm text-label-2" data-testid="course-waiting">
-                                            <Lock className="size-4 shrink-0" aria-hidden />
-                                            {__('Opens once « :course » is finished, in your path.', { course: course.waiting_for })}
-                                        </p>
-                                    )}
-                                </div>
+                <article className="grid min-w-0 gap-8" data-testid="course-preview">
+                    <header className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
+                        <div className="grid content-start gap-3">
+                            {course.category && <p className="text-sm font-medium text-primary">{course.category.name}</p>}
+                            <h1 className="text-3xl font-semibold tracking-tight">{course.title}</h1>
+                            {course.subtitle && <p className="text-lg text-label-2">{course.subtitle}</p>}
+                            <p className="flex flex-wrap items-center gap-2 text-sm text-label-2">
+                                <Badge>{levelLabels()[course.level] ?? course.level}</Badge>
+                                {onRecord && course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
+                                <span>{contents(course)}</span>
+                                {course.software && <span>· {course.software.name}</span>}
+                                {course.rating && <a href="#avis" className="hover:text-label-1"><RatingLine rating={course.rating} /></a>}
+                            </p>
+                            <div className="grid justify-items-start gap-2 pt-2">
+                                <Button className="h-10 px-6" disabled={lessons.length === 0 || Boolean(course.waiting_for)} onClick={start}>{startLabel ?? __('Start the course')}</Button>
+                                {course.waiting_for && (
+                                    <p className="flex items-center gap-2 text-sm text-label-2" data-testid="course-waiting">
+                                        <Lock className="size-4 shrink-0" aria-hidden />
+                                        {__('Opens once « :course » is finished, in your path.', { course: course.waiting_for })}
+                                    </p>
+                                )}
                             </div>
-                            <div className="relative aspect-video overflow-hidden rounded-xl bg-fill-2">
-                                {course.poster_url
-                                    ? <img src={course.poster_url} alt="" className="size-full object-cover" />
-                                    : <GraduationCap className="absolute inset-0 m-auto size-10 text-label-3" aria-hidden />}
-                            </div>
-                        </header>
-                        {course.objectives.length > 0 && (
-                            <section className="rounded-xl border border-stroke p-5">
-                                <h2 className="mb-3 font-sans text-base font-semibold">{__('What you will learn')}</h2>
-                                <ul className="grid gap-2 sm:grid-cols-2">
-                                    {course.objectives.map((line) => <li key={line} className="flex gap-2 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />{line}</li>)}
-                                </ul>
-                            </section>
-                        )}
-                        {(course.pitch || course.description) && (
-                            <section>
-                                <h2 className="mb-2 font-sans text-base font-semibold">{__('About this course')}</h2>
-                                {course.pitch
-                                    // The text of the shop window, in Markdown, sanitised by markdownToHtml.
-                                    // eslint-disable-next-line react/no-danger
-                                    ? <div className="prose-thread max-w-none text-sm" dangerouslySetInnerHTML={{ __html: markdownToHtml(course.pitch) }} />
-                                    : <p className="whitespace-pre-line text-sm leading-6 text-label-2">{course.description}</p>}
-                            </section>
-                        )}
-                        {course.requirements.length > 0 && (
-                            <section>
-                                <h2 className="mb-2 font-sans text-base font-semibold">{__('Prerequisites')}</h2>
-                                <ul className="list-disc pl-5 text-sm text-label-2">{course.requirements.map((line) => <li key={line}>{line}</li>)}</ul>
-                            </section>
-                        )}
-                        {onRecord && community && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} />}
-                        <section id="programme" className="scroll-mt-6">
-                            <h2 className="mb-1 font-sans text-base font-semibold">{__('Programme')}</h2>
-                            <p className="mb-3 text-sm text-label-3">{sectionLine(lessons)}</p>
-                            <div className="overflow-hidden rounded-xl border border-stroke">
-                                <Sections course={course} lessons={lessons} current={null} onOpen={setCurrent} progress={progress ?? {}} />
-                            </div>
+                        </div>
+                        <div className="relative aspect-video overflow-hidden rounded-xl bg-fill-2">
+                            {course.poster_url
+                                ? <img src={course.poster_url} alt="" className="size-full object-cover" />
+                                : <GraduationCap className="absolute inset-0 m-auto size-10 text-label-3" aria-hidden />}
+                        </div>
+                    </header>
+                    {course.objectives.length > 0 && (
+                        <section className="rounded-xl border border-stroke p-5">
+                            <h2 className="mb-3 font-sans text-base font-semibold">{__('What you will learn')}</h2>
+                            <ul className="grid gap-2 sm:grid-cols-2">
+                                {course.objectives.map((line) => <li key={line} className="flex gap-2 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />{line}</li>)}
+                            </ul>
                         </section>
-                        {/* On the market place, the reviews of the buyers, read by anyone. */}
-                        {(onRecord || course.on_sale) && <CourseReviews path={onRecord ? `${base}/catalogue/${course.id}` : base} readOnly={!onRecord} />}
-                    </article>
-                    {showDockedAssistant && railOpen && (
-                        <aside
-                            aria-label={__('Assistant')}
-                            className="flex h-[540px] flex-col overflow-hidden rounded-xl border border-stroke bg-surface lg:sticky lg:top-6 lg:h-[calc(100dvh-5rem)]"
-                            data-testid="course-assistant-rail"
-                        >
-                            <LearnerChat
-                                workspace={workspace}
-                                course={course}
-                                onSource={(source) => jump(source.lesson, source.start_ms ?? 0)}
-                                linkOf={assistantLink}
-                                mode="docked"
-                                headerRight={closeRailBtn}
-                            />
-                        </aside>
                     )}
+                    {(course.pitch || course.description) && (
+                        <section>
+                            <h2 className="mb-2 font-sans text-base font-semibold">{__('About this course')}</h2>
+                            {course.pitch
+                                // The text of the shop window, in Markdown, sanitised by markdownToHtml.
+                                // eslint-disable-next-line react/no-danger
+                                ? <div className="prose-thread max-w-none text-sm" dangerouslySetInnerHTML={{ __html: markdownToHtml(course.pitch) }} />
+                                : <p className="whitespace-pre-line text-sm leading-6 text-label-2">{course.description}</p>}
+                        </section>
+                    )}
+                    {course.requirements.length > 0 && (
+                        <section>
+                            <h2 className="mb-2 font-sans text-base font-semibold">{__('Prerequisites')}</h2>
+                            <ul className="list-disc pl-5 text-sm text-label-2">{course.requirements.map((line) => <li key={line}>{line}</li>)}</ul>
+                        </section>
+                    )}
+                    {onRecord && community && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} />}
+                    <section id="programme" className="scroll-mt-6">
+                        <h2 className="mb-1 font-sans text-base font-semibold">{__('Programme')}</h2>
+                        <p className="mb-3 text-sm text-label-3">{sectionLine(lessons)}</p>
+                        <div className="overflow-hidden rounded-xl border border-stroke">
+                            <Sections course={course} lessons={lessons} current={null} onOpen={setCurrent} progress={progress ?? {}} />
+                        </div>
+                    </section>
+                    {/* On the market place, the reviews of the buyers, read by anyone. */}
+                    {(onRecord || course.on_sale) && <CourseReviews path={onRecord ? `${base}/catalogue/${course.id}` : base} readOnly={!onRecord} />}
+                </article>
+            </div>
+        );
+
+        const overviewRail = showDockedAssistant && railOpen ? (
+            <aside
+                ref={railRef}
+                aria-label={__('Assistant')}
+                style={!split && dynamicRailHeight ? { height: `${dynamicRailHeight}px` } : undefined}
+                className={cn(
+                    'flex min-h-0 flex-col overflow-hidden bg-surface',
+                    split
+                        ? 'h-[520px] shrink-0 border-t border-hairline lg:h-full lg:w-[25rem] xl:w-[27rem] lg:border-t-0 lg:border-l'
+                        : 'h-[540px] rounded-xl border border-stroke lg:sticky lg:top-4',
+                )}
+                data-testid="course-assistant-rail"
+            >
+                <LearnerChat
+                    workspace={workspace}
+                    course={course}
+                    onSource={(source) => jump(source.lesson, source.start_ms ?? 0)}
+                    linkOf={assistantLink}
+                    mode="docked"
+                    headerRight={closeRailBtn}
+                />
+            </aside>
+        ) : null;
+
+        if (split) {
+            return (
+                <div className="subtle-scroll flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+                    <div className="subtle-scroll min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{overviewBody}</div>
+                    {overviewRail}
                 </div>
+            );
+        }
+
+        return (
+            <div className={cn('grid grid-cols-1 items-start gap-6', showDockedAssistant && railOpen && 'lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_26rem]')}>
+                <div className="min-w-0">{overviewBody}</div>
+                {overviewRail}
             </div>
         );
     }
@@ -670,193 +726,216 @@ export function CourseReader({ course, workspace, base = `/api/workspaces/${work
 
     const hasRightColumn = showDockedAssistant ? railOpen : true;
 
-    return (
-        <div ref={top} className="scroll-mt-6">
+    const lessonColumn = (
+        <div ref={top} className={cn('grid min-w-0 content-start gap-4 scroll-mt-6', split && 'mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 lg:py-7')}>
+            {split && <UnfoldSidebar className="-mt-2 mb-1" />}
             {banner}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <nav aria-label={__('You are here')} className="flex min-w-0 items-center gap-1 text-sm text-label-2">
+                    {crumb && (
+                        <>
+                            <Link to={crumb.to} className="shrink-0 hover:text-label-1">{crumb.label}</Link>
+                            <ChevronRight className="size-3.5 shrink-0 text-label-3" aria-hidden />
+                        </>
+                    )}
+                    <button type="button" onClick={() => setCurrent(null)} className="truncate hover:text-label-1">{course.title}</button>
+                </nav>
+                {showDockedAssistant && !railOpen && (
+                    <div className="flex items-center gap-1.5">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => { setRailTab('programme'); setRailOpen(true); }}
+                        >
+                            <ListOrdered className="size-3.5" />{__('Programme')}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => { setRailTab('assistant'); setRailOpen(true); }}
+                            data-testid="open-assistant-rail"
+                        >
+                            <Sparkles className="size-3.5 text-primary" />{__('Ask the assistant')}
+                        </Button>
+                    </div>
+                )}
+            </div>
+            <div>
+                <p className="text-xs font-medium text-label-3">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
+                <h1 className="text-2xl font-semibold tracking-tight">{lesson.title}</h1>
+            </div>
+            {finished}
+            {lesson.locked
+                ? (
+                    <div className="grid justify-items-start gap-3 rounded-xl border border-stroke px-5 py-6" data-testid="lesson-locked">
+                        <p className="flex items-center gap-2 font-medium"><Lock className="size-4 text-label-2" aria-hidden />{__('This lesson is still closed')}</p>
+                        <p className="text-sm text-label-2">
+                            {course.on_sale
+                                ? __('It opens once the course is bought. The lessons marked « Open to all » are read for free.')
+                                : course.waiting_for
+                                    ? __('Opens once « :course » is finished, in your path.', { course: course.waiting_for })
+                                    : __('It opens once the lesson before is finished, and a quiz once it is passed.')}
+                        </p>
+                        {index > 0 && !course.waiting_for && !course.on_sale && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
+                    </div>
+                )
+                : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} courseId={course.id} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} onCourseUpdated={onCourseUpdated} preview={!onRecord} />}
+            {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && (
+                mine?.completed
+                    ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
+                    : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>
+            )}
+            {(downloadable || lesson.resources?.length > 0) && (
+                <section className="flex flex-wrap items-center gap-2 rounded-xl border border-stroke p-4">
+                    <h2 className="w-full font-sans text-sm font-semibold">{__('Resources')}</h2>
+                    {downloadable && (
+                        <a href={`${base}/course-files/${lesson.file.id}/content?download=1`} className={cn(badgeLink, 'max-w-full')}>
+                            <Download className="size-3 text-label-2" /><span className="truncate">{lesson.file.name}</span><span className="font-normal text-label-3">{fileSize(lesson.file.size)}</span>
+                        </a>
+                    )}
+                    {lesson.resources?.map((resource) => (
+                        <a key={resource.id} href={`${base}/course-files/${resource.file.id}/content`} className={cn(badgeLink, 'max-w-full')}>
+                            <Paperclip className="size-3 text-label-2" /><span className="truncate">{resource.file.name}</span><span className="font-normal text-label-3">{fileSize(resource.file.size)}</span>
+                        </a>
+                    ))}
+                </section>
+            )}
+            {onRecord && !lesson.locked && (
+                <section className="grid gap-3 rounded-xl border border-stroke p-4">
+                    <div role="tablist" aria-label={__('Beside the lesson')} className="flex gap-1 border-b border-hairline">
+                        {[...(community ? [['questions', __('Questions')]] : []), ['notes', __('My notes')]].map(([key, label]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                aria-selected={pane === key}
+                                onClick={() => setPane(key)}
+                                className={cn('-mb-px border-b-2 px-3 pb-2 text-sm transition-colors duration-150', pane === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                    {pane === 'questions' && (
+                        <LessonQuestions
+                            key={lesson.id}
+                            path={`${base}/catalogue/${course.id}`}
+                            lesson={lesson}
+                            playing={plays(lesson)}
+                            now={() => at.current}
+                            onJump={jump}
+                            initial={lesson.id === initial ? question : null}
+                        />
+                    )}
+                    {pane === 'notes' && (
+                        <LessonNotes
+                            path={`${base}/catalogue/${course.id}`}
+                            lesson={lesson}
+                            lessons={lessons}
+                            playing={['tutorial', 'video', 'audio'].includes(lesson.type)}
+                            now={() => at.current}
+                            onJump={jump}
+                            bare
+                        />
+                    )}
+                </section>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
+                {index > 0
+                    ? <Button variant="ghost" onClick={() => go(index - 1)}><ChevronLeft />{__('Previous lesson')}</Button>
+                    : <span />}
+                {last
+                    ? <Button variant="outline" onClick={() => setCurrent(null)}>{__('Back to the course page')}</Button>
+                    : (
+                        <button
+                            type="button"
+                            onClick={() => go(index + 1)}
+                            disabled={lessons[index + 1].locked}
+                            title={lessons[index + 1].locked ? closedTitle(course) : undefined}
+                            className="group flex min-w-0 max-w-[60%] items-center gap-3 rounded-lg bg-primary px-4 py-2 text-left text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <span className="grid min-w-0">
+                                <span className="text-xs opacity-80">{__('Next lesson')}</span>
+                                <span className="truncate text-sm font-medium">{lessons[index + 1].title}</span>
+                            </span>
+                            {lessons[index + 1].locked
+                                ? <Lock className="size-4 shrink-0" aria-label={__('Locked')} />
+                                : <ChevronRight className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />}
+                        </button>
+                    )}
+            </div>
+        </div>
+    );
+
+    const lessonRightRail = showDockedAssistant ? (
+        railOpen && (
+            <aside
+                ref={railRef}
+                aria-label={railTab === 'assistant' ? __('Assistant') : __('Programme')}
+                style={!split && dynamicRailHeight ? { height: `${dynamicRailHeight}px` } : undefined}
+                className={cn(
+                    'flex min-h-0 flex-col overflow-hidden bg-surface',
+                    split
+                        ? 'h-[540px] shrink-0 border-t border-hairline lg:h-full lg:w-[25rem] xl:w-[27rem] lg:border-t-0 lg:border-l'
+                        : 'h-[560px] rounded-xl border border-stroke lg:sticky lg:top-4',
+                )}
+                data-testid="course-assistant-rail"
+            >
+                {railTab === 'assistant' ? (
+                    <LearnerChat
+                        workspace={workspace}
+                        course={course}
+                        lesson={lesson}
+                        onSource={(source) => jump(source.lesson, source.start_ms ?? 0)}
+                        linkOf={assistantLink}
+                        mode="docked"
+                        headerLeft={railTabs}
+                        headerRight={closeRailBtn}
+                    />
+                ) : (
+                    <>
+                        <ChatHeader left={railTabs} right={closeRailBtn} bordered compact />
+                        <div className="chat-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
+                            <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} embedded />
+                            {onRecord && community && (
+                                <div className="border-t border-hairline p-4">
+                                    <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />
+                                </div>
+                            )}
+                        </div>
+                    </>
+                )}
+            </aside>
+        )
+    ) : (
+        <aside className={cn('grid min-w-0 content-start gap-6', split && 'subtle-scroll w-full shrink-0 border-t border-hairline p-4 lg:h-full lg:w-[22rem] lg:overflow-y-auto lg:border-t-0 lg:border-l')}>
+            <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} embedded={split} />
+            {onRecord && community && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />}
+        </aside>
+    );
+
+    if (split) {
+        return (
+            <div className="subtle-scroll flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-testid="lesson-preview">
+                <div className="subtle-scroll min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{lessonColumn}</div>
+                {lessonRightRail}
+            </div>
+        );
+    }
+
+    return (
+        <div className="scroll-mt-6">
             <div
                 className={cn(
                     'grid grid-cols-1 items-start gap-6',
-                    hasRightColumn && (showDockedAssistant ? 'lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_25rem]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'),
+                    hasRightColumn && (showDockedAssistant ? 'lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_26rem]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'),
                 )}
                 data-testid="lesson-preview"
             >
-                <div className="grid min-w-0 content-start gap-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <nav aria-label={__('You are here')} className="flex min-w-0 items-center gap-1 text-sm text-label-2">
-                            {crumb && (
-                                <>
-                                    <Link to={crumb.to} className="shrink-0 hover:text-label-1">{crumb.label}</Link>
-                                    <ChevronRight className="size-3.5 shrink-0 text-label-3" aria-hidden />
-                                </>
-                            )}
-                            <button type="button" onClick={() => setCurrent(null)} className="truncate hover:text-label-1">{course.title}</button>
-                        </nav>
-                        {showDockedAssistant && !railOpen && (
-                            <div className="flex items-center gap-1.5">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => { setRailTab('programme'); setRailOpen(true); }}
-                                >
-                                    <ListOrdered className="size-3.5" />{__('Programme')}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => { setRailTab('assistant'); setRailOpen(true); }}
-                                    data-testid="open-assistant-rail"
-                                >
-                                    <Sparkles className="size-3.5 text-primary" />{__('Ask the assistant')}
-                                </Button>
-                            </div>
-                        )}
-                    </div>
-                    <div>
-                        <p className="text-xs font-medium text-label-3">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
-                        <h1 className="text-2xl font-semibold tracking-tight">{lesson.title}</h1>
-                    </div>
-                    {finished}
-                    {lesson.locked
-                        ? (
-                            <div className="grid justify-items-start gap-3 rounded-xl border border-stroke px-5 py-6" data-testid="lesson-locked">
-                                <p className="flex items-center gap-2 font-medium"><Lock className="size-4 text-label-2" aria-hidden />{__('This lesson is still closed')}</p>
-                                <p className="text-sm text-label-2">
-                                    {course.on_sale
-                                        ? __('It opens once the course is bought. The lessons marked « Open to all » are read for free.')
-                                        : course.waiting_for
-                                            ? __('Opens once « :course » is finished, in your path.', { course: course.waiting_for })
-                                            : __('It opens once the lesson before is finished, and a quiz once it is passed.')}
-                                </p>
-                                {index > 0 && !course.waiting_for && !course.on_sale && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
-                            </div>
-                        )
-                        : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} courseId={course.id} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} onCourseUpdated={onCourseUpdated} preview={!onRecord} />}
-                    {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && (
-                        mine?.completed
-                            ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
-                            : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>
-                    )}
-                    {(downloadable || lesson.resources?.length > 0) && (
-                        <section className="flex flex-wrap items-center gap-2 rounded-xl border border-stroke p-4">
-                            <h2 className="w-full font-sans text-sm font-semibold">{__('Resources')}</h2>
-                            {downloadable && (
-                                <a href={`${base}/course-files/${lesson.file.id}/content?download=1`} className={cn(badgeLink, 'max-w-full')}>
-                                    <Download className="size-3 text-label-2" /><span className="truncate">{lesson.file.name}</span><span className="font-normal text-label-3">{fileSize(lesson.file.size)}</span>
-                                </a>
-                            )}
-                            {lesson.resources?.map((resource) => (
-                                <a key={resource.id} href={`${base}/course-files/${resource.file.id}/content`} className={cn(badgeLink, 'max-w-full')}>
-                                    <Paperclip className="size-3 text-label-2" /><span className="truncate">{resource.file.name}</span><span className="font-normal text-label-3">{fileSize(resource.file.size)}</span>
-                                </a>
-                            ))}
-                        </section>
-                    )}
-                    {onRecord && !lesson.locked && (
-                        <section className="grid gap-3 rounded-xl border border-stroke p-4">
-                            <div role="tablist" aria-label={__('Beside the lesson')} className="flex gap-1 border-b border-hairline">
-                                {[...(community ? [['questions', __('Questions')]] : []), ['notes', __('My notes')]].map(([key, label]) => (
-                                    <button
-                                        key={key}
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={pane === key}
-                                        onClick={() => setPane(key)}
-                                        className={cn('-mb-px border-b-2 px-3 pb-2 text-sm transition-colors duration-150', pane === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
-                                    >
-                                        {label}
-                                    </button>
-                                ))}
-                            </div>
-                            {pane === 'questions' && (
-                                <LessonQuestions
-                                    key={lesson.id}
-                                    path={`${base}/catalogue/${course.id}`}
-                                    lesson={lesson}
-                                    playing={plays(lesson)}
-                                    now={() => at.current}
-                                    onJump={jump}
-                                    initial={lesson.id === initial ? question : null}
-                                />
-                            )}
-                            {pane === 'notes' && (
-                                <LessonNotes
-                                    path={`${base}/catalogue/${course.id}`}
-                                    lesson={lesson}
-                                    lessons={lessons}
-                                    playing={['tutorial', 'video', 'audio'].includes(lesson.type)}
-                                    now={() => at.current}
-                                    onJump={jump}
-                                    bare
-                                />
-                            )}
-                        </section>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-                        {index > 0
-                            ? <Button variant="ghost" onClick={() => go(index - 1)}><ChevronLeft />{__('Previous lesson')}</Button>
-                            : <span />}
-                        {last
-                            ? <Button variant="outline" onClick={() => setCurrent(null)}>{__('Back to the course page')}</Button>
-                            : (
-                                <button
-                                    type="button"
-                                    onClick={() => go(index + 1)}
-                                    disabled={lessons[index + 1].locked}
-                                    title={lessons[index + 1].locked ? closedTitle(course) : undefined}
-                                    className="group flex min-w-0 max-w-[60%] items-center gap-3 rounded-lg bg-primary px-4 py-2 text-left text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    <span className="grid min-w-0">
-                                        <span className="text-xs opacity-80">{__('Next lesson')}</span>
-                                        <span className="truncate text-sm font-medium">{lessons[index + 1].title}</span>
-                                    </span>
-                                    {lessons[index + 1].locked
-                                        ? <Lock className="size-4 shrink-0" aria-label={__('Locked')} />
-                                        : <ChevronRight className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />}
-                                </button>
-                            )}
-                    </div>
-                </div>
-                {showDockedAssistant ? (
-                    railOpen && (
-                        <aside
-                            aria-label={railTab === 'assistant' ? __('Assistant') : __('Programme')}
-                            className="flex h-[560px] flex-col overflow-hidden rounded-xl border border-stroke bg-surface lg:sticky lg:top-6 lg:h-[calc(100dvh-5rem)]"
-                            data-testid="course-assistant-rail"
-                        >
-                            {railTab === 'assistant' ? (
-                                <LearnerChat
-                                    workspace={workspace}
-                                    course={course}
-                                    lesson={lesson}
-                                    onSource={(source) => jump(source.lesson, source.start_ms ?? 0)}
-                                    linkOf={assistantLink}
-                                    mode="docked"
-                                    headerLeft={railTabs}
-                                    headerRight={closeRailBtn}
-                                />
-                            ) : (
-                                <>
-                                    <ChatHeader left={railTabs} right={closeRailBtn} bordered compact />
-                                    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                                        <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} embedded />
-                                        {onRecord && community && (
-                                            <div className="border-t border-hairline p-4">
-                                                <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />
-                                            </div>
-                                        )}
-                                    </div>
-                                </>
-                            )}
-                        </aside>
-                    )
-                ) : (
-                    <div className="grid min-w-0 content-start gap-6">
-                        <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} />
-                        {onRecord && community && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />}
-                    </div>
-                )}
+                {lessonColumn}
+                {lessonRightRail}
             </div>
         </div>
     );
