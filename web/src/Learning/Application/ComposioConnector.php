@@ -554,47 +554,44 @@ final class ComposioConnector
 
         $search = trim(mb_substr($search, 0, 80));
         $out = [];
-        $seen = [];
 
         foreach (array_slice($enabled, 0, 5) as $tk) {
-            $params = [
-                'toolkit_slug' => $tk,
-                'limit' => '50',
-            ];
-            if ($search !== '') {
-                $params['search'] = $search;
-            }
-            $payload = $this->apiJson('GET', '/tools?' . http_build_query($params));
-            $items = is_array($payload['items'] ?? null)
-                ? $payload['items']
-                : (is_array($payload['data'] ?? null) ? $payload['data'] : []);
+            $rawItems = [];
+            $cursor = null;
+            $maxPages = $search === '' ? 2 : 1;
 
-            foreach ($items as $tool) {
-                if (!is_array($tool)) {
-                    continue;
-                }
-                $slug = is_string($tool['slug'] ?? null) && trim($tool['slug']) !== ''
-                    ? trim($tool['slug'])
-                    : (is_string($tool['name'] ?? null) ? trim($tool['name']) : '');
-                if ($slug === '' || isset($seen[$slug])) {
-                    continue;
-                }
-                $seen[$slug] = true;
-                $schema = is_array($tool['input_parameters'] ?? null)
-                    ? $tool['input_parameters']
-                    : (is_array($tool['inputSchema'] ?? null) ? $tool['inputSchema'] : ['type' => 'object']);
-                $required = is_array($schema['required'] ?? null)
-                    ? array_values(array_filter(array_map('strval', $schema['required'])))
-                    : [];
-                $out[] = [
-                    'name' => $slug,
-                    'slug' => $slug,
-                    'label' => is_string($tool['name'] ?? null) && trim($tool['name']) !== '' ? trim($tool['name']) : $slug,
-                    'toolkit' => is_string($tool['toolkit']['slug'] ?? null) ? strtolower(trim($tool['toolkit']['slug'])) : $tk,
-                    'description' => is_string($tool['description'] ?? null) ? mb_substr(trim($tool['description']), 0, 260) : '',
-                    'input_schema' => $schema,
-                    'required_params' => $required,
+            for ($page = 0; $page < $maxPages; $page++) {
+                $params = [
+                    'toolkit_slug' => $tk,
+                    'limit' => '200',
                 ];
+                if ($search !== '') {
+                    $params['search'] = $search;
+                }
+                if ($cursor !== null && $cursor !== '') {
+                    $params['cursor'] = $cursor;
+                }
+                $payload = $this->apiJson('GET', '/tools?' . http_build_query($params));
+                $items = is_array($payload['items'] ?? null)
+                    ? $payload['items']
+                    : (is_array($payload['data'] ?? null) ? $payload['data'] : []);
+                foreach ($items as $it) {
+                    if (is_array($it)) {
+                        $rawItems[] = $it;
+                    }
+                }
+                $nextCursor = is_string($payload['next_cursor'] ?? null)
+                    ? trim($payload['next_cursor'])
+                    : (is_string($payload['nextCursor'] ?? null) ? trim($payload['nextCursor']) : '');
+                if ($nextCursor === '' || count($items) < 200) {
+                    break;
+                }
+                $cursor = $nextCursor;
+            }
+
+            $tkDisplay = self::TOOLKITS[$tk]['name'] ?? ucfirst($tk);
+            foreach (ComposioToolCurator::curate($rawItems, $tk, $tkDisplay) as $curated) {
+                $out[] = $curated;
             }
         }
 
