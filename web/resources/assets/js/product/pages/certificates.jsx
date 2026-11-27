@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Award, Copy, ExternalLink, FileDown, RotateCcw, ShieldCheck, ShieldX } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Award, Copy, ExternalLink, FileDown, GraduationCap, Hash, RotateCcw, Route, Search, ShieldCheck, ShieldX, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
@@ -9,11 +9,198 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, badgeLink, Card } from '../ui/misc';
+import { compactText, foldText, queryTokens, scoreMatch } from '../ui/search-helpers';
+import { SearchWithSuggestions } from '../ui/search-input';
+import { Select } from '../ui/select';
 
 /** « Terminée » for a course, « Terminé » for a path. */
 const finishedOn = (c) => (c.kind === 'path' ? __('Path finished on :date', { date: day(c.completed_on) }) : __('Finished on :date', { date: day(c.completed_on) }));
 
 const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' });
+
+const certCountLabel = (count) => (count === 1 ? __('1 certificate') : __(':count certificates', { count }));
+
+/** Multi-word, accent-insensitive, hyphen-tolerant match across every visible certificate field. */
+function matchesCertificate(c, query, kindFilter = 'all', statusFilter = 'all') {
+    if (kindFilter !== 'all' && c.kind !== kindFilter) {
+        return false;
+    }
+    if (statusFilter === 'valid' && c.revoked) {
+        return false;
+    }
+    if (statusFilter === 'revoked' && !c.revoked) {
+        return false;
+    }
+    const tokens = queryTokens(query);
+    if (tokens.length === 0) {
+        return true;
+    }
+    const kindText = c.kind === 'path' ? __('Path') : __('Course');
+    const stateText = c.revoked ? __('Revoked certificate') : __('Valid certificate');
+    const haystack = foldText(`${c.name ?? ''} ${c.title} ${c.code} ${kindText} ${day(c.completed_on)} ${c.completed_on} ${stateText}`);
+    const compactCode = compactText(c.code);
+
+    return tokens.every((token) => {
+        if (haystack.includes(token)) {
+            return true;
+        }
+        const compactToken = compactText(token);
+        return compactToken.length >= 2 && compactCode.includes(compactToken);
+    });
+}
+
+/**
+ * Builds grouped autocomplete suggestions from the delivered certificates list:
+ * learners (company view), courses/paths, and verification codes.
+ */
+function buildCertificateSuggestions(rows, query, { includeLearners = true } = {}) {
+    const trimmed = query.trim();
+
+    const learners = new Map();
+    const items = new Map();
+
+    for (const c of rows) {
+        if (includeLearners && c.name) {
+            const existing = learners.get(c.name);
+            if (existing) {
+                existing.count += 1;
+            } else {
+                learners.set(c.name, { name: c.name, count: 1, latestAt: c.issued_at || 0 });
+            }
+        }
+        const itemKey = `${c.kind}:${c.title}`;
+        const existingItem = items.get(itemKey);
+        if (existingItem) {
+            existingItem.count += 1;
+        } else {
+            items.set(itemKey, { kind: c.kind, title: c.title, count: 1, latestAt: c.issued_at || 0 });
+        }
+    }
+
+    const suggestions = [];
+
+    if (!trimmed) {
+        if (includeLearners) {
+            [...learners.values()]
+                .sort((a, b) => b.count - a.count || b.latestAt - a.latestAt || a.name.localeCompare(b.name))
+                .slice(0, 4)
+                .forEach((l) => {
+                    suggestions.push({
+                        id: `learner:${l.name}`,
+                        group: __('Learners'),
+                        label: l.name,
+                        meta: certCountLabel(l.count),
+                        icon: User,
+                        value: l.name,
+                        kind: 'learner',
+                    });
+                });
+        }
+
+        [...items.values()]
+            .sort((a, b) => b.count - a.count || b.latestAt - a.latestAt || a.title.localeCompare(b.title))
+            .slice(0, 4)
+            .forEach((item) => {
+                suggestions.push({
+                    id: `item:${item.kind}:${item.title}`,
+                    group: __('Courses & paths'),
+                    label: item.title,
+                    sublabel: item.kind === 'path' ? __('Path') : __('Course'),
+                    meta: item.count > 1 ? certCountLabel(item.count) : undefined,
+                    icon: item.kind === 'path' ? Route : GraduationCap,
+                    value: item.title,
+                    itemKind: item.kind,
+                });
+            });
+
+        rows.slice(0, 3).forEach((c) => {
+            suggestions.push({
+                id: `code:${c.id}`,
+                group: __('Recent codes'),
+                label: c.code,
+                sublabel: includeLearners ? `${c.name} · ${c.title}` : c.title,
+                badge: c.revoked ? __('Revoked certificate') : __('Valid certificate'),
+                badgeVariant: c.revoked ? 'destructive' : 'success',
+                icon: Hash,
+                mono: true,
+                value: c.code,
+                certificate: c,
+            });
+        });
+
+        return suggestions;
+    }
+
+    if (includeLearners) {
+        [...learners.values()]
+            .map((l) => ({ ...l, score: scoreMatch(l.name, trimmed) }))
+            .filter((l) => l.score > 0)
+            .sort((a, b) => b.score - a.score || b.count - a.count || a.name.localeCompare(b.name))
+            .slice(0, 5)
+            .forEach((l) => {
+                suggestions.push({
+                    id: `learner:${l.name}`,
+                    group: __('Learners'),
+                    label: l.name,
+                    meta: certCountLabel(l.count),
+                    icon: User,
+                    value: l.name,
+                    kind: 'learner',
+                });
+            });
+    }
+
+    [...items.values()]
+        .map((item) => ({
+            ...item,
+            score: Math.max(
+                scoreMatch(item.title, trimmed),
+                scoreMatch(`${item.kind === 'path' ? __('Path') : __('Course')} ${item.title}`, trimmed) - 5,
+            ),
+        }))
+        .filter((item) => item.score > 0)
+        .sort((a, b) => b.score - a.score || b.count - a.count || a.title.localeCompare(b.title))
+        .slice(0, 5)
+        .forEach((item) => {
+            suggestions.push({
+                id: `item:${item.kind}:${item.title}`,
+                group: __('Courses & paths'),
+                label: item.title,
+                sublabel: item.kind === 'path' ? __('Path') : __('Course'),
+                meta: item.count > 1 ? certCountLabel(item.count) : undefined,
+                icon: item.kind === 'path' ? Route : GraduationCap,
+                value: item.title,
+                itemKind: item.kind,
+            });
+        });
+
+    const codeMatches = rows
+        .map((c) => {
+            const codeScore = scoreMatch(c.code, trimmed, { compact: true });
+            const combinedScore = matchesCertificate(c, trimmed) ? 35 : 0;
+            return { c, codeScore, score: Math.max(codeScore, combinedScore) };
+        })
+        .filter((m) => m.codeScore > 0 || (m.score > 0 && suggestions.length < 5))
+        .sort((a, b) => b.score - a.score || (b.c.issued_at || 0) - (a.c.issued_at || 0))
+        .slice(0, 5);
+
+    codeMatches.forEach(({ c }) => {
+        suggestions.push({
+            id: `code:${c.id}`,
+            group: __('Certificate codes'),
+            label: c.code,
+            sublabel: includeLearners ? `${c.name} · ${c.title}` : c.title,
+            badge: c.revoked ? __('Revoked certificate') : __('Valid certificate'),
+            badgeVariant: c.revoked ? 'destructive' : 'success',
+            icon: Hash,
+            mono: true,
+            value: c.code,
+            certificate: c,
+        });
+    });
+
+    return suggestions;
+}
 
 /** While a PDF is being printed, the list is asked again every 10 seconds. */
 function usePrinting(rows, reload) {
@@ -63,7 +250,11 @@ export function MyCertificates() {
     const base = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(() => api('GET', `${base}/certificates/mine`), workspace.id);
     const rows = data?.data ?? [];
+    const [query, setQuery] = useState('');
     usePrinting(rows, reload);
+
+    const suggestions = useMemo(() => buildCertificateSuggestions(rows, query, { includeLearners: false }), [rows, query]);
+    const filtered = useMemo(() => rows.filter((c) => matchesCertificate(c, query)), [rows, query]);
 
     return (
         <>
@@ -76,34 +267,60 @@ export function MyCertificates() {
                 </EmptyState>
             )}
             {rows.length > 0 && (
-                <ul className="grid gap-4 xl:grid-cols-2" data-testid="my-certificates">
-                    {rows.map((c) => (
-                        <li key={c.id}>
-                            <Card className={cn('grid h-full gap-4 p-5', c.revoked && 'opacity-80')}>
-                                <div className="flex items-start gap-3">
-                                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Award className="size-5" /></span>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-xs text-label-3">{c.kind === 'path' ? __('Path') : __('Course')}</p>
-                                        <h2 className="break-words font-semibold">{c.title}</h2>
-                                        <p className="mt-0.5 text-sm text-label-2">{finishedOn(c)}</p>
-                                    </div>
-                                    <State certificate={c} />
-                                </div>
-                                {c.revoked
-                                    ? <p className="text-sm text-label-2">{__('This certificate was revoked by your company. Ask it why.')}</p>
-                                    : (
-                                        <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
-                                            <span className="mr-auto font-mono text-sm tracking-wide text-label-1">{c.code}</span>
-                                            <PdfLink certificate={c} base={base} />
-                                            <button type="button" className={badgeLink} onClick={() => copy(c.verify_url)}>
-                                                <Copy className="size-3.5" />{__('Copy the check link')}
-                                            </button>
+                <div className="grid gap-4">
+                    {rows.length > 1 && (
+                        <SearchWithSuggestions
+                            className="max-w-lg"
+                            value={query}
+                            onChange={setQuery}
+                            suggestions={suggestions}
+                            placeholder={__('Search by course, path or code…')}
+                            ariaLabel={__('Search certificates')}
+                            emptyText={__('No suggestion matches your search.')}
+                            testId="my-certificates-search"
+                        />
+                    )}
+                    {filtered.length === 0 ? (
+                        <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+                            <span className="grid size-10 place-items-center rounded-full bg-fill-1 text-label-3">
+                                <Search className="size-4" aria-hidden />
+                            </span>
+                            <p className="text-sm text-label-2">{__('No certificate matches your search.')}</p>
+                            <Button type="button" variant="outline" size="sm" onClick={() => setQuery('')}>
+                                {__('Reset filters')}
+                            </Button>
+                        </Card>
+                    ) : (
+                        <ul className="grid gap-4 xl:grid-cols-2" data-testid="my-certificates">
+                            {filtered.map((c) => (
+                                <li key={c.id}>
+                                    <Card className={cn('grid h-full gap-4 p-5', c.revoked && 'opacity-80')}>
+                                        <div className="flex items-start gap-3">
+                                            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Award className="size-5" /></span>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs text-label-3">{c.kind === 'path' ? __('Path') : __('Course')}</p>
+                                                <h2 className="break-words font-semibold">{c.title}</h2>
+                                                <p className="mt-0.5 text-sm text-label-2">{finishedOn(c)}</p>
+                                            </div>
+                                            <State certificate={c} />
                                         </div>
-                                    )}
-                            </Card>
-                        </li>
-                    ))}
-                </ul>
+                                        {c.revoked
+                                            ? <p className="text-sm text-label-2">{__('This certificate was revoked by your company. Ask it why.')}</p>
+                                            : (
+                                                <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+                                                    <span className="mr-auto font-mono text-sm tracking-wide text-label-1">{c.code}</span>
+                                                    <PdfLink certificate={c} base={base} />
+                                                    <button type="button" className={badgeLink} onClick={() => copy(c.verify_url)}>
+                                                        <Copy className="size-3.5" />{__('Copy the check link')}
+                                                    </button>
+                                                </div>
+                                            )}
+                                    </Card>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
             )}
         </>
     );
@@ -254,8 +471,39 @@ export function CompanyCertificates() {
     const base = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/certificates`) : null), workspace.id);
     const [revoking, setRevoking] = useState(null);
+    const [query, setQuery] = useState('');
+    const [kindFilter, setKindFilter] = useState('all');
+    const [statusFilter, setStatusFilter] = useState('all');
     const rows = data?.data?.certificates ?? [];
     usePrinting(rows, reload);
+
+    const suggestions = useMemo(() => buildCertificateSuggestions(rows, query, { includeLearners: true }), [rows, query]);
+    const filtered = useMemo(
+        () => rows.filter((c) => matchesCertificate(c, query, kindFilter, statusFilter)),
+        [rows, query, kindFilter, statusFilter],
+    );
+    const isFiltered = query.trim() !== '' || kindFilter !== 'all' || statusFilter !== 'all';
+
+    const resetFilters = () => {
+        setQuery('');
+        setKindFilter('all');
+        setStatusFilter('all');
+    };
+
+    const handleSelectSuggestion = (item) => {
+        setQuery(item.value ?? item.label);
+        if (item.itemKind && kindFilter !== 'all' && kindFilter !== item.itemKind) {
+            setKindFilter('all');
+        }
+        if (item.certificate) {
+            if (kindFilter !== 'all' && kindFilter !== item.certificate.kind) {
+                setKindFilter('all');
+            }
+            if ((statusFilter === 'valid' && item.certificate.revoked) || (statusFilter === 'revoked' && !item.certificate.revoked)) {
+                setStatusFilter('all');
+            }
+        }
+    };
 
     if (!allowed) {
         return <><PageHeader title={__('Certificates')} /><Forbidden /></>;
@@ -279,39 +527,104 @@ export function CompanyCertificates() {
                 <div className="grid gap-6">
                     <Template base={base} saved={data.data.template} defaults={data.data.defaults} onSaved={reload} />
                     <section className="grid gap-3">
-                        <h2 className="text-lg font-semibold">{__('Delivered certificates')} <span className="font-normal text-label-3">({rows.length})</span></h2>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h2 className="text-lg font-semibold">
+                                {__('Delivered certificates')}{' '}
+                                <span className="font-normal text-label-3">
+                                    {isFiltered ? `(${filtered.length} / ${rows.length})` : `(${rows.length})`}
+                                </span>
+                            </h2>
+                            {isFiltered && (
+                                <button
+                                    type="button"
+                                    onClick={resetFilters}
+                                    className="rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                    {__('Reset filters')}
+                                </button>
+                            )}
+                        </div>
                         {rows.length === 0
                             ? <EmptyState icon={Award} title={__('No certificate yet')}>{__('The first one comes when someone finishes a course.')}</EmptyState>
                             : (
-                                <ul className="grid divide-y divide-hairline rounded-lg border border-stroke bg-surface" data-testid="company-certificates">
-                                    {rows.map((c) => (
-                                        <li key={c.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                                            <div className="min-w-0">
-                                                <p className="break-words text-sm">
-                                                    <span className="font-medium">{c.name}</span>
-                                                    <span className="text-label-3"> · {c.kind === 'path' ? __('Path') : __('Course')} · </span>
-                                                    <span className="text-label-2">{c.title}</span>
-                                                </p>
-                                                <p className="mt-0.5 text-xs text-label-3">
-                                                    {finishedOn(c)} · <span className="font-mono">{c.code}</span>
-                                                </p>
-                                                {c.revoked && (
-                                                    <p className="mt-1 break-words text-xs text-destructive">
-                                                        {__('Revoked by :name on :date: :reason', { name: c.revoked_by, date: dateOf(c.revoked_at), reason: c.revoked_reason })}
-                                                    </p>
-                                                )}
-                                            </div>
-                                            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                                                <State certificate={c} />
-                                                <PdfLink certificate={c} base={base} />
-                                                <a className={badgeLink} href={c.verify_url} target="_blank" rel="noreferrer"><ExternalLink className="size-3.5" />{__('Public page')}</a>
-                                                {c.revoked
-                                                    ? <button type="button" className={badgeLink} onClick={() => restore(c)}><RotateCcw className="size-3.5" />{__('Restore the certificate')}</button>
-                                                    : <button type="button" className={cn(badgeLink, 'text-destructive')} onClick={() => setRevoking(c)}><ShieldX className="size-3.5" />{__('Revoke')}</button>}
-                                            </div>
-                                        </li>
-                                    ))}
-                                </ul>
+                                <>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <SearchWithSuggestions
+                                            className="min-w-60 flex-1"
+                                            value={query}
+                                            onChange={setQuery}
+                                            onSelect={handleSelectSuggestion}
+                                            suggestions={suggestions}
+                                            placeholder={__('Search by learner, course, path or code…')}
+                                            ariaLabel={__('Search certificates')}
+                                            emptyText={__('No suggestion matches your search.')}
+                                            testId="company-certificates-search"
+                                        />
+                                        <Select
+                                            className="w-full sm:w-40"
+                                            aria-label={__('Type')}
+                                            value={kindFilter}
+                                            onValueChange={setKindFilter}
+                                            options={[
+                                                { value: 'all', label: __('All types') },
+                                                { value: 'course', label: __('Courses') },
+                                                { value: 'path', label: __('Paths') },
+                                            ]}
+                                        />
+                                        <Select
+                                            className="w-full sm:w-40"
+                                            aria-label={__('Status')}
+                                            value={statusFilter}
+                                            onValueChange={setStatusFilter}
+                                            options={[
+                                                { value: 'all', label: __('All statuses') },
+                                                { value: 'valid', label: __('Valid certificates') },
+                                                { value: 'revoked', label: __('Revoked certificates') },
+                                            ]}
+                                        />
+                                    </div>
+                                    {filtered.length === 0 ? (
+                                        <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+                                            <span className="grid size-10 place-items-center rounded-full bg-fill-1 text-label-3">
+                                                <Search className="size-4" aria-hidden />
+                                            </span>
+                                            <p className="text-sm text-label-2">{__('No certificate matches your search.')}</p>
+                                            <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+                                                {__('Reset filters')}
+                                            </Button>
+                                        </Card>
+                                    ) : (
+                                        <ul className="grid divide-y divide-hairline rounded-lg border border-stroke bg-surface" data-testid="company-certificates">
+                                            {filtered.map((c) => (
+                                                <li key={c.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                                                    <div className="min-w-0">
+                                                        <p className="break-words text-sm">
+                                                            <span className="font-medium">{c.name}</span>
+                                                            <span className="text-label-3"> · {c.kind === 'path' ? __('Path') : __('Course')} · </span>
+                                                            <span className="text-label-2">{c.title}</span>
+                                                        </p>
+                                                        <p className="mt-0.5 text-xs text-label-3">
+                                                            {finishedOn(c)} · <span className="font-mono">{c.code}</span>
+                                                        </p>
+                                                        {c.revoked && (
+                                                            <p className="mt-1 break-words text-xs text-destructive">
+                                                                {__('Revoked by :name on :date: :reason', { name: c.revoked_by, date: dateOf(c.revoked_at), reason: c.revoked_reason })}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                                                        <State certificate={c} />
+                                                        <PdfLink certificate={c} base={base} />
+                                                        <a className={badgeLink} href={c.verify_url} target="_blank" rel="noreferrer"><ExternalLink className="size-3.5" />{__('Public page')}</a>
+                                                        {c.revoked
+                                                            ? <button type="button" className={badgeLink} onClick={() => restore(c)}><RotateCcw className="size-3.5" />{__('Restore the certificate')}</button>
+                                                            : <button type="button" className={cn(badgeLink, 'text-destructive')} onClick={() => setRevoking(c)}><ShieldX className="size-3.5" />{__('Revoke')}</button>}
+                                                    </div>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </>
                             )}
                     </section>
                 </div>

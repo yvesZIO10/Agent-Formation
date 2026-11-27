@@ -6001,5 +6001,22 @@
   "Excluded from AI creations": "Exclu des créations IA",
   "Actions": "Actions",
   "Inspect & edit": "Inspecter et modifier",
-  "Pin": "Épingler"
+  "Pin": "Épingler",
+  "1 certificate": "1 attestation",
+  ":count certificates": ":count attestations",
+  "Learners": "Apprenants",
+  "Courses & paths": "Formations et parcours",
+  "Recent codes": "Codes récents",
+  "Certificate codes": "Codes d’attestation",
+  "Search by learner, course, path or code…": "Rechercher un apprenant, une formation, un parcours ou un code…",
+  "Search by course, path or code…": "Rechercher une formation, un parcours ou un code…",
+  "Search certificates": "Rechercher dans les attestations",
+  "No suggestion matches your search.": "Aucune suggestion ne correspond à votre recherche.",
+  "No certificate matches your search.": "Aucune attestation ne correspond à votre recherche.",
+  "Reset filters": "Réinitialiser les filtres",
+  "Valid certificates": "Valides",
+  "Revoked certificates": "Révoquées",
+  "Suggestions": "Suggestions",
+  "↑↓ to navigate · Enter to pick": "↑↓ naviguer · Entrée sélectionner",
+  "Esc to close": "Échap fermer"
 }
