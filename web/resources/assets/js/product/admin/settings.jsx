@@ -14,6 +14,7 @@ import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
 import { Input, Label, NumberInput, Textarea } from '../ui/input';
 import { Alert, Badge, Card, badgeLink } from '../ui/misc';
+import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
 import { adminApi } from './lib';
@@ -443,8 +444,21 @@ const PAGES = () => ({
                         options: opts([['brise', __('Brise (French, feminine)')], ['sillage', __('Sillage (French, masculine)')], ['marin', 'Marin'], ['cedar', 'Cedar']]),
                         hint: __('Applied to new webinars unless the company sets its own default.'),
                     },
-                    { key: 'webinar.default_duration_min', type: 'number', min: 5, max: 240, default: '30', label: __('Default duration (min)') },
-                    txt('webinar.default_timezone', __('Default time zone'), { default: 'Europe/Paris', placeholder: 'Europe/Paris' }),
+                    {
+                        key: 'webinar.default_duration_min',
+                        type: 'select',
+                        default: '30',
+                        label: __('Default duration (min)'),
+                        options: ({ options }) => webinarDurationOptions({ current: options?.webinar?.default_duration_min }),
+                        hint: __('Up to 60 min (live GPT-Live session ceiling).'),
+                    },
+                    {
+                        key: 'webinar.default_timezone',
+                        type: 'select',
+                        default: 'Europe/Paris',
+                        label: __('Default time zone'),
+                        options: ({ options }) => timezoneOptions({ current: options?.webinar?.default_timezone }),
+                    },
                 ],
             },
         ],

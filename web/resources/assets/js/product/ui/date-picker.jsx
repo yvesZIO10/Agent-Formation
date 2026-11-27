@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
+import { Button } from './button';
 import { IconButton } from './icon-button';
 import { badgeLink } from './misc';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
+import { Select } from './select';
 
 /** « 2026-11-20 » and back, in the local day: never a time zone in between. */
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -15,11 +17,39 @@ const parse = (day) => {
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const lang = () => document.documentElement.lang || 'fr';
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const pad2 = (n) => String(n).padStart(2, '0');
+
+const HOURS = Array.from({ length: 24 }, (_, h) => ({ value: pad2(h), label: `${pad2(h)} h` }));
+const MINUTE_STEPS = ['00', '15', '30', '45'];
+
+function splitDateTime(raw, fallbackTime = '10:00') {
+    const [defH = '10', defM = '00'] = String(fallbackTime || '10:00').split(':');
+    const clean = String(raw || '').trim();
+    if (!clean) {
+        return { day: '', hour: pad2(Number(defH) || 0), minute: pad2(Number(defM) || 0) };
+    }
+    const [datePart = '', timePart = ''] = clean.split(/[T ]/);
+    const [h, m] = timePart.split(':');
+    const validH = h !== undefined && h !== '' && !Number.isNaN(Number(h)) ? pad2(Math.min(23, Math.max(0, Number(h)))) : pad2(Number(defH) || 0);
+    const validM = m !== undefined && m !== '' && !Number.isNaN(Number(m)) ? pad2(Math.min(59, Math.max(0, Number(m)))) : pad2(Number(defM) || 0);
+    return { day: parse(datePart) ? datePart : '', hour: validH, minute: validM };
+}
 
 /** The day as it is read: « 20 novembre 2026 ». */
 export const longDay = (day) => {
     const d = parse(day);
     return d ? d.toLocaleDateString(lang(), { dateStyle: 'long' }) : '';
+};
+
+/** Date & local time as it is read: « 20 nov. 2026 · 14:00 ». */
+export const longDateTime = (value) => {
+    const { day, hour, minute } = splitDateTime(value);
+    const d = parse(day);
+    if (!d) {
+        return '';
+    }
+    const label = d.toLocaleDateString(lang(), { dateStyle: 'medium' });
+    return `${label} · ${hour}:${minute}`;
 };
 
 /**
@@ -72,7 +102,120 @@ export function DatePicker({ id, name, value, defaultValue = '', onChange, min, 
     );
 }
 
-function Calendar({ day, min, max, onPick, onClear }) {
+/**
+ * Date + local time picker built on the exact same Calendar & Select primitives (no native
+ * browser datetime-local input). Controlled or uncontrolled; emits « YYYY-MM-DDTHH:MM » or « ».
+ */
+export function DateTimePicker({
+    id,
+    name,
+    value,
+    defaultValue = '',
+    onChange,
+    min,
+    max,
+    placeholder,
+    clearable = true,
+    defaultTime = '10:00',
+    className,
+    'aria-invalid': invalid,
+    'aria-label': label,
+}) {
+    const [own, setOwn] = useState(defaultValue);
+    const current = value ?? own;
+    const [open, setOpen] = useState(false);
+    const { day, hour, minute } = splitDateTime(current, defaultTime);
+    const today = iso(new Date());
+
+    const choose = (next) => {
+        if (value === undefined) {
+            setOwn(next);
+        }
+        onChange?.(next);
+    };
+
+    const minutes = MINUTE_STEPS.includes(minute)
+        ? MINUTE_STEPS
+        : [...MINUTE_STEPS, minute].sort();
+    const minuteOptions = minutes.map((m) => ({ value: m, label: m }));
+
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger
+                id={id}
+                type="button"
+                aria-label={label}
+                aria-invalid={invalid || undefined}
+                className={cn(
+                    'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-left text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 aria-invalid:border-destructive data-[state=open]:border-label-3',
+                    className,
+                )}
+            >
+                <span className={cn('min-w-0 flex-1 truncate tabular-nums', !day && 'text-label-4')}>
+                    {day ? longDateTime(`${day}T${hour}:${minute}`) : (placeholder ?? __('Choose a date and time'))}
+                </span>
+                <CalendarDays className="size-4 shrink-0 text-label-3" aria-hidden />
+            </PopoverTrigger>
+            {name && <input type="hidden" name={name} value={current} />}
+            <PopoverContent
+                className="w-[19.5rem]"
+                onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.querySelector('[data-day][tabindex="0"]')?.focus(); }}
+            >
+                <Calendar
+                    day={day}
+                    min={min}
+                    max={max}
+                    onPick={(nextDay) => choose(`${nextDay}T${hour}:${minute}`)}
+                    onClear={null}
+                    hideFooter
+                />
+                <div className="mt-3 flex items-center gap-2 border-t border-hairline pt-3">
+                    <Clock className="size-4 shrink-0 text-label-3" aria-hidden />
+                    <span className="text-xs font-medium text-label-2">{__('Time')}</span>
+                    <div className="ml-auto flex items-center gap-1.5">
+                        <Select
+                            aria-label={__('Hour')}
+                            className="w-[5.25rem]"
+                            value={hour}
+                            onValueChange={(nextH) => choose(`${day || today}T${nextH}:${minute}`)}
+                            options={HOURS}
+                        />
+                        <span className="text-sm text-label-3" aria-hidden>:</span>
+                        <Select
+                            aria-label={__('Minutes')}
+                            className="w-[4.5rem]"
+                            value={minute}
+                            onValueChange={(nextM) => choose(`${day || today}T${hour}:${nextM}`)}
+                            options={minuteOptions}
+                        />
+                    </div>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-3">
+                    <div className="flex items-center gap-3">
+                        {clearable && day && (
+                            <button type="button" className={badgeLink} onClick={() => { choose(''); setOpen(false); }}>
+                                {__('Clear')}
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            className={badgeLink}
+                            disabled={(min && today < min) || (max && today > max)}
+                            onClick={() => choose(`${today}T${hour}:${minute}`)}
+                        >
+                            {__('Today')}
+                        </button>
+                    </div>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
+                        {__('Done')}
+                    </Button>
+                </div>
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+function Calendar({ day, min, max, onPick, onClear, hideFooter = false }) {
     const today = iso(new Date());
     const start = parse(day) ?? parse(min && min > today ? min : today);
     const [month, setMonth] = useState(new Date(start.getFullYear(), start.getMonth(), 1));
@@ -161,10 +304,12 @@ function Calendar({ day, min, max, onPick, onClear }) {
                     );
                 })}
             </div>
-            <div className="flex items-center justify-between gap-2">
-                {onClear ? <button type="button" className={badgeLink} onClick={onClear}>{__('Clear')}</button> : <span />}
-                <button type="button" className={badgeLink} disabled={closed(today)} onClick={() => onPick(today)}>{__('Today')}</button>
-            </div>
+            {!hideFooter && (
+                <div className="flex items-center justify-between gap-2">
+                    {onClear ? <button type="button" className={badgeLink} onClick={onClear}>{__('Clear')}</button> : <span />}
+                    <button type="button" className={badgeLink} disabled={closed(today)} onClick={() => onPick(today)}>{__('Today')}</button>
+                </div>
+            )}
         </div>
     );
 }

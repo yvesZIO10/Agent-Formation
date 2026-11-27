@@ -5824,5 +5824,9 @@
   "Variables:": "Variables :",
   "Add parameter": "Ajouter un paramètre",
   "Parameter name": "Nom du paramètre",
-  "Link copied — switch status to Scheduled or Live before sharing it (drafts return 404).": "Lien copié — passez le statut à Planifié ou En direct avant de le partager (un brouillon renvoie 404)."
+  "Link copied — switch status to Scheduled or Live before sharing it (drafts return 404).": "Lien copié — passez le statut à Planifié ou En direct avant de le partager (un brouillon renvoie 404).",
+  "Choose a date and time": "Choisir une date et une heure",
+  "Time": "Heure",
+  "Hour": "Heure",
+  "Up to 60 min (live GPT-Live session ceiling).": "Jusqu'à 60 min (limite d'une session live GPT-Live)."
 }

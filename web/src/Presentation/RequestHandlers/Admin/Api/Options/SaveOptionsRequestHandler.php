@@ -249,8 +249,8 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         }
         if (array_key_exists('default_duration_min', $wb) && $wb['default_duration_min'] !== '') {
             $dur = $wb['default_duration_min'];
-            if (!is_numeric($dur) || (int) $dur < 5 || (int) $dur > 240) {
-                throw new UnprocessableEntityException('Give a value from 5 to 240.', 'webinar.default_duration_min');
+            if (!is_numeric($dur) || (int) $dur < 5 || (int) $dur > 60) {
+                throw new UnprocessableEntityException('Give a value from 5 to 60.', 'webinar.default_duration_min');
             }
             $wb['default_duration_min'] = (int) $dur;
         }

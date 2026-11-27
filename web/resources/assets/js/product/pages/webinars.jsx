@@ -9,9 +9,11 @@ import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader } 
 import { api, canSeeTeams, humanError, instantOf, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
+import { DateTimePicker } from '../ui/date-picker';
 import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
-import { Input, Label, Textarea } from '../ui/input';
+import { Input, Label, NumberInput, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
+import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
 
 const STATUS_META = () => ({
@@ -161,13 +163,11 @@ function CreateWebinarDialog({ workspace, onCreated }) {
                         </div>
                         <div className="grid gap-1.5">
                             <Label htmlFor="wb-new-dur">{__('Duration (min)')}</Label>
-                            <Input
+                            <Select
                                 id="wb-new-dur"
-                                type="number"
-                                min={5}
-                                max={240}
                                 value={durationMin}
-                                onChange={(e) => setDurationMin(e.target.value)}
+                                onValueChange={setDurationMin}
+                                options={webinarDurationOptions({ current: durationMin })}
                             />
                         </div>
                     </div>
@@ -1229,15 +1229,31 @@ export function WebinarStudio() {
                                 <div className="grid gap-3 sm:grid-cols-3">
                                     <div className="grid gap-1.5">
                                         <Label htmlFor="wb-start">{__('Start date & time')}</Label>
-                                        <Input id="wb-start" type="datetime-local" value={meta.starts_at} onChange={(e) => setMeta((m) => ({ ...m, starts_at: e.target.value }))} />
+                                        <DateTimePicker
+                                            id="wb-start"
+                                            value={meta.starts_at}
+                                            onChange={(starts_at) => setMeta((m) => ({ ...m, starts_at }))}
+                                        />
                                     </div>
                                     <div className="grid gap-1.5">
                                         <Label htmlFor="wb-dur">{__('Duration (min)')}</Label>
-                                        <Input id="wb-dur" type="number" min={5} max={240} value={meta.duration_min} onChange={(e) => setMeta((m) => ({ ...m, duration_min: e.target.value }))} />
+                                        <Select
+                                            id="wb-dur"
+                                            value={meta.duration_min}
+                                            onValueChange={(duration_min) => setMeta((m) => ({ ...m, duration_min }))}
+                                            options={webinarDurationOptions({ current: meta.duration_min })}
+                                        />
                                     </div>
                                     <div className="grid gap-1.5">
                                         <Label htmlFor="wb-seats">{__('Max seats')}</Label>
-                                        <Input id="wb-seats" type="number" min={1} value={meta.max_seats} onChange={(e) => setMeta((m) => ({ ...m, max_seats: e.target.value }))} placeholder={__('Unlimited')} />
+                                        <NumberInput
+                                            id="wb-seats"
+                                            min={1}
+                                            max={100000}
+                                            value={meta.max_seats}
+                                            onChange={(e) => setMeta((m) => ({ ...m, max_seats: e.target.value }))}
+                                            placeholder={__('Unlimited')}
+                                        />
                                     </div>
                                 </div>
                                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1247,7 +1263,12 @@ export function WebinarStudio() {
                                     </div>
                                     <div className="grid gap-1.5">
                                         <Label htmlFor="wb-tz">{__('Time zone')}</Label>
-                                        <Input id="wb-tz" value={meta.timezone} onChange={(e) => setMeta((m) => ({ ...m, timezone: e.target.value }))} />
+                                        <Select
+                                            id="wb-tz"
+                                            value={meta.timezone}
+                                            onValueChange={(timezone) => setMeta((m) => ({ ...m, timezone }))}
+                                            options={timezoneOptions({ current: meta.timezone })}
+                                        />
                                     </div>
                                 </div>
                                 <div className="grid gap-1.5">

@@ -3,7 +3,7 @@ import { CircleAlert, ShieldOff } from 'lucide-react';
 import { __ } from '../base/translate';
 import { humanError, useSubmit } from './lib';
 import { Button } from './ui/button';
-import { DatePicker } from './ui/date-picker';
+import { DatePicker, DateTimePicker } from './ui/date-picker';
 import { Dialog, DialogClose, DialogContent } from './ui/dialog';
 import { Input, Label, NumberInput } from './ui/input';
 import { Alert, Card, Skeleton } from './ui/misc';
@@ -67,6 +67,20 @@ export function DateField({ label, name, hint, error, ...props }) {
         <div className="grid content-start gap-1.5">
             <Label htmlFor={name}>{label}</Label>
             <DatePicker id={name} name={name} aria-invalid={invalid || undefined} {...props} />
+            {invalid
+                ? <p className="text-xs text-destructive">{humanError(error)}</p>
+                : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        </div>
+    );
+}
+
+/** A date and local time, as Field: its label, our calendar & time selectors, its hint or error. */
+export function DateTimeField({ label, name, hint, error, ...props }) {
+    const invalid = error && error.param === name;
+    return (
+        <div className="grid content-start gap-1.5">
+            <Label htmlFor={name}>{label}</Label>
+            <DateTimePicker id={name} name={name} aria-invalid={invalid || undefined} {...props} />
             {invalid
                 ? <p className="text-xs text-destructive">{humanError(error)}</p>
                 : hint && <p className="text-xs text-muted-foreground">{hint}</p>}

@@ -42,7 +42,7 @@ final class DraftWebinarTool implements ConversationTool
                     'description' => ['type' => 'string', 'description' => 'Description complète affichée sur la page d’inscription.'],
                     'schedule_mode' => ['type' => 'string', 'enum' => Webinars::SCHEDULE_MODES, 'description' => 'fixed (heure fixe), evergreen (à la demande) ou both.'],
                     'starts_at' => ['type' => 'string', 'description' => 'Date/heure ISO-8601 optionnelle (ex. 2026-12-03T14:00:00+01:00).'],
-                    'duration_min' => ['type' => 'integer', 'description' => 'Durée estimée en minutes (5 à 240, défaut 30).'],
+                    'duration_min' => ['type' => 'integer', 'enum' => Webinars::DURATION_PRESETS, 'description' => 'Durée en minutes parmi les paliers supportés par la session live (10, 15, 20, 30, 45 ou 60, défaut 30).'],
                     'voice' => ['type' => 'string', 'enum' => ['brise', 'sillage', 'marin', 'cedar'], 'description' => 'Voix GPT-Live de l’animateur IA.'],
                     'presenter_instructions' => ['type' => 'string', 'description' => 'Consignes de ton, public cible et règles de réponse aux interruptions pendant le direct.'],
                     'cta' => [
