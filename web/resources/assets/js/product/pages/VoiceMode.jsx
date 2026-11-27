@@ -19,6 +19,7 @@ import {
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
+import { Tooltip } from '../ui/tooltip';
 
 /**
  * Persistent App-Wide Live Voice Engine + Studio Console Redesign.
@@ -1420,24 +1421,26 @@ export function FloatingVoiceDock() {
                     >
                         {muted ? <MicOff className="size-3.5" /> : <Mic className="size-3.5" />}
                     </button>
-                    <button
-                        type="button"
-                        onClick={() => navigate(owner.returnTo || `/app/chat/${owner.id}`)}
-                        title="Revenir à la conversation"
-                        aria-label="Revenir à la conversation"
-                        className="grid size-8 place-items-center rounded-full border border-stroke bg-fill-1 text-label-1 transition hover:bg-fill-2"
-                    >
-                        <ArrowUpRight className="size-3.5" />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={voice.stop}
-                        title="Terminer l'appel"
-                        aria-label="Terminer l'appel"
-                        className="grid size-8 place-items-center rounded-full bg-destructive/10 text-destructive transition hover:bg-destructive hover:text-white"
-                    >
-                        <PhoneOff className="size-3.5" />
-                    </button>
+                    <Tooltip label="Revenir à la conversation" side="top">
+                        <button
+                            type="button"
+                            onClick={() => navigate(owner.returnTo || `/app/chat/${owner.id}`)}
+                            aria-label="Revenir à la conversation"
+                            className="grid size-8 place-items-center rounded-full border border-stroke bg-fill-1 text-label-1 transition hover:bg-fill-2"
+                        >
+                            <ArrowUpRight className="size-3.5" />
+                        </button>
+                    </Tooltip>
+                    <Tooltip label="Terminer l'appel" side="top">
+                        <button
+                            type="button"
+                            onClick={voice.stop}
+                            aria-label="Terminer l'appel"
+                            className="grid size-8 place-items-center rounded-full bg-destructive/10 text-destructive transition hover:bg-destructive hover:text-white"
+                        >
+                            <PhoneOff className="size-3.5" />
+                        </button>
+                    </Tooltip>
                 </div>
             </div>
         </aside>

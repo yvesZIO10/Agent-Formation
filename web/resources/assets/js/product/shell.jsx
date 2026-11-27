@@ -16,6 +16,7 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import { IconButton } from './ui/icon-button';
+import { Tooltip } from './ui/tooltip';
 import { Alert, badgeLink } from './ui/misc';
 
 const Session = createContext(null);
@@ -470,7 +471,11 @@ function CompanySwitcher({ user, reload }) {
     const current = user.workspace;
 
     if (companies.length < 2) {
-        return <p className="truncate px-2 text-sm text-label-3" title={current?.name}>{current?.is_personal ? __('No company') : current?.name}</p>;
+        return (
+            <Tooltip label={current?.is_personal ? null : current?.name} side="right">
+                <p className="truncate px-2 text-sm text-label-3">{current?.is_personal ? __('No company') : current?.name}</p>
+            </Tooltip>
+        );
     }
 
     const choose = async (id) => {

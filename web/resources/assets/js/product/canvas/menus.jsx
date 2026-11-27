@@ -10,6 +10,7 @@ import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
+import { Tooltip } from '../ui/tooltip';
 import { markdown } from './extensions.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
@@ -153,17 +154,18 @@ export const SlashCommand = Extension.create({
 
 function MarkButton({ editor, mark, icon: Icon, label, onClick }) {
     return (
-        <button
-            type="button"
-            title={label}
-            aria-label={label}
-            aria-pressed={editor.isActive(mark)}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={onClick}
-            className={cn('grid size-8 place-items-center rounded-md text-label-2 hover:bg-fill-1 hover:text-label-1', editor.isActive(mark) && 'bg-fill-2 text-label-1')}
-        >
-            <Icon className="size-4" />
-        </button>
+        <Tooltip label={label} side="top">
+            <button
+                type="button"
+                aria-label={label}
+                aria-pressed={editor.isActive(mark)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={onClick}
+                className={cn('grid size-8 place-items-center rounded-md text-label-2 hover:bg-fill-1 hover:text-label-1', editor.isActive(mark) && 'bg-fill-2 text-label-1')}
+            >
+                <Icon className="size-4" />
+            </button>
+        </Tooltip>
     );
 }
 

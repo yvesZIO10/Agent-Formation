@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AudioLines, Captions, ChevronLeft, ChevronRight, Clapperboard, FileText, Film, Images, ListOrdered, ListVideo, Loader2, Maximize2, Music, Sparkles, TriangleAlert } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
+import { Tooltip } from '../ui/tooltip';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 const VideoSteps = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.VideoSteps })));
@@ -48,18 +49,19 @@ function StoryboardViewer({ frames, activeIndex, onSelect, onZoom, footer }) {
     return (
         <div className="grid min-w-0 gap-3" data-testid="canvas-video-storyboard">
             <div className="group relative flex items-center justify-center overflow-hidden rounded-xl border border-hairline bg-fill-1/80 p-3">
-                <button
-                    type="button"
-                    onClick={() => onZoom?.(currentUrl)}
-                    className="relative block max-w-full cursor-zoom-in focus:outline-none"
-                    title="Agrandir l'aperçu"
-                >
-                    <img
-                        src={currentUrl}
-                        alt={__('Frame :n', { n: idx + 1 })}
-                        className="max-h-[min(56vh,520px)] max-w-full rounded-lg object-contain shadow-[0_2px_12px_rgba(0,0,0,0.08)]"
-                    />
-                </button>
+                <Tooltip label="Agrandir l'aperçu" side="top">
+                    <button
+                        type="button"
+                        onClick={() => onZoom?.(currentUrl)}
+                        className="relative block max-w-full cursor-zoom-in focus:outline-none"
+                    >
+                        <img
+                            src={currentUrl}
+                            alt={__('Frame :n', { n: idx + 1 })}
+                            className="max-h-[min(56vh,520px)] max-w-full rounded-lg object-contain shadow-[0_2px_12px_rgba(0,0,0,0.08)]"
+                        />
+                    </button>
+                </Tooltip>
                 {count > 1 && (
                     <>
                         <button

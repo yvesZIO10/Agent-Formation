@@ -11,6 +11,7 @@ import { Button } from '../ui/button';
 import { ChatHeader } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
 import { Badge, badgeLink } from '../ui/misc';
+import { Tooltip } from '../ui/tooltip';
 import { fileSize } from '../course-files';
 import { contents } from './courses';
 import { duration } from './library';
@@ -57,17 +58,17 @@ function Sections({ course, lessons, current, onOpen, progress = {} }) {
                     const open = one.id === current;
                     return (
                         <li key={one.id}>
-                            <button
-                                type="button"
-                                aria-current={open ? 'step' : undefined}
-                                onClick={() => onOpen(one.id)}
-                                disabled={one.locked}
-                                title={one.locked ? closedTitle(course) : undefined}
-                                className={cn(
-                                    'relative flex w-full items-start gap-3 px-4 py-2 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
-                                    open ? 'bg-fill-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : 'hover:bg-fill-1 disabled:hover:bg-transparent',
-                                )}
-                            >
+                            <Tooltip label={one.locked ? closedTitle(course) : null} side="left">
+                                <button
+                                    type="button"
+                                    aria-current={open ? 'step' : undefined}
+                                    onClick={() => onOpen(one.id)}
+                                    disabled={one.locked}
+                                    className={cn(
+                                        'relative flex w-full items-start gap-3 px-4 py-2 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
+                                        open ? 'bg-fill-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : 'hover:bg-fill-1 disabled:hover:bg-transparent',
+                                    )}
+                                >
                                 {one.locked && <Lock className="mt-0.5 size-4 shrink-0 text-label-3" aria-label={__('Locked')} />}
                                 {!one.locked && (progress?.[one.id]?.completed
                                     ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Lesson completed')} />
@@ -86,6 +87,7 @@ function Sections({ course, lessons, current, onOpen, progress = {} }) {
                                     </span>
                                 </span>
                             </button>
+                            </Tooltip>
                         </li>
                     );
                 })}
@@ -578,47 +580,48 @@ function useResizableRailWidth(containerRef) {
 /** Tactile vertical drag divider along the left edge of the docked chat panel. */
 function RailResizeHandle({ resizing, onPointerDown, onDoubleClick, onStep }) {
     return (
-        <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={__('Resize assistant panel')}
-            tabIndex={0}
-            title={__('Drag to resize · Double-click to reset')}
-            data-testid="assistant-rail-resize"
-            onPointerDown={onPointerDown}
-            onDoubleClick={onDoubleClick}
-            onKeyDown={(e) => {
-                if (e.key === 'ArrowLeft') {
-                    e.preventDefault();
-                    onStep(28);
-                } else if (e.key === 'ArrowRight') {
-                    e.preventDefault();
-                    onStep(-28);
-                } else if (e.key === 'Home') {
-                    e.preventDefault();
-                    onDoubleClick();
-                }
-            }}
-            className="group relative z-10 hidden w-2 -ml-1 shrink-0 cursor-col-resize select-none items-center justify-center focus-visible:outline-none lg:flex"
-        >
-            <span
-                className={cn(
-                    'h-full w-px transition-all duration-150',
-                    resizing ? 'w-[3px] bg-primary' : 'bg-hairline group-hover:w-[3px] group-hover:bg-primary/60 group-focus-visible:w-[3px] group-focus-visible:bg-primary',
-                )}
-            />
-            <span
-                className={cn(
-                    'pointer-events-none absolute top-1/2 flex h-10 w-1.5 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-full border border-stroke bg-surface shadow-xs transition-opacity duration-150',
-                    resizing ? 'opacity-100 border-primary/50' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
-                )}
-                aria-hidden
+        <Tooltip label={__('Drag to resize · Double-click to reset')} side="left" disabled={resizing}>
+            <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={__('Resize assistant panel')}
+                tabIndex={0}
+                data-testid="assistant-rail-resize"
+                onPointerDown={onPointerDown}
+                onDoubleClick={onDoubleClick}
+                onKeyDown={(e) => {
+                    if (e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        onStep(28);
+                    } else if (e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        onStep(-28);
+                    } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        onDoubleClick();
+                    }
+                }}
+                className="group relative z-10 hidden w-2 -ml-1 shrink-0 cursor-col-resize select-none items-center justify-center focus-visible:outline-none lg:flex"
             >
-                <span className="size-0.5 rounded-full bg-label-3" />
-                <span className="size-0.5 rounded-full bg-label-3" />
-                <span className="size-0.5 rounded-full bg-label-3" />
-            </span>
-        </div>
+                <span
+                    className={cn(
+                        'h-full w-px transition-all duration-150',
+                        resizing ? 'w-[3px] bg-primary' : 'bg-hairline group-hover:w-[3px] group-hover:bg-primary/60 group-focus-visible:w-[3px] group-focus-visible:bg-primary',
+                    )}
+                />
+                <span
+                    className={cn(
+                        'pointer-events-none absolute top-1/2 flex h-10 w-1.5 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-full border border-stroke bg-surface shadow-xs transition-opacity duration-150',
+                        resizing ? 'opacity-100 border-primary/50' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
+                    )}
+                    aria-hidden
+                >
+                    <span className="size-0.5 rounded-full bg-label-3" />
+                    <span className="size-0.5 rounded-full bg-label-3" />
+                    <span className="size-0.5 rounded-full bg-label-3" />
+                </span>
+            </div>
+        </Tooltip>
     );
 }
 
@@ -1130,21 +1133,22 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                 {last
                     ? <Button variant="outline" onClick={() => setCurrent(null)}>{__('Back to the course page')}</Button>
                     : (
-                        <button
-                            type="button"
-                            onClick={() => go(index + 1)}
-                            disabled={lessons[index + 1].locked}
-                            title={lessons[index + 1].locked ? closedTitle(course) : undefined}
-                            className="group flex min-w-0 max-w-[60%] items-center gap-3 rounded-lg bg-primary px-4 py-2 text-left text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            <span className="grid min-w-0">
-                                <span className="text-xs opacity-80">{__('Next lesson')}</span>
-                                <span className="truncate text-sm font-medium">{lessons[index + 1].title}</span>
-                            </span>
-                            {lessons[index + 1].locked
-                                ? <Lock className="size-4 shrink-0" aria-label={__('Locked')} />
-                                : <ChevronRight className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />}
-                        </button>
+                        <Tooltip label={lessons[index + 1].locked ? closedTitle(course) : null} side="top" wrapperClassName="max-w-[60%]">
+                            <button
+                                type="button"
+                                onClick={() => go(index + 1)}
+                                disabled={lessons[index + 1].locked}
+                                className="group flex min-w-0 max-w-[60%] items-center gap-3 rounded-lg bg-primary px-4 py-2 text-left text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:max-w-full disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                <span className="grid min-w-0">
+                                    <span className="text-xs opacity-80">{__('Next lesson')}</span>
+                                    <span className="truncate text-sm font-medium">{lessons[index + 1].title}</span>
+                                </span>
+                                {lessons[index + 1].locked
+                                    ? <Lock className="size-4 shrink-0" aria-label={__('Locked')} />
+                                    : <ChevronRight className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />}
+                            </button>
+                        </Tooltip>
                     )}
             </div>
         </div>

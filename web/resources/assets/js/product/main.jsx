@@ -7,6 +7,7 @@ import { boot } from './lib';
 import { EmptyState } from './common';
 import { AppShell } from './shell';
 import { Button } from './ui/button';
+import { TooltipHost } from './ui/tooltip';
 import { Invitation, Login, Recovery, Reset, Signup } from './pages/auth';
 import { Home } from './pages/home';
 import { Account } from './pages/account';
@@ -157,6 +158,7 @@ function App() {
                 </Route>
                 <Route path="*" element={<NotFound />} />
             </Routes>
+            <TooltipHost />
             <Toaster position="bottom-center" theme={document.documentElement.dataset.mode} richColors closeButton />
         </BrowserRouter>
     );
