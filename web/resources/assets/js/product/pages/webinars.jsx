@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    ArrowDown, ArrowLeft, ArrowUp, Calendar, Copy, Download, ExternalLink, Film, ListOrdered, MessageSquarePlus, Plus, Radio, RefreshCw, Sparkles, Trash2, Users,
+    ArrowDown, ArrowLeft, ArrowUp, Calendar, Check, Copy, Download, ExternalLink, Film, ListOrdered, MessageSquarePlus, Plus, Radio, RefreshCw, Save, Sparkles, Trash2, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -817,8 +817,9 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
                 })}
             </div>
 
-            <div>
+            <div className="flex items-center justify-end gap-2 border-t border-hairline pt-4">
                 <Button
+                    type="button"
                     busy={savingMcp}
                     onClick={async () => {
                         setSavingMcp(true);
@@ -833,6 +834,7 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
                         }
                     }}
                 >
+                    <Save className="size-4" aria-hidden />
                     {__('Save MCP policy')}
                 </Button>
             </div>
@@ -860,6 +862,7 @@ export function WebinarStudio() {
     const tutorials = (libraryRes?.data ?? []).filter((t) => t.video?.id && t.video?.status === 'ready');
 
     const [slides, setSlides] = useState([]);
+    const [savedSlides, setSavedSlides] = useState([]);
     const [savingSlides, setSavingSlides] = useState(false);
 
     const [meta, setMeta] = useState(null);
@@ -871,7 +874,9 @@ export function WebinarStudio() {
         if (!webinar) {
             return;
         }
-        setSlides(webinar.slides ?? []);
+        const initialSlides = webinar.slides ?? [];
+        setSlides(initialSlides);
+        setSavedSlides(initialSlides);
         setMcpPolicy(webinar.mcp_policy ?? { funnel_actions: [], live_tools: [] });
         setMeta({
             title: webinar.title || '',
@@ -914,7 +919,10 @@ export function WebinarStudio() {
     const saveDeck = async () => {
         setSavingSlides(true);
         try {
-            await api('PUT', `/api/workspaces/${workspace.id}/webinars/${id}/slides`, { slides });
+            const res = await api('PUT', `/api/workspaces/${workspace.id}/webinars/${id}/slides`, { slides });
+            const persisted = res?.data?.slides ?? slides;
+            setSlides(persisted);
+            setSavedSlides(persisted);
             await reload();
             toast.success(__('Run-of-show saved.'));
         } catch (err) {
@@ -968,6 +976,8 @@ export function WebinarStudio() {
     };
 
     const statuses = STATUS_META();
+    const deckDirty = JSON.stringify(slides) !== JSON.stringify(savedSlides);
+    const totalDurationMin = Math.max(1, Math.round(slides.reduce((sum, s) => sum + (Number(s.duration_sec) || 0), 0) / 60));
     const videoOptions = [
         { value: '__none__', label: __('No video selected') },
         ...tutorials.map((t) => ({ value: t.video.id, label: t.title })),
@@ -1049,22 +1059,31 @@ export function WebinarStudio() {
 
                     {tab === 'deck' && (
                         <div className="grid gap-4" data-testid="webinar-deck-editor">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <Button variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('slide')])}>
-                                        <Plus className="size-3.5" />{__('Add slide')}
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-fill-1/60 px-3.5 py-2.5">
+                                <div className="flex items-center gap-2 text-xs font-medium text-label-2">
+                                    <span>{slides.length === 1 ? __('1 scene') : __(':n scenes', { n: slides.length })}</span>
+                                    {slides.length > 0 && (
+                                        <>
+                                            <span aria-hidden>·</span>
+                                            <span className="tabular-nums">~{totalDurationMin} min</span>
+                                        </>
+                                    )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="mr-1 text-xs text-label-3">{__('Add:')}</span>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('slide')])}>
+                                        <Plus className="size-3.5" />{__('Slide')}
                                     </Button>
-                                    <Button variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('tutorial_video')])}>
-                                        <Film className="size-3.5" />{__('Add demo video')}
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('tutorial_video')])}>
+                                        <Film className="size-3.5" />{__('Demo video')}
                                     </Button>
-                                    <Button variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('poll')])}>
-                                        <MessageSquarePlus className="size-3.5" />{__('Add poll')}
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('poll')])}>
+                                        <MessageSquarePlus className="size-3.5" />{__('Poll')}
                                     </Button>
-                                    <Button variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('cta')])}>
-                                        <Sparkles className="size-3.5" />{__('Add CTA')}
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('cta')])}>
+                                        <Sparkles className="size-3.5" />{__('CTA')}
                                     </Button>
                                 </div>
-                                <Button busy={savingSlides} onClick={saveDeck}>{__('Save run-of-show')}</Button>
                             </div>
 
                             {slides.length === 0 ? (
@@ -1186,6 +1205,42 @@ export function WebinarStudio() {
                                     ))}
                                 </div>
                             )}
+
+                            <div
+                                className="sticky bottom-3 z-20 mt-1 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stroke bg-surface/95 px-4 py-3 shadow-float backdrop-blur-sm"
+                                data-testid="webinar-deck-savebar"
+                            >
+                                <div className="flex items-center gap-2 text-xs text-label-2">
+                                    {deckDirty ? (
+                                        <>
+                                            <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
+                                            <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Check className="size-3.5 shrink-0 text-success" aria-hidden />
+                                            <span>{__('All changes saved')}</span>
+                                        </>
+                                    )}
+                                </div>
+                                <div className="ml-auto flex items-center gap-2">
+                                    {deckDirty && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            disabled={savingSlides}
+                                            onClick={() => setSlides(savedSlides)}
+                                        >
+                                            {__('Discard')}
+                                        </Button>
+                                    )}
+                                    <Button type="button" busy={savingSlides} onClick={saveDeck}>
+                                        <Save className="size-4" aria-hidden />
+                                        {__('Save run-of-show')}
+                                    </Button>
+                                </div>
+                            </div>
                         </div>
                     )}
 
@@ -1293,7 +1348,12 @@ export function WebinarStudio() {
                                         <Input id="wb-cta-url" value={meta.cta_url} onChange={(e) => setMeta((m) => ({ ...m, cta_url: e.target.value }))} placeholder="https://..." />
                                     </div>
                                 </div>
-                                <Button type="submit" busy={savingMeta} className="justify-self-start">{__('Save')}</Button>
+                                <div className="flex items-center justify-end gap-2 border-t border-hairline pt-4">
+                                    <Button type="submit" busy={savingMeta}>
+                                        <Save className="size-4" aria-hidden />
+                                        {__('Save')}
+                                    </Button>
+                                </div>
                             </form>
                         </Card>
                     )}
