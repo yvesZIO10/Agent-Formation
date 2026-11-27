@@ -416,8 +416,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
             await gathered(pc);
             if (rt.disposed) return;
 
-            const sdp = (pc.localDescription?.sdp || offer.sdp || '').trim();
-            if (!sdp) {
+            const rawSdp = pc.localDescription?.sdp || offer.sdp || '';
+            if (!rawSdp.trim()) {
                 if (!rt.disposed) {
                     setLiveError(__('Could not initialize live audio in this browser. You can still navigate slides and use written Q&A.'));
                     setLiveState('error');
@@ -427,13 +427,13 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
             const answer = await api('POST', `${apiPrefix}/session`, {
                 ...(dryRun ? {} : { token }),
-                sdp,
+                sdp: rawSdp,
             });
             if (rt.disposed) return;
             await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
         } catch (err) {
             if (!rt.disposed) {
-                setLiveError(humanError(err));
+                setLiveError(err?.code === 'voice_unavailable' && err?.message ? err.message : humanError(err));
                 setLiveState('error');
             }
         }

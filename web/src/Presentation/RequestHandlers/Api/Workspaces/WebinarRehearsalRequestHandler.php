@@ -53,10 +53,12 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
 
         try {
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/session')) {
-                $sdp = is_string($body['sdp'] ?? null) ? trim($body['sdp']) : '';
-                if ($sdp === '' || strlen($sdp) > 65536) {
+                $rawSdp = is_string($body['sdp'] ?? null) ? $body['sdp'] : '';
+                if (trim($rawSdp) === '' || strlen($rawSdp) > 65536) {
                     throw new InvalidArgumentException('Offre SDP WebRTC invalide.');
                 }
+                // RFC 4566 / Pion WebRTC requires a trailing newline on the SDP offer.
+                $sdp = str_ends_with($rawSdp, "\n") ? $rawSdp : ($rawSdp . "\r\n");
 
                 return new JsonResponse($this->live->openLiveSession($ctx, $sdp), headers: ['Cache-Control' => 'no-store']);
             }
