@@ -1,6 +1,6 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Award, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, Lock, MessageSquare, Paperclip, Radio, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, ListVideo, Lock, MessageSquare, Paperclip, Radio, Sparkles, StickyNote, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -23,6 +23,8 @@ import { QuizPlayer, previewQuiz } from './quiz-player';
 import { LearnerChat } from './assistant';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
+const LessonChapters = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.LessonChapters })));
+const LessonGuide = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.LessonGuide })));
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
 
 const icons = { tutorial: FileVideo, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks, webinar: Radio, planned: Clock };
@@ -333,12 +335,12 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
 }
 
 /** What a lesson shows, as the learner will see it. */
-function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime, quizOf, onCourseUpdated, preview = false }) {
+function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime, quizOf, onCourseUpdated, preview = false, onMediaState = null, onOpenSteps = null }) {
     const fileUrl = lesson.file ? `${base}/course-files/${lesson.file.id}/content` : null;
     switch (lesson.type) {
         case 'tutorial':
             return lesson.video_id
-                ? <Suspense fallback={<Loading />}><Player apiBase={base} mediaId={lesson.video_id} startAt={startAt} onTime={onTime} /></Suspense>
+                ? <Suspense fallback={<Loading />}><Player apiBase={base} mediaId={lesson.video_id} layout="lesson" startAt={startAt} onTime={onTime} onMediaState={onMediaState} onOpenSteps={onOpenSteps} /></Suspense>
                 : null;
         case 'video':
             return lesson.file?.status === 'ready'
@@ -485,9 +487,12 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     const [current, setCurrent] = useState(initial);
     // A moment asked by a note or a question: the lesson opens there, its player started again.
     const [seek, setSeek] = useState(initial && initialAt !== null ? { lesson: initial, at: initialAt, n: 0 } : null);
-    // Beside a lesson: the questions of the course, or one's own notes (the Assistant is always docked beside the course).
-    // The forum and the announcements may be closed to the buyers of the market place: their notes stay.
-    const [pane, setPane] = useState(community ? 'questions' : 'notes');
+    // Unified Lesson Hub tab: keeps steps, written guide, questions, notes and resources in one stable frame.
+    const [pane, setPane] = useState(question ? 'questions' : null);
+    const [visitedPanes, setVisitedPanes] = useState(() => new Set(question ? ['questions'] : []));
+    const [mediaState, setMediaState] = useState(null);
+    const [questionCount, setQuestionCount] = useState(null);
+    const [noteCount, setNoteCount] = useState(null);
     // Right docked panel beside the course & video (YouTube Gemini style): open by default when assistant is available.
     const [railOpen, setRailOpen] = useState(true);
     const [railTab, setRailTab] = useState('assistant');
@@ -507,8 +512,19 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
         setSeek((s) => ({ lesson: id, at: ms, n: (s?.n ?? 0) + 1 }));
         setCurrent(id);
     };
-    // Another lesson, or the page of the course: read from its top, not where the last one was left.
+    const handleMediaState = useCallback((next) => setMediaState(next), []);
+    const openStepsTab = useCallback(() => {
+        setPane('steps');
+        setVisitedPanes((prev) => (prev.has('steps') ? prev : new Set([...prev, 'steps'])));
+    }, []);
+    const selectPane = useCallback((next) => {
+        setPane(next);
+        setVisitedPanes((prev) => (prev.has(next) ? prev : new Set([...prev, next])));
+    }, []);
+    // Another lesson, or the page of the course: read from its top, reset per-lesson video metadata.
     useEffect(() => {
+        setMediaState(null);
+        setQuestionCount(null);
         top.current?.scrollIntoView({ block: 'start' });
     }, [current]);
     // A lesson opened is where « Resume » leads.
@@ -673,8 +689,26 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
         );
     }
 
-    // A lesson: its content, the docked Assistant + Programme panel beside it, and navigation below.
+    // A lesson: its content, ONE unified tabbed hub below it (Steps, Guide, Questions, Notes, Resources), and navigation.
     const downloadable = lesson.downloadable && lesson.file;
+    const resourceCount = (downloadable ? 1 : 0) + (lesson.resources?.length || 0);
+    const matchingMedia = lesson.type === 'tutorial' && mediaState?.mediaId === lesson.video_id ? mediaState : null;
+    const expectSteps = Boolean(lesson.type === 'tutorial' && lesson.video_id && !lesson.locked && (!matchingMedia || matchingMedia.media?.chapters?.length > 0));
+    const hasGuide = Boolean(matchingMedia?.media?.guide && !lesson.locked);
+    const hasQuestions = Boolean(onRecord && !lesson.locked && community);
+    const hasNotes = Boolean(onRecord && !lesson.locked);
+    const hasResources = resourceCount > 0;
+
+    const hubTabs = [
+        ...(expectSteps ? [{ key: 'steps', label: __('Steps'), icon: ListVideo, count: matchingMedia?.media?.chapters?.length ?? null }] : []),
+        ...(hasGuide ? [{ key: 'guide', label: __('Written guide'), icon: BookOpen, count: null }] : []),
+        ...(hasQuestions ? [{ key: 'questions', label: __('Questions'), icon: MessageSquare, count: questionCount }] : []),
+        ...(hasNotes ? [{ key: 'notes', label: __('My notes'), icon: StickyNote, count: noteCount }] : []),
+        ...(hasResources ? [{ key: 'resources', label: __('Resources'), icon: Paperclip, count: resourceCount }] : []),
+    ];
+    const activePane = hubTabs.some((t) => t.key === pane) ? pane : (hubTabs[0]?.key ?? null);
+    const showQuestionsMounted = hasQuestions && (activePane === 'questions' || visitedPanes.has('questions'));
+    const showNotesMounted = hasNotes && (activePane === 'notes' || visitedPanes.has('notes'));
     const last = index === lessons.length - 1;
     const mine = progress?.[lesson.id];
     // Played again from where it was left, unless it was left at its very end.
@@ -781,65 +815,116 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                         {index > 0 && !course.waiting_for && !course.on_sale && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
                     </div>
                 )
-                : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} courseId={course.id} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} onCourseUpdated={onCourseUpdated} preview={!onRecord} />}
+                : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} courseId={course.id} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} onCourseUpdated={onCourseUpdated} preview={!onRecord} onMediaState={handleMediaState} onOpenSteps={openStepsTab} />}
             {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && (
                 mine?.completed
                     ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
                     : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>
             )}
-            {(downloadable || lesson.resources?.length > 0) && (
-                <section className="flex flex-wrap items-center gap-2 rounded-xl border border-stroke p-4">
-                    <h2 className="w-full font-sans text-sm font-semibold">{__('Resources')}</h2>
-                    {downloadable && (
-                        <a href={`${base}/course-files/${lesson.file.id}/content?download=1`} className={cn(badgeLink, 'max-w-full')}>
-                            <Download className="size-3 text-label-2" /><span className="truncate">{lesson.file.name}</span><span className="font-normal text-label-3">{fileSize(lesson.file.size)}</span>
-                        </a>
-                    )}
-                    {lesson.resources?.map((resource) => (
-                        <a key={resource.id} href={`${base}/course-files/${resource.file.id}/content`} className={cn(badgeLink, 'max-w-full')}>
-                            <Paperclip className="size-3 text-label-2" /><span className="truncate">{resource.file.name}</span><span className="font-normal text-label-3">{fileSize(resource.file.size)}</span>
-                        </a>
-                    ))}
-                </section>
-            )}
-            {onRecord && !lesson.locked && (
-                <section className="grid gap-3 rounded-xl border border-stroke p-4">
-                    <div role="tablist" aria-label={__('Beside the lesson')} className="flex gap-1 border-b border-hairline">
-                        {[...(community ? [['questions', __('Questions')]] : []), ['notes', __('My notes')]].map(([key, label]) => (
-                            <button
-                                key={key}
-                                type="button"
-                                role="tab"
-                                aria-selected={pane === key}
-                                onClick={() => setPane(key)}
-                                className={cn('-mb-px border-b-2 px-3 pb-2 text-sm transition-colors duration-150', pane === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
-                            >
-                                {label}
-                            </button>
-                        ))}
+            {hubTabs.length > 0 && (
+                <section className="overflow-hidden rounded-xl border border-stroke bg-surface" data-testid="lesson-hub">
+                    <div role="tablist" aria-label={__('Beside the lesson')} className="chat-scroll flex items-center gap-1 overflow-x-auto border-b border-hairline px-3 pt-1.5">
+                        {hubTabs.map(({ key, label, icon: TabIcon, count }) => {
+                            const selected = activePane === key;
+                            return (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={selected}
+                                    onClick={() => selectPane(key)}
+                                    data-testid={`lesson-tab-${key}`}
+                                    className={cn(
+                                        '-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 pb-2.5 pt-1.5 text-sm transition-colors duration-150',
+                                        selected ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1',
+                                    )}
+                                >
+                                    <TabIcon className={cn('size-3.5', selected ? 'text-primary' : 'text-label-3')} aria-hidden />
+                                    <span>{label}</span>
+                                    {count !== null && count > 0 && (
+                                        <span className={cn('rounded-full px-1.5 py-px text-[11px] tabular-nums', selected ? 'bg-primary/10 font-medium text-primary' : 'bg-fill-1 text-label-3')}>
+                                            {count}
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
                     </div>
-                    {pane === 'questions' && (
-                        <LessonQuestions
-                            key={lesson.id}
-                            path={`${base}/catalogue/${course.id}`}
-                            lesson={lesson}
-                            playing={plays(lesson)}
-                            now={() => at.current}
-                            onJump={jump}
-                            initial={lesson.id === initial ? question : null}
-                        />
-                    )}
-                    {pane === 'notes' && (
-                        <LessonNotes
-                            path={`${base}/catalogue/${course.id}`}
-                            lesson={lesson}
-                            lessons={lessons}
-                            playing={['tutorial', 'video', 'audio'].includes(lesson.type)}
-                            now={() => at.current}
-                            onJump={jump}
-                            bare
-                        />
-                    )}
+                    <div className="min-h-[220px] p-4">
+                        {expectSteps && (
+                            <div role="tabpanel" className={activePane === 'steps' ? 'motion-fade' : 'hidden'}>
+                                {matchingMedia?.media?.chapters?.length > 0 ? (
+                                    <Suspense fallback={<Loading rows={3} />}>
+                                        <LessonChapters
+                                            chapters={matchingMedia.media.chapters}
+                                            currentStep={matchingMedia.currentStep}
+                                            onSeek={matchingMedia.seek}
+                                            showComments
+                                        />
+                                    </Suspense>
+                                ) : (
+                                    <Loading rows={3} />
+                                )}
+                            </div>
+                        )}
+                        {hasGuide && (
+                            <div role="tabpanel" className={activePane === 'guide' ? 'motion-fade' : 'hidden'}>
+                                <Suspense fallback={<Loading rows={3} />}>
+                                    <LessonGuide
+                                        media={matchingMedia.media}
+                                        onSeek={matchingMedia.seek}
+                                        embedded
+                                    />
+                                </Suspense>
+                            </div>
+                        )}
+                        {showQuestionsMounted && (
+                            <div role="tabpanel" className={activePane === 'questions' ? 'motion-fade' : 'hidden'}>
+                                <LessonQuestions
+                                    key={lesson.id}
+                                    path={`${base}/catalogue/${course.id}`}
+                                    lesson={lesson}
+                                    playing={plays(lesson)}
+                                    now={() => at.current}
+                                    onJump={jump}
+                                    initial={lesson.id === initial ? question : null}
+                                    onCount={setQuestionCount}
+                                />
+                            </div>
+                        )}
+                        {showNotesMounted && (
+                            <div role="tabpanel" className={activePane === 'notes' ? 'motion-fade' : 'hidden'}>
+                                <LessonNotes
+                                    path={`${base}/catalogue/${course.id}`}
+                                    lesson={lesson}
+                                    lessons={lessons}
+                                    playing={['tutorial', 'video', 'audio'].includes(lesson.type)}
+                                    now={() => at.current}
+                                    onJump={jump}
+                                    bare
+                                    onCount={setNoteCount}
+                                />
+                            </div>
+                        )}
+                        {hasResources && (
+                            <div role="tabpanel" className={activePane === 'resources' ? 'motion-fade grid gap-2' : 'hidden'}>
+                                {downloadable && (
+                                    <a href={`${base}/course-files/${lesson.file.id}/content?download=1`} className="flex items-center gap-3 rounded-lg border border-hairline px-3.5 py-2.5 text-sm transition-colors hover:bg-fill-1">
+                                        <Download className="size-4 shrink-0 text-primary" aria-hidden />
+                                        <span className="min-w-0 flex-1 truncate font-medium text-label-1">{lesson.file.name}</span>
+                                        <span className="shrink-0 text-xs tabular-nums text-label-3">{fileSize(lesson.file.size)}</span>
+                                    </a>
+                                )}
+                                {lesson.resources?.map((resource) => (
+                                    <a key={resource.id} href={`${base}/course-files/${resource.file.id}/content`} className="flex items-center gap-3 rounded-lg border border-hairline px-3.5 py-2.5 text-sm transition-colors hover:bg-fill-1">
+                                        <Paperclip className="size-4 shrink-0 text-label-2" aria-hidden />
+                                        <span className="min-w-0 flex-1 truncate font-medium text-label-1">{resource.file.name}</span>
+                                        <span className="shrink-0 text-xs tabular-nums text-label-3">{fileSize(resource.file.size)}</span>
+                                    </a>
+                                ))}
+                            </div>
+                        )}
+                    </div>
                 </section>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
@@ -883,7 +968,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                 )}
                 data-testid="course-assistant-rail"
             >
-                {railTab === 'assistant' ? (
+                <div className={cn('flex min-h-0 flex-1 flex-col', railTab !== 'assistant' && 'hidden')}>
                     <LearnerChat
                         workspace={workspace}
                         course={course}
@@ -894,19 +979,18 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                         headerLeft={railTabs}
                         headerRight={closeRailBtn}
                     />
-                ) : (
-                    <>
-                        <ChatHeader left={railTabs} right={closeRailBtn} bordered compact />
-                        <div className="chat-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
-                            <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} embedded />
-                            {onRecord && community && (
-                                <div className="border-t border-hairline p-4">
-                                    <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />
-                                </div>
-                            )}
-                        </div>
-                    </>
-                )}
+                </div>
+                <div className={cn('flex min-h-0 flex-1 flex-col', railTab !== 'programme' && 'hidden')}>
+                    <ChatHeader left={railTabs} right={closeRailBtn} bordered compact />
+                    <div className="chat-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
+                        <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} embedded />
+                        {onRecord && community && (
+                            <div className="border-t border-hairline p-4">
+                                <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />
+                            </div>
+                        )}
+                    </div>
+                </div>
             </aside>
         )
     ) : (
