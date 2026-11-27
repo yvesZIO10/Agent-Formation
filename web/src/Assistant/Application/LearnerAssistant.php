@@ -196,6 +196,135 @@ final class LearnerAssistant
     }
 
     /**
+     * Context bundle used to initialize a learner live-voice session: recent history,
+     * human-readable open course/lesson context, and ordered direct chunks of that lesson.
+     *
+     * @param list<string> $courses
+     * @return array{history: list<array<string,mixed>>, reading: ?string, extracts: list<array<string,mixed>>}
+     */
+    public function voiceContext(WorkspaceEntity $workspace, UserEntity $user, array $courses, ?string $course, ?string $lesson): array
+    {
+        $history = $this->history($workspace, $user, 10);
+        if ($course !== null) {
+            $history = array_values(array_filter($history, static fn(array $row): bool => $row['course'] === $course));
+        }
+        $reading = $course !== null ? $this->readingContext($workspace, $course, $lesson) : null;
+        $extracts = $course !== null && in_array($course, $courses, true)
+            ? $this->directChunks((string) $workspace->getId(), $course, $lesson, 6)
+            : [];
+
+        return [
+            'history' => $history,
+            'reading' => $reading,
+            'extracts' => $extracts,
+        ];
+    }
+
+    /**
+     * RAG lookup executed by GPT-Live's `search_courses` tool during a live voice call:
+     * strictly restricted to courses this learner may read.
+     *
+     * @param list<string> $courses
+     * @return array{extracts: list<array<string,mixed>>, sources: list<array<string,mixed>>}
+     */
+    public function searchForVoice(WorkspaceEntity $workspace, array $courses, string $query, ?string $course, ?string $lesson): array
+    {
+        $clean = trim($query);
+        if ($courses === [] || $clean === '') {
+            return ['extracts' => [], 'sources' => []];
+        }
+        $meaning = $this->index->meaning($clean);
+        $hits = $this->findExtracts((string) $workspace->getId(), $courses, $clean, $course, $lesson, $meaning ?? false);
+        $extracts = [];
+        $sources = [];
+        foreach (array_slice($hits, 0, 5) as $hit) {
+            $extracts[] = [
+                'label' => $hit['label'],
+                'body' => $hit['body'],
+                'start_ms' => $hit['start_ms'],
+            ];
+            $sources[] = [
+                'course' => $hit['course'],
+                'lesson' => $hit['lesson'],
+                'label' => $hit['label'],
+                'kind' => $hit['kind'],
+                'start_ms' => $hit['start_ms'],
+            ];
+        }
+
+        return ['extracts' => $extracts, 'sources' => $sources];
+    }
+
+    /**
+     * Persists a completed spoken Q&A exchange from Live Voice mode into `learner_question`
+     * so it appears in the learner's assistant thread & history alongside written exchanges.
+     *
+     * @param list<array<string,mixed>> $sources
+     * @return array<string,mixed>
+     */
+    public function recordVoiceTurn(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $question,
+        string $answer,
+        array $sources,
+        ?string $course,
+        ?string $lesson,
+        string $model,
+        int $inTokens = 0,
+        int $outTokens = 0,
+    ): array {
+        $q = mb_substr(trim($question), 0, self::QUESTION_MAX);
+        $a = trim($answer);
+        $id = Uuid::uuid7();
+        $cleanSources = array_values(array_map(static fn(array $s): array => [
+            'course' => (string) ($s['course'] ?? ''),
+            'lesson' => isset($s['lesson']) && is_string($s['lesson']) ? $s['lesson'] : null,
+            'label' => (string) ($s['label'] ?? ''),
+            'kind' => (string) ($s['kind'] ?? 'step'),
+            'start_ms' => isset($s['start_ms']) && is_numeric($s['start_ms']) ? (int) $s['start_ms'] : null,
+        ], array_filter($sources, static fn(mixed $s): bool => is_array($s) && !empty($s['course']) && !empty($s['label']))));
+
+        $this->db->insert('learner_question', [
+            'id' => $id->getBytes(),
+            'workspace_id' => $workspace->getId()->getValue()->getBytes(),
+            'user_id' => $user->getId()->getValue()->getBytes(),
+            'course_id' => $course === null ? null : Uuid::fromString($course)->getBytes(),
+            'lesson_id' => $lesson === null ? null : Uuid::fromString($lesson)->getBytes(),
+            'follows_id' => null,
+            'question' => $q !== '' ? $q : 'Question vocale',
+            'answer' => $a,
+            'sources' => json_encode($cleanSources, JSON_UNESCAPED_UNICODE),
+            'status' => 'answered',
+            'model' => $model,
+            'input_tokens' => max(0, $inTokens),
+            'output_tokens' => max(0, $outTokens),
+            'cost_micro_usd' => 0,
+            'embedding' => null,
+            'created_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'user_id' => ParameterType::BINARY,
+            'course_id' => ParameterType::BINARY,
+            'lesson_id' => ParameterType::BINARY,
+            'follows_id' => ParameterType::BINARY,
+            'embedding' => ParameterType::LARGE_OBJECT,
+        ]);
+
+        return [
+            'id' => $id->toString(),
+            'question' => $q !== '' ? $q : 'Question vocale',
+            'answer' => $a,
+            'status' => 'answered',
+            'sources' => $cleanSources,
+            'course' => $course,
+            'model' => $model,
+            'created_at' => time(),
+        ];
+    }
+
+    /**
      * Retrieves the most relevant fragments: when the learner is reading a specific course/lesson,
      * prioritizes that course and ensures direct lesson/course fragments are available for summary
      * or "this video / this lesson" prompts.

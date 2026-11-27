@@ -211,4 +211,52 @@ final class AssistantTest extends AssistantTestCase
         // 2 prior user/assistant pairs (4 messages) + current user turn = 5 messages sent to Claude.
         self::assertCount(5, $this->sentToClaude()[2]['messages']);
     }
+
+    public function testLearnerLiveVoiceEndpointsAreScopedAndPersistHistory(): void
+    {
+        $courseId = $this->course($this->c, 'Tableaux Word', 'Cliquez sur Insertion puis Tableau pour créer un tableau.');
+        $lessonId = $this->lessonOf($this->c, $courseId);
+        $this->service(KnowledgeIndex::class)->run();
+
+        // 1. Voice tool `search_courses` returns extracts & sources for the learner's readable courses.
+        $toolResp = $this->request('POST', "/api/workspaces/{$this->c->id()}/assistant/voice/tools", $this->c->learner, [
+            'call_id' => 'call_voice_1',
+            'name' => 'search_courses',
+            'arguments' => json_encode(['query' => 'créer un tableau']),
+            'course' => $courseId,
+            'lesson' => $lessonId,
+        ]);
+        self::assertSame(200, $toolResp->getStatusCode(), (string) $toolResp->getBody());
+        $toolData = $this->json($toolResp);
+        self::assertSame('done', $toolData['tool_call']['status']);
+        self::assertNotEmpty($toolData['tool_call']['result']['sources']);
+        self::assertSame($courseId, $toolData['tool_call']['result']['sources'][0]['course']);
+
+        // 2. Creator tools are strictly rejected on the learner voice endpoint.
+        $blocked = $this->request('POST', "/api/workspaces/{$this->c->id()}/assistant/voice/tools", $this->c->learner, [
+            'call_id' => 'call_bad',
+            'name' => 'write_document',
+            'arguments' => '{}',
+        ]);
+        self::assertSame(400, $blocked->getStatusCode(), (string) $blocked->getBody());
+
+        // 3. Spoken exchange persists into learner_question history.
+        $savedResp = $this->request('POST', "/api/workspaces/{$this->c->id()}/assistant/voice/items", $this->c->learner, [
+            'role' => 'assistant',
+            'question' => 'Comment insérer un tableau ?',
+            'text' => 'Ouvrez Insertion puis cliquez sur Tableau.',
+            'sources' => $toolData['tool_call']['result']['sources'],
+            'course' => $courseId,
+            'lesson' => $lessonId,
+        ]);
+        self::assertSame(201, $savedResp->getStatusCode(), (string) $savedResp->getBody());
+        $saved = $this->json($savedResp);
+        self::assertSame('Comment insérer un tableau ?', $saved['item']['question']);
+        self::assertSame('Ouvrez Insertion puis cliquez sur Tableau.', $saved['item']['answer']);
+        self::assertNotEmpty($saved['item']['sources']);
+        self::assertCount(count($toolData['tool_call']['result']['sources']), $saved['item']['sources']);
+
+        $history = $this->json($this->request('GET', $this->path, $this->c->learner));
+        self::assertSame([$saved['item']['id']], array_column($history['data'], 'id'));
+    }
 }

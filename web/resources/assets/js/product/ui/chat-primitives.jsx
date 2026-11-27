@@ -596,6 +596,7 @@ export function formatChatModel(key, models = null) {
         'claude-haiku-5-5': 'Claude Haiku',
         'claude-sonnet-5-5': 'Claude Sonnet',
         'claude-opus-5-5': 'Claude Opus',
+        'gpt-live-1.1': 'Vocal en direct',
     }[key] || key;
 }
 
