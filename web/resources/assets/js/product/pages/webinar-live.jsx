@@ -12,6 +12,25 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 
+/** Wait until ICE candidates are gathered into localDescription (GPT-Live does not use trickle ICE). */
+const gathered = (pc) => new Promise((resolve) => {
+    if (pc.iceGatheringState === 'complete') {
+        resolve();
+        return;
+    }
+    const onChange = () => {
+        if (pc.iceGatheringState === 'complete') {
+            pc.removeEventListener('icegatheringstatechange', onChange);
+            resolve();
+        }
+    };
+    pc.addEventListener('icegatheringstatechange', onChange);
+    setTimeout(() => {
+        pc.removeEventListener('icegatheringstatechange', onChange);
+        resolve();
+    }, 3000);
+});
+
 /**
  * Interactive AI-hosted Live Webinar Room (`/w/:slug/live?token=...` and `/app/webinars/:id/rehearsal`) (Lot 10, PR 3).
  *
@@ -101,6 +120,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }
         rt.disposed = true;
         clearTimeout(rt.quiet);
+        clearTimeout(rt.reconnectTimer);
         try {
             if (rt.dc?.readyState === 'open') {
                 rt.dc.send(JSON.stringify({ type: 'session.close' }));
@@ -172,7 +192,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }
     }, [apiPrefix, dryRun, token]);
 
-    const startLive = useCallback(async () => {
+    const startLive = useCallback(async (attempt = 0) => {
         if (!room?.voice_available) {
             toast.error(__('AI voice presenter is not configured (OpenAI key missing). You can still navigate slides and use Q&A chat.'));
             return;
@@ -190,8 +210,26 @@ export function WebinarLiveRoom({ dryRun = false }) {
             calls: [],
             said: { user: '', assistant: '' },
             quiet: null,
+            reconnectTimer: null,
+            wasConnected: false,
+            attempt,
         };
         transportRef.current = rt;
+
+        const scheduleReconnect = (reason) => {
+            if (rt.disposed || transportRef.current !== rt) return;
+            if (rt.attempt >= 2) {
+                setLiveError(reason || __('Live audio connection interrupted. Click to reconnect.'));
+                setLiveState('error');
+                return;
+            }
+            setLiveError(__('Connection interrupted — reconnecting automatically…'));
+            setLiveState('connecting');
+            rt.reconnectTimer = setTimeout(() => {
+                if (rt.disposed || transportRef.current !== rt) return;
+                startLive(rt.attempt + 1);
+            }, 1500);
+        };
 
         try {
             const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -212,9 +250,25 @@ export function WebinarLiveRoom({ dryRun = false }) {
             pc.ontrack = (ev) => {
                 audio.srcObject = ev.streams[0];
             };
+            pc.onconnectionstatechange = () => {
+                if (rt.disposed) return;
+                if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+                    scheduleReconnect(__('Audio connection lost.'));
+                }
+            };
 
             const dc = pc.createDataChannel('oai-events');
             rt.dc = dc;
+            dc.onclose = () => {
+                if (!rt.disposed && rt.wasConnected) {
+                    scheduleReconnect(__('Live channel closed unexpectedly.'));
+                }
+            };
+            dc.onerror = () => {
+                if (!rt.disposed) {
+                    scheduleReconnect(__('Live voice channel error.'));
+                }
+            };
 
             const runCalls = async (calls) => {
                 setLiveState('working');
@@ -229,7 +283,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
                         if (res?.data?.stage_command) {
                             applyStageCommand(res.data.stage_command);
                         }
-                        output = res.output;
+                        output = typeof res?.output === 'string'
+                            ? res.output
+                            : JSON.stringify(res?.data?.output ?? { ok: true });
                     } catch (err) {
                         output = JSON.stringify({ error: humanError(err) });
                     }
@@ -254,11 +310,16 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 }
                 switch (evt.type) {
                     case 'session.started':
+                        rt.wasConnected = true;
+                        rt.attempt = 0;
+                        setLiveError(null);
                         setLiveState('listening');
-                        // Prompt the AI presenter to greet the attendee and start slide #1.
+                        // Prompt the AI presenter to greet the attendee or seamlessly resume after reconnect.
                         sendDc({
                             type: 'session.thinking.append',
-                            content: '[Début] Le participant vient d’entrer dans la salle. Accueille-le chaleureusement et commence la présentation sur la scène #1.',
+                            content: attempt > 0
+                                ? `[Reconnexion] La connexion audio vient d'être rétablie sur la scène #${slideIndexRef.current + 1}. Reprends naturellement la présentation là où tu t'étais arrêté.`
+                                : `[Début] Le participant vient d’entrer dans la salle. Accueille-le chaleureusement et commence la présentation sur la scène #${slideIndexRef.current + 1}.`,
                         });
                         sendDc({ type: 'response.create' });
                         break;
@@ -295,15 +356,24 @@ export function WebinarLiveRoom({ dryRun = false }) {
                         const inner = evt.event || {};
                         if (inner.type === 'response.output_item.done' && inner.item?.type === 'function_call') {
                             rt.calls.push(inner.item);
-                        } else if (inner.type === 'response.completed' || inner.type === 'response.incomplete') {
+                        } else if (inner.type === 'response.completed' || inner.type === 'response.incomplete' || inner.type === 'response.failed') {
                             const pending = rt.calls;
                             rt.calls = [];
                             if (pending.length > 0) {
                                 runCalls(pending);
+                            } else if (inner.type === 'response.failed' && inner.response?.status_details?.error?.message) {
+                                setLiveError(inner.response.status_details.error.message);
                             }
                         }
                         break;
                     }
+                    case 'session.closed':
+                    case 'session.ended':
+                    case 'session.expired':
+                        if (!rt.disposed && rt.wasConnected) {
+                            scheduleReconnect(__('Live session expired.'));
+                        }
+                        break;
                     case 'error':
                         setLiveError(evt.error?.message || __('Live voice error.'));
                         setLiveState('error');
@@ -314,9 +384,12 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
+            await gathered(pc);
+            if (rt.disposed) return;
+
             const answer = await api('POST', `${apiPrefix}/session`, {
                 ...(dryRun ? {} : { token }),
-                sdp: offer.sdp,
+                sdp: pc.localDescription?.sdp || offer.sdp,
             });
             if (rt.disposed) return;
             await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
@@ -633,7 +706,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
                         <div className="flex flex-wrap items-center gap-2">
                             {liveState === 'idle' || liveState === 'error' ? (
-                                <Button className="flex-1" onClick={startLive}>
+                                <Button className="flex-1" onClick={() => startLive(0)}>
                                     <Play className="size-4" />{__('Start AI presentation')}
                                 </Button>
                             ) : (

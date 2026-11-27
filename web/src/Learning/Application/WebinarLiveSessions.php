@@ -6,6 +6,7 @@ namespace Learning\Application;
 
 use Agent\Application\CompanyLogos;
 use Agent\Infrastructure\MediaStore;
+use Assistant\Application\KnowledgeIndex;
 use Conversation\Infrastructure\LiveSessions;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -57,6 +58,7 @@ final class WebinarLiveSessions
         #[Inject('option.openai.live_brain')]
         private ?string $brain = null,
         private string $baseUrl = 'https://api.openai.com',
+        private ?KnowledgeIndex $knowledge = null,
     ) {
     }
 
@@ -490,7 +492,8 @@ final class WebinarLiveSessions
     }
 
     /**
-     * Searches company-scoped published knowledge chunks + current webinar slide notes for grounded Q&A.
+     * Searches company-scoped published knowledge chunks via Qdrant hybrid search (semantic + BM25),
+     * falling back to multi-term stop-word-filtered SQL search when Qdrant is unavailable.
      *
      * @return array{output:array<string,mixed>,stage_command:?array<string,mixed>}
      */
@@ -500,25 +503,84 @@ final class WebinarLiveSessions
         if ($q === '') {
             return ['output' => ['matches' => []], 'stage_command' => null];
         }
-        $terms = array_values(array_filter(
-            preg_split('/\s+/u', mb_strtolower($q)) ?: [],
-            static fn(string $t): bool => mb_strlen($t) >= 3,
-        ));
         $wsBytes = $ctx['webinar']['workspace_id'];
+        $wsUuid = (string) $ctx['workspace']->getId();
         $matches = [];
 
-        if ($terms !== []) {
-            $needle = '%' . str_replace(['%', '_'], ['\%', '\_'], $terms[0]) . '%';
-            $rows = $this->db->fetchAllAssociative(
-                'SELECT label, body FROM knowledge_chunk WHERE workspace_id = ? AND (LOWER(body) LIKE ? OR LOWER(label) LIKE ?) LIMIT 5',
-                [$wsBytes, $needle, $needle],
-                [ParameterType::BINARY, ParameterType::STRING, ParameterType::STRING],
-            );
-            foreach ($rows as $r) {
-                $matches[] = [
-                    'source' => (string) $r['label'],
-                    'excerpt' => mb_substr((string) $r['body'], 0, 500),
-                ];
+        // 1. Primary path: Qdrant semantic + sparse hybrid search restricted to this company's published courses.
+        if ($this->knowledge !== null) {
+            try {
+                $courseRows = $this->db->fetchFirstColumn(
+                    "SELECT id FROM course WHERE workspace_id = ? AND status = 'published'",
+                    [$wsBytes],
+                    [ParameterType::BINARY],
+                );
+                $courseIds = array_map(static fn(string $b): string => Uuid::fromBytes($b)->toString(), $courseRows);
+                if ($courseIds !== []) {
+                    foreach ($this->knowledge->search($wsUuid, $courseIds, $q, 5) as $hit) {
+                        $matches[] = [
+                            'source' => $hit['label'],
+                            'excerpt' => mb_substr($hit['body'], 0, 500),
+                            'score' => round((float) $hit['score'], 3),
+                        ];
+                    }
+                }
+            } catch (Throwable) {
+                // Fall back to SQL search if Qdrant or embeddings are unreachable.
+            }
+        }
+
+        // 2. Fallback: stop-word-filtered multi-term SQL search over company knowledge chunks.
+        if ($matches === []) {
+            $stop = [
+                'comment', 'pourquoi', 'quand', 'quoi', 'quel', 'quelle', 'quels', 'quelles',
+                'avec', 'sans', 'dans', 'pour', 'mais', 'donc', 'alors', 'ainsi', 'tout', 'tous',
+                'toute', 'toutes', 'cette', 'cest', 'sont', 'etre', 'avoir', 'faire', 'plus', 'moins',
+                'nous', 'vous', 'elles', 'elle', 'leur', 'leurs', 'notre', 'votre', 'peut', 'peux',
+                'what', 'when', 'where', 'which', 'with', 'from', 'that', 'this', 'have', 'does',
+            ];
+            $rawTerms = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($q)) ?: [];
+            $terms = array_values(array_unique(array_filter(
+                $rawTerms,
+                static fn(string $t): bool => mb_strlen($t) >= 3 && !in_array($t, $stop, true),
+            )));
+            if ($terms === []) {
+                $terms = array_values(array_filter($rawTerms, static fn(string $t): bool => mb_strlen($t) >= 3));
+            }
+            $terms = array_slice($terms, 0, 5);
+
+            if ($terms !== []) {
+                $clauses = [];
+                $scoreExprs = [];
+                $params = [$wsBytes];
+                $types = [ParameterType::BINARY];
+                foreach ($terms as $t) {
+                    $needle = '%' . str_replace(['%', '_'], ['\%', '\_'], $t) . '%';
+                    $clauses[] = '(LOWER(body) LIKE ? OR LOWER(label) LIKE ?)';
+                    $scoreExprs[] = '(CASE WHEN LOWER(body) LIKE ? OR LOWER(label) LIKE ? THEN 1 ELSE 0 END)';
+                    $params[] = $needle;
+                    $params[] = $needle;
+                    $types[] = ParameterType::STRING;
+                    $types[] = ParameterType::STRING;
+                }
+                // Bind score params first, then workspace_id, then WHERE params.
+                $scoreParams = array_slice($params, 1);
+                $scoreTypes = array_slice($types, 1);
+                $allParams = array_merge($scoreParams, $params);
+                $allTypes = array_merge($scoreTypes, $types);
+
+                $sql = sprintf(
+                    'SELECT label, body, (%s) AS hits FROM knowledge_chunk WHERE workspace_id = ? AND (%s) ORDER BY hits DESC LIMIT 5',
+                    implode(' + ', $scoreExprs),
+                    implode(' OR ', $clauses),
+                );
+                $rows = $this->db->fetchAllAssociative($sql, $allParams, $allTypes);
+                foreach ($rows as $r) {
+                    $matches[] = [
+                        'source' => (string) $r['label'],
+                        'excerpt' => mb_substr((string) $r['body'], 0, 500),
+                    ];
+                }
             }
         }
 

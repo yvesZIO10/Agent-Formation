@@ -152,6 +152,33 @@ final class WebinarLiveSessionTest extends AgentTestCase
         ]);
         self::assertSame(403, $injected->getStatusCode());
 
+        // Missing OpenAI key on `/live/session` returns 503 Service Unavailable (not misleading 403).
+        $this->fakeLiveOpenAi(new FakeGuardedClient([]), '');
+        $noKey = $this->request('POST', "/api/public/webinars/$slug/live/session", null, [
+            'token' => $token,
+            'sdp' => 'v=0 offer',
+        ]);
+        self::assertSame(503, $noKey->getStatusCode(), (string) $noKey->getBody());
+
+        // Stop-word-filtered `search_knowledge` finds chunks matching meaningful words ("facture"), not stop-word "comment".
+        $courseResp = $this->request('POST', "$this->base/courses", $this->c->creator, ['title' => 'Compta']);
+        self::assertSame(201, $courseResp->getStatusCode(), (string) $courseResp->getBody());
+        $courseId = $this->json($courseResp)['data']['id'];
+        $this->connection()->executeStatement(
+            "INSERT INTO knowledge_chunk (id, workspace_id, course_id, lesson_id, kind, position, label, body, start_ms, end_ms, language, hash, embedding, indexed, created_at)
+             VALUES (UNHEX(REPLACE(UUID(), '-', '')), UNHEX(?), UNHEX(?), NULL, 'text', 0, 'Annulation facture', 'Pour annuler une facture validée, créez un avoir dans le menu Comptabilité.', NULL, NULL, 'fr-FR', SHA2('test_chunk', 256), NULL, 0, NOW())",
+            [str_replace('-', '', $this->c->id()), str_replace('-', '', $courseId)],
+        );
+        $kbResp = $this->request('POST', "/api/public/webinars/$slug/live/tools", null, [
+            'token' => $token,
+            'name' => 'search_knowledge',
+            'arguments' => ['query' => 'Comment annuler une facture ?'],
+        ]);
+        self::assertSame(200, $kbResp->getStatusCode(), (string) $kbResp->getBody());
+        $kbMatches = $this->json($kbResp)['data']['output']['matches'];
+        self::assertNotEmpty($kbMatches);
+        self::assertStringContainsString('avoir', $kbMatches[0]['excerpt']);
+
         // 6. Conclude webinar marks left_at and returns conclusion stage command + CTA.
         $conclude = $this->request('POST', "/api/public/webinars/$slug/live/tools", null, [
             'token' => $token,

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Calendar, CheckCircle2, Clock, Download, Radio, Users } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, Download, ExternalLink, Mail, MessageSquare, Radio, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Loading } from '../common';
@@ -41,6 +41,8 @@ export function PublicWebinarPage() {
     }
 
     const full = webinar.seats_left !== null && webinar.seats_left <= 0;
+    const endedFixed = webinar.status === 'ended' && webinar.schedule_mode === 'fixed';
+    const replay = webinar.has_replay && webinar.replay ? webinar.replay : null;
 
     const register = async (e) => {
         e.preventDefault();
@@ -110,7 +112,56 @@ export function PublicWebinarPage() {
                         </div>
                     )}
 
-                    {webinar.agenda?.length > 0 && (
+                    {replay ? (
+                        <div className="grid gap-4" data-testid="public-webinar-replay">
+                            {replay.chapters?.length > 0 && (
+                                <Card className="grid gap-3 p-5">
+                                    <h2 className="text-base font-semibold">{__('Chaptered replay')}</h2>
+                                    <ol className="grid gap-3">
+                                        {replay.chapters.map((ch, i) => (
+                                            <li key={`${ch.position ?? i}-${ch.title}`} className="rounded-lg border border-hairline bg-fill-1/40 p-3.5">
+                                                <div className="flex items-baseline justify-between gap-2">
+                                                    <p className="text-sm font-semibold text-label-1">{i + 1}. {ch.title}</p>
+                                                    {ch.duration_sec > 0 && (
+                                                        <span className="text-xs text-label-3">{Math.max(1, Math.round(ch.duration_sec / 60))} min</span>
+                                                    )}
+                                                </div>
+                                                {ch.heading && <p className="mt-1 text-sm text-label-2">{ch.heading}</p>}
+                                                {Array.isArray(ch.bullets) && ch.bullets.length > 0 && (
+                                                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-label-2">
+                                                        {ch.bullets.map((b, bIdx) => <li key={bIdx}>{b}</li>)}
+                                                    </ul>
+                                                )}
+                                                {ch.highlight && <p className="mt-2 text-xs font-medium text-primary">{ch.highlight}</p>}
+                                            </li>
+                                        ))}
+                                    </ol>
+                                </Card>
+                            )}
+                            {replay.qa?.length > 0 && (
+                                <Card className="grid gap-3 p-5">
+                                    <h2 className="flex items-center gap-2 text-base font-semibold">
+                                        <MessageSquare className="size-4 text-primary" aria-hidden />
+                                        {__('Live Q&A summary')}
+                                    </h2>
+                                    <div className="grid gap-3">
+                                        {replay.qa.map((item, idx) => (
+                                            <div key={idx} className="grid gap-1.5 rounded-lg border border-hairline p-3.5 text-sm">
+                                                <p className="font-medium text-label-1">
+                                                    <span className="text-primary">{__('Q:')}</span> {item.question}
+                                                </p>
+                                                {item.answer && (
+                                                    <p className="whitespace-pre-line text-label-2">
+                                                        <span className="font-medium text-label-1">{__('A:')}</span> {item.answer}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </Card>
+                            )}
+                        </div>
+                    ) : webinar.agenda?.length > 0 && (
                         <Card className="p-5">
                             <h2 className="text-base font-semibold">{__('On the agenda')}</h2>
                             <ol className="mt-3 grid gap-2.5">
@@ -129,19 +180,48 @@ export function PublicWebinarPage() {
 
                 <div>
                     <Card className="sticky top-6 p-6" data-testid="webinar-registration-card">
-                        {confirmation ? (
-                            <div className="grid gap-4" data-testid="webinar-registration-confirmed">
-                                <div className="flex items-center gap-2 text-success">
-                                    <CheckCircle2 className="size-5" />
-                                    <h2 className="text-lg font-semibold text-label-1">{__('Your seat is reserved')}</h2>
+                        {endedFixed ? (
+                            <div className="grid gap-4">
+                                <div className="flex items-center gap-2 text-primary">
+                                    <Radio className="size-5" />
+                                    <h2 className="text-lg font-semibold text-label-1">{__('Webinar ended')}</h2>
                                 </div>
                                 <p className="text-sm text-muted-foreground">
-                                    {__('A confirmation e-mail with your calendar invitation has been sent. Use the button below to join the interactive AI room.')}
+                                    {replay
+                                        ? __('This live session has ended. Browse the full chaptered replay and Q&A summary alongside this card.')
+                                        : __('This live session has ended. The replay will be published here shortly.')}
+                                </p>
+                                {webinar.cta?.label && webinar.cta?.url && (
+                                    <Button asChild className="w-full">
+                                        <a href={webinar.cta.url} target="_blank" rel="noopener noreferrer">
+                                            <ExternalLink className="size-4" />{webinar.cta.label}
+                                        </a>
+                                    </Button>
+                                )}
+                            </div>
+                        ) : confirmation ? (
+                            <div className="grid gap-4" data-testid="webinar-registration-confirmed">
+                                <div className="flex items-center gap-2 text-success">
+                                    {confirmation.email_resent && !confirmation.live_path
+                                        ? <Mail className="size-5" />
+                                        : <CheckCircle2 className="size-5" />}
+                                    <h2 className="text-lg font-semibold text-label-1">
+                                        {confirmation.email_resent && !confirmation.live_path
+                                            ? __('Access link sent by e-mail')
+                                            : __('Your seat is reserved')}
+                                    </h2>
+                                </div>
+                                <p className="text-sm text-muted-foreground">
+                                    {confirmation.email_resent && !confirmation.live_path
+                                        ? __('You are already registered with this e-mail address. For your security, a fresh personal link to the live room has been sent to your inbox.')
+                                        : __('A confirmation e-mail with your calendar invitation has been sent. Use the button below to join the interactive AI room.')}
                                 </p>
                                 <div className="grid gap-2">
-                                    <Button asChild className="w-full">
-                                        <Link to={confirmation.live_path}>{__('Enter the live webinar room')}</Link>
-                                    </Button>
+                                    {confirmation.live_path && (
+                                        <Button asChild className="w-full">
+                                            <Link to={confirmation.live_path}>{__('Enter the live webinar room')}</Link>
+                                        </Button>
+                                    )}
                                     <Button variant="outline" asChild className="w-full">
                                         <a href={confirmation.ics_path} download>
                                             <Download className="size-4" />{__('Add to calendar (.ics)')}

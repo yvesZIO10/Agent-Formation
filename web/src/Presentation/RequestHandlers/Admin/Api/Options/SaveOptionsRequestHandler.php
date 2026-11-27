@@ -9,6 +9,7 @@ use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use JsonException;
 use Learning\Application\Certificates;
+use Learning\Application\ComposioConnector;
 use Learning\Application\Reminders;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
@@ -294,6 +295,14 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
      */
     private function normalizeServerSettings(object $payload): void
     {
+        if (isset($payload->composio) && (is_array($payload->composio) || is_object($payload->composio))) {
+            $composio = (array) $payload->composio;
+            if (array_key_exists('api_key', $composio) && is_string($composio['api_key'])) {
+                $composio['api_key'] = ComposioConnector::normalizeApiKey($composio['api_key']);
+                $payload->composio = $composio;
+            }
+        }
+
         if (isset($payload->policies) && (is_array($payload->policies) || is_object($payload->policies))) {
             $policies = (array) $payload->policies;
             if (array_key_exists('retention_version', $policies)) {

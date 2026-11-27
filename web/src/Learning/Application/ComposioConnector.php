@@ -62,8 +62,23 @@ final class ComposioConnector
         ?string $apiKey = null,
     ) {
         $envKey = $_ENV['COMPOSIO_API_KEY'] ?? getenv('COMPOSIO_API_KEY');
-        $resolved = trim((string) ($apiKey ?: (is_string($envKey) ? $envKey : '')));
-        $this->apiKey = $resolved;
+        $raw = $apiKey !== null && trim($apiKey) !== ''
+            ? $apiKey
+            : (is_string($envKey) ? $envKey : '');
+        $this->apiKey = self::normalizeApiKey($raw);
+    }
+
+    /** Strips accidental shell/env prefixes (`export COMPOSIO_API_KEY=`) or surrounding quotes. */
+    public static function normalizeApiKey(?string $raw): string
+    {
+        $clean = trim((string) $raw);
+        if ($clean === '') {
+            return '';
+        }
+        $clean = preg_replace('/^(?:export\s+)?COMPOSIO_API_KEY\s*=\s*/i', '', $clean) ?? $clean;
+        $clean = trim($clean, " \t\n\r\0\x0B\"'");
+
+        return trim($clean);
     }
 
     public function isConfigured(): bool
@@ -102,18 +117,27 @@ final class ComposioConnector
                 return ['ok' => true, 'configured' => true, 'http_status' => $status, 'error' => null];
             }
 
+            $raw = (string) $resp->getBody();
+            $decoded = $raw !== '' ? json_decode($raw, true) : null;
+            $detail = is_array($decoded)
+                ? (string) ($decoded['error']['message'] ?? $decoded['message'] ?? '')
+                : '';
+            $detail = trim(str_replace($this->apiKey, '***', $detail));
+            $msg = sprintf('Composio a répondu HTTP %d', $status)
+                . ($detail !== '' ? ' : ' . mb_substr($detail, 0, 180) : '.');
+
             return [
                 'ok' => false,
                 'configured' => true,
                 'http_status' => $status,
-                'error' => sprintf('Composio a répondu HTTP %d.', $status),
+                'error' => $msg,
             ];
         } catch (ClientExceptionInterface|Throwable $e) {
             return [
                 'ok' => false,
                 'configured' => true,
                 'http_status' => null,
-                'error' => mb_substr($e->getMessage(), 0, 300),
+                'error' => mb_substr(str_replace($this->apiKey, '***', $e->getMessage()), 0, 300),
             ];
         }
     }
@@ -365,10 +389,9 @@ final class ComposioConnector
     /**
      * Initiates a Composio hosted OAuth Connect Link for ANY toolkit scoped to `ws_{workspaceId}`.
      *
-     * Tries `POST /connected_accounts` first; if the project does not have a pre-created Auth Config
-     * for that arbitrary toolkit, automatically falls back to Composio's zero-config Tool Router
-     * session link (`POST /tool_router/session` -> `POST /tool_router/session/{id}/link`) so
-     * companies can connect any Composio app without platform admin whitelisting.
+     * Uses Composio v3.1 Tool Router managed OAuth (`POST /tool_router/session` -> `/link`) as the
+     * primary zero-configuration path so any app in Composio's catalog connects without pre-creating
+     * an Auth Config in the Composio dashboard.
      *
      * @param array<string,?string>|null $meta
      * @return array{toolkit:string,status:string,connected_account_id:?string,redirect_url:string}
@@ -383,34 +406,21 @@ final class ComposioConnector
         $this->requireConfigured();
 
         $callback = $this->urls->forPath('/app/company?tab=integrations');
-        $payload = null;
-        try {
-            $payload = $this->apiJson('POST', '/connected_accounts', [
-                'connection' => ['user_id' => self::userIdFor($workspace)],
-                'toolkit' => ['slug' => $slug],
-                'redirect_url' => $callback,
-            ]);
-        } catch (RuntimeException $firstError) {
-            // Automatic fallback for any arbitrary Composio toolkit via Tool Router managed OAuth link.
-            try {
-                $session = $this->apiJson('POST', '/tool_router/session', [
-                    'user_id' => self::userIdFor($workspace),
-                    'toolkits' => ['enable' => [$slug]],
-                ]);
-                $sessionId = is_string($session['session_id'] ?? null)
-                    ? $session['session_id']
-                    : (is_string($session['id'] ?? null) ? $session['id'] : '');
-                if ($sessionId === '') {
-                    throw $firstError;
-                }
-                $payload = $this->apiJson('POST', '/tool_router/session/' . rawurlencode($sessionId) . '/link', [
-                    'toolkit' => $slug,
-                    'callback_url' => $callback,
-                ]);
-            } catch (Throwable) {
-                throw $firstError;
-            }
+        $session = $this->apiJson('POST', '/tool_router/session', [
+            'user_id' => self::userIdFor($workspace),
+            'toolkits' => ['enable' => [$slug]],
+        ]);
+        $sessionId = is_string($session['session_id'] ?? null)
+            ? $session['session_id']
+            : (is_string($session['id'] ?? null) ? $session['id'] : '');
+        if ($sessionId === '') {
+            throw new RuntimeException('La session Composio Tool Router n’a pas renvoyé d’identifiant.');
         }
+
+        $payload = $this->apiJson('POST', '/tool_router/session/' . rawurlencode($sessionId) . '/link', [
+            'toolkit' => $slug,
+            'callback_url' => $callback,
+        ]);
 
         $redirectUrl = is_string($payload['redirect_url'] ?? null)
             ? $payload['redirect_url']
@@ -522,12 +532,14 @@ final class ComposioConnector
     }
 
     /**
-     * Discovers available MCP tools for connected toolkits via Composio Tool Router session + MCP `tools/list`.
+     * Discovers real executable Composio tools for the given (or active) toolkits via
+     * Composio v3.1 REST `GET /tools?toolkit_slug=...` (unlike Tool Router MCP `tools/list`,
+     * which only returns Composio's 6 meta-tools).
      *
      * @param list<string> $toolkits
-     * @return list<array{name:string,description:string,input_schema:array<string,mixed>}>
+     * @return list<array{name:string,slug:string,label:string,toolkit:string,description:string,input_schema:array<string,mixed>,required_params:list<string>}>
      */
-    public function discoverTools(WorkspaceEntity $workspace, array $toolkits = []): array
+    public function discoverTools(WorkspaceEntity $workspace, array $toolkits = [], string $search = ''): array
     {
         $this->requireConfigured();
         $enabled = $toolkits !== []
@@ -540,27 +552,58 @@ final class ComposioConnector
             return [];
         }
 
-        [$mcpUrl, $headers] = $this->openToolRouterSession($workspace, $enabled);
-        $rpc = $this->mcpJsonRpc($mcpUrl, $headers, 'tools/list', new \stdClass());
-        $tools = is_array($rpc['result']['tools'] ?? null) ? $rpc['result']['tools'] : [];
-
+        $search = trim(mb_substr($search, 0, 80));
         $out = [];
-        foreach ($tools as $tool) {
-            if (!is_array($tool) || !is_string($tool['name'] ?? null)) {
-                continue;
-            }
-            $out[] = [
-                'name' => $tool['name'],
-                'description' => is_string($tool['description'] ?? null) ? $tool['description'] : '',
-                'input_schema' => is_array($tool['inputSchema'] ?? null) ? $tool['inputSchema'] : ['type' => 'object'],
+        $seen = [];
+
+        foreach (array_slice($enabled, 0, 5) as $tk) {
+            $params = [
+                'toolkit_slug' => $tk,
+                'limit' => '50',
             ];
+            if ($search !== '') {
+                $params['search'] = $search;
+            }
+            $payload = $this->apiJson('GET', '/tools?' . http_build_query($params));
+            $items = is_array($payload['items'] ?? null)
+                ? $payload['items']
+                : (is_array($payload['data'] ?? null) ? $payload['data'] : []);
+
+            foreach ($items as $tool) {
+                if (!is_array($tool)) {
+                    continue;
+                }
+                $slug = is_string($tool['slug'] ?? null) && trim($tool['slug']) !== ''
+                    ? trim($tool['slug'])
+                    : (is_string($tool['name'] ?? null) ? trim($tool['name']) : '');
+                if ($slug === '' || isset($seen[$slug])) {
+                    continue;
+                }
+                $seen[$slug] = true;
+                $schema = is_array($tool['input_parameters'] ?? null)
+                    ? $tool['input_parameters']
+                    : (is_array($tool['inputSchema'] ?? null) ? $tool['inputSchema'] : ['type' => 'object']);
+                $required = is_array($schema['required'] ?? null)
+                    ? array_values(array_filter(array_map('strval', $schema['required'])))
+                    : [];
+                $out[] = [
+                    'name' => $slug,
+                    'slug' => $slug,
+                    'label' => is_string($tool['name'] ?? null) && trim($tool['name']) !== '' ? trim($tool['name']) : $slug,
+                    'toolkit' => is_string($tool['toolkit']['slug'] ?? null) ? strtolower(trim($tool['toolkit']['slug'])) : $tk,
+                    'description' => is_string($tool['description'] ?? null) ? mb_substr(trim($tool['description']), 0, 260) : '',
+                    'input_schema' => $schema,
+                    'required_params' => $required,
+                ];
+            }
         }
 
         return $out;
     }
 
     /**
-     * Executes one MCP tool call via Composio Tool Router, enforcing workspace isolation,
+     * Executes one Composio tool via Composio v3.1 `POST /tools/execute/{tool_slug}`,
+     * enforcing workspace isolation (`ws_{workspaceId}` + `connected_account_id`),
      * active toolkit connection, and strict live whitelist against prompt injection.
      *
      * @param array<string,mixed> $arguments
@@ -578,7 +621,7 @@ final class ComposioConnector
     ): array {
         $slug = self::requireToolkit($toolkit);
         $toolName = trim($toolName);
-        if ($toolName === '' || mb_strlen($toolName) > 128) {
+        if ($toolName === '' || mb_strlen($toolName) > 128 || preg_match('/^[A-Za-z0-9_.-]{1,128}$/', $toolName) !== 1) {
             throw new InvalidArgumentException('Nom d’outil MCP invalide.');
         }
 
@@ -598,27 +641,37 @@ final class ComposioConnector
         }
 
         $this->requireConfigured();
-        if (!in_array($slug, $this->activeToolkits($workspace), true)) {
+        $activeConn = $this->db->fetchAssociative(
+            "SELECT connected_account_id FROM composio_connection WHERE workspace_id = ? AND toolkit = ? AND status = 'active'",
+            [$workspace->getId()->getValue()->getBytes(), $slug],
+            [ParameterType::BINARY, ParameterType::STRING],
+        );
+        if ($activeConn === false) {
             $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'failed', 0, 'Compte externe non connecté.', $arguments);
             throw new RuntimeException("L’outil {$slug} n’est pas connecté pour cette entreprise.");
         }
 
         $started = microtime(true);
+        $timeout = str_starts_with($triggerKind, 'funnel_') ? 10.0 : 20.0;
         try {
-            [$mcpUrl, $headers] = $this->openToolRouterSession($workspace, [$slug]);
-            $rpc = $this->mcpJsonRpc($mcpUrl, $headers, 'tools/call', [
-                'name' => $toolName,
-                'arguments' => $arguments,
-            ]);
-            if (isset($rpc['error'])) {
-                $msg = is_string($rpc['error']['message'] ?? null) ? $rpc['error']['message'] : 'Erreur MCP Composio.';
-                throw new RuntimeException($msg);
+            $execBody = [
+                'user_id' => self::userIdFor($workspace),
+                'arguments' => $arguments !== [] ? $arguments : new \stdClass(),
+            ];
+            if (is_string($activeConn['connected_account_id'] ?? null) && trim($activeConn['connected_account_id']) !== '') {
+                $execBody['connected_account_id'] = trim($activeConn['connected_account_id']);
+            }
+            $result = $this->apiJson('POST', '/tools/execute/' . rawurlencode($toolName), $execBody, $timeout);
+            if (($result['successful'] ?? null) === false) {
+                $err = is_string($result['error'] ?? null) && trim($result['error']) !== ''
+                    ? trim($result['error'])
+                    : 'Erreur lors de l’exécution de l’outil Composio.';
+                throw new RuntimeException($err);
             }
             $ms = (int) round((microtime(true) - $started) * 1000);
-            $result = is_array($rpc['result'] ?? null) ? $rpc['result'] : ['raw' => $rpc];
             $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'success', $ms, null, $arguments);
 
-            return $result;
+            return is_array($result['data'] ?? null) ? $result['data'] : $result;
         } catch (Throwable $e) {
             $ms = (int) round((microtime(true) - $started) * 1000);
             $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'failed', $ms, $e->getMessage(), $arguments);
@@ -710,7 +763,7 @@ final class ComposioConnector
      * @param array<string,mixed>|null $body
      * @return array<string,mixed>
      */
-    private function apiJson(string $method, string $path, ?array $body = null): array
+    private function apiJson(string $method, string $path, ?array $body = null, float $timeout = 20.0): array
     {
         $req = $this->requests->createRequest($method, self::API_BASE . $path)
             ->withHeader('x-api-key', $this->apiKey)
@@ -722,16 +775,19 @@ final class ComposioConnector
         }
 
         try {
-            $resp = $this->guardedClient()->sendRequest($req);
+            $resp = $this->guardedClient($timeout)->sendRequest($req);
         } catch (ClientExceptionInterface $e) {
-            throw new RuntimeException('Erreur de communication avec Composio : ' . $e->getMessage(), 0, $e);
+            throw new RuntimeException('Erreur de communication avec Composio : ' . str_replace($this->apiKey, '***', $e->getMessage()), 0, $e);
         }
 
         $status = $resp->getStatusCode();
         $raw = (string) $resp->getBody();
         $decoded = $raw !== '' ? json_decode($raw, true) : [];
         if ($status < 200 || $status >= 300) {
-            $err = is_array($decoded) && is_string($decoded['message'] ?? null) ? $decoded['message'] : "HTTP {$status}";
+            $err = is_array($decoded)
+                ? (string) ($decoded['error']['message'] ?? $decoded['message'] ?? "HTTP {$status}")
+                : "HTTP {$status}";
+            $err = str_replace($this->apiKey, '***', $err);
             throw new RuntimeException("Composio a répondu : {$err}");
         }
 
@@ -915,13 +971,13 @@ final class ComposioConnector
         return $out;
     }
 
-    private function guardedClient(): GuardedClientInterface
+    private function guardedClient(float $maxDuration = 20.0): GuardedClientInterface
     {
         return $this->http
             ->withHttpsOnly()
             ->withMaxBytes(512 * 1024)
-            ->withMaxDuration(20.0)
-            ->withIdleTimeout(12.0);
+            ->withMaxDuration($maxDuration)
+            ->withIdleTimeout(min(12.0, $maxDuration));
     }
 
     private function requireConfigured(): void

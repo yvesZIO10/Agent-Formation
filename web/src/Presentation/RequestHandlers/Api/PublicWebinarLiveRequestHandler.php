@@ -6,24 +6,28 @@ namespace Presentation\RequestHandlers\Api;
 
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Path;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Learning\Application\WebinarLiveSessions;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\UnauthorizedException;
+use Presentation\Middlewares\ClientIpMiddleware;
 use Presentation\RequestHandlers\AbstractRequestHandler;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 
 /**
  * Public Registrant Live Webinar Room API (`/api/public/webinars/{slug}/live/*`) (Lot 10, PR 3).
  * Every call requires the registrant's personal access token matched via SHA-256 hash.
  */
 #[Path('/api/public/webinars')]
+#[Middleware(ClientIpMiddleware::class)]
 #[Route(path: '/[:slug]/live/state', method: RequestMethod::GET)]
 #[Route(path: '/[:slug]/live/session', method: RequestMethod::POST)]
 #[Route(path: '/[:slug]/live/tools', method: RequestMethod::POST)]
@@ -31,8 +35,14 @@ use RuntimeException;
 #[Route(path: '/[:slug]/live/polls/[uuid:sid]/vote', method: RequestMethod::POST)]
 class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {
-    public function __construct(private WebinarLiveSessions $live)
-    {
+    public const SESSIONS_PER_HOUR_IP = 10;
+    public const SESSIONS_PER_HOUR_TOKEN = 6;
+    public const EVENTS_PER_10MIN_IP = 120;
+
+    public function __construct(
+        private WebinarLiveSessions $live,
+        private PersistentRateLimiter $limiter,
+    ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -41,6 +51,8 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
         $path = $request->getUri()->getPath();
         $method = $request->getMethod();
         $body = self::body($request);
+        $ip = $request->getAttribute(ClientIpMiddleware::class);
+        $clientIp = is_string($ip) && $ip !== '' ? $ip : 'unknown';
         $token = $method === RequestMethod::GET->value
             ? (string) ($request->getQueryParams()['token'] ?? '')
             : (string) ($body['token'] ?? $request->getQueryParams()['token'] ?? '');
@@ -56,6 +68,17 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/session')) {
+                $tokenKey = hash('sha256', $token);
+                if (
+                    !$this->limiter->consume('webinar-live-ip', "{$clientIp}:{$slug}", self::SESSIONS_PER_HOUR_IP, 3600)->allowed
+                    || !$this->limiter->consume('webinar-live-token', $tokenKey, self::SESSIONS_PER_HOUR_TOKEN, 3600)->allowed
+                ) {
+                    throw new HttpException(
+                        message: 'Trop de tentatives de connexion audio en direct. Patientez quelques minutes avant de réessayer.',
+                        statusCode: StatusCode::TOO_MANY_REQUESTS,
+                        errorCode: 'too_many_live_sessions',
+                    );
+                }
                 $sdp = is_string($body['sdp'] ?? null) ? trim($body['sdp']) : '';
                 if ($sdp === '' || strlen($sdp) > 65536) {
                     throw new InvalidArgumentException('Offre SDP WebRTC invalide.');
@@ -65,6 +88,13 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/tools')) {
+                if (!$this->limiter->consume('webinar-live-events', $clientIp, self::EVENTS_PER_10MIN_IP, 600)->allowed) {
+                    throw new HttpException(
+                        message: 'Trop de requêtes envoyées dans la salle en direct.',
+                        statusCode: StatusCode::TOO_MANY_REQUESTS,
+                        errorCode: 'too_many_live_requests',
+                    );
+                }
                 $name = is_string($body['name'] ?? null) ? trim($body['name']) : '';
                 $args = is_array($body['arguments'] ?? null)
                     ? $body['arguments']
@@ -78,6 +108,13 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/turns')) {
+                if (!$this->limiter->consume('webinar-live-events', $clientIp, self::EVENTS_PER_10MIN_IP, 600)->allowed) {
+                    throw new HttpException(
+                        message: 'Trop de messages envoyés dans la salle en direct.',
+                        statusCode: StatusCode::TOO_MANY_REQUESTS,
+                        errorCode: 'too_many_live_requests',
+                    );
+                }
                 $kind = is_string($body['kind'] ?? null) ? $body['kind'] : 'participant_q';
                 $content = is_string($body['content'] ?? null) ? $body['content'] : '';
                 $pos = isset($body['slide_position']) && is_numeric($body['slide_position']) ? (int) $body['slide_position'] : null;
@@ -94,7 +131,15 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
         } catch (InvalidArgumentException $e) {
             throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_live_request');
         } catch (RuntimeException $e) {
-            throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::FORBIDDEN, errorCode: 'live_tool_refused');
+            if (str_ends_with($path, '/live/session')) {
+                throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::SERVICE_UNAVAILABLE, errorCode: 'voice_unavailable');
+            }
+            $isBlocked = str_contains(mb_strtolower($e->getMessage()), 'autorisé');
+            throw new HttpException(
+                message: $e->getMessage(),
+                statusCode: $isBlocked ? StatusCode::FORBIDDEN : StatusCode::BAD_GATEWAY,
+                errorCode: $isBlocked ? 'live_tool_refused' : 'live_tool_failed',
+            );
         }
 
         return new JsonResponse(['data' => $this->live->roomState($ctx)], headers: ['Cache-Control' => 'no-store']);
