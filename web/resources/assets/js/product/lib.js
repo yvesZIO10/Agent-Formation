@@ -209,8 +209,16 @@ export const dateOf = (timestamp) => timestamp
     ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'long' }).format(timestamp * 1000)
     : '—';
 
-/** « 18 nov. 2026, 09:30:12 », from a moment of the audit journal, written in UTC with microseconds. */
-export const instantOf = (at) => new Date(`${at.slice(0, 23)}Z`).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'medium' });
+/** « 18 nov. 2026, 09:30:12 », from a UTC ISO instant or a Unix timestamp in seconds. */
+export const instantOf = (at) => {
+    if (typeof at === 'number' && Number.isFinite(at)) {
+        return dateTimeOf(at);
+    }
+    if (!at || typeof at !== 'string') {
+        return '—';
+    }
+    return new Date(`${at.slice(0, 23)}Z`).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'medium' });
+};
 
 export const dateTimeOf = (timestamp) => timestamp
     ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' }).format(timestamp * 1000)

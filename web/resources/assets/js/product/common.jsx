@@ -8,14 +8,15 @@ import { Dialog, DialogClose, DialogContent } from './ui/dialog';
 import { Input, Label, NumberInput } from './ui/input';
 import { Alert, Card, Skeleton } from './ui/misc';
 
-export function PageHeader({ title, description, children }) {
+export function PageHeader({ title, description, actions, children }) {
+    const slot = children ?? actions;
     return (
         <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
                 <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
                 {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
             </div>
-            {children && <div className="flex shrink-0 flex-wrap gap-2">{children}</div>}
+            {slot && <div className="flex shrink-0 flex-wrap items-center gap-2">{slot}</div>}
         </header>
     );
 }

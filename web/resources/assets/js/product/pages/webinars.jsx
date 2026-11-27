@@ -6,7 +6,7 @@ import {
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
-import { api, canSeeTeams, humanError, instantOf, useResource } from '../lib';
+import { api, canSeeTeams, dateTimeOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { DateTimePicker } from '../ui/date-picker';
@@ -21,7 +21,7 @@ const STATUS_META = () => ({
     scheduled: { label: __('Scheduled'), variant: 'warning' },
     live: { label: __('Live'), variant: 'success' },
     ended: { label: __('Ended'), variant: 'outline' },
-    archived: { label: __('Archived'), variant: 'default' },
+    archived: { label: __('Archived webinar'), variant: 'default' },
 });
 
 const SCHEDULE_OPTIONS = () => [
@@ -61,7 +61,7 @@ function emptySlide(kind = 'slide') {
             duration_sec: 90,
             speaker_notes: '',
             media_asset_id: null,
-            content: { question: '', options: ['', ''] },
+            content: { question: '', options: [] },
         };
     }
     if (kind === 'cta') {
@@ -211,19 +211,16 @@ export function Webinars() {
         <>
             <PageHeader
                 title={__('Webinars')}
-                description={__('Interactive live webinars hosted by your AI presenter, with registration pages, external MCP tools and LMS replays.')}
-                actions={(
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare a live webinar about: ') } })}
-                        >
-                            <Sparkles className="size-4" />{__('Draft with the agent')}
-                        </Button>
-                        <CreateWebinarDialog workspace={workspace} onCreated={(w) => navigate(`/app/webinars/${w.id}`)} />
-                    </div>
-                )}
-            />
+                description={__('Interactive live webinars hosted by your AI presenter, with registration pages, automated integrations and replays.')}
+            >
+                <Button
+                    variant="outline"
+                    onClick={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare a live webinar about: ') } })}
+                >
+                    <Sparkles className="size-4" />{__('Draft with the agent')}
+                </Button>
+                <CreateWebinarDialog workspace={workspace} onCreated={(w) => navigate(`/app/webinars/${w.id}`)} />
+            </PageHeader>
 
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
@@ -245,13 +242,13 @@ export function Webinars() {
                         return (
                             <Card key={w.id} className="flex flex-col justify-between gap-4 p-5">
                                 <div className="grid gap-2">
-                                    <div className="flex flex-wrap items-start justify-between gap-2">
-                                        <Link to={`/app/webinars/${w.id}`} className="text-base font-semibold text-label-1 hover:underline">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <Link to={`/app/webinars/${w.id}`} className="min-w-0 flex-1 line-clamp-2 text-base font-semibold text-label-1 hover:underline">
                                             {w.title}
                                         </Link>
-                                        <Badge variant={st.variant}>{st.label}</Badge>
+                                        <Badge className="shrink-0" variant={st.variant}>{st.label}</Badge>
                                     </div>
-                                    {w.subtitle && <p className="text-sm text-muted-foreground">{w.subtitle}</p>}
+                                    {w.subtitle && <p className="line-clamp-2 text-sm text-muted-foreground">{w.subtitle}</p>}
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-label-2">
                                         <span className="inline-flex items-center gap-1">
                                             <ListOrdered className="size-3.5" />
@@ -259,7 +256,7 @@ export function Webinars() {
                                         </span>
                                         <span className="inline-flex items-center gap-1">
                                             <Calendar className="size-3.5" />
-                                            {w.starts_at ? instantOf(w.starts_at) : (w.schedule_mode === 'evergreen' ? __('On demand') : __('Date to set'))}
+                                            {w.starts_at ? dateTimeOf(w.starts_at) : (w.schedule_mode === 'evergreen' ? __('On demand') : __('Date to set'))}
                                         </span>
                                         <span className="inline-flex items-center gap-1">
                                             <Users className="size-3.5" />
@@ -267,9 +264,9 @@ export function Webinars() {
                                         </span>
                                     </div>
                                 </div>
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
-                                    <span className="truncate font-mono text-xs text-label-3">{w.public_path}</span>
-                                    <div className="flex items-center gap-1.5">
+                                <div className="flex items-center justify-between gap-2 border-t border-hairline pt-3">
+                                    <span className="min-w-0 flex-1 truncate font-mono text-xs text-label-3">{w.public_path}</span>
+                                    <div className="flex shrink-0 items-center gap-1.5">
                                         <Button variant="ghost" size="sm" onClick={() => duplicate(w.id)}>
                                             <Copy className="size-3.5" />{__('Duplicate')}
                                         </Button>
@@ -463,7 +460,7 @@ function WebinarAudiencePanel({ workspace, webinar, onUpdated }) {
                                             <td className="py-2.5 pr-3">
                                                 <Badge variant="outline">{r.source === 'lms' ? __('LMS') : __('Public')}</Badge>
                                             </td>
-                                            <td className="py-2.5 pr-3 text-xs text-label-2">{r.registered_at ? instantOf(r.registered_at) : '—'}</td>
+                                            <td className="py-2.5 pr-3 text-xs text-label-2">{r.registered_at ? dateTimeOf(r.registered_at) : '—'}</td>
                                             <td className="py-2.5 pr-3 text-xs">
                                                 {r.attended_at
                                                     ? <Badge variant="success">{r.duration_sec > 0 ? `${Math.max(1, Math.round(r.duration_sec / 60))} min` : __('Attended')}</Badge>
@@ -593,9 +590,9 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
         <Card className="grid gap-5 p-5 sm:p-6" data-testid="webinar-mcp-policy">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <h2 className="text-base font-semibold">{__('External tools via Composio MCP')}</h2>
+                    <h2 className="text-base font-semibold">{__('Connected integrations')}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        {__('Configure automated funnel actions (on registration, CTA click or webinar end) and explicitly whitelist tools allowed during the public live room.')}
+                        {__('Automate your CRM, calendar or notifications on registration, CTA click or webinar end, and pick which tools the AI presenter may call live.')}
                     </p>
                 </div>
                 <Button variant="outline" size="sm" asChild>
@@ -1015,50 +1012,54 @@ export function WebinarStudio() {
                 <>
                     <PageHeader
                         title={webinar.title}
-                        description={webinar.subtitle || __('Configure your live AI presentation, registration funnel and Composio tools.')}
-                        actions={(
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Badge variant={(statuses[webinar.status] ?? { variant: 'default' }).variant}>
-                                    {(statuses[webinar.status] ?? { label: webinar.status }).label}
-                                </Badge>
-                                <Button variant="default" size="sm" asChild>
-                                    <Link to={`/app/webinars/${webinar.id}/rehearsal`}>
-                                        <Radio className="size-3.5" />{__('Rehearse with AI')}
-                                    </Link>
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => {
-                                        navigator.clipboard?.writeText(webinar.public_url)
-                                            .then(() => {
-                                                if (webinar.status === 'draft') {
-                                                    toast.warning(__('Link copied — switch status to Scheduled or Live before sharing it (drafts return 404).'));
-                                                } else {
-                                                    toast.success(__('Link copied.'));
-                                                }
-                                            })
-                                            .catch(() => {});
-                                    }}
-                                >
-                                    <ExternalLink className="size-3.5" />{__('Copy registration link')}
-                                </Button>
-                                <ConfirmDialog
-                                    trigger={<Button variant="ghost" size="sm" className="text-destructive"><Trash2 className="size-3.5" />{__('Delete')}</Button>}
-                                    title={__('Delete this webinar?')}
-                                    description={__('Its slides, registrations and history will be permanently deleted.')}
-                                    confirm={__('Delete')}
-                                    onConfirm={removeWebinar}
-                                />
-                            </div>
+                        description={webinar.subtitle || __('Configure your live AI presentation, registration page and integrations.')}
+                    >
+                        <Badge variant={(statuses[webinar.status] ?? { variant: 'default' }).variant}>
+                            {(statuses[webinar.status] ?? { label: webinar.status }).label}
+                        </Badge>
+                        <Button variant="default" size="sm" asChild>
+                            <Link to={`/app/webinars/${webinar.id}/rehearsal`}>
+                                <Radio className="size-3.5" />{__('Rehearse with AI')}
+                            </Link>
+                        </Button>
+                        {webinar.status !== 'draft' && webinar.status !== 'archived' && (
+                            <Button variant="outline" size="sm" asChild>
+                                <a href={webinar.public_path} target="_blank" rel="noopener noreferrer">
+                                    <ExternalLink className="size-3.5" />{__('View public page')}
+                                </a>
+                            </Button>
                         )}
-                    />
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                navigator.clipboard?.writeText(webinar.public_url)
+                                    .then(() => {
+                                        if (webinar.status === 'draft') {
+                                            toast.warning(__('Link copied — switch status to Scheduled or Live before sharing it (drafts return 404).'));
+                                        } else {
+                                            toast.success(__('Link copied.'));
+                                        }
+                                    })
+                                    .catch(() => {});
+                            }}
+                        >
+                            <Copy className="size-3.5" />{__('Copy registration link')}
+                        </Button>
+                        <ConfirmDialog
+                            trigger={<Button variant="ghost" size="sm" className="text-destructive"><Trash2 className="size-3.5" />{__('Delete')}</Button>}
+                            title={__('Delete this webinar?')}
+                            description={__('Its slides, registrations and history will be permanently deleted.')}
+                            confirm={__('Delete')}
+                            onConfirm={removeWebinar}
+                        />
+                    </PageHeader>
 
                     <div className="mb-4 flex flex-wrap gap-1 border-b border-hairline pb-2" role="tablist">
                         {[
                             ['deck', __('Run-of-Show & Slides')],
                             ['funnel', __('Registration & Funnel')],
-                            ['mcp', __('MCP Tools (Composio)')],
+                            ['mcp', __('Integrations')],
                             ['audience', __('Registrations & Stats')],
                         ].map(([key, label]) => (
                             <button
@@ -1152,60 +1153,96 @@ export function WebinarStudio() {
                                             </div>
 
                                             {slide.kind === 'tutorial_video' && (
-                                                <div className="grid gap-1">
+                                                <div className="grid gap-1.5">
                                                     <Label>{__('Library video to play on stage')}</Label>
                                                     <Select
                                                         value={slide.media_asset_id || '__none__'}
                                                         onValueChange={(v) => updateSlide(idx, { media_asset_id: v === '__none__' ? null : v })}
                                                         options={videoOptions}
                                                     />
+                                                    {tutorials.length === 0 && (
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {__('No ready video in your library yet.')}{' '}
+                                                            <Link to="/app/library" className="font-medium text-primary hover:underline">
+                                                                {__('Open the Library')}
+                                                            </Link>
+                                                        </p>
+                                                    )}
                                                 </div>
                                             )}
 
                                             {slide.kind === 'slide' && (
-                                                <div className="grid gap-2">
-                                                    <Input
-                                                        value={slide.content?.heading || ''}
-                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, heading: e.target.value } })}
-                                                        placeholder={__('Main on-screen headline')}
-                                                    />
-                                                    <Textarea
-                                                        rows={3}
-                                                        value={(slide.content?.bullets || []).join('\n')}
-                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, bullets: e.target.value.split('\n') } })}
-                                                        placeholder={__('One key bullet point per line')}
-                                                    />
+                                                <div className="grid gap-3">
+                                                    <div className="grid gap-1">
+                                                        <Label>{__('On-screen headline')}</Label>
+                                                        <Input
+                                                            value={slide.content?.heading || ''}
+                                                            onChange={(e) => updateSlide(idx, { content: { ...slide.content, heading: e.target.value } })}
+                                                            placeholder={__('Main on-screen headline')}
+                                                        />
+                                                    </div>
+                                                    <div className="grid gap-1">
+                                                        <Label>{__('Key bullet points')}</Label>
+                                                        <Textarea
+                                                            rows={3}
+                                                            value={(slide.content?.bullets || []).join('\n')}
+                                                            onChange={(e) => updateSlide(idx, { content: { ...slide.content, bullets: e.target.value.split('\n') } })}
+                                                            placeholder={__('One key bullet point per line')}
+                                                        />
+                                                    </div>
                                                 </div>
                                             )}
 
                                             {slide.kind === 'poll' && (
-                                                <div className="grid gap-2">
-                                                    <Input
-                                                        value={slide.content?.question || ''}
-                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, question: e.target.value } })}
-                                                        placeholder={__('Live poll question')}
-                                                    />
-                                                    <Textarea
-                                                        rows={3}
-                                                        value={(slide.content?.options || []).join('\n')}
-                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, options: e.target.value.split('\n') } })}
-                                                        placeholder={__('One poll option per line (up to 6)')}
-                                                    />
+                                                <div className="grid gap-3">
+                                                    <div className="grid gap-1">
+                                                        <Label>{__('Poll question')}</Label>
+                                                        <Input
+                                                            value={slide.content?.question || ''}
+                                                            onChange={(e) => updateSlide(idx, { content: { ...slide.content, question: e.target.value } })}
+                                                            placeholder={__('Live poll question')}
+                                                        />
+                                                    </div>
+                                                    <div className="grid gap-1">
+                                                        <Label>{__('Poll choices')}</Label>
+                                                        <Textarea
+                                                            rows={3}
+                                                            value={(slide.content?.options || []).join('\n')}
+                                                            onChange={(e) => updateSlide(idx, { content: { ...slide.content, options: e.target.value.split('\n') } })}
+                                                            placeholder={__('One poll option per line (up to 6)')}
+                                                        />
+                                                    </div>
                                                 </div>
                                             )}
 
                                             {slide.kind === 'cta' && (
-                                                <div className="grid gap-2 sm:grid-cols-2">
-                                                    <Input
-                                                        value={slide.content?.button_label || ''}
-                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, button_label: e.target.value } })}
-                                                        placeholder={__('Button label (e.g. Book a demo)')}
-                                                    />
-                                                    <Input
-                                                        value={slide.content?.button_url || ''}
-                                                        onChange={(e) => updateSlide(idx, { content: { ...slide.content, button_url: e.target.value } })}
-                                                        placeholder="https://..."
-                                                    />
+                                                <div className="grid gap-3">
+                                                    <div className="grid gap-1">
+                                                        <Label>{__('Offer headline')}</Label>
+                                                        <Input
+                                                            value={slide.content?.heading || ''}
+                                                            onChange={(e) => updateSlide(idx, { content: { ...slide.content, heading: e.target.value } })}
+                                                            placeholder={__('e.g. Start your free 14-day trial')}
+                                                        />
+                                                    </div>
+                                                    <div className="grid gap-3 sm:grid-cols-2">
+                                                        <div className="grid gap-1">
+                                                            <Label>{__('Button label')}</Label>
+                                                            <Input
+                                                                value={slide.content?.button_label || ''}
+                                                                onChange={(e) => updateSlide(idx, { content: { ...slide.content, button_label: e.target.value } })}
+                                                                placeholder={__('Button label (e.g. Book a demo)')}
+                                                            />
+                                                        </div>
+                                                        <div className="grid gap-1">
+                                                            <Label>{__('Destination link')}</Label>
+                                                            <Input
+                                                                value={slide.content?.button_url || ''}
+                                                                onChange={(e) => updateSlide(idx, { content: { ...slide.content, button_url: e.target.value } })}
+                                                                placeholder="https://..."
+                                                            />
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             )}
 
@@ -1287,7 +1324,7 @@ export function WebinarStudio() {
                                                 { value: 'scheduled', label: __('Scheduled') },
                                                 { value: 'live', label: __('Live') },
                                                 { value: 'ended', label: __('Ended') },
-                                                { value: 'archived', label: __('Archived') },
+                                                { value: 'archived', label: __('Archived webinar') },
                                             ]}
                                         />
                                     </div>

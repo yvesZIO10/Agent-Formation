@@ -222,6 +222,9 @@ final class WebinarLiveSessions
         $model = trim((string) $this->model) ?: LiveSessions::DEFAULT_MODEL;
         $brain = trim((string) $this->brain) ?: LiveSessions::DEFAULT_BRAIN;
 
+        // RFC 4566 / Pion WebRTC requires CRLF termination on the final line of an SDP offer.
+        $sdpOffer = rtrim($sdpOffer, "\r\n") . "\r\n";
+
         $body = [
             'session' => [
                 'model' => $model,
