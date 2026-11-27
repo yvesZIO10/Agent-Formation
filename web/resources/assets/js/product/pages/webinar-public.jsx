@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Calendar, CheckCircle2, Clock, Download, ExternalLink, Mail, MessageSquare, Radio, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Loading } from '../common';
-import { api, humanError, instantOf, useResource } from '../lib';
+import { api, dateTimeOf, humanError, useResource } from '../lib';
 import { accentStyle } from '../shell';
 import { Button } from '../ui/button';
 import { Input, Label } from '../ui/input';
@@ -25,11 +25,21 @@ export function PublicWebinarPage() {
     const [submitting, setSubmitting] = useState(false);
     const [confirmation, setConfirmation] = useState(null);
 
+    const webinar = data?.data ?? null;
+
+    useEffect(() => {
+        if (!webinar?.title) return undefined;
+        const previous = document.title;
+        document.title = webinar.company?.name
+            ? `${webinar.title} — ${webinar.company.name}`
+            : webinar.title;
+        return () => { document.title = previous; };
+    }, [webinar?.title, webinar?.company?.name]);
+
     if (loading && !data) {
         return <div className="mx-auto max-w-4xl p-8"><Loading /></div>;
     }
 
-    const webinar = data?.data ?? null;
     if (error || !webinar) {
         return (
             <div className="mx-auto max-w-lg p-8">
@@ -92,7 +102,7 @@ export function PublicWebinarPage() {
                     <div className="flex flex-wrap items-center gap-3 text-sm text-label-2">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1">
                             <Calendar className="size-4 text-primary" />
-                            {webinar.starts_at ? instantOf(webinar.starts_at) : __('On demand — start anytime')}
+                            {webinar.starts_at ? dateTimeOf(webinar.starts_at) : __('On demand — start anytime')}
                         </span>
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1">
                             <Clock className="size-4 text-primary" />
@@ -161,21 +171,25 @@ export function PublicWebinarPage() {
                                 </Card>
                             )}
                         </div>
-                    ) : webinar.agenda?.length > 0 && (
-                        <Card className="p-5">
-                            <h2 className="text-base font-semibold">{__('On the agenda')}</h2>
-                            <ol className="mt-3 grid gap-2.5">
-                                {webinar.agenda.map((step, i) => (
-                                    <li key={`${step.position}-${i}`} className="flex items-start gap-3 text-sm">
-                                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-fill-2 text-xs font-semibold tabular-nums text-label-2">
-                                            {i + 1}
-                                        </span>
-                                        <span className="min-w-0 flex-1 text-label-1">{step.title}</span>
-                                    </li>
-                                ))}
-                            </ol>
-                        </Card>
-                    )}
+                    ) : webinar.agenda?.length > 0 && (() => {
+                        const visibleAgenda = webinar.agenda.filter((step) => step.kind !== 'cta');
+                        const items = visibleAgenda.length > 0 ? visibleAgenda : webinar.agenda;
+                        return (
+                            <Card className="p-5">
+                                <h2 className="text-base font-semibold">{__('On the agenda')}</h2>
+                                <ol className="mt-3 grid gap-2.5">
+                                    {items.map((step, i) => (
+                                        <li key={`${step.position}-${i}`} className="flex items-start gap-3 text-sm">
+                                            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-fill-2 text-xs font-semibold tabular-nums text-label-2">
+                                                {i + 1}
+                                            </span>
+                                            <span className="min-w-0 flex-1 text-label-1">{step.title}</span>
+                                        </li>
+                                    ))}
+                                </ol>
+                            </Card>
+                        );
+                    })()}
                 </div>
 
                 <div>

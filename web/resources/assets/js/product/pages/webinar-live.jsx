@@ -139,6 +139,14 @@ export function WebinarLiveRoom({ dryRun = false }) {
     useEffect(() => () => stopLive(), [stopLive]);
 
     useEffect(() => {
+        const title = room?.webinar?.title;
+        if (!title) return undefined;
+        const previous = document.title;
+        document.title = room?.company?.name ? `${title} — ${room.company.name}` : title;
+        return () => { document.title = previous; };
+    }, [room?.webinar?.title, room?.company?.name]);
+
+    useEffect(() => {
         transportRef.current?.mic?.getAudioTracks().forEach((t) => {
             t.enabled = !muted;
         });
@@ -232,7 +240,28 @@ export function WebinarLiveRoom({ dryRun = false }) {
         };
 
         try {
-            const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (!navigator.mediaDevices?.getUserMedia) {
+                setLiveError(__('Microphone access is unavailable in this browser. You can still follow the slides and ask questions in the chat.'));
+                setLiveState('error');
+                return;
+            }
+            let mic;
+            try {
+                mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+            } catch (micErr) {
+                if (rt.disposed) return;
+                const name = micErr?.name || '';
+                const msg = name === 'NotAllowedError' || name === 'PermissionDeniedError'
+                    ? __('Microphone access was denied. Allow the microphone in your browser to speak with the presenter, or use written Q&A.')
+                    : name === 'NotFoundError' || name === 'DevicesNotFoundError'
+                        ? __('No microphone detected on this device. You can still follow the slides and ask questions in the chat.')
+                        : name === 'NotReadableError' || name === 'TrackStartError'
+                            ? __('Your microphone is currently busy in another app. Close it and try again.')
+                            : __('Could not access the microphone. Check your browser permissions or use written Q&A.');
+                setLiveError(msg);
+                setLiveState('error');
+                return;
+            }
             if (rt.disposed) {
                 mic.getTracks().forEach((t) => t.stop());
                 return;
@@ -387,9 +416,18 @@ export function WebinarLiveRoom({ dryRun = false }) {
             await gathered(pc);
             if (rt.disposed) return;
 
+            const sdp = (pc.localDescription?.sdp || offer.sdp || '').trim();
+            if (!sdp) {
+                if (!rt.disposed) {
+                    setLiveError(__('Could not initialize live audio in this browser. You can still navigate slides and use written Q&A.'));
+                    setLiveState('error');
+                }
+                return;
+            }
+
             const answer = await api('POST', `${apiPrefix}/session`, {
                 ...(dryRun ? {} : { token }),
-                sdp: pc.localDescription?.sdp || offer.sdp,
+                sdp,
             });
             if (rt.disposed) return;
             await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
@@ -423,6 +461,16 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
     const votePoll = async (slideId, optionIndex) => {
         if (dryRun) {
+            setPolls((cur) => {
+                const prev = cur[slideId] || { counts: {}, total: 0, my_vote: null };
+                const counts = { ...(prev.counts || {}) };
+                if (prev.my_vote !== null && prev.my_vote !== undefined && (counts[prev.my_vote] || 0) > 0) {
+                    counts[prev.my_vote] -= 1;
+                }
+                counts[optionIndex] = (counts[optionIndex] || 0) + 1;
+                const total = Object.values(counts).reduce((a, b) => a + b, 0);
+                return { ...cur, [slideId]: { counts, total, my_vote: optionIndex } };
+            });
             toast.success(__('Poll vote simulated in rehearsal mode.'));
             return;
         }
@@ -486,7 +534,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const cta = room.webinar.cta;
 
     return (
-        <div className="flex min-h-screen flex-col bg-bg text-label-1" data-testid="webinar-live-room">
+        <div className={cn('flex flex-col bg-bg text-label-1', dryRun ? 'min-h-0' : 'min-h-screen')} data-testid="webinar-live-room">
             {room.company?.accent && <style>{accentStyle(room.company.accent)}</style>}
 
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-surface px-5 py-3">
@@ -520,10 +568,10 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 </div>
             </header>
 
-            <div className="mx-auto grid w-full max-w-7xl flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <div className={cn('mx-auto grid w-full max-w-7xl flex-1 gap-4 p-4 pb-8 lg:grid-cols-[minmax(0,1fr)_360px]', dryRun && 'px-0')}>
                 {/* Main Interactive Stage */}
                 <section className="flex flex-col gap-3">
-                    <Card className="relative flex min-h-[420px] flex-1 flex-col justify-between overflow-hidden p-6 sm:p-10" data-testid="webinar-stage">
+                    <Card className="relative flex min-h-[340px] flex-1 flex-col justify-between overflow-hidden p-6 sm:p-8 lg:min-h-[380px]" data-testid="webinar-stage">
                         {concluded ? (
                             <div className="my-auto grid justify-items-center gap-4 text-center">
                                 <CheckCircle2 className="size-12 text-success" />
@@ -605,6 +653,13 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                                             mine ? 'border-primary bg-primary/10 font-medium' : 'border-hairline hover:bg-fill-1',
                                                         )}
                                                     >
+                                                        {total > 0 && (
+                                                            <span
+                                                                aria-hidden
+                                                                className="pointer-events-none absolute inset-y-0 left-0 bg-primary/10 transition-[width] duration-300"
+                                                                style={{ width: `${pct}%` }}
+                                                            />
+                                                        )}
                                                         <div className="relative z-10 flex items-center justify-between gap-2">
                                                             <span>{opt}</span>
                                                             {total > 0 && <span className="tabular-nums text-xs text-label-2">{pct}% ({count})</span>}
@@ -684,7 +739,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                     <Sparkles className="size-4" />
                                 </span>
                                 <div>
-                                    <p className="text-sm font-semibold">{__('AI Presenter (GPT-Live)')}</p>
+                                    <p className="text-sm font-semibold">{__('Live AI Presenter')}</p>
                                     <p className="text-xs text-label-2">
                                         {liveState === 'idle' && __('Ready to start')}
                                         {liveState === 'connecting' && __('Connecting audio…')}
@@ -738,9 +793,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
                     </Card>
 
                     {/* Q&A Chat */}
-                    <Card className="flex min-h-[280px] flex-1 flex-col p-4">
+                    <Card className="flex min-h-[260px] flex-1 flex-col p-4">
                         <h2 className="text-sm font-semibold">{__('Live Q&A')}</h2>
-                        <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1 text-xs">
+                        <div className="chat-scroll mt-3 flex-1 space-y-2.5 overflow-y-auto overscroll-contain pr-1 text-xs">
                             {turns.filter((t) => t.kind === 'participant_q' || t.kind === 'presenter_a').length === 0 ? (
                                 <p className="text-muted-foreground">{__('Ask a question aloud or write it below at any time.')}</p>
                             ) : (

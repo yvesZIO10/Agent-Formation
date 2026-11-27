@@ -136,18 +136,31 @@ final class WebinarFunnel
             throw new InvalidArgumentException('Ce webinaire est terminé. Consultez le replay directement sur cette page.');
         }
 
-        $email = $member !== null
-            ? strtolower(trim($member->getEmail()->value))
-            : strtolower(trim((string) ($input['email'] ?? '')));
+        $inputEmail = strtolower(trim((string) ($input['email'] ?? '')));
+        $inputFirst = mb_substr(trim((string) ($input['first_name'] ?? '')), 0, 120);
+        $inputLast = mb_substr(trim((string) ($input['last_name'] ?? '')), 0, 120);
+
+        $useExplicitForm = $source === 'public' && $inputEmail !== '';
+        $email = $useExplicitForm
+            ? $inputEmail
+            : ($member !== null ? strtolower(trim($member->getEmail()->value)) : $inputEmail);
         if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > 255) {
             throw new InvalidArgumentException('Saisissez une adresse e-mail valide.');
         }
-        $firstName = $member !== null
-            ? trim($member->getFirstName()->value)
-            : mb_substr(trim((string) ($input['first_name'] ?? '')), 0, 120);
-        $lastName = $member !== null
-            ? trim($member->getLastName()->value)
-            : mb_substr(trim((string) ($input['last_name'] ?? '')), 0, 120);
+
+        // Only bind the logged-in account when it actually owns the registered e-mail;
+        // otherwise a creator testing /w/:slug with a prospect e-mail registers that prospect cleanly
+        // and still goes through the standard anti-impersonation check on duplicates.
+        $effectiveMember = $member !== null && strtolower(trim($member->getEmail()->value)) === $email
+            ? $member
+            : null;
+
+        $firstName = $useExplicitForm
+            ? $inputFirst
+            : ($effectiveMember !== null ? trim($effectiveMember->getFirstName()->value) : $inputFirst);
+        $lastName = $useExplicitForm
+            ? $inputLast
+            : ($effectiveMember !== null ? trim($effectiveMember->getLastName()->value) : $inputLast);
         if ($firstName === '') {
             throw new InvalidArgumentException('Indiquez votre prénom pour vous inscrire.');
         }
@@ -179,10 +192,10 @@ final class WebinarFunnel
         $slugClean = (string) $row['slug'];
         $icsPath = '/api/public/webinars/' . rawurlencode($slugClean) . '/ics';
 
-        // Security guardrail: an unauthenticated caller re-submitting an already-registered
-        // e-mail NEVER receives a live access token in the HTTP response (prevents impersonation).
+        // Security guardrail: an unauthenticated caller (or someone entering another person's e-mail)
+        // re-submitting an already-registered e-mail NEVER receives a live access token in the HTTP response.
         // A fresh personal access link is sent exclusively to the registrant's mailbox.
-        if ($already && $member === null) {
+        if ($already && $effectiveMember === null) {
             $regIdBytes = (string) $existing['id'];
             $this->db->update(
                 'webinar_registration',
@@ -234,7 +247,7 @@ final class WebinarFunnel
                 'id' => $regIdBytes,
                 'workspace_id' => $row['workspace_id'],
                 'webinar_id' => $row['id'],
-                'user_id' => $member?->getId()->getValue()->getBytes(),
+                'user_id' => $effectiveMember?->getId()->getValue()->getBytes(),
                 'email' => $email,
                 'first_name' => $firstName,
                 'last_name' => $lastName,
