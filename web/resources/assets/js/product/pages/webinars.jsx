@@ -488,6 +488,7 @@ function WebinarAudiencePanel({ workspace, webinar, onUpdated }) {
 function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, savingMcp, setSavingMcp, reload }) {
     const [toolsByToolkit, setToolsByToolkit] = useState({});
     const [loadingToolkit, setLoadingToolkit] = useState({});
+    const [toolErrors, setToolErrors] = useState({});
 
     const fallbackToolkits = [
         { value: 'hubspot', label: 'HubSpot' },
@@ -520,14 +521,16 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
     const defaultFunnelToolkit = (webinar.connected_toolkits || []).find((c) => c.status === 'active')?.toolkit || 'hubspot';
     const defaultLiveToolkit = (webinar.connected_toolkits || []).find((c) => c.status === 'active')?.toolkit || 'googlecalendar';
 
-    const loadTools = async (tk) => {
-        if (!tk || toolsByToolkit[tk] || loadingToolkit[tk]) return;
+    const loadTools = async (tk, force = false) => {
+        if (!tk || loadingToolkit[tk]) return;
+        if (!force && Array.isArray(toolsByToolkit[tk]) && toolsByToolkit[tk].length > 0) return;
         setLoadingToolkit((cur) => ({ ...cur, [tk]: true }));
+        setToolErrors((cur) => ({ ...cur, [tk]: '' }));
         try {
             const res = await api('GET', `/api/workspaces/${workspace.id}/integrations/composio/tools?toolkit=${encodeURIComponent(tk)}`);
             setToolsByToolkit((cur) => ({ ...cur, [tk]: Array.isArray(res?.data) ? res.data : [] }));
-        } catch {
-            setToolsByToolkit((cur) => ({ ...cur, [tk]: [] }));
+        } catch (err) {
+            setToolErrors((cur) => ({ ...cur, [tk]: humanError(err) }));
         } finally {
             setLoadingToolkit((cur) => ({ ...cur, [tk]: false }));
         }
@@ -649,7 +652,14 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
                                     options={toolkitOptions}
                                 />
                                 <div className="grid gap-1.5">
-                                    {(discovered.length > 0 || loadingToolkit[act.toolkit]) ? (
+                                    {(toolErrors[act.toolkit] && discovered.length === 0 && !loadingToolkit[act.toolkit]) ? (
+                                        <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-1.5 text-xs text-destructive">
+                                            <span className="truncate">{toolErrors[act.toolkit]}</span>
+                                            <Button type="button" variant="outline" size="sm" onClick={() => loadTools(act.toolkit, true)}>
+                                                <RefreshCw className="size-3" />{__('Try again')}
+                                            </Button>
+                                        </div>
+                                    ) : (discovered.length > 0 || loadingToolkit[act.toolkit] || !Array.isArray(toolsByToolkit[act.toolkit])) ? (
                                         <Select
                                             value={act.tool || '__none__'}
                                             onValueChange={(tool) => {
@@ -780,7 +790,14 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
                                 options={toolkitOptions}
                             />
                             <div className="grid gap-1.5">
-                                {(discovered.length > 0 || loadingToolkit[lt.toolkit]) ? (
+                                {(toolErrors[lt.toolkit] && discovered.length === 0 && !loadingToolkit[lt.toolkit]) ? (
+                                    <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-1.5 text-xs text-destructive">
+                                        <span className="truncate">{toolErrors[lt.toolkit]}</span>
+                                        <Button type="button" variant="outline" size="sm" onClick={() => loadTools(lt.toolkit, true)}>
+                                            <RefreshCw className="size-3" />{__('Try again')}
+                                        </Button>
+                                    </div>
+                                ) : (discovered.length > 0 || loadingToolkit[lt.toolkit] || !Array.isArray(toolsByToolkit[lt.toolkit])) ? (
                                     <Select
                                         value={lt.tool || '__none__'}
                                         onValueChange={(tool) => {

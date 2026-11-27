@@ -214,7 +214,7 @@ final class ComposioConnector
             $params['cursor'] = trim($cursor);
         }
 
-        $payload = $this->apiJson('GET', '/toolkits?' . http_build_query($params));
+        $payload = $this->apiJson('GET', '/toolkits?' . http_build_query($params), null, 20.0, 2 * 1024 * 1024);
         $rawItems = is_array($payload['items'] ?? null)
             ? $payload['items']
             : (is_array($payload['data'] ?? null) ? $payload['data'] : []);
@@ -558,12 +558,13 @@ final class ComposioConnector
         foreach (array_slice($enabled, 0, 5) as $tk) {
             $rawItems = [];
             $cursor = null;
+            $pageLimit = 200;
             $maxPages = $search === '' ? 2 : 1;
 
             for ($page = 0; $page < $maxPages; $page++) {
                 $params = [
                     'toolkit_slug' => $tk,
-                    'limit' => '200',
+                    'limit' => (string) $pageLimit,
                 ];
                 if ($search !== '') {
                     $params['search'] = $search;
@@ -571,7 +572,20 @@ final class ComposioConnector
                 if ($cursor !== null && $cursor !== '') {
                     $params['cursor'] = $cursor;
                 }
-                $payload = $this->apiJson('GET', '/tools?' . http_build_query($params));
+                try {
+                    // Tool schemas for rich toolkits (HubSpot, Slack, Notion, Stripe…) routinely span 1–2 MB per page.
+                    $payload = $this->apiJson('GET', '/tools?' . http_build_query($params), null, 25.0, 6 * 1024 * 1024);
+                } catch (RuntimeException $e) {
+                    if ($page === 0 && $pageLimit > 50) {
+                        $pageLimit = 50;
+                        $params['limit'] = '50';
+                        $payload = $this->apiJson('GET', '/tools?' . http_build_query($params), null, 25.0, 6 * 1024 * 1024);
+                    } elseif ($rawItems !== []) {
+                        break;
+                    } else {
+                        throw $e;
+                    }
+                }
                 $items = is_array($payload['items'] ?? null)
                     ? $payload['items']
                     : (is_array($payload['data'] ?? null) ? $payload['data'] : []);
@@ -583,7 +597,7 @@ final class ComposioConnector
                 $nextCursor = is_string($payload['next_cursor'] ?? null)
                     ? trim($payload['next_cursor'])
                     : (is_string($payload['nextCursor'] ?? null) ? trim($payload['nextCursor']) : '');
-                if ($nextCursor === '' || count($items) < 200) {
+                if ($nextCursor === '' || count($items) < $pageLimit) {
                     break;
                 }
                 $cursor = $nextCursor;
@@ -760,7 +774,7 @@ final class ComposioConnector
      * @param array<string,mixed>|null $body
      * @return array<string,mixed>
      */
-    private function apiJson(string $method, string $path, ?array $body = null, float $timeout = 20.0): array
+    private function apiJson(string $method, string $path, ?array $body = null, float $timeout = 20.0, int $maxBytes = 512 * 1024): array
     {
         $req = $this->requests->createRequest($method, self::API_BASE . $path)
             ->withHeader('x-api-key', $this->apiKey)
@@ -772,7 +786,7 @@ final class ComposioConnector
         }
 
         try {
-            $resp = $this->guardedClient($timeout)->sendRequest($req);
+            $resp = $this->guardedClient($timeout, $maxBytes)->sendRequest($req);
         } catch (ClientExceptionInterface $e) {
             throw new RuntimeException('Erreur de communication avec Composio : ' . str_replace($this->apiKey, '***', $e->getMessage()), 0, $e);
         }
@@ -968,11 +982,11 @@ final class ComposioConnector
         return $out;
     }
 
-    private function guardedClient(float $maxDuration = 20.0): GuardedClientInterface
+    private function guardedClient(float $maxDuration = 20.0, int $maxBytes = 512 * 1024): GuardedClientInterface
     {
         return $this->http
             ->withHttpsOnly()
-            ->withMaxBytes(512 * 1024)
+            ->withMaxBytes($maxBytes)
             ->withMaxDuration($maxDuration)
             ->withIdleTimeout(min(12.0, $maxDuration));
     }

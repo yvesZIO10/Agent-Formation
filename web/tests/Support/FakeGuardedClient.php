@@ -16,6 +16,7 @@ final class FakeGuardedClient implements GuardedClientInterface
     /** @var list<RequestInterface> */
     public array $requests = [];
     public bool $httpsOnly = false;
+    public ?int $maxBytes = null;
 
     /** @param list<ResponseInterface|RuntimeException> $answers */
     public function __construct(public array $answers)
@@ -31,6 +32,8 @@ final class FakeGuardedClient implements GuardedClientInterface
 
     public function withMaxBytes(int $bytes): static
     {
+        $this->maxBytes = $bytes;
+
         return $this;
     }
 
