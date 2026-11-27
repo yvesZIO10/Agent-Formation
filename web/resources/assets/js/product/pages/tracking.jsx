@@ -125,6 +125,17 @@ function Counts({ rows }) {
     );
 }
 
+export function TrackingPanel({ data, error, loading, reload, base }) {
+    const report = data?.data;
+    return (
+        <>
+            {loading && !data && <Loading />}
+            {error && <LoadError error={error} retry={reload} />}
+            {report && <TrackingReport report={report} base={base} reload={reload} />}
+        </>
+    );
+}
+
 /** Who follows what, for who builds and assigns the courses (lot 6, palier 4). */
 export function Tracking() {
     const { role, leads, workspace } = useSession();
@@ -145,9 +156,7 @@ export function Tracking() {
                     <a href={`${base}/tracking/export`} download><Download />{__('Export as CSV')}</a>
                 </Button>
             </PageHeader>
-            {loading && !data && <Loading />}
-            {error && <LoadError error={error} retry={reload} />}
-            {report && <TrackingReport report={report} base={base} reload={reload} />}
+            <TrackingPanel data={data} error={error} loading={loading} reload={reload} base={base} />
         </>
     );
 }

@@ -464,12 +464,7 @@ function RevokeDialog({ certificate, base, onClose, onDone }) {
     );
 }
 
-/** The certificates of the company (lot 6, palier 4, PR 5): the template, every certificate, revoke and restore. */
-export function CompanyCertificates() {
-    const { role, workspace } = useSession();
-    const allowed = canManage(role);
-    const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/certificates`) : null), workspace.id);
+export function CompanyCertificatesPanel({ data, error, loading, reload, base }) {
     const [revoking, setRevoking] = useState(null);
     const [query, setQuery] = useState('');
     const [kindFilter, setKindFilter] = useState('all');
@@ -505,9 +500,6 @@ export function CompanyCertificates() {
         }
     };
 
-    if (!allowed) {
-        return <><PageHeader title={__('Certificates')} /><Forbidden /></>;
-    }
     const restore = async (c) => {
         try {
             await api('POST', `${base}/certificates/${c.id}/restore`, {});
@@ -520,7 +512,6 @@ export function CompanyCertificates() {
 
     return (
         <>
-            <PageHeader title={__('Certificates')} description={__('Delivered by themselves when a course or a path is finished. Your template, and every certificate delivered.')} />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && (
@@ -630,6 +621,25 @@ export function CompanyCertificates() {
                 </div>
             )}
             {revoking && <RevokeDialog certificate={revoking} base={base} onClose={() => setRevoking(null)} onDone={reload} />}
+        </>
+    );
+}
+
+/** The certificates of the company (lot 6, palier 4, PR 5): the template, every certificate, revoke and restore. */
+export function CompanyCertificates() {
+    const { role, workspace } = useSession();
+    const allowed = canManage(role);
+    const base = `/api/workspaces/${workspace.id}`;
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/certificates`) : null), workspace.id);
+
+    if (!allowed) {
+        return <><PageHeader title={__('Certificates')} /><Forbidden /></>;
+    }
+
+    return (
+        <>
+            <PageHeader title={__('Certificates')} description={__('Delivered by themselves when a course or a path is finished. Your template, and every certificate delivered.')} />
+            <CompanyCertificatesPanel data={data} error={error} loading={loading} reload={reload} base={base} />
         </>
     );
 }

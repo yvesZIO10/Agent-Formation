@@ -30,8 +30,10 @@ final class NavigateAppTool implements ConversationTool
         'my-courses' => ['path' => '/app/my-courses', 'label' => 'Mes formations'],
         'workstations' => ['path' => '/app/workstations', 'label' => 'Postes'],
         'assignments' => ['path' => '/app/assignments', 'label' => 'Attributions'],
-        'tracking' => ['path' => '/app/tracking', 'label' => 'Suivi'],
+        'tracking' => ['path' => '/app/tracking', 'label' => 'Suivi & pilotage'],
         'questions' => ['path' => '/app/questions', 'label' => 'Questions'],
+        'moderation' => ['path' => '/app/moderation', 'label' => 'À modérer'],
+        'certificates' => ['path' => '/app/certificates/company', 'label' => 'Attestations'],
         'members' => ['path' => '/app/members', 'label' => 'Membres & équipes'],
         'invitations' => ['path' => '/app/invitations', 'label' => 'Invitations'],
         'teams' => ['path' => '/app/teams', 'label' => 'Équipes'],
@@ -58,7 +60,7 @@ final class NavigateAppTool implements ConversationTool
                     'page' => [
                         'type' => 'string',
                         'enum' => array_keys(self::PAGES),
-                        'description' => 'Écran à ouvrir : paths (Parcours), courses (Formations), webinars (Webinaires), knowledge (Base de connaissances), library (Bibliothèque), inspiration (Inspiration), catalogue, my-courses, workstations (Postes), assignments (Attributions), tracking (Suivi), questions, members (Membres & équipes), invitations (Invitations), teams (Équipes), company (Entreprise), home (Accueil), chat (retour à la conversation courante).',
+                        'description' => 'Écran à ouvrir : paths (Parcours), courses (Formations), webinars (Webinaires), knowledge (Base de connaissances), library (Bibliothèque), inspiration (Inspiration), catalogue, my-courses, workstations (Postes), tracking (Suivi & pilotage), assignments (Attributions), questions, moderation (À modérer), certificates (Attestations), members (Membres & équipes), invitations (Invitations), teams (Équipes), company (Entreprise), home (Accueil), chat (retour à la conversation courante).',
                     ],
                     'item_id' => [
                         'type' => 'string',

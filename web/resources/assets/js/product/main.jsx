@@ -22,10 +22,7 @@ import { Webinars, WebinarStudio } from './pages/webinars';
 import { PublicWebinarPage } from './pages/webinar-public';
 import { WebinarLiveRoom } from './pages/webinar-live';
 import { LearnPath, PathBuilder, Paths } from './pages/paths';
-import { Assignments } from './pages/assignments';
-import { Tracking } from './pages/tracking';
-import { QuestionsToHandle } from './pages/questions';
-import { ModerationQueue } from './pages/moderation';
+import { FollowHub } from './pages/follow';
 import { MarketAdmin } from './admin/market';
 import { Assistant } from './pages/assistant';
 import { PlatformModeration } from './admin/moderation';
@@ -36,7 +33,7 @@ import { BasketPage } from './pages/basket';
 import { Policy } from './pages/policy';
 import { Welcome } from './pages/welcome';
 import { Sales } from './pages/sales';
-import { CompanyCertificates, MyCertificates } from './pages/certificates';
+import { MyCertificates } from './pages/certificates';
 import { Course } from './pages/course';
 import { CoursePreview } from './pages/course-preview';
 import { Catalogue, LearnCourse } from './pages/catalogue';
@@ -102,17 +99,17 @@ function App() {
                     <Route path="webinars/:id/rehearsal" element={<WebinarLiveRoom dryRun />} />
                     <Route path="paths" element={<Paths />} />
                     <Route path="paths/:id" element={<PathBuilder />} />
-                    <Route path="assignments" element={<Assignments />} />
-                    <Route path="tracking" element={<Tracking />} />
-                    <Route path="questions" element={<QuestionsToHandle />} />
-                    <Route path="moderation" element={<ModerationQueue />} />
+                    <Route path="assignments" element={<FollowHub activeTab="assignments" />} />
+                    <Route path="tracking" element={<FollowHub activeTab="tracking" />} />
+                    <Route path="questions" element={<FollowHub activeTab="questions" />} />
+                    <Route path="moderation" element={<FollowHub activeTab="moderation" />} />
                     <Route path="catalogue" element={<Catalogue />} />
                     <Route path="learn/paths/:id" element={<LearnPath />} />
                     <Route path="learn/:id" element={<LearnCourse />} />
                     <Route path="my-courses" element={<MyCourses />} />
                     <Route path="assistant" element={<Assistant />} />
                     <Route path="certificates" element={<MyCertificates />} />
-                    <Route path="certificates/company" element={<CompanyCertificates />} />
+                    <Route path="certificates/company" element={<FollowHub activeTab="certificates" />} />
                     <Route path="sales" element={<Sales />} />
                     <Route path="inspiration" element={<Inspiration />} />
                     <Route path="chat" element={<Chat />} />

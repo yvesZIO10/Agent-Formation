@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EyeOff, Flag, ShieldCheck, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -188,21 +188,20 @@ export function HideButton({ onHide }) {
     );
 }
 
-/** « À modérer » (lot 6, palier 5, PR 4): the messages reported, and those hidden, with what was done. */
-export function ModerationQueue() {
-    const { role, workspace } = useSession();
-    const allowed = canSeeTeams(role);
-    const path = `/api/workspaces/${workspace.id}/moderation`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), workspace.id);
+export function ModerationPanel({ data, error, loading, reload, path, onQueueChange = null }) {
     const [fresh, setFresh] = useState(null);
     const [tab, setTab] = useState('reported');
-    if (!allowed) {
-        return <><PageHeader title={__('To moderate')} /><Forbidden /></>;
-    }
+
+    useEffect(() => {
+        setFresh(null);
+    }, [path, data]);
+
     const queue = fresh ?? data?.data;
     const act = async (item, action, reason = null) => {
         try {
-            setFresh((await api('POST', `${path}/${item.kind}/${item.id}/${action}`, { reason })).data);
+            const next = (await api('POST', `${path}/${item.kind}/${item.id}/${action}`, { reason })).data;
+            setFresh(next);
+            onQueueChange?.(next);
             toast.success({ hide: __('Hidden. Its author still sees it, marked hidden.'), restore: __('Restored: everyone sees it again.'), keep: __('Kept: the reports are closed.') }[action]);
             return true;
         } catch (e) {
@@ -214,7 +213,6 @@ export function ModerationQueue() {
     const items = queue?.[tab] ?? [];
     return (
         <>
-            <PageHeader title={__('To moderate')} description={__('The reviews, questions and answers reported by the learners, and those hidden. Nothing is deleted: every gesture is kept.')} />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {queue && (
@@ -254,6 +252,23 @@ export function ModerationQueue() {
                     ))}
                 </div>
             )}
+        </>
+    );
+}
+
+/** « À modérer » (lot 6, palier 5, PR 4): the messages reported, and those hidden, with what was done. */
+export function ModerationQueue() {
+    const { role, workspace } = useSession();
+    const allowed = canSeeTeams(role);
+    const path = `/api/workspaces/${workspace.id}/moderation`;
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), workspace.id);
+    if (!allowed) {
+        return <><PageHeader title={__('To moderate')} /><Forbidden /></>;
+    }
+    return (
+        <>
+            <PageHeader title={__('To moderate')} description={__('The reviews, questions and answers reported by the learners, and those hidden. Nothing is deleted: every gesture is kept.')} />
+            <ModerationPanel data={data} error={error} loading={loading} reload={reload} path={path} />
         </>
     );
 }
