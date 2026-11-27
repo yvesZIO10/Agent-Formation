@@ -1,5 +1,5 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Lock, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -7,15 +7,16 @@ import { Loading } from '../common';
 import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
+import { Input } from '../ui/input';
 
 // The editor of the documents and of the text lessons, in Markdown: it comes with the first note written.
 const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
 
 /** The editor in a box of its own, as in a text lesson. */
-export function Editor({ content, onChange, placeholder, autofocus = false }) {
+export function Editor({ content, onChange, placeholder, autofocus = false, className }) {
     return (
-        <div className="flex h-56 flex-col overflow-hidden rounded-md border border-separator" data-testid="note-editor">
-            <Suspense fallback={<Loading />}>
+        <div className={cn('flex h-56 flex-col overflow-hidden rounded-md border border-separator bg-surface', className)} data-testid="note-editor">
+            <Suspense fallback={<Loading rows={2} />}>
                 <DocumentEditor content={content} onChange={onChange} autofocus={autofocus} placeholder={placeholder} />
             </Suspense>
         </div>
@@ -86,9 +87,13 @@ function Note({ note, title, onJump, onSave, onRemove }) {
  * lesson, at the moment of the video when it plays; a moment clicked plays it
  * again. Seen by their author alone.
  */
-export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare = false }) {
+export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare = false, onCount = null }) {
     const [notes, setNotes] = useState([]);
+    const [loaded, setLoaded] = useState(false);
     const [all, setAll] = useState(false);
+    const [search, setSearch] = useState('');
+    const [composing, setComposing] = useState(false);
+    const [capturedAt, setCapturedAt] = useState(null);
     const [body, setBody] = useState('');
     const [busy, setBusy] = useState(false);
     // A new editor, empty, after each note added.
@@ -96,20 +101,54 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare 
 
     useEffect(() => {
         let alive = true;
-        api('GET', `${path}/notes`).then(({ data }) => alive && setNotes(data)).catch(() => {});
+        api('GET', `${path}/notes`)
+            .then(({ data }) => {
+                if (alive) {
+                    setNotes(data);
+                    setLoaded(true);
+                }
+            })
+            .catch(() => {
+                if (alive) {
+                    setLoaded(true);
+                }
+            });
         return () => {
             alive = false;
         };
     }, [path]);
 
+    const lessonCount = useMemo(() => notes.filter((n) => n.lesson_id === lesson.id).length, [notes, lesson.id]);
+    useEffect(() => {
+        if (loaded) {
+            onCount?.(lessonCount);
+        }
+    }, [loaded, lessonCount, onCount]);
+
+    const openComposer = () => {
+        setCapturedAt(playing ? Math.round(now()) : null);
+        setComposing(true);
+    };
+
+    const closeComposer = () => {
+        setComposing(false);
+        setBody('');
+        setFresh((n) => n + 1);
+    };
+
     const add = async (e) => {
         e.preventDefault();
+        if (!body.trim()) {
+            return;
+        }
         setBusy(true);
         try {
-            const { data } = await api('POST', `${path}/lessons/${lesson.id}/notes`, { body, at_ms: playing ? Math.round(now()) : null });
+            const atMs = capturedAt !== null ? capturedAt : (playing ? Math.round(now()) : null);
+            const { data } = await api('POST', `${path}/lessons/${lesson.id}/notes`, { body, at_ms: atMs });
             setNotes((list) => [...list, data]);
             setBody('');
             setFresh((n) => n + 1);
+            setComposing(false);
         } catch (error) {
             toast.error(humanError(error));
         } finally {
@@ -135,62 +174,121 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare 
         }
     };
 
+    const titleOf = (id) => lessons.find((l) => l.id === id)?.title;
+    const query = search.trim().toLowerCase();
     const order = (n) => [lessons.findIndex((l) => l.id === n.lesson_id), n.at_ms ?? -1];
     const shown = (all ? notes : notes.filter((n) => n.lesson_id === lesson.id))
+        .filter((n) => !query || n.body.toLowerCase().includes(query) || (titleOf(n.lesson_id) || '').toLowerCase().includes(query))
         .slice()
         .sort((a, b) => {
             const [la, ta] = order(a);
             const [lb, tb] = order(b);
             return la - lb || ta - tb;
         });
-    const titleOf = (id) => lessons.find((l) => l.id === id)?.title;
 
     return (
         <section className={cn('grid gap-3', !bare && 'rounded-xl border border-stroke p-4')} data-testid="lesson-notes">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                {bare ? <p className="text-xs text-label-3">{__('Seen by you alone.')}</p> : <h2 className="font-sans text-sm font-semibold">{__('My notes')}</h2>}
+            {!bare && <h2 className="font-sans text-sm font-semibold">{__('My notes')}</h2>}
+            <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-lg bg-fill-1 p-0.5 text-xs" role="tablist" aria-label={__('My notes')}>
-                    {[[false, __('This lesson')], [true, __('Whole course')]].map(([value, label]) => (
+                    {[[false, __('This lesson'), lessonCount], [true, __('Whole course'), notes.length]].map(([value, label, count]) => (
                         <button
                             key={label}
                             type="button"
                             role="tab"
                             aria-selected={all === value}
                             onClick={() => setAll(value)}
-                            className={cn('rounded-md px-2.5 py-1 transition-colors duration-150', all === value ? 'bg-surface font-medium text-label-1 shadow-sm' : 'text-label-2 hover:text-label-1')}
+                            className={cn('inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors duration-150', all === value ? 'bg-surface font-medium text-label-1 shadow-sm' : 'text-label-2 hover:text-label-1')}
                         >
-                            {label} <span className="tabular-nums text-label-3">{value ? notes.length : notes.filter((n) => n.lesson_id === lesson.id).length}</span>
+                            {label}
+                            {count > 0 && <span className="tabular-nums text-label-3">{count}</span>}
                         </button>
                     ))}
                 </div>
-            </div>
-            <form onSubmit={add} className="grid gap-2">
-                <Editor
-                    key={`${lesson.id}:${fresh}`}
-                    content=""
-                    onChange={setBody}
-                    placeholder={playing ? __('A note at this moment of the video…') : __('A note on this lesson…')}
-                />
-                <Button type="submit" size="sm" className="justify-self-start" disabled={busy || !body.trim()}>
-                    {playing ? __('Add at this moment of the video') : __('Add the note')}
-                </Button>
-            </form>
-            {shown.length === 0
-                ? <p className="text-sm text-muted-foreground">{all ? __('No note on this course yet.') : __('No note on this lesson yet.')}</p>
-                : (
-                    <ul className="-mx-3 grid gap-0.5">
-                        {shown.map((note) => (
-                            <Note
-                                key={note.id}
-                                note={note}
-                                title={all ? titleOf(note.lesson_id) : null}
-                                onJump={onJump}
-                                onSave={save}
-                                onRemove={remove}
-                            />
-                        ))}
-                    </ul>
+                <div className="relative min-w-40 flex-1">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                    <Input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder={__('Search my notes')}
+                        aria-label={__('Search my notes')}
+                        className="h-8 pl-8"
+                    />
+                </div>
+                {composing ? (
+                    <Button size="sm" variant="outline" onClick={closeComposer}>
+                        <X />{__('Close')}
+                    </Button>
+                ) : (
+                    <Button size="sm" onClick={openComposer}>
+                        <Plus />{__('Take a note')}
+                    </Button>
                 )}
+            </div>
+
+            {composing && (
+                <form onSubmit={add} className="motion-fade grid gap-2.5 rounded-lg border border-hairline bg-fill-1/40 p-3.5" data-testid="note-form">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-label-3">
+                        <span className="inline-flex items-center gap-1.5">
+                            {capturedAt !== null ? (
+                                <>
+                                    <span className="rounded bg-primary/10 px-1.5 py-0.5 font-medium tabular-nums text-primary">{clock(capturedAt)}</span>
+                                    <span>{__('Attached to this moment of the video.')}</span>
+                                </>
+                            ) : (
+                                <span>{__('Attached to this lesson.')}</span>
+                            )}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                            <Lock className="size-3" aria-hidden />{__('Seen by you alone.')}
+                        </span>
+                    </div>
+                    <Editor
+                        key={`${lesson.id}:${fresh}`}
+                        content=""
+                        onChange={setBody}
+                        autofocus="end"
+                        className="h-32"
+                        placeholder={playing ? __('A note at this moment of the video…') : __('A note on this lesson…')}
+                    />
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <Button type="button" size="sm" variant="ghost" onClick={closeComposer}>{__('Cancel')}</Button>
+                        <Button type="submit" size="sm" busy={busy} disabled={busy || !body.trim()}>
+                            {capturedAt !== null ? __('Add at this moment of the video') : __('Add the note')}
+                        </Button>
+                    </div>
+                </form>
+            )}
+
+            {shown.length === 0 ? (
+                <p className="flex flex-wrap items-center gap-1.5 text-sm text-label-3">
+                    <span>
+                        {query
+                            ? __('No note matches.')
+                            : all
+                                ? __('No note on this course yet.')
+                                : __('No note on this lesson yet.')}
+                    </span>
+                    {!query && (
+                        <span className="inline-flex items-center gap-1 text-xs text-label-3">
+                            · <Lock className="size-3" aria-hidden /> {__('Seen by you alone.')}
+                        </span>
+                    )}
+                </p>
+            ) : (
+                <ul className="-mx-3 grid gap-0.5">
+                    {shown.map((note) => (
+                        <Note
+                            key={note.id}
+                            note={note}
+                            title={all ? titleOf(note.lesson_id) : null}
+                            onJump={onJump}
+                            onSave={save}
+                            onRemove={remove}
+                        />
+                    ))}
+                </ul>
+            )}
         </section>
     );
 }

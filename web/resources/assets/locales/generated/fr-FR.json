@@ -5886,5 +5886,9 @@
   "Following answers will be regenerated from this edit.": "Les réponses suivantes seront régénérées à partir de cette modification.",
   "Save and resend": "Enregistrer et renvoyer",
   "Remove from queue": "Retirer de la file",
-  "Conversation exported as Markdown.": "Conversation exportée en Markdown."
+  "Conversation exported as Markdown.": "Conversation exportée en Markdown.",
+  "Search my notes": "Rechercher dans mes notes",
+  "Take a note": "Prendre une note",
+  "Attached to this moment of the video.": "Rattachée à ce moment de la vidéo.",
+  "No note matches.": "Aucune note ne correspond."
 }

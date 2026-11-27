@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, MessageCircleQuestion, MessagesSquare, Plus, Search } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2, MessageCircleQuestion, MessagesSquare, Plus, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -116,9 +116,9 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
         }
     };
     return (
-        <div className="grid gap-4" data-testid="question-thread">
+        <div className="motion-fade grid gap-4" data-testid="question-thread">
             {onBack && (
-                <Button variant="ghost" size="sm" className="justify-self-start" onClick={onBack}><ArrowLeft />{__('All the questions')}</Button>
+                <Button variant="ghost" size="sm" className="-ml-2 justify-self-start" onClick={onBack}><ArrowLeft />{__('All the questions')}</Button>
             )}
             <div className="grid gap-2">
                 <h3 className="break-words font-sans text-base font-semibold">{question.title}</h3>
@@ -159,7 +159,7 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
             </div>
             {!question.hidden && (<div className="grid gap-2">
                 <Label>{__('Your answer')}</Label>
-                <Editor key={`${id}:${round}`} content="" onChange={setBody} placeholder={__('Explain, point to a lesson or a moment.')} />
+                <Editor key={`${id}:${round}`} content="" onChange={setBody} className="h-32" placeholder={__('Explain, point to a lesson or a moment.')} />
                 <Button size="sm" className="justify-self-start" busy={busy} disabled={!body.trim()} onClick={send}>{__('Publish the answer')}</Button>
             </div>)}
         </div>
@@ -185,24 +185,26 @@ function AskForm({ path, lesson, playing, now, onAsked, onCancel }) {
         }
     };
     return (
-        <Card className="grid gap-3 p-4" data-testid="question-form">
-            <div className="grid gap-2">
+        <div className="motion-fade grid gap-3 rounded-lg border border-hairline bg-fill-1/40 p-3.5" data-testid="question-form">
+            <div className="grid gap-1.5">
                 <Label htmlFor="question-title">{__('Your question')}</Label>
-                <Input id="question-title" value={title} maxLength={200} autoFocus onChange={(e) => setTitle(e.target.value)} placeholder={__('How do I apply a style to the whole document?')} />
+                <Input id="question-title" value={title} maxLength={200} autoFocus onChange={(e) => setTitle(e.target.value)} placeholder={__('How do I apply a style to the whole document?')} className="bg-surface" />
             </div>
-            <div className="grid gap-2">
+            <div className="grid gap-1.5">
                 <Label>{__('Details')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
-                <Editor content="" onChange={setBody} placeholder={__('What you tried, what you see.')} />
+                <Editor content="" onChange={setBody} className="h-32" placeholder={__('What you tried, what you see.')} />
             </div>
-            <p className="text-xs text-label-3">
-                {at !== null ? __('Attached to this lesson, at :time of the video.', { time: clock(at) }) : __('Attached to this lesson.')}
-                {' '}{__('Seen by everyone who follows the course.')}
-            </p>
-            <div className="flex flex-wrap justify-end gap-2">
-                <Button variant="ghost" onClick={onCancel}>{__('Cancel')}</Button>
-                <Button busy={busy} disabled={title.trim() === ''} onClick={ask}>{__('Publish the question')}</Button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-label-3">
+                    {at !== null ? __('Attached to this lesson, at :time of the video.', { time: clock(at) }) : __('Attached to this lesson.')}
+                    {' '}{__('Seen by everyone who follows the course.')}
+                </p>
+                <div className="flex flex-wrap justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={onCancel}>{__('Cancel')}</Button>
+                    <Button size="sm" busy={busy} disabled={title.trim() === ''} onClick={ask}>{__('Publish the question')}</Button>
+                </div>
             </div>
-        </Card>
+        </div>
     );
 }
 
@@ -210,15 +212,34 @@ function AskForm({ path, lesson, playing, now, onAsked, onCancel }) {
  * The questions of a course beside a lesson (lot 6, palier 5, PR 3): those of the lesson or of the whole
  * course, searched; ask one, open one, answer it.
  */
-export function LessonQuestions({ path, lesson, playing, now, onJump, initial = null }) {
+export function LessonQuestions({ path, lesson, playing, now, onJump, initial = null, onCount = null }) {
     const [all, setAll] = useState(false);
     const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [open, setOpen] = useState(initial);
     const [asking, setAsking] = useState(false);
-    const query = new URLSearchParams({ ...(all ? {} : { lesson: lesson.id }), ...(search.trim() ? { q: search.trim() } : {}) });
+
+    useEffect(() => {
+        if (initial) {
+            setOpen(initial);
+        }
+    }, [initial]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => setDebouncedSearch(search.trim()), 180);
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    const query = new URLSearchParams({ ...(all ? {} : { lesson: lesson.id }), ...(debouncedSearch ? { q: debouncedSearch } : {}) });
     const list = `${path}/questions?${query}`;
-    const { data, error, reload } = useResource(() => api('GET', list), list);
+    const { data, error, loading, reload } = useResource(() => api('GET', list), list);
     const items = data?.data ?? [];
+
+    useEffect(() => {
+        if (data && !all && !debouncedSearch) {
+            onCount?.(data.data?.length ?? 0);
+        }
+    }, [data, all, debouncedSearch, onCount]);
 
     if (open) {
         return <QuestionThread path={path} id={open} onJump={onJump} onBack={() => { setOpen(null); reload(); }} />;
@@ -241,19 +262,32 @@ export function LessonQuestions({ path, lesson, playing, now, onJump, initial = 
                     ))}
                 </div>
                 <div className="relative min-w-40 flex-1">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                    {loading && data
+                        ? <Loader2 className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-label-3" aria-hidden />
+                        : <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />}
                     <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={__('Search the questions')} aria-label={__('Search the questions')} className="h-8 pl-8" />
                 </div>
-                {!asking && <Button size="sm" onClick={() => setAsking(true)}><Plus />{__('Ask a question')}</Button>}
+                {asking ? (
+                    <Button size="sm" variant="outline" onClick={() => setAsking(false)}>
+                        <X />{__('Close')}
+                    </Button>
+                ) : (
+                    <Button size="sm" onClick={() => setAsking(true)}>
+                        <Plus />{__('Ask a question')}
+                    </Button>
+                )}
             </div>
             {asking && <AskForm path={path} lesson={lesson} playing={playing} now={now} onCancel={() => setAsking(false)} onAsked={(q) => { setAsking(false); setOpen(q.id); }} />}
             {error && <LoadError error={error} retry={reload} />}
-            {data && items.length === 0 && (
-                <p className="text-sm text-label-3">
-                    {search.trim() ? __('No question matches.') : all ? __('No question on this course yet.') : __('No question on this lesson yet.')}
-                </p>
-            )}
-            {items.length > 0 && <ul className="-mx-3 grid gap-0.5">{items.map((q) => <QuestionRow key={q.id} question={q} onOpen={(one) => setOpen(one.id)} />)}</ul>}
+            {loading && !data && <Loading rows={2} />}
+            <div className={cn('transition-opacity duration-150', loading && data && 'opacity-60')}>
+                {data && items.length === 0 && (
+                    <p className="text-sm text-label-3">
+                        {debouncedSearch ? __('No question matches.') : all ? __('No question on this course yet.') : __('No question on this lesson yet.')}
+                    </p>
+                )}
+                {items.length > 0 && <ul className="-mx-3 grid gap-0.5">{items.map((q) => <QuestionRow key={q.id} question={q} onOpen={(one) => setOpen(one.id)} />)}</ul>}
+            </div>
         </div>
     );
 }

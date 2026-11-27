@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Download, Gauge, LayoutTemplate, ListVideo, Loader2, Settings2, TriangleAlert } from 'lucide-react';
+import { BookOpen, Captions, CaptionsOff, Check, ChevronDown, Download, Gauge, LayoutTemplate, ListVideo, Loader2, Play, Settings2, TriangleAlert } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { MediaControls } from './Controls';
@@ -37,28 +37,46 @@ function Choice({ icon: Icon, label, value, options, onChange }) {
 }
 
 /** The written guide (lot 5, D): the logo, the title, then each step with its gesture, its comment and its image. */
-function Guide({ media }) {
-    const guide = media.guide;
+export function LessonGuide({ media, onSeek = null, embedded = false }) {
+    const guide = media?.guide;
+    if (!guide) {
+        return null;
+    }
     return (
-        <article className="grid gap-4 rounded-xl border border-hairline p-4" data-testid="video-guide">
+        <article className={cn('grid gap-4', !embedded && 'rounded-xl border border-hairline p-4')} data-testid="video-guide">
             <header className="flex items-center gap-3">
                 {guide.logo_url && <img src={guide.logo_url} alt="" className="h-8 w-auto max-w-32 object-contain" />}
                 <h3 className="text-base font-semibold text-label-1">{guide.title}</h3>
             </header>
-            {guide.introduction && <p className="text-sm text-label-2">{guide.introduction}</p>}
+            {guide.introduction && <p className="text-sm leading-6 text-label-2">{guide.introduction}</p>}
             <ol className="grid gap-5">
                 {media.chapters.map((c) => (
                     <li key={c.step} className="grid gap-2">
-                        <p className="text-sm font-medium text-label-1">{c.title}</p>
-                        {c.comment && <p className="text-sm text-label-2">{c.comment}</p>}
+                        <div className="flex flex-wrap items-baseline gap-2">
+                            {onSeek && c.start_ms !== undefined && (
+                                <button
+                                    type="button"
+                                    onClick={() => onSeek(c.start_ms)}
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-primary transition-colors hover:bg-primary/15"
+                                    aria-label={__('Play from :time', { time: clock(c.start_ms) })}
+                                >
+                                    <Play className="size-2.5 fill-current" aria-hidden />
+                                    {clock(c.start_ms)}
+                                </button>
+                            )}
+                            <p className="text-sm font-medium text-label-1">{c.title}</p>
+                        </div>
+                        {c.comment && <p className="text-sm leading-6 text-label-2">{c.comment}</p>}
                         {c.image_url && <img src={c.image_url} alt={c.title} loading="lazy" className="w-full rounded-lg border border-hairline" />}
                     </li>
                 ))}
             </ol>
-            {guide.conclusion && <p className="text-sm text-label-2">{guide.conclusion}</p>}
+            {guide.conclusion && <p className="text-sm leading-6 text-label-2">{guide.conclusion}</p>}
         </article>
     );
 }
+
+const Guide = LessonGuide;
 
 const clock = (ms) => {
     const s = Math.floor(ms / 1000);
@@ -154,27 +172,44 @@ function Steps({ chapters, current, onSeek, layouts, chosen, onLayout }) {
 }
 
 /** The steps under a video, as the chapters of a video site: a time and a title per line, nothing that looks like a section. */
-function Chapters({ chapters, current, onSeek }) {
+export function LessonChapters({ chapters, currentStep, onSeek, showComments = false }) {
     return (
-        <ol className="grid gap-px py-1" aria-label={__('Steps')} data-testid="video-chapters">
+        <ol className="grid gap-1" aria-label={__('Steps')} data-testid="video-chapters">
             {chapters.map((c) => {
-                const on = current?.step === c.step;
+                const on = currentStep === c.step;
                 return (
                     <li key={c.step}>
                         <button
                             type="button"
                             onClick={() => onSeek(c.start_ms)}
                             aria-current={on ? 'step' : undefined}
-                            className={cn('flex w-full items-baseline gap-3 rounded-md px-2 py-1 text-left text-sm transition-colors duration-150 hover:bg-fill-1', on && 'bg-fill-1')}
+                            className={cn(
+                                'relative flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150',
+                                on
+                                    ? 'bg-primary/[0.07] before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary'
+                                    : 'hover:bg-fill-1',
+                            )}
                         >
-                            <span className="w-10 shrink-0 text-primary tabular-nums">{clock(c.start_ms)}</span>
-                            <span className={cn('min-w-0 text-label-1', on && 'font-medium')}>{stepTitle(c.title)}</span>
+                            <span className={cn('mt-0.5 inline-flex w-11 shrink-0 items-center gap-1 text-xs font-medium tabular-nums', on ? 'text-primary' : 'text-label-3')}>
+                                {on && <Play className="size-2.5 shrink-0 fill-current" aria-hidden />}
+                                {clock(c.start_ms)}
+                            </span>
+                            <span className="grid min-w-0 flex-1 gap-0.5">
+                                <span className={cn('min-w-0 text-label-1', on && 'font-medium')}>{stepTitle(c.title)}</span>
+                                {showComments && c.comment && (
+                                    <span className="line-clamp-2 text-xs leading-relaxed text-label-2">{c.comment}</span>
+                                )}
+                            </span>
                         </button>
                     </li>
                 );
             })}
         </ol>
     );
+}
+
+function Chapters({ chapters, current, onSeek }) {
+    return <LessonChapters chapters={chapters} currentStep={current?.step} onSeek={onSeek} />;
 }
 
 /** The canvas and the video of the thread talk through the window: the time played, and a step to play. */
@@ -233,7 +268,7 @@ export function VideoSteps({ workspace, mediaId }) {
  * in the canvas (retours d'essai du 10/11). Elsewhere, its steps are listed
  * under it as the chapters of a video site, and its written guide comes on demand.
  */
-export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`, mediaId, layout = 'canvas', onSteps, startAt = 0, onTime }) {
+export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`, mediaId, layout = 'canvas', onSteps, startAt = 0, onTime, onMediaState = null, onOpenSteps = null }) {
     const base = `${apiBase}/media/${mediaId}`;
     const [media, setMedia] = useState(null);
     const [error, setError] = useState(null);
@@ -361,12 +396,30 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         return () => tag?.removeEventListener('load', place);
     }, [ready, position, subtitles]);
 
-    const seek = (ms) => {
+    const seek = useCallback((ms) => {
         if (video.current) {
             video.current.currentTime = ms / 1000;
             video.current.play().catch(() => {});
         }
-    };
+    }, []);
+
+    const currentChapter = media?.chapters?.length
+        ? (media.chapters.findLast((c) => time >= c.start_ms) || media.chapters[0])
+        : null;
+    const currentStep = currentChapter?.step ?? null;
+
+    // Publish chapter & written-guide metadata to an enclosing unified Lesson Hub without re-rendering per frame.
+    useEffect(() => {
+        if (!onMediaState) {
+            return undefined;
+        }
+        if (ready && media) {
+            onMediaState({ mediaId, media, currentStep, seek });
+        } else {
+            onMediaState(null);
+        }
+        return () => onMediaState(null);
+    }, [ready, media, mediaId, currentStep, seek, onMediaState]);
 
     // A step clicked in the canvas plays here, in the video of the thread or studio canvas.
     useEffect(() => {
@@ -414,13 +467,14 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         );
     }
 
-    const current = media.chapters.findLast((c) => time >= c.start_ms) || media.chapters[0];
+    const current = currentChapter;
     const ratio = naturalRatio || (media.width && media.height ? media.width / media.height : 16 / 9);
     const isSquare = ratio >= 0.85 && ratio <= 1.18;
     const isPortrait = ratio < 0.85;
 
     const inThread = layout === 'thread';
     const inStudio = layout === 'studio';
+    const inLesson = layout === 'lesson';
     const captions = media.captions;
     const cueId = `video-${mediaId}`;
     const screen = (
@@ -507,9 +561,22 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     </a>
                 )}
                 {!inThread && current && (
-                    <span className="min-w-0 flex-1 truncate px-2 text-sm text-label-2" data-testid="video-current-step">{stepTitle(current.title)}</span>
+                    inLesson && onOpenSteps ? (
+                        <button
+                            type="button"
+                            onClick={onOpenSteps}
+                            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full px-2 py-1 text-left text-xs text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                            data-testid="video-current-step"
+                            title={stepTitle(current.title)}
+                        >
+                            <span className="shrink-0 font-medium tabular-nums text-primary">{clock(current.start_ms)}</span>
+                            <span className="truncate">{stepTitle(current.title)}</span>
+                        </button>
+                    ) : (
+                        <span className="min-w-0 flex-1 truncate px-2 text-sm text-label-2" data-testid="video-current-step">{stepTitle(current.title)}</span>
+                    )
                 )}
-                {!inThread && media.guide && (
+                {!inThread && !inLesson && media.guide && (
                     <button
                         type="button"
                         aria-pressed={guide}
@@ -520,11 +587,11 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     </button>
                 )}
             </div>
-            {!inThread && guide && media.guide && <Guide media={media} />}
+            {!inThread && !inLesson && guide && media.guide && <Guide media={media} />}
         </div>
     );
 
-    if (inThread) {
+    if (inThread || inLesson) {
         return <div data-testid="video-player">{screen}</div>;
     }
     // Elsewhere: the video at full width, its steps under it as chapters.
