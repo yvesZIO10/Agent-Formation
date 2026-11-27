@@ -552,7 +552,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                 onMouseLeave={() => { if (playing && !menuPinned) setControlsAwake(false); }}
                 onKeyDown={handleStageKeyDown}
                 className={cn(
-                    'video-stage relative overflow-hidden rounded-2xl bg-neutral-950 shadow-[0_8px_30px_rgba(0,0,0,0.08)] ring-1 ring-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:ring-white/10',
+                    'video-stage relative overflow-hidden rounded-xl border border-stroke bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                     isSquare && (inStudio ? 'mx-auto w-full max-w-[min(560px,100%)]' : 'mx-auto w-full max-w-[540px]'),
                     isPortrait && (inStudio ? 'mx-auto w-full max-w-[min(340px,100%)]' : 'mx-auto w-full max-w-[360px]'),
                 )}
@@ -600,7 +600,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     poster={media.poster_url || undefined}
                     style={{ aspectRatio: String(clampedRatio) }}
                     className={cn(
-                        'block w-full max-w-full cursor-pointer bg-neutral-950 object-contain',
+                        'block w-full max-w-full cursor-pointer bg-surface object-contain',
                         inStudio && 'max-h-[min(62vh,560px)]',
                     )}
                     onClick={(e) => {
