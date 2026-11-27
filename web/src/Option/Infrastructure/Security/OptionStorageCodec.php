@@ -27,11 +27,18 @@ final class OptionStorageCodec
     public function encode(Key $key, #[SensitiveParameter] Value $plain): Value
     {
         $value = $plain->value;
-        if (
-            $value === null
-            || $value === ''
-            || !$this->containsConfiguredSecrets($key, $value)
-        ) {
+        if ($value === null || $value === '') {
+            return $plain;
+        }
+
+        // Fail-closed invariant: never allow a masking sentinel to overwrite a real secret in storage.
+        $decoded = json_decode($value, true);
+        $candidate = is_array($decoded) ? $decoded : $value;
+        if ($this->containsSentinelValue($candidate, ['option', ...$this->keyPath($key)])) {
+            throw new OptionStorageException('Refusing to persist a secret sentinel.');
+        }
+
+        if (!$this->containsConfiguredSecrets($key, $value)) {
             return $plain;
         }
 
@@ -117,6 +124,29 @@ final class OptionStorageCodec
     public function currentVersion(): int
     {
         return $this->cipher->currentVersion();
+    }
+
+    /** @param list<string> $path */
+    private function containsSentinelValue(mixed $value, array $path): bool
+    {
+        if (
+            $this->secretPolicy->isSecretPath($path)
+            && $this->secretPolicy->isSentinel($value)
+        ) {
+            return true;
+        }
+
+        if (!is_array($value)) {
+            return false;
+        }
+
+        foreach ($value as $key => $nested) {
+            if ($this->containsSentinelValue($nested, [...$path, (string) $key])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param list<string> $path */

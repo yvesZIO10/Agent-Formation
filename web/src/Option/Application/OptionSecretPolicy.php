@@ -165,10 +165,17 @@ final class OptionSecretPolicy
             return $current;
         }
 
+        if (is_object($submitted)) {
+            $submitted = (array) $submitted;
+        }
+
         if (!is_array($submitted)) {
             return $submitted;
         }
 
+        if (is_object($current)) {
+            $current = (array) $current;
+        }
         $currentValues = is_array($current) ? $current : [];
         $restored = [];
 
