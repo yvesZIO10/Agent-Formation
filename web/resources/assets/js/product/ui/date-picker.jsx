@@ -70,35 +70,34 @@ export function DatePicker({ id, name, value, defaultValue = '', onChange, min, 
     };
 
     return (
-        <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger
-                id={id}
-                type="button"
-                aria-label={label}
-                aria-invalid={invalid || undefined}
-                className={cn(
-                    'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-left text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 aria-invalid:border-destructive data-[state=open]:border-label-3',
-                    className,
-                )}
-            >
-                <span className={cn('min-w-0 flex-1 truncate', !day && 'text-label-4')}>{day ? longDay(day) : (placeholder ?? __('Choose a date'))}</span>
-                <CalendarDays className="size-4 shrink-0 text-label-3" aria-hidden />
-            </PopoverTrigger>
-            {name && <input type="hidden" name={name} value={day} />}
-            <PopoverContent
-                className="w-[19rem]"
-                // Opened, the focus lands on the chosen day (or today): the arrows move from there.
-                onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.querySelector('[data-day][tabindex="0"]')?.focus(); }}
-            >
-                <Calendar
-                    day={day}
-                    min={min}
-                    max={max}
-                    onPick={(next) => { choose(next); setOpen(false); }}
-                    onClear={clearable && day ? () => { choose(''); setOpen(false); } : null}
-                />
-            </PopoverContent>
-        </Popover>
+        <div className={cn('w-full min-w-0', className)}>
+            <Popover open={open} onOpenChange={setOpen}>
+                <PopoverTrigger
+                    id={id}
+                    type="button"
+                    aria-label={label}
+                    aria-invalid={invalid || undefined}
+                    className="flex h-9 w-full min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden rounded-md border border-separator bg-surface px-3 text-left text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 aria-invalid:border-destructive data-[state=open]:border-label-3"
+                >
+                    <span className={cn('min-w-0 flex-1 truncate', !day && 'text-label-4')}>{day ? longDay(day) : (placeholder ?? __('Choose a date'))}</span>
+                    <CalendarDays className="size-4 shrink-0 text-label-3" aria-hidden />
+                </PopoverTrigger>
+                {name && <input type="hidden" name={name} value={day} />}
+                <PopoverContent
+                    className="w-[19rem]"
+                    // Opened, the focus lands on the chosen day (or today): the arrows move from there.
+                    onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.querySelector('[data-day][tabindex="0"]')?.focus(); }}
+                >
+                    <Calendar
+                        day={day}
+                        min={min}
+                        max={max}
+                        onPick={(next) => { choose(next); setOpen(false); }}
+                        onClear={clearable && day ? () => { choose(''); setOpen(false); } : null}
+                    />
+                </PopoverContent>
+            </Popover>
+        </div>
     );
 }
 
@@ -140,78 +139,77 @@ export function DateTimePicker({
     const minuteOptions = minutes.map((m) => ({ value: m, label: m }));
 
     return (
-        <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger
-                id={id}
-                type="button"
-                aria-label={label}
-                aria-invalid={invalid || undefined}
-                className={cn(
-                    'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-left text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 aria-invalid:border-destructive data-[state=open]:border-label-3',
-                    className,
-                )}
-            >
-                <span className={cn('min-w-0 flex-1 truncate tabular-nums', !day && 'text-label-4')}>
-                    {day ? longDateTime(`${day}T${hour}:${minute}`) : (placeholder ?? __('Choose a date and time'))}
-                </span>
-                <CalendarDays className="size-4 shrink-0 text-label-3" aria-hidden />
-            </PopoverTrigger>
-            {name && <input type="hidden" name={name} value={current} />}
-            <PopoverContent
-                className="w-[19.5rem]"
-                onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.querySelector('[data-day][tabindex="0"]')?.focus(); }}
-            >
-                <Calendar
-                    day={day}
-                    min={min}
-                    max={max}
-                    onPick={(nextDay) => choose(`${nextDay}T${hour}:${minute}`)}
-                    onClear={null}
-                    hideFooter
-                />
-                <div className="mt-3 flex items-center gap-2 border-t border-hairline pt-3">
-                    <Clock className="size-4 shrink-0 text-label-3" aria-hidden />
-                    <span className="text-xs font-medium text-label-2">{__('Time')}</span>
-                    <div className="ml-auto flex items-center gap-1.5">
-                        <Select
-                            aria-label={__('Hour')}
-                            className="w-[5.25rem]"
-                            value={hour}
-                            onValueChange={(nextH) => choose(`${day || today}T${nextH}:${minute}`)}
-                            options={HOURS}
-                        />
-                        <span className="text-sm text-label-3" aria-hidden>:</span>
-                        <Select
-                            aria-label={__('Minutes')}
-                            className="w-[4.5rem]"
-                            value={minute}
-                            onValueChange={(nextM) => choose(`${day || today}T${hour}:${nextM}`)}
-                            options={minuteOptions}
-                        />
+        <div className={cn('w-full min-w-0', className)}>
+            <Popover open={open} onOpenChange={setOpen}>
+                <PopoverTrigger
+                    id={id}
+                    type="button"
+                    aria-label={label}
+                    aria-invalid={invalid || undefined}
+                    className="flex h-9 w-full min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden rounded-md border border-separator bg-surface px-3 text-left text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 aria-invalid:border-destructive data-[state=open]:border-label-3"
+                >
+                    <span className={cn('min-w-0 flex-1 truncate tabular-nums', !day && 'text-label-4')}>
+                        {day ? longDateTime(`${day}T${hour}:${minute}`) : (placeholder ?? __('Choose a date and time'))}
+                    </span>
+                    <CalendarDays className="size-4 shrink-0 text-label-3" aria-hidden />
+                </PopoverTrigger>
+                {name && <input type="hidden" name={name} value={current} />}
+                <PopoverContent
+                    className="w-[19.5rem]"
+                    onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.querySelector('[data-day][tabindex="0"]')?.focus(); }}
+                >
+                    <Calendar
+                        day={day}
+                        min={min}
+                        max={max}
+                        onPick={(nextDay) => choose(`${nextDay}T${hour}:${minute}`)}
+                        onClear={null}
+                        hideFooter
+                    />
+                    <div className="mt-3 flex items-center gap-2 border-t border-hairline pt-3">
+                        <Clock className="size-4 shrink-0 text-label-3" aria-hidden />
+                        <span className="text-xs font-medium text-label-2">{__('Time')}</span>
+                        <div className="ml-auto flex items-center gap-1.5">
+                            <Select
+                                aria-label={__('Hour')}
+                                className="w-[5.25rem]"
+                                value={hour}
+                                onValueChange={(nextH) => choose(`${day || today}T${nextH}:${minute}`)}
+                                options={HOURS}
+                            />
+                            <span className="text-sm text-label-3" aria-hidden>:</span>
+                            <Select
+                                aria-label={__('Minutes')}
+                                className="w-[4.5rem]"
+                                value={minute}
+                                onValueChange={(nextM) => choose(`${day || today}T${hour}:${nextM}`)}
+                                options={minuteOptions}
+                            />
+                        </div>
                     </div>
-                </div>
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-3">
-                    <div className="flex items-center gap-3">
-                        {clearable && day && (
-                            <button type="button" className={badgeLink} onClick={() => { choose(''); setOpen(false); }}>
-                                {__('Clear')}
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-3">
+                        <div className="flex items-center gap-3">
+                            {clearable && day && (
+                                <button type="button" className={badgeLink} onClick={() => { choose(''); setOpen(false); }}>
+                                    {__('Clear')}
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                className={badgeLink}
+                                disabled={(min && today < min) || (max && today > max)}
+                                onClick={() => choose(`${today}T${hour}:${minute}`)}
+                            >
+                                {__('Today')}
                             </button>
-                        )}
-                        <button
-                            type="button"
-                            className={badgeLink}
-                            disabled={(min && today < min) || (max && today > max)}
-                            onClick={() => choose(`${today}T${hour}:${minute}`)}
-                        >
-                            {__('Today')}
-                        </button>
+                        </div>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
+                            {__('Done')}
+                        </Button>
                     </div>
-                    <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
-                        {__('Done')}
-                    </Button>
-                </div>
-            </PopoverContent>
-        </Popover>
+                </PopoverContent>
+            </Popover>
+        </div>
     );
 }
 

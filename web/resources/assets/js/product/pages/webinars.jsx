@@ -1300,8 +1300,8 @@ export function WebinarStudio() {
                                         />
                                     </div>
                                 </div>
-                                <div className="grid gap-3 sm:grid-cols-3">
-                                    <div className="grid gap-1.5">
+                                <div className="grid gap-3 sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                                    <div className="grid min-w-0 gap-1.5">
                                         <Label htmlFor="wb-start">{__('Start date & time')}</Label>
                                         <DateTimePicker
                                             id="wb-start"
@@ -1309,7 +1309,7 @@ export function WebinarStudio() {
                                             onChange={(starts_at) => setMeta((m) => ({ ...m, starts_at }))}
                                         />
                                     </div>
-                                    <div className="grid gap-1.5">
+                                    <div className="grid min-w-0 gap-1.5">
                                         <Label htmlFor="wb-dur">{__('Duration (min)')}</Label>
                                         <Select
                                             id="wb-dur"
@@ -1318,7 +1318,7 @@ export function WebinarStudio() {
                                             options={webinarDurationOptions({ current: meta.duration_min })}
                                         />
                                     </div>
-                                    <div className="grid gap-1.5">
+                                    <div className="grid min-w-0 gap-1.5">
                                         <Label htmlFor="wb-seats">{__('Max seats')}</Label>
                                         <NumberInput
                                             id="wb-seats"

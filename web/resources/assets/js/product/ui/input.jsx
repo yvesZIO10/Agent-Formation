@@ -66,7 +66,7 @@ export function NumberInput({ className, value, defaultValue, onChange, min, max
     return (
         <div
             className={cn(
-                'flex h-9 w-full items-center rounded-md border border-separator bg-surface pr-1 transition-colors duration-150 hover:border-fill-4 focus-within:border-label-3',
+                'flex h-9 w-full min-w-0 items-center rounded-md border border-separator bg-surface pr-1 transition-colors duration-150 hover:border-fill-4 focus-within:border-label-3',
                 invalid && 'border-destructive',
                 disabled && 'cursor-not-allowed opacity-60',
                 className,
