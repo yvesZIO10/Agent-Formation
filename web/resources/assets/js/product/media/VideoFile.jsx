@@ -81,7 +81,7 @@ export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
             onMouseEnter={wakeControls}
             onMouseLeave={() => { if (playing && !menuPinned) setControlsAwake(false); }}
             className={cn(
-                'video-stage relative w-full min-w-0 max-w-full overflow-hidden rounded-2xl bg-neutral-950 shadow-[0_8px_30px_rgba(0,0,0,0.08)] ring-1 ring-black/10 dark:ring-white/10',
+                'video-stage relative w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-stroke bg-surface',
                 className,
             )}
         >
@@ -90,7 +90,7 @@ export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
                 playsInline
                 poster={poster ?? undefined}
                 style={{ aspectRatio: String(clampedRatio) }}
-                className="block w-full min-w-0 cursor-pointer bg-neutral-950 object-contain"
+                className="block w-full min-w-0 cursor-pointer bg-surface object-contain"
                 onClick={(e) => {
                     (e.currentTarget.paused ? e.currentTarget.play().catch(() => {}) : e.currentTarget.pause());
                     wakeControls();
