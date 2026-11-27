@@ -590,7 +590,7 @@ export function LearnerChat({
                 <span className="truncate">{activeCourse ? activeCourse.title : __('All my courses')}</span>
                 <ChevronDown className="size-3.5 shrink-0 text-label-3" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-72 w-64 overflow-y-auto">
+            <DropdownMenuContent align="start" className="max-h-72 w-64">
                 <DropdownMenuLabel>{__('Search scope')}</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => setSelectedCourseId('')}>
                     <span className="flex-1 truncate">{__('All my courses')}</span>

@@ -79,7 +79,7 @@ export function PlatformModeration() {
             {error && <LoadError error={error} retry={reload} />}
             {queue && (
                 <div className="grid min-w-0 max-w-3xl gap-4">
-                    <div role="tablist" aria-label={__('Moderation')} className="flex gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
+                    <div role="tablist" aria-label={__('Moderation')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-hairline">
                         {tabs.map(([key, label, n]) => (
                             <button
                                 key={key}

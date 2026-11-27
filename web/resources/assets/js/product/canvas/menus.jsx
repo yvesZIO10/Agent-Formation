@@ -463,7 +463,7 @@ export function BubbleBar({ editor, assist }) {
                     {turning && (
                         <div
                             className={cn(
-                                'motion-menu chat-scroll absolute right-0 z-20 w-56 overflow-y-auto rounded-xl border border-stroke bg-surface p-1 shadow-float',
+                                'motion-menu chat-scroll absolute right-0 z-20 w-56 overflow-y-auto overscroll-contain rounded-xl border border-stroke bg-surface p-1 shadow-float',
                                 turnPlace.above ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right',
                             )}
                             style={{ maxHeight: turnPlace.maxHeight }}

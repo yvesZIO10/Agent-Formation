@@ -252,7 +252,7 @@ export function SearchWithSuggestions({
                         transformOrigin: placement.origin,
                     }}
                 >
-                    <div className="chat-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
+                    <div className="chat-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5 [--scroll-inset:8px]">
                         {showEmpty ? (
                             <p className="px-2.5 py-4 text-center text-xs text-label-3">{emptyText}</p>
                         ) : (

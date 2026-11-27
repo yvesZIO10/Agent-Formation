@@ -339,11 +339,53 @@
 .canvas-doc th p, .canvas-doc td p { margin: 0; }
 
 /*
- * A rounded box that scrolls (a dialog, a menu, the sheet of the page): its
- * scrollbar, and the arrows at its ends (base.css), stay clear of the corners.
- * A scrollbar is drawn inside the border, so a transparent border, top and
- * bottom, as tall as the corner keeps it there; the line of the box is a ring,
- * which follows the corners. --scroll-corner is the radius of the box.
+ * Unified scrollbar primitive for every scrollable surface in Agent-Formation:
+ * - Zero native arrow buttons
+ * - Pill thumb (border-radius: 9999px) floating 2.5 px inside borders via transparent border + content-box
+ * - Automatic corner clearance on ::-webkit-scrollbar-track matched to each Tailwind border-radius
+ *   so rounded ends are never clipped by rounded-md / rounded-lg / rounded-xl / rounded-2xl boxes.
+ * - Variants (.chat-scroll, .subtle-scroll, .no-scrollbar) only override visibility/color.
+ */
+@layer base {
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+    margin: var(--scroll-inset, 4px);
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--fill-3);
+    background-clip: content-box;
+    border: 2.5px solid transparent;
+    border-radius: 9999px;
+    min-height: 28px;
+    min-width: 28px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--fill-4);
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* Radius-matched track insets (scoped to the scrolling element itself, never inherited by children). */
+:is(.rounded-sm, .rounded)::-webkit-scrollbar-track { margin: var(--scroll-inset, 5px); }
+.rounded-md::-webkit-scrollbar-track { margin: var(--scroll-inset, 8px); }
+.rounded-lg::-webkit-scrollbar-track { margin: var(--scroll-inset, 10px); }
+.rounded-xl::-webkit-scrollbar-track { margin: var(--scroll-inset, 14px); }
+.rounded-2xl::-webkit-scrollbar-track { margin: var(--scroll-inset, 18px); }
+
+/*
+ * A rounded box using ring-1 instead of border (dialogs, textareas, content sheet):
+ * border-block-width already provides corner clearance, so track margin stays minimal.
  */
 @utility scroll-rounded {
   border-style: solid;
@@ -351,26 +393,31 @@
   border-inline-width: 0;
   border-block-width: var(--scroll-corner, 0.75rem);
 }
+.scroll-rounded::-webkit-scrollbar-track {
+  margin: var(--scroll-inset, 2px);
+}
 
-/* Discreet scrollbar for chat threads: invisible at rest, razor-thin thumb on hover, never arrows. */
-.chat-scroll::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-.chat-scroll::-webkit-scrollbar-button {
-  display: none;
-  width: 0;
-  height: 0;
-}
-.chat-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
+/* Hover-reveal discreet scrollbar (chats, sidebars, floating menus & popdowns). */
 .chat-scroll::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 9999px;
+  background-color: transparent;
 }
-.chat-scroll:hover::-webkit-scrollbar-thumb {
-  background: var(--fill-3);
+.chat-scroll:hover::-webkit-scrollbar-thumb,
+.chat-scroll:focus-within::-webkit-scrollbar-thumb {
+  background-color: var(--fill-3);
+}
+.chat-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--fill-4);
+}
+
+/* Soft always-visible scrollbar (dialogs, drawers, textareas, side-by-side panes). */
+.subtle-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--fill-2);
+}
+.subtle-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: var(--fill-3);
+}
+.subtle-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--fill-4);
 }
 
 /* Completely hide scrollbars on compact horizontal tab strips. */
@@ -384,38 +431,23 @@
   height: 0;
 }
 
-/* Subtle thin scrollbar for side-by-side course content pane. */
-.subtle-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.subtle-scroll::-webkit-scrollbar-button {
-  display: none;
-  width: 0;
-  height: 0;
-}
-.subtle-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.subtle-scroll::-webkit-scrollbar-thumb {
-  background: var(--fill-2);
-  border-radius: 9999px;
-}
-.subtle-scroll:hover::-webkit-scrollbar-thumb {
-  background: var(--fill-3);
-}
-
 @supports not selector(::-webkit-scrollbar) {
-  .chat-scroll {
+  * {
     scrollbar-width: thin;
+    scrollbar-color: var(--fill-3) transparent;
+  }
+  .chat-scroll {
     scrollbar-color: transparent transparent;
   }
-  .chat-scroll:hover {
+  .chat-scroll:hover,
+  .chat-scroll:focus-within {
     scrollbar-color: var(--fill-3) transparent;
   }
   .subtle-scroll {
-    scrollbar-width: thin;
     scrollbar-color: var(--fill-2) transparent;
+  }
+  .subtle-scroll:hover {
+    scrollbar-color: var(--fill-3) transparent;
   }
 }
 

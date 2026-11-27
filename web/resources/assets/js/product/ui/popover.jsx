@@ -13,7 +13,7 @@ export const PopoverContent = ({ className, align = 'start', avoidCollisions = t
             avoidCollisions={avoidCollisions}
             collisionPadding={collisionPadding}
             className={cn(
-                'motion-menu chat-scroll z-50 max-h-[var(--radix-popover-content-available-height)] origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-lg border border-stroke bg-surface p-3 text-label-1 shadow-float focus:outline-none',
+                'motion-menu chat-scroll z-50 max-h-[var(--radix-popover-content-available-height)] origin-(--radix-popover-content-transform-origin) overflow-y-auto overscroll-contain rounded-lg border border-stroke bg-surface p-3 text-label-1 shadow-float focus:outline-none',
                 className,
             )}
             {...props}

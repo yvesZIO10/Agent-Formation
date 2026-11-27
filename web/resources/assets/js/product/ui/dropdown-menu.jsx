@@ -13,7 +13,7 @@ export const DropdownMenuContent = ({ className, avoidCollisions = true, collisi
             // Never against the edge of the screen: 8 px of air, auto-flips below <-> above and clamps height.
             collisionPadding={collisionPadding}
             className={cn(
-                'motion-menu chat-scroll z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-48 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float',
+                'motion-menu chat-scroll z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-48 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto overscroll-contain rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float',
                 className,
             )}
             {...props}
@@ -41,7 +41,7 @@ export const DropdownMenuSubContent = ({ className, avoidCollisions = true, coll
             avoidCollisions={avoidCollisions}
             collisionPadding={collisionPadding}
             className={cn(
-                'motion-menu chat-scroll z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float',
+                'motion-menu chat-scroll z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto overscroll-contain rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float',
                 className,
             )}
             {...props}

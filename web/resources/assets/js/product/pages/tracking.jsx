@@ -205,7 +205,7 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
                 </div>
                 <div className="min-w-0">
                     {/* Four tabs: on a phone they scroll, the page stays its width. */}
-                    <div role="tablist" aria-label={__('Tracking')} className="mb-4 flex gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
+                    <div role="tablist" aria-label={__('Tracking')} className="no-scrollbar mb-4 flex gap-1 overflow-x-auto border-b border-hairline">
                         {tabs.map((t) => (
                             <button
                                 key={t.key}
