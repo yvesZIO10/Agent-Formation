@@ -1018,7 +1018,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
             )}
             {hubTabs.length > 0 && (
                 <section className="overflow-hidden rounded-xl border border-stroke bg-surface" data-testid="lesson-hub">
-                    <div role="tablist" aria-label={__('Beside the lesson')} className="chat-scroll flex items-center gap-1 overflow-x-auto border-b border-hairline px-3 pt-1.5">
+                    <div role="tablist" aria-label={__('Beside the lesson')} className="no-scrollbar flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-hairline px-3 pt-1.5">
                         {hubTabs.map(({ key, label, icon: TabIcon, count }) => {
                             const selected = activePane === key;
                             return (
@@ -1030,8 +1030,8 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                                     onClick={() => selectPane(key)}
                                     data-testid={`lesson-tab-${key}`}
                                     className={cn(
-                                        '-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 pb-2.5 pt-1.5 text-sm transition-colors duration-150',
-                                        selected ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1',
+                                        'relative inline-flex shrink-0 items-center gap-1.5 px-3 pb-2.5 pt-1.5 text-sm transition-colors duration-150',
+                                        selected ? 'font-medium text-label-1' : 'text-label-2 hover:text-label-1',
                                     )}
                                 >
                                     <TabIcon className={cn('size-3.5', selected ? 'text-primary' : 'text-label-3')} aria-hidden />
@@ -1041,6 +1041,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                                             {count}
                                         </span>
                                     )}
+                                    {selected && <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary" aria-hidden />}
                                 </button>
                             );
                         })}
