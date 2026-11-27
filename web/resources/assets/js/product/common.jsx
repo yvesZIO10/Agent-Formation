@@ -64,7 +64,7 @@ export function Field({ label, name, hint, error, onInvalid, onInput, ...props }
 export function DateField({ label, name, hint, error, ...props }) {
     const invalid = error && error.param === name;
     return (
-        <div className="grid content-start gap-1.5">
+        <div className="grid min-w-0 content-start gap-1.5">
             <Label htmlFor={name}>{label}</Label>
             <DatePicker id={name} name={name} aria-invalid={invalid || undefined} {...props} />
             {invalid
@@ -78,7 +78,7 @@ export function DateField({ label, name, hint, error, ...props }) {
 export function DateTimeField({ label, name, hint, error, ...props }) {
     const invalid = error && error.param === name;
     return (
-        <div className="grid content-start gap-1.5">
+        <div className="grid min-w-0 content-start gap-1.5">
             <Label htmlFor={name}>{label}</Label>
             <DateTimePicker id={name} name={name} aria-invalid={invalid || undefined} {...props} />
             {invalid
