@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, GraduationCap, Lock, Plus, Route as PathIcon, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clock, GraduationCap, ListOrdered, Lock, Plus, Route as PathIcon, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
+import { CourseCardPill, CourseCardShell } from '../ui/course-card';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Label, Textarea } from '../ui/input';
 import { Badge, badgeLink } from '../ui/misc';
@@ -22,16 +23,6 @@ const pathContents = (path) => {
     const courses = path.courses_count === 1 ? __('1 course') : __(':count courses', { count: path.courses_count });
     return path.duration_ms ? `${courses} · ${duration(path.duration_ms)}` : courses;
 };
-
-function Poster({ url }) {
-    return (
-        <div className="relative aspect-video overflow-hidden rounded-md bg-fill-2">
-            {url
-                ? <img src={url} alt="" loading="lazy" className="size-full object-cover" />
-                : <PathIcon className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
-        </div>
-    );
-}
 
 function CreatePath({ base }) {
     const [open, setOpen] = useState(false);
@@ -81,20 +72,30 @@ export function Paths() {
                 </EmptyState>
             )}
             {paths.length > 0 && (
-                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="paths">
-                    {paths.map((path) => (
-                        <li key={path.id}>
-                            <Link to={`/app/paths/${path.id}`} className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                                <Poster url={path.poster_url} />
-                                <span className="line-clamp-2 text-sm font-medium text-label-1">{path.title}</span>
-                                <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
-                                    <Badge variant={courseStatusVariant[path.status]}>{labels[path.status]}</Badge>
-                                    <span>{pathContents(path)}</span>
-                                    {path.ordered && <span>· {__('In order')}</span>}
-                                </span>
-                            </Link>
-                        </li>
-                    ))}
+                <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="paths">
+                    {paths.map((path) => {
+                        const statusTone = path.status === 'published' ? 'success' : path.status === 'archived' ? 'muted' : 'neutral';
+                        const countLabel = path.courses_count === 1 ? __('1 course') : __(':count courses', { count: path.courses_count });
+                        return (
+                            <li key={path.id}>
+                                <CourseCardShell
+                                    to={`/app/paths/${path.id}`}
+                                    title={path.title}
+                                    subtitle={path.description}
+                                    posterUrl={path.poster_url}
+                                    fallbackIcon={PathIcon}
+                                    topLeft={<CourseCardPill tone={statusTone}>{labels[path.status]}</CourseCardPill>}
+                                    stats={[
+                                        path.duration_ms > 0 && { key: 'duration', icon: Clock, label: duration(path.duration_ms) },
+                                        { key: 'courses', icon: PathIcon, label: countLabel },
+                                        path.ordered && { key: 'ordered', icon: ListOrdered, label: __('In order') },
+                                    ]}
+                                    ctaLabel={__('Edit')}
+                                    muted={path.status === 'archived'}
+                                />
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </>
@@ -262,22 +263,34 @@ export function PathBuilder() {
 /** The published paths, as cards of the catalogue. */
 export function PathCards({ paths }) {
     return (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="catalogue-paths">
-            {paths.map((path) => (
-                <li key={path.id}>
-                    <Link to={`/app/learn/paths/${path.id}`} className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        <Poster url={path.poster_url} />
-                        <span className="line-clamp-2 text-sm font-medium text-label-1">{path.title}</span>
-                        <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
-                            <Badge variant="outline">{__('Path')}</Badge>
-                            <span>{pathContents(path)}</span>
-                            {path.completed
-                                ? <Badge variant="success">{__('Finished')}</Badge>
-                                : path.started && <span>· {__(':done of :count finished', { done: path.courses_done, count: path.courses_count })}</span>}
-                        </span>
-                    </Link>
-                </li>
-            ))}
+        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="catalogue-paths">
+            {paths.map((path) => {
+                const countLabel = path.courses_count === 1 ? __('1 course') : __(':count courses', { count: path.courses_count });
+                return (
+                    <li key={path.id}>
+                        <CourseCardShell
+                            to={`/app/learn/paths/${path.id}`}
+                            title={path.title}
+                            subtitle={path.description}
+                            posterUrl={path.poster_url}
+                            fallbackIcon={PathIcon}
+                            topLeft={<CourseCardPill tone="neutral" icon={PathIcon}>{__('Path')}</CourseCardPill>}
+                            topRight={path.completed ? <CourseCardPill tone="success" icon={CheckCircle2}>{__('Finished')}</CourseCardPill> : null}
+                            progress={path.started && !path.completed ? {
+                                done: path.courses_done,
+                                total: path.courses_count,
+                                label: __(':done of :count finished', { done: path.courses_done, count: path.courses_count }),
+                            } : null}
+                            stats={[
+                                path.duration_ms > 0 && { key: 'duration', icon: Clock, label: duration(path.duration_ms) },
+                                { key: 'courses', icon: PathIcon, label: countLabel },
+                                path.ordered && { key: 'ordered', icon: ListOrdered, label: __('In order') },
+                            ]}
+                            ctaLabel={path.completed ? __('Read again') : path.started ? __('Continue') : __('Open')}
+                        />
+                    </li>
+                );
+            })}
         </ul>
     );
 }

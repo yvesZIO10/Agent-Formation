@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { GraduationCap } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { BookOpen, Clock, GraduationCap, Layers } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, cn, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
+import { CourseCardPill, CourseCardShell } from '../ui/course-card';
 import { Dialog, DialogContent } from '../ui/dialog';
-import { Badge } from '../ui/misc';
 import { duration } from './library';
 
 export const courseStatusLabels = () => ({ draft: __('Draft'), published: __('Published course'), archived: __('Archived course') });
@@ -92,28 +92,32 @@ export function Courses() {
                     {courses.length === 0
                         ? <p className="text-sm text-muted-foreground">{__('No course in this state.')}</p>
                         : (
-                            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="courses">
-                                {courses.map((course) => (
-                                    <li key={course.id}>
-                                        <Link
-                                            to={`/app/courses/${course.id}`}
-                                            className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        >
-                                            <div className="relative aspect-video overflow-hidden rounded-md bg-fill-2">
-                                                {course.poster_url
-                                                    ? <img src={course.poster_url} alt="" loading="lazy" className="size-full object-cover" />
-                                                    : <GraduationCap className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
-                                            </div>
-                                            <span className="line-clamp-2 text-sm font-medium text-label-1">{course.title}</span>
-                                            <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
-                                                <Badge variant={courseStatusVariant[course.status]}>{labels[course.status]}</Badge>
-                                                {course.planned_count > 0 && <Badge variant="warning">{course.planned_count} à produire</Badge>}
-                                                <span>{contents(course)}</span>
-                                                {course.category && <span>· {course.category.name}</span>}
-                                            </span>
-                                        </Link>
-                                    </li>
-                                ))}
+                            <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="courses">
+                                {courses.map((course) => {
+                                    const statusTone = course.status === 'published' ? 'success' : course.status === 'archived' ? 'muted' : 'neutral';
+                                    const lessonsText = !course.lessons_count
+                                        ? __('No lesson yet')
+                                        : course.lessons_count === 1 ? __('1 lesson') : __(':count lessons', { count: course.lessons_count });
+                                    return (
+                                        <li key={course.id}>
+                                            <CourseCardShell
+                                                to={`/app/courses/${course.id}`}
+                                                title={course.title}
+                                                subtitle={course.subtitle}
+                                                posterUrl={course.poster_url}
+                                                topLeft={<CourseCardPill tone={statusTone}>{labels[course.status]}</CourseCardPill>}
+                                                topRight={course.planned_count > 0 ? <CourseCardPill tone="warning">{course.planned_count} à produire</CourseCardPill> : null}
+                                                stats={[
+                                                    course.duration_ms > 0 && { key: 'duration', icon: Clock, label: duration(course.duration_ms) },
+                                                    { key: 'lessons', icon: BookOpen, label: lessonsText },
+                                                    course.category && { key: 'category', icon: Layers, label: course.category.name, tooltip: course.category.name },
+                                                ]}
+                                                ctaLabel={__('Edit')}
+                                                muted={course.status === 'archived'}
+                                            />
+                                        </li>
+                                    );
+                                })}
                             </ul>
                         )}
                 </>

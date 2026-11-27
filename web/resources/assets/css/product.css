@@ -200,6 +200,7 @@
 @media (prefers-reduced-motion: reduce) {
   .motion-menu[data-state], .motion-message, .motion-fade, .focus-shimmer, .step-dots span { animation: none; }
   .focus-shimmer { color: var(--label-1); background: none; -webkit-background-clip: initial; }
+  .course-card, .course-card * { transition-duration: 0.01ms !important; transform: none !important; }
 }
 
 /* Markdown of the thread: the sizes of docs/DESIGN.md. */
