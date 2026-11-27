@@ -26,7 +26,6 @@ final class NavigateAppTool implements ConversationTool
         'webinars' => ['path' => '/app/webinars', 'label' => 'Webinaires', 'item_prefix' => '/app/webinars/'],
         'library' => ['path' => '/app/library', 'label' => 'Bibliothèque'],
         'knowledge' => ['path' => '/app/knowledge', 'label' => 'Base de connaissances'],
-        'training' => ['path' => '/app/training', 'label' => 'Demandes de tuto'],
         'catalogue' => ['path' => '/app/catalogue', 'label' => 'Catalogue'],
         'my-courses' => ['path' => '/app/my-courses', 'label' => 'Mes formations'],
         'workstations' => ['path' => '/app/workstations', 'label' => 'Postes'],
@@ -51,7 +50,7 @@ final class NavigateAppTool implements ConversationTool
     {
         return [
             'name' => $this->name(),
-            'description' => 'Ouvre directement un écran de l\'application pour le créateur (Parcours, Formations, Bibliothèque, Inspiration, Demandes de tuto, Suivi, Postes, Conversation, etc.) sans jamais couper l\'appel vocal en cours. '
+            'description' => 'Ouvre directement un écran de l\'application pour le créateur (Parcours, Formations, Webinaires, Base de connaissances, Bibliothèque, Inspiration, Suivi, Postes, Conversation, etc.) sans jamais couper l\'appel vocal en cours. '
                 . 'Utilise cet outil dès que le créateur te demande d\'ouvrir, d\'afficher ou d\'aller sur un onglet ou une page de l\'application.',
             'input_schema' => [
                 'type' => 'object',
@@ -59,7 +58,7 @@ final class NavigateAppTool implements ConversationTool
                     'page' => [
                         'type' => 'string',
                         'enum' => array_keys(self::PAGES),
-                        'description' => 'Écran à ouvrir : paths (Parcours), courses (Formations), library (Bibliothèque), inspiration (Inspiration), training (Demandes de tuto), catalogue, my-courses, workstations (Postes), assignments (Attributions), tracking (Suivi), questions, members (Membres), teams (Équipes), company (Entreprise), home (Accueil), chat (retour à la conversation courante).',
+                        'description' => 'Écran à ouvrir : paths (Parcours), courses (Formations), webinars (Webinaires), knowledge (Base de connaissances), library (Bibliothèque), inspiration (Inspiration), catalogue, my-courses, workstations (Postes), assignments (Attributions), tracking (Suivi), questions, members (Membres & équipes), invitations (Invitations), teams (Équipes), company (Entreprise), home (Accueil), chat (retour à la conversation courante).',
                     ],
                     'item_id' => [
                         'type' => 'string',

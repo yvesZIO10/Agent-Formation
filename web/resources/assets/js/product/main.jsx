@@ -15,7 +15,6 @@ import { Company } from './pages/company';
 import { PeopleHub } from './pages/members';
 import { Billing, Plans, Receipt } from './pages/billing';
 import { Workstations } from './pages/workstations';
-import { Training } from './pages/training';
 import { Library } from './pages/library';
 import { KnowledgeBase } from './pages/knowledge';
 import { Courses } from './pages/courses';
@@ -92,7 +91,7 @@ function App() {
                     <Route path="invitations" element={<PeopleHub activeTab="invitations" />} />
                     <Route path="teams" element={<PeopleHub activeTab="teams" />} />
                     <Route path="workstations" element={<Workstations />} />
-                    <Route path="training" element={<Training />} />
+                    <Route path="training" element={<Navigate to="/app/chat" replace />} />
                     <Route path="knowledge" element={<KnowledgeBase />} />
                     <Route path="library" element={<Library />} />
                     <Route path="courses" element={<Courses />} />
