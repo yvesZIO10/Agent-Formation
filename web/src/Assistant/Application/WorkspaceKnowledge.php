@@ -1,0 +1,1756 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Assistant\Application;
+
+use Agent\Infrastructure\MediaStore;
+use Assistant\Infrastructure\Embeddings;
+use Assistant\Infrastructure\FileTexts;
+use Assistant\Infrastructure\WorkspaceQdrant;
+use DateTimeImmutable;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use Easy\Container\Attributes\Inject;
+use finfo;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\UploadedFileInterface;
+use Psr\Log\LoggerInterface;
+use Ramsey\Uuid\Uuid;
+use RuntimeException;
+use Shared\Infrastructure\Http\GuardedClientInterface;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * Enterprise Knowledge Base & Company Assets engine.
+ *
+ * Lets companies organize, upload, crawl, author, and index their own brand assets (logos,
+ * product screenshots, photos, audio/video B-roll) and proprietary knowledge (PDF, DOCX,
+ * Markdown/text notes, CSV/JSON specs, live documentation URLs) in Qdrant (`workspace_knowledge`)
+ * and private object storage so Creator AI tools directly ground courses, scripts, quizzes,
+ * webinars, and 2D/hybrid videos in real company data and visuals.
+ */
+class WorkspaceKnowledge
+{
+    public const QUOTA_BYTES = 250 * 1024 * 1024;
+    public const MAX_FILE_BYTES = 25 * 1024 * 1024;
+    public const MAX_TEXT_BYTES = 512 * 1024;
+    public const MAX_URL_BYTES = 3 * 1024 * 1024;
+    private const MAX_CHUNKS_PER_ITEM = 120;
+    private const EMBED_BATCH = 48;
+
+    private const ALLOWED_MIME = [
+        // Documents
+        'application/pdf' => ['kind' => 'document', 'ext' => 'pdf'],
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => ['kind' => 'document', 'ext' => 'docx'],
+        'text/plain' => ['kind' => 'document', 'ext' => 'txt'],
+        'text/markdown' => ['kind' => 'document', 'ext' => 'md'],
+        'text/x-markdown' => ['kind' => 'document', 'ext' => 'md'],
+        'text/csv' => ['kind' => 'document', 'ext' => 'csv'],
+        'application/csv' => ['kind' => 'document', 'ext' => 'csv'],
+        'application/json' => ['kind' => 'document', 'ext' => 'json'],
+        'text/html' => ['kind' => 'document', 'ext' => 'html'],
+        'application/xml' => ['kind' => 'document', 'ext' => 'xml'],
+        'text/xml' => ['kind' => 'document', 'ext' => 'xml'],
+        // Visual assets (logos, screenshots, brand photos, diagrams)
+        'image/png' => ['kind' => 'image', 'ext' => 'png'],
+        'image/jpeg' => ['kind' => 'image', 'ext' => 'jpg'],
+        'image/webp' => ['kind' => 'image', 'ext' => 'webp'],
+        'image/gif' => ['kind' => 'image', 'ext' => 'gif'],
+        'image/svg+xml' => ['kind' => 'image', 'ext' => 'svg'],
+        // Audio & video assets
+        'audio/mpeg' => ['kind' => 'audio', 'ext' => 'mp3'],
+        'audio/wav' => ['kind' => 'audio', 'ext' => 'wav'],
+        'audio/x-wav' => ['kind' => 'audio', 'ext' => 'wav'],
+        'audio/mp4' => ['kind' => 'audio', 'ext' => 'm4a'],
+        'audio/ogg' => ['kind' => 'audio', 'ext' => 'ogg'],
+        'audio/webm' => ['kind' => 'audio', 'ext' => 'webm'],
+        'video/mp4' => ['kind' => 'video', 'ext' => 'mp4'],
+        'video/webm' => ['kind' => 'video', 'ext' => 'webm'],
+        'video/quicktime' => ['kind' => 'video', 'ext' => 'mov'],
+    ];
+
+    private const EXT_FALLBACK_MIME = [
+        'md' => 'text/markdown',
+        'markdown' => 'text/markdown',
+        'txt' => 'text/plain',
+        'csv' => 'text/csv',
+        'json' => 'application/json',
+        'pdf' => 'application/pdf',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'svg' => 'image/svg+xml',
+        'png' => 'image/png',
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        'mp3' => 'audio/mpeg',
+        'wav' => 'audio/wav',
+        'm4a' => 'audio/mp4',
+        'ogg' => 'audio/ogg',
+        'mp4' => 'video/mp4',
+        'webm' => 'video/webm',
+        'mov' => 'video/quicktime',
+    ];
+
+    public function __construct(
+        private Connection $db,
+        private MediaStore $store,
+        private FileTexts $fileTexts,
+        private Embeddings $embeddings,
+        private WorkspaceQdrant $qdrant,
+        private GuardedClientInterface $http,
+        private RequestFactoryInterface $requests,
+        #[Inject('config.dirs.root')]
+        private string $root,
+        private ?LoggerInterface $logger = null,
+    ) {
+    }
+
+    /**
+     * Full dashboard overview for the Knowledge Base UI: stats, folders, filtered items, creators, and tags.
+     *
+     * @param array{q?: ?string, kind?: ?string, folder_id?: ?string, created_by?: ?string, status?: ?string, tag?: ?string, sort?: ?string} $filters
+     * @return array<string,mixed>
+     */
+    public function overview(WorkspaceEntity $workspace, array $filters = []): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $widStr = (string) $workspace->getId();
+
+        $folders = $this->listFolders($workspace);
+        $folderNames = [];
+        foreach ($folders as $f) {
+            $folderNames[$f['id']] = $f['name'];
+        }
+
+        $sql = 'SELECT i.id, i.folder_id, i.created_by, i.kind, i.title, i.description, i.source_url,'
+            . ' i.original_name, i.mime_type, i.size_bytes, i.width, i.height, i.tags,'
+            . ' i.rag_status, i.rag_error, i.chunk_count, i.active, i.pinned, i.synced_at, i.created_at, i.updated_at,'
+            . ' COALESCE(LENGTH(i.extracted_text), 0) AS text_length,'
+            . ' u.first_name AS creator_first, u.last_name AS creator_last'
+            . ' FROM kb_item i LEFT JOIN user u ON u.id = i.created_by'
+            . ' WHERE i.workspace_id = ?';
+        $params = [$wid];
+        $types = [ParameterType::BINARY];
+
+        $q = trim((string) ($filters['q'] ?? ''));
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $sql .= ' AND (i.title LIKE ? OR i.description LIKE ? OR i.original_name LIKE ? OR i.source_url LIKE ? OR i.extracted_text LIKE ? OR CAST(i.tags AS CHAR) LIKE ?)';
+            array_push($params, $like, $like, $like, $like, $like, $like);
+            array_push($types, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING);
+        }
+
+        $kind = trim((string) ($filters['kind'] ?? ''));
+        if ($kind === 'assets') {
+            $sql .= " AND i.kind IN ('image', 'audio', 'video')";
+        } elseif ($kind === 'knowledge') {
+            $sql .= " AND i.kind IN ('document', 'text', 'url')";
+        } elseif ($kind !== '' && in_array($kind, ['document', 'text', 'url', 'image', 'audio', 'video'], true)) {
+            $sql .= ' AND i.kind = ?';
+            $params[] = $kind;
+            $types[] = ParameterType::STRING;
+        }
+
+        $folderId = $filters['folder_id'] ?? null;
+        if ($folderId === 'root') {
+            $sql .= ' AND i.folder_id IS NULL';
+        } elseif (is_string($folderId) && Uuid::isValid($folderId)) {
+            $sql .= ' AND i.folder_id = ?';
+            $params[] = Uuid::fromString($folderId)->getBytes();
+            $types[] = ParameterType::BINARY;
+        }
+
+        $createdBy = $filters['created_by'] ?? null;
+        if (is_string($createdBy) && Uuid::isValid($createdBy)) {
+            $sql .= ' AND i.created_by = ?';
+            $params[] = Uuid::fromString($createdBy)->getBytes();
+            $types[] = ParameterType::BINARY;
+        }
+
+        $status = trim((string) ($filters['status'] ?? ''));
+        if ($status !== '' && in_array($status, ['indexed', 'ready', 'pending', 'failed'], true)) {
+            $sql .= ' AND i.rag_status = ?';
+            $params[] = $status;
+            $types[] = ParameterType::STRING;
+        }
+
+        $tag = trim((string) ($filters['tag'] ?? ''));
+        if ($tag !== '') {
+            $sql .= ' AND JSON_CONTAINS(COALESCE(i.tags, JSON_ARRAY()), ?)';
+            $params[] = json_encode($tag, JSON_UNESCAPED_UNICODE);
+            $types[] = ParameterType::STRING;
+        }
+
+        $sort = match ((string) ($filters['sort'] ?? 'recent')) {
+            'title' => 'i.pinned DESC, i.title ASC',
+            'size' => 'i.pinned DESC, i.size_bytes DESC, i.updated_at DESC',
+            'kind' => 'i.pinned DESC, i.kind ASC, i.title ASC',
+            default => 'i.pinned DESC, i.updated_at DESC',
+        };
+        $sql .= " ORDER BY {$sort} LIMIT 300";
+
+        $rows = $this->db->fetchAllAssociative($sql, $params, $types);
+        $items = array_map(fn(array $row): array => $this->serializeItem($row, $widStr, $folderNames), $rows);
+
+        // Workspace-level totals & facets
+        $agg = $this->db->fetchAssociative(
+            'SELECT COUNT(*) AS total_items,'
+            . ' COALESCE(SUM(size_bytes), 0) AS used_bytes,'
+            . ' COALESCE(SUM(chunk_count), 0) AS total_chunks,'
+            . " COALESCE(SUM(CASE WHEN kind IN ('image', 'audio', 'video') THEN 1 ELSE 0 END), 0) AS assets_count,"
+            . " COALESCE(SUM(CASE WHEN kind = 'url' THEN 1 ELSE 0 END), 0) AS urls_count,"
+            . ' COALESCE(SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END), 0) AS active_count'
+            . ' FROM kb_item WHERE workspace_id = ?',
+            [$wid],
+            [ParameterType::BINARY],
+        ) ?: [];
+
+        $indexedChunks = (int) $this->db->fetchOne(
+            'SELECT COUNT(*) FROM kb_chunk WHERE workspace_id = ? AND indexed = 1',
+            [$wid],
+            [ParameterType::BINARY],
+        );
+        $pendingChunks = (int) $this->db->fetchOne(
+            'SELECT COUNT(*) FROM kb_chunk WHERE workspace_id = ? AND indexed = 0',
+            [$wid],
+            [ParameterType::BINARY],
+        );
+
+        $creatorRows = $this->db->fetchAllAssociative(
+            'SELECT DISTINCT u.id, u.first_name, u.last_name FROM kb_item i INNER JOIN user u ON u.id = i.created_by WHERE i.workspace_id = ? ORDER BY u.first_name, u.last_name',
+            [$wid],
+            [ParameterType::BINARY],
+        );
+        $creators = array_map(static fn(array $r): array => [
+            'id' => Uuid::fromBytes($r['id'])->toString(),
+            'name' => trim("{$r['first_name']} {$r['last_name']}"),
+        ], $creatorRows);
+
+        // Distinct tags across workspace items
+        $tagRows = $this->db->fetchFirstColumn(
+            'SELECT tags FROM kb_item WHERE workspace_id = ? AND tags IS NOT NULL',
+            [$wid],
+            [ParameterType::BINARY],
+        );
+        $tagMap = [];
+        foreach ($tagRows as $rawTags) {
+            $decoded = json_decode((string) $rawTags, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $t) {
+                    if (is_string($t) && $t !== '') {
+                        $tagMap[$t] = ($tagMap[$t] ?? 0) + 1;
+                    }
+                }
+            }
+        }
+        arsort($tagMap);
+
+        return [
+            'stats' => [
+                'used_bytes' => (int) ($agg['used_bytes'] ?? 0),
+                'quota_bytes' => self::QUOTA_BYTES,
+                'items_count' => (int) ($agg['total_items'] ?? 0),
+                'active_count' => (int) ($agg['active_count'] ?? 0),
+                'assets_count' => (int) ($agg['assets_count'] ?? 0),
+                'urls_count' => (int) ($agg['urls_count'] ?? 0),
+                'total_chunks' => (int) ($agg['total_chunks'] ?? 0),
+                'indexed_chunks' => $indexedChunks,
+                'pending_chunks' => $pendingChunks,
+                'embeddings_configured' => $this->embeddings->isConfigured(),
+                'vector_reachable' => $this->qdrant->isReachable(),
+            ],
+            'folders' => $folders,
+            'items' => $items,
+            'creators' => $creators,
+            'tags' => array_keys($tagMap),
+        ];
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function listFolders(WorkspaceEntity $workspace): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT f.id, f.parent_id, f.name, f.description, f.created_at, f.updated_at,'
+            . ' (SELECT COUNT(*) FROM kb_item i WHERE i.folder_id = f.id) AS items_count'
+            . ' FROM kb_folder f WHERE f.workspace_id = ? ORDER BY f.name ASC',
+            [$wid],
+            [ParameterType::BINARY],
+        );
+
+        return array_map(static fn(array $r): array => [
+            'id' => Uuid::fromBytes($r['id'])->toString(),
+            'parent_id' => $r['parent_id'] === null ? null : Uuid::fromBytes($r['parent_id'])->toString(),
+            'name' => (string) $r['name'],
+            'description' => $r['description'] === null ? null : (string) $r['description'],
+            'items_count' => (int) $r['items_count'],
+            'created_at' => (string) $r['created_at'],
+            'updated_at' => (string) $r['updated_at'],
+        ], $rows);
+    }
+
+    /** @return array<string,mixed> */
+    public function createFolder(WorkspaceEntity $workspace, UserEntity $user, string $name, ?string $parentId = null, ?string $description = null): array
+    {
+        $cleanName = mb_substr(trim($name), 0, 120);
+        if ($cleanName === '') {
+            throw new RuntimeException('Le nom du dossier est requis.');
+        }
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $parentBytes = $this->resolveFolderBytes($wid, $parentId);
+        $id = Uuid::uuid7();
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+
+        $this->db->insert('kb_folder', [
+            'id' => $id->getBytes(),
+            'workspace_id' => $wid,
+            'parent_id' => $parentBytes,
+            'created_by' => $user->getId()->getValue()->getBytes(),
+            'name' => $cleanName,
+            'description' => $description !== null && trim($description) !== '' ? mb_substr(trim($description), 0, 500) : null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'parent_id' => ParameterType::BINARY,
+            'created_by' => ParameterType::BINARY,
+        ]);
+
+        return [
+            'id' => $id->toString(),
+            'parent_id' => $parentBytes === null ? null : Uuid::fromBytes($parentBytes)->toString(),
+            'name' => $cleanName,
+            'description' => $description !== null && trim($description) !== '' ? mb_substr(trim($description), 0, 500) : null,
+            'items_count' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+    }
+
+    /**
+     * @param array{name?: string, description?: ?string, parent_id?: ?string} $patch
+     * @return array<string,mixed>
+     */
+    public function updateFolder(WorkspaceEntity $workspace, string $folderId, array $patch): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $fid = $this->requireFolderBytes($wid, $folderId);
+        $updates = ['updated_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s')];
+        $types = [];
+
+        if (array_key_exists('name', $patch)) {
+            $name = mb_substr(trim((string) $patch['name']), 0, 120);
+            if ($name === '') {
+                throw new RuntimeException('Le nom du dossier ne peut pas être vide.');
+            }
+            $updates['name'] = $name;
+        }
+        if (array_key_exists('description', $patch)) {
+            $desc = trim((string) ($patch['description'] ?? ''));
+            $updates['description'] = $desc !== '' ? mb_substr($desc, 0, 500) : null;
+        }
+        if (array_key_exists('parent_id', $patch)) {
+            $parentId = $patch['parent_id'];
+            if ($parentId === $folderId) {
+                throw new RuntimeException('Un dossier ne peut pas être son propre parent.');
+            }
+            $parentBytes = $this->resolveFolderBytes($wid, is_string($parentId) ? $parentId : null);
+            if ($parentBytes !== null && $this->isDescendantFolder($wid, $parentBytes, $fid)) {
+                throw new RuntimeException('Impossible de déplacer un dossier dans l\'un de ses sous-dossiers.');
+            }
+            $updates['parent_id'] = $parentBytes;
+            $types['parent_id'] = ParameterType::BINARY;
+        }
+
+        $this->db->update('kb_folder', $updates, ['id' => $fid, 'workspace_id' => $wid], $types + ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+        $row = $this->db->fetchAssociative(
+            'SELECT f.id, f.parent_id, f.name, f.description, f.created_at, f.updated_at,'
+            . ' (SELECT COUNT(*) FROM kb_item i WHERE i.folder_id = f.id) AS items_count'
+            . ' FROM kb_folder f WHERE f.id = ? AND f.workspace_id = ?',
+            [$fid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        return [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'parent_id' => $row['parent_id'] === null ? null : Uuid::fromBytes($row['parent_id'])->toString(),
+            'name' => (string) $row['name'],
+            'description' => $row['description'] === null ? null : (string) $row['description'],
+            'items_count' => (int) $row['items_count'],
+            'created_at' => (string) $row['created_at'],
+            'updated_at' => (string) $row['updated_at'],
+        ];
+    }
+
+    public function deleteFolder(WorkspaceEntity $workspace, string $folderId): void
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $fid = $this->requireFolderBytes($wid, $folderId);
+        // Move direct items to root before deleting folder (items are preserved, only organization removed).
+        $this->db->executeStatement(
+            'UPDATE kb_item SET folder_id = NULL WHERE workspace_id = ? AND folder_id = ?',
+            [$wid, $fid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        $this->db->executeStatement(
+            'DELETE FROM kb_folder WHERE workspace_id = ? AND id = ?',
+            [$wid, $fid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+    }
+
+    /**
+     * Creates a rich authored text / Markdown knowledge entry and indexes it immediately.
+     *
+     * @param list<string> $tags
+     * @return array<string,mixed>
+     */
+    public function createText(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $title,
+        string $content,
+        ?string $folderId = null,
+        ?string $description = null,
+        array $tags = [],
+        bool $pinned = false,
+    ): array {
+        $cleanTitle = mb_substr(trim($title), 0, 255);
+        $cleanContent = trim($content);
+        if ($cleanTitle === '' || $cleanContent === '') {
+            throw new RuntimeException('Le titre et le contenu sont requis.');
+        }
+        $bytes = strlen($cleanContent);
+        if ($bytes > self::MAX_TEXT_BYTES) {
+            throw new RuntimeException('Le texte dépasse la limite de 512 Ko.');
+        }
+        $this->assertQuota($workspace, $bytes);
+
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $folderBytes = $this->resolveFolderBytes($wid, $folderId);
+        $id = Uuid::uuid7();
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+        $cleanTags = self::normalizeTags($tags);
+        $cleanDesc = $description !== null && trim($description) !== '' ? mb_substr(trim($description), 0, 2000) : null;
+
+        $this->db->insert('kb_item', [
+            'id' => $id->getBytes(),
+            'workspace_id' => $wid,
+            'folder_id' => $folderBytes,
+            'created_by' => $user->getId()->getValue()->getBytes(),
+            'kind' => 'text',
+            'title' => $cleanTitle,
+            'description' => $cleanDesc,
+            'mime_type' => 'text/markdown',
+            'size_bytes' => $bytes,
+            'extracted_text' => $cleanContent,
+            'tags' => json_encode($cleanTags, JSON_UNESCAPED_UNICODE),
+            'rag_status' => 'pending',
+            'active' => 1,
+            'pinned' => $pinned ? 1 : 0,
+            'content_hash' => hash('sha256', $cleanContent),
+            'synced_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'folder_id' => ParameterType::BINARY,
+            'created_by' => ParameterType::BINARY,
+        ]);
+
+        $this->reindexItem($workspace, $id->toString());
+
+        return $this->getItem($workspace, $id->toString());
+    }
+
+    /**
+     * Crawls a public HTTP/HTTPS URL safely (SSRF-guarded), extracts structured readable text,
+     * and indexes it into the company's Knowledge Base.
+     *
+     * @param list<string> $tags
+     * @return array<string,mixed>
+     */
+    public function createFromUrl(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $url,
+        ?string $title = null,
+        ?string $folderId = null,
+        ?string $description = null,
+        array $tags = [],
+    ): array {
+        $cleanUrl = trim($url);
+        if (!preg_match('#^https?://#i', $cleanUrl) || filter_var($cleanUrl, FILTER_VALIDATE_URL) === false) {
+            throw new RuntimeException('Veuillez saisir une adresse web valide (https://…).');
+        }
+
+        $crawled = $this->crawlUrl($cleanUrl);
+        $finalTitle = trim((string) $title) !== '' ? mb_substr(trim((string) $title), 0, 255) : $crawled['title'];
+        $text = $crawled['text'];
+        $bytes = strlen($text);
+        $this->assertQuota($workspace, $bytes);
+
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $folderBytes = $this->resolveFolderBytes($wid, $folderId);
+        $id = Uuid::uuid7();
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+        $cleanTags = self::normalizeTags($tags);
+        $cleanDesc = $description !== null && trim($description) !== '' ? mb_substr(trim($description), 0, 2000) : null;
+
+        $this->db->insert('kb_item', [
+            'id' => $id->getBytes(),
+            'workspace_id' => $wid,
+            'folder_id' => $folderBytes,
+            'created_by' => $user->getId()->getValue()->getBytes(),
+            'kind' => 'url',
+            'title' => $finalTitle,
+            'description' => $cleanDesc,
+            'source_url' => mb_substr($cleanUrl, 0, 2048),
+            'mime_type' => $crawled['mime'],
+            'size_bytes' => $bytes,
+            'extracted_text' => $text,
+            'tags' => json_encode($cleanTags, JSON_UNESCAPED_UNICODE),
+            'rag_status' => 'pending',
+            'active' => 1,
+            'pinned' => 0,
+            'content_hash' => hash('sha256', $text),
+            'synced_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'folder_id' => ParameterType::BINARY,
+            'created_by' => ParameterType::BINARY,
+        ]);
+
+        $this->reindexItem($workspace, $id->toString());
+
+        return $this->getItem($workspace, $id->toString());
+    }
+
+    /**
+     * Uploads a company document (PDF, DOCX, TXT, MD, CSV, JSON) or media/visual asset
+     * (PNG, JPG, WebP, SVG, MP3, WAV, MP4), stores the original privately, extracts text or
+     * image metadata, and indexes it into Qdrant.
+     *
+     * @param list<string> $tags
+     * @return array<string,mixed>
+     */
+    public function uploadFile(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        UploadedFileInterface $file,
+        ?string $folderId = null,
+        ?string $title = null,
+        ?string $description = null,
+        array $tags = [],
+    ): array {
+        if ($file->getError() !== UPLOAD_ERR_OK) {
+            throw new RuntimeException('Le fichier n\'a pas pu être envoyé.');
+        }
+        $size = (int) ($file->getSize() ?? 0);
+        if ($size <= 0 || $size > self::MAX_FILE_BYTES) {
+            throw new RuntimeException('Chaque fichier doit peser au maximum 25 Mo.');
+        }
+        $this->assertQuota($workspace, $size);
+
+        $originalName = trim((string) ($file->getClientFilename() ?: 'document'));
+        $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+        $tmp = (string) tempnam(sys_get_temp_dir(), 'kb_up_');
+
+        try {
+            $file->moveTo($tmp);
+            $bytes = (string) @file_get_contents($tmp);
+            $realSize = strlen($bytes);
+            if ($realSize === 0 || $realSize > self::MAX_FILE_BYTES) {
+                throw new RuntimeException('Fichier vide ou trop volumineux (max 25 Mo).');
+            }
+
+            $finfo = new finfo(FILEINFO_MIME_TYPE);
+            $detected = strtolower(trim((string) $finfo->buffer($bytes)));
+            // Normalize text/zip detection edge cases (.md, .csv, .svg, .docx).
+            if ($detected === 'application/zip' && $ext === 'docx') {
+                $detected = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+            } elseif (($detected === 'text/plain' || $detected === 'application/octet-stream' || $detected === 'text/xml') && isset(self::EXT_FALLBACK_MIME[$ext])) {
+                if ($ext === 'svg' && str_contains(strtolower(substr($bytes, 0, 1024)), '<svg')) {
+                    $detected = 'image/svg+xml';
+                } elseif (in_array($ext, ['md', 'markdown', 'csv', 'json', 'txt'], true)) {
+                    $detected = self::EXT_FALLBACK_MIME[$ext];
+                }
+            } elseif (!isset(self::ALLOWED_MIME[$detected]) && isset(self::EXT_FALLBACK_MIME[$ext]) && str_starts_with($detected, 'text/')) {
+                $detected = self::EXT_FALLBACK_MIME[$ext];
+            }
+
+            $spec = self::ALLOWED_MIME[$detected] ?? null;
+            if ($spec === null) {
+                throw new RuntimeException("Format non pris en charge ({$detected}). Formats acceptés : PDF, DOCX, TXT, MD, CSV, JSON, PNG, JPG, WebP, SVG, MP3, WAV, MP4.");
+            }
+
+            $kind = $spec['kind'];
+            $safeExt = $spec['ext'];
+            $id = Uuid::uuid7();
+            $widStr = (string) $workspace->getId();
+            $safeBase = preg_replace('/[^a-zA-Z0-9._-]+/', '-', pathinfo($originalName, PATHINFO_FILENAME)) ?: 'asset';
+            $safeBase = trim($safeBase, '.-') ?: 'asset';
+            $storageKey = sprintf('kb/%s/%s/%s.%s', $widStr, $id->toString(), mb_substr($safeBase, 0, 64), $safeExt);
+
+            // Store binary privately (S3/SeaweedFS or local private storage fallback).
+            $this->writeBinary($storageKey, $bytes, $detected);
+
+            $width = null;
+            $height = null;
+            if ($kind === 'image' && $detected !== 'image/svg+xml') {
+                $info = @getimagesizefromstring($bytes);
+                if (is_array($info) && ($info[0] ?? 0) > 0 && ($info[1] ?? 0) > 0) {
+                    $width = (int) $info[0];
+                    $height = (int) $info[1];
+                }
+            }
+
+            // Extract text for documents (and optionally SVG text labels).
+            $extractedText = null;
+            $ragError = null;
+            $pages = null;
+            if ($kind === 'document') {
+                try {
+                    [$extractedText, $pages] = $this->extractDocumentText($tmp, $bytes, $detected);
+                } catch (Throwable $e) {
+                    $ragError = mb_substr($e->getMessage(), 0, 480);
+                    $this->logger?->warning('kb_extract_failed', ['item' => $id->toString(), 'mime' => $detected, 'reason' => $e->getMessage()]);
+                }
+            }
+
+            $finalTitle = trim((string) $title) !== ''
+                ? mb_substr(trim((string) $title), 0, 255)
+                : mb_substr(pathinfo($originalName, PATHINFO_FILENAME) ?: $originalName, 0, 255);
+            $cleanDesc = $description !== null && trim($description) !== '' ? mb_substr(trim($description), 0, 2000) : null;
+            $cleanTags = self::normalizeTags($tags);
+            $wid = $workspace->getId()->getValue()->getBytes();
+            $folderBytes = $this->resolveFolderBytes($wid, $folderId);
+            $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+
+            $this->db->insert('kb_item', [
+                'id' => $id->getBytes(),
+                'workspace_id' => $wid,
+                'folder_id' => $folderBytes,
+                'created_by' => $user->getId()->getValue()->getBytes(),
+                'kind' => $kind,
+                'title' => $finalTitle,
+                'description' => $cleanDesc,
+                'storage_key' => $storageKey,
+                'original_name' => mb_substr($originalName, 0, 255),
+                'mime_type' => $detected,
+                'size_bytes' => $realSize,
+                'width' => $width,
+                'height' => $height,
+                'extracted_text' => $extractedText,
+                'tags' => json_encode($cleanTags, JSON_UNESCAPED_UNICODE),
+                'rag_status' => $ragError !== null ? 'failed' : 'pending',
+                'rag_error' => $ragError,
+                'active' => 1,
+                'pinned' => 0,
+                'content_hash' => hash('sha256', $extractedText ?? $bytes),
+                'synced_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], [
+                'id' => ParameterType::BINARY,
+                'workspace_id' => ParameterType::BINARY,
+                'folder_id' => ParameterType::BINARY,
+                'created_by' => ParameterType::BINARY,
+            ]);
+
+            if ($ragError === null) {
+                $this->reindexItem($workspace, $id->toString(), $pages);
+            }
+
+            return $this->getItem($workspace, $id->toString());
+        } finally {
+            @unlink($tmp);
+        }
+    }
+
+    /** @return array<string,mixed> */
+    public function getItem(WorkspaceEntity $workspace, string $itemId): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $widStr = (string) $workspace->getId();
+        $iid = $this->requireItemBytes($wid, $itemId);
+
+        $row = $this->db->fetchAssociative(
+            'SELECT i.*, COALESCE(LENGTH(i.extracted_text), 0) AS text_length,'
+            . ' u.first_name AS creator_first, u.last_name AS creator_last,'
+            . ' f.name AS folder_name'
+            . ' FROM kb_item i'
+            . ' LEFT JOIN user u ON u.id = i.created_by'
+            . ' LEFT JOIN kb_folder f ON f.id = i.folder_id'
+            . ' WHERE i.id = ? AND i.workspace_id = ?',
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$row) {
+            throw new RuntimeException('Élément introuvable dans la base de connaissances.');
+        }
+
+        $folderNames = $row['folder_id'] !== null && is_string($row['folder_name'] ?? null)
+            ? [Uuid::fromBytes($row['folder_id'])->toString() => $row['folder_name']]
+            : [];
+        $data = $this->serializeItem($row, $widStr, $folderNames);
+        $data['extracted_text'] = $row['extracted_text'] === null ? null : (string) $row['extracted_text'];
+
+        $chunks = $this->db->fetchAllAssociative(
+            'SELECT id, position, label, body, page, indexed FROM kb_chunk WHERE item_id = ? AND workspace_id = ? ORDER BY position ASC LIMIT 40',
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        $data['chunks'] = array_map(static fn(array $c): array => [
+            'id' => Uuid::fromBytes($c['id'])->toString(),
+            'position' => (int) $c['position'],
+            'label' => (string) $c['label'],
+            'body' => (string) $c['body'],
+            'page' => $c['page'] === null ? null : (int) $c['page'],
+            'indexed' => (bool) $c['indexed'],
+        ], $chunks);
+
+        return $data;
+    }
+
+    /**
+     * Updates item metadata, folder, tags, active/pinned toggles, or authored text content.
+     *
+     * @param array<string,mixed> $patch
+     * @return array<string,mixed>
+     */
+    public function updateItem(WorkspaceEntity $workspace, string $itemId, array $patch): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $iid = $this->requireItemBytes($wid, $itemId);
+        $current = $this->db->fetchAssociative(
+            'SELECT kind, title, description, extracted_text, active FROM kb_item WHERE id = ? AND workspace_id = ?',
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$current) {
+            throw new RuntimeException('Élément introuvable.');
+        }
+
+        $updates = ['updated_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s')];
+        $types = [];
+        $needsReindex = false;
+
+        if (array_key_exists('title', $patch)) {
+            $title = mb_substr(trim((string) $patch['title']), 0, 255);
+            if ($title === '') {
+                throw new RuntimeException('Le titre ne peut pas être vide.');
+            }
+            $updates['title'] = $title;
+            $needsReindex = true;
+        }
+        if (array_key_exists('description', $patch)) {
+            $desc = trim((string) ($patch['description'] ?? ''));
+            $updates['description'] = $desc !== '' ? mb_substr($desc, 0, 2000) : null;
+            $needsReindex = true;
+        }
+        if (array_key_exists('folder_id', $patch)) {
+            $folderId = is_string($patch['folder_id']) ? $patch['folder_id'] : null;
+            $updates['folder_id'] = $this->resolveFolderBytes($wid, $folderId);
+            $types['folder_id'] = ParameterType::BINARY;
+            $needsReindex = true;
+        }
+        if (array_key_exists('tags', $patch) && is_array($patch['tags'])) {
+            $updates['tags'] = json_encode(self::normalizeTags($patch['tags']), JSON_UNESCAPED_UNICODE);
+            $needsReindex = true;
+        }
+        if (array_key_exists('pinned', $patch)) {
+            $updates['pinned'] = $patch['pinned'] ? 1 : 0;
+        }
+        if (array_key_exists('active', $patch)) {
+            $updates['active'] = $patch['active'] ? 1 : 0;
+            $needsReindex = true;
+        }
+        if (array_key_exists('extracted_text', $patch) && $current['kind'] === 'text') {
+            $text = trim((string) $patch['extracted_text']);
+            if ($text === '') {
+                throw new RuntimeException('Le contenu du texte ne peut pas être vide.');
+            }
+            if (strlen($text) > self::MAX_TEXT_BYTES) {
+                throw new RuntimeException('Le texte dépasse la limite de 512 Ko.');
+            }
+            $updates['extracted_text'] = $text;
+            $updates['size_bytes'] = strlen($text);
+            $updates['content_hash'] = hash('sha256', $text);
+            $needsReindex = true;
+        }
+
+        $this->db->update('kb_item', $updates, ['id' => $iid, 'workspace_id' => $wid], $types + ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+
+        if ($needsReindex) {
+            $activeNow = array_key_exists('active', $updates) ? (bool) $updates['active'] : (bool) $current['active'];
+            if (!$activeNow) {
+                $this->qdrant->forgetItem((string) $workspace->getId(), $itemId);
+                $this->db->executeStatement('UPDATE kb_chunk SET indexed = 0 WHERE item_id = ? AND workspace_id = ?', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+            } else {
+                $this->reindexItem($workspace, $itemId);
+            }
+        }
+
+        return $this->getItem($workspace, $itemId);
+    }
+
+    public function deleteItem(WorkspaceEntity $workspace, string $itemId): void
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $iid = $this->requireItemBytes($wid, $itemId);
+        $storageKey = $this->db->fetchOne(
+            'SELECT storage_key FROM kb_item WHERE id = ? AND workspace_id = ?',
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        $this->qdrant->forgetItem((string) $workspace->getId(), $itemId);
+        $this->db->executeStatement('DELETE FROM kb_chunk WHERE item_id = ? AND workspace_id = ?', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+        $this->db->executeStatement('DELETE FROM kb_item WHERE id = ? AND workspace_id = ?', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+
+        if (is_string($storageKey) && $storageKey !== '') {
+            $this->deleteBinary($storageKey);
+        }
+    }
+
+    /**
+     * Reads raw binary bytes + metadata of an uploaded file/asset for streaming or copying to 2D video studio.
+     *
+     * @return array{bytes: string, mime: string, name: string, kind: string, title: string, width: ?int, height: ?int}
+     */
+    public function readAssetBinary(WorkspaceEntity $workspace, string $itemId): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $iid = $this->requireItemBytes($wid, $itemId);
+        $row = $this->db->fetchAssociative(
+            'SELECT kind, title, storage_key, original_name, mime_type, width, height FROM kb_item WHERE id = ? AND workspace_id = ?',
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$row || !is_string($row['storage_key'] ?? null) || $row['storage_key'] === '') {
+            throw new RuntimeException('Cet élément ne possède pas de fichier téléchargeable.');
+        }
+
+        return [
+            'bytes' => $this->readBinary($row['storage_key']),
+            'mime' => (string) ($row['mime_type'] ?: 'application/octet-stream'),
+            'name' => (string) ($row['original_name'] ?: 'asset'),
+            'kind' => (string) $row['kind'],
+            'title' => (string) $row['title'],
+            'width' => $row['width'] === null ? null : (int) $row['width'],
+            'height' => $row['height'] === null ? null : (int) $row['height'],
+        ];
+    }
+
+    /**
+     * Re-crawls active URL items (detecting content changes via SHA-256) and indexes any pending
+     * RAG chunks into Qdrant. Can target either a single item or the entire workspace.
+     *
+     * @return array{urls_checked: int, urls_updated: int, items_reindexed: int, errors: list<array{id: string, title: string, error: string}>}
+     */
+    public function sync(WorkspaceEntity $workspace, ?string $itemId = null): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $urlsChecked = 0;
+        $urlsUpdated = 0;
+        $itemsReindexed = 0;
+        $errors = [];
+
+        $sql = 'SELECT id, kind, title, source_url, content_hash, rag_status FROM kb_item WHERE workspace_id = ? AND active = 1';
+        $params = [$wid];
+        $types = [ParameterType::BINARY];
+        if ($itemId !== null && Uuid::isValid($itemId)) {
+            $sql .= ' AND id = ?';
+            $params[] = Uuid::fromString($itemId)->getBytes();
+            $types[] = ParameterType::BINARY;
+        }
+        $rows = $this->db->fetchAllAssociative($sql, $params, $types);
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+
+        foreach ($rows as $row) {
+            $idStr = Uuid::fromBytes($row['id'])->toString();
+            if ($row['kind'] === 'url' && is_string($row['source_url'] ?? null) && $row['source_url'] !== '') {
+                $urlsChecked++;
+                try {
+                    $crawled = $this->crawlUrl($row['source_url']);
+                    $hash = hash('sha256', $crawled['text']);
+                    if ($hash !== (string) $row['content_hash']) {
+                        $this->db->update('kb_item', [
+                            'extracted_text' => $crawled['text'],
+                            'size_bytes' => strlen($crawled['text']),
+                            'content_hash' => $hash,
+                            'rag_error' => null,
+                            'synced_at' => $now,
+                            'updated_at' => $now,
+                        ], ['id' => $row['id'], 'workspace_id' => $wid], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+                        $this->reindexItem($workspace, $idStr);
+                        $urlsUpdated++;
+                        $itemsReindexed++;
+                    } else {
+                        $this->db->update('kb_item', ['synced_at' => $now, 'rag_error' => null], ['id' => $row['id'], 'workspace_id' => $wid], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+                        if ($row['rag_status'] !== 'indexed') {
+                            $this->reindexItem($workspace, $idStr);
+                            $itemsReindexed++;
+                        }
+                    }
+                } catch (Throwable $e) {
+                    $msg = mb_substr($e->getMessage(), 0, 480);
+                    $this->db->update('kb_item', ['rag_status' => 'failed', 'rag_error' => $msg, 'updated_at' => $now], ['id' => $row['id'], 'workspace_id' => $wid], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+                    $errors[] = ['id' => $idStr, 'title' => (string) $row['title'], 'error' => $msg];
+                }
+                continue;
+            }
+
+            if ($itemId !== null || $row['rag_status'] !== 'indexed') {
+                try {
+                    $this->reindexItem($workspace, $idStr);
+                    $itemsReindexed++;
+                } catch (Throwable $e) {
+                    $errors[] = ['id' => $idStr, 'title' => (string) $row['title'], 'error' => mb_substr($e->getMessage(), 0, 480)];
+                }
+            }
+        }
+
+        return [
+            'urls_checked' => $urlsChecked,
+            'urls_updated' => $urlsUpdated,
+            'items_reindexed' => $itemsReindexed,
+            'errors' => $errors,
+        ];
+    }
+
+    /**
+     * Hybrid RAG search over all active items in a workspace's Knowledge Base.
+     * Uses Qdrant dense+sparse RRF fusion when reachable, seamlessly falling back to MySQL lexical
+     * token scoring when Qdrant is offline or hasn't received points yet.
+     *
+     * @param array{kind?: ?string, folder_id?: ?string, tag?: ?string} $filters
+     * @return array{mode: string, chunks: list<array<string,mixed>>, assets: list<array<string,mixed>>}
+     */
+    public function search(WorkspaceEntity $workspace, string $query, array $filters = [], int $limit = 8): array
+    {
+        $query = trim($query);
+        if ($query === '') {
+            return ['mode' => 'empty', 'chunks' => [], 'assets' => []];
+        }
+        $limit = max(1, min(20, $limit));
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $widStr = (string) $workspace->getId();
+
+        $kinds = $this->resolveSearchKinds($filters['kind'] ?? null);
+        $folderBytes = is_string($filters['folder_id'] ?? null) && Uuid::isValid($filters['folder_id'])
+            ? Uuid::fromString($filters['folder_id'])->getBytes()
+            : null;
+        $tag = trim((string) ($filters['tag'] ?? ''));
+
+        $mode = 'lexical';
+        $hits = [];
+
+        // 1. Try Qdrant hybrid (dense + sparse) vector search first.
+        try {
+            $meaning = null;
+            if ($this->embeddings->isConfigured()) {
+                try {
+                    $meaning = $this->embeddings->embed([$query])[0] ?? null;
+                } catch (Throwable $e) {
+                    $this->logger?->warning('kb_query_embed_failed', ['reason' => $e->getMessage()]);
+                }
+            }
+            $qHits = $this->qdrant->search($widStr, $kinds, $meaning, Words::vector($query), $limit * 2);
+            if ($qHits !== []) {
+                $mode = $meaning !== null ? 'hybrid' : 'sparse';
+                $ids = array_map(static fn(array $h): string => Uuid::fromString($h['id'])->getBytes(), $qHits);
+                $rows = $this->fetchChunksByIds($wid, $ids, $folderBytes, $tag);
+                $byId = [];
+                foreach ($rows as $r) {
+                    $byId[Uuid::fromBytes($r['chunk_id'])->toString()] = $r;
+                }
+                foreach ($qHits as $h) {
+                    $r = $byId[$h['id']] ?? null;
+                    if ($r !== null) {
+                        $hits[] = $this->serializeSearchHit($r, $widStr, (float) $h['score']);
+                    }
+                    if (count($hits) >= $limit) {
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            $this->logger?->info('kb_qdrant_fallback_lexical', ['reason' => $e->getMessage()]);
+        }
+
+        // 2. Fallback or supplement via MySQL lexical token scoring (guarantees instant results).
+        if ($hits === []) {
+            $hits = $this->lexicalSearch($wid, $widStr, $query, $kinds, $folderBytes, $tag, $limit);
+            $mode = 'lexical';
+        }
+
+        // 3. Collect matching active visual/media assets so Claude can import real company assets directly.
+        $assets = $this->searchAssets($wid, $widStr, $query, $folderBytes, $tag, 8);
+
+        return [
+            'mode' => $mode,
+            'chunks' => $hits,
+            'assets' => $assets,
+        ];
+    }
+
+    /**
+     * Lists active visual/media assets in the workspace (for Creator AI `use_knowledge_asset`).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function listActiveAssets(WorkspaceEntity $workspace, ?string $folderId = null, ?string $tag = null, int $limit = 30): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $widStr = (string) $workspace->getId();
+        $sql = "SELECT i.id, i.folder_id, i.kind, i.title, i.description, i.original_name, i.mime_type, i.size_bytes, i.width, i.height, i.tags, i.pinned, f.name AS folder_name"
+            . " FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id"
+            . " WHERE i.workspace_id = ? AND i.active = 1 AND i.kind IN ('image', 'audio', 'video')";
+        $params = [$wid];
+        $types = [ParameterType::BINARY];
+
+        if ($folderId !== null && Uuid::isValid($folderId)) {
+            $sql .= ' AND i.folder_id = ?';
+            $params[] = Uuid::fromString($folderId)->getBytes();
+            $types[] = ParameterType::BINARY;
+        }
+        if ($tag !== null && trim($tag) !== '') {
+            $sql .= ' AND JSON_CONTAINS(COALESCE(i.tags, JSON_ARRAY()), ?)';
+            $params[] = json_encode(trim($tag), JSON_UNESCAPED_UNICODE);
+            $types[] = ParameterType::STRING;
+        }
+        $sql .= ' ORDER BY i.pinned DESC, i.updated_at DESC LIMIT ' . max(1, min(60, $limit));
+
+        $rows = $this->db->fetchAllAssociative($sql, $params, $types);
+
+        return array_map(static fn(array $r): array => [
+            'id' => Uuid::fromBytes($r['id'])->toString(),
+            'kind' => (string) $r['kind'],
+            'title' => (string) $r['title'],
+            'description' => $r['description'] === null ? null : (string) $r['description'],
+            'folder' => $r['folder_name'] === null ? null : (string) $r['folder_name'],
+            'original_name' => $r['original_name'] === null ? null : (string) $r['original_name'],
+            'mime_type' => $r['mime_type'] === null ? null : (string) $r['mime_type'],
+            'size_bytes' => (int) $r['size_bytes'],
+            'width' => $r['width'] === null ? null : (int) $r['width'],
+            'height' => $r['height'] === null ? null : (int) $r['height'],
+            'tags' => self::decodeTags($r['tags'] ?? null),
+            'pinned' => (bool) $r['pinned'],
+            'file_url' => sprintf('/api/workspaces/%s/knowledge/items/%s/file', $widStr, Uuid::fromBytes($r['id'])->toString()),
+        ], $rows);
+    }
+
+    /**
+     * Compact summary injected into Creator Chat system prompt so Claude immediately knows
+     * what proprietary docs and real company visual assets exist in the Knowledge Base.
+     */
+    public function promptSummary(WorkspaceEntity $workspace): string
+    {
+        try {
+            $wid = $workspace->getId()->getValue()->getBytes();
+            $counts = $this->db->fetchAssociative(
+                'SELECT COUNT(*) AS total,'
+                . " COALESCE(SUM(CASE WHEN kind IN ('document', 'text', 'url') THEN 1 ELSE 0 END), 0) AS docs,"
+                . " COALESCE(SUM(CASE WHEN kind IN ('image', 'audio', 'video') THEN 1 ELSE 0 END), 0) AS assets"
+                . ' FROM kb_item WHERE workspace_id = ? AND active = 1',
+                [$wid],
+                [ParameterType::BINARY],
+            );
+            $total = (int) ($counts['total'] ?? 0);
+            if ($total === 0) {
+                return '';
+            }
+
+            $folders = $this->db->fetchFirstColumn(
+                'SELECT name FROM kb_folder WHERE workspace_id = ? ORDER BY name ASC LIMIT 12',
+                [$wid],
+                [ParameterType::BINARY],
+            );
+
+            $lines = [
+                sprintf(
+                    "\n\nBase de connaissances & Assets de l'entreprise (%d documents/URLs/notes indexés en RAG, %d assets médias/visuels actifs%s) :",
+                    (int) ($counts['docs'] ?? 0),
+                    (int) ($counts['assets'] ?? 0),
+                    $folders !== [] ? ' ; dossiers : ' . implode(', ', $folders) : '',
+                ),
+                "- Utilise `search_knowledge_base` avant de rédiger un cours, scénario, quiz, webinaire ou vidéo sur les produits/procédures de l'entreprise.",
+                "- Utilise `use_knowledge_asset` pour lire un document complet ou importer directement les vrais logos, photos et captures de l'entreprise dans `draft_2d_video` / `draft_2d_scene`.",
+            ];
+
+            // Surface pinned/recent visual assets & pinned key documents directly.
+            $highlights = $this->db->fetchAllAssociative(
+                "SELECT id, kind, title, description, width, height, tags, pinned FROM kb_item"
+                . " WHERE workspace_id = ? AND active = 1 AND (pinned = 1 OR kind IN ('image', 'audio', 'video'))"
+                . " ORDER BY pinned DESC, updated_at DESC LIMIT 12",
+                [$wid],
+                [ParameterType::BINARY],
+            );
+            foreach ($highlights as $h) {
+                $idStr = Uuid::fromBytes($h['id'])->toString();
+                $tags = self::decodeTags($h['tags'] ?? null);
+                $dims = $h['width'] && $h['height'] ? " {$h['width']}×{$h['height']}" : '';
+                $tagStr = $tags !== [] ? ' [' . implode(', ', array_slice($tags, 0, 4)) . ']' : '';
+                $desc = is_string($h['description'] ?? null) && trim($h['description']) !== ''
+                    ? ' — ' . mb_substr(trim($h['description']), 0, 90)
+                    : '';
+                $lines[] = sprintf('- [%s%s] `%s` : %s%s%s', $h['kind'], $dims, $idStr, $h['title'], $tagStr, $desc);
+            }
+
+            return implode("\n", $lines);
+        } catch (Throwable) {
+            return '';
+        }
+    }
+
+    /**
+     * Rebuilds chunks, embeddings, and Qdrant points for one Knowledge Base item.
+     *
+     * @param list<array{page: ?int, text: string}>|null $pages
+     */
+    private function reindexItem(WorkspaceEntity $workspace, string $itemId, ?array $pages = null): void
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $widStr = (string) $workspace->getId();
+        $iid = Uuid::fromString($itemId)->getBytes();
+
+        $row = $this->db->fetchAssociative(
+            'SELECT i.id, i.kind, i.title, i.description, i.source_url, i.original_name, i.width, i.height,'
+            . ' i.extracted_text, i.tags, i.active, f.name AS folder_name'
+            . ' FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id'
+            . ' WHERE i.id = ? AND i.workspace_id = ?',
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$row) {
+            return;
+        }
+
+        $prefix = $row['folder_name'] ? "{$row['folder_name']} › {$row['title']}" : (string) $row['title'];
+        $tags = self::decodeTags($row['tags'] ?? null);
+        $metaLine = trim(implode(' · ', array_filter([
+            (string) $row['title'],
+            $row['description'] ? (string) $row['description'] : '',
+            $tags !== [] ? 'Tags: ' . implode(', ', $tags) : '',
+            $row['width'] && $row['height'] ? "Dimensions: {$row['width']}x{$row['height']}" : '',
+            $row['original_name'] ? "Fichier: {$row['original_name']}" : '',
+        ])));
+
+        $chunks = [];
+        if ($pages !== null && $pages !== []) {
+            foreach ($pages as $p) {
+                $label = $p['page'] !== null ? "{$prefix}, page {$p['page']}" : $prefix;
+                foreach (KnowledgeSources::passages((string) $p['text']) as $passage) {
+                    $chunks[] = ['label' => mb_substr($label, 0, 500), 'body' => $passage, 'page' => $p['page']];
+                }
+            }
+        } elseif (is_string($row['extracted_text'] ?? null) && trim($row['extracted_text']) !== '') {
+            foreach (KnowledgeSources::passages($row['extracted_text']) as $passage) {
+                $chunks[] = ['label' => mb_substr($prefix, 0, 500), 'body' => $passage, 'page' => null];
+            }
+        }
+
+        // Always index a searchable metadata chunk for visual/media assets (or docs with rich descriptions/tags).
+        if ($chunks === [] && $metaLine !== '') {
+            $chunks[] = ['label' => mb_substr($prefix, 0, 500), 'body' => $metaLine, 'page' => null];
+        } elseif ($metaLine !== '' && ($row['description'] || $tags !== [])) {
+            array_unshift($chunks, ['label' => mb_substr($prefix, 0, 500), 'body' => $metaLine, 'page' => null]);
+        }
+
+        $chunks = array_slice($chunks, 0, self::MAX_CHUNKS_PER_ITEM);
+
+        // Preserve unchanged embeddings by hash when re-indexing.
+        $keptEmbeddings = [];
+        foreach ($this->db->fetchAllAssociative('SELECT hash, embedding FROM kb_chunk WHERE item_id = ? AND workspace_id = ? AND embedding IS NOT NULL', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]) as $old) {
+            $keptEmbeddings[(string) $old['hash']] = (string) $old['embedding'];
+        }
+
+        $this->qdrant->forgetItem($widStr, $itemId);
+        $this->db->executeStatement('DELETE FROM kb_chunk WHERE item_id = ? AND workspace_id = ?', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+
+        if ($chunks === []) {
+            $this->db->update('kb_item', ['chunk_count' => 0, 'rag_status' => 'ready', 'rag_error' => null], ['id' => $iid, 'workspace_id' => $wid], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+
+            return;
+        }
+
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+        $inserted = [];
+        $needEmbedIndices = [];
+        foreach ($chunks as $pos => $ch) {
+            $cid = Uuid::uuid7();
+            $hash = hash('sha256', $ch['label'] . "\0" . $ch['body']);
+            $cached = $keptEmbeddings[$hash] ?? null;
+            $inserted[] = [
+                'uuid' => $cid,
+                'position' => $pos,
+                'label' => $ch['label'],
+                'body' => $ch['body'],
+                'page' => $ch['page'],
+                'hash' => $hash,
+                'embedding' => $cached,
+            ];
+            if ($cached === null) {
+                $needEmbedIndices[] = $pos;
+            }
+        }
+
+        // Compute dense embeddings in batches when OpenAI key is configured.
+        if ($this->embeddings->isConfigured() && $needEmbedIndices !== []) {
+            foreach (array_chunk($needEmbedIndices, self::EMBED_BATCH) as $batch) {
+                $inputs = array_map(static fn(int $i): string => "{$inserted[$i]['label']}\n{$inserted[$i]['body']}", $batch);
+                try {
+                    $vectors = $this->embeddings->embed($inputs);
+                    foreach ($batch as $idx => $pos) {
+                        if (isset($vectors[$idx])) {
+                            $inserted[$pos]['embedding'] = Embeddings::pack($vectors[$idx]);
+                        }
+                    }
+                } catch (Throwable $e) {
+                    $this->logger?->warning('kb_embed_failed', ['item' => $itemId, 'reason' => $e->getMessage()]);
+                    break;
+                }
+            }
+        }
+
+        $qPoints = [];
+        foreach ($inserted as $c) {
+            $this->db->insert('kb_chunk', [
+                'id' => $c['uuid']->getBytes(),
+                'workspace_id' => $wid,
+                'item_id' => $iid,
+                'position' => $c['position'],
+                'label' => $c['label'],
+                'body' => $c['body'],
+                'page' => $c['page'],
+                'hash' => $c['hash'],
+                'embedding' => $c['embedding'],
+                'indexed' => 0,
+                'created_at' => $now,
+            ], [
+                'id' => ParameterType::BINARY,
+                'workspace_id' => ParameterType::BINARY,
+                'item_id' => ParameterType::BINARY,
+                'embedding' => ParameterType::LARGE_OBJECT,
+            ]);
+
+            if ((bool) $row['active']) {
+                $vec = $c['embedding'] === null ? null : Embeddings::unpack($c['embedding']);
+                $words = Words::vector("{$c['label']}\n{$c['body']}");
+                if ($vec !== null || $words['indices'] !== []) {
+                    $qPoints[] = [
+                        'id' => $c['uuid']->toString(),
+                        'workspace' => $widStr,
+                        'item' => $itemId,
+                        'kind' => (string) $row['kind'],
+                        'meaning' => $vec,
+                        'words' => $words,
+                    ];
+                }
+            }
+        }
+
+        $ragStatus = 'ready';
+        if ((bool) $row['active'] && $qPoints !== []) {
+            try {
+                foreach (array_chunk($qPoints, 64) as $batch) {
+                    $this->qdrant->upsert($batch);
+                }
+                $this->db->executeStatement('UPDATE kb_chunk SET indexed = 1 WHERE item_id = ? AND workspace_id = ?', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+                $ragStatus = 'indexed';
+            } catch (Throwable $e) {
+                // MySQL lexical search still works seamlessly; user can retry via Sync.
+                $this->logger?->warning('kb_qdrant_upsert_failed', ['item' => $itemId, 'reason' => $e->getMessage()]);
+                $ragStatus = 'ready';
+            }
+        }
+
+        $this->db->update('kb_item', [
+            'chunk_count' => count($inserted),
+            'rag_status' => $ragStatus,
+            'rag_error' => null,
+        ], ['id' => $iid, 'workspace_id' => $wid], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+    }
+
+    /**
+     * Fetches a web page safely via SSRF-guarded HTTP client and extracts clean text + title.
+     *
+     * @return array{title: string, text: string, mime: string}
+     */
+    private function crawlUrl(string $url): array
+    {
+        $request = $this->requests->createRequest('GET', $url)
+            ->withHeader('User-Agent', 'AgentFormationKnowledgeBot/1.0 (+https://agent-formation.com)')
+            ->withHeader('Accept', 'text/html,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.5');
+
+        $response = $this->http
+            ->withMaxBytes(self::MAX_URL_BYTES)
+            ->withMaxDuration(20.0)
+            ->sendRequest($request);
+
+        $code = $response->getStatusCode();
+        if ($code < 200 || $code >= 300) {
+            throw new RuntimeException("Impossible de lire cette page web (HTTP {$code}).");
+        }
+        $mime = strtolower(trim(strtok($response->getHeaderLine('Content-Type') ?: 'text/html', ';') ?: 'text/html'));
+        $raw = (string) $response->getBody();
+        if (trim($raw) === '') {
+            throw new RuntimeException('La page web est vide.');
+        }
+
+        $host = (string) (parse_url($url, PHP_URL_HOST) ?: $url);
+        $title = $host;
+        if (str_contains($mime, 'html') || str_contains(strtolower(substr($raw, 0, 512)), '<html')) {
+            if (preg_match('#<title[^>]*>(.*?)</title>#is', $raw, $m) === 1) {
+                $decodedTitle = trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if ($decodedTitle !== '') {
+                    $title = mb_substr(preg_replace('/\s+/u', ' ', $decodedTitle) ?: $decodedTitle, 0, 255);
+                }
+            }
+            // Strip scripts, styles, SVGs, navigation chrome, and footers before extracting readable text.
+            $cleaned = (string) preg_replace('#<(script|style|noscript|svg|iframe|nav|footer|aside)\b[^>]*>.*?</\1>#is', "\n", $raw);
+            $text = KnowledgeSources::text($cleaned);
+        } else {
+            $text = trim($raw);
+        }
+
+        if (mb_strlen($text) < 20) {
+            throw new RuntimeException('Aucun contenu texte exploitable n\'a été trouvé sur cette page.');
+        }
+        if (strlen($text) > self::MAX_TEXT_BYTES) {
+            $text = mb_strcut($text, 0, self::MAX_TEXT_BYTES, 'UTF-8');
+        }
+
+        return ['title' => $title, 'text' => $text, 'mime' => $mime];
+    }
+
+    /**
+     * @return array{0: string, 1: list<array{page: ?int, text: string}>|null}
+     */
+    private function extractDocumentText(string $tmpPath, string $bytes, string $mime): array
+    {
+        if ($mime === 'application/pdf') {
+            $pages = $this->fileTexts->pdf($tmpPath);
+            if ($pages === []) {
+                throw new RuntimeException('Ce PDF ne contient pas de texte sélectionnable (PDF scanné sans OCR).');
+            }
+            $joined = implode("\n\n", array_map(static fn(array $p): string => "--- Page {$p['page']} ---\n{$p['text']}", $pages));
+
+            return [mb_strcut($joined, 0, self::MAX_TEXT_BYTES, 'UTF-8'), $pages];
+        }
+
+        if ($mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+            $pages = $this->fileTexts->docx($tmpPath);
+            $text = $pages[0]['text'] ?? '';
+            if ($text === '') {
+                throw new RuntimeException('Ce document Word ne contient aucun texte.');
+            }
+
+            return [mb_strcut($text, 0, self::MAX_TEXT_BYTES, 'UTF-8'), $pages];
+        }
+
+        if ($mime === 'text/html') {
+            $cleaned = (string) preg_replace('#<(script|style|noscript)\b[^>]*>.*?</\1>#is', "\n", $bytes);
+            $text = KnowledgeSources::text($cleaned);
+
+            return [mb_strcut($text, 0, self::MAX_TEXT_BYTES, 'UTF-8'), null];
+        }
+
+        // Plain text, Markdown, CSV, JSON, XML
+        $text = mb_check_encoding($bytes, 'UTF-8') ? $bytes : (string) mb_convert_encoding($bytes, 'UTF-8', 'ISO-8859-1');
+        $text = trim(preg_replace("/\r\n?/", "\n", $text) ?: $text);
+
+        return [mb_strcut($text, 0, self::MAX_TEXT_BYTES, 'UTF-8'), null];
+    }
+
+    /**
+     * @param list<string> $chunkIdBytes
+     * @return list<array<string,mixed>>
+     */
+    private function fetchChunksByIds(string $wid, array $chunkIdBytes, ?string $folderBytes, string $tag): array
+    {
+        $sql = 'SELECT c.id AS chunk_id, c.item_id, c.label, c.body, c.page,'
+            . ' i.kind, i.title, i.source_url, i.mime_type, i.tags, f.name AS folder_name'
+            . ' FROM kb_chunk c'
+            . ' INNER JOIN kb_item i ON i.id = c.item_id'
+            . ' LEFT JOIN kb_folder f ON f.id = i.folder_id'
+            . ' WHERE c.id IN (?) AND c.workspace_id = ? AND i.active = 1';
+        $params = [$chunkIdBytes, $wid];
+        $types = [ArrayParameterType::BINARY, ParameterType::BINARY];
+
+        if ($folderBytes !== null) {
+            $sql .= ' AND i.folder_id = ?';
+            $params[] = $folderBytes;
+            $types[] = ParameterType::BINARY;
+        }
+        if ($tag !== '') {
+            $sql .= ' AND JSON_CONTAINS(COALESCE(i.tags, JSON_ARRAY()), ?)';
+            $params[] = json_encode($tag, JSON_UNESCAPED_UNICODE);
+            $types[] = ParameterType::STRING;
+        }
+
+        return $this->db->fetchAllAssociative($sql, $params, $types);
+    }
+
+    /**
+     * Fast MySQL lexical search fallback when Qdrant is offline or not yet populated.
+     *
+     * @param list<string>|null $kinds
+     * @return list<array<string,mixed>>
+     */
+    private function lexicalSearch(string $wid, string $widStr, string $query, ?array $kinds, ?string $folderBytes, string $tag, int $limit): array
+    {
+        $tokens = array_values(array_unique(Words::of($query)));
+        if ($tokens === []) {
+            $tokens = [mb_strtolower($query)];
+        }
+        $tokens = array_slice($tokens, 0, 8);
+
+        $sql = 'SELECT c.id AS chunk_id, c.item_id, c.label, c.body, c.page,'
+            . ' i.kind, i.title, i.source_url, i.mime_type, i.tags, f.name AS folder_name'
+            . ' FROM kb_chunk c'
+            . ' INNER JOIN kb_item i ON i.id = c.item_id'
+            . ' LEFT JOIN kb_folder f ON f.id = i.folder_id'
+            . ' WHERE c.workspace_id = ? AND i.active = 1';
+        $params = [$wid];
+        $types = [ParameterType::BINARY];
+
+        if ($kinds !== null && $kinds !== []) {
+            $sql .= ' AND i.kind IN (?)';
+            $params[] = $kinds;
+            $types[] = ArrayParameterType::STRING;
+        }
+        if ($folderBytes !== null) {
+            $sql .= ' AND i.folder_id = ?';
+            $params[] = $folderBytes;
+            $types[] = ParameterType::BINARY;
+        }
+        if ($tag !== '') {
+            $sql .= ' AND JSON_CONTAINS(COALESCE(i.tags, JSON_ARRAY()), ?)';
+            $params[] = json_encode($tag, JSON_UNESCAPED_UNICODE);
+            $types[] = ParameterType::STRING;
+        }
+
+        $orParts = [];
+        foreach ($tokens as $tok) {
+            $like = '%' . addcslashes($tok, '%_\\') . '%';
+            $orParts[] = '(c.label LIKE ? OR c.body LIKE ?)';
+            $params[] = $like;
+            $params[] = $like;
+            $types[] = ParameterType::STRING;
+            $types[] = ParameterType::STRING;
+        }
+        $sql .= ' AND (' . implode(' OR ', $orParts) . ') LIMIT 80';
+
+        $rows = $this->db->fetchAllAssociative($sql, $params, $types);
+        $scored = [];
+        foreach ($rows as $row) {
+            $haystack = mb_strtolower($row['label'] . ' ' . $row['body']);
+            $matches = 0;
+            foreach ($tokens as $tok) {
+                if (str_contains($haystack, $tok)) {
+                    $matches++;
+                }
+            }
+            if ($matches > 0) {
+                $score = round($matches / count($tokens), 3);
+                $scored[] = ['score' => $score, 'row' => $row];
+            }
+        }
+        usort($scored, static fn(array $a, array $b): int => $b['score'] <=> $a['score']);
+
+        return array_map(
+            fn(array $s): array => $this->serializeSearchHit($s['row'], $widStr, $s['score']),
+            array_slice($scored, 0, $limit),
+        );
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function searchAssets(string $wid, string $widStr, string $query, ?string $folderBytes, string $tag, int $limit): array
+    {
+        $tokens = array_slice(array_values(array_unique(Words::of($query))), 0, 6);
+        if ($tokens === []) {
+            $tokens = [mb_strtolower($query)];
+        }
+        $sql = "SELECT i.id, i.kind, i.title, i.description, i.original_name, i.mime_type, i.size_bytes, i.width, i.height, i.tags, f.name AS folder_name"
+            . " FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id"
+            . " WHERE i.workspace_id = ? AND i.active = 1 AND i.kind IN ('image', 'audio', 'video')";
+        $params = [$wid];
+        $types = [ParameterType::BINARY];
+
+        if ($folderBytes !== null) {
+            $sql .= ' AND i.folder_id = ?';
+            $params[] = $folderBytes;
+            $types[] = ParameterType::BINARY;
+        }
+        if ($tag !== '') {
+            $sql .= ' AND JSON_CONTAINS(COALESCE(i.tags, JSON_ARRAY()), ?)';
+            $params[] = json_encode($tag, JSON_UNESCAPED_UNICODE);
+            $types[] = ParameterType::STRING;
+        }
+        $orParts = [];
+        foreach ($tokens as $tok) {
+            $like = '%' . addcslashes($tok, '%_\\') . '%';
+            $orParts[] = '(i.title LIKE ? OR i.description LIKE ? OR i.original_name LIKE ? OR CAST(i.tags AS CHAR) LIKE ?)';
+            array_push($params, $like, $like, $like, $like);
+            array_push($types, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING);
+        }
+        $sql .= ' AND (' . implode(' OR ', $orParts) . ') ORDER BY i.pinned DESC, i.updated_at DESC LIMIT ' . $limit;
+
+        $rows = $this->db->fetchAllAssociative($sql, $params, $types);
+
+        return array_map(static fn(array $r): array => [
+            'id' => Uuid::fromBytes($r['id'])->toString(),
+            'kind' => (string) $r['kind'],
+            'title' => (string) $r['title'],
+            'description' => $r['description'] === null ? null : (string) $r['description'],
+            'folder' => $r['folder_name'] === null ? null : (string) $r['folder_name'],
+            'mime_type' => $r['mime_type'] === null ? null : (string) $r['mime_type'],
+            'width' => $r['width'] === null ? null : (int) $r['width'],
+            'height' => $r['height'] === null ? null : (int) $r['height'],
+            'tags' => self::decodeTags($r['tags'] ?? null),
+            'file_url' => sprintf('/api/workspaces/%s/knowledge/items/%s/file', $widStr, Uuid::fromBytes($r['id'])->toString()),
+        ], $rows);
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @param array<string,string> $folderNames
+     * @return array<string,mixed>
+     */
+    private function serializeItem(array $row, string $widStr, array $folderNames): array
+    {
+        $idStr = Uuid::fromBytes($row['id'])->toString();
+        $folderId = $row['folder_id'] === null ? null : Uuid::fromBytes($row['folder_id'])->toString();
+        $creatorName = trim(($row['creator_first'] ?? '') . ' ' . ($row['creator_last'] ?? ''));
+
+        return [
+            'id' => $idStr,
+            'folder_id' => $folderId,
+            'folder_name' => $folderId !== null ? ($folderNames[$folderId] ?? null) : null,
+            'created_by' => $row['created_by'] === null ? null : Uuid::fromBytes($row['created_by'])->toString(),
+            'creator_name' => $creatorName !== '' ? $creatorName : null,
+            'kind' => (string) $row['kind'],
+            'title' => (string) $row['title'],
+            'description' => $row['description'] === null ? null : (string) $row['description'],
+            'source_url' => $row['source_url'] === null ? null : (string) $row['source_url'],
+            'original_name' => $row['original_name'] === null ? null : (string) $row['original_name'],
+            'mime_type' => $row['mime_type'] === null ? null : (string) $row['mime_type'],
+            'size_bytes' => (int) $row['size_bytes'],
+            'width' => $row['width'] === null ? null : (int) $row['width'],
+            'height' => $row['height'] === null ? null : (int) $row['height'],
+            'text_length' => (int) ($row['text_length'] ?? 0),
+            'tags' => self::decodeTags($row['tags'] ?? null),
+            'rag_status' => (string) $row['rag_status'],
+            'rag_error' => $row['rag_error'] === null ? null : (string) $row['rag_error'],
+            'chunk_count' => (int) $row['chunk_count'],
+            'active' => (bool) $row['active'],
+            'pinned' => (bool) $row['pinned'],
+            'has_file' => !in_array($row['kind'], ['text', 'url'], true),
+            'file_url' => !in_array($row['kind'], ['text', 'url'], true)
+                ? sprintf('/api/workspaces/%s/knowledge/items/%s/file', $widStr, $idStr)
+                : null,
+            'synced_at' => $row['synced_at'] === null ? null : (string) $row['synced_at'],
+            'created_at' => (string) $row['created_at'],
+            'updated_at' => (string) $row['updated_at'],
+        ];
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @return array<string,mixed>
+     */
+    private function serializeSearchHit(array $row, string $widStr, float $score): array
+    {
+        $itemId = Uuid::fromBytes($row['item_id'])->toString();
+
+        return [
+            'chunk_id' => Uuid::fromBytes($row['chunk_id'])->toString(),
+            'item_id' => $itemId,
+            'kind' => (string) $row['kind'],
+            'title' => (string) $row['title'],
+            'folder' => $row['folder_name'] === null ? null : (string) $row['folder_name'],
+            'label' => (string) $row['label'],
+            'excerpt' => (string) $row['body'],
+            'page' => $row['page'] === null ? null : (int) $row['page'],
+            'source_url' => $row['source_url'] === null ? null : (string) $row['source_url'],
+            'tags' => self::decodeTags($row['tags'] ?? null),
+            'file_url' => !in_array($row['kind'], ['text', 'url'], true)
+                ? sprintf('/api/workspaces/%s/knowledge/items/%s/file', $widStr, $itemId)
+                : null,
+            'score' => round($score, 4),
+        ];
+    }
+
+    /** @return list<string>|null */
+    private function resolveSearchKinds(?string $kind): ?array
+    {
+        return match (trim((string) $kind)) {
+            'assets', 'asset' => ['image', 'audio', 'video'],
+            'knowledge' => ['document', 'text', 'url'],
+            'document', 'text', 'url', 'image', 'audio', 'video' => [trim((string) $kind)],
+            default => null,
+        };
+    }
+
+    private function assertQuota(WorkspaceEntity $workspace, int $incomingBytes): void
+    {
+        $used = (int) $this->db->fetchOne(
+            'SELECT COALESCE(SUM(size_bytes), 0) FROM kb_item WHERE workspace_id = ?',
+            [$workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+        if ($used + $incomingBytes > self::QUOTA_BYTES) {
+            throw new RuntimeException('Quota de stockage de la base de connaissances atteint (250 Mo). Supprimez des fichiers inutilisés avant d\'en ajouter.');
+        }
+    }
+
+    private function resolveFolderBytes(string $wid, ?string $folderId): ?string
+    {
+        if ($folderId === null || trim($folderId) === '') {
+            return null;
+        }
+
+        return $this->requireFolderBytes($wid, $folderId);
+    }
+
+    private function requireFolderBytes(string $wid, string $folderId): string
+    {
+        if (!Uuid::isValid($folderId)) {
+            throw new RuntimeException('Dossier introuvable.');
+        }
+        $bytes = Uuid::fromString($folderId)->getBytes();
+        $exists = $this->db->fetchOne('SELECT 1 FROM kb_folder WHERE id = ? AND workspace_id = ?', [$bytes, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+        if (!$exists) {
+            throw new RuntimeException('Dossier introuvable.');
+        }
+
+        return $bytes;
+    }
+
+    private function requireItemBytes(string $wid, string $itemId): string
+    {
+        if (!Uuid::isValid($itemId)) {
+            throw new RuntimeException('Élément introuvable.');
+        }
+        $bytes = Uuid::fromString($itemId)->getBytes();
+        $exists = $this->db->fetchOne('SELECT 1 FROM kb_item WHERE id = ? AND workspace_id = ?', [$bytes, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+        if (!$exists) {
+            throw new RuntimeException('Élément introuvable.');
+        }
+
+        return $bytes;
+    }
+
+    private function isDescendantFolder(string $wid, string $candidateBytes, string $ancestorBytes): bool
+    {
+        $cursor = $candidateBytes;
+        for ($depth = 0; $depth < 16; $depth++) {
+            $parent = $this->db->fetchOne('SELECT parent_id FROM kb_folder WHERE id = ? AND workspace_id = ?', [$cursor, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+            if (!is_string($parent) || $parent === '') {
+                return false;
+            }
+            if ($parent === $ancestorBytes) {
+                return true;
+            }
+            $cursor = $parent;
+        }
+
+        return false;
+    }
+
+    private function writeBinary(string $key, string $bytes, string $mime): void
+    {
+        if ($this->store->isConfigured()) {
+            $this->store->put($key, $bytes, $mime);
+
+            return;
+        }
+        $path = $this->localPath($key);
+        $dir = dirname($path);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        file_put_contents($path, $bytes);
+    }
+
+    private function readBinary(string $key): string
+    {
+        if ($this->store->isConfigured()) {
+            return $this->store->read($key);
+        }
+        $path = $this->localPath($key);
+        if (!is_file($path)) {
+            throw new RuntimeException('Le fichier stocké est introuvable.');
+        }
+
+        return (string) file_get_contents($path);
+    }
+
+    private function deleteBinary(string $key): void
+    {
+        if ($this->store->isConfigured()) {
+            $this->store->delete($key);
+
+            return;
+        }
+        @unlink($this->localPath($key));
+    }
+
+    private function localPath(string $key): string
+    {
+        $clean = ltrim(str_replace(['..', '\\'], ['', '/'], $key), '/');
+
+        return rtrim($this->root, '/\\') . '/var/private/uploads/' . $clean;
+    }
+
+    /**
+     * @param list<mixed> $tags
+     * @return list<string>
+     */
+    public static function normalizeTags(array $tags): array
+    {
+        $seen = [];
+        $out = [];
+        foreach ($tags as $raw) {
+            if (!is_string($raw)) {
+                continue;
+            }
+            $clean = mb_substr(trim(preg_replace('/\s+/u', ' ', $raw) ?: ''), 0, 36);
+            $key = mb_strtolower($clean);
+            if ($clean === '' || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = $clean;
+            if (count($out) >= 12) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<string> */
+    private static function decodeTags(mixed $raw): array
+    {
+        if (!is_string($raw) || $raw === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? array_values(array_filter($decoded, 'is_string')) : [];
+    }
+}

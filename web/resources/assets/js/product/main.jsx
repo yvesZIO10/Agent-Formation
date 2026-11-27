@@ -18,6 +18,7 @@ import { Billing, Plans, Receipt } from './pages/billing';
 import { Workstations } from './pages/workstations';
 import { Training } from './pages/training';
 import { Library } from './pages/library';
+import { KnowledgeBase } from './pages/knowledge';
 import { Courses } from './pages/courses';
 import { Webinars, WebinarStudio } from './pages/webinars';
 import { PublicWebinarPage } from './pages/webinar-public';
@@ -93,6 +94,7 @@ function App() {
                     <Route path="teams" element={<Teams />} />
                     <Route path="workstations" element={<Workstations />} />
                     <Route path="training" element={<Training />} />
+                    <Route path="knowledge" element={<KnowledgeBase />} />
                     <Route path="library" element={<Library />} />
                     <Route path="courses" element={<Courses />} />
                     <Route path="courses/:id" element={<Course />} />

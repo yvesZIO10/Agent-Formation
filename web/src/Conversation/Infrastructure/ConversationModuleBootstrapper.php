@@ -40,9 +40,11 @@ use Conversation\Application\Tools\NavigateAppTool;
 use Conversation\Application\Tools\PrepareVoiceoverTool;
 use Conversation\Application\Tools\Render2dVideoTool;
 use Conversation\Application\Tools\RetouchInOpenScreenTool;
+use Conversation\Application\Tools\SearchKnowledgeBaseTool;
 use Conversation\Application\Tools\SearchStyleReferencesTool;
 use Conversation\Application\Tools\UpdateProgressTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
+use Conversation\Application\Tools\UseKnowledgeAssetTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
 use Conversation\Application\Tools\WriteDocumentTool;
 use Conversation\Application\Tools\LearnerQuestionsTool;
@@ -105,6 +107,9 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         StartChapterReplayTool::class,
         // Interactive AI-hosted Webinar & Funnel studio drafting (Lot 10, PR 1).
         DraftWebinarTool::class,
+        // Enterprise Knowledge Base RAG search & company visual/media asset importer.
+        SearchKnowledgeBaseTool::class,
+        UseKnowledgeAssetTool::class,
     ];
 
     public function __construct(

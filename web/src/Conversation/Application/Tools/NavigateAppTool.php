@@ -25,6 +25,7 @@ final class NavigateAppTool implements ConversationTool
         'courses' => ['path' => '/app/courses', 'label' => 'Formations', 'item_prefix' => '/app/courses/'],
         'webinars' => ['path' => '/app/webinars', 'label' => 'Webinaires', 'item_prefix' => '/app/webinars/'],
         'library' => ['path' => '/app/library', 'label' => 'Bibliothèque'],
+        'knowledge' => ['path' => '/app/knowledge', 'label' => 'Base de connaissances'],
         'training' => ['path' => '/app/training', 'label' => 'Demandes de tuto'],
         'catalogue' => ['path' => '/app/catalogue', 'label' => 'Catalogue'],
         'my-courses' => ['path' => '/app/my-courses', 'label' => 'Mes formations'],

@@ -39,6 +39,15 @@ function toolDetail(call) {
             return input.query ? `Domaine « ${input.query} »` : (result.total_endpoints ? `${result.total_endpoints} actions disponibles` : null);
         case 'memory':
             return input.path ? `${input.command || 'lecture'} · ${input.path}` : null;
+        case 'search_knowledge_base':
+            return input.query
+                ? `« ${input.query} »${result.chunks_count ? ` · ${result.chunks_count} extrait${result.chunks_count > 1 ? 's' : ''}` : ''}${result.assets_count ? ` · ${result.assets_count} asset${result.assets_count > 1 ? 's' : ''}` : ''}`
+                : null;
+        case 'use_knowledge_asset':
+            if (input.action === 'import_to_video') {
+                return result.imported_count ? `${result.imported_count} asset${result.imported_count > 1 ? 's' : ''} importé${result.imported_count > 1 ? 's' : ''}` : 'Importation d\'assets…';
+            }
+            return result.title || (input.action === 'list_assets' ? `${result.count ?? 0} asset(s)` : null);
         case 'draft_2d_scene':
             return input.scene_number ? `Scène ${input.scene_number}${input.title ? ` — ${input.title}` : ''}` : null;
         case 'generate_scene_videos':

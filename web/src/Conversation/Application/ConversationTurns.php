@@ -8,6 +8,7 @@ use Agent\Infrastructure\ClaudeRelay;
 use Agent\Infrastructure\MediaStore;
 use Ai\Application\AiModels;
 use Ai\Domain\Entities\AiModelEntity;
+use Assistant\Application\WorkspaceKnowledge;
 use Conversation\Application\Tools\MemoryTool;
 use Conversation\Application\Tools\UpdateProgressTool;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
@@ -90,6 +91,8 @@ class ConversationTurns
         private ?MediaStore $mediaStore = null,
         #[Inject(MemoryTool::class)]
         private ?MemoryTool $memoryTool = null,
+        #[Inject(WorkspaceKnowledge::class)]
+        private ?WorkspaceKnowledge $workspaceKnowledge = null,
     ) {
     }
 
@@ -517,8 +520,9 @@ class ConversationTurns
         $model = $this->model($conversation);
         $openRouter = $model->getProvider() === 'openrouter';
         $memorySummary = $this->memoryTool?->promptSummary($conversation->getWorkspace()) ?? '';
+        $knowledgeSummary = $this->workspaceKnowledge?->promptSummary($conversation->getWorkspace()) ?? '';
         $modeNote = self::creationModeNote($conversation->getCreationMode());
-        $systemText = (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today() . $modeNote . $memorySummary;
+        $systemText = (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today() . $modeNote . $memorySummary . $knowledgeSummary;
         $history = $this->history($conversation, $openRouter);
 
         // Prompt caching on Anthropic direct: caches system prompt + full toolbox + recent conversation prefix (~85% cost & latency cut).
@@ -1012,6 +1016,12 @@ class ConversationTurns
             'memory' => match ((string) ($input['command'] ?? '')) {
                 'create', 'str_replace', 'insert' => 'Enregistrement dans la mémoire de l\'entreprise…',
                 default => 'Consultation de la mémoire de l\'entreprise…',
+            },
+            'search_knowledge_base' => 'Recherche dans la base de connaissances de l\'entreprise…',
+            'use_knowledge_asset' => match ((string) ($input['action'] ?? '')) {
+                'import_to_video' => 'Importation des assets de l\'entreprise dans la création…',
+                'read' => 'Lecture d\'un document de la base de connaissances…',
+                default => 'Consultation des assets de l\'entreprise…',
             },
             'generate_scene_videos' => sprintf(
                 'Génération de %d plan%s vidéo réaliste%s…',
