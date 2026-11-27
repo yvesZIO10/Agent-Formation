@@ -35,7 +35,9 @@ final class ComposioConnector
 {
     public const API_BASE = 'https://backend.composio.dev/api/v3.1';
 
-    /** Curated toolkits displayed in the workspace integrations UI. */
+    private const SLUG_PATTERN = '/^[a-z0-9][a-z0-9_-]{0,63}$/';
+
+    /** Popular quick-start toolkits shown alongside the full dynamic Composio catalog. */
     public const TOOLKITS = [
         'googlecalendar' => ['name' => 'Google Calendar', 'category' => 'Agenda & RDV', 'description' => 'Vérifier les créneaux et créer des rendez-vous après ou pendant le webinaire.'],
         'calendly' => ['name' => 'Calendly', 'category' => 'Agenda & RDV', 'description' => 'Partager les liens de prise de RDV et suivre les réservations.'],
@@ -122,35 +124,215 @@ final class ComposioConnector
     }
 
     /**
-     * Lists curated toolkits merged with this company's connection states + recent execution logs.
+     * Searches the dynamic Composio v3.1 toolkit catalog (any app supported by Composio,
+     * with no platform admin restriction) merged with this company's live connection status.
+     *
+     * @return array{configured:bool,items:list<array<string,mixed>>,next_cursor:?string,total_items:?int}
+     */
+    public function searchCatalog(
+        WorkspaceEntity $workspace,
+        string $search = '',
+        ?string $category = null,
+        ?string $cursor = null,
+        int $limit = 24,
+    ): array {
+        $byToolkit = $this->workspaceConnectionsMap($workspace);
+        $search = trim(mb_substr($search, 0, 80));
+        $category = $category !== null ? trim(mb_substr($category, 0, 64)) : null;
+        if ($category === '') {
+            $category = null;
+        }
+        $limit = max(1, min(50, $limit));
+
+        if (!$this->isConfigured()) {
+            $items = [];
+            $needle = mb_strtolower($search);
+            foreach (self::TOOLKITS as $slug => $meta) {
+                if ($needle !== '' && !str_contains(mb_strtolower($slug . ' ' . $meta['name'] . ' ' . $meta['category'] . ' ' . $meta['description']), $needle)) {
+                    continue;
+                }
+                $conn = $byToolkit[$slug] ?? null;
+                $items[] = [
+                    'toolkit' => $slug,
+                    'name' => $meta['name'],
+                    'category' => $meta['category'],
+                    'description' => $meta['description'],
+                    'logo' => null,
+                    'featured' => true,
+                    'no_auth' => false,
+                    'tools_count' => null,
+                    'auth_schemes' => ['OAUTH2'],
+                    'status' => $conn ? (string) $conn['status'] : 'disconnected',
+                    'connected_account_id' => is_string($conn['connected_account_id'] ?? null) ? $conn['connected_account_id'] : null,
+                    'account_label' => is_string($conn['account_label'] ?? null) ? $conn['account_label'] : null,
+                ];
+            }
+
+            return [
+                'configured' => false,
+                'items' => array_slice($items, 0, $limit),
+                'next_cursor' => null,
+                'total_items' => count($items),
+            ];
+        }
+
+        $params = [
+            'limit' => (string) $limit,
+            'sort_by' => 'usage',
+        ];
+        if ($search !== '') {
+            $params['search'] = $search;
+        }
+        if ($category !== null) {
+            $params['category'] = $category;
+        }
+        if ($cursor !== null && trim($cursor) !== '') {
+            $params['cursor'] = trim($cursor);
+        }
+
+        $payload = $this->apiJson('GET', '/toolkits?' . http_build_query($params));
+        $rawItems = is_array($payload['items'] ?? null)
+            ? $payload['items']
+            : (is_array($payload['data'] ?? null) ? $payload['data'] : []);
+
+        $items = [];
+        foreach ($rawItems as $raw) {
+            if (!is_array($raw)) {
+                continue;
+            }
+            $slug = strtolower(trim((string) ($raw['slug'] ?? ($raw['key'] ?? ''))));
+            if (!self::isValidSlug($slug)) {
+                continue;
+            }
+            $metaObj = is_array($raw['meta'] ?? null) ? $raw['meta'] : [];
+            $curated = self::TOOLKITS[$slug] ?? null;
+
+            $name = is_string($raw['name'] ?? null) && trim($raw['name']) !== ''
+                ? trim($raw['name'])
+                : ($curated['name'] ?? self::humanizeSlug($slug));
+
+            $description = '';
+            if (is_string($metaObj['description'] ?? null) && trim($metaObj['description']) !== '') {
+                $description = trim($metaObj['description']);
+            } elseif (is_string($raw['description'] ?? null) && trim($raw['description']) !== '') {
+                $description = trim($raw['description']);
+            } elseif ($curated !== null) {
+                $description = $curated['description'];
+            }
+
+            $categoryLabel = '';
+            if (is_array($metaObj['categories'] ?? null) && isset($metaObj['categories'][0])) {
+                $firstCat = $metaObj['categories'][0];
+                if (is_array($firstCat) && is_string($firstCat['name'] ?? null)) {
+                    $categoryLabel = trim($firstCat['name']);
+                } elseif (is_string($firstCat)) {
+                    $categoryLabel = trim($firstCat);
+                }
+            } elseif (is_string($raw['category'] ?? null) && trim($raw['category']) !== '') {
+                $categoryLabel = trim($raw['category']);
+            } elseif ($curated !== null) {
+                $categoryLabel = $curated['category'];
+            }
+
+            $logo = self::safeHttpsUrl($metaObj['logo'] ?? ($raw['logo'] ?? null));
+            $toolsCount = is_numeric($metaObj['tools_count'] ?? null)
+                ? (int) $metaObj['tools_count']
+                : (is_numeric($raw['toolCount'] ?? null) ? (int) $raw['toolCount'] : null);
+            $noAuth = (bool) ($raw['no_auth'] ?? ($raw['isNoAuth'] ?? false));
+
+            $rawSchemes = is_array($raw['auth_schemes'] ?? null)
+                ? $raw['auth_schemes']
+                : (is_array($raw['authSchemes'] ?? null) ? $raw['authSchemes'] : []);
+            $schemes = array_values(array_filter(array_map(
+                static fn(mixed $s): string => is_string($s) ? strtoupper(trim($s)) : '',
+                $rawSchemes,
+            )));
+
+            $conn = $byToolkit[$slug] ?? null;
+            $items[] = [
+                'toolkit' => $slug,
+                'name' => mb_substr($name, 0, 80),
+                'category' => mb_substr($categoryLabel, 0, 64),
+                'description' => mb_substr($description, 0, 260),
+                'logo' => $logo,
+                'featured' => $curated !== null,
+                'no_auth' => $noAuth,
+                'tools_count' => $toolsCount,
+                'auth_schemes' => $schemes,
+                'status' => $conn ? (string) $conn['status'] : 'disconnected',
+                'connected_account_id' => is_string($conn['connected_account_id'] ?? null) ? $conn['connected_account_id'] : null,
+                'account_label' => is_string($conn['account_label'] ?? null) ? $conn['account_label'] : null,
+            ];
+        }
+
+        $nextCursor = is_string($payload['next_cursor'] ?? null) && $payload['next_cursor'] !== ''
+            ? $payload['next_cursor']
+            : (is_string($payload['nextCursor'] ?? null) && $payload['nextCursor'] !== '' ? $payload['nextCursor'] : null);
+        $totalItems = is_numeric($payload['total_items'] ?? null)
+            ? (int) $payload['total_items']
+            : (is_numeric($payload['totalItems'] ?? null) ? (int) $payload['totalItems'] : null);
+
+        return [
+            'configured' => true,
+            'items' => $items,
+            'next_cursor' => $nextCursor,
+            'total_items' => $totalItems,
+        ];
+    }
+
+    /**
+     * Lists all company connections (both custom Composio catalog apps and featured quick-start
+     * toolkits) plus recent execution logs.
      *
      * @return array<string,mixed>
      */
     public function overview(WorkspaceEntity $workspace, int $logLimit = 25): array
     {
         $wsBytes = $workspace->getId()->getValue()->getBytes();
-        $rows = $this->db->fetchAllAssociative(
-            'SELECT toolkit, connected_account_id, status, account_label, updated_at FROM composio_connection WHERE workspace_id = ?',
-            [$wsBytes],
-            [ParameterType::BINARY],
-        );
-        $byToolkit = [];
-        foreach ($rows as $r) {
-            $byToolkit[(string) $r['toolkit']] = $r;
-        }
+        $byToolkit = $this->workspaceConnectionsMap($workspace);
 
         $items = [];
+        $seen = [];
+
+        // First: all custom or already-interacted workspace connections (so custom tools like
+        // Salesforce, Pipedrive, Airtable, Teams, Mailchimp stay prominently visible).
+        foreach ($byToolkit as $slug => $conn) {
+            if (!self::isValidSlug($slug)) {
+                continue;
+            }
+            $seen[$slug] = true;
+            $curated = self::TOOLKITS[$slug] ?? null;
+            $savedMeta = self::decodeMeta($conn['meta_json'] ?? null);
+            $items[] = [
+                'toolkit' => $slug,
+                'name' => $savedMeta['name'] ?? ($curated['name'] ?? self::humanizeSlug($slug)),
+                'category' => $savedMeta['category'] ?? ($curated['category'] ?? ''),
+                'description' => $savedMeta['description'] ?? ($curated['description'] ?? ''),
+                'logo' => $savedMeta['logo'] ?? null,
+                'featured' => $curated !== null,
+                'status' => (string) $conn['status'],
+                'connected_account_id' => is_string($conn['connected_account_id'] ?? null) ? $conn['connected_account_id'] : null,
+                'account_label' => is_string($conn['account_label'] ?? null) ? $conn['account_label'] : null,
+                'updated_at' => self::ts($conn['updated_at']),
+            ];
+        }
+
+        // Then: popular quick-start suggestions not yet in composio_connection.
         foreach (self::TOOLKITS as $slug => $meta) {
-            $conn = $byToolkit[$slug] ?? null;
+            if (isset($seen[$slug])) {
+                continue;
+            }
             $items[] = [
                 'toolkit' => $slug,
                 'name' => $meta['name'],
                 'category' => $meta['category'],
                 'description' => $meta['description'],
-                'status' => $conn ? (string) $conn['status'] : 'disconnected',
-                'connected_account_id' => is_string($conn['connected_account_id'] ?? null) ? $conn['connected_account_id'] : null,
-                'account_label' => is_string($conn['account_label'] ?? null) ? $conn['account_label'] : null,
-                'updated_at' => $conn ? self::ts($conn['updated_at']) : null,
+                'logo' => null,
+                'featured' => true,
+                'status' => 'disconnected',
+                'connected_account_id' => null,
+                'account_label' => null,
+                'updated_at' => null,
             ];
         }
 
@@ -181,21 +363,54 @@ final class ComposioConnector
     }
 
     /**
-     * Initiates a Composio hosted OAuth Connect Link for one toolkit scoped to `ws_{workspaceId}`.
+     * Initiates a Composio hosted OAuth Connect Link for ANY toolkit scoped to `ws_{workspaceId}`.
      *
+     * Tries `POST /connected_accounts` first; if the project does not have a pre-created Auth Config
+     * for that arbitrary toolkit, automatically falls back to Composio's zero-config Tool Router
+     * session link (`POST /tool_router/session` -> `POST /tool_router/session/{id}/link`) so
+     * companies can connect any Composio app without platform admin whitelisting.
+     *
+     * @param array<string,?string>|null $meta
      * @return array{toolkit:string,status:string,connected_account_id:?string,redirect_url:string}
      */
-    public function initiateConnection(WorkspaceEntity $workspace, UserEntity $actor, string $toolkit): array
-    {
+    public function initiateConnection(
+        WorkspaceEntity $workspace,
+        UserEntity $actor,
+        string $toolkit,
+        ?array $meta = null,
+    ): array {
         $slug = self::requireToolkit($toolkit);
         $this->requireConfigured();
 
-        $callback = $this->urls->forPath('/app/company');
-        $payload = $this->apiJson('POST', '/connected_accounts', [
-            'connection' => ['user_id' => self::userIdFor($workspace)],
-            'toolkit' => ['slug' => $slug],
-            'redirect_url' => $callback,
-        ]);
+        $callback = $this->urls->forPath('/app/company?tab=integrations');
+        $payload = null;
+        try {
+            $payload = $this->apiJson('POST', '/connected_accounts', [
+                'connection' => ['user_id' => self::userIdFor($workspace)],
+                'toolkit' => ['slug' => $slug],
+                'redirect_url' => $callback,
+            ]);
+        } catch (RuntimeException $firstError) {
+            // Automatic fallback for any arbitrary Composio toolkit via Tool Router managed OAuth link.
+            try {
+                $session = $this->apiJson('POST', '/tool_router/session', [
+                    'user_id' => self::userIdFor($workspace),
+                    'toolkits' => ['enable' => [$slug]],
+                ]);
+                $sessionId = is_string($session['session_id'] ?? null)
+                    ? $session['session_id']
+                    : (is_string($session['id'] ?? null) ? $session['id'] : '');
+                if ($sessionId === '') {
+                    throw $firstError;
+                }
+                $payload = $this->apiJson('POST', '/tool_router/session/' . rawurlencode($sessionId) . '/link', [
+                    'toolkit' => $slug,
+                    'callback_url' => $callback,
+                ]);
+            } catch (Throwable) {
+                throw $firstError;
+            }
+        }
 
         $redirectUrl = is_string($payload['redirect_url'] ?? null)
             ? $payload['redirect_url']
@@ -204,9 +419,11 @@ final class ComposioConnector
             throw new RuntimeException('Composio n’a pas renvoyé de lien de connexion OAuth.');
         }
 
-        $accountId = is_string($payload['id'] ?? null) ? $payload['id'] : null;
+        $accountId = is_string($payload['connected_account_id'] ?? null)
+            ? $payload['connected_account_id']
+            : (is_string($payload['id'] ?? null) ? $payload['id'] : null);
         $status = strtolower((string) ($payload['status'] ?? 'pending')) === 'active' ? 'active' : 'pending';
-        $this->upsertConnection($workspace, $slug, $accountId, $status, null);
+        $this->upsertConnection($workspace, $slug, $accountId, $status, null, self::sanitizeMeta($meta));
 
         $this->audit->recordBestEffort(
             'learning.composio.connect_initiated',
@@ -228,7 +445,7 @@ final class ComposioConnector
     }
 
     /**
-     * Synchronizes connected account statuses from Composio for `ws_{workspaceId}`.
+     * Synchronizes connected account statuses from Composio for `ws_{workspaceId}` across ALL toolkits.
      *
      * @return array<string,mixed>
      */
@@ -244,7 +461,7 @@ final class ComposioConnector
                 continue;
             }
             $slug = strtolower(trim((string) ($item['toolkit']['slug'] ?? ($item['toolkit'] ?? ''))));
-            if ($slug === '' || !isset(self::TOOLKITS[$slug])) {
+            if (!self::isValidSlug($slug)) {
                 continue;
             }
             $rawStatus = strtoupper((string) ($item['status'] ?? 'PENDING'));
@@ -257,7 +474,11 @@ final class ComposioConnector
             $label = is_string($item['data']['email'] ?? null)
                 ? $item['data']['email']
                 : (is_string($item['label'] ?? null) ? $item['label'] : null);
-            $this->upsertConnection($workspace, $slug, $accountId, $status, $label);
+            $tkMeta = is_array($item['toolkit'] ?? null) ? self::sanitizeMeta([
+                'name' => is_string($item['toolkit']['name'] ?? null) ? $item['toolkit']['name'] : null,
+                'logo' => is_string($item['toolkit']['logo'] ?? null) ? $item['toolkit']['logo'] : null,
+            ]) : null;
+            $this->upsertConnection($workspace, $slug, $accountId, $status, $label, $tkMeta);
         }
 
         return $this->overview($workspace);
@@ -310,7 +531,10 @@ final class ComposioConnector
     {
         $this->requireConfigured();
         $enabled = $toolkits !== []
-            ? array_values(array_intersect(array_map('strtolower', $toolkits), array_keys(self::TOOLKITS)))
+            ? array_values(array_filter(
+                array_map(static fn(string $t): string => strtolower(trim($t)), $toolkits),
+                static fn(string $t): bool => self::isValidSlug($t),
+            ))
             : $this->activeToolkits($workspace);
         if ($enabled === []) {
             return [];
@@ -563,20 +787,35 @@ final class ComposioConnector
         return is_array($decoded) ? $decoded : [];
     }
 
+    /** @param array<string,string>|null $meta */
     private function upsertConnection(
         WorkspaceEntity $workspace,
         string $toolkit,
         ?string $accountId,
         string $status,
         ?string $label,
+        ?array $meta = null,
     ): void {
         $wsBytes = $workspace->getId()->getValue()->getBytes();
         $now = self::nowSql();
-        $existing = $this->db->fetchOne(
-            'SELECT id FROM composio_connection WHERE workspace_id = ? AND toolkit = ?',
+        $existing = $this->db->fetchAssociative(
+            'SELECT id, meta_json FROM composio_connection WHERE workspace_id = ? AND toolkit = ?',
             [$wsBytes, $toolkit],
             [ParameterType::BINARY, ParameterType::STRING],
         );
+
+        $mergedMeta = self::decodeMeta($existing['meta_json'] ?? null);
+        if ($meta !== null) {
+            foreach ($meta as $k => $v) {
+                if ($v !== '') {
+                    $mergedMeta[$k] = $v;
+                }
+            }
+        }
+        $metaJson = $mergedMeta !== []
+            ? json_encode($mergedMeta, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            : null;
+
         if ($existing === false) {
             $this->db->insert('composio_connection', [
                 'id' => Uuid::uuid7()->getBytes(),
@@ -585,6 +824,7 @@ final class ComposioConnector
                 'connected_account_id' => $accountId,
                 'status' => $status,
                 'account_label' => $label === null ? null : mb_substr($label, 0, 160),
+                'meta_json' => $metaJson,
                 'created_at' => $now,
                 'updated_at' => $now,
             ], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
@@ -593,9 +833,29 @@ final class ComposioConnector
                 'connected_account_id' => $accountId,
                 'status' => $status,
                 'account_label' => $label === null ? null : mb_substr($label, 0, 160),
+                'meta_json' => $metaJson,
                 'updated_at' => $now,
-            ], ['id' => $existing], ['id' => ParameterType::BINARY]);
+            ], ['id' => $existing['id']], ['id' => ParameterType::BINARY]);
         }
+    }
+
+    /** @return array<string,array<string,mixed>> */
+    private function workspaceConnectionsMap(WorkspaceEntity $workspace): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT toolkit, connected_account_id, status, account_label, meta_json, updated_at
+             FROM composio_connection
+             WHERE workspace_id = ?
+             ORDER BY FIELD(status, \'active\', \'pending\', \'expired\', \'disconnected\'), updated_at DESC',
+            [$workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+        $byToolkit = [];
+        foreach ($rows as $r) {
+            $byToolkit[(string) $r['toolkit']] = $r;
+        }
+
+        return $byToolkit;
     }
 
     /** @param array<string,mixed> $arguments */
@@ -671,14 +931,85 @@ final class ComposioConnector
         }
     }
 
+    private static function isValidSlug(string $slug): bool
+    {
+        return $slug !== '' && preg_match(self::SLUG_PATTERN, $slug) === 1;
+    }
+
     private static function requireToolkit(string $toolkit): string
     {
         $slug = strtolower(trim($toolkit));
-        if (!isset(self::TOOLKITS[$slug])) {
-            throw new InvalidArgumentException('Outil Composio inconnu.');
+        if (!self::isValidSlug($slug)) {
+            throw new InvalidArgumentException('Identifiant d’outil Composio invalide.');
         }
 
         return $slug;
+    }
+
+    private static function humanizeSlug(string $slug): string
+    {
+        return ucwords(str_replace(['_', '-'], ' ', $slug));
+    }
+
+    private static function safeHttpsUrl(mixed $url): ?string
+    {
+        if (!is_string($url)) {
+            return null;
+        }
+        $clean = trim($url);
+        if ($clean === '' || mb_strlen($clean) > 512) {
+            return null;
+        }
+        $parts = parse_url($clean);
+        if (!is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https' || empty($parts['host'])) {
+            return null;
+        }
+
+        return $clean;
+    }
+
+    /** @param array<string,?string>|null $meta @return array<string,string>|null */
+    private static function sanitizeMeta(?array $meta): ?array
+    {
+        if ($meta === null) {
+            return null;
+        }
+        $clean = [];
+        if (is_string($meta['name'] ?? null) && trim($meta['name']) !== '') {
+            $clean['name'] = mb_substr(trim($meta['name']), 0, 80);
+        }
+        if (is_string($meta['category'] ?? null) && trim($meta['category']) !== '') {
+            $clean['category'] = mb_substr(trim($meta['category']), 0, 64);
+        }
+        if (is_string($meta['description'] ?? null) && trim($meta['description']) !== '') {
+            $clean['description'] = mb_substr(trim($meta['description']), 0, 260);
+        }
+        $logo = self::safeHttpsUrl($meta['logo'] ?? null);
+        if ($logo !== null) {
+            $clean['logo'] = $logo;
+        }
+
+        return $clean !== [] ? $clean : null;
+    }
+
+    /** @return array<string,string> */
+    private static function decodeMeta(mixed $raw): array
+    {
+        if (!is_string($raw) || trim($raw) === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            return [];
+        }
+        $out = [];
+        foreach (['name', 'category', 'description', 'logo'] as $key) {
+            if (is_string($decoded[$key] ?? null) && trim($decoded[$key]) !== '') {
+                $out[$key] = trim($decoded[$key]);
+            }
+        }
+
+        return $out;
     }
 
     private static function nowSql(): string

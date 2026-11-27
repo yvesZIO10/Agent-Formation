@@ -5790,5 +5790,20 @@
   "Edit certificate template": "Modifier le modèle d'attestation",
   "Desktop agent guardrails": "Garde-fous de l'agent local",
   "Review paired Windows workstations and define forbidden actions per software.": "Consultez les postes Windows appairés et définissez les actions interdites par logiciel.",
-  "Manage workstations": "Gérer les postes"
+  "Manage workstations": "Gérer les postes",
+  ":count actions": ":count actions",
+  "Reconnect": "Reconnecter",
+  "Search and connect any app available on Composio (CRM, calendar, messaging, database…) so your webinar funnels and AI presenter can trigger approved actions.": "Recherchez et connectez n'importe quel outil disponible sur Composio (CRM, agenda, messagerie, base de données…) pour automatiser vos funnels webinaires et les actions autorisées du présentateur IA.",
+  "Connected tools (:count)": "Outils connectés (:count)",
+  "Composio app catalog": "Catalogue d'outils Composio",
+  "All Composio tools": "Tous les outils Composio",
+  "Webinar essentials": "Indispensables webinaires",
+  "Search any Composio tool (Salesforce, Pipedrive, Airtable, Teams, Mailchimp…)": "Rechercher un outil Composio (Salesforce, Pipedrive, Airtable, Teams, Mailchimp…)",
+  "Clear search": "Effacer la recherche",
+  "Examples:": "Exemples :",
+  "Searching Composio catalog…": "Recherche dans le catalogue Composio…",
+  "No Composio tool matched “:query”. Try another name or slug.": "Aucun outil Composio ne correspond à « :query ». Essayez un autre nom ou identifiant.",
+  "No tools returned by Composio.": "Aucun outil renvoyé par Composio.",
+  "Load more tools": "Charger plus d'outils",
+  "connected": "connecté"
 }

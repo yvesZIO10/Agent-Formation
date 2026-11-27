@@ -913,7 +913,39 @@ export function WebinarStudio() {
                         </Card>
                     )}
 
-                    {tab === 'mcp' && (
+                    {tab === 'mcp' && (() => {
+                        const fallbackToolkits = [
+                            { value: 'hubspot', label: 'HubSpot' },
+                            { value: 'googlecalendar', label: 'Google Calendar' },
+                            { value: 'calendly', label: 'Calendly' },
+                            { value: 'slack', label: 'Slack' },
+                            { value: 'notion', label: 'Notion' },
+                            { value: 'gmail', label: 'Gmail' },
+                            { value: 'brevo', label: 'Brevo' },
+                            { value: 'googlesheets', label: 'Google Sheets' },
+                        ];
+                        const optionMap = new Map();
+                        (webinar.connected_toolkits || []).forEach((ct) => {
+                            if (ct?.toolkit) {
+                                const suffix = ct.status === 'active' ? ` (${__('connected')})` : '';
+                                optionMap.set(ct.toolkit, { value: ct.toolkit, label: `${ct.name || ct.toolkit}${suffix}` });
+                            }
+                        });
+                        fallbackToolkits.forEach((opt) => {
+                            if (!optionMap.has(opt.value)) {
+                                optionMap.set(opt.value, opt);
+                            }
+                        });
+                        [...(mcpPolicy.funnel_actions || []), ...(mcpPolicy.live_tools || [])].forEach((entry) => {
+                            if (entry?.toolkit && !optionMap.has(entry.toolkit)) {
+                                optionMap.set(entry.toolkit, { value: entry.toolkit, label: entry.toolkit });
+                            }
+                        });
+                        const toolkitOptions = Array.from(optionMap.values());
+                        const defaultFunnelToolkit = (webinar.connected_toolkits || []).find((c) => c.status === 'active')?.toolkit || 'hubspot';
+                        const defaultLiveToolkit = (webinar.connected_toolkits || []).find((c) => c.status === 'active')?.toolkit || 'googlecalendar';
+
+                        return (
                         <Card className="grid gap-5 p-5 sm:p-6" data-testid="webinar-mcp-policy">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                                 <div>
@@ -923,7 +955,7 @@ export function WebinarStudio() {
                                     </p>
                                 </div>
                                 <Button variant="outline" size="sm" asChild>
-                                    <Link to="/app/company">{__('Manage Composio accounts')}</Link>
+                                    <Link to="/app/company?tab=integrations">{__('Manage Composio accounts')}</Link>
                                 </Button>
                             </div>
 
@@ -936,14 +968,14 @@ export function WebinarStudio() {
                                         size="sm"
                                         onClick={() => setMcpPolicy((p) => ({
                                             ...p,
-                                            funnel_actions: [...(p.funnel_actions || []), { trigger: 'funnel_register', toolkit: 'hubspot', tool: '', params: { email: '{email}', first_name: '{first_name}', webinar: '{webinar_title}' } }],
+                                            funnel_actions: [...(p.funnel_actions || []), { trigger: 'funnel_register', toolkit: defaultFunnelToolkit, tool: '', params: { email: '{email}', first_name: '{first_name}', webinar: '{webinar_title}' } }],
                                         }))}
                                     >
                                         <Plus className="size-3.5" />{__('Add funnel action')}
                                     </Button>
                                 </div>
                                 {(mcpPolicy.funnel_actions || []).map((act, i) => (
-                                    <div key={`fa-${i}`} className="grid gap-2 rounded-lg border border-hairline p-3 sm:grid-cols-[180px_160px_1fr_auto]">
+                                    <div key={`fa-${i}`} className="grid gap-2 rounded-lg border border-hairline p-3 sm:grid-cols-[180px_190px_1fr_auto]">
                                         <Select
                                             value={act.trigger}
                                             onValueChange={(trigger) => setMcpPolicy((p) => ({
@@ -962,16 +994,7 @@ export function WebinarStudio() {
                                                 ...p,
                                                 funnel_actions: p.funnel_actions.map((x, idx) => (idx === i ? { ...x, toolkit } : x)),
                                             }))}
-                                            options={[
-                                                { value: 'hubspot', label: 'HubSpot' },
-                                                { value: 'googlecalendar', label: 'Google Calendar' },
-                                                { value: 'calendly', label: 'Calendly' },
-                                                { value: 'slack', label: 'Slack' },
-                                                { value: 'notion', label: 'Notion' },
-                                                { value: 'gmail', label: 'Gmail' },
-                                                { value: 'brevo', label: 'Brevo' },
-                                                { value: 'googlesheets', label: 'Google Sheets' },
-                                            ]}
+                                            options={toolkitOptions}
                                         />
                                         <Input
                                             value={act.tool}
@@ -1006,27 +1029,21 @@ export function WebinarStudio() {
                                         size="sm"
                                         onClick={() => setMcpPolicy((p) => ({
                                             ...p,
-                                            live_tools: [...(p.live_tools || []), { toolkit: 'googlecalendar', tool: '' }],
+                                            live_tools: [...(p.live_tools || []), { toolkit: defaultLiveToolkit, tool: '' }],
                                         }))}
                                     >
                                         <Plus className="size-3.5" />{__('Allow live tool')}
                                     </Button>
                                 </div>
                                 {(mcpPolicy.live_tools || []).map((lt, i) => (
-                                    <div key={`lt-${i}`} className="grid gap-2 rounded-lg border border-hairline p-3 sm:grid-cols-[180px_1fr_auto]">
+                                    <div key={`lt-${i}`} className="grid gap-2 rounded-lg border border-hairline p-3 sm:grid-cols-[190px_1fr_auto]">
                                         <Select
                                             value={lt.toolkit}
                                             onValueChange={(toolkit) => setMcpPolicy((p) => ({
                                                 ...p,
                                                 live_tools: p.live_tools.map((x, idx) => (idx === i ? { ...x, toolkit } : x)),
                                             }))}
-                                            options={[
-                                                { value: 'googlecalendar', label: 'Google Calendar' },
-                                                { value: 'calendly', label: 'Calendly' },
-                                                { value: 'hubspot', label: 'HubSpot' },
-                                                { value: 'slack', label: 'Slack' },
-                                                { value: 'notion', label: 'Notion' },
-                                            ]}
+                                            options={toolkitOptions}
                                         />
                                         <Input
                                             value={lt.tool}
@@ -1069,7 +1086,8 @@ export function WebinarStudio() {
                                 </Button>
                             </div>
                         </Card>
-                    )}
+                        );
+                    })()}
 
                     {tab === 'audience' && (
                         <WebinarAudiencePanel workspace={workspace} webinar={webinar} onUpdated={reload} />
