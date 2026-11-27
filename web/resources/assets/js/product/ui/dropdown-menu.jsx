@@ -5,13 +5,17 @@ import { cn } from '../lib';
 export const DropdownMenu = Menu.Root;
 export const DropdownMenuTrigger = Menu.Trigger;
 
-export const DropdownMenuContent = ({ className, ...props }) => (
+export const DropdownMenuContent = ({ className, avoidCollisions = true, collisionPadding = 8, ...props }) => (
     <Menu.Portal>
         <Menu.Content
             sideOffset={4}
-            // Never against the edge of the screen: 8 px of air, as the gutter of the pages.
-            collisionPadding={8}
-            className={cn('motion-menu z-50 min-w-48 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float', className)}
+            avoidCollisions={avoidCollisions}
+            // Never against the edge of the screen: 8 px of air, auto-flips below <-> above and clamps height.
+            collisionPadding={collisionPadding}
+            className={cn(
+                'motion-menu chat-scroll z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-48 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float',
+                className,
+            )}
             {...props}
         />
     </Menu.Portal>
@@ -30,11 +34,16 @@ export const DropdownMenuSubTrigger = ({ className, children, hint, ...props }) 
     </Menu.SubTrigger>
 );
 
-export const DropdownMenuSubContent = ({ className, ...props }) => (
+export const DropdownMenuSubContent = ({ className, avoidCollisions = true, collisionPadding = 8, ...props }) => (
     <Menu.Portal>
         <Menu.SubContent
             sideOffset={6}
-            className={cn('motion-menu z-50 min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float', className)}
+            avoidCollisions={avoidCollisions}
+            collisionPadding={collisionPadding}
+            className={cn(
+                'motion-menu chat-scroll z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float',
+                className,
+            )}
             {...props}
         />
     </Menu.Portal>

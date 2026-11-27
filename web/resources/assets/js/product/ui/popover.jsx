@@ -5,13 +5,17 @@ import { cn } from '../lib';
 export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;
 
-export const PopoverContent = ({ className, align = 'start', ...props }) => (
+export const PopoverContent = ({ className, align = 'start', avoidCollisions = true, collisionPadding = 8, ...props }) => (
     <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
             align={align}
             sideOffset={4}
-            collisionPadding={8}
-            className={cn('motion-menu z-50 rounded-lg border border-stroke bg-surface p-3 text-label-1 shadow-float focus:outline-none', className)}
+            avoidCollisions={avoidCollisions}
+            collisionPadding={collisionPadding}
+            className={cn(
+                'motion-menu chat-scroll z-50 max-h-[var(--radix-popover-content-available-height)] origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-lg border border-stroke bg-surface p-3 text-label-1 shadow-float focus:outline-none',
+                className,
+            )}
             {...props}
         />
     </PopoverPrimitive.Portal>

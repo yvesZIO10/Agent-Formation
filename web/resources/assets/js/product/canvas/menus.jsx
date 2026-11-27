@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { Extension } from '@tiptap/core';
 import { ReactRenderer } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -10,6 +10,7 @@ import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
+import { computePopdownPlacement } from '../ui/popdown';
 import { Tooltip } from '../ui/tooltip';
 import { markdown } from './extensions.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
@@ -54,9 +55,15 @@ function slashItems(query, scenario) {
 }
 
 /** The list under a "/": arrows to move, Enter to choose, Escape to leave the text as it is. */
-const SlashList = forwardRef(function SlashList({ items, command }, ref) {
+const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 320, origin = 'top left' }, ref) {
     const [active, setActive] = useState(0);
+    const listRef = useRef(null);
     useEffect(() => setActive(0), [items]);
+
+    useEffect(() => {
+        const el = listRef.current?.querySelector(`[data-slash-idx="${active}"]`);
+        el?.scrollIntoView?.({ block: 'nearest' });
+    }, [active]);
 
     useImperativeHandle(ref, () => ({
         onKeyDown: ({ event }) => {
@@ -77,29 +84,37 @@ const SlashList = forwardRef(function SlashList({ items, command }, ref) {
         return null;
     }
     return (
-        <div className="motion-menu scroll-rounded max-h-80 w-60 overflow-y-auto rounded-xl bg-surface px-1 shadow-float ring-1 ring-stroke" data-state="open" role="listbox" data-testid="slash-menu">
+        <div
+            ref={listRef}
+            className="motion-menu chat-scroll scroll-rounded w-60 overflow-y-auto rounded-xl bg-surface p-1 shadow-float ring-1 ring-stroke"
+            style={{ maxHeight, transformOrigin: origin }}
+            data-state="open"
+            role="listbox"
+            data-testid="slash-menu"
+        >
             {items.map((item, index) => (
                 <button
                     key={item.key}
                     type="button"
                     role="option"
+                    data-slash-idx={index}
                     aria-selected={index === active}
                     onMouseEnter={() => setActive(index)}
                     onMouseDown={(e) => {
                         e.preventDefault();
                         command(item);
                     }}
-                    className={cn('flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1', index === active && 'bg-fill-1')}
+                    className={cn('flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 transition-colors', index === active && 'bg-fill-1')}
                 >
-                    <item.icon className="size-4 text-label-2" />
-                    {item.label}
+                    <item.icon className="size-4 shrink-0 text-label-2" />
+                    <span className="truncate">{item.label}</span>
                 </button>
             ))}
         </div>
     );
 });
 
-/** "/" opens the blocks, as in Avatawork's editor and in the composer. */
+/** "/" opens the blocks, as in Avatawork's editor and in the composer, flipping automatically above/below. */
 export const SlashCommand = Extension.create({
     name: 'slashCommand',
 
@@ -116,36 +131,78 @@ export const SlashCommand = Extension.create({
             command: ({ editor, range, props }) => props.run(editor, range),
             render: () => {
                 let renderer = null;
-                const place = (rect) => {
-                    const box = rect?.();
-                    if (box && renderer) {
-                        Object.assign(renderer.element.style, { position: 'fixed', left: `${box.left}px`, top: `${box.bottom + 6}px`, zIndex: 60 });
+                let lastProps = null;
+                let raf = 0;
+
+                const place = (props) => {
+                    if (props) {
+                        lastProps = props;
                     }
+                    if (!renderer || !lastProps) {
+                        return;
+                    }
+                    const box = lastProps.clientRect?.();
+                    if (!box) {
+                        return;
+                    }
+                    const menu = renderer.element.firstElementChild;
+                    const width = menu?.offsetWidth || 240;
+                    // Measure the natural desired height (each item is 36px + 8px padding) capped at 320px.
+                    const estimated = Math.min(320, Math.max(44, (lastProps.items?.length || 1) * 36 + 8));
+                    const height = menu ? Math.min(320, menu.scrollHeight || estimated) : estimated;
+                    const pos = computePopdownPlacement(box, { width, height, maxHeight: 320, preferredSide: 'bottom' });
+                    renderer.updateProps({ ...lastProps, maxHeight: pos.maxHeight, origin: pos.origin });
+                    Object.assign(renderer.element.style, {
+                        position: 'fixed',
+                        left: `${pos.left}px`,
+                        top: `${pos.top}px`,
+                        zIndex: 60,
+                    });
                 };
+
+                const schedulePlace = (props) => {
+                    if (props) {
+                        lastProps = props;
+                    }
+                    place();
+                    cancelAnimationFrame(raf);
+                    raf = requestAnimationFrame(() => place());
+                };
+
+                const onViewportChange = () => place();
+
+                const cleanup = () => {
+                    cancelAnimationFrame(raf);
+                    window.removeEventListener('scroll', onViewportChange, true);
+                    window.removeEventListener('resize', onViewportChange);
+                    renderer?.destroy();
+                    renderer?.element.remove();
+                    renderer = null;
+                    lastProps = null;
+                };
+
                 return {
                     onStart: (props) => {
                         renderer = new ReactRenderer(SlashList, { props, editor: props.editor });
+                        renderer.element.style.position = 'fixed';
+                        renderer.element.style.zIndex = '60';
                         document.body.appendChild(renderer.element);
-                        place(props.clientRect);
+                        window.addEventListener('scroll', onViewportChange, true);
+                        window.addEventListener('resize', onViewportChange);
+                        schedulePlace(props);
                     },
                     onUpdate: (props) => {
                         renderer?.updateProps(props);
-                        place(props.clientRect);
+                        schedulePlace(props);
                     },
                     onKeyDown: (props) => {
                         if (props.event.key === 'Escape') {
-                            renderer?.destroy();
-                            renderer?.element.remove();
-                            renderer = null;
+                            cleanup();
                             return true;
                         }
                         return renderer?.ref?.onKeyDown(props) ?? false;
                     },
-                    onExit: () => {
-                        renderer?.destroy();
-                        renderer?.element.remove();
-                        renderer = null;
-                    },
+                    onExit: cleanup,
                 };
             },
         })];
@@ -290,10 +347,31 @@ function AiPanel({ editor, ai, setAi, assist }) {
 export function BubbleBar({ editor, assist }) {
     const [ai, setAi] = useState(null);
     const [turning, setTurning] = useState(false);
+    const [turnPlace, setTurnPlace] = useState({ above: false, maxHeight: 320 });
     const open = useRef(false);
     const box = useRef(null);
+    const barRef = useRef(null);
     // While the panel of the AI is open the editor has lost the focus: the bar stays where it is.
     open.current = ai !== null;
+
+    useLayoutEffect(() => {
+        if (!turning) {
+            return undefined;
+        }
+        const measure = () => {
+            const rect = barRef.current?.getBoundingClientRect();
+            if (!rect) return;
+            const pos = computePopdownPlacement(rect, { width: 224, height: BLOCKS().length * 36 + 8, maxHeight: 320, preferredSide: 'bottom' });
+            setTurnPlace({ above: pos.side === 'top', maxHeight: pos.maxHeight });
+        };
+        measure();
+        window.addEventListener('scroll', measure, true);
+        window.addEventListener('resize', measure);
+        return () => {
+            window.removeEventListener('scroll', measure, true);
+            window.removeEventListener('resize', measure);
+        };
+    }, [turning]);
 
     // A click outside the panel of the AI closes it, as any menu.
     useEffect(() => {
@@ -359,46 +437,56 @@ export function BubbleBar({ editor, assist }) {
             data-testid="bubble-bar"
         >
             {!ai && (
-                <div className="flex items-center gap-0.5 rounded-lg border border-stroke bg-surface p-1 shadow-float">
-                    {assist && (
-                        <>
-                            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={askAi} className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-label-1 hover:bg-fill-1" data-testid="ask-ai">
-                                <Sparkles className="size-4 text-primary" />{__('Ask the AI')}
-                            </button>
-                            <span className="mx-0.5 h-5 w-px bg-hairline" />
-                        </>
-                    )}
-                    {marks.map((m) => <MarkButton key={m.mark} editor={editor} mark={m.mark} icon={m.icon} label={m.label} onClick={m.run} />)}
-                    <span className="mx-0.5 h-5 w-px bg-hairline" />
-                    <button
-                        type="button"
-                        aria-expanded={turning}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => setTurning((t) => !t)}
-                        className={cn('flex h-8 items-center gap-1 rounded-md px-2 text-sm text-label-2 hover:bg-fill-1 hover:text-label-1', turning && 'bg-fill-1 text-label-1')}
-                    >
-                        {__('Turn into')}<ChevronDown className="size-3.5" />
-                    </button>
-                </div>
-            )}
-            {/* In the bar itself, not in a layer of its own: the editor keeps the focus and the bar stays put. */}
-            {!ai && turning && (
-                <div className="mt-1 w-56 rounded-xl border border-stroke bg-surface p-1 shadow-float" role="menu">
-                    {BLOCKS().map((b) => (
+                <div ref={barRef} className="relative">
+                    <div className="flex items-center gap-0.5 rounded-lg border border-stroke bg-surface p-1 shadow-float">
+                        {assist && (
+                            <>
+                                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={askAi} className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-label-1 hover:bg-fill-1" data-testid="ask-ai">
+                                    <Sparkles className="size-4 text-primary" />{__('Ask the AI')}
+                                </button>
+                                <span className="mx-0.5 h-5 w-px bg-hairline" />
+                            </>
+                        )}
+                        {marks.map((m) => <MarkButton key={m.mark} editor={editor} mark={m.mark} icon={m.icon} label={m.label} onClick={m.run} />)}
+                        <span className="mx-0.5 h-5 w-px bg-hairline" />
                         <button
-                            key={b.key}
                             type="button"
-                            role="menuitem"
+                            aria-expanded={turning}
                             onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                                b.apply(editor.chain().focus()).run();
-                                setTurning(false);
-                            }}
-                            className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 hover:bg-fill-1"
+                            onClick={() => setTurning((t) => !t)}
+                            className={cn('flex h-8 items-center gap-1 rounded-md px-2 text-sm text-label-2 hover:bg-fill-1 hover:text-label-1', turning && 'bg-fill-1 text-label-1')}
                         >
-                            <b.icon className="size-4 text-label-2" />{b.label}
+                            {__('Turn into')}<ChevronDown className="size-3.5" />
                         </button>
-                    ))}
+                    </div>
+                    {/* Adaptive above/below popdown inside the bar so the editor keeps focus. */}
+                    {turning && (
+                        <div
+                            className={cn(
+                                'motion-menu chat-scroll absolute right-0 z-20 w-56 overflow-y-auto rounded-xl border border-stroke bg-surface p-1 shadow-float',
+                                turnPlace.above ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right',
+                            )}
+                            style={{ maxHeight: turnPlace.maxHeight }}
+                            data-state="open"
+                            role="menu"
+                        >
+                            {BLOCKS().map((b) => (
+                                <button
+                                    key={b.key}
+                                    type="button"
+                                    role="menuitem"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => {
+                                        b.apply(editor.chain().focus()).run();
+                                        setTurning(false);
+                                    }}
+                                    className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 hover:bg-fill-1"
+                                >
+                                    <b.icon className="size-4 text-label-2" />{b.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
             {ai && <div ref={box}><AiPanel editor={editor} ai={ai} setAi={setAi} assist={assist} /></div>}

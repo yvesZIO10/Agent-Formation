@@ -8,6 +8,7 @@ import { markdownToProductHtml } from '../../base/markdown';
 import { cn, humanError, upload } from '../lib';
 import { Button } from './button';
 import { IconButton } from './icon-button';
+import { computePopdownPlacement } from './popdown';
 import { Tooltip } from './tooltip';
 
 /** Shared column width for full-page chat threads and composers (docs/DESIGN.md: 768 px). */
@@ -733,9 +734,8 @@ export function ChatDictation({ endpoint, onText, size = 'default', disabled = f
 }
 
 const PANEL_MAX = 320;
-const PANEL_MARGIN = 16;
 
-/** Shared floating `+` / `/` command & quick-action panel anchored to any ChatComposer. */
+/** Shared floating `+` / `/` command & quick-action panel anchored to any ChatComposer (auto-flips above/below). */
 export function ChatComposerPanel({ items, active, onChoose, onHover }) {
     const panel = useRef(null);
     const [place, setPlace] = useState({ above: false, height: PANEL_MAX });
@@ -745,21 +745,31 @@ export function ChatComposerPanel({ items, active, onChoose, onHover }) {
             if (!box) {
                 return;
             }
-            const below = window.innerHeight - box.bottom - PANEL_MARGIN;
-            const above = box.top - PANEL_MARGIN;
-            const up = below < 200 && above > below;
-            setPlace({ above: up, height: Math.max(120, Math.min(PANEL_MAX, up ? above : below)) });
+            const naturalHeight = panel.current?.scrollHeight || Math.min(PANEL_MAX, Math.max(120, items.length * 40 + 16));
+            const pos = computePopdownPlacement(box, {
+                width: box.width,
+                height: naturalHeight,
+                maxHeight: PANEL_MAX,
+                preferredSide: 'bottom',
+                gap: 8,
+                margin: 12,
+            });
+            setPlace({ above: pos.side === 'top', height: pos.maxHeight });
         };
         measure();
         window.addEventListener('resize', measure);
-        return () => window.removeEventListener('resize', measure);
-    }, []);
+        window.addEventListener('scroll', measure, true);
+        return () => {
+            window.removeEventListener('resize', measure);
+            window.removeEventListener('scroll', measure, true);
+        };
+    }, [items.length]);
     return (
         <div
             ref={panel}
             className={cn(
                 'motion-menu chat-scroll scroll-rounded absolute inset-x-0 z-30 overflow-y-auto rounded-2xl bg-surface px-1.5 shadow-float ring-1 ring-stroke [--scroll-corner:1rem]',
-                place.above ? 'bottom-full mb-2' : 'top-full mt-2',
+                place.above ? 'bottom-full mb-2 origin-bottom' : 'top-full mt-2 origin-top',
             )}
             style={{ maxHeight: place.height }}
             data-state="open"
