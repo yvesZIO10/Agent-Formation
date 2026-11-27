@@ -5876,5 +5876,15 @@
   "Show history": "Afficher l'historique",
   "The assistant answers from your company courses only and takes you straight to the right moment.": "L'assistant répond uniquement à partir des formations de votre entreprise et vous mène au bon moment.",
   "Close panel": "Fermer le panneau",
-  "Scroll to bottom": "Aller en bas"
+  "Scroll to bottom": "Aller en bas",
+  "This course": "Cette formation",
+  "Quick questions": "Questions rapides",
+  "Start fresh": "Nouveau fil",
+  "Export conversation (.md)": "Exporter la conversation (.md)",
+  "Ask about this lesson, or type / for quick actions…": "Poser une question sur cette leçon, ou tapez / pour les actions rapides…",
+  "Ask about this course, or type / for quick actions…": "Poser une question sur cette formation, ou tapez / pour les actions rapides…",
+  "Following answers will be regenerated from this edit.": "Les réponses suivantes seront régénérées à partir de cette modification.",
+  "Save and resend": "Enregistrer et renvoyer",
+  "Remove from queue": "Retirer de la file",
+  "Conversation exported as Markdown.": "Conversation exportée en Markdown."
 }

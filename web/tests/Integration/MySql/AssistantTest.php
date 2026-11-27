@@ -27,6 +27,7 @@ final class AssistantTest extends AssistantTestCase
         self::assertSame(201, $asked->getStatusCode(), (string) $asked->getBody());
         $question = $this->json($asked)['data'];
         self::assertSame('answered', $question['status']);
+        self::assertSame('claude-haiku-5-5', $question['model']);
         self::assertSame('Sélectionnez le texte, puis cliquez sur le bouton G [1]. Rien de plus .', $question['answer'], 'renumbered, an unknown number dropped');
         self::assertCount(1, $question['sources']);
         self::assertSame($ours, $question['sources'][0]['course']);
@@ -45,6 +46,7 @@ final class AssistantTest extends AssistantTestCase
 
         $history = $this->json($this->request('GET', $this->path, $this->c->learner));
         self::assertSame([$question['id']], array_column($history['data'], 'id'));
+        self::assertSame('claude-haiku-5-5', $history['data'][0]['model']);
         self::assertSame(29, $history['left']);
         self::assertSame([], $this->json($this->request('GET', $this->path, $this->c->creator))['data'], 'one\'s own questions only');
     }
@@ -129,12 +131,18 @@ final class AssistantTest extends AssistantTestCase
         self::assertSame([503, 'claude_unavailable'], [$off->getStatusCode(), $this->json($off)['code'] ?? null]);
         $this->relayTo(self::$url, self::KEY);
 
+        // Dictation route is reachable by learners and validates missing audio cleanly.
+        $missingAudio = $this->request('POST', "/api/workspaces/{$this->c->id()}/assistant/transcriptions", $this->c->learner, []);
+        self::assertSame(400, $missingAudio->getStatusCode(), (string) $missingAudio->getBody());
+
         // The company as the entity manager holds it now: the requests cleared it.
         $workspace = $this->scope()->global(fn() => $this->em()->find(\Workspace\Domain\Entities\WorkspaceEntity::class, $this->c->workspace->getId()));
         $workspace->removeSubscription();
         $this->em()->flush();
         $unpaid = $this->request('POST', $this->path, $this->c->owner, ['question' => 'Le gras ?']);
         self::assertSame([422, 'subscription_required'], [$unpaid->getStatusCode(), $this->json($unpaid)['code'] ?? null]);
+        $unpaidDictation = $this->request('POST', "/api/workspaces/{$this->c->id()}/assistant/transcriptions", $this->c->learner, []);
+        self::assertSame([422, 'subscription_required'], [$unpaidDictation->getStatusCode(), $this->json($unpaidDictation)['code'] ?? null]);
     }
 
     public function testAQuestionMixingThreeCoursesTakesTheStrongerModel(): void

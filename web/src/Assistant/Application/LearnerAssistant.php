@@ -119,7 +119,7 @@ final class LearnerAssistant
     public function history(WorkspaceEntity $workspace, UserEntity $user, int $limit = 50): array
     {
         $rows = $this->db->fetchAllAssociative(
-            'SELECT id, course_id, question, answer, sources, status, created_at FROM learner_question WHERE workspace_id = ? AND user_id = ? ORDER BY created_at DESC, id DESC LIMIT ' . $limit,
+            'SELECT id, course_id, question, answer, sources, status, model, created_at FROM learner_question WHERE workspace_id = ? AND user_id = ? ORDER BY created_at DESC, id DESC LIMIT ' . $limit,
             [$workspace->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes()],
             [ParameterType::BINARY, ParameterType::BINARY],
         );
@@ -192,7 +192,7 @@ final class LearnerAssistant
             throw new RuntimeException('The assistant could not answer.', previous: $error);
         }
 
-        return ['id' => $id->toString(), 'question' => $question, 'answer' => $answer, 'status' => $status, 'sources' => $cited, 'course' => $course, 'created_at' => time()];
+        return ['id' => $id->toString(), 'question' => $question, 'answer' => $answer, 'status' => $status, 'sources' => $cited, 'course' => $course, 'model' => $model, 'created_at' => time()];
     }
 
     /**
@@ -430,7 +430,7 @@ final class LearnerAssistant
             }
             $seen[$cursor] = true;
             $row = $this->db->fetchAssociative(
-                'SELECT id, course_id, follows_id, question, answer, sources, status, created_at FROM learner_question WHERE id = ? AND workspace_id = ? AND user_id = ?',
+                'SELECT id, course_id, follows_id, question, answer, sources, status, model, created_at FROM learner_question WHERE id = ? AND workspace_id = ? AND user_id = ?',
                 [Uuid::fromString($cursor)->getBytes(), $wsBytes, $userBytes],
                 [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
             );
@@ -457,6 +457,7 @@ final class LearnerAssistant
             'status' => (string) $row['status'],
             'sources' => json_decode((string) $row['sources'], true) ?: [],
             'course' => $row['course_id'] === null ? null : Uuid::fromBytes($row['course_id'])->toString(),
+            'model' => isset($row['model']) && is_string($row['model']) ? $row['model'] : null,
             'created_at' => strtotime((string) $row['created_at']),
         ];
     }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    AlignLeft, BookOpen, Check, ChevronDown, Clapperboard, FileText, HelpCircle, History, ListChecks, PlayCircle, Plus, Sparkles,
+    AlignLeft, BookOpen, Check, ChevronDown, Clapperboard, Download, FileText, HelpCircle, History, ListChecks, PlayCircle, Plus, Sparkles,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
@@ -9,13 +9,29 @@ import { LoadError, Loading } from '../common';
 import { api, cn, humanError, useResource } from '../lib';
 import { UnfoldSidebar, useSession } from '../shell';
 import {
-    CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatFollowUps, ChatHeader, ChatMessageActions, ChatNoteCard, ChatStarterList, ChatStreamingDots, ChatThreadViewport, ChatUserActions, ChatUserBubble,
+    CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatComposerPanel, ChatDictation, ChatFollowUps, ChatHeader, ChatMessageActions, ChatNoteCard, ChatQueuedPills, ChatStarterList, ChatStreamingDots, ChatThreadViewport, ChatUserActions, ChatUserBubble, ChatUserEditBox, exportChatMarkdown, formatChatModel,
 } from '../ui/chat-primitives';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 
 /** « 1:05 », the moment of a step in its video. */
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+const FEEDBACK_KEY = 'assistant-feedback-v1';
+function readFeedbackMap() {
+    try {
+        return JSON.parse(localStorage.getItem(FEEDBACK_KEY) || '{}') || {};
+    } catch {
+        return {};
+    }
+}
+function saveFeedbackMap(map) {
+    try {
+        localStorage.setItem(FEEDBACK_KEY, JSON.stringify(map));
+    } catch {
+        // Storage unavailable.
+    }
+}
 
 /**
  * One question sent, its answer streamed via SSE (`delta`, then `done` or `error`).
@@ -99,39 +115,39 @@ function SourceCard({ n, source, here, linkOf }) {
 /** Generates contextual YouTube-Gemini-style starter prompts tailored to the open lesson, course, or catalogue. */
 function buildStarters({ course, lesson, courses }) {
     if (lesson && course) {
-        const items = [
-            { icon: AlignLeft, label: __('Summarize this lesson'), prompt: __('Summarize the key takeaways of the lesson “:lesson”.', { lesson: lesson.title }) },
-            { icon: ListChecks, label: __('What are the key steps?'), prompt: __('What are the main steps explained in “:lesson”?', { lesson: lesson.title }) },
-            { icon: HelpCircle, label: __('Explain “:lesson” simply', { lesson: lesson.title }), prompt: __('Explain “:lesson” simply with concrete steps.', { lesson: lesson.title }) },
-            { icon: BookOpen, label: __('Key takeaways from this course'), prompt: __('What are the key points to remember from “:course”?', { course: course.title }) },
+        return [
+            { key: 'summarize-lesson', icon: AlignLeft, label: __('Summarize this lesson'), prompt: __('Summarize the key takeaways of the lesson “:lesson”.', { lesson: lesson.title }) },
+            { key: 'key-steps', icon: ListChecks, label: __('What are the key steps?'), prompt: __('What are the main steps explained in “:lesson”?', { lesson: lesson.title }) },
+            { key: 'explain-lesson', icon: HelpCircle, label: __('Explain “:lesson” simply', { lesson: lesson.title }), prompt: __('Explain “:lesson” simply with concrete steps.', { lesson: lesson.title }) },
+            { key: 'course-takeaways', icon: BookOpen, label: __('Key takeaways from this course'), prompt: __('What are the key points to remember from “:course”?', { course: course.title }) },
         ];
-        return items;
     }
     if (course) {
         const lessons = (course.sections || []).flatMap((s) => s.lessons || []).filter((l) => l.type !== 'quiz');
         const items = [
-            { icon: AlignLeft, label: __('Summarize this course'), prompt: __('Summarize the content and objectives of “:course”.', { course: course.title }) },
-            { icon: PlayCircle, label: __('Where should I start?'), prompt: __('What are the main steps covered in “:course” and where should I start?', { course: course.title }) },
+            { key: 'summarize-course', icon: AlignLeft, label: __('Summarize this course'), prompt: __('Summarize the content and objectives of “:course”.', { course: course.title }) },
+            { key: 'start-course', icon: PlayCircle, label: __('Where should I start?'), prompt: __('What are the main steps covered in “:course” and where should I start?', { course: course.title }) },
         ];
         if (course.objectives?.[0]) {
-            items.push({ icon: ListChecks, label: course.objectives[0], prompt: course.objectives[0] });
+            items.push({ key: 'objective-0', icon: ListChecks, label: course.objectives[0], prompt: course.objectives[0] });
         }
         if (lessons[0]) {
-            items.push({ icon: HelpCircle, label: __('Explain “:lesson”', { lesson: lessons[0].title }), prompt: __('What does the lesson “:lesson” cover?', { lesson: lessons[0].title }) });
+            items.push({ key: 'lesson-0', icon: HelpCircle, label: __('Explain “:lesson”', { lesson: lessons[0].title }), prompt: __('What does the lesson “:lesson” cover?', { lesson: lessons[0].title }) });
         }
         return items.slice(0, 4);
     }
     const list = Array.isArray(courses) ? courses : [];
     if (list.length > 0) {
         return list.slice(0, 4).map((c, idx) => ({
+            key: `course-${c.id}`,
             icon: idx === 0 ? AlignLeft : idx === 1 ? ListChecks : idx === 2 ? PlayCircle : HelpCircle,
             label: __('Summarize “:course”', { course: c.title }),
             prompt: __('Summarize the key steps and takeaways from “:course”.', { course: c.title }),
         }));
     }
     return [
-        { icon: HelpCircle, label: __('How do I cancel an invoice already validated?'), prompt: __('How do I cancel an invoice already validated?') },
-        { icon: ListChecks, label: __('What are the key procedures in our courses?'), prompt: __('What are the key procedures covered in our company courses?') },
+        { key: 'invoice', icon: HelpCircle, label: __('How do I cancel an invoice already validated?'), prompt: __('How do I cancel an invoice already validated?') },
+        { key: 'procedures', icon: ListChecks, label: __('What are the key procedures in our courses?'), prompt: __('What are the key procedures covered in our company courses?') },
     ];
 }
 
@@ -158,8 +174,8 @@ function followUpsFor(lastItem, lesson, course) {
     ];
 }
 
-/** One user question + assistant response pair rendered with the exact same primitives as Creator Chat. */
-function LearnerExchange({ item, last, busy, compact, course, onSource, onRetry, linkOf }) {
+/** One user question + assistant response pair rendered with 100% the same primitives as Creator Chat. */
+function LearnerExchange({ item, itemKey, last, busy, compact, course, onSource, onRetry, editing, onStartEdit, onCancelEdit, onSubmitEdit, feedback, onRate, linkOf }) {
     const canJumpHere = Boolean(onSource && course);
     const openSource = useCallback((source) => {
         if (canJumpHere && source.course === course.id) {
@@ -172,6 +188,8 @@ function LearnerExchange({ item, last, busy, compact, course, onSource, onRetry,
     const time = item.created_at
         ? new Date(item.created_at * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
         : null;
+    const modelName = formatChatModel(item.model);
+    const meta = [modelName, time].filter(Boolean).join(' · ') || null;
 
     const searching = item.status === 'pending' && !item.answer;
     const sourcesNode = item.sources?.length > 0 ? (
@@ -190,12 +208,28 @@ function LearnerExchange({ item, last, busy, compact, course, onSource, onRetry,
     ) : null;
 
     return (
-        <div className="grid grid-cols-1 first:mt-0 mt-6" data-testid="assistant-exchange">
-            <ChatUserBubble
-                text={item.question}
-                compact={compact}
-                actions={<ChatUserActions text={item.question} />}
-            />
+        <div className="mt-6 grid grid-cols-1 first:mt-0" data-testid="assistant-exchange">
+            {editing ? (
+                <ChatUserEditBox
+                    compact={compact}
+                    initialText={item.question}
+                    onCancel={onCancelEdit}
+                    onSubmit={(nextText) => onSubmitEdit(nextText)}
+                    running={busy}
+                />
+            ) : (
+                <ChatUserBubble
+                    text={item.question}
+                    compact={compact}
+                    actions={(
+                        <ChatUserActions
+                            text={item.question}
+                            onStartEdit={() => onStartEdit(itemKey)}
+                            disabled={busy}
+                        />
+                    )}
+                />
+            )}
             <div className="mt-4 min-w-0">
                 {item.status === 'unanswered' ? (
                     <ChatNoteCard tone="info" icon={Sparkles}>
@@ -227,8 +261,10 @@ function LearnerExchange({ item, last, busy, compact, course, onSource, onRetry,
                             <ChatMessageActions
                                 text={item.answer}
                                 last={last}
-                                meta={time}
+                                meta={meta}
                                 onRegenerate={() => onRetry(item.question)}
+                                feedback={feedback}
+                                onRate={(next) => onRate(itemKey, next)}
                             />
                         ) : null}
                     />
@@ -239,8 +275,10 @@ function LearnerExchange({ item, last, busy, compact, course, onSource, onRetry,
 }
 
 /**
- * Unified Learner Assistant Chat built on the exact same primitives as Creator Chat (`ui/chat-primitives.jsx`).
- * Works identically in full-page standalone mode (`/app/assistant`) and docked side-panel mode beside any course.
+ * Unified Learner Assistant Chat built on the exact same components as Creator Chat (`ui/chat-primitives.jsx`).
+ * Full parity: Markdown + clickable [1] citations, in-place Edit (ArrowUp), Copy, Regenerate, ThumbsUp/Down,
+ * Export .md, `+` / `/` command panel, Whisper Dictation, queued messages while streaming, Esc to stop,
+ * smart auto-scroll & discreet scrollbar.
  */
 export function LearnerChat({
     workspace,
@@ -261,8 +299,13 @@ export function LearnerChat({
     );
     const [selectedCourseId, setSelectedCourseId] = useState(course?.id ?? '');
     const [asked, setAsked] = useState([]);
+    const [queued, setQueued] = useState([]);
     const [draft, setDraft] = useState('');
     const [busy, setBusy] = useState(false);
+    const [editingKey, setEditingKey] = useState(null);
+    const [feedbackMap, setFeedbackMap] = useState(readFeedbackMap);
+    const [plus, setPlus] = useState(false);
+    const [activeCmd, setActiveCmd] = useState(-1);
     // Start in fresh chat view if user clicked "New chat"; show history when toggled or when resuming a course thread.
     const [freshMode, setFreshMode] = useState(false);
     const abortRef = useRef(null);
@@ -323,9 +366,28 @@ export function LearnerChat({
         setBusy(false);
     }, []);
 
+    // Esc stops an active answer cleanly, identical to Creator Chat.
+    useEffect(() => {
+        if (!busy) {
+            return undefined;
+        }
+        const onKey = (event) => {
+            if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="menu"]')) {
+                stop();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [busy, stop]);
+
     const sendText = useCallback(async (rawText) => {
         const question = String(rawText ?? '').trim();
-        if (!question || busy || left === 0) {
+        if (!question || left === 0) {
+            return;
+        }
+        if (busy) {
+            setQueued((now) => [...now, { text: question }]);
+            setDraft('');
             return;
         }
         const before = items.filter((q) => q.status === 'answered' && q.id).at(-1);
@@ -364,23 +426,111 @@ export function LearnerChat({
         }
     }, [activeCourse?.id, busy, course, items, left, lesson, workspace.id]);
 
-    const startNewChat = () => {
+    // Auto-drain queued questions once the active stream finishes, identical to Creator Chat.
+    useEffect(() => {
+        if (!busy && queued.length > 0 && left !== 0) {
+            const [next, ...rest] = queued;
+            setQueued(rest);
+            sendText(next.text);
+        }
+    }, [busy, queued, left, sendText]);
+
+    const startNewChat = useCallback(() => {
         abortRef.current?.abort();
         setBusy(false);
+        setQueued([]);
         setAsked([]);
+        setEditingKey(null);
         setFreshMode(true);
         textareaRef.current?.focus();
-    };
+    }, []);
 
-    const showHistory = () => {
+    const showHistory = useCallback(() => {
         setFreshMode(false);
         viewportRef.current?.pin();
+    }, []);
+
+    const rateAnswer = useCallback((itemKey, next) => {
+        setFeedbackMap((prev) => {
+            const updated = { ...prev };
+            if (next) {
+                updated[itemKey] = next;
+            } else {
+                delete updated[itemKey];
+            }
+            saveFeedbackMap(updated);
+            return updated;
+        });
+    }, []);
+
+    const exportMarkdown = useCallback(() => {
+        if (!items.length) {
+            return;
+        }
+        const entries = [];
+        items.forEach((it) => {
+            entries.push({ role: 'user', text: it.question });
+            if (it.answer) {
+                entries.push({
+                    role: 'assistant',
+                    text: it.answer,
+                    sources: (it.sources || []).map((s) => ({
+                        label: `${shortLabel(s.label)}${s.start_ms !== null && s.start_ms !== undefined ? ` (${clock(s.start_ms)})` : ''}`,
+                    })),
+                });
+            }
+        });
+        exportChatMarkdown(activeCourse?.title || __('Assistant'), entries);
+    }, [activeCourse?.title, items]);
+
+    // `+` / `/` floating quick-actions menu — exact same ChatComposerPanel as Creator Chat.
+    const slash = draft.startsWith('/') && !draft.includes('\n') ? draft.slice(1).toLowerCase() : null;
+    const panelItems = useMemo(() => {
+        const promptItems = starters.map((s) => ({
+            key: s.key,
+            label: s.label,
+            hint: lesson ? __('This lesson') : activeCourse ? __('This course') : '',
+            icon: s.icon,
+            prompt: s.prompt,
+        }));
+        if (slash !== null) {
+            const matched = promptItems.filter((p) => `${p.label} ${p.prompt}`.toLowerCase().includes(slash));
+            return matched.length > 0 ? [{ section: __('Quick questions') }, ...matched] : [];
+        }
+        if (!plus) {
+            return [];
+        }
+        const list = [{ section: __('Quick questions') }, ...promptItems];
+        if (items.length > 0) {
+            list.push({ section: __('Conversation') });
+            list.push({ key: 'new-chat', label: __('New chat'), hint: __('Start fresh'), icon: Plus, action: 'new' });
+            list.push({ key: 'export-md', label: __('Export conversation (.md)'), icon: Download, action: 'export' });
+        }
+        return list;
+    }, [activeCourse, items.length, lesson, plus, slash, starters]);
+
+    const choosable = panelItems.map((item, idx) => (item.section ? -1 : idx)).filter((i) => i >= 0);
+    const panelOpen = panelItems.length > 1;
+
+    useEffect(() => {
+        setActiveCmd(panelOpen ? choosable[0] ?? -1 : -1);
+    }, [panelOpen, slash, plus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const choosePanelItem = (item) => {
+        setPlus(false);
+        if (item.action === 'new') {
+            startNewChat();
+        } else if (item.action === 'export') {
+            exportMarkdown();
+        } else if (item.prompt) {
+            sendText(item.prompt);
+        }
     };
 
     const scopePicker = !course && Array.isArray(courses) && courses.length > 0 ? (
         <DropdownMenu>
             <DropdownMenuTrigger
-                className="flex h-8 min-w-0 max-w-56 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1"
+                className="flex h-8 min-w-0 max-w-52 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1"
                 aria-label={__('Filter by course')}
             >
                 <BookOpen className="size-3.5 shrink-0 text-label-3" />
@@ -404,27 +554,17 @@ export function LearnerChat({
         </DropdownMenu>
     ) : null;
 
-    const quotaPill = left !== null ? (
-        <span className={cn('px-1.5 text-xs tabular-nums', left === 0 ? 'font-medium text-destructive' : 'text-label-3')}>
-            {left === 0
-                ? __('0 left today')
-                : left === 1
-                    ? __('1 question left today')
-                    : __(':n questions left today', { n: left })}
-        </span>
-    ) : null;
-
     const composer = (
         <ChatComposer
             textareaRef={textareaRef}
             text={draft}
-            setText={setDraft}
+            setText={(value) => { setDraft(value); setPlus(false); }}
             onSend={() => sendText(draft)}
             onStop={stop}
             running={busy}
             sending={false}
             disabled={left === 0}
-            canSend={draft.trim() !== '' && !busy && left !== 0}
+            canSend={draft.trim() !== '' && left !== 0}
             maxLength={1000}
             compact={compact}
             autoFocus={!compact}
@@ -432,27 +572,95 @@ export function LearnerChat({
             placeholder={
                 left === 0
                     ? __('No question left today. The counter starts again at midnight.')
-                    : lesson
-                        ? __('Ask a question about this lesson…')
-                        : activeCourse
-                            ? __('Ask a question about this course…')
-                            : __('Ask a question about your software or courses…')
+                    : busy
+                        ? __('Keep going: your messages are sent one after the other…')
+                        : lesson
+                            ? __('Ask about this lesson, or type / for quick actions…')
+                            : activeCourse
+                                ? __('Ask about this course, or type / for quick actions…')
+                                : __('Ask a question about your software or courses…')
             }
-            leftActions={scopePicker || (compact && lesson ? (
-                <span className="inline-flex max-w-48 items-center gap-1.5 truncate rounded-full bg-fill-1 px-2.5 py-1 text-[11px] font-medium text-label-2">
-                    <Sparkles className="size-3 shrink-0 text-primary" aria-hidden />
-                    <span className="truncate">{lesson.title}</span>
-                </span>
-            ) : null)}
-            rightActions={quotaPill}
+            onBlur={() => setTimeout(() => setPlus(false), 150)}
+            onKeyDownExtra={(e) => {
+                if (!panelOpen && e.key === 'ArrowUp' && draft === '' && !busy && items.length > 0) {
+                    const last = items.at(-1);
+                    const lastKey = last?.id ?? String(last?.key ?? items.length - 1);
+                    if (last) {
+                        e.preventDefault();
+                        setEditingKey(lastKey);
+                        return true;
+                    }
+                }
+                if (panelOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                    e.preventDefault();
+                    const at = choosable.indexOf(activeCmd);
+                    const next = e.key === 'ArrowDown' ? (at + 1) % choosable.length : (at - 1 + choosable.length) % choosable.length;
+                    setActiveCmd(choosable[next]);
+                    return true;
+                }
+                if (panelOpen && e.key === 'Escape') {
+                    e.preventDefault();
+                    setPlus(false);
+                    if (slash !== null) {
+                        setDraft('');
+                    }
+                    return true;
+                }
+                if (panelOpen && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && panelItems[activeCmd]) {
+                    e.preventDefault();
+                    choosePanelItem(panelItems[activeCmd]);
+                    return true;
+                }
+                return false;
+            }}
+            topTray={queued.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5">
+                    <ChatQueuedPills queued={queued} onRemove={(idx) => setQueued((now) => now.filter((_, i) => i !== idx))} />
+                </div>
+            ) : null}
+            leftActions={(
+                <>
+                    <IconButton
+                        size={compact ? 'sm' : 'default'}
+                        label={plus ? __('Close') : __('Add')}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => { setPlus((now) => !now); textareaRef.current?.focus(); }}
+                        aria-expanded={plus}
+                    >
+                        <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
+                    </IconButton>
+                    {scopePicker}
+                    {compact && lesson && (
+                        <span className="inline-flex min-w-0 max-w-44 items-center gap-1 rounded-full bg-fill-1 px-2 py-0.5 text-[11px] font-medium text-label-2" title={lesson.title}>
+                            <Sparkles className="size-3 shrink-0 text-primary" aria-hidden />
+                            <span className="truncate">{lesson.title}</span>
+                        </span>
+                    )}
+                </>
+            )}
+            rightActions={(
+                <ChatDictation
+                    size={compact ? 'sm' : 'default'}
+                    disabled={left === 0}
+                    endpoint={`/api/workspaces/${workspace.id}/assistant/transcriptions`}
+                    onText={(said) => setDraft((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))}
+                />
+            )}
+            panel={panelOpen ? <ChatComposerPanel items={panelItems} active={activeCmd} onChoose={choosePanelItem} onHover={setActiveCmd} /> : null}
         />
     );
 
+    const quotaText = left === null
+        ? null
+        : left === 0
+            ? __('No question left today. The counter starts again at midnight.')
+            : left === 1
+                ? __('1 question left today')
+                : __(':n questions left today', { n: left });
+
     const footerHint = left === 0
-        ? __('No question left today. The counter starts again at midnight.')
-        : (compact
-            ? __('Answers come from your company courses only.')
-            : __('Enter sends, Shift+Enter goes to a new line · Answers come from your company courses only.'));
+        ? quotaText
+        : [quotaText, __('Answers come from your company courses only.')].filter(Boolean).join(' · ');
 
     const defaultHeaderLeft = compact ? (
         <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-label-1">
@@ -471,6 +679,11 @@ export function LearnerChat({
 
     const defaultHeaderRight = (
         <>
+            {items.length > 0 && (
+                <IconButton size={compact ? 'sm' : 'default'} label={__('Export conversation (.md)')} onClick={exportMarkdown} data-testid="export-assistant-thread">
+                    <Download />
+                </IconButton>
+            )}
             {freshMode && historyAll.length > 0 && (
                 <IconButton size={compact ? 'sm' : 'default'} label={__('Show history')} onClick={showHistory}>
                     <History />
@@ -524,7 +737,7 @@ export function LearnerChat({
                     </ChatThreadViewport>
                 ) : (
                     <div className="flex min-h-0 flex-1 flex-col">
-                        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8">
+                        <div className="chat-scroll flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8">
                             <div className={cn(CHAT_COLUMN, 'grid gap-6')}>
                                 <div className="grid gap-1.5 text-center">
                                     <span className="mx-auto grid size-10 place-items-center rounded-2xl bg-primary/10 text-primary">
@@ -557,19 +770,32 @@ export function LearnerChat({
                     footerHint={footerHint}
                     testId="assistant-thread"
                 >
-                    {items.map((item, idx) => (
-                        <LearnerExchange
-                            key={item.id ?? item.key ?? idx}
-                            item={item}
-                            last={!busy && idx === items.length - 1}
-                            busy={busy}
-                            compact={compact}
-                            course={activeCourse}
-                            onSource={onSource}
-                            onRetry={sendText}
-                            linkOf={linkOf}
-                        />
-                    ))}
+                    {items.map((item, idx) => {
+                        const itemKey = item.id ?? String(item.key ?? idx);
+                        return (
+                            <LearnerExchange
+                                key={itemKey}
+                                itemKey={itemKey}
+                                item={item}
+                                last={!busy && idx === items.length - 1}
+                                busy={busy}
+                                compact={compact}
+                                course={activeCourse}
+                                onSource={onSource}
+                                onRetry={sendText}
+                                editing={editingKey === itemKey}
+                                onStartEdit={(k) => setEditingKey(k)}
+                                onCancelEdit={() => setEditingKey(null)}
+                                onSubmitEdit={(nextText) => {
+                                    setEditingKey(null);
+                                    sendText(nextText);
+                                }}
+                                feedback={feedbackMap[itemKey] ?? null}
+                                onRate={rateAnswer}
+                                linkOf={linkOf}
+                            />
+                        );
+                    })}
                     {followUps.length > 0 && (
                         <ChatFollowUps
                             items={followUps}
