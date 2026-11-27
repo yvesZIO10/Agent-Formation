@@ -154,10 +154,17 @@ function VoiceBars({ getLevels, state, muted, compact = false }) {
 
     useEffect(() => {
         let raf = 0;
+        let lastFrame = 0;
         const weights = [0.55, 0.85, 1.0, 0.82, 0.58];
         const phaseOffsets = [0.0, 1.1, 2.2, 3.3, 4.4];
 
         const tick = (now) => {
+            raf = requestAnimationFrame(tick);
+            // 30fps sampling keeps animation silky smooth while cutting main-thread audio analyser work in half.
+            if (document.hidden || now - lastFrame < 32) {
+                return;
+            }
+            lastFrame = now;
             const t = now / 1000;
             const { user = 0, assistant = 0 } = getLevels ? getLevels() : {};
             const energy = muted
@@ -188,7 +195,6 @@ function VoiceBars({ getLevels, state, muted, compact = false }) {
                 haloRef.current.style.transform = `scale(${scale.toFixed(3)})`;
                 haloRef.current.style.opacity = String(Math.min(0.65, 0.18 + energy * 0.55));
             }
-            raf = requestAnimationFrame(tick);
         };
 
         raf = requestAnimationFrame(tick);
@@ -247,13 +253,12 @@ export function VoiceProvider({ children }) {
     const [active, setActive] = useState(false);
     const [pendingTarget, setPendingTarget] = useState(null); // Waiting for first-time privacy notice click
     const [owner, setOwner] = useState(null); // { id, path, title }
+    const [startedAt, setStartedAt] = useState(null);
     const [state, setState] = useState('connecting'); // connecting | listening | speaking | working | reconnecting | error
     const [muted, setMuted] = useState(false);
-    const [subtitle, setSubtitle] = useState(null); // { role: 'user'|'assistant', text: string }
     const [activeTool, setActiveTool] = useState(null); // { name, label, startedAt, isVideo }
     const [pendingCard, setPendingCard] = useState(null); // { id, name, label }
     const [errorMessage, setErrorMessage] = useState(null);
-    const [elapsedSec, setElapsedSec] = useState(0);
 
     const mutedRef = useRef(false);
     mutedRef.current = muted;
@@ -264,24 +269,39 @@ export function VoiceProvider({ children }) {
     const activeToolRef = useRef(null);
     activeToolRef.current = activeTool;
 
+    // High-frequency live subtitle pub/sub isolated from VoiceProvider state so streaming
+    // transcript deltas (10–30/s) never re-render AppShell or the mounted page.
+    const subtitleRef = useRef(null);
+    const subtitleListenersRef = useRef(new Set());
+    const subtitleTimerRef = useRef(null);
+    const publishSubtitle = useCallback((next, immediate = false) => {
+        subtitleRef.current = next;
+        const flush = () => {
+            subtitleTimerRef.current = null;
+            subtitleListenersRef.current.forEach((listener) => listener(subtitleRef.current));
+        };
+        if (immediate) {
+            clearTimeout(subtitleTimerRef.current);
+            flush();
+            return;
+        }
+        if (!subtitleTimerRef.current) {
+            subtitleTimerRef.current = setTimeout(flush, 90);
+        }
+    }, []);
+    const subscribeSubtitle = useCallback((listener) => {
+        subtitleListenersRef.current.add(listener);
+        listener(subtitleRef.current);
+        return () => {
+            subtitleListenersRef.current.delete(listener);
+        };
+    }, []);
+
     // Registered sink from the currently mounted Thread page (if user is viewing that conversation).
     const sinkRef = useRef(null);
 
     // Live WebRTC / WebAudio / Queues runtime handle.
     const runRef = useRef(null);
-
-    // Call duration clock.
-    useEffect(() => {
-        if (!active) {
-            setElapsedSec(0);
-            return undefined;
-        }
-        const started = Date.now();
-        const timer = setInterval(() => {
-            setElapsedSec(Math.floor((Date.now() - started) / 1000));
-        }, 1000);
-        return () => clearInterval(timer);
-    }, [active, owner?.id]);
 
     const sendRaw = useCallback((event) => {
         const dc = runRef.current?.dc;
@@ -297,18 +317,25 @@ export function VoiceProvider({ children }) {
     }, []);
 
     // Inform GPT-Live silently whenever the creator navigates to a different screen in the app.
+    // Deferred slightly so React finishes painting the new route before sending over WebRTC.
     const lastPageRef = useRef(pathname);
     useEffect(() => {
         if (!active || pathname === lastPageRef.current) {
             lastPageRef.current = pathname;
-            return;
+            return undefined;
         }
         lastPageRef.current = pathname;
         const label = pageLabelFor(pathname);
-        sendRaw({
-            type: 'session.thinking.append',
-            content: `[Navigation] Le créateur regarde maintenant l'écran « ${label} » (${pathname}). L'appel vocal reste actif.`,
-        });
+        if (runRef.current?.context?.state === 'suspended') {
+            runRef.current.context.resume().catch(() => {});
+        }
+        const timer = setTimeout(() => {
+            sendRaw({
+                type: 'session.thinking.append',
+                content: `[Navigation] Le créateur regarde maintenant l'écran « ${label} » (${pathname}). L'appel vocal reste actif.`,
+            });
+        }, 180);
+        return () => clearTimeout(timer);
     }, [active, pathname, sendRaw]);
 
     // Sync microphone mute track cleanly.
@@ -445,7 +472,7 @@ export function VoiceProvider({ children }) {
             clearTimeout(run.pause[role]);
             run.pause[role] = null;
             const text = raw.trim().replace(/^[.,;:!?…]+\s*/, '').replace(/\s+/g, ' ');
-            if (!text) return;
+            if (!text || (text.length < 2 && !/[0-9a-zA-ZÀ-ÿ]/.test(text))) return;
             // Filter isolated assistant backchannel noise ("Mhm.", "Hm.") that clutters history.
             if (role === 'assistant' && FILLER_NOISE.test(text)) {
                 return;
@@ -466,26 +493,28 @@ export function VoiceProvider({ children }) {
             });
         };
 
+        const scheduleWrite = (role, delayMs) => {
+            if (!run.said[role].trim()) return;
+            clearTimeout(run.pause[role]);
+            run.pause[role] = setTimeout(() => writeRole(role), delayMs);
+        };
+
         const flushAll = () => {
             writeRole('user');
             writeRole('assistant');
         };
         run.flushAll = flushAll;
 
+        // Full-duplex safe buffering: user and assistant transcripts accumulate independently
+        // so interleaved deltas never shatter sentences into dozens of 1-word POST /voice/items calls.
         const heard = (role, delta) => {
             if (!delta) return;
-            // Natural turn switch: flush the opposite speaker cleanly before starting this turn.
-            const other = role === 'user' ? 'assistant' : 'user';
-            if (run.said[other].trim()) {
-                writeRole(other);
-            }
             run.said[role] += delta;
             const liveText = run.said[role].trim().replace(/^[.,;:!?…]+\s*/, '');
             if (liveText) {
-                setSubtitle({ role, text: liveText });
+                publishSubtitle({ role, text: liveText });
             }
-            clearTimeout(run.pause[role]);
-            run.pause[role] = setTimeout(() => writeRole(role), role === 'user' ? 1800 : 2200);
+            scheduleWrite(role, role === 'user' ? 2600 : 3000);
         };
 
         const scheduleReconnect = (reason) => {
@@ -627,7 +656,8 @@ export function VoiceProvider({ children }) {
                     heard('user', event.delta || '');
                     break;
                 case 'session.input_transcript.done':
-                    writeRole('user');
+                    // Coalesce adjacent micro-segments into a single persisted user turn.
+                    scheduleWrite('user', 550);
                     break;
                 case 'session.output_transcript.delta':
                     heard('assistant', event.delta || '');
@@ -640,7 +670,7 @@ export function VoiceProvider({ children }) {
                     }, 1200);
                     break;
                 case 'session.output_transcript.done':
-                    writeRole('assistant');
+                    scheduleWrite('assistant', 350);
                     break;
                 case 'response.event':
                     handleBrain(event.event || {});
@@ -690,6 +720,7 @@ export function VoiceProvider({ children }) {
             run.pc = new RTCPeerConnection();
             run.audio = new Audio();
             run.audio.autoplay = true;
+            run.audio.playsInline = true;
             run.pc.ontrack = (e) => {
                 if (run.disposed) return;
                 run.audio.srcObject = e.streams[0];
@@ -749,7 +780,7 @@ export function VoiceProvider({ children }) {
             setState('error');
             setErrorMessage(message);
         }
-    }, [navigate, teardownTransport]);
+    }, [navigate, publishSubtitle, teardownTransport]);
 
     const start = useCallback((target) => {
         if (!target?.id || !target?.path) return;
@@ -759,13 +790,14 @@ export function VoiceProvider({ children }) {
         }
         setPendingTarget(null);
         setOwner(target);
-        setSubtitle(null);
+        setStartedAt(Date.now());
+        publishSubtitle(null, true);
         setActiveTool(null);
         setPendingCard(null);
         setErrorMessage(null);
         setActive(true);
         connectSession(target);
-    }, [connectSession]);
+    }, [connectSession, publishSubtitle]);
 
     const confirmNotice = useCallback(() => {
         try {
@@ -777,14 +809,15 @@ export function VoiceProvider({ children }) {
         setPendingTarget(null);
         if (target) {
             setOwner(target);
-            setSubtitle(null);
+            setStartedAt(Date.now());
+            publishSubtitle(null, true);
             setActiveTool(null);
             setPendingCard(null);
             setErrorMessage(null);
             setActive(true);
             connectSession(target);
         }
-    }, [pendingTarget, connectSession]);
+    }, [pendingTarget, connectSession, publishSubtitle]);
 
     const cancelNotice = useCallback(() => {
         setPendingTarget(null);
@@ -796,12 +829,13 @@ export function VoiceProvider({ children }) {
         setActive(false);
         setPendingTarget(null);
         setOwner(null);
-        setSubtitle(null);
+        setStartedAt(null);
+        publishSubtitle(null, true);
         setActiveTool(null);
         setPendingCard(null);
         setErrorMessage(null);
         setMuted(false);
-    }, [teardownTransport]);
+    }, [publishSubtitle, teardownTransport]);
 
     const reconnect = useCallback(() => {
         if (!ownerRef.current) return;
@@ -832,7 +866,7 @@ export function VoiceProvider({ children }) {
         const clean = String(text || '').trim();
         const target = ownerRef.current;
         if (!clean || !target) return false;
-        setSubtitle({ role: 'user', text: clean });
+        publishSubtitle({ role: 'user', text: clean }, true);
         try {
             const saved = await api('POST', `${target.path}/voice/items`, { role: 'user', text: clean });
             if (saved?.message_id && sinkRef.current?.conversationId === target.id) {
@@ -847,7 +881,7 @@ export function VoiceProvider({ children }) {
             content: `Message écrit par le créateur pendant l'appel : ${clean}`.slice(0, 1400),
         });
         return true;
-    }, [sendRaw]);
+    }, [publishSubtitle, sendRaw]);
 
     const registerSink = useCallback((conversationId, handlers) => {
         sinkRef.current = { conversationId, ...handlers };
@@ -878,7 +912,10 @@ export function VoiceProvider({ children }) {
     }, []);
 
     // Cleanup on full AppShell unmount (logout).
-    useEffect(() => () => teardownTransport(true), [teardownTransport]);
+    useEffect(() => () => {
+        clearTimeout(subtitleTimerRef.current);
+        teardownTransport(true);
+    }, [teardownTransport]);
 
     const onOwnerThread = Boolean(active && owner && pathname === `/app/chat/${owner.id}`);
 
@@ -887,12 +924,11 @@ export function VoiceProvider({ children }) {
         needsNotice: Boolean(pendingTarget),
         pendingConversationId: pendingTarget?.id || null,
         owner,
+        startedAt,
         state,
         muted,
-        elapsedSec,
         activeTool,
         pendingCard,
-        subtitle,
         errorMessage,
         onOwnerThread,
         start,
@@ -905,16 +941,16 @@ export function VoiceProvider({ children }) {
         sendNote,
         registerSink,
         getLevels,
+        subscribeSubtitle,
     }), [
         active,
         pendingTarget,
         owner,
+        startedAt,
         state,
         muted,
-        elapsedSec,
         activeTool,
         pendingCard,
-        subtitle,
         errorMessage,
         onOwnerThread,
         start,
@@ -927,6 +963,7 @@ export function VoiceProvider({ children }) {
         sendNote,
         registerSink,
         getLevels,
+        subscribeSubtitle,
     ]);
 
     return (
@@ -934,6 +971,66 @@ export function VoiceProvider({ children }) {
             {children}
             {active && !onOwnerThread && <FloatingVoiceDock />}
         </VoiceContext.Provider>
+    );
+}
+
+/**
+ * Isolated 1Hz call duration clock so ticking seconds never re-render VoiceProvider or the active page.
+ */
+function CallTimer({ startedAt, className }) {
+    const [sec, setSec] = useState(() => (startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0));
+    useEffect(() => {
+        if (!startedAt) {
+            setSec(0);
+            return undefined;
+        }
+        setSec(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+        const timer = setInterval(() => {
+            setSec(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [startedAt]);
+    return <span className={cn('tabular-nums', className)}>{formatElapsed(sec)}</span>;
+}
+
+/** Subscribes a leaf subtitle component to live deltas without re-rendering parent trees. */
+function useVoiceSubtitle(subscribeSubtitle) {
+    const [subtitle, setSubtitle] = useState(null);
+    useEffect(() => (subscribeSubtitle ? subscribeSubtitle(setSubtitle) : undefined), [subscribeSubtitle]);
+    return subtitle;
+}
+
+function ConsoleSubtitle({ subscribeSubtitle, muted, activeTool }) {
+    const subtitle = useVoiceSubtitle(subscribeSubtitle);
+    if (subtitle?.text) {
+        return (
+            <div className="grid gap-0.5">
+                <span className="text-[10px] font-semibold tracking-wide text-label-3 uppercase">
+                    {subtitle.role === 'user' ? 'Vous' : 'Assistant'}
+                </span>
+                <p className="line-clamp-2 text-[13.5px] leading-snug text-label-1" data-testid="voice-subtitle">
+                    {subtitle.text}
+                </p>
+            </div>
+        );
+    }
+    return (
+        <p className="line-clamp-2 text-xs leading-relaxed text-label-3">
+            {muted
+                ? 'Votre micro est coupé. Cliquez sur le micro pour reprendre la parole.'
+                : activeTool
+                    ? 'Vous pouvez continuer à parler pendant la création — la progression reste visible en direct.'
+                    : 'Parlez naturellement. Vous pouvez aussi ouvrir Parcours, Formations ou Inspiration sans couper l\'appel.'}
+        </p>
+    );
+}
+
+function DockSubtitle({ subscribeSubtitle, fallback }) {
+    const subtitle = useVoiceSubtitle(subscribeSubtitle);
+    return (
+        <p className="mt-0.5 truncate text-xs text-label-1">
+            {subtitle?.text || fallback || 'Conversation en cours'}
+        </p>
     );
 }
 
@@ -1004,7 +1101,7 @@ export function VoiceConsole({ onOpenVideo }) {
         );
     }
 
-    const { state, muted, elapsedSec, activeTool, pendingCard, subtitle, errorMessage, getLevels } = voice;
+    const { state, muted, startedAt, activeTool, pendingCard, errorMessage, getLevels, subscribeSubtitle } = voice;
 
     const statusMeta = state === 'error'
         ? { dot: 'bg-rose-500', accent: 'from-rose-500 via-red-500 to-rose-400', label: 'Appel interrompu' }
@@ -1044,7 +1141,7 @@ export function VoiceConsole({ onOpenVideo }) {
                     <span className={cn('size-2 shrink-0 rounded-full', statusMeta.dot)} />
                     <span className="truncate font-medium text-label-1" data-testid="voice-status">{statusMeta.label}</span>
                     <span className="text-label-4">·</span>
-                    <span className="text-label-3 tabular-nums">{formatElapsed(elapsedSec)}</span>
+                    <CallTimer startedAt={startedAt} className="text-label-3" />
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                     {activeTool?.isVideo && onOpenVideo && (
@@ -1103,23 +1200,8 @@ export function VoiceConsole({ onOpenVideo }) {
                         </div>
                     ) : errorMessage && state === 'reconnecting' ? (
                         <p className="line-clamp-2 text-xs leading-snug text-amber-700 dark:text-amber-300">{errorMessage}</p>
-                    ) : subtitle?.text ? (
-                        <div className="grid gap-0.5">
-                            <span className="text-[10px] font-semibold tracking-wide text-label-3 uppercase">
-                                {subtitle.role === 'user' ? 'Vous' : 'Assistant'}
-                            </span>
-                            <p className="line-clamp-2 text-[13.5px] leading-snug text-label-1" data-testid="voice-subtitle">
-                                {subtitle.text}
-                            </p>
-                        </div>
                     ) : (
-                        <p className="line-clamp-2 text-xs leading-relaxed text-label-3">
-                            {muted
-                                ? 'Votre micro est coupé. Cliquez sur le micro pour reprendre la parole.'
-                                : activeTool
-                                    ? 'Vous pouvez continuer à parler pendant la création — la progression reste visible en direct.'
-                                    : 'Parlez naturellement. Vous pouvez aussi ouvrir Parcours, Formations ou Inspiration sans couper l\'appel.'}
-                        </p>
+                        <ConsoleSubtitle subscribeSubtitle={subscribeSubtitle} muted={muted} activeTool={activeTool} />
                     )}
                 </div>
 
@@ -1231,11 +1313,11 @@ export function FloatingVoiceDock() {
         return null;
     }
 
-    const { state, muted, elapsedSec, activeTool, subtitle, owner, getLevels } = voice;
+    const { state, muted, startedAt, activeTool, owner, getLevels, subscribeSubtitle } = voice;
 
     return (
         <aside
-            className="fixed right-5 bottom-5 z-40 w-[336px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-stroke bg-surface/95 shadow-[0_18px_48px_rgba(15,23,42,0.18)] backdrop-blur-xl"
+            className="fixed right-5 bottom-5 z-40 w-[336px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-stroke bg-surface/95 shadow-[0_18px_48px_rgba(15,23,42,0.18)] backdrop-blur-md"
             aria-label="Appel vocal en cours"
             data-testid="floating-voice-dock"
         >
@@ -1250,11 +1332,9 @@ export function FloatingVoiceDock() {
                         <span className="truncate">
                             {activeTool ? activeTool.label : state === 'reconnecting' ? 'Reconnexion…' : muted ? 'Micro coupé' : 'En direct'}
                         </span>
-                        <span className="ml-auto text-label-3 tabular-nums">{formatElapsed(elapsedSec)}</span>
+                        <CallTimer startedAt={startedAt} className="ml-auto text-label-3" />
                     </div>
-                    <p className="mt-0.5 truncate text-xs text-label-1">
-                        {subtitle?.text || owner.title || 'Conversation en cours'}
-                    </p>
+                    <DockSubtitle subscribeSubtitle={subscribeSubtitle} fallback={owner.title} />
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                     <button
