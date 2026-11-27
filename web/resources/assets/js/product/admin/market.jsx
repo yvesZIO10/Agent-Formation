@@ -342,7 +342,7 @@ export function MarketAdmin() {
         <>
             <PageHeader title={__('Market place')} description={__('The courses the companies put on sale: checked here before they go online. The commission, refunds and payouts are under Settings, Billing.')} />
             <div className="grid min-w-0 max-w-3xl gap-4">
-                <div role="tablist" aria-label={__('Market place')} className="flex gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
+                <div role="tablist" aria-label={__('Market place')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-hairline">
                     {tabs.map(([key, label, n]) => (
                         <button
                             key={key}

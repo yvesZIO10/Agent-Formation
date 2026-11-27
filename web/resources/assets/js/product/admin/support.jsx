@@ -19,7 +19,7 @@ const ALL = 'all';
 /** Tabs under a line, as in the tracking: on a phone they scroll, the page keeps its width. */
 function Tabs({ label, tabs, value, onChange }) {
     return (
-        <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
+        <div role="tablist" aria-label={label} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-hairline">
             {tabs.map(([key, text, n]) => (
                 <button
                     key={key}

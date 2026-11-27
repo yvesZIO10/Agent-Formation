@@ -51,3 +51,4 @@ jobs:
           npm ci
           npm run build
           node scripts/check-product-locale.mjs
+          node scripts/check-ui-primitives.mjs

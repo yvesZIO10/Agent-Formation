@@ -60,7 +60,7 @@ Les utilitaires Tailwind `bg-fill-1`, `bg-fill-2`, `text-label-3`, `border-hairl
 
 ## Typographie
 
-Police système : `-apple-system, "Segoe UI", system-ui, Roboto, "Noto Sans", sans-serif`. Le logo garde sa serif (Source Serif 4) : c'est l'identité.
+Police principale : **Inter Variable** auto-hébergée (`@fontsource-variable/inter`, graisses `100–900`, taille optique `opsz 14–32`, droit + italique) avec `font-optical-sizing: auto` et les variantes stylistiques UI (`cv02`, `cv03`, `cv04`, `cv11`).
 
 | Rôle | Taille / interligne | Graisse | Usage |
 | --- | --- | --- | --- |
@@ -86,6 +86,15 @@ Le gras vaut 600, jamais 700.
 **Ombres.** `shadow-float` pour ce qui flotte au-dessus du contenu, comme la zone de saisie ou les menus : deux couches très douces, `0 4px 12px` à 3 % et `0 5px 16px -4px` à 7 %. Rien d'autre n'a d'ombre.
 
 **Hauteurs.** Élément de menu 36 px, bouton 36 px, bouton-icône 28 à 36 px, bouton « Nouvelle conversation » 42 px, en-tête de page 52 px.
+
+## Barres de défilement (primitive)
+
+Toute zone défilante hérite de la primitive définie à la racine dans `web/resources/assets/css/product.css` (vérifiée automatiquement en CI par `node scripts/check-ui-primitives.mjs`) :
+
+- **Zéro flèche native** (`*::-webkit-scrollbar-button { display: none }`).
+- **Pouce en pilule flottant** : `width: 10px`, `border: 2.5px solid transparent`, `background-clip: content-box`, `border-radius: 9999px`, `min-height: 28px` — un trait visuel de 5 px toujours décollé de 2,5 px de la bordure, avec ses deux extrémités arrondies intactes.
+- **Dégagement automatique des coins arrondis** : `::-webkit-scrollbar-track` applique automatiquement une marge adaptée au rayon de la boîte (`rounded-sm`: 5 px, `rounded-md`: 8 px, `rounded-lg`: 10 px, `rounded-xl`: 14 px, `rounded-2xl`: 18 px ; `--scroll-inset` personnalisable si le conteneur défilant est imbriqué à l’intérieur d’une enveloppe arrondie).
+- **Variantes uniques autorisées** : `chat-scroll` (discrète au repos, visible au survol — menus, popdowns, chats, barre latérale), `subtle-scroll` (doucement visible — dialogues, tiroirs, zones de texte, panneaux), `no-scrollbar` (bandes d’onglets horizontales) ou le composant `<ScrollArea>` (`ui/scroll-area.jsx`). Les surcharges ad hoc `[scrollbar-*]` ou `[&::-webkit-scrollbar*]` en JSX sont interdites.
 
 ## Mise en page
 

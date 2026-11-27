@@ -139,7 +139,7 @@ export function SearchPalette({ open, onOpenChange, workspace, threads, onNewCha
                     />
                     {searching && <Loader2 className="size-4 shrink-0 animate-spin text-label-3" />}
                 </div>
-                <div className="max-h-[60vh] overflow-y-auto p-2" data-testid="search-palette-results">
+                <div className="chat-scroll max-h-[60vh] overflow-y-auto overscroll-contain p-2 [--scroll-inset:8px]" data-testid="search-palette-results">
                     {threadList.length > 0 && (
                         <div className="mb-2">
                             <p className="px-2.5 py-1 text-xs font-medium text-label-3">
@@ -313,7 +313,7 @@ export function MemoryDialog({ open, onOpenChange, workspace }) {
                         >
                             <Plus className="size-3.5" />Nouvelle note
                         </Button>
-                        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pt-1">
+                        <div className="chat-scroll min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pt-1">
                             {files === null ? (
                                 <div className="flex justify-center py-6"><Loader2 className="size-4 animate-spin text-label-3" /></div>
                             ) : files.length === 0 ? (

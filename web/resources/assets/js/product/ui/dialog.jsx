@@ -23,7 +23,7 @@ export function DialogContent({ className, title, description, children }) {
         <DialogPrimitive.Portal>
             <Overlay />
             <DialogPrimitive.Content
-                className={cn('fixed left-1/2 top-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto motion-menu scroll-rounded rounded-xl bg-surface px-6 py-3 text-label-1 shadow-float ring-1 ring-stroke', className)}
+                className={cn('fixed left-1/2 top-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain motion-menu subtle-scroll scroll-rounded rounded-xl bg-surface px-6 py-3 text-label-1 shadow-float ring-1 ring-stroke', className)}
             >
                 <div className="grid gap-1 pr-6">
                     <DialogPrimitive.Title className="font-serif text-xl font-semibold">{title}</DialogPrimitive.Title>
@@ -46,7 +46,7 @@ export function SheetContent({ side = 'left', className, title, children }) {
             <DialogPrimitive.Content
                 aria-describedby={undefined}
                 className={cn(
-                    'fixed inset-y-0 z-50 flex w-full flex-col overflow-y-auto bg-popover text-popover-foreground shadow-lg',
+                    'fixed inset-y-0 z-50 flex w-full flex-col overflow-y-auto overscroll-contain subtle-scroll bg-popover text-popover-foreground shadow-lg',
                     side === 'left' ? 'left-0 max-w-72 border-r border-border' : 'right-0 max-w-md border-l border-border',
                     className,
                 )}

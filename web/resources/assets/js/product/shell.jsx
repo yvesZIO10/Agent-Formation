@@ -628,7 +628,7 @@ function Notifications({ workspace, onNavigate }) {
                 // Beside its icon, on the page; on a phone there is no room beside it: above.
                 side={wide ? 'right' : 'top'}
                 sideOffset={12}
-                className="scroll-rounded border-transparent ring-1 ring-stroke max-h-[min(70vh,34rem)] min-h-80 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto"
+                className="max-h-[min(70vh,34rem)] min-h-80 w-64 max-w-[calc(100vw-1rem)]"
             >
                 <DropdownMenuLabel>{__('Notifications')}</DropdownMenuLabel>
                 {lines.length === 0 && <p className="px-2 py-3 text-sm text-label-3">{__('Nothing new.')}</p>}
@@ -655,7 +655,7 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
                 {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={onCollapse}><PanelLeft /></IconButton>}
             </div>
             {canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
-            <div className="-mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-2 [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:var(--fill-3)_transparent]">
+            <div className="chat-scroll -mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-2">
                 <Navigation role={role} leads={leads} onNavigate={onNavigate} />
                 {/* The conversations and their folders, for whoever may hold one: not a learner. */}
                 {canSeeTeams(role) && <Threads onNavigate={onNavigate} />}

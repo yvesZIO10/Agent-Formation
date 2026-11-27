@@ -350,7 +350,7 @@ export function Models() {
     return (
         <>
             <PageHeader title={__('AI models')} description={__('Claude, reached directly, and the models of OpenRouter you add. The plans then say which ones their companies see.')} />
-            <div className="mb-4 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-fill-1 p-1 [scrollbar-width:none] sm:w-fit" role="tablist">
+            <div className="no-scrollbar mb-4 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-fill-1 p-1 sm:w-fit" role="tablist">
                 {[['added', `${__('Added models')} (${models.length})`], ['catalog', __('Catalog of OpenRouter')]].map(([key, label]) => (
                     <button
                         key={key}
