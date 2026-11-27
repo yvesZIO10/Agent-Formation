@@ -44,7 +44,13 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
     {
         // The server settings (debug, cache) are the deployment's, read from .env:
         // the administration no longer writes them.
-        $body = (array) $request->getParsedBody();
+        $rawBody = $request->getParsedBody();
+        $body = is_array($rawBody) || is_object($rawBody)
+            ? json_decode(json_encode($rawBody, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR)
+            : [];
+        if (!is_array($body)) {
+            $body = [];
+        }
         if (array_key_exists('env', $body)) {
             throw new UnprocessableEntityException('The server settings are not changed from the administration.');
         }
@@ -58,12 +64,10 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         }
 
         try {
-            $payloadValues = $this->secretPreserver->preserve(
-                (array) $request->getParsedBody()
-            );
+            $payloadValues = $this->secretPreserver->preserve($body);
         } catch (InvalidArgumentException $exception) {
             throw new UnprocessableEntityException(
-                'Invalid SMTP secret update request.',
+                'Invalid secret update request.',
                 previous: $exception
             );
         }

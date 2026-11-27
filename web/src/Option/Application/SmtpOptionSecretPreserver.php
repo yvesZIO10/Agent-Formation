@@ -24,8 +24,12 @@ final class SmtpOptionSecretPreserver
         $optionMap = $this->optionResolver->getOptionMap();
         $currentOptions = $optionMap['option'] ?? [];
         $currentOptions = is_array($currentOptions) ? $currentOptions : [];
-        $submittedSmtp = $submitted['smtp'] ?? null;
-        $currentSmtp = $currentOptions['smtp'] ?? null;
+        $submittedSmtp = is_object($submitted['smtp'] ?? null)
+            ? (array) $submitted['smtp']
+            : ($submitted['smtp'] ?? null);
+        $currentSmtp = is_object($currentOptions['smtp'] ?? null)
+            ? (array) $currentOptions['smtp']
+            : ($currentOptions['smtp'] ?? null);
 
         if (
             is_array($submittedSmtp)

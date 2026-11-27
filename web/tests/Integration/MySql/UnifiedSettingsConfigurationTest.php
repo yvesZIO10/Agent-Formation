@@ -53,6 +53,7 @@ final class UnifiedSettingsConfigurationTest extends AgentTestCase
                 'music_model' => 'google/lyria-3-pro-preview',
             ],
             'openai' => [
+                'api_key' => 'sk-proj-real-openai-key-test',
                 'live_model' => 'gpt-live-1.1',
                 'live_brain' => 'gpt-6-luna',
             ],
@@ -62,6 +63,24 @@ final class UnifiedSettingsConfigurationTest extends AgentTestCase
             ],
         ]);
         self::assertSame(204, $saved->getStatusCode(), (string) $saved->getBody());
+
+        // Regression test: saving a sibling field while submitting `__SECRET_CONFIGURED__` MUST preserve the real key
+        // even after RequestBodyParserMiddleware converts nested arrays to stdClass!
+        $resolverForCheck = $this->service(OptionResolver::class);
+        (new ReflectionProperty(OptionResolver::class, 'isRetrieved'))->setValue($resolverForCheck, false);
+        (new ReflectionProperty(OptionResolver::class, 'map'))->setValue($resolverForCheck, new Dot());
+
+        $resaved = $this->request('POST', '/admin/api/options', $admin, [
+            'openai' => [
+                'api_key' => OptionSecretPolicy::SENTINEL,
+                'live_voice' => 'marin',
+            ],
+        ]);
+        self::assertSame(204, $resaved->getStatusCode(), (string) $resaved->getBody());
+        (new ReflectionProperty(OptionResolver::class, 'isRetrieved'))->setValue($resolverForCheck, false);
+        (new ReflectionProperty(OptionResolver::class, 'map'))->setValue($resolverForCheck, new Dot());
+        self::assertSame('sk-proj-real-openai-key-test', $resolverForCheck->resolve('option.openai.api_key'));
+        self::assertSame('marin', $resolverForCheck->resolve('option.openai.live_voice'));
 
         // Invalid thresholds are cleanly rejected with 422.
         self::assertSame(422, $this->request('POST', '/admin/api/options', $admin, [
