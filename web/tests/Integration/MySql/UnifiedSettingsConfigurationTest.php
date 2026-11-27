@@ -232,4 +232,44 @@ final class UnifiedSettingsConfigurationTest extends AgentTestCase
         self::assertSame('dark', $accAfter['preferences']['theme']);
         self::assertArrayNotHasKey('default_creation_mode', $accAfter['preferences']);
     }
+
+    public function testWebinarDurationRespectsLiveSessionSixtyMinuteCeiling(): void
+    {
+        $admin = $this->user('admin-dur@test.local');
+        $admin->setRole(Role::ADMIN);
+        $this->em()->flush();
+        $owner = $this->c->owner;
+        $wsId = $this->c->id();
+
+        // Platform default > 60 min rejected.
+        $resAdmin = $this->request('POST', '/admin/api/options', $admin, [
+            'webinar' => [
+                'default_duration_min' => 90,
+            ],
+        ]);
+        self::assertSame(422, $resAdmin->getStatusCode());
+
+        // Company default > 60 min rejected.
+        $resCompany = $this->request('PUT', "/api/workspaces/{$wsId}/webinar-defaults", $owner, [
+            'duration_min' => 120,
+        ]);
+        self::assertSame(422, $resCompany->getStatusCode());
+
+        // Webinar creation > 60 min rejected, while 60 min succeeds.
+        $resTooLong = $this->request('POST', "/api/workspaces/{$wsId}/webinars", $owner, [
+            'title' => 'Webinaire trop long',
+            'duration_min' => 75,
+        ]);
+        self::assertSame(422, $resTooLong->getStatusCode());
+
+        $resOk = $this->request('POST', "/api/workspaces/{$wsId}/webinars", $owner, [
+            'title' => 'Webinaire 60 min',
+            'duration_min' => 60,
+            'timezone' => 'Africa/Abidjan',
+        ]);
+        self::assertSame(201, $resOk->getStatusCode());
+        $created = $this->json($resOk)['data'];
+        self::assertSame(60, $created['duration_min']);
+        self::assertSame('Africa/Abidjan', $created['timezone']);
+    }
 }

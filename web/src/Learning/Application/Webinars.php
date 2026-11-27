@@ -47,6 +47,10 @@ final class Webinars
     public const SLIDES_MAX = 40;
     public const TITLE_MAX = 160;
     public const SUBTITLE_MAX = 260;
+    /** OpenAI GPT-Live WebRTC & signed video URL ceiling (60 min). */
+    public const DURATION_MIN = 5;
+    public const DURATION_MAX = 60;
+    public const DURATION_PRESETS = [10, 15, 20, 30, 45, 60];
 
     public function __construct(
         private Connection $db,
@@ -1220,8 +1224,8 @@ final class Webinars
     private static function durationMin(mixed $raw): int
     {
         $min = is_numeric($raw) ? (int) $raw : 30;
-        if ($min < 5 || $min > 240) {
-            throw new InvalidArgumentException('La durée doit être comprise entre 5 et 240 minutes.');
+        if ($min < self::DURATION_MIN || $min > self::DURATION_MAX) {
+            throw new InvalidArgumentException('La durée doit être comprise entre 5 et 60 minutes (limite de session live).');
         }
 
         return $min;

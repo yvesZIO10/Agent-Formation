@@ -336,8 +336,8 @@ class WorkspaceEntity
         }
         $duration = null;
         if (isset($input['duration_min']) && $input['duration_min'] !== '' && $input['duration_min'] !== null) {
-            if (!is_numeric($input['duration_min']) || (int) $input['duration_min'] < 5 || (int) $input['duration_min'] > 240) {
-                throw new \InvalidArgumentException('La durée par défaut doit être comprise entre 5 et 240 minutes.');
+            if (!is_numeric($input['duration_min']) || (int) $input['duration_min'] < 5 || (int) $input['duration_min'] > 60) {
+                throw new \InvalidArgumentException('La durée par défaut doit être comprise entre 5 et 60 minutes.');
             }
             $duration = (int) $input['duration_min'];
         }

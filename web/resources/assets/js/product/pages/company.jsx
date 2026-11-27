@@ -10,6 +10,7 @@ import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card, badgeLink } from '../ui/misc';
+import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { Reminders } from './reminders';
@@ -1020,8 +1021,8 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
 function WebinarDefaults({ company, reload }) {
     const cur = company.webinar_defaults ?? {};
     const [voice, setVoice] = useState(cur.voice || '__platform__');
-    const [durationMin, setDurationMin] = useState(cur.duration_min ? String(cur.duration_min) : '');
-    const [timezone, setTimezone] = useState(cur.timezone || '');
+    const [durationMin, setDurationMin] = useState(cur.duration_min ? String(cur.duration_min) : '__platform__');
+    const [timezone, setTimezone] = useState(cur.timezone || '__platform__');
     const [instructions, setInstructions] = useState(cur.presenter_instructions || '');
     const [ctaLabel, setCtaLabel] = useState(cur.cta_label || '');
     const [ctaUrl, setCtaUrl] = useState(cur.cta_url || '');
@@ -1030,8 +1031,8 @@ function WebinarDefaults({ company, reload }) {
     useEffect(() => {
         const d = company.webinar_defaults ?? {};
         setVoice(d.voice || '__platform__');
-        setDurationMin(d.duration_min ? String(d.duration_min) : '');
-        setTimezone(d.timezone || '');
+        setDurationMin(d.duration_min ? String(d.duration_min) : '__platform__');
+        setTimezone(d.timezone || '__platform__');
         setInstructions(d.presenter_instructions || '');
         setCtaLabel(d.cta_label || '');
         setCtaUrl(d.cta_url || '');
@@ -1043,8 +1044,8 @@ function WebinarDefaults({ company, reload }) {
         try {
             await api('PUT', `/api/workspaces/${company.id}/webinar-defaults`, {
                 voice: voice === '__platform__' ? '' : voice,
-                duration_min: durationMin ? Number(durationMin) : null,
-                timezone,
+                duration_min: durationMin === '__platform__' ? null : Number(durationMin),
+                timezone: timezone === '__platform__' ? '' : timezone,
                 presenter_instructions: instructions,
                 cta_label: ctaLabel,
                 cta_url: ctaUrl,
@@ -1089,11 +1090,21 @@ function WebinarDefaults({ company, reload }) {
                     </div>
                     <div className="grid gap-1.5">
                         <Label htmlFor="wd-dur">{__('Duration (min)')}</Label>
-                        <Input id="wd-dur" type="number" min={5} max={240} value={durationMin} onChange={(e) => setDurationMin(e.target.value)} placeholder="30" />
+                        <Select
+                            id="wd-dur"
+                            value={durationMin}
+                            onValueChange={setDurationMin}
+                            options={webinarDurationOptions({ current: cur.duration_min, includePlatformDefault: true })}
+                        />
                     </div>
                     <div className="grid gap-1.5">
                         <Label htmlFor="wd-tz">{__('Time zone')}</Label>
-                        <Input id="wd-tz" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Europe/Paris" />
+                        <Select
+                            id="wd-tz"
+                            value={timezone}
+                            onValueChange={setTimezone}
+                            options={timezoneOptions({ current: cur.timezone, includePlatformDefault: true })}
+                        />
                     </div>
                 </div>
                 <div className="grid gap-1.5">
