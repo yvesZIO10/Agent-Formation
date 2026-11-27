@@ -623,6 +623,8 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
     const payload = data?.data ?? null;
     const [busyToolkit, setBusyToolkit] = useState(null);
     const [syncing, setSyncing] = useState(false);
+    const awaitingOAuthRef = useRef(false);
+    const autoSyncedRef = useRef(false);
 
     // Dynamic Composio catalog search & pagination state.
     const [query, setQuery] = useState('');
@@ -716,8 +718,9 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
             });
             const url = res?.data?.redirect_url;
             if (url) {
+                awaitingOAuthRef.current = true;
                 window.open(url, '_blank', 'noopener,noreferrer');
-                toast.success(__('Complete the sign-in in the Composio window, then click Refresh status.'));
+                toast.success(__('Complete the sign-in in the Composio window. Status will refresh automatically when you return.'));
             }
             await reload();
             setCatalogNonce((n) => n + 1);
@@ -728,19 +731,44 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
         }
     };
 
-    const sync = async () => {
+    const sync = async (silent = false) => {
         setSyncing(true);
         try {
             await api('POST', `${path}/sync`);
             await reload();
             setCatalogNonce((n) => n + 1);
-            toast.success(__('Composio connections synchronized.'));
+            if (!silent) {
+                toast.success(__('Composio connections synchronized.'));
+            }
         } catch (err) {
-            toast.error(humanError(err));
+            if (!silent) {
+                toast.error(humanError(err));
+            }
         } finally {
             setSyncing(false);
         }
     };
+
+    // Auto-sync when returning from Composio OAuth callback or refocusing the tab after Connect.
+    useEffect(() => {
+        if (!payload?.configured) {
+            return undefined;
+        }
+        const params = new URLSearchParams(window.location.search);
+        const returnedFromOAuth = params.has('connectedAccountId') || params.has('status') || params.has('connected_account_id');
+        if (returnedFromOAuth && !autoSyncedRef.current) {
+            autoSyncedRef.current = true;
+            sync(true);
+        }
+        const onFocus = () => {
+            if (awaitingOAuthRef.current) {
+                awaitingOAuthRef.current = false;
+                sync(true);
+            }
+        };
+        window.addEventListener('focus', onFocus);
+        return () => window.removeEventListener('focus', onFocus);
+    }, [payload?.configured, path]);
 
     const disconnect = async (toolkit) => {
         setBusyToolkit(toolkit);
@@ -828,7 +856,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                 <Link to="/admin/settings/composio">{__('Configure in Admin')}</Link>
                             </Button>
                         )}
-                        <Button variant="outline" size="sm" busy={syncing} disabled={!payload.configured} onClick={sync}>
+                        <Button variant="outline" size="sm" busy={syncing} disabled={!payload.configured} onClick={() => sync(false)}>
                             {__('Refresh status')}
                         </Button>
                     </div>

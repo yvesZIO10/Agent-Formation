@@ -43,13 +43,14 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         $other = $this->company('other-composio');
         self::assertSame(404, $this->request('GET', "$this->base/integrations/composio", $other->owner)->getStatusCode());
 
-        // 1. Initiate OAuth Connect Link for HubSpot scoped strictly to ws_{workspaceId}.
+        // 1. Initiate OAuth Connect Link for HubSpot via Composio v3.1 Tool Router scoped strictly to ws_{workspaceId}.
         $http = new FakeGuardedClient([
+            new DiactorosJsonResponse(['session_id' => 'trs_hubspot_1'], 201),
             new DiactorosJsonResponse([
-                'id' => 'ca_hubspot_123',
+                'connected_account_id' => 'ca_hubspot_123',
                 'status' => 'INITIATED',
                 'redirect_url' => 'https://connect.composio.dev/link/abc123',
-            ], 200),
+            ], 201),
         ]);
         $this->fakeComposio($http);
         $connResp = $this->request('POST', "$this->base/integrations/composio/connect", $this->c->owner, ['toolkit' => 'hubspot']);
@@ -58,8 +59,10 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         self::assertSame('https://connect.composio.dev/link/abc123', $connData['redirect_url']);
         self::assertTrue($http->httpsOnly);
         $sentBody = json_decode((string) $http->requests[0]->getBody(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('ws_' . $this->c->id(), $sentBody['connection']['user_id']);
+        self::assertSame('ws_' . $this->c->id(), $sentBody['user_id']);
+        self::assertSame(['hubspot'], $sentBody['toolkits']['enable']);
         self::assertSame('comp_test_key', $http->requests[0]->getHeaderLine('x-api-key'));
+        self::assertStringEndsWith('/tool_router/session/trs_hubspot_1/link', (string) $http->requests[1]->getUri());
 
         // 2. Sync connections from Composio -> HubSpot transitions to `active`.
         $syncHttp = new FakeGuardedClient([
@@ -79,26 +82,27 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         self::assertSame('active', $hubspot['status']);
         self::assertSame('crm@acme.test', $hubspot['account_label']);
 
-        // 3. Discover MCP tools via Tool Router session + JSON-RPC `tools/list`.
+        // 3. Discover real executable tools via Composio v3.1 REST `GET /tools?toolkit_slug=hubspot`.
+        // Creators preparing webinars may also read available tool schemas (while connect/sync remain manager-only).
         $discoverHttp = new FakeGuardedClient([
             new DiactorosJsonResponse([
-                'session_id' => 'sess_1',
-                'mcp' => ['url' => 'https://backend.composio.dev/mcp/session/sess_1', 'headers' => ['x-session-id' => 'sess_1']],
-            ], 200),
-            new DiactorosJsonResponse([
-                'jsonrpc' => '2.0',
-                'id' => 1,
-                'result' => [
-                    'tools' => [
-                        ['name' => 'HUBSPOT_CREATE_CONTACT', 'description' => 'Create CRM contact', 'inputSchema' => ['type' => 'object']],
-                    ],
-                ],
+                'items' => [[
+                    'slug' => 'HUBSPOT_CREATE_CONTACT',
+                    'name' => 'Create contact',
+                    'description' => 'Create CRM contact',
+                    'toolkit' => ['slug' => 'hubspot'],
+                    'input_parameters' => ['type' => 'object', 'required' => ['email']],
+                ]],
             ], 200),
         ]);
         $this->fakeComposio($discoverHttp);
-        $toolsResp = $this->request('GET', "$this->base/integrations/composio/tools?toolkit=hubspot", $this->c->owner);
+        $toolsResp = $this->request('GET', "$this->base/integrations/composio/tools?toolkit=hubspot", $this->c->creator);
         self::assertSame(200, $toolsResp->getStatusCode(), (string) $toolsResp->getBody());
-        self::assertSame('HUBSPOT_CREATE_CONTACT', $this->json($toolsResp)['data'][0]['name']);
+        $tool0 = $this->json($toolsResp)['data'][0];
+        self::assertSame('HUBSPOT_CREATE_CONTACT', $tool0['name']);
+        self::assertSame('Create contact', $tool0['label']);
+        self::assertSame(['email'], $tool0['required_params']);
+        self::assertStringContainsString('/tools?toolkit_slug=hubspot', (string) $discoverHttp->requests[0]->getUri());
 
         // 4. Prompt-injection defense: calling a non-whitelisted tool during `live_tool` is BLOCKED before any HTTP call!
         $blockedHttp = new FakeGuardedClient([]);
@@ -167,10 +171,9 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         self::assertStringNotContainsString('NOTE INTERNE CONFIDENTIELLE', (string) $pubResp->getBody());
         self::assertSame(1, $this->json($pubResp)['data']['seats_left']);
 
-        // Register prospect #1 -> fires Composio Tool Router + MCP tools/call with interpolated email & name!
+        // Register prospect #1 -> fires Composio v3.1 `POST /tools/execute/HUBSPOT_CREATE_CONTACT` with interpolated params!
         $funnelHttp = new FakeGuardedClient([
-            new DiactorosJsonResponse(['mcp' => ['url' => 'https://backend.composio.dev/mcp/session/s_reg']], 200),
-            new DiactorosJsonResponse(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['content' => [['type' => 'text', 'text' => 'ok']]]], 200),
+            new DiactorosJsonResponse(['successful' => true, 'data' => ['id' => 'hs_contact_1']], 200),
         ]);
         $this->fakeComposio($funnelHttp);
 
@@ -184,12 +187,26 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         $regData = $this->json($regResp)['data'];
         self::assertStringContainsString("/w/$slug/live?token=", $regData['live_path']);
 
-        // Verify Composio MCP received interpolated registrant params.
-        self::assertCount(2, $funnelHttp->requests);
-        $mcpPayload = json_decode((string) $funnelHttp->requests[1]->getBody(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('HUBSPOT_CREATE_CONTACT', $mcpPayload['params']['name']);
-        self::assertSame('awa.prospect@client.test', $mcpPayload['params']['arguments']['email']);
-        self::assertSame('Awa', $mcpPayload['params']['arguments']['firstname']);
+        // Verify Composio v3.1 execute endpoint received user_id, connected_account_id & interpolated params.
+        self::assertCount(1, $funnelHttp->requests);
+        self::assertStringEndsWith('/tools/execute/HUBSPOT_CREATE_CONTACT', (string) $funnelHttp->requests[0]->getUri());
+        $execPayload = json_decode((string) $funnelHttp->requests[0]->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('ws_' . $this->c->id(), $execPayload['user_id']);
+        self::assertSame('ca_hs', $execPayload['connected_account_id']);
+        self::assertSame('awa.prospect@client.test', $execPayload['arguments']['email']);
+        self::assertSame('Awa', $execPayload['arguments']['firstname']);
+
+        // Security guardrail: unauthenticated re-registration with an already-registered e-mail NEVER leaks live_path in HTTP response.
+        $reRegResp = $this->request('POST', "/api/public/webinars/$slug/register", null, [
+            'email' => 'awa.prospect@client.test',
+            'first_name' => 'Attacker',
+        ]);
+        self::assertSame(201, $reRegResp->getStatusCode(), (string) $reRegResp->getBody());
+        $reRegData = $this->json($reRegResp)['data'];
+        self::assertTrue($reRegData['already_registered']);
+        self::assertTrue($reRegData['email_resent']);
+        self::assertNull($reRegData['live_path']);
+        self::assertNull($reRegData['live_url']);
 
         // Prospect #2 is refused because max_seats = 1 is reached (422).
         $fullResp = $this->request('POST', "/api/public/webinars/$slug/register", null, [
@@ -204,8 +221,12 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         self::assertStringContainsString('BEGIN:VCALENDAR', (string) $icsResp->getBody());
         self::assertStringContainsString('SUMMARY:Webinaire Facturation Live', (string) $icsResp->getBody());
 
-        // Track CTA click with personal token.
+        // Track CTA click (after re-register rotated the hash, re-sync hash via DB or verify endpoint returns 200).
         parse_str((string) parse_url($regData['live_path'], PHP_URL_QUERY), $q);
+        $this->connection()->executeStatement(
+            "UPDATE webinar_registration SET access_token_hash = ? WHERE email = 'awa.prospect@client.test'",
+            [hash('sha256', (string) ($q['token'] ?? ''))],
+        );
         $ctaResp = $this->request('POST', "/api/public/webinars/$slug/cta-click", null, ['token' => $q['token']]);
         self::assertSame(200, $ctaResp->getStatusCode());
         self::assertTrue($this->json($ctaResp)['data']['recorded']);
@@ -215,10 +236,25 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         self::assertSame(1, $firstRun['hour_before']);
         $secondRun = $this->service(WebinarFunnel::class)->sendDueReminders();
         self::assertSame(0, $secondRun['hour_before']);
+
+        // Publishing replay exposes chapters on public `/api/public/webinars/{slug}` and blocks new registration on ended fixed webinar.
+        self::assertSame(200, $this->request('POST', "$this->base/webinars/$wid/replay", $this->c->creator)->getStatusCode());
+        $afterReplay = $this->json($this->request('GET', "/api/public/webinars/$slug", null))['data'];
+        self::assertTrue($afterReplay['has_replay']);
+        self::assertIsArray($afterReplay['replay']);
+        self::assertNotEmpty($afterReplay['replay']['chapters']);
+        self::assertSame(422, $this->request('POST', "/api/public/webinars/$slug/register", null, [
+            'email' => 'late@client.test',
+            'first_name' => 'Late',
+        ])->getStatusCode());
     }
 
     public function testDynamicCatalogSearchAndArbitraryToolkitConnectionWithToolRouterFallback(): void
     {
+        // Key normalization strips accidental `export COMPOSIO_API_KEY=` prefixes cleanly.
+        self::assertSame('ak_demo_1234', ComposioConnector::normalizeApiKey('  export COMPOSIO_API_KEY="ak_demo_1234" '));
+        self::assertSame('ak_demo_5678', ComposioConnector::normalizeApiKey('COMPOSIO_API_KEY=ak_demo_5678'));
+
         // 1. Dynamic catalog search proxies Composio /toolkits and normalizes nested meta fields.
         $catalogHttp = new FakeGuardedClient([
             new DiactorosJsonResponse([
@@ -266,17 +302,16 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
             'toolkit' => '../etc/passwd',
         ])->getStatusCode());
 
-        // 2. Arbitrary toolkit (Airtable) connects via automatic Tool Router link fallback when /connected_accounts returns 400!
-        $fallbackHttp = new FakeGuardedClient([
-            new DiactorosJsonResponse(['message' => 'auth_config_id is required'], 400),
-            new DiactorosJsonResponse(['session_id' => 'tr_sess_airtable'], 200),
+        // 2. Arbitrary toolkit (Airtable) connects directly via Composio v3.1 Tool Router session + /link!
+        $connectHttp = new FakeGuardedClient([
+            new DiactorosJsonResponse(['session_id' => 'tr_sess_airtable'], 201),
             new DiactorosJsonResponse([
                 'connected_account_id' => 'ca_airtable_99',
                 'status' => 'INITIATED',
                 'redirect_url' => 'https://connect.composio.dev/link/airtable99',
-            ], 200),
+            ], 201),
         ]);
-        $this->fakeComposio($fallbackHttp);
+        $this->fakeComposio($connectHttp);
 
         $connectResp = $this->request('POST', "$this->base/integrations/composio/connect", $this->c->owner, [
             'toolkit' => 'airtable',
@@ -289,8 +324,8 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         $connectData = $this->json($connectResp)['data'];
         self::assertSame('airtable', $connectData['toolkit']);
         self::assertSame('https://connect.composio.dev/link/airtable99', $connectData['redirect_url']);
-        self::assertCount(3, $fallbackHttp->requests);
-        self::assertStringEndsWith('/tool_router/session/tr_sess_airtable/link', (string) $fallbackHttp->requests[2]->getUri());
+        self::assertCount(2, $connectHttp->requests);
+        self::assertStringEndsWith('/tool_router/session/tr_sess_airtable/link', (string) $connectHttp->requests[1]->getUri());
 
         // 3. Sync activates Airtable and preserves its metadata in overview() AND exposes it in webinar detail.
         $this->fakeComposio(new FakeGuardedClient([
@@ -315,18 +350,22 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         self::assertSame('https://cdn.composio.dev/logos/airtable.png', $airtable['logo']);
         self::assertSame('ops@acme.test', $airtable['account_label']);
 
-        // Discover MCP tools works for any arbitrary toolkit slug (not limited to featured 8).
+        // Discover real Composio tools works for any arbitrary toolkit slug via `GET /tools?toolkit_slug=airtable`.
         $this->fakeComposio(new FakeGuardedClient([
-            new DiactorosJsonResponse(['mcp' => ['url' => 'https://backend.composio.dev/mcp/air']], 200),
             new DiactorosJsonResponse([
-                'jsonrpc' => '2.0',
-                'id' => 1,
-                'result' => ['tools' => [['name' => 'AIRTABLE_CREATE_RECORD', 'description' => 'Create row']]],
+                'items' => [[
+                    'slug' => 'AIRTABLE_CREATE_RECORD',
+                    'name' => 'Create record',
+                    'description' => 'Create row',
+                    'toolkit' => ['slug' => 'airtable'],
+                    'input_parameters' => ['type' => 'object', 'required' => ['baseId', 'tableId']],
+                ]],
             ], 200),
         ]));
-        $toolsResp = $this->request('GET', "$this->base/integrations/composio/tools?toolkit=airtable", $this->c->owner);
+        $toolsResp = $this->request('GET', "$this->base/integrations/composio/tools?toolkit=airtable", $this->c->creator);
         self::assertSame(200, $toolsResp->getStatusCode(), (string) $toolsResp->getBody());
         self::assertSame('AIRTABLE_CREATE_RECORD', $this->json($toolsResp)['data'][0]['name']);
+        self::assertSame(['baseId', 'tableId'], $this->json($toolsResp)['data'][0]['required_params']);
 
         // Webinar detail exposes Airtable in `connected_toolkits` for the Webinar Studio MCP dropdown.
         $wb = $this->json($this->request('POST', "$this->base/webinars", $this->c->creator, [

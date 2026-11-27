@@ -859,6 +859,27 @@ export function AppShell() {
     const session = user ? { user, role: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, reload } : null;
     const conversations = useThreads(session);
     const chat = pathname.startsWith('/app/chat');
+    // Apply the account-persisted display theme when the browser has no explicit local override.
+    const accountTheme = user?.preferences?.theme;
+    useEffect(() => {
+        if (!accountTheme) {
+            return;
+        }
+        try {
+            if (localStorage.getItem('mode_preference')) {
+                return;
+            }
+        } catch {
+            // Fall through and apply account theme.
+        }
+        const resolved = accountTheme === 'system'
+            ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+            : accountTheme;
+        if (resolved === 'light' || resolved === 'dark') {
+            document.documentElement.dataset.mode = resolved;
+        }
+    }, [accountTheme]);
+
     // The colour of the company, over its whole space, as long as one is in it.
     const accent = user?.workspace && !user.workspace.is_personal ? user.workspace.appearance?.accent : null;
     useEffect(() => {

@@ -89,6 +89,7 @@ final class WebinarFunnel
             'registrations_count' => $registered,
             'cta' => is_array($cta) ? $cta : null,
             'has_replay' => is_array($replay) && $replay !== [],
+            'replay' => is_array($replay) && $replay !== [] ? $replay : null,
             'ics_path' => '/api/public/webinars/' . rawurlencode((string) $row['slug']) . '/ics',
             'company' => [
                 'name' => $workspace->getName()->value,
@@ -131,6 +132,9 @@ final class WebinarFunnel
         if ($row === null) {
             throw new InvalidArgumentException('Ce webinaire est introuvable ou n’est pas ouvert aux inscriptions.');
         }
+        if ((string) $row['status'] === Webinars::ENDED && (string) $row['schedule_mode'] === Webinars::SCHEDULE_FIXED) {
+            throw new InvalidArgumentException('Ce webinaire est terminé. Consultez le replay directement sur cette page.');
+        }
 
         $email = $member !== null
             ? strtolower(trim($member->getEmail()->value))
@@ -172,6 +176,49 @@ final class WebinarFunnel
         $token = bin2hex(random_bytes(24));
         $tokenHash = hash('sha256', $token);
         $now = self::nowSql();
+        $slugClean = (string) $row['slug'];
+        $icsPath = '/api/public/webinars/' . rawurlencode($slugClean) . '/ics';
+
+        // Security guardrail: an unauthenticated caller re-submitting an already-registered
+        // e-mail NEVER receives a live access token in the HTTP response (prevents impersonation).
+        // A fresh personal access link is sent exclusively to the registrant's mailbox.
+        if ($already && $member === null) {
+            $regIdBytes = (string) $existing['id'];
+            $this->db->update(
+                'webinar_registration',
+                ['access_token_hash' => $tokenHash],
+                ['id' => $regIdBytes],
+                ['id' => ParameterType::BINARY],
+            );
+            $liveUrl = $this->urls->forPath("/w/{$slugClean}/live") . '?token=' . $token;
+            $ics = $this->buildIcs($row, $liveUrl);
+            $this->emails->sendTemplate(
+                $email,
+                'webinar.twig',
+                [
+                    'locale' => 'fr-FR',
+                    'subject' => 'Votre lien d’accès au webinaire : ' . $row['title'],
+                    'heading' => 'Voici votre nouveau lien d’accès personnel',
+                    'body' => sprintf(
+                        "Bonjour %s,\n\nVous êtes déjà inscrit(e) au webinaire « %s ».\nUtilisez ce lien personnel pour rejoindre la salle en direct.",
+                        $firstName,
+                        (string) $row['title'],
+                    ),
+                    'cta_label' => 'Accéder à la salle du webinaire',
+                    'url' => $liveUrl,
+                ],
+                [new Attachment($ics['content'], $ics['filename'], 'text/calendar')],
+            );
+
+            return [
+                'registration_id' => Uuid::fromBytes($regIdBytes)->toString(),
+                'live_path' => null,
+                'live_url' => null,
+                'ics_path' => $icsPath,
+                'already_registered' => true,
+                'email_resent' => true,
+            ];
+        }
 
         if ($already) {
             $regIdBytes = (string) $existing['id'];
@@ -204,7 +251,6 @@ final class WebinarFunnel
             ]);
         }
 
-        $slugClean = (string) $row['slug'];
         $livePath = "/w/{$slugClean}/live?token={$token}";
         $liveUrl = $this->urls->forPath("/w/{$slugClean}/live") . '?token=' . $token;
         $ics = $this->buildIcs($row, $liveUrl);
@@ -253,8 +299,9 @@ final class WebinarFunnel
             'registration_id' => Uuid::fromBytes($regIdBytes)->toString(),
             'live_path' => $livePath,
             'live_url' => $liveUrl,
-            'ics_path' => '/api/public/webinars/' . rawurlencode($slugClean) . '/ics',
+            'ics_path' => $icsPath,
             'already_registered' => $already,
+            'email_resent' => false,
         ];
     }
 
@@ -362,13 +409,21 @@ final class WebinarFunnel
             $deltaSec = $startsAt->getTimestamp() - $now->getTimestamp();
 
             if ($deltaSec <= 600 && $deltaSec >= -900 && ($mask & self::MASK_START) === 0) {
+                $freshToken = bin2hex(random_bytes(24));
+                $this->db->update(
+                    'webinar_registration',
+                    ['access_token_hash' => hash('sha256', $freshToken)],
+                    ['id' => (string) $row['reg_id']],
+                    ['id' => ParameterType::BINARY],
+                );
+                $directLiveUrl = $this->urls->forPath('/w/' . (string) $row['slug'] . '/live') . '?token=' . $freshToken;
                 $this->emails->sendTemplate((string) $row['email'], 'webinar.twig', [
                     'locale' => 'fr-FR',
                     'subject' => 'C’est parti : ' . $row['title'],
                     'heading' => 'Le webinaire démarre maintenant',
-                    'body' => sprintf("Bonjour %s,\n\nVotre session « %s » commence. Rejoignez l'animateur IA dans la salle live.", (string) $row['first_name'], (string) $row['title']),
+                    'body' => sprintf("Bonjour %s,\n\nVotre session « %s » commence. Rejoignez directement l'animateur IA dans la salle live.", (string) $row['first_name'], (string) $row['title']),
                     'cta_label' => 'Rejoindre le direct',
-                    'url' => $publicUrl,
+                    'url' => $directLiveUrl,
                 ]);
                 $this->setMask((string) $row['reg_id'], $mask | self::MASK_START);
                 $stats['starting']++;

@@ -41,10 +41,15 @@ class ComposioIntegrationRequestHandler extends WorkspaceApi implements RequestH
     {
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
-        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_MANAGE, $user, $request->getAttribute('id'));
-
         $method = $request->getMethod();
         $path = $request->getUri()->getPath();
+
+        // Creators preparing webinars may read available action schemas for a toolkit;
+        // OAuth connect/disconnect/sync/catalog remain restricted to company managers.
+        $requiredPermission = ($method === RequestMethod::GET->value && str_ends_with($path, '/tools'))
+            ? Permission::TRAINING_REQUEST
+            : Permission::WORKSPACE_MANAGE;
+        $workspace = $this->ac->getGrantedWorkspace($requiredPermission, $user, $request->getAttribute('id'));
 
         try {
             if ($method === RequestMethod::GET->value && str_ends_with($path, '/catalog')) {
@@ -81,8 +86,9 @@ class ComposioIntegrationRequestHandler extends WorkspaceApi implements RequestH
             if ($method === RequestMethod::GET->value && str_ends_with($path, '/tools')) {
                 $query = $request->getQueryParams();
                 $tk = is_string($query['toolkit'] ?? null) && trim($query['toolkit']) !== '' ? [trim($query['toolkit'])] : [];
+                $search = is_string($query['search'] ?? null) ? trim($query['search']) : '';
 
-                return new JsonResponse(['data' => $this->composio->discoverTools($workspace, $tk)], headers: ['Cache-Control' => 'no-store']);
+                return new JsonResponse(['data' => $this->composio->discoverTools($workspace, $tk, $search)], headers: ['Cache-Control' => 'no-store']);
             }
 
             if ($method === RequestMethod::DELETE->value) {
