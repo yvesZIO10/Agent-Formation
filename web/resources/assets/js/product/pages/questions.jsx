@@ -292,16 +292,8 @@ export function LessonQuestions({ path, lesson, playing, now, onJump, initial = 
     );
 }
 
-/** « Questions à traiter » (lot 6, palier 5, PR 3): those with no answer kept, the oldest first. */
-export function QuestionsToHandle() {
-    const { role, workspace } = useSession();
-    const allowed = canSeeTeams(role);
-    const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/questions`) : null), workspace.id);
+export function QuestionsPanel({ data, error, loading, reload, base }) {
     const [search, setSearch] = useSearchParams();
-    if (!allowed) {
-        return <><PageHeader title={__('Questions')} /><Forbidden /></>;
-    }
     const items = data?.data ?? [];
     const course = search.get('course');
     const id = search.get('question');
@@ -309,31 +301,43 @@ export function QuestionsToHandle() {
         setSearch({});
         reload();
     };
+    return course && id
+        ? (
+            <Card className="max-w-3xl p-4 sm:p-5">
+                <QuestionThread path={`${base}/catalogue/${course}`} id={id} onBack={close} onChanged={reload} />
+            </Card>
+        )
+        : (
+            <>
+                {loading && !data && <Loading />}
+                {error && <LoadError error={error} retry={reload} />}
+                {data && items.length === 0 && (
+                    <EmptyState icon={MessageCircleQuestion} title={__('Nothing to answer')}>{__('Every question has its answer kept.')}</EmptyState>
+                )}
+                {items.length > 0 && (
+                    <Card className="max-w-3xl p-2">
+                        <ul className="grid gap-0.5">
+                            {items.map((q) => <QuestionRow key={q.id} question={q} course onOpen={(one) => setSearch({ course: one.course.id, question: one.id })} />)}
+                        </ul>
+                    </Card>
+                )}
+            </>
+        );
+}
+
+/** « Questions à traiter » (lot 6, palier 5, PR 3): those with no answer kept, the oldest first. */
+export function QuestionsToHandle() {
+    const { role, workspace } = useSession();
+    const allowed = canSeeTeams(role);
+    const base = `/api/workspaces/${workspace.id}`;
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/questions`) : null), workspace.id);
+    if (!allowed) {
+        return <><PageHeader title={__('Questions')} /><Forbidden /></>;
+    }
     return (
         <>
             <PageHeader title={__('Questions to answer')} description={__('The questions of the learners with no answer kept yet, the oldest first.')} />
-            {course && id
-                ? (
-                    <Card className="max-w-3xl p-4 sm:p-5">
-                        <QuestionThread path={`${base}/catalogue/${course}`} id={id} onBack={close} onChanged={reload} />
-                    </Card>
-                )
-                : (
-                    <>
-                        {loading && !data && <Loading />}
-                        {error && <LoadError error={error} retry={reload} />}
-                        {data && items.length === 0 && (
-                            <EmptyState icon={MessageCircleQuestion} title={__('Nothing to answer')}>{__('Every question has its answer kept.')}</EmptyState>
-                        )}
-                        {items.length > 0 && (
-                            <Card className="max-w-3xl p-2">
-                                <ul className="grid gap-0.5">
-                                    {items.map((q) => <QuestionRow key={q.id} question={q} course onOpen={(one) => setSearch({ course: one.course.id, question: one.id })} />)}
-                                </ul>
-                            </Card>
-                        )}
-                    </>
-                )}
+            <QuestionsPanel data={data} error={error} loading={loading} reload={reload} base={base} />
         </>
     );
 }

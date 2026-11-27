@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, CalendarClock, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, Flag, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, Menu, MessageCircleQuestion, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Radio, Route as RouteIcon, Search, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound,
+    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Radio, Route as RouteIcon, Search, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -138,11 +138,12 @@ function navigation(role, leads) {
             canSeeTeams(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
         ] },
         { title: __('Follow'), entries: [
-            canFollow(role, leads) && { to: '/app/assignments', label: __('Assignments'), icon: CalendarClock },
-            canFollow(role, leads) && { to: '/app/tracking', label: __('Tracking'), icon: ChartNoAxesColumn },
-            canSeeTeams(role) && { to: '/app/questions', label: __('Questions'), icon: MessageCircleQuestion },
-            canSeeTeams(role) && { to: '/app/moderation', label: __('To moderate'), icon: Flag },
-            canManage(role) && { to: '/app/certificates/company', label: __('Certificates'), icon: ShieldCheck },
+            canFollow(role, leads) && {
+                to: '/app/tracking',
+                label: __('Tracking & operations'),
+                icon: ChartNoAxesColumn,
+                match: ['/app/tracking', '/app/assignments', '/app/questions', '/app/moderation', '/app/certificates/company'],
+            },
         ] },
         { title: __('Company'), entries: [
             canManage(role) && { to: '/app/members', label: __('Members & teams'), icon: Users, match: ['/app/members', '/app/invitations', '/app/teams'] },

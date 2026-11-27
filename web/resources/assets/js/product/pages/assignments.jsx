@@ -53,7 +53,7 @@ function Plan({ submission, due = '', mandatory: initial = true }) {
 
 const plan = ({ due_on, mandatory }) => ({ due_on: due_on || null, mandatory: mandatory === '1' });
 
-function CreateAssignment({ base, reload, whole }) {
+export function CreateAssignment({ base, reload, whole }) {
     const [open, setOpen] = useState(false);
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -147,25 +147,11 @@ const targetOf = (a) => (a.target === 'company'
     ? __('The whole company')
     : a.target === 'team' ? __('Team :name', { name: a.team?.name ?? '' }) : a.user?.name ?? '—');
 
-/** The assignments of the company, for who builds the courses (lot 6, palier 4). */
-export function Assignments() {
-    const { role, leads, workspace } = useSession();
-    const allowed = canFollow(role, leads);
-    // A learner marked lead assigns to their teams only.
-    const whole = canSeeTeams(role);
-    const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/assignments`) : null), workspace.id);
-
-    if (!allowed) {
-        return <><PageHeader title={__('Assignments')} /><Forbidden /></>;
-    }
+export function AssignmentsPanel({ data, error, loading, reload, base }) {
     const assignments = data?.data ?? [];
 
     return (
         <>
-            <PageHeader title={__('Assignments')} description={whole ? __('Who follows what, and by when. A team’s assignment follows its members.') : __('What your teams follow, and by when. A team’s assignment follows its members.')}>
-                <CreateAssignment base={base} whole={whole} reload={reload} />
-            </PageHeader>
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && assignments.length === 0 && (
@@ -207,6 +193,29 @@ export function Assignments() {
                     </ul>
                 </Card>
             )}
+        </>
+    );
+}
+
+/** The assignments of the company, for who builds the courses (lot 6, palier 4). */
+export function Assignments() {
+    const { role, leads, workspace } = useSession();
+    const allowed = canFollow(role, leads);
+    // A learner marked lead assigns to their teams only.
+    const whole = canSeeTeams(role);
+    const base = `/api/workspaces/${workspace.id}`;
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/assignments`) : null), workspace.id);
+
+    if (!allowed) {
+        return <><PageHeader title={__('Assignments')} /><Forbidden /></>;
+    }
+
+    return (
+        <>
+            <PageHeader title={__('Assignments')} description={whole ? __('Who follows what, and by when. A team’s assignment follows its members.') : __('What your teams follow, and by when. A team’s assignment follows its members.')}>
+                <CreateAssignment base={base} whole={whole} reload={reload} />
+            </PageHeader>
+            <AssignmentsPanel data={data} error={error} loading={loading} reload={reload} base={base} />
         </>
     );
 }
