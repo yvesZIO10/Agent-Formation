@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Award, BookOpen, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, ListVideo, Lock, MessageSquare, Paperclip, Radio, Sparkles, StickyNote, X } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, ListVideo, Lock, Maximize2, MessageSquare, Minimize2, Paperclip, Radio, Sparkles, StickyNote, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -464,6 +464,164 @@ function useVisibleRailHeight(enabled, ref) {
     return height;
 }
 
+const RAIL_WIDTH_KEY = 'course-assistant-rail-width-v1';
+const RAIL_MIN_WIDTH = 340;
+const RAIL_DEFAULT_WIDTH = 420;
+const RAIL_MAX_HARD = 880;
+
+/** Tracks lg+ breakpoint so resizable horizontal widths only apply in desktop side-by-side layout. */
+function useIsDesktop() {
+    const [desktop, setDesktop] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
+    useEffect(() => {
+        const mq = window.matchMedia('(min-width: 1024px)');
+        const sync = () => setDesktop(mq.matches);
+        sync();
+        mq.addEventListener('change', sync);
+        return () => mq.removeEventListener('change', sync);
+    }, []);
+    return desktop;
+}
+
+/**
+ * Smooth pointer-driven horizontal resize for the docked Assistant chat panel:
+ * drag the left divider to widen/narrow, double-click to reset, or click the header toggle.
+ */
+function useResizableRailWidth(containerRef) {
+    const [width, setWidth] = useState(() => {
+        try {
+            const stored = Number(localStorage.getItem(RAIL_WIDTH_KEY));
+            if (Number.isFinite(stored) && stored >= RAIL_MIN_WIDTH && stored <= RAIL_MAX_HARD) {
+                return stored;
+            }
+        } catch {
+            // Ignore storage errors.
+        }
+        return RAIL_DEFAULT_WIDTH;
+    });
+    const [resizing, setResizing] = useState(false);
+
+    const maxAllowed = useCallback(() => {
+        const containerWidth = containerRef.current?.clientWidth || window.innerWidth;
+        return Math.min(RAIL_MAX_HARD, Math.max(500, Math.floor(containerWidth * 0.65)));
+    }, [containerRef]);
+
+    const persist = useCallback((next) => {
+        try {
+            localStorage.setItem(RAIL_WIDTH_KEY, String(next));
+        } catch {
+            // Ignore storage errors.
+        }
+    }, []);
+
+    const clamp = useCallback((next) => Math.round(Math.min(maxAllowed(), Math.max(RAIL_MIN_WIDTH, next))), [maxAllowed]);
+
+    // Re-clamp cleanly if the browser window shrinks.
+    useEffect(() => {
+        const onResize = () => setWidth((cur) => Math.min(maxAllowed(), Math.max(RAIL_MIN_WIDTH, cur)));
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, [maxAllowed]);
+
+    const startResize = useCallback((event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const startX = event.clientX;
+        const startWidth = width;
+        let latest = startWidth;
+        setResizing(true);
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+
+        const onMove = (ev) => {
+            latest = clamp(startWidth + (startX - ev.clientX));
+            setWidth(latest);
+        };
+        const onUp = () => {
+            setResizing(false);
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+            persist(latest);
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+    }, [clamp, persist, width]);
+
+    const isWide = width >= 540;
+    const toggleWide = useCallback(() => {
+        setWidth((cur) => {
+            const next = cur >= 540 ? RAIL_DEFAULT_WIDTH : clamp(Math.max(600, Math.floor((containerRef.current?.clientWidth || window.innerWidth) * 0.52)));
+            persist(next);
+            return next;
+        });
+    }, [clamp, containerRef, persist]);
+
+    const resetWidth = useCallback(() => {
+        setWidth(RAIL_DEFAULT_WIDTH);
+        persist(RAIL_DEFAULT_WIDTH);
+    }, [persist]);
+
+    const stepWidth = useCallback((delta) => {
+        setWidth((cur) => {
+            const next = clamp(cur + delta);
+            persist(next);
+            return next;
+        });
+    }, [clamp, persist]);
+
+    return { width, resizing, isWide, startResize, toggleWide, resetWidth, stepWidth };
+}
+
+/** Tactile vertical drag divider along the left edge of the docked chat panel. */
+function RailResizeHandle({ resizing, onPointerDown, onDoubleClick, onStep }) {
+    return (
+        <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={__('Resize assistant panel')}
+            tabIndex={0}
+            title={__('Drag to resize · Double-click to reset')}
+            data-testid="assistant-rail-resize"
+            onPointerDown={onPointerDown}
+            onDoubleClick={onDoubleClick}
+            onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    onStep(28);
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    onStep(-28);
+                } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    onDoubleClick();
+                }
+            }}
+            className="group relative z-10 hidden w-2 -ml-1 shrink-0 cursor-col-resize select-none items-center justify-center focus-visible:outline-none lg:flex"
+        >
+            <span
+                className={cn(
+                    'h-full w-px transition-all duration-150',
+                    resizing ? 'w-[3px] bg-primary' : 'bg-hairline group-hover:w-[3px] group-hover:bg-primary/60 group-focus-visible:w-[3px] group-focus-visible:bg-primary',
+                )}
+            />
+            <span
+                className={cn(
+                    'pointer-events-none absolute top-1/2 flex h-10 w-1.5 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-full border border-stroke bg-surface shadow-xs transition-opacity duration-150',
+                    resizing ? 'opacity-100 border-primary/50' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
+                )}
+                aria-hidden
+            >
+                <span className="size-0.5 rounded-full bg-label-3" />
+                <span className="size-0.5 rounded-full bg-label-3" />
+                <span className="size-0.5 rounded-full bg-label-3" />
+            </span>
+        </div>
+    );
+}
+
 /**
  * A course as a learner follows it: its page, then its lessons one after the
  * other. The preview records nothing; the catalogue hands `onStart`, which
@@ -498,7 +656,18 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     const [railTab, setRailTab] = useState('assistant');
     const at = useRef(0);
     const top = useRef(null);
+    const splitRef = useRef(null);
     const railRef = useRef(null);
+    const isDesktop = useIsDesktop();
+    const {
+        width: railWidth,
+        resizing: railResizing,
+        isWide: railWide,
+        startResize: startRailResize,
+        toggleWide: toggleRailWide,
+        resetWidth: resetRailWidth,
+        stepWidth: stepRailWidth,
+    } = useResizableRailWidth(splitRef);
     const dynamicRailHeight = useVisibleRailHeight(!split && Boolean(assistant && workspace?.id) && railOpen, railRef);
     const lessons = course.sections.flatMap((s) => s.lessons);
     const index = lessons.findIndex((l) => l.id === current);
@@ -550,10 +719,22 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     const finished = cheer && <Finished to={certificatesTo} />;
 
     const showDockedAssistant = Boolean(assistant && workspace?.id);
-    const closeRailBtn = (
-        <IconButton size="sm" label={__('Close panel')} onClick={() => setRailOpen(false)} data-testid="close-assistant-rail">
-            <X />
-        </IconButton>
+    const railHeaderActions = (
+        <>
+            {isDesktop && (
+                <IconButton
+                    size="sm"
+                    label={railWide ? __('Restore width') : __('Widen panel')}
+                    onClick={toggleRailWide}
+                    data-testid="toggle-assistant-rail-width"
+                >
+                    {railWide ? <Minimize2 /> : <Maximize2 />}
+                </IconButton>
+            )}
+            <IconButton size="sm" label={__('Close panel')} onClick={() => setRailOpen(false)} data-testid="close-assistant-rail">
+                <X />
+            </IconButton>
+        </>
     );
 
     // The page of the course, before the first lesson (with Assistant docked right beside it).
@@ -652,11 +833,13 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
             <aside
                 ref={railRef}
                 aria-label={__('Assistant')}
-                style={!split && dynamicRailHeight ? { height: `${dynamicRailHeight}px` } : undefined}
+                style={split
+                    ? (isDesktop ? { width: `${railWidth}px` } : undefined)
+                    : (dynamicRailHeight ? { height: `${dynamicRailHeight}px` } : undefined)}
                 className={cn(
                     'flex min-h-0 flex-col overflow-hidden bg-surface',
                     split
-                        ? 'h-[520px] shrink-0 border-t border-hairline lg:h-full lg:w-[25rem] xl:w-[27rem] lg:border-t-0 lg:border-l'
+                        ? 'h-[520px] shrink-0 border-t border-hairline lg:h-full lg:border-t-0'
                         : 'h-[540px] rounded-xl border border-stroke lg:sticky lg:top-4',
                 )}
                 data-testid="course-assistant-rail"
@@ -667,22 +850,34 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     onSource={(source) => jump(source.lesson, source.start_ms ?? 0)}
                     linkOf={assistantLink}
                     mode="docked"
-                    headerRight={closeRailBtn}
+                    headerRight={railHeaderActions}
                 />
             </aside>
         ) : null;
 
         if (split) {
             return (
-                <div className="subtle-scroll flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+                <div ref={splitRef} className="subtle-scroll flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
                     <div className="subtle-scroll min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{overviewBody}</div>
+                    {overviewRail && (
+                        <RailResizeHandle
+                            resizing={railResizing}
+                            onPointerDown={startRailResize}
+                            onDoubleClick={resetRailWidth}
+                            onStep={stepRailWidth}
+                        />
+                    )}
                     {overviewRail}
                 </div>
             );
         }
 
         return (
-            <div className={cn('grid grid-cols-1 items-start gap-6', showDockedAssistant && railOpen && 'lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_26rem]')}>
+            <div
+                ref={splitRef}
+                style={showDockedAssistant && railOpen && isDesktop ? { gridTemplateColumns: `minmax(0, 1fr) ${railWidth}px` } : undefined}
+                className="grid grid-cols-1 items-start gap-6"
+            >
                 <div className="min-w-0">{overviewBody}</div>
                 {overviewRail}
             </div>
@@ -959,11 +1154,13 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
             <aside
                 ref={railRef}
                 aria-label={railTab === 'assistant' ? __('Assistant') : __('Programme')}
-                style={!split && dynamicRailHeight ? { height: `${dynamicRailHeight}px` } : undefined}
+                style={split
+                    ? (isDesktop ? { width: `${railWidth}px` } : undefined)
+                    : (dynamicRailHeight ? { height: `${dynamicRailHeight}px` } : undefined)}
                 className={cn(
                     'flex min-h-0 flex-col overflow-hidden bg-surface',
                     split
-                        ? 'h-[540px] shrink-0 border-t border-hairline lg:h-full lg:w-[25rem] xl:w-[27rem] lg:border-t-0 lg:border-l'
+                        ? 'h-[540px] shrink-0 border-t border-hairline lg:h-full lg:border-t-0'
                         : 'h-[560px] rounded-xl border border-stroke lg:sticky lg:top-4',
                 )}
                 data-testid="course-assistant-rail"
@@ -977,11 +1174,11 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                         linkOf={assistantLink}
                         mode="docked"
                         headerLeft={railTabs}
-                        headerRight={closeRailBtn}
+                        headerRight={railHeaderActions}
                     />
                 </div>
                 <div className={cn('flex min-h-0 flex-1 flex-col', railTab !== 'programme' && 'hidden')}>
-                    <ChatHeader left={railTabs} right={closeRailBtn} bordered compact />
+                    <ChatHeader left={railTabs} right={railHeaderActions} bordered compact />
                     <div className="chat-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
                         <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} embedded />
                         {onRecord && community && (
@@ -1002,8 +1199,16 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
 
     if (split) {
         return (
-            <div className="subtle-scroll flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-testid="lesson-preview">
+            <div ref={splitRef} className="subtle-scroll flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-testid="lesson-preview">
                 <div className="subtle-scroll min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{lessonColumn}</div>
+                {showDockedAssistant && railOpen && (
+                    <RailResizeHandle
+                        resizing={railResizing}
+                        onPointerDown={startRailResize}
+                        onDoubleClick={resetRailWidth}
+                        onStep={stepRailWidth}
+                    />
+                )}
                 {lessonRightRail}
             </div>
         );
@@ -1012,9 +1217,11 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     return (
         <div className="scroll-mt-6">
             <div
+                ref={splitRef}
+                style={hasRightColumn && showDockedAssistant && isDesktop ? { gridTemplateColumns: `minmax(0, 1fr) ${railWidth}px` } : undefined}
                 className={cn(
                     'grid grid-cols-1 items-start gap-6',
-                    hasRightColumn && (showDockedAssistant ? 'lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_26rem]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'),
+                    hasRightColumn && !showDockedAssistant && 'lg:grid-cols-[minmax(0,1fr)_20rem]',
                 )}
                 data-testid="lesson-preview"
             >

@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Workspaces;
+
+use Assistant\Application\LearnerAssistant;
+use Conversation\Infrastructure\LiveSessions;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
+use Presentation\Exceptions\NotFoundException;
+use Presentation\Response\JsonResponse;
+use Presentation\Validation\Validator;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Ramsey\Uuid\Uuid;
+use RuntimeException;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * Opens a live WebRTC voice session for the Learner Assistant, strictly scoped
+ * to the courses this learner or marketplace buyer may read (no creator tools).
+ */
+#[Route(path: '/[uuid:id]/assistant/voice/session', method: RequestMethod::POST)]
+class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements RequestHandlerInterface
+{
+    public function __construct(
+        private WorkspaceAccessControl $ac,
+        private Validator $validator,
+        private LearnerAssistant $assistant,
+        private LiveSessions $sessions,
+        private Connection $db,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var UserEntity $user */
+        $user = $request->getAttribute(UserEntity::class);
+        $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
+        if ($workspace->getEntitledSubscription() === null) {
+            throw new HttpException(
+                message: 'This company has no active subscription.',
+                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                errorCode: 'subscription_required',
+            );
+        }
+        if ($this->assistant->askedToday($user) >= $this->assistant->settings()['daily_limit']) {
+            throw new HttpException(
+                message: 'You have asked every question of the day.',
+                statusCode: StatusCode::TOO_MANY_REQUESTS,
+                errorCode: 'too_many_questions',
+            );
+        }
+
+        $this->validator->validateRequest($request, ['sdp' => 'required|string|max:65536']);
+        $body = (array) $request->getParsedBody();
+        $courses = $this->assistant->readableIn($workspace, $user);
+        [$course, $lesson] = $this->resolveScope($body, $courses, $workspace);
+        $ctx = $this->assistant->voiceContext($workspace, $user, $courses, $course, $lesson);
+
+        try {
+            return new JsonResponse($this->sessions->openLearner(
+                (string) $body['sdp'],
+                $ctx['history'],
+                $ctx['reading'],
+                $ctx['extracts'],
+            ));
+        } catch (RuntimeException $e) {
+            throw new HttpException(
+                message: $e->getMessage(),
+                statusCode: StatusCode::SERVICE_UNAVAILABLE,
+                errorCode: 'voice_unavailable',
+            );
+        }
+    }
+
+    /**
+     * @param array<mixed> $body
+     * @param list<string> $courses
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function resolveScope(array $body, array $courses, WorkspaceEntity $workspace): array
+    {
+        $id = static fn(string $key): ?string => is_string($body[$key] ?? null) && Uuid::isValid($body[$key]) ? strtolower($body[$key]) : null;
+        $course = $id('course');
+        if ($course !== null && !in_array($course, $courses, true)) {
+            throw new NotFoundException(param: 'course');
+        }
+        $lesson = $course === null ? null : $id('lesson');
+        if ($lesson !== null) {
+            $found = $this->db->fetchOne(
+                'SELECT 1 FROM lesson l JOIN course_section s ON s.id = l.course_section_id WHERE l.id = ? AND s.course_id = ? AND l.workspace_id = ?',
+                [Uuid::fromString($lesson)->getBytes(), Uuid::fromString((string) $course)->getBytes(), $workspace->getId()->getValue()->getBytes()],
+                [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+            ) !== false;
+            if (!$found) {
+                throw new NotFoundException(param: 'lesson');
+            }
+        }
+
+        return [$course, $lesson];
+    }
+}

@@ -5892,5 +5892,9 @@
   "Attached to this moment of the video.": "Rattachée à ce moment de la vidéo.",
   "No note matches.": "Aucune note ne correspond.",
   "Volume": "Volume",
-  "Picture-in-Picture": "Image dans l'image"
+  "Picture-in-Picture": "Image dans l'image",
+  "Resize assistant panel": "Redimensionner le panneau assistant",
+  "Drag to resize · Double-click to reset": "Glisser pour redimensionner · Double-cliquer pour réinitialiser",
+  "Restore width": "Rétablir la largeur",
+  "Widen panel": "Élargir le panneau"
 }

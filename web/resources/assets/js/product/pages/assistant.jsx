@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
-    AlignLeft, BookOpen, Check, ChevronDown, Clapperboard, Download, FileText, HelpCircle, History, ListChecks, PlayCircle, Plus, Sparkles,
+    AlignLeft, AudioLines, BookOpen, Check, ChevronDown, Clapperboard, Download, FileText, HelpCircle, History, ListChecks, PlayCircle, Plus, Sparkles,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
@@ -13,6 +13,7 @@ import {
 } from '../ui/chat-primitives';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
+import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 
 /** « 1:05 », the moment of a step in its video. */
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
@@ -293,6 +294,8 @@ export function LearnerChat({
     className,
 }) {
     const compact = mode === 'docked';
+    const { pathname } = useLocation();
+    const voiceSession = useVoice();
     const { data, error, loading, reload } = useResource(
         () => api('GET', `/api/workspaces/${workspace.id}/assistant/questions`),
         `assistant-${workspace.id}`,
@@ -332,6 +335,55 @@ export function LearnerChat({
         }
         return courses.find((c) => c.id === selectedCourseId) ?? null;
     }, [course, courses, selectedCourseId]);
+
+    const voiceId = `assistant:${workspace.id}:${activeCourse?.id || 'all'}`;
+    const voiceHere = Boolean(
+        (voiceSession?.active && voiceSession?.owner?.id === voiceId)
+        || (voiceSession?.needsNotice && voiceSession?.pendingConversationId === voiceId),
+    );
+    const registerVoiceSink = voiceSession?.registerSink;
+
+    useEffect(() => {
+        if (!registerVoiceSink) return undefined;
+        return registerVoiceSink(voiceId, {
+            onEvent: (type, payload) => {
+                if (type === 'learner-user' && payload?.text) {
+                    setAsked((all) => {
+                        const rest = all.filter((q) => q.key !== 'voice-live-pending');
+                        return [...rest, {
+                            key: 'voice-live-pending',
+                            question: payload.text,
+                            answer: '',
+                            status: 'pending',
+                            sources: [],
+                            created_at: Math.floor(Date.now() / 1000),
+                        }];
+                    });
+                    viewportRef.current?.pin();
+                } else if (type === 'learner-exchange' && payload?.id) {
+                    setAsked((all) => {
+                        const rest = all.filter((q) => q.key !== 'voice-live-pending' && q.id !== payload.id);
+                        return [...rest, payload];
+                    });
+                    viewportRef.current?.pin();
+                }
+            },
+        });
+    }, [registerVoiceSink, voiceId]);
+
+    const startVoice = useCallback(() => {
+        voiceSession?.start({
+            id: voiceId,
+            path: `/api/workspaces/${workspace.id}/assistant`,
+            title: lesson?.title || activeCourse?.title || __('Assistant'),
+            returnTo: pathname,
+            mode: 'learner',
+            sessionBody: {
+                course: activeCourse?.id ?? undefined,
+                lesson: course && lesson ? lesson.id : undefined,
+            },
+        });
+    }, [voiceSession, voiceId, workspace.id, lesson, activeCourse, pathname, course]);
 
     const historyAll = data?.data ?? [];
     const kept = useMemo(() => {
@@ -554,7 +606,9 @@ export function LearnerChat({
         </DropdownMenu>
     ) : null;
 
-    const composer = (
+    const composer = voiceHere ? (
+        <VoiceConsole compact={compact} />
+    ) : (
         <ChatComposer
             textareaRef={textareaRef}
             text={draft}
@@ -639,12 +693,25 @@ export function LearnerChat({
                 </>
             )}
             rightActions={(
-                <ChatDictation
-                    size={compact ? 'sm' : 'default'}
-                    disabled={left === 0}
-                    endpoint={`/api/workspaces/${workspace.id}/assistant/transcriptions`}
-                    onText={(said) => setDraft((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))}
-                />
+                <>
+                    <ChatDictation
+                        size={compact ? 'sm' : 'default'}
+                        disabled={left === 0}
+                        endpoint={`/api/workspaces/${workspace.id}/assistant/transcriptions`}
+                        onText={(said) => setDraft((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))}
+                    />
+                    {voiceSession && (
+                        <IconButton
+                            size={compact ? 'sm' : 'default'}
+                            label={__('Talk')}
+                            onClick={startVoice}
+                            disabled={busy || left === 0}
+                            data-testid="assistant-live-voice"
+                        >
+                            <AudioLines />
+                        </IconButton>
+                    )}
+                </>
             )}
             panel={panelOpen ? <ChatComposerPanel items={panelItems} active={activeCmd} onChoose={choosePanelItem} onHover={setActiveCmd} /> : null}
         />

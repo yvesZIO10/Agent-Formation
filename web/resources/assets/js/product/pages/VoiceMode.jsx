@@ -69,6 +69,7 @@ const TOOL_LABELS = {
     call_app_api: 'Consultation de l\'application',
     update_progress: 'Mise à jour des étapes',
     ask_questions: 'Préparation des questions',
+    search_courses: 'Recherche dans vos formations',
 };
 
 const VIDEO_TOOL_SET = new Set([
@@ -90,6 +91,8 @@ const PAGE_LABELS = [
     ['/app/inspiration', 'Inspiration'],
     ['/app/training', 'Demandes de tuto'],
     ['/app/catalogue', 'Catalogue'],
+    ['/app/learn', 'Formation'],
+    ['/app/assistant', 'Assistant'],
     ['/app/my-courses', 'Mes formations'],
     ['/app/workstations', 'Postes'],
     ['/app/assignments', 'Attributions'],
@@ -407,6 +410,8 @@ export function VoiceProvider({ children }) {
             pause: { user: null, assistant: null },
             calls: [],
             usage: { input_tokens: 0, output_tokens: 0 },
+            lastUserQuestion: '',
+            lastSources: [],
             wasConnected: false,
         };
         runRef.current = run;
@@ -452,9 +457,10 @@ export function VoiceProvider({ children }) {
         };
 
         const postItemWithRetry = async (payload) => {
+            const fullPayload = { ...(target.sessionBody || {}), ...payload };
             for (let tries = 0; tries < 3; tries++) {
                 try {
-                    return await api('POST', `${target.path}/voice/items`, payload);
+                    return await api('POST', `${target.path}/voice/items`, fullPayload);
                 } catch (e) {
                     if (e?.status === 409 && tries < 2) {
                         await new Promise((r) => setTimeout(r, 350 * (tries + 1)));
@@ -477,11 +483,33 @@ export function VoiceProvider({ children }) {
             if (role === 'assistant' && FILLER_NOISE.test(text)) {
                 return;
             }
+            if (target.mode === 'learner' && role === 'user') {
+                run.lastUserQuestion = text;
+                emitToSink('learner-user', { text });
+            }
+            const learnerQuestion = target.mode === 'learner' && role === 'assistant' ? (run.lastUserQuestion || 'Question vocale') : undefined;
+            const learnerSources = target.mode === 'learner' && role === 'assistant' ? run.lastSources : undefined;
+            if (target.mode === 'learner' && role === 'assistant') {
+                run.lastUserQuestion = '';
+                run.lastSources = [];
+            }
             enqueueItem(async () => {
                 try {
-                    const payload = role === 'user' ? { role, text } : { role, text, ...takeUsage() };
+                    const payload = role === 'user'
+                        ? { role, text }
+                        : {
+                            role,
+                            text,
+                            ...(learnerQuestion !== undefined ? { question: learnerQuestion } : {}),
+                            ...(learnerSources !== undefined ? { sources: learnerSources } : {}),
+                            ...takeUsage(),
+                        };
                     const saved = await postItemWithRetry(payload);
-                    if (saved?.message_id) {
+                    if (target.mode === 'learner') {
+                        if (role === 'assistant' && saved?.item) {
+                            emitToSink('learner-exchange', saved.item);
+                        }
+                    } else if (saved?.message_id) {
                         emitToSink(
                             role === 'user' ? 'user-message' : 'message',
                             role === 'user' ? { message_id: saved.message_id, text, files: [] } : { message_id: saved.message_id, text },
@@ -574,18 +602,26 @@ export function VoiceProvider({ children }) {
                     let output;
                     try {
                         const ran = await api('POST', `${target.path}/voice/tools`, {
+                            ...(target.sessionBody || {}),
                             call_id: call.call_id,
                             name: call.name,
                             arguments: call.arguments || '{}',
                             ...takeUsage(),
                         });
-                        emitToSink('message', { message_id: ran.message_id, text: '' });
-                        emitToSink(ran.tool_call.status === 'pending' ? 'confirmation' : 'tool-result', ran.tool_call);
+                        if (ran.message_id) {
+                            emitToSink('message', { message_id: ran.message_id, text: '' });
+                        }
+                        if (call.name === 'search_courses' && Array.isArray(ran.tool_call?.result?.sources)) {
+                            run.lastSources = ran.tool_call.result.sources;
+                        }
+                        if (ran.tool_call && target.mode !== 'learner') {
+                            emitToSink(ran.tool_call.status === 'pending' ? 'confirmation' : 'tool-result', ran.tool_call);
+                        }
 
-                        if (ran.tool_call.status === 'pending') {
+                        if (ran.tool_call?.status === 'pending') {
                             run.mine.add(ran.tool_call.tool_call_id);
                             setPendingCard({ id: ran.tool_call.tool_call_id, name: ran.tool_call.name, label });
-                        } else if (ran.tool_call.name === 'navigate_app' && ran.tool_call.result?.route) {
+                        } else if (ran.tool_call?.name === 'navigate_app' && ran.tool_call.result?.route) {
                             navigate(ran.tool_call.result.route);
                         }
                         output = ran.output;
@@ -765,7 +801,10 @@ export function VoiceProvider({ children }) {
             await gathered(run.pc);
             if (run.disposed) return;
 
-            const session = await api('POST', `${target.path}/voice/session`, { sdp: run.pc.localDescription.sdp });
+            const session = await api('POST', `${target.path}/voice/session`, {
+                ...(target.sessionBody || {}),
+                sdp: run.pc.localDescription.sdp,
+            });
             if (run.disposed) return;
             await run.pc.setRemoteDescription({ type: 'answer', sdp: session.sdp });
         } catch (e) {
@@ -867,9 +906,17 @@ export function VoiceProvider({ children }) {
         const target = ownerRef.current;
         if (!clean || !target) return false;
         publishSubtitle({ role: 'user', text: clean }, true);
+        if (target.mode === 'learner') {
+            if (runRef.current) {
+                runRef.current.lastUserQuestion = clean;
+            }
+            if (sinkRef.current?.conversationId === target.id) {
+                sinkRef.current.onEvent?.('learner-user', { text: clean });
+            }
+        }
         try {
-            const saved = await api('POST', `${target.path}/voice/items`, { role: 'user', text: clean });
-            if (saved?.message_id && sinkRef.current?.conversationId === target.id) {
+            const saved = await api('POST', `${target.path}/voice/items`, { ...(target.sessionBody || {}), role: 'user', text: clean });
+            if (target.mode !== 'learner' && saved?.message_id && sinkRef.current?.conversationId === target.id) {
                 sinkRef.current.onEvent?.('user-message', { message_id: saved.message_id, text: clean, files: [] });
             }
         } catch {
@@ -878,7 +925,7 @@ export function VoiceProvider({ children }) {
         sendRaw({
             type: 'session.commentary.append',
             delegation_id: null,
-            content: `Message écrit par le créateur pendant l'appel : ${clean}`.slice(0, 1400),
+            content: `${target.mode === 'learner' ? "Message écrit par l'apprenant" : 'Message écrit par le créateur'} pendant l'appel : ${clean}`.slice(0, 1400),
         });
         return true;
     }, [publishSubtitle, sendRaw]);
@@ -917,7 +964,8 @@ export function VoiceProvider({ children }) {
         teardownTransport(true);
     }, [teardownTransport]);
 
-    const onOwnerThread = Boolean(active && owner && pathname === `/app/chat/${owner.id}`);
+    const ownerRoute = owner?.returnTo || (owner?.id ? `/app/chat/${owner.id}` : null);
+    const onOwnerThread = Boolean(active && ownerRoute && pathname === ownerRoute);
 
     const value = useMemo(() => ({
         active,
@@ -1000,7 +1048,7 @@ function useVoiceSubtitle(subscribeSubtitle) {
     return subtitle;
 }
 
-function ConsoleSubtitle({ subscribeSubtitle, muted, activeTool }) {
+function ConsoleSubtitle({ subscribeSubtitle, muted, activeTool, isLearner = false }) {
     const subtitle = useVoiceSubtitle(subscribeSubtitle);
     if (subtitle?.text) {
         return (
@@ -1019,8 +1067,12 @@ function ConsoleSubtitle({ subscribeSubtitle, muted, activeTool }) {
             {muted
                 ? 'Votre micro est coupé. Cliquez sur le micro pour reprendre la parole.'
                 : activeTool
-                    ? 'Vous pouvez continuer à parler pendant la création — la progression reste visible en direct.'
-                    : 'Parlez naturellement. Vous pouvez aussi ouvrir Parcours, Formations ou Inspiration sans couper l\'appel.'}
+                    ? (isLearner
+                        ? 'Recherche en direct dans vos formations…'
+                        : 'Vous pouvez continuer à parler pendant la création — la progression reste visible en direct.')
+                    : (isLearner
+                        ? 'Posez vos questions à voix haute sur la leçon ou vos formations.'
+                        : 'Parlez naturellement. Vous pouvez aussi ouvrir Parcours, Formations ou Inspiration sans couper l\'appel.')}
         </p>
     );
 }
@@ -1054,7 +1106,7 @@ function ToolTimer({ startedAt }) {
  * live active-tool banner + Studio Canvas shortcut, optional inline keyboard note bar,
  * honest connection status, and one-click recovery.
  */
-export function VoiceConsole({ onOpenVideo }) {
+export function VoiceConsole({ onOpenVideo, compact = false }) {
     const voice = useVoice();
     const [typingOpen, setTypingOpen] = useState(false);
     const [noteText, setNoteText] = useState('');
@@ -1068,27 +1120,34 @@ export function VoiceConsole({ onOpenVideo }) {
 
     if (!voice) return null;
 
+    const isLearner = voice.owner?.mode === 'learner';
+
     if (voice.needsNotice) {
         return (
             <div
-                className="overflow-hidden rounded-3xl border border-stroke bg-surface p-5 shadow-[0_8px_30px_rgba(15,23,42,0.08)]"
+                className={cn(
+                    'overflow-hidden border border-stroke bg-surface shadow-[0_8px_30px_rgba(15,23,42,0.08)]',
+                    compact ? 'rounded-2xl p-4' : 'rounded-3xl p-5',
+                )}
                 data-testid="voice-notice"
             >
-                <div className="flex items-start gap-3.5">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
-                        <Radio className="size-5" />
+                <div className="flex items-start gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+                        <Radio className="size-4" />
                     </span>
                     <div className="grid min-w-0 flex-1 gap-1.5">
                         <p className="text-sm font-semibold text-label-1">Activer le mode vocal en direct</p>
                         <p className="text-xs leading-relaxed text-label-2">
                             {__('In the voice mode, your voice goes to OpenAI, which answers you aloud. The dictation stays on our server.')}
                         </p>
-                        <p className="text-xs text-label-3">
-                            L&apos;appel reste actif même si vous naviguez dans Parcours, Formations ou Inspiration.
-                        </p>
+                        {!compact && (
+                            <p className="text-xs text-label-3">
+                                L&apos;appel reste actif même si vous naviguez dans Parcours, Formations ou Inspiration.
+                            </p>
+                        )}
                     </div>
                 </div>
-                <div className="mt-4 flex justify-end gap-2">
+                <div className="mt-3.5 flex justify-end gap-2">
                     <Button variant="outline" size="sm" className="rounded-full" onClick={voice.cancelNotice}>
                         {__('Cancel')}
                     </Button>
@@ -1112,7 +1171,7 @@ export function VoiceConsole({ onOpenVideo }) {
                 : muted
                     ? { dot: 'bg-neutral-400', accent: 'from-neutral-300 via-neutral-400 to-neutral-300', label: __('Microphone muted') }
                     : state === 'working'
-                        ? { dot: 'bg-amber-500 animate-pulse', accent: 'from-amber-400 via-primary to-indigo-500', label: 'Création en direct' }
+                        ? { dot: 'bg-amber-500 animate-pulse', accent: 'from-amber-400 via-primary to-indigo-500', label: isLearner ? 'Recherche en cours' : 'Création en direct' }
                         : state === 'speaking'
                             ? { dot: 'bg-primary animate-pulse', accent: 'from-sky-400 via-primary to-indigo-500', label: 'Assistant en train de parler' }
                             : { dot: 'bg-emerald-500', accent: 'from-emerald-400 via-teal-400 to-sky-400', label: 'En direct · À l\'écoute' };
@@ -1129,14 +1188,17 @@ export function VoiceConsole({ onOpenVideo }) {
 
     return (
         <div
-            className="overflow-hidden rounded-3xl border border-stroke bg-surface shadow-[0_10px_36px_rgba(15,23,42,0.09)] transition-all"
+            className={cn(
+                'overflow-hidden border border-stroke bg-surface shadow-[0_10px_36px_rgba(15,23,42,0.09)] transition-all',
+                compact ? 'rounded-2xl' : 'rounded-3xl',
+            )}
             data-testid="voice-mode"
         >
             {/* Ambient 2px state hairline along top edge */}
             <div className={cn('h-[2.5px] w-full bg-gradient-to-r transition-all duration-300', statusMeta.accent)} />
 
             {/* Top status header */}
-            <div className="flex items-center justify-between gap-2 border-b border-hairline/80 bg-fill-1/35 px-4 py-2 text-xs">
+            <div className={cn('flex items-center justify-between gap-2 border-b border-hairline/80 bg-fill-1/35 py-2 text-xs', compact ? 'px-3' : 'px-4')}>
                 <div className="flex min-w-0 items-center gap-2">
                     <span className={cn('size-2 shrink-0 rounded-full', statusMeta.dot)} />
                     <span className="truncate font-medium text-label-1" data-testid="voice-status">{statusMeta.label}</span>
@@ -1154,17 +1216,19 @@ export function VoiceConsole({ onOpenVideo }) {
                             Studio
                         </button>
                     )}
-                    <span className="hidden items-center gap-1 text-[11px] text-label-3 sm:inline-flex">
-                        <Sparkles className="size-3 text-primary/70" />
-                        Vocal continu
-                    </span>
+                    {!compact && (
+                        <span className="hidden items-center gap-1 text-[11px] text-label-3 sm:inline-flex">
+                            <Sparkles className="size-3 text-primary/70" />
+                            Vocal continu
+                        </span>
+                    )}
                 </div>
             </div>
 
             {/* Live active tool strip (eliminates unexplained silence during 30–180s media generation) */}
             {activeTool && (
                 <div
-                    className="flex items-center gap-2 border-b border-hairline bg-primary/[0.05] px-4 py-2 text-xs text-label-1"
+                    className={cn('flex items-center gap-2 border-b border-hairline bg-primary/[0.05] py-2 text-xs text-label-1', compact ? 'px-3' : 'px-4')}
                     role="status"
                     data-testid="voice-active-tool"
                 >
@@ -1177,7 +1241,7 @@ export function VoiceConsole({ onOpenVideo }) {
             {/* Pending confirmation callout when a clickable card waits above */}
             {pendingCard && !activeTool && (
                 <div
-                    className="flex items-center gap-2 border-b border-hairline bg-amber-500/[0.08] px-4 py-2 text-xs text-label-1"
+                    className={cn('flex items-center gap-2 border-b border-hairline bg-amber-500/[0.08] py-2 text-xs text-label-1', compact ? 'px-3' : 'px-4')}
                     role="status"
                     data-testid="voice-pending-card"
                 >
@@ -1189,8 +1253,8 @@ export function VoiceConsole({ onOpenVideo }) {
             )}
 
             {/* Main horizontal studio deck */}
-            <div className="flex items-center gap-3.5 px-4 py-3.5">
-                <VoiceBars getLevels={getLevels} state={state} muted={muted} />
+            <div className={cn('flex items-center', compact ? 'gap-2.5 px-3 py-2.5' : 'gap-3.5 px-4 py-3.5')}>
+                <VoiceBars getLevels={getLevels} state={state} muted={muted} compact={compact} />
 
                 <div className="min-w-0 flex-1" aria-live="polite">
                     {state === 'error' ? (
@@ -1201,7 +1265,7 @@ export function VoiceConsole({ onOpenVideo }) {
                     ) : errorMessage && state === 'reconnecting' ? (
                         <p className="line-clamp-2 text-xs leading-snug text-amber-700 dark:text-amber-300">{errorMessage}</p>
                     ) : (
-                        <ConsoleSubtitle subscribeSubtitle={subscribeSubtitle} muted={muted} activeTool={activeTool} />
+                        <ConsoleSubtitle subscribeSubtitle={subscribeSubtitle} muted={muted} activeTool={activeTool} isLearner={isLearner} />
                     )}
                 </div>
 
@@ -1212,18 +1276,18 @@ export function VoiceConsole({ onOpenVideo }) {
                             <Button
                                 type="button"
                                 size="sm"
-                                className="h-9 rounded-full px-3.5"
+                                className={cn('rounded-full', compact ? 'h-8 px-2.5 text-xs' : 'h-9 px-3.5')}
                                 onClick={voice.reconnect}
                                 data-testid="voice-reconnect"
                             >
                                 <RefreshCw className="size-3.5" />
-                                Reconnecter
+                                {!compact && 'Reconnecter'}
                             </Button>
                             <button
                                 type="button"
                                 onClick={voice.stop}
                                 aria-label={__('End the voice mode')}
-                                className="grid size-9 place-items-center rounded-full border border-stroke text-label-2 transition hover:bg-fill-1 hover:text-label-1"
+                                className={cn('grid place-items-center rounded-full border border-stroke text-label-2 transition hover:bg-fill-1 hover:text-label-1', compact ? 'size-8' : 'size-9')}
                             >
                                 <X className="size-4" />
                             </button>
@@ -1238,7 +1302,8 @@ export function VoiceConsole({ onOpenVideo }) {
                                 disabled={controlsDisabled}
                                 data-testid="voice-mute"
                                 className={cn(
-                                    'grid size-10 place-items-center rounded-full border transition-all duration-150 disabled:opacity-45',
+                                    'grid place-items-center rounded-full border transition-all duration-150 disabled:opacity-45',
+                                    compact ? 'size-8' : 'size-10',
                                     muted
                                         ? 'border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15'
                                         : 'border-stroke bg-fill-1/60 text-label-1 hover:bg-fill-2',
@@ -1254,7 +1319,8 @@ export function VoiceConsole({ onOpenVideo }) {
                                 disabled={controlsDisabled}
                                 data-testid="voice-keyboard-toggle"
                                 className={cn(
-                                    'grid size-10 place-items-center rounded-full border transition-all duration-150 disabled:opacity-45',
+                                    'grid place-items-center rounded-full border transition-all duration-150 disabled:opacity-45',
+                                    compact ? 'size-8' : 'size-10',
                                     typingOpen
                                         ? 'border-primary/40 bg-primary/10 text-primary'
                                         : 'border-stroke bg-fill-1/60 text-label-2 hover:bg-fill-2 hover:text-label-1',
@@ -1265,11 +1331,15 @@ export function VoiceConsole({ onOpenVideo }) {
                             <button
                                 type="button"
                                 onClick={voice.stop}
+                                aria-label={__('End the voice mode')}
                                 data-testid="voice-end"
-                                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-destructive/10 px-3.5 text-xs font-medium text-destructive transition-colors duration-150 hover:bg-destructive hover:text-white"
+                                className={cn(
+                                    'inline-flex items-center justify-center rounded-full bg-destructive/10 text-xs font-medium text-destructive transition-colors duration-150 hover:bg-destructive hover:text-white',
+                                    compact ? 'size-8' : 'h-10 gap-1.5 px-3.5',
+                                )}
                             >
                                 <PhoneOff className="size-3.5" />
-                                <span className="hidden sm:inline">Terminer</span>
+                                {!compact && <span className="hidden sm:inline">Terminer</span>}
                             </button>
                         </>
                     )}
@@ -1352,7 +1422,7 @@ export function FloatingVoiceDock() {
                     </button>
                     <button
                         type="button"
-                        onClick={() => navigate(`/app/chat/${owner.id}`)}
+                        onClick={() => navigate(owner.returnTo || `/app/chat/${owner.id}`)}
                         title="Revenir à la conversation"
                         aria-label="Revenir à la conversation"
                         className="grid size-8 place-items-center rounded-full border border-stroke bg-fill-1 text-label-1 transition hover:bg-fill-2"
