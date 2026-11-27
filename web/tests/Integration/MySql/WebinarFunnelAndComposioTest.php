@@ -103,6 +103,26 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         self::assertSame('Créer un contact', $tool0['label']);
         self::assertSame(['email'], $tool0['required_params']);
         self::assertStringContainsString('/tools?toolkit_slug=hubspot', (string) $discoverHttp->requests[0]->getUri());
+        self::assertGreaterThanOrEqual(6 * 1024 * 1024, (int) $discoverHttp->maxBytes);
+
+        // If limit=200 ever fails (e.g., payload limit), discoverTools falls back automatically to limit=50.
+        $fallbackHttp = new FakeGuardedClient([
+            new RuntimeException('The response is larger than the limit.'),
+            new DiactorosJsonResponse([
+                'items' => [[
+                    'slug' => 'HUBSPOT_CREATE_CONTACT',
+                    'name' => 'Create contact',
+                    'toolkit' => ['slug' => 'hubspot', 'name' => 'HubSpot'],
+                ]],
+            ], 200),
+        ]);
+        $this->fakeComposio($fallbackHttp);
+        $fallbackResp = $this->request('GET', "$this->base/integrations/composio/tools?toolkit=hubspot", $this->c->creator);
+        self::assertSame(200, $fallbackResp->getStatusCode(), (string) $fallbackResp->getBody());
+        self::assertCount(2, $fallbackHttp->requests);
+        self::assertStringContainsString('limit=200', (string) $fallbackHttp->requests[0]->getUri());
+        self::assertStringContainsString('limit=50', (string) $fallbackHttp->requests[1]->getUri());
+        self::assertSame('Créer un contact', $this->json($fallbackResp)['data'][0]['label']);
 
         // 4. Prompt-injection defense: calling a non-whitelisted tool during `live_tool` is BLOCKED before any HTTP call!
         $blockedHttp = new FakeGuardedClient([]);
