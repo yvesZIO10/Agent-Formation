@@ -1426,7 +1426,9 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
                     <ModelPicker models={models} value={model} effort={effort} onChange={setModel} />
                     <ChatDictation
                         endpoint={`/api/workspaces/${workspace.id}/conversations/transcriptions`}
-                        onText={(said) => setText((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))}
+                        liveSessionEndpoint={`/api/workspaces/${workspace.id}/dictation/session`}
+                        value={text}
+                        onChange={setText}
                     />
                     <IconButton label={__('Talk')} onClick={onVoice} disabled={running}><AudioLines /></IconButton>
                 </>

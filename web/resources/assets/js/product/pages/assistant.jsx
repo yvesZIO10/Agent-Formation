@@ -701,7 +701,9 @@ export function LearnerChat({
                         size={compact ? 'sm' : 'default'}
                         disabled={left === 0}
                         endpoint={`/api/workspaces/${workspace.id}/assistant/transcriptions`}
-                        onText={(said) => setDraft((now) => (now.trim() ? `${now.trimEnd()} ${said}` : said))}
+                        liveSessionEndpoint={`/api/workspaces/${workspace.id}/dictation/session`}
+                        value={draft}
+                        onChange={setDraft}
                     />
                     {voiceSession && (
                         <IconButton

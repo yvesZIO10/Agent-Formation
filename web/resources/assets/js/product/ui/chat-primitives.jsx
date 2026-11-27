@@ -5,8 +5,9 @@ import {
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToProductHtml } from '../../base/markdown';
-import { cn, humanError, upload } from '../lib';
+import { cn, api, humanError, upload } from '../lib';
 import { Button } from './button';
+import { createRealtimeBuffer, joinDictation, localeForSpeechRecognition, shortLanguageCode } from './dictation-helpers';
 import { IconButton } from './icon-button';
 import { computePopdownPlacement } from './popdown';
 import { Tooltip } from './tooltip';
@@ -389,6 +390,9 @@ export function ChatComposer({
             el.style.height = 'auto';
             const maxH = Math.max(96, Math.round(window.innerHeight / (compact ? 4.2 : 3)));
             el.style.height = `${Math.min(el.scrollHeight, maxH)}px`;
+            if (el.scrollHeight > maxH) {
+                el.scrollTop = el.scrollHeight;
+            }
         }
     }, [text, compact, area]);
 
@@ -618,13 +622,150 @@ export function formatChatModel(key, models = null) {
     }[key] || key;
 }
 
-/** Shared Whisper voice-to-text dictation button used in every chat composer. */
-export function ChatDictation({ endpoint, onText, size = 'default', disabled = false }) {
-    const [state, setState] = useState('idle');
-    const [seconds, setSeconds] = useState(0);
-    const recorder = useRef(null);
-    const streamRef = useRef(null);
+/** Wait briefly for WebRTC ICE gathering to complete without stalling connection start. */
+function waitIceGathered(pc, timeoutMs = 650) {
+    if (pc.iceGatheringState === 'complete') {
+        return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+        const done = () => {
+            clearTimeout(timer);
+            pc.removeEventListener('icegatheringstatechange', onChange);
+            resolve();
+        };
+        const onChange = () => {
+            if (pc.iceGatheringState === 'complete') {
+                done();
+            }
+        };
+        const timer = setTimeout(done, timeoutMs);
+        pc.addEventListener('icegatheringstatechange', onChange);
+    });
+}
 
+const WAVE_BARS = [0.45, 0.85, 1.0, 0.78, 0.5];
+
+/** Compact 5-bar equalizer driven directly via refs at 60fps (zero React re-renders per audio frame). */
+function LiveWaveBars({ barsRef }) {
+    return (
+        <span className="inline-flex h-3.5 items-center gap-[2px]" aria-hidden>
+            {WAVE_BARS.map((_, i) => (
+                <span
+                    key={i}
+                    ref={(el) => { barsRef.current[i] = el; }}
+                    className="h-full w-[2.5px] origin-center rounded-full bg-current transition-transform duration-75"
+                    style={{ transform: 'scaleY(0.28)' }}
+                />
+            ))}
+        </span>
+    );
+}
+
+/**
+ * Real-time live streaming voice dictation for every chat composer.
+ *
+ * Self-healing 3-tier engine:
+ * 1. OpenAI Realtime WebRTC (`gpt-4o-mini-transcribe`) when `liveSessionEndpoint` is configured —
+ *    true ~150 ms word-by-word live deltas in every browser (Chrome, Edge, Firefox, Safari, Electron/WebView).
+ * 2. Native Browser `SpeechRecognition` (`continuous`, `interimResults`) when Realtime isn't configured.
+ * 3. Progressive Live Local Whisper (`MediaRecorder` + RMS VAD + periodic snapshots to `endpoint`) —
+ *    universal 100% on-premise fallback that also streams live text as you speak.
+ */
+export function ChatDictation({
+    endpoint,
+    liveSessionEndpoint = null,
+    value = '',
+    onChange = null,
+    onText = null,
+    size = 'default',
+    disabled = false,
+}) {
+    const [state, setState] = useState('idle'); // idle | connecting | recording | writing
+    const [seconds, setSeconds] = useState(0);
+
+    const barsRef = useRef([]);
+    const stateRef = useRef('idle');
+    stateRef.current = state;
+
+    const valueRef = useRef(value);
+    valueRef.current = value;
+    const onChangeRef = useRef(onChange);
+    onChangeRef.current = onChange;
+    const onTextRef = useRef(onText);
+    onTextRef.current = onText;
+
+    const prefixRef = useRef('');
+    const lastEmittedRef = useRef('');
+    const lastDictatedRef = useRef('');
+    const sessionRef = useRef(null);
+
+    const emitLive = useCallback((dictated) => {
+        lastDictatedRef.current = dictated;
+        const merged = joinDictation(prefixRef.current, dictated);
+        lastEmittedRef.current = merged;
+        if (onChangeRef.current) {
+            onChangeRef.current(merged);
+        }
+    }, []);
+
+    const finalizeFallbackOnText = useCallback((dictated) => {
+        const clean = String(dictated || '').trim();
+        if (!onChangeRef.current && onTextRef.current && clean) {
+            onTextRef.current(clean);
+        }
+    }, []);
+
+    const stopSession = useCallback(async ({ cancel = false } = {}) => {
+        const s = sessionRef.current;
+        if (!s) {
+            setState('idle');
+            return;
+        }
+        s.stopping = true;
+        s.cancelled = cancel;
+
+        if (cancel) {
+            s.dispose?.();
+            sessionRef.current = null;
+            if (onChangeRef.current) {
+                lastEmittedRef.current = prefixRef.current;
+                onChangeRef.current(prefixRef.current);
+            }
+            lastDictatedRef.current = '';
+            setState('idle');
+            return;
+        }
+
+        try {
+            await s.finish?.();
+        } finally {
+            s.dispose?.();
+            sessionRef.current = null;
+            finalizeFallbackOnText(lastDictatedRef.current);
+            setState('idle');
+        }
+    }, [finalizeFallbackOnText]);
+
+    // If the user submits/clears the message externally while dictating, stop mic cleanly so
+    // pending speech frames never paste the sent text back into an empty composer.
+    useEffect(() => {
+        if ((stateRef.current === 'recording' || stateRef.current === 'connecting')
+            && value === ''
+            && lastEmittedRef.current.trim() !== '') {
+            const s = sessionRef.current;
+            if (s) {
+                s.stopping = true;
+                s.dispose?.();
+                sessionRef.current = null;
+            }
+            lastEmittedRef.current = '';
+            lastDictatedRef.current = '';
+            prefixRef.current = '';
+            setState('idle');
+        }
+    }, [value]);
+
+    // Recording duration timer.
     useEffect(() => {
         if (state !== 'recording') {
             setSeconds(0);
@@ -635,22 +776,486 @@ export function ChatDictation({ endpoint, onText, size = 'default', disabled = f
         return () => clearInterval(id);
     }, [state]);
 
-    // Release microphone cleanly if the composer unmounts while recording.
+    // Release microphone & WebRTC cleanly if the composer unmounts.
     useEffect(() => () => {
-        try {
-            if (recorder.current && recorder.current.state !== 'inactive') {
-                recorder.current.onstop = null;
-                recorder.current.stop();
-            }
-        } catch {
-            // Ignore cleanup errors.
+        const s = sessionRef.current;
+        if (s) {
+            s.stopping = true;
+            s.dispose?.();
+            sessionRef.current = null;
         }
-        streamRef.current?.getTracks().forEach((t) => t.stop());
     }, []);
 
-    const start = async () => {
+    const attachAudioMeter = (stream, session) => {
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) {
+                return;
+            }
+            const ctx = new AudioCtx();
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 64;
+            analyser.smoothingTimeConstant = 0.72;
+            ctx.createMediaStreamSource(stream).connect(analyser);
+            const data = new Uint8Array(analyser.frequencyBinCount);
+            session.audioCtx = ctx;
+            session.analyser = analyser;
+
+            const tick = () => {
+                if (session.disposed) {
+                    return;
+                }
+                analyser.getByteFrequencyData(data);
+                let energy = 0;
+                for (let i = 1; i < Math.min(data.length, 16); i += 1) {
+                    energy += data[i];
+                }
+                const norm = Math.min(1, energy / (15 * 145));
+                if (norm > 0.08) {
+                    session.hadVoiceSinceSnapshot = true;
+                    session.everHeardVoice = true;
+                }
+                const now = performance.now() / 180;
+                for (let i = 0; i < WAVE_BARS.length; i += 1) {
+                    const el = barsRef.current[i];
+                    if (!el) continue;
+                    const bin = data[2 + i * 2] ?? 0;
+                    const barNorm = Math.min(1, bin / 170);
+                    const pulse = norm > 0.05 ? barNorm * WAVE_BARS[i] : (0.14 + 0.08 * Math.sin(now + i * 0.9));
+                    const scale = Math.max(0.22, Math.min(1, 0.22 + pulse * 0.85));
+                    el.style.transform = `scaleY(${scale.toFixed(2)})`;
+                }
+                session.rafId = requestAnimationFrame(tick);
+            };
+            session.rafId = requestAnimationFrame(tick);
+        } catch {
+            // Audio meter is purely visual; dictation continues cleanly without it.
+        }
+    };
+
+    const attachSyntheticMeter = (session) => {
+        const tick = () => {
+            if (session.disposed) {
+                return;
+            }
+            const now = performance.now() / 150;
+            const active = Boolean(session.speaking);
+            for (let i = 0; i < WAVE_BARS.length; i += 1) {
+                const el = barsRef.current[i];
+                if (!el) continue;
+                const wave = active
+                    ? 0.35 + 0.6 * Math.abs(Math.sin(now * 1.4 + i * 1.15)) * WAVE_BARS[i]
+                    : 0.24 + 0.09 * Math.sin(now + i * 0.9);
+                el.style.transform = `scaleY(${Math.min(1, wave).toFixed(2)})`;
+            }
+            session.rafId = requestAnimationFrame(tick);
+        };
+        session.rafId = requestAnimationFrame(tick);
+    };
+
+    /** Tier 3: Progressive Live Local Whisper (works in every browser & offline). */
+    const startLocalWhisper = (stream, session, lang) => {
+        const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
+            .find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(m));
+        const media = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
+        const mime = media.mimeType || preferred || 'audio/webm';
+        const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
+        const chunks = [];
+        let inFlight = false;
+        let lastUploadedChunks = 0;
+        let snapshotAbort = null;
+
+        session.media = media;
+        if (!session.analyser) {
+            attachAudioMeter(stream, session);
+        }
+
+        const uploadBlob = async (blob, signal) => {
+            const form = new FormData();
+            form.append('audio', blob, `dictee.${ext}`);
+            form.append('language', lang);
+            // Use fetch directly when aborting intermediate snapshots so stale chunks never overwrite newer ones.
+            const csrf = document.cookie.match(/(?:^|;\s*)csrf=([^;]+)/)?.[1];
+            const headers = { Accept: 'application/json' };
+            if (csrf) {
+                headers['X-CSRF-Token'] = decodeURIComponent(csrf);
+            }
+            const resp = await fetch(endpoint, {
+                method: 'POST',
+                headers,
+                credentials: 'same-origin',
+                body: form,
+                signal,
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                const err = new Error(data.message || `HTTP ${resp.status}`);
+                err.status = resp.status;
+                err.code = data.code;
+                throw err;
+            }
+            return String(data.text || '').trim();
+        };
+
+        media.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) {
+                chunks.push(e.data);
+            }
+        };
+
+        // Stream live progressive snapshots every 2.2 s whenever speech energy was detected.
+        session.snapshotTimer = setInterval(async () => {
+            if (session.disposed || session.stopping || inFlight || chunks.length === lastUploadedChunks) {
+                return;
+            }
+            if (!session.hadVoiceSinceSnapshot) {
+                return;
+            }
+            const snap = new Blob(chunks, { type: mime });
+            if (snap.size < 1200) {
+                return;
+            }
+            inFlight = true;
+            session.hadVoiceSinceSnapshot = false;
+            const sentCount = chunks.length;
+            snapshotAbort = new AbortController();
+            try {
+                const clean = await uploadBlob(snap, snapshotAbort.signal);
+                if (!session.disposed && !session.stopping && clean) {
+                    lastUploadedChunks = sentCount;
+                    emitLive(clean);
+                }
+            } catch {
+                // Non-fatal intermediate snapshot error: final pass on stop will recover cleanly.
+            } finally {
+                inFlight = false;
+            }
+        }, 2200);
+
+        session.finish = async () => {
+            clearInterval(session.snapshotTimer);
+            snapshotAbort?.abort();
+
+            await new Promise((resolve) => {
+                if (media.state === 'inactive') {
+                    resolve();
+                    return;
+                }
+                media.onstop = () => resolve();
+                try {
+                    media.stop();
+                } catch {
+                    resolve();
+                }
+            });
+
+            if (session.cancelled) {
+                return;
+            }
+            const finalBlob = new Blob(chunks, { type: mime });
+            if (finalBlob.size < 400) {
+                if (!lastDictatedRef.current) {
+                    toast.info(__('No speech detected. Speak clearly into your microphone and try again.'));
+                }
+                return;
+            }
+            // Skip redundant final pass if no speech occurred after the last completed snapshot.
+            if (lastDictatedRef.current && !session.hadVoiceSinceSnapshot && chunks.length <= lastUploadedChunks + 1) {
+                return;
+            }
+            setState('writing');
+            try {
+                const form = new FormData();
+                form.append('audio', finalBlob, `dictee.${ext}`);
+                form.append('language', lang);
+                const { text } = await upload(endpoint, form);
+                const clean = String(text || '').trim();
+                if (clean) {
+                    emitLive(clean);
+                } else if (!lastDictatedRef.current) {
+                    toast.info(__('No speech detected. Speak clearly into your microphone and try again.'));
+                }
+            } catch (e) {
+                if (!lastDictatedRef.current) {
+                    toast.error(e.code === 'transcription_unavailable' ? __('Dictation is not available on this server.') : humanError(e));
+                }
+            }
+        };
+
+        media.start(250);
+        setState('recording');
+    };
+
+    /** Tier 2: Native Browser SpeechRecognition (`continuous`, `interimResults`). */
+    const startBrowserSpeech = (session, lang) => new Promise((resolve, reject) => {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+            reject(new Error('unsupported'));
+            return;
+        }
+        // Release getUserMedia stream so Windows Bluetooth headsets never conflict with SpeechRecognition.
+        session.stream?.getTracks().forEach((t) => t.stop());
+        session.stream = null;
+        if (session.audioCtx) {
+            try { session.audioCtx.close(); } catch { /* ignore */ }
+            session.audioCtx = null;
+            session.analyser = null;
+        }
+        cancelAnimationFrame(session.rafId);
+
+        let settled = false;
+        let committed = '';
+        let interim = '';
+        let recognition = null;
+
+        const publish = () => {
+            const combined = [committed.trim(), interim.trim()].filter(Boolean).join(' ');
+            emitLive(combined);
+        };
+
+        const launch = () => {
+            if (session.disposed || session.stopping) {
+                return;
+            }
+            recognition = new SpeechRec();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+            recognition.lang = localeForSpeechRecognition(document.documentElement.lang || lang);
+            session.recognition = recognition;
+
+            recognition.onstart = () => {
+                if (!settled) {
+                    settled = true;
+                    attachSyntheticMeter(session);
+                    setState('recording');
+                    resolve();
+                }
+            };
+            recognition.onspeechstart = () => { session.speaking = true; };
+            recognition.onspeechend = () => { session.speaking = false; };
+            recognition.onresult = (event) => {
+                session.speaking = true;
+                let finalChunk = '';
+                let nextInterim = '';
+                for (let i = event.resultIndex; i < event.results.length; i += 1) {
+                    const res = event.results[i];
+                    const transcript = res[0]?.transcript || '';
+                    if (res.isFinal) {
+                        finalChunk += ` ${transcript}`;
+                    } else {
+                        nextInterim += transcript;
+                    }
+                }
+                if (finalChunk.trim()) {
+                    committed = [committed.trim(), finalChunk.trim()].filter(Boolean).join(' ');
+                }
+                interim = nextInterim;
+                publish();
+            };
+            recognition.onerror = (event) => {
+                const code = event?.error;
+                if (code === 'no-speech') {
+                    return;
+                }
+                if (!settled) {
+                    settled = true;
+                    reject(new Error(code || 'speech_error'));
+                    return;
+                }
+                // Fatal mid-session service failure (e.g. Chromium webview / Brave blocking Google STT):
+                // escalate seamlessly to Tier 3 (Progressive Local Whisper) while keeping already-dictated words.
+                if (['network', 'service-not-allowed', 'language-not-supported', 'audio-capture'].includes(code) && !session.stopping) {
+                    try { recognition.abort(); } catch { /* ignore */ }
+                    prefixRef.current = lastEmittedRef.current || prefixRef.current;
+                    navigator.mediaDevices.getUserMedia({
+                        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+                    }).then((freshStream) => {
+                        if (session.disposed || session.stopping) {
+                            freshStream.getTracks().forEach((t) => t.stop());
+                            return;
+                        }
+                        session.stream = freshStream;
+                        cancelAnimationFrame(session.rafId);
+                        startLocalWhisper(freshStream, session, lang);
+                    }).catch(() => {
+                        stopSession();
+                    });
+                }
+            };
+            recognition.onend = () => {
+                session.speaking = false;
+                if (interim.trim()) {
+                    committed = [committed.trim(), interim.trim()].filter(Boolean).join(' ');
+                    interim = '';
+                    publish();
+                }
+                if (settled && !session.disposed && !session.stopping) {
+                    // Chrome ends continuous recognition after quiet pauses: restart transparently.
+                    setTimeout(() => launch(), 120);
+                }
+            };
+
+            try {
+                recognition.start();
+            } catch (e) {
+                if (!settled) {
+                    settled = true;
+                    reject(e);
+                }
+            }
+        };
+
+        session.finish = async () => {
+            if (interim.trim()) {
+                committed = [committed.trim(), interim.trim()].filter(Boolean).join(' ');
+                interim = '';
+                publish();
+            }
+            try { session.recognition?.stop(); } catch { /* ignore */ }
+        };
+
+        launch();
+
+        // Guard against engines that neither fire onstart nor onerror quickly.
+        setTimeout(() => {
+            if (!settled) {
+                settled = true;
+                try { session.recognition?.abort(); } catch { /* ignore */ }
+                reject(new Error('speech_timeout'));
+            }
+        }, 2500);
+    });
+
+    /** Tier 1: OpenAI Realtime Transcription over WebRTC (`gpt-4o-mini-transcribe`). */
+    const startRealtimeWebRTC = async (stream, session, lang) => {
+        if (!liveSessionEndpoint || typeof RTCPeerConnection === 'undefined') {
+            throw new Error('realtime_disabled');
+        }
+
+        const pc = new RTCPeerConnection();
+        const buffer = createRealtimeBuffer();
+        let resolveFinalCommit = null;
+        let speechActive = false;
+
+        session.pc = pc;
+        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+
+        const dc = pc.createDataChannel('oai-events');
+        session.dc = dc;
+
+        const opened = new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error('realtime_timeout')), 6000);
+            dc.onopen = () => {
+                clearTimeout(timeout);
+                resolve();
+            };
+            dc.onerror = () => {
+                clearTimeout(timeout);
+                reject(new Error('realtime_dc_error'));
+            };
+            pc.onconnectionstatechange = () => {
+                if (pc.connectionState === 'failed') {
+                    clearTimeout(timeout);
+                    reject(new Error('realtime_ice_failed'));
+                }
+            };
+        });
+
+        dc.onmessage = (e) => {
+            if (session.disposed || session.cancelled) {
+                return;
+            }
+            try {
+                const event = JSON.parse(e.data);
+                if (event.type === 'input_audio_buffer.speech_started') {
+                    speechActive = true;
+                    return;
+                }
+                if (event.type === 'input_audio_buffer.speech_stopped') {
+                    speechActive = false;
+                    return;
+                }
+                const res = buffer.applyEvent(event);
+                if (res.changed) {
+                    emitLive(res.text);
+                }
+                if (res.completed && resolveFinalCommit && !buffer.hasPending()) {
+                    resolveFinalCommit();
+                    resolveFinalCommit = null;
+                }
+            } catch {
+                // Ignore malformed server frame.
+            }
+        };
+
+        await pc.setLocalDescription(await pc.createOffer());
+        await waitIceGathered(pc);
+        if (session.disposed || session.stopping) {
+            throw new Error('aborted');
+        }
+
+        const answer = await api('POST', liveSessionEndpoint, {
+            sdp: pc.localDescription.sdp,
+            language: lang,
+        });
+        if (session.disposed || session.stopping) {
+            throw new Error('aborted');
+        }
+
+        await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
+        await opened;
+        if (session.disposed || session.stopping) {
+            throw new Error('aborted');
+        }
+
+        // If the remote channel closes unexpectedly mid-session, release the mic cleanly and keep transcribed text.
+        dc.onclose = () => {
+            if (!session.disposed && !session.stopping) {
+                session.stopping = true;
+                session.dispose();
+                if (sessionRef.current === session) {
+                    sessionRef.current = null;
+                }
+                setState('idle');
+            }
+        };
+
+        session.finish = async () => {
+            // Commit any trailing speech still in the audio buffer so the last word is never clipped.
+            if (dc.readyState === 'open' && (speechActive || buffer.hasPending() || session.hadVoiceSinceSnapshot)) {
+                setState('writing');
+                if (speechActive) {
+                    try {
+                        dc.send(JSON.stringify({ type: 'input_audio_buffer.commit' }));
+                    } catch {
+                        // Ignore commit error on closing channel.
+                    }
+                }
+                await new Promise((resolve) => {
+                    const timer = setTimeout(resolve, 900);
+                    resolveFinalCommit = () => {
+                        clearTimeout(timer);
+                        resolve();
+                    };
+                });
+            }
+        };
+
+        setState('recording');
+    };
+
+    const start = async () => {
+        if (state !== 'idle' || disabled) {
+            return;
+        }
+        prefixRef.current = valueRef.current || '';
+        lastEmittedRef.current = valueRef.current || '';
+        lastDictatedRef.current = '';
+
+        let stream;
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({
                 audio: {
                     echoCancellation: true,
                     noiseSuppression: true,
@@ -658,79 +1263,165 @@ export function ChatDictation({ endpoint, onText, size = 'default', disabled = f
                     channelCount: 1,
                 },
             });
-            streamRef.current = stream;
-            const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
-                .find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(m));
-            const media = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
-            const chunks = [];
-            media.ondataavailable = (e) => {
-                if (e.data && e.data.size > 0) {
-                    chunks.push(e.data);
-                }
-            };
-            media.onstop = async () => {
-                stream.getTracks().forEach((t) => t.stop());
-                streamRef.current = null;
-                const mime = media.mimeType || preferred || 'audio/webm';
-                const blob = new Blob(chunks, { type: mime });
-                if (blob.size < 400) {
-                    setState('idle');
-                    toast.info(__('No speech detected. Speak clearly into your microphone and try again.'));
+        } catch {
+            toast.error(__('The microphone could not be opened. Check the permission of the browser.'));
+            return;
+        }
+
+        const lang = shortLanguageCode(document.documentElement.lang || 'fr');
+        const session = {
+            disposed: false,
+            stopping: false,
+            cancelled: false,
+            stream,
+            pc: null,
+            dc: null,
+            media: null,
+            recognition: null,
+            audioCtx: null,
+            analyser: null,
+            rafId: 0,
+            snapshotTimer: null,
+            speaking: false,
+            hadVoiceSinceSnapshot: false,
+            everHeardVoice: false,
+            finish: null,
+            dispose() {
+                if (this.disposed) return;
+                this.disposed = true;
+                clearInterval(this.snapshotTimer);
+                cancelAnimationFrame(this.rafId);
+                try {
+                    if (this.media && this.media.state !== 'inactive') {
+                        this.media.onstop = null;
+                        this.media.stop();
+                    }
+                } catch { /* ignore */ }
+                try { this.recognition?.abort(); } catch { /* ignore */ }
+                try { this.dc?.close(); } catch { /* ignore */ }
+                try { this.pc?.close(); } catch { /* ignore */ }
+                try { this.audioCtx?.close(); } catch { /* ignore */ }
+                this.stream?.getTracks().forEach((t) => t.stop());
+                this.stream = null;
+            },
+        };
+        sessionRef.current = session;
+        setState('connecting');
+        attachAudioMeter(stream, session);
+
+        // Tier 1: OpenAI Realtime WebRTC (`gpt-4o-mini-transcribe`)
+        try {
+            await startRealtimeWebRTC(stream, session, lang);
+            return;
+        } catch {
+            if (session.disposed || session.stopping) {
+                return;
+            }
+            try { session.dc?.close(); } catch { /* ignore */ }
+            try { session.pc?.close(); } catch { /* ignore */ }
+            session.dc = null;
+            session.pc = null;
+        }
+
+        // Tier 2: Browser native SpeechRecognition
+        try {
+            await startBrowserSpeech(session, lang);
+            return;
+        } catch {
+            if (session.disposed || session.stopping) {
+                return;
+            }
+        }
+
+        // Tier 3: Progressive Live Local Whisper (re-acquire stream if Tier 2 released it)
+        try {
+            let whisperStream = session.stream;
+            if (!whisperStream) {
+                whisperStream = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+                });
+                if (session.disposed || session.stopping) {
+                    whisperStream.getTracks().forEach((t) => t.stop());
                     return;
                 }
-                setState('writing');
-                try {
-                    const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
-                    const lang = (document.documentElement.lang || 'fr').slice(0, 2).toLowerCase() || 'fr';
-                    const form = new FormData();
-                    form.append('audio', blob, `dictee.${ext}`);
-                    form.append('language', lang);
-                    const { text } = await upload(endpoint, form);
-                    const clean = String(text || '').trim();
-                    if (clean) {
-                        onText(clean);
-                    } else {
-                        toast.info(__('No speech detected. Speak clearly into your microphone and try again.'));
-                    }
-                } catch (e) {
-                    toast.error(e.code === 'transcription_unavailable' ? __('Dictation is not available on this server.') : humanError(e));
-                } finally {
-                    setState('idle');
-                }
-            };
-            recorder.current = media;
-            media.start(250);
-            setState('recording');
+                session.stream = whisperStream;
+            }
+            startLocalWhisper(whisperStream, session, lang);
         } catch {
+            session.dispose();
+            sessionRef.current = null;
+            setState('idle');
             toast.error(__('The microphone could not be opened. Check the permission of the browser.'));
         }
     };
 
-    if (state === 'writing') {
-        return <IconButton size={size} label={__('Writing what you said…')} disabled><Loader2 className="animate-spin" /></IconButton>;
-    }
-    if (state === 'recording') {
-        const mm = Math.floor(seconds / 60);
-        const ss = String(seconds % 60).padStart(2, '0');
+    if (state === 'connecting') {
         return (
-            <Tooltip label={__('Stop and write')} side="top">
+            <Tooltip label={__('Cancel dictation')} side="top">
                 <button
                     type="button"
-                    onClick={() => recorder.current?.stop()}
-                    aria-label={__('Stop and write')}
+                    onClick={() => stopSession({ cancel: true })}
+                    aria-label={__('Connecting microphone…')}
                     className={cn(
-                        'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-destructive/12 px-2.5 text-xs font-medium tabular-nums text-destructive transition-colors hover:bg-destructive/20',
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/25 bg-primary/8 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15',
                         size === 'sm' ? 'h-7' : 'h-8',
                     )}
                 >
-                    <span className="size-2 animate-pulse rounded-full bg-destructive" aria-hidden />
-                    <span>{`${mm}:${ss}`}</span>
-                    <Square className="size-3 fill-current" aria-hidden />
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    <span className="hidden sm:inline">{__('Live…')}</span>
                 </button>
             </Tooltip>
         );
     }
-    return <IconButton size={size} label={__('Dictate')} onClick={start} disabled={disabled}><Mic /></IconButton>;
+
+    if (state === 'writing') {
+        return <IconButton size={size} label={__('Writing what you said…')} disabled><Loader2 className="animate-spin" /></IconButton>;
+    }
+
+    if (state === 'recording') {
+        const mm = Math.floor(seconds / 60);
+        const ss = String(seconds % 60).padStart(2, '0');
+        return (
+            <div
+                className={cn(
+                    'inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/30 bg-primary/8 pl-2.5 pr-1 text-xs font-medium text-primary',
+                    size === 'sm' ? 'h-7' : 'h-8',
+                )}
+                data-testid="chat-dictation-live"
+            >
+                <LiveWaveBars barsRef={barsRef} />
+                <span className="ml-0.5 tabular-nums">{`${mm}:${ss}`}</span>
+                <Tooltip label={__('Finish dictation')} side="top">
+                    <button
+                        type="button"
+                        onClick={() => stopSession({ cancel: false })}
+                        aria-label={__('Finish dictation')}
+                        className={cn(
+                            'grid shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            size === 'sm' ? 'size-5' : 'size-6',
+                        )}
+                    >
+                        <Check className="size-3.5" aria-hidden />
+                    </button>
+                </Tooltip>
+                <Tooltip label={__('Cancel dictation')} side="top">
+                    <button
+                        type="button"
+                        onClick={() => stopSession({ cancel: true })}
+                        aria-label={__('Cancel dictation')}
+                        className={cn(
+                            'grid shrink-0 place-items-center rounded-full text-label-3 transition-colors hover:bg-fill-2 hover:text-label-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            size === 'sm' ? 'size-5' : 'size-6',
+                        )}
+                    >
+                        <X className="size-3.5" aria-hidden />
+                    </button>
+                </Tooltip>
+            </div>
+        );
+    }
+
+    return <IconButton size={size} label={__('Dictate')} onClick={start} disabled={disabled} data-testid="chat-dictation-start"><Mic /></IconButton>;
 }
 
 const PANEL_MAX = 320;
