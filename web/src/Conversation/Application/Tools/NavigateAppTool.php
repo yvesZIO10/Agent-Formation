@@ -33,7 +33,8 @@ final class NavigateAppTool implements ConversationTool
         'assignments' => ['path' => '/app/assignments', 'label' => 'Attributions'],
         'tracking' => ['path' => '/app/tracking', 'label' => 'Suivi'],
         'questions' => ['path' => '/app/questions', 'label' => 'Questions'],
-        'members' => ['path' => '/app/members', 'label' => 'Membres'],
+        'members' => ['path' => '/app/members', 'label' => 'Membres & équipes'],
+        'invitations' => ['path' => '/app/invitations', 'label' => 'Invitations'],
         'teams' => ['path' => '/app/teams', 'label' => 'Équipes'],
         'company' => ['path' => '/app/company', 'label' => 'Entreprise'],
     ];

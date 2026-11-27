@@ -6018,5 +6018,14 @@
   "Revoked certificates": "Révoquées",
   "Suggestions": "Suggestions",
   "↑↓ to navigate · Enter to pick": "↑↓ naviguer · Entrée sélectionner",
-  "Esc to close": "Échap fermer"
+  "Esc to close": "Échap fermer",
+  "Members & teams": "Membres & équipes",
+  "Open team": "Ouvrir l’équipe",
+  "Roles": "Rôles",
+  "Search by name, e-mail, role or team…": "Rechercher un membre, un e-mail, un rôle ou une équipe…",
+  "Search members": "Rechercher un membre",
+  "All roles": "Tous les rôles",
+  "No member matches your search.": "Aucun membre ne correspond à votre recherche.",
+  "Manage your company members, pending invitations and teams.": "Gérez les membres de votre entreprise, les invitations en attente et les équipes.",
+  "Organization sections": "Sections de l’organisation"
 }

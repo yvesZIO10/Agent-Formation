@@ -41,6 +41,11 @@ const menu = async (page, name) => {
     if (await open.isVisible()) {
         await open.click();
     }
+    if (['Membres', 'Invitations', 'Équipes'].includes(name)) {
+        await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Membres & équipes', exact: true }).click();
+        await page.getByRole('tab', { name: new RegExp(`^${name}\\b`) }).click();
+        return;
+    }
     await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name, exact: true }).click();
 };
 

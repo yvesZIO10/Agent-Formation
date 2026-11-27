@@ -1,10 +1,9 @@
-import { useState } from 'react';
-import { ChevronRight, Trash2, UsersRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronRight, Shield, Trash2, UsersRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
-import { api, canManage, canSeeTeams, humanError, useResource, useSubmit } from '../lib';
-import { useSession } from '../shell';
+import { ConfirmDialog, EmptyState, Field, FormError } from '../common';
+import { api, humanError, useSubmit } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
 import { Label } from '../ui/input';
@@ -12,7 +11,7 @@ import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 
-function CreateTeam({ workspace, reload }) {
+export function CreateTeam({ workspace, reload }) {
     const [open, setOpen] = useState(false);
     const submission = useSubmit(async ({ name }) => {
         await api('POST', `/api/workspaces/${workspace.id}/teams`, { name });
@@ -153,64 +152,63 @@ function TeamPanel({ team, people, editable, workspace, reload, close }) {
     );
 }
 
-export function Teams() {
-    const { role, workspace } = useSession();
-    const [selected, setSelected] = useState(null);
-    const editable = canManage(role);
-    const { data, error, loading, reload } = useResource(async () => {
-        if (!canSeeTeams(role)) {
-            return null;
+/** Teams list and detail sheet, embedded inside the unified Members & teams hub. */
+export function TeamsPanel({ teams, people, editable, workspace, reload, initialTeamId = null, onInitialTeamConsumed }) {
+    const [selected, setSelected] = useState(initialTeamId);
+
+    useEffect(() => {
+        if (initialTeamId) {
+            setSelected(initialTeamId);
+            onInitialTeamConsumed?.();
         }
-        const [teams, company] = await Promise.all([
-            api('GET', `/api/workspaces/${workspace.id}/teams`),
-            api('GET', `/api/workspaces/${workspace.id}`),
-        ]);
-        return { teams: teams.data, people: [company.owner, ...company.users.filter((user) => user.id !== company.owner.id)] };
-    }, workspace.id);
+    }, [initialTeamId, onInitialTeamConsumed]);
 
-    if (!canSeeTeams(role)) {
-        return <><PageHeader title={__('Teams')} /><Forbidden /></>;
-    }
-
-    const team = data?.teams.find((candidate) => candidate.id === selected);
+    const team = teams.find((candidate) => candidate.id === selected);
 
     return (
         <>
-            <PageHeader title={__('Teams')} description={__('Group people the way your company works.')}>
-                {editable && <CreateTeam workspace={workspace} reload={reload} />}
-            </PageHeader>
-            {loading && !data && <Loading />}
-            {error && <LoadError error={error} retry={reload} />}
-            {data && data.teams.length === 0 && (
+            {teams.length === 0 ? (
                 <EmptyState icon={UsersRound} title={__('No team yet')}>
                     {editable
                         ? __('Create a first team, for example Accounting or Sales.')
                         : __('The teams of your company will appear here.')}
                 </EmptyState>
-            )}
-            {data && data.teams.length > 0 && (
+            ) : (
                 <Card>
                     <ul className="divide-y divide-border" data-testid="teams">
-                        {data.teams.map((item) => (
-                            <li key={item.id}>
-                                <button
-                                    type="button"
-                                    onClick={() => setSelected(item.id)}
-                                    className="flex w-full items-center gap-3 p-4 text-left hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                >
-                                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.name}</span>
-                                    <span className="text-sm text-muted-foreground">{item.members.length === 1 ? __('1 member') : __(':count members', { count: item.members.length })}</span>
-                                    <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-                                </button>
-                            </li>
-                        ))}
+                        {teams.map((item) => {
+                            const leads = item.members.filter((m) => (item.leads ?? []).includes(m.id));
+                            return (
+                                <li key={item.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelected(item.id)}
+                                        className="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate text-sm font-medium">{item.name}</span>
+                                            {leads.length > 0 && (
+                                                <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-label-3">
+                                                    <Shield className="size-3 shrink-0" aria-hidden />
+                                                    <span className="truncate">{__('Lead')}: {leads.map((l) => l.name).join(', ')}</span>
+                                                </span>
+                                            )}
+                                        </span>
+                                        <span className="shrink-0 text-sm text-muted-foreground">
+                                            {item.members.length === 1 ? __('1 member') : __(':count members', { count: item.members.length })}
+                                        </span>
+                                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                                    </button>
+                                </li>
+                            );
+                        })}
                     </ul>
                 </Card>
             )}
             <Dialog open={Boolean(team)} onOpenChange={(open) => !open && setSelected(null)}>
                 {team && (
                     <SheetContent side="right" title={team.name}>
-                        <TeamPanel team={team} people={data.people} editable={editable} workspace={workspace} reload={reload} close={() => setSelected(null)} />
+                        <TeamPanel team={team} people={people} editable={editable} workspace={workspace} reload={reload} close={() => setSelected(null)} />
                     </SheetContent>
                 )}
             </Dialog>
