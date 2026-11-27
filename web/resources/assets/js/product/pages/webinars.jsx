@@ -557,10 +557,10 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
     const buildToolOptions = (tk, currentTool) => {
         const discovered = toolsByToolkit[tk] || [];
         const opts = [
-            { value: '__custom__', label: loadingToolkit[tk] ? __('Loading actions…') : __('Choose an action or type below…') },
+            { value: '__none__', label: loadingToolkit[tk] ? __('Loading actions…') : __('Choose an action…') },
             ...discovered.map((t) => ({
                 value: t.name,
-                label: t.label && t.label !== t.name ? `${t.label} (${t.name})` : t.name,
+                label: t.label || t.name,
             })),
         ];
         if (currentTool && !discovered.some((t) => t.name === currentTool)) {
@@ -649,11 +649,11 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
                                     options={toolkitOptions}
                                 />
                                 <div className="grid gap-1.5">
-                                    {discovered.length > 0 && (
+                                    {(discovered.length > 0 || loadingToolkit[act.toolkit]) ? (
                                         <Select
-                                            value={act.tool || '__custom__'}
+                                            value={act.tool || '__none__'}
                                             onValueChange={(tool) => {
-                                                if (tool === '__custom__') return;
+                                                if (tool === '__none__') return;
                                                 const metaTool = discovered.find((t) => t.name === tool);
                                                 setMcpPolicy((p) => ({
                                                     ...p,
@@ -671,15 +671,16 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
                                             }}
                                             options={buildToolOptions(act.toolkit, act.tool)}
                                         />
+                                    ) : (
+                                        <Input
+                                            value={act.tool}
+                                            onChange={(e) => setMcpPolicy((p) => ({
+                                                ...p,
+                                                funnel_actions: p.funnel_actions.map((x, idx) => (idx === i ? { ...x, tool: e.target.value } : x)),
+                                            }))}
+                                            placeholder={__('Choose an action…')}
+                                        />
                                     )}
-                                    <Input
-                                        value={act.tool}
-                                        onChange={(e) => setMcpPolicy((p) => ({
-                                            ...p,
-                                            funnel_actions: p.funnel_actions.map((x, idx) => (idx === i ? { ...x, tool: e.target.value } : x)),
-                                        }))}
-                                        placeholder={discovered[0]?.name || 'HUBSPOT_CREATE_CONTACT'}
-                                    />
                                 </div>
                                 <Button
                                     type="button"
@@ -779,11 +780,11 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
                                 options={toolkitOptions}
                             />
                             <div className="grid gap-1.5">
-                                {discovered.length > 0 && (
+                                {(discovered.length > 0 || loadingToolkit[lt.toolkit]) ? (
                                     <Select
-                                        value={lt.tool || '__custom__'}
+                                        value={lt.tool || '__none__'}
                                         onValueChange={(tool) => {
-                                            if (tool === '__custom__') return;
+                                            if (tool === '__none__') return;
                                             setMcpPolicy((p) => ({
                                                 ...p,
                                                 live_tools: p.live_tools.map((x, idx) => (idx === i ? { ...x, tool } : x)),
@@ -791,15 +792,16 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
                                         }}
                                         options={buildToolOptions(lt.toolkit, lt.tool)}
                                     />
+                                ) : (
+                                    <Input
+                                        value={lt.tool}
+                                        onChange={(e) => setMcpPolicy((p) => ({
+                                            ...p,
+                                            live_tools: p.live_tools.map((x, idx) => (idx === i ? { ...x, tool: e.target.value } : x)),
+                                        }))}
+                                        placeholder={__('Choose an action…')}
+                                    />
                                 )}
-                                <Input
-                                    value={lt.tool}
-                                    onChange={(e) => setMcpPolicy((p) => ({
-                                        ...p,
-                                        live_tools: p.live_tools.map((x, idx) => (idx === i ? { ...x, tool: e.target.value } : x)),
-                                    }))}
-                                    placeholder={discovered[0]?.name || 'GOOGLECALENDAR_FIND_FREE_SLOTS'}
-                                />
                             </div>
                             <Button
                                 type="button"

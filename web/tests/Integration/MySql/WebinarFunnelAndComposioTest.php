@@ -100,7 +100,7 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         self::assertSame(200, $toolsResp->getStatusCode(), (string) $toolsResp->getBody());
         $tool0 = $this->json($toolsResp)['data'][0];
         self::assertSame('HUBSPOT_CREATE_CONTACT', $tool0['name']);
-        self::assertSame('Create contact', $tool0['label']);
+        self::assertSame('Créer un contact', $tool0['label']);
         self::assertSame(['email'], $tool0['required_params']);
         self::assertStringContainsString('/tools?toolkit_slug=hubspot', (string) $discoverHttp->requests[0]->getUri());
 
@@ -365,7 +365,37 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
         $toolsResp = $this->request('GET', "$this->base/integrations/composio/tools?toolkit=airtable", $this->c->creator);
         self::assertSame(200, $toolsResp->getStatusCode(), (string) $toolsResp->getBody());
         self::assertSame('AIRTABLE_CREATE_RECORD', $this->json($toolsResp)['data'][0]['name']);
+        self::assertSame('Ajouter une entrée dans une table', $this->json($toolsResp)['data'][0]['label']);
         self::assertSame(['baseId', 'tableId'], $this->json($toolsResp)['data'][0]['required_params']);
+
+        // Technical, destructive, batch, ACL and deprecated tools are filtered out while business actions are translated into French.
+        $this->fakeComposio(new FakeGuardedClient([
+            new DiactorosJsonResponse([
+                'items' => [
+                    ['slug' => 'HUBSPOT_ARCHIVE_BATCH_OF_QUOTES', 'name' => 'Archive a batch of quotes by id', 'tags' => ['Batch', 'destructiveHint'], 'toolkit' => ['slug' => 'hubspot', 'name' => 'HubSpot']],
+                    ['slug' => 'HUBSPOT_ADD_ASSET_ASSOCIATION', 'name' => 'Add asset association', 'tags' => ['Asset'], 'toolkit' => ['slug' => 'hubspot', 'name' => 'HubSpot']],
+                    ['slug' => 'HUBSPOT_ARCHIVE_CONTACT', 'name' => 'Archive contact', 'tags' => ['destructiveHint'], 'toolkit' => ['slug' => 'hubspot', 'name' => 'HubSpot']],
+                    ['slug' => 'HUBSPOT_OLD_ACTION', 'name' => 'Create lead (Deprecated)', 'is_deprecated' => true, 'toolkit' => ['slug' => 'hubspot', 'name' => 'HubSpot']],
+                    ['slug' => 'HUBSPOT_CREATE_CONTACT', 'name' => 'Create contact', 'tags' => ['createHint'], 'toolkit' => ['slug' => 'hubspot', 'name' => 'HubSpot']],
+                    ['slug' => 'HUBSPOT_CREATE_MEETING', 'name' => 'Create meeting', 'tags' => ['important', 'createHint'], 'toolkit' => ['slug' => 'hubspot', 'name' => 'HubSpot']],
+                    ['slug' => 'HUBSPOT_CREATE_CUSTOM_TASK', 'name' => 'Create task', 'tags' => ['createHint'], 'toolkit' => ['slug' => 'hubspot', 'name' => 'HubSpot']],
+                ],
+            ], 200),
+        ]));
+        $curatedResp = $this->request('GET', "$this->base/integrations/composio/tools?toolkit=hubspot", $this->c->creator);
+        self::assertSame(200, $curatedResp->getStatusCode(), (string) $curatedResp->getBody());
+        $curatedTools = $this->json($curatedResp)['data'];
+        $curatedSlugs = array_column($curatedTools, 'name');
+        $curatedLabels = array_column($curatedTools, 'label');
+        self::assertNotContains('HUBSPOT_ARCHIVE_BATCH_OF_QUOTES', $curatedSlugs);
+        self::assertNotContains('HUBSPOT_ADD_ASSET_ASSOCIATION', $curatedSlugs);
+        self::assertNotContains('HUBSPOT_ARCHIVE_CONTACT', $curatedSlugs);
+        self::assertNotContains('HUBSPOT_OLD_ACTION', $curatedSlugs);
+        self::assertContains('HUBSPOT_CREATE_CONTACT', $curatedSlugs);
+        self::assertContains('HUBSPOT_CREATE_MEETING', $curatedSlugs);
+        self::assertContains('Créer un contact', $curatedLabels);
+        self::assertContains('Planifier un rendez-vous', $curatedLabels);
+        self::assertContains('Créer une tâche', $curatedLabels);
 
         // Webinar detail exposes Airtable in `connected_toolkits` for the Webinar Studio MCP dropdown.
         $wb = $this->json($this->request('POST', "$this->base/webinars", $this->c->creator, [
