@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CircleCheck, Pencil, Send, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
+import { Tooltip } from '../ui/tooltip';
 
 const HEX_COLOR = /^#[0-9a-f]{3,8}$/i;
 
@@ -114,13 +115,11 @@ export function QuestionCard({ call, onSubmit, onSkip }) {
                         {answered.map((item) => {
                             const vals = [...(item.selected || []), item.custom].filter(Boolean).join(', ');
                             return (
-                                <span
-                                    key={item.id || item.question}
-                                    className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-xs text-label-2 ring-1 ring-hairline"
-                                    title={item.question}
-                                >
-                                    <span className="truncate font-medium text-label-1">{vals}</span>
-                                </span>
+                                <Tooltip key={item.id || item.question} label={item.question} side="top">
+                                    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-xs text-label-2 ring-1 ring-hairline">
+                                        <span className="truncate font-medium text-label-1">{vals}</span>
+                                    </span>
+                                </Tooltip>
                             );
                         })}
                     </div>

@@ -4,6 +4,7 @@ import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { MediaControls } from './Controls';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { Tooltip } from '../ui/tooltip';
 
 const SPEEDS = ['0.5', '0.75', '1', '1.25', '1.5', '2'];
 const WAITING = ['uploading', 'processing'];
@@ -117,30 +118,31 @@ function Steps({ chapters, current, onSeek, layouts, chosen, onLayout }) {
                                 <LayoutPicker step={c.step} layout={layouts[String(c.step)]} chosen={chosen?.[String(c.step)]} onChange={onLayout} />
                             </span>
                         )}
-                        <button
-                            type="button"
-                            onClick={() => onSeek(c.start_ms)}
-                            title={c.title}
-                            className={cn(
-                                'relative flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-fill-1',
-                                onLayout && 'pb-8',
-                                current?.step === c.step && 'bg-fill-1 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary',
-                            )}
-                            aria-current={current?.step === c.step ? 'step' : undefined}
-                        >
-                            <span className="relative h-[54px] w-24 shrink-0 overflow-hidden rounded-md bg-fill-2">
-                                {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="size-full object-cover" />}
-                                {/* The time on the picture, as on a video site: the text keeps its own column. */}
-                                <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[11px] leading-4 text-white tabular-nums">{clock(c.start_ms)}</span>
-                            </span>
-                            <span className="grid min-w-0 flex-1 gap-0.5">
-                                <span className="text-xs font-medium text-label-3">{__('Step :n', { n: c.step })}</span>
-                                <span className={cn('line-clamp-2 text-sm leading-5', current?.step === c.step ? 'font-medium text-label-1' : 'text-label-1')}>
-                                    {stepTitle(c.title)}
+                        <Tooltip label={c.title} side="top">
+                            <button
+                                type="button"
+                                onClick={() => onSeek(c.start_ms)}
+                                className={cn(
+                                    'relative flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-fill-1',
+                                    onLayout && 'pb-8',
+                                    current?.step === c.step && 'bg-fill-1 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary',
+                                )}
+                                aria-current={current?.step === c.step ? 'step' : undefined}
+                            >
+                                <span className="relative h-[54px] w-24 shrink-0 overflow-hidden rounded-md bg-fill-2">
+                                    {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="size-full object-cover" />}
+                                    {/* The time on the picture, as on a video site: the text keeps its own column. */}
+                                    <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[11px] leading-4 text-white tabular-nums">{clock(c.start_ms)}</span>
                                 </span>
-                                {c.comment && <span className="line-clamp-2 text-xs leading-[18px] text-label-2">{c.comment}</span>}
-                            </span>
-                        </button>
+                                <span className="grid min-w-0 flex-1 gap-0.5">
+                                    <span className="text-xs font-medium text-label-3">{__('Step :n', { n: c.step })}</span>
+                                    <span className={cn('line-clamp-2 text-sm leading-5', current?.step === c.step ? 'font-medium text-label-1' : 'text-label-1')}>
+                                        {stepTitle(c.title)}
+                                    </span>
+                                    {c.comment && <span className="line-clamp-2 text-xs leading-[18px] text-label-2">{c.comment}</span>}
+                                </span>
+                            </button>
+                        </Tooltip>
                     </li>
                 ))}
             </ol>
@@ -503,40 +505,43 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const extraOverlayRight = (
         <>
             {inThread && onSteps && media.chapters.length > 0 && (
-                <button
-                    type="button"
-                    onClick={onSteps}
-                    className={OVERLAY_ICON_BTN}
-                    aria-label={__('Steps')}
-                    title={__('Steps')}
-                    data-testid="video-open-steps"
-                >
-                    <ListVideo />
-                </button>
+                <Tooltip label={__('Steps')} side="top">
+                    <button
+                        type="button"
+                        onClick={onSteps}
+                        className={OVERLAY_ICON_BTN}
+                        aria-label={__('Steps')}
+                        data-testid="video-open-steps"
+                    >
+                        <ListVideo />
+                    </button>
+                </Tooltip>
             )}
             {!inThread && !inLesson && media.guide && (
-                <button
-                    type="button"
-                    aria-pressed={guide}
-                    onClick={() => setGuide((on) => !on)}
-                    aria-label={__('Written guide')}
-                    title={__('Written guide')}
-                    className={cn(OVERLAY_ICON_BTN, guide && 'bg-white/20 text-white')}
-                >
-                    <BookOpen />
-                </button>
+                <Tooltip label={__('Written guide')} side="top">
+                    <button
+                        type="button"
+                        aria-pressed={guide}
+                        onClick={() => setGuide((on) => !on)}
+                        aria-label={__('Written guide')}
+                        className={cn(OVERLAY_ICON_BTN, guide && 'bg-white/20 text-white')}
+                    >
+                        <BookOpen />
+                    </button>
+                </Tooltip>
             )}
             {media.download_url && (
-                <a
-                    href={media.download_url}
-                    download
-                    className={OVERLAY_ICON_BTN}
-                    aria-label="MP4"
-                    title="MP4"
-                    data-testid="video-download-mp4"
-                >
-                    <Download />
-                </a>
+                <Tooltip label="MP4" side="top">
+                    <a
+                        href={media.download_url}
+                        download
+                        className={OVERLAY_ICON_BTN}
+                        aria-label="MP4"
+                        data-testid="video-download-mp4"
+                    >
+                        <Download />
+                    </a>
+                </Tooltip>
             )}
         </>
     );
@@ -571,16 +576,17 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                         )}
                     >
                         {inLesson && onOpenSteps ? (
-                            <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); onOpenSteps(); }}
-                                className="pointer-events-auto inline-flex max-w-[85%] items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-left text-xs text-white/95 shadow-lg backdrop-blur-md transition-colors hover:bg-black/70"
-                                data-testid="video-current-step"
-                                title={stepTitle(current.title)}
-                            >
-                                <span className="shrink-0 font-semibold tabular-nums text-emerald-300">{clock(current.start_ms)}</span>
-                                <span className="truncate">{stepTitle(current.title)}</span>
-                            </button>
+                            <Tooltip label={stepTitle(current.title)} side="bottom">
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); onOpenSteps(); }}
+                                    className="pointer-events-auto inline-flex max-w-[85%] items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-left text-xs text-white/95 shadow-lg backdrop-blur-md transition-colors hover:bg-black/70"
+                                    data-testid="video-current-step"
+                                >
+                                    <span className="shrink-0 font-semibold tabular-nums text-emerald-300">{clock(current.start_ms)}</span>
+                                    <span className="truncate">{stepTitle(current.title)}</span>
+                                </button>
+                            </Tooltip>
                         ) : (
                             <span
                                 className="inline-flex max-w-[85%] items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-xs text-white/95 shadow-lg backdrop-blur-md"

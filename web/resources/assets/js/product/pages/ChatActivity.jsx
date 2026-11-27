@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Brain, CheckCircle2, ChevronRight, Circle, CircleAlert, Download, ExternalLink, FileDown, Film, Globe, Image as ImageIcon, Loader2, Sparkles, X } from 'lucide-react';
 import { cn } from '../lib';
 import { badgeLink } from '../ui/misc';
+import { Tooltip } from '../ui/tooltip';
 
 /** Formats elapsed seconds like Antigravity: "12s", "1m 24s". */
 function formatElapsed(seconds) {
@@ -280,20 +281,20 @@ export function CitationsBar({ citations }) {
                 Sources ({citations.length})
             </span>
             {citations.map((src, i) => (
-                <a
-                    key={src.url}
-                    href={src.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={src.cited_text || src.title}
-                    className="inline-flex max-w-56 items-center gap-1.5 rounded-full border border-stroke bg-surface px-2.5 py-1 text-xs text-label-2 transition-colors hover:border-separator hover:bg-fill-1 hover:text-label-1"
-                >
-                    <span className="grid size-4 shrink-0 place-items-center rounded-full bg-fill-2 text-[10px] font-semibold text-label-2">
-                        {i + 1}
-                    </span>
-                    <span className="truncate">{src.title || src.domain}</span>
-                    <ExternalLink className="size-3 shrink-0 text-label-4" />
-                </a>
+                <Tooltip key={src.url} label={src.cited_text || src.title} side="top">
+                    <a
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex max-w-56 items-center gap-1.5 rounded-full border border-stroke bg-surface px-2.5 py-1 text-xs text-label-2 transition-colors hover:border-separator hover:bg-fill-1 hover:text-label-1"
+                    >
+                        <span className="grid size-4 shrink-0 place-items-center rounded-full bg-fill-2 text-[10px] font-semibold text-label-2">
+                            {i + 1}
+                        </span>
+                        <span className="truncate">{src.title || src.domain}</span>
+                        <ExternalLink className="size-3 shrink-0 text-label-4" />
+                    </a>
+                </Tooltip>
             ))}
         </div>
     );

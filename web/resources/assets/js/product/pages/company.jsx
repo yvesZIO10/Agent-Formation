@@ -13,6 +13,7 @@ import { Badge, Card, badgeLink } from '../ui/misc';
 import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
+import { Tooltip } from '../ui/tooltip';
 import { Reminders } from './reminders';
 
 /** Why the support of the platform opened a company: chosen in this list, never typed (lot 6, palier 7, PR 6). */
@@ -297,16 +298,16 @@ function GuideStyle({ company }) {
                         <Label>{__('Background')}</Label>
                         <div className="flex flex-wrap gap-2">
                             {backgrounds.map(([key, text, style]) => (
-                                <button
-                                    key={key}
-                                    type="button"
-                                    title={text}
-                                    aria-label={text}
-                                    aria-pressed={theme.background === key}
-                                    onClick={() => set({ background: key })}
-                                    className={`size-11 rounded-xl border-2 transition-transform duration-150 hover:scale-105 ${theme.background === key ? 'border-primary' : 'border-transparent'}`}
-                                    style={style}
-                                />
+                                <Tooltip key={key} label={text} side="top">
+                                    <button
+                                        type="button"
+                                        aria-label={text}
+                                        aria-pressed={theme.background === key}
+                                        onClick={() => set({ background: key })}
+                                        className={`size-11 rounded-xl border-2 transition-transform duration-150 hover:scale-105 ${theme.background === key ? 'border-primary' : 'border-transparent'}`}
+                                        style={style}
+                                    />
+                                </Tooltip>
                             ))}
                         </div>
                         {theme.background === 'solid' && (

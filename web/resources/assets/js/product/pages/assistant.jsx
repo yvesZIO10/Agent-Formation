@@ -13,6 +13,7 @@ import {
 } from '../ui/chat-primitives';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
+import { Tooltip } from '../ui/tooltip';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 
 /** « 1:05 », the moment of a step in its video. */
@@ -685,10 +686,12 @@ export function LearnerChat({
                     </IconButton>
                     {scopePicker}
                     {compact && lesson && (
-                        <span className="inline-flex min-w-0 max-w-44 items-center gap-1 rounded-full bg-fill-1 px-2 py-0.5 text-[11px] font-medium text-label-2" title={lesson.title}>
-                            <Sparkles className="size-3 shrink-0 text-primary" aria-hidden />
-                            <span className="truncate">{lesson.title}</span>
-                        </span>
+                        <Tooltip label={lesson.title} side="bottom">
+                            <span className="inline-flex min-w-0 max-w-44 items-center gap-1 rounded-full bg-fill-1 px-2 py-0.5 text-[11px] font-medium text-label-2">
+                                <Sparkles className="size-3 shrink-0 text-primary" aria-hidden />
+                                <span className="truncate">{lesson.title}</span>
+                            </span>
+                        </Tooltip>
                     )}
                 </>
             )}

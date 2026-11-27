@@ -8,6 +8,7 @@ import { getCsrfToken } from '../../helpers';
 import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
+import { Tooltip } from '../ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { markdown, wordExtensions } from './extensions.js';
 import { BlockHandle, BubbleBar, SlashCommand } from './menus.jsx';
@@ -477,7 +478,9 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                 <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2">
                     {isVideo ? <Film className="size-4" /> : <FileText className="size-4" />}
                 </span>
-                <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-label-1" title={title}>{title}</p>
+                <Tooltip label={title} side="bottom">
+                    <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-label-1">{title}</p>
+                </Tooltip>
                 {videoBadge && (
                     <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-fill-1 px-2.5 text-[11px] font-medium text-label-2">
                         {videoBadge.spin
@@ -598,21 +601,21 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 {[['read', BookOpen, __('Reading')], ['edit', Pencil, __('Modify')]].map(([key, Icon, label]) => {
                                     const locked = key === 'edit' && !view.editable;
                                     return (
-                                        <button
-                                            key={key}
-                                            type="button"
-                                            aria-pressed={mode === key}
-                                            disabled={locked}
-                                            title={locked ? (view.note || __('An earlier version, read only.')) : undefined}
-                                            onClick={() => (key === 'edit' ? setMode('edit') : leave())}
-                                            data-testid={key === 'edit' ? 'canvas-edit' : 'canvas-read'}
-                                            className={cn(
-                                                'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
-                                                mode === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'enabled:hover:text-label-1',
-                                            )}
-                                        >
-                                            <Icon />{label}
-                                        </button>
+                                        <Tooltip key={key} label={locked ? (view.note || __('An earlier version, read only.')) : null} side="bottom">
+                                            <button
+                                                type="button"
+                                                aria-pressed={mode === key}
+                                                disabled={locked}
+                                                onClick={() => (key === 'edit' ? setMode('edit') : leave())}
+                                                data-testid={key === 'edit' ? 'canvas-edit' : 'canvas-read'}
+                                                className={cn(
+                                                    'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
+                                                    mode === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'enabled:hover:text-label-1',
+                                                )}
+                                            >
+                                                <Icon />{label}
+                                            </button>
+                                        </Tooltip>
                                     );
                                 })}
                             </div>}

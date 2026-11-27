@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Captions, Check, Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, Settings2, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
+import { Tooltip } from '../ui/tooltip';
 
 const clock = (s) => {
     const t = Math.max(0, Math.floor(s || 0));
@@ -382,17 +383,21 @@ export function MediaControls({
                 {/* Row 2: Unified crisp playback + settings controls */}
                 <div className="flex items-center justify-between gap-2" data-testid="video-controls">
                     <div className="flex min-w-0 items-center gap-1">
-                        <button type="button" className={DARK_BTN} onClick={toggle} aria-label={playing ? __('Pause') : __('Play')}>
-                            {playing
-                                ? <Pause className="fill-current" />
-                                : <Play className="translate-x-px fill-current" />}
-                        </button>
+                        <Tooltip label={playing ? __('Pause') : __('Play')} side="top">
+                            <button type="button" className={DARK_BTN} onClick={toggle} aria-label={playing ? __('Pause') : __('Play')}>
+                                {playing
+                                    ? <Pause className="fill-current" />
+                                    : <Play className="translate-x-px fill-current" />}
+                            </button>
+                        </Tooltip>
 
                         {/* Volume button + sleek hover slider */}
                         <div className="group/vol flex items-center">
-                            <button type="button" className={DARK_BTN} onClick={toggleMute} aria-label={muted ? __('Turn the sound on') : __('Mute')}>
-                                <VolumeIcon />
-                            </button>
+                            <Tooltip label={muted ? __('Turn the sound on') : __('Mute')} side="top">
+                                <button type="button" className={DARK_BTN} onClick={toggleMute} aria-label={muted ? __('Turn the sound on') : __('Mute')}>
+                                    <VolumeIcon />
+                                </button>
+                            </Tooltip>
                             <div className="flex w-0 items-center overflow-hidden opacity-0 transition-all duration-200 group-hover/vol:w-16 group-hover/vol:pr-1 group-hover/vol:opacity-100 focus-within:w-16 focus-within:pr-1 focus-within:opacity-100">
                                 <input
                                     type="range"
@@ -415,37 +420,39 @@ export function MediaControls({
 
                     <div className="flex shrink-0 items-center gap-0.5">
                         {hasSubtitles && onToggleSubtitles && (
-                            <button
-                                type="button"
-                                aria-pressed={subtitles}
-                                aria-label={__('Subtitles')}
-                                title={__('Subtitles')}
-                                onClick={onToggleSubtitles}
-                                className={DARK_BTN}
-                            >
-                                <Captions className={cn(!subtitles && 'opacity-65')} />
-                                {subtitles && (
-                                    <span className="absolute bottom-1 left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-primary" />
-                                )}
-                            </button>
+                            <Tooltip label={__('Subtitles')} side="top">
+                                <button
+                                    type="button"
+                                    aria-pressed={subtitles}
+                                    aria-label={__('Subtitles')}
+                                    onClick={onToggleSubtitles}
+                                    className={DARK_BTN}
+                                >
+                                    <Captions className={cn(!subtitles && 'opacity-65')} />
+                                    {subtitles && (
+                                        <span className="absolute bottom-1 left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-primary" />
+                                    )}
+                                </button>
+                            </Tooltip>
                         )}
 
                         {onSpeedChange && speed !== null && (
                             <div className="relative">
-                                <button
-                                    type="button"
-                                    onClick={() => setMenu((m) => (m === 'speed' ? null : 'speed'))}
-                                    aria-haspopup="menu"
-                                    aria-expanded={menu === 'speed'}
-                                    aria-label={`${__('Speed')} : ${speed.replace('.', ',')}×`}
-                                    title={__('Speed')}
-                                    className={cn(
-                                        'inline-flex h-8 shrink-0 items-center justify-center rounded-lg px-2 text-xs font-semibold tabular-nums text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
-                                        menu === 'speed' && 'bg-white/15 text-white',
-                                    )}
-                                >
-                                    {`${speed.replace('.', ',')}×`}
-                                </button>
+                                <Tooltip label={menu === 'speed' ? null : __('Speed')} side="top">
+                                    <button
+                                        type="button"
+                                        onClick={() => setMenu((m) => (m === 'speed' ? null : 'speed'))}
+                                        aria-haspopup="menu"
+                                        aria-expanded={menu === 'speed'}
+                                        aria-label={`${__('Speed')} : ${speed.replace('.', ',')}×`}
+                                        className={cn(
+                                            'inline-flex h-8 shrink-0 items-center justify-center rounded-lg px-2 text-xs font-semibold tabular-nums text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+                                            menu === 'speed' && 'bg-white/15 text-white',
+                                        )}
+                                    >
+                                        {`${speed.replace('.', ',')}×`}
+                                    </button>
+                                </Tooltip>
                                 <OverlayMenu open={menu === 'speed'} label={__('Speed')}>
                                     {speeds.map((s) => (
                                         <OverlayMenuItem
@@ -462,21 +469,22 @@ export function MediaControls({
 
                         {levels.length > 1 && onLevelChange && (
                             <div className="relative">
-                                <button
-                                    type="button"
-                                    onClick={() => setMenu((m) => (m === 'quality' ? null : 'quality'))}
-                                    aria-haspopup="menu"
-                                    aria-expanded={menu === 'quality'}
-                                    aria-label={`${__('Quality')} : ${activeLevel ? activeLevel.label : __('Auto')}`}
-                                    title={__('Quality')}
-                                    className={cn(
-                                        'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:size-3.5',
-                                        menu === 'quality' && 'bg-white/15 text-white',
-                                    )}
-                                >
-                                    <Settings2 />
-                                    <span className="hidden tabular-nums sm:inline">{activeLevel ? activeLevel.label : __('Auto')}</span>
-                                </button>
+                                <Tooltip label={menu === 'quality' ? null : __('Quality')} side="top">
+                                    <button
+                                        type="button"
+                                        onClick={() => setMenu((m) => (m === 'quality' ? null : 'quality'))}
+                                        aria-haspopup="menu"
+                                        aria-expanded={menu === 'quality'}
+                                        aria-label={`${__('Quality')} : ${activeLevel ? activeLevel.label : __('Auto')}`}
+                                        className={cn(
+                                            'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:size-3.5',
+                                            menu === 'quality' && 'bg-white/15 text-white',
+                                        )}
+                                    >
+                                        <Settings2 />
+                                        <span className="hidden tabular-nums sm:inline">{activeLevel ? activeLevel.label : __('Auto')}</span>
+                                    </button>
+                                </Tooltip>
                                 <OverlayMenu open={menu === 'quality'} label={__('Quality')}>
                                     <OverlayMenuItem
                                         active={level === '-1'}
@@ -500,28 +508,30 @@ export function MediaControls({
                         {extraRight}
 
                         {canPip && (
-                            <button
-                                type="button"
-                                className={DARK_BTN}
-                                onClick={togglePip}
-                                aria-pressed={pip}
-                                aria-label={__('Picture-in-Picture')}
-                                title={__('Picture-in-Picture')}
-                            >
-                                <PictureInPicture2 />
-                            </button>
+                            <Tooltip label={__('Picture-in-Picture')} side="top">
+                                <button
+                                    type="button"
+                                    className={DARK_BTN}
+                                    onClick={togglePip}
+                                    aria-pressed={pip}
+                                    aria-label={__('Picture-in-Picture')}
+                                >
+                                    <PictureInPicture2 />
+                                </button>
+                            </Tooltip>
                         )}
 
                         {frame && (
-                            <button
-                                type="button"
-                                className={DARK_BTN}
-                                onClick={toggleScreen}
-                                aria-label={full ? __('Leave full screen') : __('Full screen')}
-                                title={full ? __('Leave full screen') : __('Full screen')}
-                            >
-                                {full ? <Minimize /> : <Maximize />}
-                            </button>
+                            <Tooltip label={full ? __('Leave full screen') : __('Full screen')} side="top">
+                                <button
+                                    type="button"
+                                    className={DARK_BTN}
+                                    onClick={toggleScreen}
+                                    aria-label={full ? __('Leave full screen') : __('Full screen')}
+                                >
+                                    {full ? <Minimize /> : <Maximize />}
+                                </button>
+                            </Tooltip>
                         )}
                     </div>
                 </div>

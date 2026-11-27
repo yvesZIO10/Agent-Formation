@@ -8,6 +8,7 @@ import { markdownToProductHtml } from '../../base/markdown';
 import { cn, humanError, upload } from '../lib';
 import { Button } from './button';
 import { IconButton } from './icon-button';
+import { Tooltip } from './tooltip';
 
 /** Shared column width for full-page chat threads and composers (docs/DESIGN.md: 768 px). */
 export const CHAT_COLUMN = 'mx-auto w-full max-w-[768px] px-4';
@@ -63,7 +64,9 @@ function injectCitations(html, citations) {
             btn.className = 'chat-cite';
             btn.setAttribute('data-cite-idx', String(idx));
             if (source.label) {
-                btn.setAttribute('title', source.label);
+                btn.setAttribute('data-tooltip', source.label);
+                btn.setAttribute('data-tooltip-side', 'top');
+                btn.setAttribute('aria-label', source.label);
             }
             btn.textContent = match[1];
             frag.appendChild(btn);
@@ -709,20 +712,21 @@ export function ChatDictation({ endpoint, onText, size = 'default', disabled = f
         const mm = Math.floor(seconds / 60);
         const ss = String(seconds % 60).padStart(2, '0');
         return (
-            <button
-                type="button"
-                onClick={() => recorder.current?.stop()}
-                aria-label={__('Stop and write')}
-                title={__('Stop and write')}
-                className={cn(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-destructive/12 px-2.5 text-xs font-medium tabular-nums text-destructive transition-colors hover:bg-destructive/20',
-                    size === 'sm' ? 'h-7' : 'h-8',
-                )}
-            >
-                <span className="size-2 animate-pulse rounded-full bg-destructive" aria-hidden />
-                <span>{`${mm}:${ss}`}</span>
-                <Square className="size-3 fill-current" aria-hidden />
-            </button>
+            <Tooltip label={__('Stop and write')} side="top">
+                <button
+                    type="button"
+                    onClick={() => recorder.current?.stop()}
+                    aria-label={__('Stop and write')}
+                    className={cn(
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-destructive/12 px-2.5 text-xs font-medium tabular-nums text-destructive transition-colors hover:bg-destructive/20',
+                        size === 'sm' ? 'h-7' : 'h-8',
+                    )}
+                >
+                    <span className="size-2 animate-pulse rounded-full bg-destructive" aria-hidden />
+                    <span>{`${mm}:${ss}`}</span>
+                    <Square className="size-3 fill-current" aria-hidden />
+                </button>
+            </Tooltip>
         );
     }
     return <IconButton size={size} label={__('Dictate')} onClick={start} disabled={disabled}><Mic /></IconButton>;

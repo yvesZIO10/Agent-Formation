@@ -26,6 +26,7 @@ const VIDEO_READY = 'La vidéo est prête';
 /** Video production tools whose draft, preview, and final playback live in the Canvas panel. */
 const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'fetch_stock_media', 'generate_scene_images', 'generate_scene_videos', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'mount_video'];
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { Tooltip } from '../ui/tooltip';
 
 /**
  * The thread of the creator. Design and interactions: docs/DESIGN.md. The page
@@ -238,14 +239,15 @@ function FileChip({ file, onRemove, onZoom }) {
     if (thumb) {
         return (
             <span className="group/img relative inline-flex overflow-hidden rounded-xl border border-stroke bg-surface shadow-xs" data-testid="file-thumb">
-                <button
-                    type="button"
-                    onClick={() => onZoom?.({ url: thumb, name: file.name })}
-                    className="block focus:outline-none"
-                    title={file.name}
-                >
-                    <img src={thumb} alt={file.name} className={cn('h-16 w-24 object-cover transition', file.uploading && 'opacity-60')} />
-                </button>
+                <Tooltip label={file.name} side="top">
+                    <button
+                        type="button"
+                        onClick={() => onZoom?.({ url: thumb, name: file.name })}
+                        className="block focus:outline-none"
+                    >
+                        <img src={thumb} alt={file.name} className={cn('h-16 w-24 object-cover transition', file.uploading && 'opacity-60')} />
+                    </button>
+                </Tooltip>
                 {file.uploading && (
                     <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
                         <Loader2 className="size-4 animate-spin text-white" />
@@ -498,15 +500,15 @@ function MountOfCard({ call, video, workspace, onOpen }) {
                         <div className="grid gap-2">
                             <div className={cn('grid gap-1.5', previewStrip.length >= 4 ? 'grid-cols-4' : previewStrip.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
                                 {previewStrip.map(([url, label]) => (
-                                    <button
-                                        key={label}
-                                        type="button"
-                                        onClick={openCanvas}
-                                        title={`Ouvrir ${label} dans le canvas`}
-                                        className="overflow-hidden rounded-lg border border-hairline bg-fill-1 transition hover:border-primary/40"
-                                    >
-                                        <img src={url} alt={label} className="h-24 w-full object-contain" />
-                                    </button>
+                                    <Tooltip key={label} label={`Ouvrir ${label} dans le canvas`} side="top">
+                                        <button
+                                            type="button"
+                                            onClick={openCanvas}
+                                            className="overflow-hidden rounded-lg border border-hairline bg-fill-1 transition hover:border-primary/40"
+                                        >
+                                            <img src={url} alt={label} className="h-24 w-full object-contain" />
+                                        </button>
+                                    </Tooltip>
                                 ))}
                             </div>
                             {onOpen && (
@@ -1228,10 +1230,12 @@ function RequestProgress({ path, onChange, onRequest, tick }) {
             {ACTIVE.includes(request.status) || phase || (request.software === 'animation_2d' && request.video?.status === 'uploading')
                 ? <Loader2 className="size-3.5 shrink-0 animate-spin" />
                 : <FileVideo className="size-3.5 shrink-0" />}
-            <span className="min-w-0 flex-1 truncate" title={[line, workstationLine(request)].filter(Boolean).join(' ')}>
-                {line}
-                {workstationLine(request) && <span className="text-label-3"> {workstationLine(request)}</span>}
-            </span>
+            <Tooltip label={[line, workstationLine(request)].filter(Boolean).join(' ')} side="top">
+                <span className="min-w-0 flex-1 truncate">
+                    {line}
+                    {workstationLine(request) && <span className="text-label-3"> {workstationLine(request)}</span>}
+                </span>
+            </Tooltip>
             {share !== null && (
                 <span className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-fill-3" aria-hidden>
                     <span className="block h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${share}%` }} />
