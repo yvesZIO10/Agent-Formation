@@ -25,9 +25,11 @@ export function Select({ options, className, placeholder, id, 'aria-label': labe
                     <SelectPrimitive.Content
                         position="popper"
                         sideOffset={4}
-                        className="motion-menu z-50 max-h-72 min-w-(--radix-select-trigger-width) overflow-hidden rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float"
+                        avoidCollisions
+                        collisionPadding={8}
+                        className="motion-menu z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] min-w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) overflow-hidden rounded-lg border border-stroke bg-surface p-1 text-label-1 shadow-float"
                     >
-                        <SelectPrimitive.Viewport className="p-1">
+                        <SelectPrimitive.Viewport className="chat-scroll max-h-[min(17.5rem,calc(var(--radix-select-content-available-height)-8px))] overflow-y-auto p-1">
                             {options.map((option) => (
                                 <SelectPrimitive.Item
                                     key={option.value}
