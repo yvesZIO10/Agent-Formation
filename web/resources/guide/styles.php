@@ -4,7 +4,7 @@
 <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
-    body { font-family: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #1a1a1a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: "Inter Variable", Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-optical-sizing: auto; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; color: #1a1a1a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
     /* A staged step: always 1600×1000, scaled by `zoom` where it is smaller. */
     .scene { position: relative; width: 1600px; height: 1000px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
