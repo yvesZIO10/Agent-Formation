@@ -125,8 +125,8 @@ export function SearchPalette({ open, onOpenChange, workspace, threads, onNewCha
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent title="Rechercher" className="max-w-xl gap-0 overflow-hidden p-0">
-                <div className="flex items-center gap-2.5 border-b border-hairline px-4 py-3" onKeyDown={onKeyDown}>
+            <DialogContent title="Rechercher" flush className="max-w-xl">
+                <div className="flex items-center gap-2.5 border-b border-hairline px-5 py-3" onKeyDown={onKeyDown}>
                     <Search className="size-4 shrink-0 text-label-3" />
                     <input
                         ref={inputRef}
@@ -139,7 +139,7 @@ export function SearchPalette({ open, onOpenChange, workspace, threads, onNewCha
                     />
                     {searching && <Loader2 className="size-4 shrink-0 animate-spin text-label-3" />}
                 </div>
-                <div className="chat-scroll max-h-[60vh] overflow-y-auto overscroll-contain p-2 [--scroll-inset:8px]" data-testid="search-palette-results">
+                <div className="chat-scroll max-h-[60vh] overflow-y-auto overscroll-contain px-2.5 pt-2 pb-2.5 [--scroll-inset:10px]" data-testid="search-palette-results">
                     {threadList.length > 0 && (
                         <div className="mb-2">
                             <p className="px-2.5 py-1 text-xs font-medium text-label-3">
