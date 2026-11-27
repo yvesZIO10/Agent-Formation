@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-    ArrowDown, ArrowUp, CircleAlert, CircleCheck, Clock, Copy, CornerDownRight, FilePen, Info, Loader2, Mic, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, X,
+    ArrowDown, ArrowUp, Check, CircleAlert, CircleCheck, Clock, Copy, CornerDownRight, FilePen, Info, Loader2, Mic, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -164,27 +164,36 @@ export function ChatHeader({ left, right = null, bordered = false, compact = fal
     );
 }
 
-/** Hover/touch action row under a user message bubble (copy, optional edit). */
+/** Hover/touch action row in normal flow under a user message bubble (matching ChatMessageActions style, never overlapping replies). */
 export function ChatUserActions({ text, onStartEdit = null, disabled = false }) {
+    const [copied, setCopied] = useState(false);
     const copy = async () => {
         try {
             await navigator.clipboard.writeText(text);
+            setCopied(true);
             toast.success(__('Copied'));
+            setTimeout(() => setCopied(false), 1500);
         } catch {
             toast.error(__('The text could not be copied.'));
         }
     };
-    const link = 'inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-label-3 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 disabled:opacity-40 [&_svg]:size-3.5';
     return (
-        <div className="absolute top-full right-0 z-10 mt-1 flex gap-1 opacity-0 transition-opacity duration-200 group-hover/user:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+        <div className="-mr-1.5 flex h-7 items-center justify-end gap-0.5 opacity-0 transition-opacity duration-150 group-hover/user:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
             {onStartEdit && (
-                <button type="button" className={link} disabled={disabled} onClick={onStartEdit} data-testid="edit-user-message">
-                    <Pencil />{__('Edit')}
-                </button>
+                <IconButton
+                    size="sm"
+                    tooltip="top"
+                    label={__('Edit')}
+                    disabled={disabled}
+                    onClick={onStartEdit}
+                    data-testid="edit-user-message"
+                >
+                    <Pencil />
+                </IconButton>
             )}
-            <button type="button" className={link} onClick={copy}>
-                <Copy />{__('Copy')}
-            </button>
+            <IconButton size="sm" tooltip="top" label={__('Copy')} onClick={copy}>
+                {copied ? <Check className="text-primary" /> : <Copy />}
+            </IconButton>
         </div>
     );
 }
@@ -192,7 +201,7 @@ export function ChatUserActions({ text, onStartEdit = null, disabled = false }) 
 /** Shared user bubble primitive: identical shape, fill, spacing, and animation across all chats. */
 export function ChatUserBubble({ text, compact = false, attachments = null, actions = null, className, children = null }) {
     return (
-        <div className={cn('motion-message group/user relative grid justify-items-end gap-1.5', className)}>
+        <div className={cn('motion-message group/user grid justify-items-end gap-1', className)}>
             {attachments && (
                 <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{attachments}</div>
             )}
@@ -256,10 +265,13 @@ export function ChatNoteCard({ tone = 'info', icon: CustomIcon = null, className
 
 /** Shared action bar under a finished assistant answer: copy, regenerate, canvas, thumbs, and metadata. */
 export function ChatMessageActions({ text, last = false, meta = null, regenerate = null, onRegenerate = null, onOpenCanvas = null, feedback = null, onRate = null }) {
+    const [copied, setCopied] = useState(false);
     const copy = async () => {
         try {
             await navigator.clipboard.writeText(text);
+            setCopied(true);
             toast.success(__('Copied'));
+            setTimeout(() => setCopied(false), 1500);
         } catch {
             toast.error(__('The text could not be copied.'));
         }
@@ -267,11 +279,13 @@ export function ChatMessageActions({ text, last = false, meta = null, regenerate
     return (
         <div
             className={cn(
-                '-ml-1.5 mt-1 flex min-h-7 flex-wrap items-center gap-0.5 transition-opacity duration-200 [@media(hover:none)]:opacity-100',
+                '-ml-1.5 mt-1.5 flex min-h-7 flex-wrap items-center gap-0.5 transition-opacity duration-150 [@media(hover:none)]:opacity-100',
                 !last && 'opacity-0 group-hover/answer:opacity-100 focus-within:opacity-100',
             )}
         >
-            <IconButton size="sm" tooltip="top" label={__('Copy')} onClick={copy}><Copy /></IconButton>
+            <IconButton size="sm" tooltip="top" label={__('Copy')} onClick={copy}>
+                {copied ? <Check className="text-primary" /> : <Copy />}
+            </IconButton>
             {last && (regenerate || (onRegenerate && (
                 <IconButton size="sm" tooltip="top" label={__('Regenerate')} onClick={onRegenerate}><RotateCcw /></IconButton>
             )))}

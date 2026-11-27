@@ -231,7 +231,7 @@ function LearnerExchange({ item, itemKey, last, busy, compact, course, onSource,
                     )}
                 />
             )}
-            <div className="mt-4 min-w-0">
+            <div className="mt-1.5 min-w-0">
                 {item.status === 'unanswered' ? (
                     <ChatNoteCard tone="info" icon={Sparkles}>
                         {__('I did not find the answer in your courses. Your question is kept for the creators: it may become a tutorial.')}
