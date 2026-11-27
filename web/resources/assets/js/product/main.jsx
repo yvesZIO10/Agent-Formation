@@ -12,8 +12,7 @@ import { Invitation, Login, Recovery, Reset, Signup } from './pages/auth';
 import { Home } from './pages/home';
 import { Account } from './pages/account';
 import { Company } from './pages/company';
-import { Invitations, Members } from './pages/members';
-import { Teams } from './pages/teams';
+import { PeopleHub } from './pages/members';
 import { Billing, Plans, Receipt } from './pages/billing';
 import { Workstations } from './pages/workstations';
 import { Training } from './pages/training';
@@ -89,9 +88,9 @@ function App() {
                 <Route path="/w/:slug/live" element={<WebinarLiveRoom />} />
                 <Route path="/app" element={<AppShell />}>
                     <Route index element={<Home />} />
-                    <Route path="members" element={<Members />} />
-                    <Route path="invitations" element={<Invitations />} />
-                    <Route path="teams" element={<Teams />} />
+                    <Route path="members" element={<PeopleHub activeTab="members" />} />
+                    <Route path="invitations" element={<PeopleHub activeTab="invitations" />} />
+                    <Route path="teams" element={<PeopleHub activeTab="teams" />} />
                     <Route path="workstations" element={<Workstations />} />
                     <Route path="training" element={<Training />} />
                     <Route path="knowledge" element={<KnowledgeBase />} />

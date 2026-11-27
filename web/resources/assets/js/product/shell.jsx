@@ -146,9 +146,8 @@ function navigation(role, leads) {
             canManage(role) && { to: '/app/certificates/company', label: __('Certificates'), icon: ShieldCheck },
         ] },
         { title: __('Company'), entries: [
-            canManage(role) && { to: '/app/members', label: __('Members'), icon: Users },
-            canManage(role) && { to: '/app/invitations', label: __('Invitations'), icon: Mail },
-            canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
+            canManage(role) && { to: '/app/members', label: __('Members & teams'), icon: Users, match: ['/app/members', '/app/invitations', '/app/teams'] },
+            !canManage(role) && canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
             canManage(role) && { to: '/app/company', label: __('Settings'), icon: Building2 },
             // What the market place brings the company (lot 6, palier 6, PR 5).
             canManage(role) && { to: '/app/sales', label: __('Market sales'), icon: Banknote },
@@ -165,6 +164,7 @@ export const entry = (active) => cn(
 );
 
 function Navigation({ role, leads, onNavigate }) {
+    const { pathname } = useLocation();
     return (
         <nav className="grid grid-cols-1 gap-3" aria-label={__('Main menu')}>
             {navigation(role, leads).map((group, index, groups) => {
@@ -173,8 +173,14 @@ function Navigation({ role, leads, onNavigate }) {
                 return (
                     <div key={group.title ?? index} className="grid grid-cols-1 gap-px" role={titled ? 'group' : undefined} aria-label={titled ? group.title : undefined}>
                         {titled && <p className="px-2 pb-1 text-xs font-medium text-label-3" aria-hidden>{group.title}</p>}
-                        {group.entries.map(({ to, label, icon: Icon, end }) => (
-                            <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
+                        {group.entries.map(({ to, label, icon: Icon, end, match }) => (
+                            <NavLink
+                                key={to}
+                                to={to}
+                                end={end}
+                                onClick={onNavigate}
+                                className={({ isActive }) => entry(isActive || Boolean(match?.some((m) => pathname === m || pathname.startsWith(`${m}/`))))}
+                            >
                                 <Icon aria-hidden />
                                 <span className="truncate">{label}</span>
                             </NavLink>
