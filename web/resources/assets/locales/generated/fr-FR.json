@@ -5829,5 +5829,12 @@
   "Time": "Heure",
   "Hour": "Heure",
   "Up to 60 min (live GPT-Live session ceiling).": "Jusqu'à 60 min (limite d'une session live GPT-Live).",
-  "Choose an action…": "Choisir une action…"
+  "Choose an action…": "Choisir une action…",
+  "Add:": "Ajouter :",
+  "Slide": "Slide",
+  "Demo video": "Démo vidéo",
+  "Poll": "Sondage",
+  "1 scene": "1 scène",
+  ":n scenes": ":n scènes",
+  "All changes saved": "Toutes les modifications sont enregistrées"
 }
