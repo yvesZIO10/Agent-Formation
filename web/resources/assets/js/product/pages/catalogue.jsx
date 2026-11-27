@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { GraduationCap, Lock, Search } from 'lucide-react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { BookOpen, CheckCircle2, Clock, GraduationCap, Layers, Lock, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading, PageHeader } from '../common';
 import { api, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
+import { CourseCardPill, CourseCardShell } from '../ui/course-card';
 import { Input } from '../ui/input';
-import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
-import { contents } from './courses';
+import { Tooltip } from '../ui/tooltip';
 import { CourseReader } from './course-preview';
+import { duration } from './library';
 import { learnerQuiz } from './quiz-player';
 import { PathCards } from './paths';
-import { RatingLine } from './reviews';
 
 const ALL = 'all';
 const levelLabels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
@@ -41,31 +41,74 @@ function optionsOf(courses, pick) {
 /** Where « Resume » leads: the lesson opened last, or the page of the course. */
 export const resumeTo = (course) => `/app/learn/${course.id}${course.last_lesson_id ? `?lesson=${course.last_lesson_id}` : ''}`;
 
-/** A course as a card: its image, its title, what it holds, and how far one is in it once begun. */
+/** Format lesson count cleanly for the card metadata strip. */
+export function lessonsLabel(count) {
+    if (!count) {
+        return __('No lesson yet');
+    }
+    return count === 1 ? __('1 lesson') : __(':count lessons', { count });
+}
+
+/** A course as a card: layered frame, cover + floating status/rating pills, stats strip, and smooth brand CTA. */
 export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
     const begun = course.enrolled && !course.completed;
-    return (
-        <Link
-            to={to}
-            className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-            <div className="relative aspect-video overflow-hidden rounded-md bg-fill-2">
-                {course.poster_url
-                    ? <img src={course.poster_url} alt="" loading="lazy" className="size-full object-cover" />
-                    : <GraduationCap className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
-            </div>
-            <span className="line-clamp-2 text-sm font-medium text-label-1">{course.title}</span>
-            {course.subtitle && <span className="line-clamp-2 text-xs text-label-2">{course.subtitle}</span>}
-            <RatingLine rating={course.rating} />
-            <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
-                {course.waiting_for && <Badge variant="outline" className="max-w-full"><Lock className="size-3 shrink-0" aria-hidden /><span className="truncate">{__('After :course', { course: course.waiting_for })}</span></Badge>}
-                {course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
-                {begun && !course.waiting_for && <Badge variant="success">{__('Started')}</Badge>}
-                <span>{contents(course)}</span>
-                {course.software && <span>· {course.software.name}</span>}
+    const locked = Boolean(course.waiting_for);
+    const statusPill = course.completed
+        ? <CourseCardPill tone="success" icon={CheckCircle2}>{__('Course completed')}</CourseCardPill>
+        : locked
+            ? <CourseCardPill tone="muted" icon={Lock}>{__('Locked')}</CourseCardPill>
+            : begun
+                ? <CourseCardPill tone="primary">{__('Started')}</CourseCardPill>
+                : null;
+
+    const stats = [
+        course.duration_ms > 0 && { key: 'duration', icon: Clock, label: duration(course.duration_ms) },
+        { key: 'lessons', icon: BookOpen, label: lessonsLabel(course.lessons_count) },
+        (course.software?.name || course.category?.name) && {
+            key: 'meta',
+            icon: Layers,
+            label: course.software?.name || course.category?.name,
+            tooltip: course.software?.name || course.category?.name,
+        },
+    ];
+
+    const notice = locked ? (
+        <Tooltip label={__('After :course', { course: course.waiting_for })} side="top">
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-hairline bg-fill-1 px-2 py-1 text-[11.5px] font-medium text-label-2">
+                <Lock className="size-3 shrink-0 text-label-3" aria-hidden />
+                <span className="truncate">{__('After :course', { course: course.waiting_for })}</span>
             </span>
-            {begun && <Progress done={course.done} total={course.lessons_count} />}
-        </Link>
+        </Tooltip>
+    ) : null;
+
+    const ctaLabel = locked
+        ? __('Locked')
+        : course.completed
+            ? __('Review the course')
+            : begun
+                ? __('Continue')
+                : __('Start the course');
+
+    return (
+        <CourseCardShell
+            to={to}
+            title={course.title}
+            subtitle={course.subtitle}
+            posterUrl={course.poster_url}
+            rating={course.rating}
+            topLeft={!course.rating ? statusPill : null}
+            topRight={course.rating ? statusPill : null}
+            notice={notice}
+            progress={begun ? {
+                done: course.done,
+                total: course.lessons_count,
+                label: __('Completed: :done of :total', { done: course.done, total: course.lessons_count }),
+            } : null}
+            stats={stats}
+            ctaLabel={ctaLabel}
+            ctaIcon={locked ? Lock : undefined}
+            muted={locked}
+        />
     );
 }
 
@@ -142,7 +185,7 @@ export function Catalogue() {
                     {courses.length === 0
                         ? <p className="text-sm text-muted-foreground">{__('No course matches.')}</p>
                         : (
-                            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="catalogue">
+                            <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="catalogue">
                                 {courses.map((course) => <li key={course.id}><CourseCard course={course} /></li>)}
                             </ul>
                         )}

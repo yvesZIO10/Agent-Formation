@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, GraduationCap, Play, Route as PathIcon } from 'lucide-react';
+import { ArrowRight, BookOpen, Clock, GraduationCap, Play, Route as PathIcon } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading, PageHeader } from '../common';
 import { api, cn, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
-import { Badge, badgeLink } from '../ui/misc';
+import { CourseCardPill, CourseCardShell } from '../ui/course-card';
+import { badgeLink } from '../ui/misc';
 import { DueBadges } from './assignments';
-import { CourseCard, Progress, resumeTo } from './catalogue';
+import { CourseCard, Progress, lessonsLabel, resumeTo } from './catalogue';
+import { duration } from './library';
 
 /** The catalogue as this person stands in it: begun, finished, new; and what was given to them to follow. */
 function useMine() {
@@ -38,26 +40,42 @@ function AssignedCard({ item }) {
     const to = course ? resumeTo(course) : `/app/learn/paths/${item.id}`;
     const done = course ? course.done : item.path.courses_done;
     const total = course ? course.lessons_count : item.path.courses_count;
+    const durationMs = course ? course.duration_ms : item.path?.duration_ms;
+
+    const stats = [
+        durationMs > 0 && { key: 'duration', icon: Clock, label: duration(durationMs) },
+        course
+            ? { key: 'lessons', icon: BookOpen, label: lessonsLabel(course.lessons_count) }
+            : {
+                key: 'courses',
+                icon: PathIcon,
+                label: total === 1 ? __('1 course') : __(':count courses', { count: total }),
+            },
+    ];
+
     return (
-        <Link to={to} className="grid gap-2 rounded-lg p-2 transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <div className="relative aspect-video overflow-hidden rounded-md bg-fill-2">
-                {item.poster_url
-                    ? <img src={item.poster_url} alt="" loading="lazy" className="size-full object-cover" />
-                    : (course ? <GraduationCap className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden /> : <PathIcon className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />)}
-            </div>
-            <span className="line-clamp-2 text-sm font-medium text-label-1">{item.title}</span>
-            <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
-                {!course && <Badge variant="outline">{__('Path')}</Badge>}
-                <DueBadges mandatory={item.mandatory} due={item.due_on} overdue={item.overdue} completed={item.completed} />
-            </span>
-            {done > 0 && <Progress done={done} total={total} />}
-        </Link>
+        <CourseCardShell
+            to={to}
+            title={item.title}
+            subtitle={course?.subtitle}
+            posterUrl={item.poster_url}
+            fallbackIcon={course ? GraduationCap : PathIcon}
+            topLeft={!course ? <CourseCardPill tone="neutral" icon={PathIcon}>{__('Path')}</CourseCardPill> : null}
+            notice={<DueBadges mandatory={item.mandatory} due={item.due_on} overdue={item.overdue} completed={item.completed} />}
+            progress={done > 0 ? {
+                done,
+                total,
+                label: __('Completed: :done of :total', { done, total }),
+            } : null}
+            stats={stats}
+            ctaLabel={done > 0 ? __('Continue') : __('Start the course')}
+        />
     );
 }
 
 function Assigned({ items }) {
     return (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="assigned">
+        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="assigned">
             {items.map((item) => <li key={`${item.kind}:${item.id}`}><AssignedCard item={item} /></li>)}
         </ul>
     );
@@ -65,7 +83,7 @@ function Assigned({ items }) {
 
 function Grid({ courses, resume = false }) {
     return (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {courses.map((course) => <li key={course.id}><CourseCard course={course} to={resume ? resumeTo(course) : undefined} /></li>)}
         </ul>
     );
@@ -101,8 +119,8 @@ export function LearningHome({ quiet = false }) {
                 </section>
             )}
             {last && (
-                <section className="grid gap-4 rounded-xl border border-stroke p-4 sm:grid-cols-[16rem_minmax(0,1fr)] sm:items-center" data-testid="resume">
-                    <div className="relative aspect-video overflow-hidden rounded-lg bg-fill-2">
+                <section className="grid gap-4 rounded-[22px] border border-stroke bg-surface p-4 shadow-[0_2px_10px_-4px_rgb(0_0_0/0.06)] transition-shadow duration-300 hover:shadow-float sm:grid-cols-[16rem_minmax(0,1fr)] sm:items-center" data-testid="resume">
+                    <div className="relative aspect-video overflow-hidden rounded-[14px] border border-hairline bg-gradient-to-br from-fill-1 to-fill-2">
                         {last.poster_url
                             ? <img src={last.poster_url} alt="" className="size-full object-cover" />
                             : <GraduationCap className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}

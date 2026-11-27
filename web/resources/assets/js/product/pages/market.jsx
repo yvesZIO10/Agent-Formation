@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Building2, Check, GraduationCap, LayoutGrid, LogOut, Search, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
+import { ArrowLeft, BookOpen, Building2, Check, Clock, GraduationCap, LayoutGrid, LogOut, Search, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
 import { api, boot, cn, humanError, useResource } from '../lib';
 import { Logo, ThemeToggle } from '../shell';
+import { CourseCardPill, CourseCardShell } from '../ui/course-card';
 import { IconButton } from '../ui/icon-button';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -61,22 +62,24 @@ export function Frame({ children }) {
 
 /** A course on sale, as a card of the shop window. */
 function CourseCard({ course }) {
+    const levelLabel = levels()[course.level];
     return (
-        <Link to={`/formations/${course.id}`} className="group grid content-start gap-2 rounded-xl outline-offset-4" data-testid="market-course">
-            <div className="relative aspect-video overflow-hidden rounded-xl bg-fill-2">
-                {course.poster_url
-                    ? <img src={course.poster_url} alt="" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
-                    : <GraduationCap className="absolute inset-0 m-auto size-9 text-label-3" aria-hidden />}
-            </div>
-            <div className="grid gap-0.5">
-                <h3 className="line-clamp-2 font-sans text-sm font-semibold leading-5 text-label-1 group-hover:text-primary">{course.title}</h3>
-                <p className="truncate text-xs text-label-2">{course.company}</p>
-                <p className="text-xs text-label-3">
-                    {[levels()[course.level], __(':n lessons', { n: course.lessons_count }), course.duration_ms > 0 && duration(course.duration_ms)].filter(Boolean).join(' · ')}
-                </p>
-                <p className="pt-1 text-sm font-semibold tabular-nums">{price(course.price)}</p>
-            </div>
-        </Link>
+        <CourseCardShell
+            to={`/formations/${course.id}`}
+            title={course.title}
+            subtitle={course.company}
+            posterUrl={course.poster_url}
+            rating={course.rating}
+            topLeft={!course.rating && levelLabel ? <CourseCardPill tone="neutral">{levelLabel}</CourseCardPill> : null}
+            topRight={course.rating && levelLabel ? <CourseCardPill tone="neutral">{levelLabel}</CourseCardPill> : null}
+            stats={[
+                course.duration_ms > 0 && { key: 'duration', icon: Clock, label: duration(course.duration_ms) },
+                { key: 'lessons', icon: BookOpen, label: __(':n lessons', { n: course.lessons_count }) },
+            ]}
+            ctaMeta={price(course.price)}
+            ctaLabel={__('See')}
+            data-testid="market-course"
+        />
     );
 }
 
@@ -162,7 +165,7 @@ export function MarketHome() {
                 </EmptyState>
             )}
             {courses.length > 0 && (
-                <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                     {courses.map((course) => <CourseCard key={course.id} course={course} />)}
                 </div>
             )}
