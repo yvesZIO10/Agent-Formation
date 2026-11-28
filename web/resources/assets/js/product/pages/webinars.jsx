@@ -1150,11 +1150,11 @@ export function WebinarStudio() {
                                             </div>
 
                                             <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
-                                                <div className="grid gap-1">
+                                                <div className="grid gap-2">
                                                     <Label>{__('Scene title')}</Label>
                                                     <Input value={slide.title} onChange={(e) => updateSlide(idx, { title: e.target.value })} maxLength={160} />
                                                 </div>
-                                                <div className="grid gap-1">
+                                                <div className="grid gap-2">
                                                     <Label>{__('Duration (sec)')}</Label>
                                                     <Input
                                                         type="number"
@@ -1167,7 +1167,7 @@ export function WebinarStudio() {
                                             </div>
 
                                             {slide.kind === 'tutorial_video' && (
-                                                <div className="grid gap-1.5">
+                                                <div className="grid gap-2">
                                                     <Label>{__('Library video to play on stage')}</Label>
                                                     <Select
                                                         value={slide.media_asset_id || '__none__'}
@@ -1186,8 +1186,8 @@ export function WebinarStudio() {
                                             )}
 
                                             {slide.kind === 'slide' && (
-                                                <div className="grid gap-3">
-                                                    <div className="grid gap-1">
+                                                <div className="grid gap-3.5">
+                                                    <div className="grid gap-2">
                                                         <Label>{__('On-screen headline')}</Label>
                                                         <Input
                                                             value={slide.content?.heading || ''}
@@ -1195,7 +1195,7 @@ export function WebinarStudio() {
                                                             placeholder={__('Main on-screen headline')}
                                                         />
                                                     </div>
-                                                    <div className="grid gap-1">
+                                                    <div className="grid gap-2">
                                                         <Label>{__('Key bullet points')}</Label>
                                                         <Textarea
                                                             rows={3}
@@ -1208,8 +1208,8 @@ export function WebinarStudio() {
                                             )}
 
                                             {slide.kind === 'poll' && (
-                                                <div className="grid gap-3">
-                                                    <div className="grid gap-1">
+                                                <div className="grid gap-3.5">
+                                                    <div className="grid gap-2">
                                                         <Label>{__('Poll question')}</Label>
                                                         <Input
                                                             value={slide.content?.question || ''}
@@ -1217,7 +1217,7 @@ export function WebinarStudio() {
                                                             placeholder={__('Live poll question')}
                                                         />
                                                     </div>
-                                                    <div className="grid gap-1">
+                                                    <div className="grid gap-2">
                                                         <Label>{__('Poll choices')}</Label>
                                                         <Textarea
                                                             rows={3}
@@ -1230,8 +1230,8 @@ export function WebinarStudio() {
                                             )}
 
                                             {slide.kind === 'cta' && (
-                                                <div className="grid gap-3">
-                                                    <div className="grid gap-1">
+                                                <div className="grid gap-3.5">
+                                                    <div className="grid gap-2">
                                                         <Label>{__('Offer headline')}</Label>
                                                         <Input
                                                             value={slide.content?.heading || ''}
@@ -1240,7 +1240,7 @@ export function WebinarStudio() {
                                                         />
                                                     </div>
                                                     <div className="grid gap-3 sm:grid-cols-2">
-                                                        <div className="grid gap-1">
+                                                        <div className="grid gap-2">
                                                             <Label>{__('Button label')}</Label>
                                                             <Input
                                                                 value={slide.content?.button_label || ''}
@@ -1248,7 +1248,7 @@ export function WebinarStudio() {
                                                                 placeholder={__('Button label (e.g. Book a demo)')}
                                                             />
                                                         </div>
-                                                        <div className="grid gap-1">
+                                                        <div className="grid gap-2">
                                                             <Label>{__('Destination link')}</Label>
                                                             <Input
                                                                 value={slide.content?.button_url || ''}
@@ -1260,7 +1260,7 @@ export function WebinarStudio() {
                                                 </div>
                                             )}
 
-                                            <div className="grid gap-1">
+                                            <div className="grid gap-2">
                                                 <Label>{__('AI presenter notes')}</Label>
                                                 <Textarea
                                                     rows={2}

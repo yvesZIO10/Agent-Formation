@@ -982,7 +982,7 @@ function ScormExportCard({ coursePath, courseTitle }) {
                 </p>
             </div>
             <div className="flex flex-wrap items-end gap-3">
-                <div className="grid min-w-0 flex-1 gap-1 sm:max-w-xs">
+                <div className="grid min-w-0 flex-1 gap-2 sm:max-w-xs">
                     <Label htmlFor="scorm-media-mode">{__('Video packaging')}</Label>
                     <Select
                         id="scorm-media-mode"
