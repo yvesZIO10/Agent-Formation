@@ -1566,15 +1566,25 @@ final class WebinarLiveSessions
                 if (!empty($reg['company_name'])) {
                     $prospectDesc .= ' (' . (string) $reg['company_name'] . ')';
                 }
-                $prompt = implode("\n", [
+                $rawLiveCfg = is_string($ctx['webinar']['live_demo_config_json'] ?? null)
+                    ? json_decode($ctx['webinar']['live_demo_config_json'], true)
+                    : [];
+                $icpCriteria = is_array($rawLiveCfg) && is_string($rawLiveCfg['scoring_criteria'] ?? null)
+                    ? trim($rawLiveCfg['scoring_criteria'])
+                    : '';
+                $promptLines = [
                     'Tu es un analyste commercial B2B. Évalue cette démonstration produit en direct et renvoie UNIQUEMENT un objet JSON valide (sans markdown) avec les clés exactes :',
                     '{"score": 0-100, "overview": "2-3 phrases synthétiques en français", "use_case": "cas d\'usage identifié", "pain_points": ["..."], "objections": ["..."], "next_steps": ["..."], "urgency": "haute|moyenne|faible", "buying_intent": "forte|moyenne|exploratoire", "fit_breakdown": {"product_fit": 0-25, "budget": 0-25, "urgency": 0-25, "intent": 0-25}}',
                     'Produit : ' . (string) $ctx['webinar']['title'],
                     'Prospect : ' . $prospectDesc . ' <' . (string) $reg['email'] . '>',
                     'Durée de la démo : ' . max(1, (int) round($durationSec / 60)) . ' min',
                     'Réponses de qualification : ' . json_encode($answers, JSON_UNESCAPED_UNICODE),
-                    "Transcription :\n" . mb_substr(implode("\n", $transcriptLines), 0, 8000),
-                ]);
+                ];
+                if ($icpCriteria !== '') {
+                    $promptLines[] = 'Critères de client idéal (ICP) définis par l’entreprise : ' . $icpCriteria;
+                }
+                $promptLines[] = "Transcription :\n" . mb_substr(implode("\n", $transcriptLines), 0, 8000);
+                $prompt = implode("\n", $promptLines);
 
                 $resp = $this->http->withHttpsOnly()->withMaxBytes(512 * 1024)->withMaxDuration(12.0)->sendRequest(
                     $this->requests->createRequest('POST', rtrim($this->baseUrl, '/') . '/v1/responses')

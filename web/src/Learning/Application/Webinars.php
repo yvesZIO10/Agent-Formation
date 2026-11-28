@@ -1908,6 +1908,10 @@ final class Webinars
             $passwordEnc = DemoBrowserClient::encryptSecret(mb_substr($in['demo_password'], 0, 200));
         }
 
+        $scoringCriteria = array_key_exists('scoring_criteria', $in)
+            ? mb_substr(trim((string) ($in['scoring_criteria'] ?? '')), 0, 600)
+            : (is_string($existingRaw['scoring_criteria'] ?? null) ? $existingRaw['scoring_criteria'] : '');
+
         return [
             'target_url' => $targetUrl,
             'allowed_domains' => $allowed,
@@ -1922,6 +1926,7 @@ final class Webinars
             'demo_password_enc' => $passwordEnc,
             'guide_steps' => $guideSteps,
             'forbidden_actions' => $forbidden,
+            'scoring_criteria' => $scoringCriteria,
         ];
     }
 
@@ -1957,6 +1962,7 @@ final class Webinars
             'forbidden_actions' => is_array($cfg['forbidden_actions'] ?? null)
                 ? array_values($cfg['forbidden_actions'])
                 : self::DEFAULT_FORBIDDEN_ACTIONS,
+            'scoring_criteria' => is_string($cfg['scoring_criteria'] ?? null) ? $cfg['scoring_criteria'] : '',
         ];
     }
 

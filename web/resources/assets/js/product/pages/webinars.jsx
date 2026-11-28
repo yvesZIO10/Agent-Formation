@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    ArrowLeft, Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, Flame, Globe, Link2, ListChecks, Pause, Play, Plus, Radio, RefreshCw, Save, Sparkles, Target, Trash2, TrendingUp, Users,
+    ArrowLeft, Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, Flame, Globe, Link2, Pause, Play, Plus, Radio, RefreshCw, Save, Sparkles, Trash2, TrendingUp, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -17,6 +17,7 @@ import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options'
 import { Select } from '../ui/select';
 import { DemoKnowledgePanel } from './demo-knowledge-panel';
 import { LiveDemoConfigCard, LiveInteractionsCard } from './demo-live-config';
+import { DemoQualificationPanel } from './demo-qualification-panel';
 
 const STATUS_META = () => ({
     draft: { label: __('Draft'), variant: 'default' },
@@ -66,13 +67,6 @@ const DEFAULT_DEMO_PLAN = () => [
     __('4. Pricing overview & key integrations'),
     __('5. Next step (book a founder call or start a trial)'),
 ].join('\n');
-
-const QUALIFICATION_PRESETS = () => [
-    { key: 'industry', label: __('What is your industry or business model?') },
-    { key: 'current_tool', label: __('What tool or process do you currently use?') },
-    { key: 'decision_maker', label: __('Who else is involved in the buying decision?') },
-    { key: 'monthly_volume', label: __('What is your expected monthly volume or number of seats?') },
-];
 
 function formatDateTimeInput(ts) {
     if (!ts) {
@@ -1276,6 +1270,7 @@ export function WebinarStudio() {
                 clear_demo_password: false,
                 guide_steps: Array.isArray(webinar.live_demo_config?.guide_steps) ? webinar.live_demo_config.guide_steps : [],
                 forbidden_actions: Array.isArray(webinar.live_demo_config?.forbidden_actions) ? webinar.live_demo_config.forbidden_actions : [],
+                scoring_criteria: webinar.live_demo_config?.scoring_criteria || '',
             },
             live_polls: Array.isArray(webinar.live_polls) ? webinar.live_polls : [],
             demo_plan: webinar.demo_plan || '',
@@ -1334,6 +1329,7 @@ export function WebinarStudio() {
                     ...(m.live_demo_config?.clear_demo_password ? { clear_demo_password: true } : {}),
                     guide_steps: (m.live_demo_config?.guide_steps || []).filter((st) => st.title?.trim() || st.goal?.trim()),
                     forbidden_actions: (m.live_demo_config?.forbidden_actions || []).filter((r) => String(r).trim()),
+                    scoring_criteria: m.live_demo_config?.scoring_criteria || '',
                 },
                 live_polls: (m.live_polls || [])
                     .map((p) => ({ ...p, options: (p.options || []).map((o) => String(o).trim()).filter(Boolean) }))
@@ -1706,162 +1702,14 @@ export function WebinarStudio() {
 
                     {/* STEP 3: QUALIFICATION & SCORING */}
                     {tab === 'qualification' && (
-                        <div className="grid gap-5" data-testid="demo-step-qualification">
-                            <Card className="grid gap-4 p-5 sm:p-6">
-                                <div className="flex flex-wrap items-start justify-between gap-2">
-                                    <div>
-                                        <h2 className="flex items-center gap-2 text-base font-semibold">
-                                            <ListChecks className="size-4 text-primary" />{__('Qualification questions')}
-                                        </h2>
-                                        <p className="mt-0.5 text-xs text-muted-foreground">
-                                            {__('Your agent weaves these questions naturally into the live demo and captures answers automatically for scoring and CRM sync.')}
-                                        </p>
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => setMeta((m) => ({
-                                            ...m,
-                                            qualification_questions: [
-                                                ...(m.qualification_questions || []),
-                                                { id: `q_${(m.qualification_questions || []).length + 1}`, key: `question_${(m.qualification_questions || []).length + 1}`, label: '', required: true },
-                                            ],
-                                        }))}
-                                    >
-                                        <Plus className="size-3.5" />{__('Add question')}
-                                    </Button>
-                                </div>
-
-                                <div className="grid gap-3">
-                                    {(meta.qualification_questions || []).map((q, idx) => (
-                                        <div key={q.id || idx} className="grid gap-2.5 rounded-lg border border-hairline p-3.5 sm:grid-cols-[1fr_160px_auto]">
-                                            <div className="grid gap-2">
-                                                <Label>{__('Question asked by the agent')}</Label>
-                                                <Input
-                                                    value={q.label || ''}
-                                                    onChange={(e) => setMeta((m) => ({
-                                                        ...m,
-                                                        qualification_questions: m.qualification_questions.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)),
-                                                    }))}
-                                                    placeholder={__('e.g. What is the size of your team?')}
-                                                />
-                                            </div>
-                                            <div className="grid gap-2">
-                                                <Label>{__('CRM key')}</Label>
-                                                <Input
-                                                    value={q.key || ''}
-                                                    onChange={(e) => setMeta((m) => ({
-                                                        ...m,
-                                                        qualification_questions: m.qualification_questions.map((x, i) => (i === idx ? { ...x, key: e.target.value } : x)),
-                                                    }))}
-                                                    className="font-mono text-xs"
-                                                    placeholder="team_size"
-                                                />
-                                            </div>
-                                            <div className="flex items-end gap-2">
-                                                <Button
-                                                    type="button"
-                                                    variant={q.required ? 'secondary' : 'ghost'}
-                                                    size="sm"
-                                                    onClick={() => setMeta((m) => ({
-                                                        ...m,
-                                                        qualification_questions: m.qualification_questions.map((x, i) => (i === idx ? { ...x, required: !x.required } : x)),
-                                                    }))}
-                                                >
-                                                    {q.required ? __('Priority') : __('Optional')}
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="text-destructive"
-                                                    onClick={() => setMeta((m) => ({
-                                                        ...m,
-                                                        qualification_questions: m.qualification_questions.filter((_, i) => i !== idx),
-                                                    }))}
-                                                >
-                                                    <Trash2 className="size-3.5" />
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                                    <span className="text-xs text-label-3">{__('Quick presets:')}</span>
-                                    {QUALIFICATION_PRESETS().map((preset) => (
-                                        <button
-                                            key={preset.key}
-                                            type="button"
-                                            onClick={() => setMeta((m) => ({
-                                                ...m,
-                                                qualification_questions: [...(m.qualification_questions || []), { id: preset.key, key: preset.key, label: preset.label, required: false }],
-                                            }))}
-                                            className="rounded-full border border-hairline px-2.5 py-1 text-xs text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
-                                        >
-                                            + {preset.label}
-                                        </button>
-                                    ))}
-                                </div>
-                            </Card>
-
-                            <Card className="grid gap-4 p-5 sm:p-6">
-                                <div>
-                                    <h2 className="flex items-center gap-2 text-base font-semibold">
-                                        <Target className="size-4 text-primary" />{__('Automatic lead scoring (/100)')}
-                                    </h2>
-                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                        {__('After every call, the AI evaluates the conversation across 4 criteria and flags hot leads above your threshold.')}
-                                    </p>
-                                </div>
-
-                                <div className="grid gap-3 rounded-xl border border-hairline bg-fill-1/40 p-4">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <Label htmlFor="da-threshold">{__('Hot lead threshold')}</Label>
-                                        <span className="text-lg font-semibold tabular-nums text-primary">{meta.hot_score_threshold} / 100</span>
-                                    </div>
-                                    <input
-                                        id="da-threshold"
-                                        type="range"
-                                        min={20}
-                                        max={95}
-                                        step={5}
-                                        value={meta.hot_score_threshold}
-                                        onChange={(e) => setMeta((m) => ({ ...m, hot_score_threshold: Number(e.target.value) }))}
-                                        className="w-full accent-primary"
-                                    />
-                                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                                        <Badge variant="success">{__('Hot')}: ≥ {meta.hot_score_threshold}</Badge>
-                                        <Badge variant="warning">{__('Warm lead')}: 50–{Math.max(50, meta.hot_score_threshold - 1)}</Badge>
-                                        <Badge variant="default">{__('Cold')}: &lt; 50</Badge>
-                                    </div>
-                                </div>
-
-                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                    {[
-                                        [__('Product fit'), __('25 pts'), __('Match between prospect use case and your product')],
-                                        [__('Budget'), __('25 pts'), __('Available budget or current paid tool to replace')],
-                                        [__('Urgency'), __('25 pts'), __('Project timeline and priority level')],
-                                        [__('Buying intent'), __('25 pts'), __('Questions asked, engagement and requested next steps')],
-                                    ].map(([title, pts, desc]) => (
-                                        <div key={title} className="rounded-lg border border-hairline p-3">
-                                            <div className="flex items-center justify-between gap-2">
-                                                <p className="text-xs font-semibold text-label-1">{title}</p>
-                                                <span className="text-[11px] font-medium text-primary">{pts}</span>
-                                            </div>
-                                            <p className="mt-1 text-xs text-label-3">{desc}</p>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                <div className="flex justify-end border-t border-hairline pt-4">
-                                    <Button type="button" busy={savingMeta} onClick={() => patchAgent({}, __('Qualification & scoring saved.'))}>
-                                        <Save className="size-4" aria-hidden />{__('Save qualification & scoring')}
-                                    </Button>
-                                </div>
-                            </Card>
-                        </div>
+                        <DemoQualificationPanel
+                            webinar={webinar}
+                            meta={meta}
+                            savedMeta={savedMeta}
+                            setMeta={setMeta}
+                            saving={savingMeta}
+                            onSave={() => patchAgent({}, __('Qualification & scoring saved.'))}
+                        />
                     )}
 
                     {/* STEP 4: WEBSITE EMBED SCRIPT & CRM */}
