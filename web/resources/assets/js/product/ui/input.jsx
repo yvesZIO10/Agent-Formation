@@ -20,7 +20,7 @@ export const Textarea = forwardRef(({ className, ...props }, ref) => (
 Textarea.displayName = 'Textarea';
 
 export const Label = ({ className, ...props }) => (
-    <LabelPrimitive.Root className={cn('text-sm font-medium leading-none', className)} {...props} />
+    <LabelPrimitive.Root className={cn('text-sm font-medium leading-snug', className)} {...props} />
 );
 
 /**

@@ -156,7 +156,7 @@ function SiteCredentials() {
             </div>
             <Card className="p-4">
                 <form className="flex flex-wrap items-end gap-3" onSubmit={store}>
-                    <div className="grid min-w-0 flex-1 gap-1">
+                    <div className="grid min-w-0 flex-1 gap-2">
                         <Label htmlFor="site">{__('Address of the site')}</Label>
                         <Input id="site" name="site" required placeholder="erp.example.com" />
                     </div>
