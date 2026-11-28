@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-    ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Globe, LayoutGrid, Link2, Loader2, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Radio, RefreshCw, Sparkles, Users, X,
+    ArrowLeft, Check, CheckCircle2, Clock, ExternalLink, Globe, Link2, Loader2, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Radio, RefreshCw, Sparkles, Users, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -15,7 +15,7 @@ import {
 import { IconButton } from '../ui/icon-button';
 import { Badge, Card } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';
-import { LivePollOverlay, SlideCanvas } from './demo-slide-canvas';
+import { LivePollOverlay } from './demo-live-config';
 import { VoiceBars } from './VoiceMode.jsx';
 
 const FILLER_NOISE = /^(mhm+|hm+|hmm+|euh+|ah+|oh+)[.!?…,\s]*$/i;
@@ -194,8 +194,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
     // Split-pane UI state — Conversation tab is active by default for a genuine chat-first experience
     const [railTab, setRailTab] = useState('chat'); // chat | resources
-    const [stageMode, setStageMode] = useState('slides'); // live_app | slides
-    const [slideIndex, setSlideIndex] = useState(0);
     const [polls, setPolls] = useState({});
     const [activeLivePoll, setActiveLivePoll] = useState(null);
     const [turns, setTurns] = useState([]);
@@ -211,7 +209,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [paused, setPaused] = useState(false);
     const [remainingSec, setRemainingSec] = useState(900);
 
-    // Real-time cloud browser session state (for `live_demo` & `hybrid` modes)
+    // Real-time cloud browser session state (live software piloting)
     const [browserSession, setBrowserSession] = useState(null);
     const [browserStarting, setBrowserStarting] = useState(false);
     const [browserError, setBrowserError] = useState(null);
@@ -230,7 +228,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [streamingTurn, setStreamingTurn] = useState(null); // { role: 'user'|'assistant', text: string } | null
     const [liveError, setLiveError] = useState(null);
 
-    const videoRef = useRef(null);
     const viewportRef = useRef(null);
     const transportRef = useRef(null);
     const browserStartedRef = useRef(false);
@@ -239,8 +236,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const autoStartedRef = useRef(false);
     const mutedRef = useRef(false);
     mutedRef.current = muted || paused;
-    const slideIndexRef = useRef(0);
-    slideIndexRef.current = slideIndex;
     const agentNameRef = useRef('Aria');
     const participantNameRef = useRef('');
 
@@ -263,14 +258,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 setTurns(d.turns || []);
                 setSharedLinks(d.participant?.shared_links || []);
                 setRemainingSec((Number(d.webinar?.duration_min) || 15) * 60);
-                const mode = d.webinar?.demo_mode || 'live_demo';
-                const hasUrl = Boolean(d.webinar?.product_url || d.webinar?.live_demo_config?.target_url);
-                const hasSlides = (d.slides || []).length > 0;
-                if (mode === 'live_demo' || (mode === 'hybrid' && !hasSlides && hasUrl)) {
-                    setStageMode('live_app');
-                } else {
-                    setStageMode('slides');
-                }
                 setPrepStep(1);
                 setError(null);
             })
@@ -361,7 +348,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
                     title: info.observation?.title || cur.title,
                     status: 'ready',
                 }));
-                setStageMode('live_app');
             }
             return info;
         } catch (err) {
@@ -383,12 +369,11 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }).catch(() => {});
     }, [apiPrefix, dryRun, token]);
 
-    // Auto-start isolated live browser once entering the room in `live_demo` or `hybrid` mode.
+    // Auto-start isolated live browser once entering the room.
     useEffect(() => {
         if (phase !== 'room' || !room || browserStartedRef.current) return;
-        const mode = room.webinar?.demo_mode || 'live_demo';
         const hasTarget = Boolean(room.webinar?.product_url || room.webinar?.live_demo_config?.target_url);
-        if (mode !== 'slides' && hasTarget && room.live_browser_available) {
+        if (hasTarget && room.live_browser_available) {
             browserStartedRef.current = true;
             startBrowser();
         }
@@ -470,46 +455,14 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 title: cmd.browser.observation?.title || cur.title,
                 status: 'ready',
             }));
-            setStageMode('live_app');
             setCtaOverlay(false);
         } else if (cmd.action === 'switch_stage') {
-            if (cmd.mode === 'live_app') {
-                setStageMode('live_app');
-                if (cmd.url) {
-                    setBrowserOverlay((cur) => ({ ...cur, url: cmd.url }));
-                }
-            } else if (cmd.mode === 'slides') {
-                setStageMode('slides');
-                if (typeof cmd.position === 'number') {
-                    setSlideIndex(Math.max(0, cmd.position - 1));
-                }
+            if (cmd.url) {
+                setBrowserOverlay((cur) => ({ ...cur, url: cmd.url }));
             }
             setCtaOverlay(false);
-        } else if (cmd.action === 'go_to_slide' && typeof cmd.position === 'number') {
-            setStageMode('slides');
-            setSlideIndex(Math.max(0, cmd.position - 1));
-            setCtaOverlay(false);
-        } else if (cmd.action === 'play_video') {
-            setStageMode('slides');
-            if (typeof cmd.position === 'number') {
-                setSlideIndex(Math.max(0, cmd.position - 1));
-            }
-            setTimeout(() => {
-                const v = videoRef.current;
-                if (v) {
-                    if (typeof cmd.start_sec === 'number' && cmd.start_sec >= 0) {
-                        v.currentTime = cmd.start_sec;
-                    }
-                    v.play().catch(() => {});
-                }
-            }, 150);
-        } else if (cmd.action === 'pause_video') {
-            videoRef.current?.pause();
         } else if (cmd.action === 'launch_live_poll' && cmd.poll) {
             setActiveLivePoll(cmd.poll);
-        } else if (cmd.action === 'launch_poll' && typeof cmd.position === 'number') {
-            setStageMode('slides');
-            setSlideIndex(Math.max(0, cmd.position - 1));
         } else if (cmd.action === 'share_link' && cmd.link) {
             setSharedLinks((cur) => (cur.some((l) => l.url === cmd.link.url) ? cur : [...cur, cmd.link]));
             setUnreadLinks(true);
@@ -550,7 +503,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
             kind,
             author_name: kind === 'presenter_a' ? agentNameRef.current : participantNameRef.current,
             content: text,
-            slide_position: slideIndexRef.current + 1,
             created_at: Math.floor(Date.now() / 1000),
         };
         setTurns((cur) => [...cur, optimistic]);
@@ -560,7 +512,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 ...(dryRun ? {} : { token }),
                 kind,
                 content: text,
-                slide_position: slideIndexRef.current + 1,
                 ...(requestReply ? { reply: true } : {}),
             });
             if (res?.data?.id) {
@@ -806,8 +757,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             type: 'session.commentary.append',
                             delegation_id: null,
                             content: attempt > 0
-                                ? `[Reconnexion] La connexion audio vient d'être rétablie sur la scène #${slideIndexRef.current + 1}. Reprends naturellement la démo.`
-                                : `[Début] Le prospect vient de rejoindre l'appel. Salue-le brièvement par son prénom (2 phrases maximum), présente-toi et pose-lui une question simple sur son contexte avant de dérouler la démo.`,
+                                ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la démo logiciel en direct.`
+                                : `[Début] Le prospect vient de rejoindre l'appel. Salue-le brièvement par son prénom (2 phrases maximum), présente-toi et pose-lui une question simple sur son contexte avant de piloter le logiciel en direct.`,
                         });
                         break;
                     case 'session.input_transcript.delta':
@@ -925,30 +876,14 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }
     };
 
-    const votePoll = async (pollKeyOrSlideId, optionIndex, isLegacySlide = false) => {
-        if (dryRun && isLegacySlide) {
-            setPolls((cur) => {
-                const prev = cur[pollKeyOrSlideId] || { counts: [], total: 0, my_vote: null };
-                const counts = Array.isArray(prev.counts) ? [...prev.counts] : [];
-                if (prev.my_vote !== null && prev.my_vote !== undefined && (counts[prev.my_vote] || 0) > 0) {
-                    counts[prev.my_vote] -= 1;
-                }
-                counts[optionIndex] = (counts[optionIndex] || 0) + 1;
-                const total = counts.reduce((a, b) => a + (b || 0), 0);
-                return { ...cur, [pollKeyOrSlideId]: { counts, total, my_vote: optionIndex } };
-            });
-            toast.success(__('Poll vote simulated in test mode.'));
-            return;
-        }
+    const votePoll = async (pollKey, optionIndex) => {
         try {
-            const res = isLegacySlide
-                ? await api('POST', `${apiPrefix}/polls/${pollKeyOrSlideId}/vote`, { token, option_index: optionIndex })
-                : await api('POST', `${apiPrefix}/component-polls/vote`, {
-                    ...(dryRun ? {} : { token }),
-                    poll_key: pollKeyOrSlideId,
-                    option_index: optionIndex,
-                });
-            setPolls((cur) => ({ ...cur, [pollKeyOrSlideId]: res.data }));
+            const res = await api('POST', `${apiPrefix}/component-polls/vote`, {
+                ...(dryRun ? {} : { token }),
+                poll_key: pollKey,
+                option_index: optionIndex,
+            });
+            setPolls((cur) => ({ ...cur, [pollKey]: res.data }));
             toast.success(dryRun ? __('Poll vote simulated in test mode.') : __('Vote recorded.'));
         } catch (err) {
             toast.error(humanError(err));
@@ -1053,17 +988,10 @@ export function WebinarLiveRoom({ dryRun = false }) {
         );
     }
 
-    const slides = room.slides || [];
-    const currentSlide = slides[slideIndex] || null;
-    const pollTally = currentSlide ? polls[currentSlide.id] : null;
     const cta = room.webinar.cta;
     const productHost = hostFromUrl(room.webinar.product_url, room.company?.name || room.webinar.slug);
     const participantInitial = participantName.trim().charAt(0).toUpperCase() || 'P';
     const chatTurns = turns.filter((t) => ['participant_q', 'presenter_a', 'link_shared'].includes(t.kind));
-    const planLines = (room.webinar.demo_plan || '')
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean);
 
     const isVoiceConnected = liveState === 'listening' || liveState === 'speaking' || liveState === 'working';
     const voiceStateForBars = paused
@@ -1223,76 +1151,26 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
             {/* Viewport-locked Split Pane: Stage (left) + Native Chat & Voice Rail (right) */}
             <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
-                {/* LEFT PANE: Product Demo Stage (Real Live Piloted Software OR Canva-like Slides) */}
+                {/* LEFT PANE: Live Piloted Software Demo Stage */}
                 <section
                     className="flex min-h-0 flex-col bg-ground p-3 sm:p-5"
                     data-testid="webinar-stage"
                 >
                     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stroke bg-surface shadow-float">
-                        {/* Stage Chrome Bar: Live URL / Mode Switcher / Action Pill */}
+                        {/* Stage Chrome Bar: Live Browser URL & Action Pill */}
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-fill-1/50 px-4 py-2">
                             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-label-2">
-                                {stageMode === 'live_app' ? (
-                                    <>
-                                        <span className={cn('size-2 shrink-0 rounded-full', browserSession ? 'bg-success animate-pulse' : 'bg-label-4')} />
-                                        <Globe className="size-3.5 shrink-0 text-label-3" />
-                                        <span className="truncate font-mono text-label-1" data-testid="live-browser-url">
-                                            {browserOverlay.url || room.webinar.product_url || productHost}
-                                        </span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <LayoutGrid className="size-3.5 shrink-0 text-label-3" />
-                                        <span className="truncate font-medium text-label-1">
-                                            {currentSlide?.title || room.webinar.title}
-                                        </span>
-                                    </>
-                                )}
+                                <span className={cn('size-2 shrink-0 rounded-full', browserSession ? 'bg-success animate-pulse' : 'bg-label-4')} />
+                                <Globe className="size-3.5 shrink-0 text-label-3" />
+                                <span className="truncate font-mono text-label-1" data-testid="live-browser-url">
+                                    {browserOverlay.url || room.webinar.product_url || productHost}
+                                </span>
                             </div>
                             <div className="flex shrink-0 items-center gap-2 text-xs text-label-3">
-                                {browserOverlay.action_label && stageMode === 'live_app' && (
+                                {browserOverlay.action_label && (
                                     <Badge variant="outline" className="gap-1.5 border-primary/30 bg-primary/8 text-primary" data-testid="live-browser-action-pill">
                                         <MousePointer2 className="size-3" />
                                         <span className="max-w-48 truncate">{browserOverlay.action_label}</span>
-                                    </Badge>
-                                )}
-                                {/* Hybrid switcher when both live app & slides exist */}
-                                {room.webinar.demo_mode !== 'slides' && room.webinar.product_url && slides.length > 0 && !concluded && (
-                                    <div className="inline-flex items-center rounded-full border border-hairline bg-surface p-0.5" role="tablist">
-                                        <button
-                                            type="button"
-                                            role="tab"
-                                            aria-selected={stageMode === 'slides'}
-                                            onClick={() => setStageMode('slides')}
-                                            className={cn(
-                                                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
-                                                stageMode === 'slides' ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:text-label-1',
-                                            )}
-                                            data-testid="stage-switch-slides"
-                                        >
-                                            <LayoutGrid className="size-3" />{__('Slides')}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            role="tab"
-                                            aria-selected={stageMode === 'live_app'}
-                                            onClick={() => {
-                                                setStageMode('live_app');
-                                                if (!browserSession && !browserStarting) startBrowser();
-                                            }}
-                                            className={cn(
-                                                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
-                                                stageMode === 'live_app' ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:text-label-1',
-                                            )}
-                                            data-testid="stage-switch-live"
-                                        >
-                                            <MonitorPlay className="size-3" />{__('Live app')}
-                                        </button>
-                                    </div>
-                                )}
-                                {stageMode === 'slides' && slides.length > 0 && !concluded && (
-                                    <Badge variant="outline" className="tabular-nums">
-                                        {slideIndex + 1} / {slides.length}
                                     </Badge>
                                 )}
                             </div>
@@ -1301,7 +1179,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                         {/* Stage Canvas Interior */}
                         <div className={cn(
                             'subtle-scroll relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto overscroll-contain',
-                            stageMode === 'live_app' && browserSession?.stream_url && !concluded ? 'bg-fill-1/40 p-2 sm:p-3' : 'p-4 sm:p-6',
+                            browserSession?.stream_url && !concluded ? 'bg-fill-1/40 p-2 sm:p-3' : 'p-4 sm:p-6',
                         )}>
                             {concluded ? (
                                 <div className="mx-auto grid max-w-md justify-items-center gap-4 text-center" data-testid="demo-concluded-card">
@@ -1320,7 +1198,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                         </div>
                                     )}
                                 </div>
-                            ) : stageMode === 'live_app' ? (
+                            ) : (
                                 /* REAL LIVE PILOTED SOFTWARE STAGE (MJPEG Stream + 60fps Animated AI Cursor + Spotlight) */
                                 <div className="relative flex h-full w-full items-center justify-center" data-testid="live-browser-stage">
                                     {browserSession?.stream_url ? (
@@ -1407,32 +1285,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                         </div>
                                     )}
                                 </div>
-                            ) : currentSlide ? (
-                                /* RICH CANVA-LIKE 16:9 SLIDE PRESENTATION STAGE */
-                                <div className="mx-auto w-full max-w-4xl">
-                                    <SlideCanvas
-                                        slide={currentSlide}
-                                        company={room.company}
-                                        mode="live"
-                                        videoRef={videoRef}
-                                        polls={polls}
-                                        onVotePoll={(key, idx, isLegacy) => votePoll(key, idx, isLegacy)}
-                                        onOpenLink={openSmartLink}
-                                        fallbackCta={cta}
-                                    />
-                                </div>
-                            ) : (
-                                <div className="mx-auto grid max-w-xl gap-5">
-                                    <h2 className="text-2xl font-semibold tracking-tight text-label-1">{room.webinar.title}</h2>
-                                    {planLines.length > 0 && (
-                                        <div className="grid gap-2.5 rounded-xl border border-hairline bg-fill-1/50 p-5">
-                                            <p className="text-xs font-medium text-label-3">{__('Demo walkthrough')}</p>
-                                            <ul className="grid gap-2 text-sm text-label-2">
-                                                {planLines.map((line, i) => <li key={i}>{line}</li>)}
-                                            </ul>
-                                        </div>
-                                    )}
-                                </div>
                             )}
 
                             {/* Floating Quick Live Poll Overlay (triggered during a live software demo) */}
@@ -1440,7 +1292,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 <LivePollOverlay
                                     poll={activeLivePoll}
                                     tally={polls[activeLivePoll.poll_key]}
-                                    onVote={(key, idx) => votePoll(key, idx, false)}
+                                    onVote={(key, idx) => votePoll(key, idx)}
                                     onDismiss={() => setActiveLivePoll(null)}
                                 />
                             )}
@@ -1458,43 +1310,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 </div>
                             )}
                         </div>
-
-                        {/* Stage Footer Navigation (shown in Slides view when > 1 slide) */}
-                        {stageMode === 'slides' && slides.length > 1 && !concluded && (
-                            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline bg-surface px-4 py-2.5">
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    disabled={slideIndex === 0}
-                                    onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
-                                >
-                                    <ChevronLeft className="size-4" />{__('Previous')}
-                                </Button>
-                                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                                    {slides.map((s, idx) => (
-                                        <Tooltip key={s.id} label={s.title} side="top">
-                                            <button
-                                                type="button"
-                                                onClick={() => setSlideIndex(idx)}
-                                                aria-label={s.title}
-                                                className={cn(
-                                                    'h-2 rounded-full transition-all',
-                                                    idx === slideIndex ? 'w-6 bg-primary' : 'w-2 bg-fill-3 hover:bg-fill-4',
-                                                )}
-                                            />
-                                        </Tooltip>
-                                    ))}
-                                </div>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    disabled={slideIndex >= slides.length - 1}
-                                    onClick={() => setSlideIndex((i) => Math.min(slides.length - 1, i + 1))}
-                                >
-                                    {__('Next')}<ChevronRight className="size-4" />
-                                </Button>
-                            </div>
-                        )}
                     </div>
                 </section>
 
@@ -1544,11 +1359,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                         <Tooltip label={paused ? __('Resume') : __('Pause')} side="bottom">
                                             <button
                                                 type="button"
-                                                onClick={() => setPaused((p) => {
-                                                    const next = !p;
-                                                    if (next) videoRef.current?.pause();
-                                                    return next;
-                                                })}
+                                                onClick={() => setPaused((p) => !p)}
                                                 aria-label={paused ? __('Resume') : __('Pause')}
                                                 aria-pressed={paused}
                                                 disabled={Boolean(concluded)}

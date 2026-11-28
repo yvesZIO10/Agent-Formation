@@ -45,9 +45,7 @@ final class Webinars
     public const SLIDE_KINDS = [self::SLIDE_EDITORIAL, self::SLIDE_VIDEO, self::SLIDE_POLL, self::SLIDE_CTA];
 
     public const MODE_LIVE_DEMO = 'live_demo';
-    public const MODE_SLIDES = 'slides';
-    public const MODE_HYBRID = 'hybrid';
-    public const DEMO_MODES = [self::MODE_LIVE_DEMO, self::MODE_SLIDES, self::MODE_HYBRID];
+    public const DEMO_MODES = [self::MODE_LIVE_DEMO];
 
     public const SLIDE_THEMES = ['editorial_light', 'executive_dark', 'brand_gradient', 'split_contrast', 'bento_soft', 'minimal_paper'];
     public const SLIDE_LAYOUTS = ['hero', 'split_media', 'kpi_grid', 'cards_grid', 'full_media', 'comparison', 'freeform'];
@@ -186,12 +184,7 @@ final class Webinars
         if ($productUrl === null && !empty($liveDemoConfig['target_url'])) {
             $productUrl = (string) $liveDemoConfig['target_url'];
         }
-        $hasInitialSlides = isset($input['slides']) && is_array($input['slides']) && $input['slides'] !== [];
-        $hasTargetUrl = $productUrl !== null && $productUrl !== '';
-        $defaultMode = $hasInitialSlides
-            ? ($hasTargetUrl ? self::MODE_HYBRID : self::MODE_SLIDES)
-            : self::MODE_LIVE_DEMO;
-        $demoMode = self::cleanDemoMode($input['demo_mode'] ?? $defaultMode);
+        $demoMode = self::MODE_LIVE_DEMO;
         $livePolls = self::cleanLivePolls($input['live_polls'] ?? null);
         $demoPlan = self::optionalText($input['demo_plan'] ?? null, 8000);
         $qualificationQuestions = array_key_exists('qualification_questions', $input)
@@ -322,7 +315,7 @@ final class Webinars
             $updates['language'] = self::cleanLanguage($changes['language']);
         }
         if (array_key_exists('demo_mode', $changes)) {
-            $updates['demo_mode'] = self::cleanDemoMode($changes['demo_mode']);
+            $updates['demo_mode'] = self::MODE_LIVE_DEMO;
         }
         if (array_key_exists('product_url', $changes)) {
             $updates['product_url'] = self::cleanProductUrl($changes['product_url']);
@@ -400,7 +393,7 @@ final class Webinars
                 || (is_string($effectiveDemoPlan) && trim($effectiveDemoPlan) !== '')
                 || (is_string($effectiveProductUrl) && trim($effectiveProductUrl) !== '');
             if (in_array($status, [self::SCHEDULED, self::LIVE], true) && !$hasContent) {
-                throw new InvalidArgumentException('Ajoutez au moins une diapositive, un plan de démo ou une URL produit avant d’activer cet agent.');
+                throw new InvalidArgumentException('Configurez l’URL de votre application ou un plan de démo avant d’activer cet agent.');
             }
             $effectiveMode = $updates['schedule_mode'] ?? $current['schedule_mode'];
             $effectiveStart = array_key_exists('starts_at', $updates) ? $updates['starts_at'] : ($current['starts_at'] ? gmdate('Y-m-d H:i:s', (int) $current['starts_at']) : null);
@@ -492,7 +485,7 @@ final class Webinars
             'voice' => $source['voice'],
             'agent_name' => $source['agent_name'],
             'language' => $source['language'],
-            'demo_mode' => $source['demo_mode'] ?? self::MODE_LIVE_DEMO,
+            'demo_mode' => self::MODE_LIVE_DEMO,
             'product_url' => $source['product_url'],
             'live_demo_config' => $source['live_demo_config'] ?? null,
             'live_polls' => $source['live_polls'] ?? [],
@@ -1279,9 +1272,7 @@ final class Webinars
             'language' => is_string($row['language'] ?? null) && trim($row['language']) !== ''
                 ? trim($row['language'])
                 : self::DEFAULT_LANGUAGE,
-            'demo_mode' => is_string($row['demo_mode'] ?? null) && in_array($row['demo_mode'], self::DEMO_MODES, true)
-                ? (string) $row['demo_mode']
-                : self::MODE_LIVE_DEMO,
+            'demo_mode' => self::MODE_LIVE_DEMO,
             'product_url' => is_string($row['product_url'] ?? null) && trim($row['product_url']) !== ''
                 ? trim($row['product_url'])
                 : null,
@@ -1774,16 +1765,6 @@ final class Webinars
         }
 
         return mb_substr($lang, 0, 16);
-    }
-
-    private static function cleanDemoMode(mixed $raw): string
-    {
-        $mode = is_string($raw) ? strtolower(trim($raw)) : self::MODE_LIVE_DEMO;
-        if (!in_array($mode, self::DEMO_MODES, true)) {
-            throw new InvalidArgumentException('Mode de démonstration invalide (live_demo, slides ou hybrid).');
-        }
-
-        return $mode;
     }
 
     /**
