@@ -999,10 +999,29 @@ export function WebinarStudio() {
 
     return (
         <>
-            <div className="mb-3">
-                <Link to="/app/webinars" className="inline-flex items-center gap-1.5 text-sm text-label-2 hover:text-label-1">
-                    <ArrowLeft className="size-4" />{__('All webinars')}
-                </Link>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <Link to="/app/webinars" className="inline-flex items-center gap-1.5 text-sm text-label-2 transition-colors hover:text-label-1">
+                        <ArrowLeft className="size-4" />{__('All webinars')}
+                    </Link>
+                    {webinar && (
+                        <>
+                            <span className="text-label-4" aria-hidden>·</span>
+                            <Badge variant={(statuses[webinar.status] ?? { variant: 'default' }).variant}>
+                                {(statuses[webinar.status] ?? { label: webinar.status }).label}
+                            </Badge>
+                        </>
+                    )}
+                </div>
+                {webinar && (
+                    <ConfirmDialog
+                        trigger={<Button variant="ghost" size="sm" className="text-destructive"><Trash2 className="size-3.5" />{__('Delete')}</Button>}
+                        title={__('Delete this webinar?')}
+                        description={__('Its slides, registrations and history will be permanently deleted.')}
+                        confirm={__('Delete')}
+                        onConfirm={removeWebinar}
+                    />
+                )}
             </div>
 
             {loading && !webinar && <Loading />}
@@ -1010,52 +1029,47 @@ export function WebinarStudio() {
 
             {webinar && meta && (
                 <>
-                    <PageHeader
-                        title={webinar.title}
-                        description={webinar.subtitle || __('Configure your live AI presentation, registration page and integrations.')}
-                    >
-                        <Badge variant={(statuses[webinar.status] ?? { variant: 'default' }).variant}>
-                            {(statuses[webinar.status] ?? { label: webinar.status }).label}
-                        </Badge>
-                        <Button variant="default" size="sm" asChild>
-                            <Link to={`/app/webinars/${webinar.id}/rehearsal`}>
-                                <Radio className="size-3.5" />{__('Rehearse with AI')}
-                            </Link>
-                        </Button>
-                        {webinar.status !== 'draft' && webinar.status !== 'archived' && (
-                            <Button variant="outline" size="sm" asChild>
-                                <a href={webinar.public_path} target="_blank" rel="noopener noreferrer">
-                                    <ExternalLink className="size-3.5" />{__('View public page')}
-                                </a>
+                    <header className="mb-6 grid gap-4">
+                        <div className="grid gap-1.5">
+                            <h1 className="max-w-4xl text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">{webinar.title}</h1>
+                            <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                                {webinar.subtitle || __('Configure your live AI presentation, registration page and integrations.')}
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button variant="default" size="sm" asChild>
+                                <Link to={`/app/webinars/${webinar.id}/rehearsal`}>
+                                    <Radio className="size-3.5" />{__('Rehearse with AI')}
+                                </Link>
                             </Button>
-                        )}
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                                navigator.clipboard?.writeText(webinar.public_url)
-                                    .then(() => {
-                                        if (webinar.status === 'draft') {
-                                            toast.warning(__('Link copied — switch status to Scheduled or Live before sharing it (drafts return 404).'));
-                                        } else {
-                                            toast.success(__('Link copied.'));
-                                        }
-                                    })
-                                    .catch(() => {});
-                            }}
-                        >
-                            <Copy className="size-3.5" />{__('Copy registration link')}
-                        </Button>
-                        <ConfirmDialog
-                            trigger={<Button variant="ghost" size="sm" className="text-destructive"><Trash2 className="size-3.5" />{__('Delete')}</Button>}
-                            title={__('Delete this webinar?')}
-                            description={__('Its slides, registrations and history will be permanently deleted.')}
-                            confirm={__('Delete')}
-                            onConfirm={removeWebinar}
-                        />
-                    </PageHeader>
+                            {webinar.status !== 'draft' && webinar.status !== 'archived' && (
+                                <Button variant="outline" size="sm" asChild>
+                                    <a href={webinar.public_path} target="_blank" rel="noopener noreferrer">
+                                        <ExternalLink className="size-3.5" />{__('View public page')}
+                                    </a>
+                                </Button>
+                            )}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    navigator.clipboard?.writeText(webinar.public_url)
+                                        .then(() => {
+                                            if (webinar.status === 'draft') {
+                                                toast.warning(__('Link copied — switch status to Scheduled or Live before sharing it (drafts return 404).'));
+                                            } else {
+                                                toast.success(__('Link copied.'));
+                                            }
+                                        })
+                                        .catch(() => {});
+                                }}
+                            >
+                                <Copy className="size-3.5" />{__('Copy registration link')}
+                            </Button>
+                        </div>
+                    </header>
 
-                    <div className="mb-4 flex flex-wrap gap-1 border-b border-hairline pb-2" role="tablist">
+                    <div className="no-scrollbar mb-5 flex items-center gap-1.5 overflow-x-auto border-b border-hairline pb-3" role="tablist">
                         {[
                             ['deck', __('Run-of-Show & Slides')],
                             ['funnel', __('Registration & Funnel')],
@@ -1068,7 +1082,7 @@ export function WebinarStudio() {
                                 role="tab"
                                 aria-selected={tab === key}
                                 onClick={() => setTab(key)}
-                                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${tab === key ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1'}`}
+                                className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tab === key ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:bg-fill-1 hover:text-label-1'}`}
                             >
                                 {label}
                             </button>

@@ -11,12 +11,12 @@ import { Alert, Card, Skeleton } from './ui/misc';
 export function PageHeader({ title, description, actions, children }) {
     const slot = children ?? actions;
     return (
-        <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="min-w-0">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+            <div className="min-w-[min(100%,18rem)] flex-1">
                 <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
                 {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
             </div>
-            {slot && <div className="flex shrink-0 flex-wrap items-center gap-2">{slot}</div>}
+            {slot && <div className="flex flex-wrap items-center gap-2">{slot}</div>}
         </header>
     );
 }
