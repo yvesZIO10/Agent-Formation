@@ -185,4 +185,82 @@ final class WebinarLiveDemoModesTest extends AgentTestCase
         self::assertSame(200, $conclude->getStatusCode(), (string) $conclude->getBody());
         self::assertSame('closed', $this->connection()->fetchOne("SELECT status FROM webinar_browser_session WHERE browser_session_id = 'bsess-1111'"));
     }
+
+    public function testPerAgentKnowledgeSourceWhitelistingIsolatesInternalDocs(): void
+    {
+        // Create two notes in the single central Workspace Knowledge Base: one public pricing note, one internal HR note.
+        $publicNote = $this->request('POST', "$this->base/knowledge/text", $this->c->creator, [
+            'title' => 'Tarifs Produit Acme',
+            'content' => 'Notre forfait Pro coûte 99 euros par mois avec intégration HubSpot incluse.',
+        ]);
+        self::assertSame(201, $publicNote->getStatusCode(), (string) $publicNote->getBody());
+        $publicId = $this->json($publicNote)['data']['id'];
+
+        $secretNote = $this->request('POST', "$this->base/knowledge/text", $this->c->creator, [
+            'title' => 'Grille interne confidentielle',
+            'content' => 'Code interne secret SALAIRE-CONFIDENTIEL-9999 réservé aux ressources humaines.',
+        ]);
+        self::assertSame(201, $secretNote->getStatusCode(), (string) $secretNote->getBody());
+
+        // Create a Demo Agent authorized ONLY on the public pricing note (`kb_item_ids`).
+        $created = $this->request('POST', "$this->base/webinars", $this->c->creator, [
+            'title' => 'Agent Démo Isolé KB',
+            'schedule_mode' => 'evergreen',
+            'product_url' => 'https://app.acme.test',
+            'kb_item_ids' => [$publicId],
+        ]);
+        self::assertSame(201, $created->getStatusCode(), (string) $created->getBody());
+        $webinar = $this->json($created)['data'];
+        $wid = $webinar['id'];
+        $slug = $webinar['slug'];
+        self::assertSame([$publicId], $webinar['kb_item_ids']);
+
+        // Reject unknown / cross-tenant kb_item_ids with 422.
+        $badPatch = $this->request('PATCH', "$this->base/webinars/$wid", $this->c->creator, [
+            'kb_item_ids' => ['019a0000-0000-7000-8000-000000000099'],
+        ]);
+        self::assertSame(422, $badPatch->getStatusCode());
+
+        // Scoped `/knowledge/search` with `item_ids` finds pricing and NEVER leaks the internal HR note.
+        $searchOk = $this->request('POST', "$this->base/knowledge/search", $this->c->creator, [
+            'q' => 'tarif forfait HubSpot',
+            'kind' => 'knowledge',
+            'item_ids' => [$publicId],
+        ]);
+        self::assertSame(200, $searchOk->getStatusCode(), (string) $searchOk->getBody());
+        self::assertStringContainsString('99 euros', (string) $searchOk->getBody());
+
+        $searchBlocked = $this->request('POST', "$this->base/knowledge/search", $this->c->creator, [
+            'q' => 'SALAIRE-CONFIDENTIEL-9999 ressources humaines',
+            'kind' => 'knowledge',
+            'item_ids' => [$publicId],
+        ]);
+        self::assertSame(200, $searchBlocked->getStatusCode(), (string) $searchBlocked->getBody());
+        self::assertSame([], $this->json($searchBlocked)['data']['chunks']);
+
+        // Live agent `search_knowledge` tool respects `kb_item_ids` strictly (no leakage of internal docs or courses).
+        self::assertSame(200, $this->request('PATCH', "$this->base/webinars/$wid", $this->c->creator, ['status' => 'live'])->getStatusCode());
+        $reg = $this->json($this->request('POST', "/api/public/webinars/$slug/register", null, [
+            'email' => 'buyer@client.test',
+            'first_name' => 'Léa',
+        ]))['data'];
+        parse_str((string) parse_url($reg['live_path'], PHP_URL_QUERY), $q);
+        $token = (string) ($q['token'] ?? '');
+
+        $livePricing = $this->request('POST', "/api/public/webinars/$slug/live/tools", null, [
+            'token' => $token,
+            'name' => 'search_knowledge',
+            'arguments' => ['query' => 'forfait Pro HubSpot'],
+        ]);
+        self::assertSame(200, $livePricing->getStatusCode(), (string) $livePricing->getBody());
+        self::assertStringContainsString('99 euros', (string) $livePricing->getBody());
+
+        $liveSecret = $this->request('POST', "/api/public/webinars/$slug/live/tools", null, [
+            'token' => $token,
+            'name' => 'search_knowledge',
+            'arguments' => ['query' => 'SALAIRE-CONFIDENTIEL-9999'],
+        ]);
+        self::assertSame(200, $liveSecret->getStatusCode(), (string) $liveSecret->getBody());
+        self::assertSame([], $this->json($liveSecret)['data']['output']['matches']);
+    }
 }

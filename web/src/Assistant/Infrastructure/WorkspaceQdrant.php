@@ -133,9 +133,10 @@ final class WorkspaceQdrant
      * @param list<string>|null $kinds
      * @param list<float>|null $meaning
      * @param array{indices: list<int>, values: list<float>} $words
+     * @param list<string>|null $itemIds
      * @return list<array{id: string, score: float}>
      */
-    public function search(string $workspace, ?array $kinds, ?array $meaning, array $words, int $limit): array
+    public function search(string $workspace, ?array $kinds, ?array $meaning, array $words, int $limit, ?array $itemIds = null): array
     {
         $this->ensure();
         $must = [
@@ -143,6 +144,9 @@ final class WorkspaceQdrant
         ];
         if ($kinds !== null && $kinds !== []) {
             $must[] = ['key' => 'kind', 'match' => ['any' => array_values($kinds)]];
+        }
+        if ($itemIds !== null && $itemIds !== []) {
+            $must[] = ['key' => 'item', 'match' => ['any' => array_values($itemIds)]];
         }
         $filter = ['must' => $must];
 

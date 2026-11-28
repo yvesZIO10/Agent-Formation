@@ -935,7 +935,7 @@ class WorkspaceKnowledge
      * Uses Qdrant dense+sparse RRF fusion when reachable, seamlessly falling back to MySQL lexical
      * token scoring when Qdrant is offline or hasn't received points yet.
      *
-     * @param array{kind?: ?string, folder_id?: ?string, tag?: ?string} $filters
+     * @param array{kind?: ?string, folder_id?: ?string, tag?: ?string, item_ids?: ?list<string>} $filters
      * @return array{mode: string, chunks: list<array<string,mixed>>, assets: list<array<string,mixed>>}
      */
     public function search(WorkspaceEntity $workspace, string $query, array $filters = [], int $limit = 8): array
@@ -954,6 +954,25 @@ class WorkspaceKnowledge
             : null;
         $tag = trim((string) ($filters['tag'] ?? ''));
 
+        $itemIdsStr = null;
+        $itemIdBytes = null;
+        if (array_key_exists('item_ids', $filters) && is_array($filters['item_ids'])) {
+            $validIds = [];
+            $validBytes = [];
+            foreach ($filters['item_ids'] as $rawId) {
+                if (is_string($rawId) && Uuid::isValid(trim($rawId))) {
+                    $clean = strtolower(trim($rawId));
+                    $validIds[$clean] = $clean;
+                    $validBytes[$clean] = Uuid::fromString($clean)->getBytes();
+                }
+            }
+            if ($validIds === []) {
+                return ['mode' => 'empty', 'chunks' => [], 'assets' => []];
+            }
+            $itemIdsStr = array_values($validIds);
+            $itemIdBytes = array_values($validBytes);
+        }
+
         $mode = 'lexical';
         $hits = [];
 
@@ -967,11 +986,11 @@ class WorkspaceKnowledge
                     $this->logger?->warning('kb_query_embed_failed', ['reason' => $e->getMessage()]);
                 }
             }
-            $qHits = $this->qdrant->search($widStr, $kinds, $meaning, Words::vector($query), $limit * 2);
+            $qHits = $this->qdrant->search($widStr, $kinds, $meaning, Words::vector($query), $limit * 2, $itemIdsStr);
             if ($qHits !== []) {
                 $mode = $meaning !== null ? 'hybrid' : 'sparse';
                 $ids = array_map(static fn(array $h): string => Uuid::fromString($h['id'])->getBytes(), $qHits);
-                $rows = $this->fetchChunksByIds($wid, $ids, $folderBytes, $tag);
+                $rows = $this->fetchChunksByIds($wid, $ids, $folderBytes, $tag, $itemIdBytes);
                 $byId = [];
                 foreach ($rows as $r) {
                     $byId[Uuid::fromBytes($r['chunk_id'])->toString()] = $r;
@@ -992,12 +1011,12 @@ class WorkspaceKnowledge
 
         // 2. Fallback or supplement via MySQL lexical token scoring (guarantees instant results).
         if ($hits === []) {
-            $hits = $this->lexicalSearch($wid, $widStr, $query, $kinds, $folderBytes, $tag, $limit);
+            $hits = $this->lexicalSearch($wid, $widStr, $query, $kinds, $folderBytes, $tag, $limit, $itemIdBytes);
             $mode = 'lexical';
         }
 
         // 3. Collect matching active visual/media assets so Claude can import real company assets directly.
-        $assets = $this->searchAssets($wid, $widStr, $query, $folderBytes, $tag, 8);
+        $assets = $this->searchAssets($wid, $widStr, $query, $folderBytes, $tag, 8, $itemIdBytes);
 
         return [
             'mode' => $mode,
@@ -1377,9 +1396,10 @@ class WorkspaceKnowledge
 
     /**
      * @param list<string> $chunkIdBytes
+     * @param list<string>|null $itemIdBytes
      * @return list<array<string,mixed>>
      */
-    private function fetchChunksByIds(string $wid, array $chunkIdBytes, ?string $folderBytes, string $tag): array
+    private function fetchChunksByIds(string $wid, array $chunkIdBytes, ?string $folderBytes, string $tag, ?array $itemIdBytes = null): array
     {
         $sql = 'SELECT c.id AS chunk_id, c.item_id, c.label, c.body, c.page,'
             . ' i.kind, i.title, i.source_url, i.mime_type, i.tags, f.name AS folder_name'
@@ -1395,6 +1415,11 @@ class WorkspaceKnowledge
             $params[] = $folderBytes;
             $types[] = ParameterType::BINARY;
         }
+        if ($itemIdBytes !== null) {
+            $sql .= ' AND i.id IN (?)';
+            $params[] = $itemIdBytes;
+            $types[] = ArrayParameterType::BINARY;
+        }
         if ($tag !== '') {
             $sql .= ' AND JSON_CONTAINS(COALESCE(i.tags, JSON_ARRAY()), ?)';
             $params[] = json_encode($tag, JSON_UNESCAPED_UNICODE);
@@ -1408,9 +1433,10 @@ class WorkspaceKnowledge
      * Fast MySQL lexical search fallback when Qdrant is offline or not yet populated.
      *
      * @param list<string>|null $kinds
+     * @param list<string>|null $itemIdBytes
      * @return list<array<string,mixed>>
      */
-    private function lexicalSearch(string $wid, string $widStr, string $query, ?array $kinds, ?string $folderBytes, string $tag, int $limit): array
+    private function lexicalSearch(string $wid, string $widStr, string $query, ?array $kinds, ?string $folderBytes, string $tag, int $limit, ?array $itemIdBytes = null): array
     {
         $tokens = array_values(array_unique(Words::of($query)));
         if ($tokens === []) {
@@ -1436,6 +1462,11 @@ class WorkspaceKnowledge
             $sql .= ' AND i.folder_id = ?';
             $params[] = $folderBytes;
             $types[] = ParameterType::BINARY;
+        }
+        if ($itemIdBytes !== null) {
+            $sql .= ' AND i.id IN (?)';
+            $params[] = $itemIdBytes;
+            $types[] = ArrayParameterType::BINARY;
         }
         if ($tag !== '') {
             $sql .= ' AND JSON_CONTAINS(COALESCE(i.tags, JSON_ARRAY()), ?)';
@@ -1477,8 +1508,11 @@ class WorkspaceKnowledge
         );
     }
 
-    /** @return list<array<string,mixed>> */
-    private function searchAssets(string $wid, string $widStr, string $query, ?string $folderBytes, string $tag, int $limit): array
+    /**
+     * @param list<string>|null $itemIdBytes
+     * @return list<array<string,mixed>>
+     */
+    private function searchAssets(string $wid, string $widStr, string $query, ?string $folderBytes, string $tag, int $limit, ?array $itemIdBytes = null): array
     {
         $tokens = array_slice(array_values(array_unique(Words::of($query))), 0, 6);
         if ($tokens === []) {
@@ -1494,6 +1528,11 @@ class WorkspaceKnowledge
             $sql .= ' AND i.folder_id = ?';
             $params[] = $folderBytes;
             $types[] = ParameterType::BINARY;
+        }
+        if ($itemIdBytes !== null) {
+            $sql .= ' AND i.id IN (?)';
+            $params[] = $itemIdBytes;
+            $types[] = ArrayParameterType::BINARY;
         }
         if ($tag !== '') {
             $sql .= ' AND JSON_CONTAINS(COALESCE(i.tags, JSON_ARRAY()), ?)';
