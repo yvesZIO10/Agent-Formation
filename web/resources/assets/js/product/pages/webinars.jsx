@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    ArrowDown, ArrowLeft, ArrowUp, BookOpenText, Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, FileVideo, Film, Flame, Globe, Link2, ListChecks, MessageSquarePlus, Pause, Pencil, Play, Plus, Radio, RefreshCw, Save, Search, Sparkles, Target, Trash2, TrendingUp, Users,
+    ArrowDown, ArrowLeft, ArrowUp, BookOpenText, Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, FileVideo, Film, Flame, Globe, Layers, LayoutGrid, Link2, ListChecks, MessageSquarePlus, MonitorPlay, Pause, Pencil, Play, Plus, Radio, RefreshCw, Save, Search, Sparkles, Target, Trash2, TrendingUp, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -15,6 +15,7 @@ import { Input, Label, NumberInput, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
+import { DemoSlideStudio, LiveDemoConfigCard, LiveInteractionsCard } from './demo-slide-studio';
 import { duration } from './library';
 
 const STATUS_META = () => ({
@@ -530,9 +531,40 @@ function tierBadge(tier, score) {
     return <Badge variant="default">{__('Cold')} · {score}/100</Badge>;
 }
 
+const DEMO_MODE_OPTIONS = () => [
+    {
+        id: 'live_demo',
+        icon: MonitorPlay,
+        label: __('Live software demo'),
+        short: __('Live software'),
+        desc: __('The AI opens and drives your real web app live, improvising around prospect questions.'),
+    },
+    {
+        id: 'slides',
+        icon: LayoutGrid,
+        label: __('Live slide presentation'),
+        short: __('Slides'),
+        desc: __('Design rich styled 16:9 slides with library videos, visuals, metrics, polls and CTAs.'),
+    },
+    {
+        id: 'hybrid',
+        icon: Layers,
+        label: __('Hybrid (Slides + Live demo)'),
+        short: __('Hybrid'),
+        desc: __('Open with styled slides, switch live into your real app, then close with your CTA.'),
+    },
+];
+
+const DEMO_MODE_LABEL = () => ({
+    live_demo: __('Live software demo'),
+    slides: __('Live slide presentation'),
+    hybrid: __('Hybrid (Slides + Live demo)'),
+});
+
 /** Create demo agent modal from the list screen. */
 function CreateDemoAgentDialog({ workspace, onCreated }) {
     const [open, setOpen] = useState(false);
+    const [demoMode, setDemoMode] = useState('live_demo');
     const [title, setTitle] = useState('');
     const [agentName, setAgentName] = useState('Aria');
     const [language, setLanguage] = useState('fr');
@@ -550,21 +582,25 @@ function CreateDemoAgentDialog({ workspace, onCreated }) {
         try {
             const cleanTitle = title.trim();
             const cleanAgent = agentName.trim() || 'Aria';
+            const cleanUrl = productUrl.trim() || null;
             const res = await api('POST', `/api/workspaces/${workspace.id}/webinars`, {
                 title: cleanTitle,
                 subtitle: '',
                 schedule_mode: 'evergreen',
+                demo_mode: demoMode,
                 duration_min: Number(durationMin) || 15,
                 voice,
                 agent_name: cleanAgent,
                 language,
-                product_url: productUrl.trim() || null,
+                product_url: cleanUrl,
+                live_demo_config: cleanUrl ? { target_url: cleanUrl, allow_improvisation: true } : null,
                 demo_plan: '',
                 slides: [],
             });
             setOpen(false);
             setTitle('');
             setProductUrl('');
+            setDemoMode('live_demo');
             toast.success(__('Demo agent created.'));
             onCreated?.(res.data);
         } catch (err) {
@@ -574,6 +610,8 @@ function CreateDemoAgentDialog({ workspace, onCreated }) {
         }
     };
 
+    const modes = DEMO_MODE_OPTIONS();
+
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
@@ -581,9 +619,40 @@ function CreateDemoAgentDialog({ workspace, onCreated }) {
             </DialogTrigger>
             <DialogContent
                 title={__('New AI demo agent')}
-                description={__('Launch a live interactive product demo agent that runs 24/7, answers from your knowledge base and qualifies every lead.')}
+                description={__('Choose whether your agent drives your live web app, presents styled slides, or combines both.')}
+                className="sm:max-w-xl"
             >
                 <form className="grid gap-4 py-2" onSubmit={submit}>
+                    <div className="grid gap-2">
+                        <Label>{__('Presentation mode')}</Label>
+                        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={__('Presentation mode')}>
+                            {modes.map((m) => {
+                                const Icon = m.icon;
+                                const active = demoMode === m.id;
+                                return (
+                                    <button
+                                        key={m.id}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={active}
+                                        onClick={() => setDemoMode(m.id)}
+                                        data-testid={`create-mode-${m.id}`}
+                                        className={cn(
+                                            'flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition-all',
+                                            active ? 'border-primary bg-primary/8 ring-1 ring-primary/30' : 'border-hairline bg-surface hover:border-stroke hover:bg-fill-1/40',
+                                        )}
+                                    >
+                                        <span className={cn('grid size-7 place-items-center rounded-lg', active ? 'bg-primary text-primary-foreground' : 'bg-fill-1 text-label-2')}>
+                                            <Icon className="size-3.5" />
+                                        </span>
+                                        <span className="text-xs font-semibold text-label-1">{m.short}</span>
+                                        <span className="text-[11px] leading-snug text-label-3">{m.desc}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
                     <div className="grid gap-2">
                         <Label htmlFor="da-new-title">{__('Product or demo title')}</Label>
                         <Input
@@ -596,6 +665,20 @@ function CreateDemoAgentDialog({ workspace, onCreated }) {
                             autoFocus
                         />
                     </div>
+
+                    {demoMode !== 'slides' && (
+                        <div className="grid gap-2">
+                            <Label htmlFor="da-new-url">{__('Application URL to pilot live')}</Label>
+                            <Input
+                                id="da-new-url"
+                                value={productUrl}
+                                onChange={(e) => setProductUrl(e.target.value)}
+                                placeholder="https://app.monproduit.com"
+                                maxLength={500}
+                            />
+                        </div>
+                    )}
+
                     <div className="grid gap-3 sm:grid-cols-2">
                         <div className="grid gap-2">
                             <Label htmlFor="da-new-agent">{__('Agent first name')}</Label>
@@ -612,16 +695,7 @@ function CreateDemoAgentDialog({ workspace, onCreated }) {
                             <Select value={language} onValueChange={setLanguage} options={LANGUAGE_OPTIONS()} />
                         </div>
                     </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="da-new-url">{__('Product URL')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
-                        <Input
-                            id="da-new-url"
-                            value={productUrl}
-                            onChange={(e) => setProductUrl(e.target.value)}
-                            placeholder="https://app.monproduit.com"
-                            maxLength={500}
-                        />
-                    </div>
+
                     <div className="grid gap-3 sm:grid-cols-2">
                         <div className="grid gap-2">
                             <Label>{__('Voice')}</Label>
@@ -767,6 +841,9 @@ export function Webinars() {
                                     </div>
                                     {w.subtitle && <p className="line-clamp-2 text-sm text-muted-foreground">{w.subtitle}</p>}
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs text-label-2">
+                                        <Badge variant="outline" className="text-[11px]">
+                                            {DEMO_MODE_LABEL()[w.demo_mode || 'live_demo'] || w.demo_mode}
+                                        </Badge>
                                         {host && (
                                             <span className="inline-flex items-center gap-1 font-mono text-label-2">
                                                 <Globe className="size-3.5 text-label-3" />{host}
@@ -1815,7 +1892,22 @@ export function WebinarStudio() {
             voice: webinar.voice || 'brise',
             agent_name: webinar.agent_name || 'Aria',
             language: webinar.language || 'fr',
+            demo_mode: webinar.demo_mode || 'live_demo',
             product_url: webinar.product_url || '',
+            live_demo_config: {
+                target_url: webinar.live_demo_config?.target_url || webinar.product_url || '',
+                allowed_domains: Array.isArray(webinar.live_demo_config?.allowed_domains) ? webinar.live_demo_config.allowed_domains : [],
+                allow_improvisation: webinar.live_demo_config?.allow_improvisation !== false,
+                auto_login: Boolean(webinar.live_demo_config?.auto_login),
+                login_url: webinar.live_demo_config?.login_url || '',
+                demo_username: webinar.live_demo_config?.demo_username || '',
+                demo_password: '',
+                has_demo_password: Boolean(webinar.live_demo_config?.has_demo_password),
+                clear_demo_password: false,
+                guide_steps: Array.isArray(webinar.live_demo_config?.guide_steps) ? webinar.live_demo_config.guide_steps : [],
+                forbidden_actions: Array.isArray(webinar.live_demo_config?.forbidden_actions) ? webinar.live_demo_config.forbidden_actions : [],
+            },
+            live_polls: Array.isArray(webinar.live_polls) ? webinar.live_polls : [],
             demo_plan: webinar.demo_plan || '',
             qualification_questions: Array.isArray(webinar.qualification_questions) ? webinar.qualification_questions : [],
             smart_links: Array.isArray(webinar.smart_links) ? webinar.smart_links : [],
@@ -1902,7 +1994,23 @@ export function WebinarStudio() {
                 voice: m.voice,
                 agent_name: m.agent_name,
                 language: m.language,
-                product_url: m.product_url,
+                demo_mode: m.demo_mode,
+                product_url: m.live_demo_config?.target_url || m.product_url || null,
+                live_demo_config: {
+                    target_url: m.live_demo_config?.target_url || m.product_url || null,
+                    allowed_domains: m.live_demo_config?.allowed_domains || [],
+                    allow_improvisation: m.live_demo_config?.allow_improvisation !== false,
+                    auto_login: Boolean(m.live_demo_config?.auto_login),
+                    login_url: m.live_demo_config?.login_url || null,
+                    demo_username: m.live_demo_config?.demo_username || '',
+                    ...(m.live_demo_config?.demo_password ? { demo_password: m.live_demo_config.demo_password } : {}),
+                    ...(m.live_demo_config?.clear_demo_password ? { clear_demo_password: true } : {}),
+                    guide_steps: (m.live_demo_config?.guide_steps || []).filter((st) => st.title?.trim() || st.goal?.trim()),
+                    forbidden_actions: (m.live_demo_config?.forbidden_actions || []).filter((r) => String(r).trim()),
+                },
+                live_polls: (m.live_polls || [])
+                    .map((p) => ({ ...p, options: (p.options || []).map((o) => String(o).trim()).filter(Boolean) }))
+                    .filter((p) => p.question?.trim() && p.options.length >= 2),
                 demo_plan: m.demo_plan,
                 qualification_questions: m.qualification_questions,
                 smart_links: m.smart_links.filter((l) => l.label?.trim() && l.url?.trim()),
@@ -1968,11 +2076,14 @@ export function WebinarStudio() {
         || meta.language !== savedMeta.language
         || meta.voice !== savedMeta.voice
         || meta.duration_min !== savedMeta.duration_min
+        || meta.demo_mode !== savedMeta.demo_mode
         || meta.product_url !== savedMeta.product_url
         || meta.demo_plan !== savedMeta.demo_plan
         || meta.presenter_instructions !== savedMeta.presenter_instructions
         || meta.cta_label !== savedMeta.cta_label
         || meta.cta_url !== savedMeta.cta_url
+        || JSON.stringify(meta.live_demo_config) !== JSON.stringify(savedMeta.live_demo_config)
+        || JSON.stringify(meta.live_polls) !== JSON.stringify(savedMeta.live_polls)
         || JSON.stringify(meta.smart_links) !== JSON.stringify(savedMeta.smart_links)
     ));
     const isActive = webinar && (webinar.status === 'live' || webinar.status === 'scheduled');
@@ -2094,19 +2205,48 @@ export function WebinarStudio() {
                         ))}
                     </div>
 
-                    {/* STEP 1: AGENT IDENTITY, ON-SCREEN WALKTHROUGH & SHARED LINKS */}
+                    {/* STEP 1: AGENT MODE, LIVE SOFTWARE PILOTING & CANVA-LIKE SLIDE STUDIO */}
                     {tab === 'agent' && (
                         <div className="grid gap-5" data-testid="demo-step-agent">
-                            {/* 1. Identity & Voice */}
-                            <Card className="grid gap-4 p-5 sm:p-6">
+                            {/* 1. Presentation Mode & Agent Identity */}
+                            <Card className="grid gap-5 p-5 sm:p-6">
                                 <div>
-                                    <h2 className="text-base font-semibold">{__('Agent identity & voice')}</h2>
+                                    <h2 className="text-base font-semibold">{__('Presentation mode & agent identity')}</h2>
                                     <p className="mt-0.5 text-xs text-muted-foreground">
-                                        {__('How your AI presenter introduces itself on the lobby and during the live call.')}
+                                        {__('Choose how your AI agent presents live: real-time software piloting, rich visual slides, or both.')}
                                     </p>
                                 </div>
 
-                                <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label={__('Presentation mode')} data-testid="demo-mode-selector">
+                                    {DEMO_MODE_OPTIONS().map((m) => {
+                                        const Icon = m.icon;
+                                        const active = (meta.demo_mode || 'live_demo') === m.id;
+                                        return (
+                                            <button
+                                                key={m.id}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={active}
+                                                onClick={() => setMeta((cur) => ({ ...cur, demo_mode: m.id }))}
+                                                data-testid={`studio-mode-${m.id}`}
+                                                className={cn(
+                                                    'flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all',
+                                                    active ? 'border-primary bg-primary/8 ring-1 ring-primary/30' : 'border-hairline bg-surface hover:border-stroke hover:bg-fill-1/40',
+                                                )}
+                                            >
+                                                <span className={cn('mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg', active ? 'bg-primary text-primary-foreground' : 'bg-fill-1 text-label-2')}>
+                                                    <Icon className="size-4" />
+                                                </span>
+                                                <div className="min-w-0">
+                                                    <p className="text-xs font-semibold text-label-1">{m.label}</p>
+                                                    <p className="mt-0.5 text-[11px] leading-snug text-label-3">{m.desc}</p>
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                <div className="grid gap-3 border-t border-hairline pt-4 sm:grid-cols-2">
                                     <div className="grid gap-2">
                                         <Label htmlFor="da-title">{__('Demo title')}</Label>
                                         <Input id="da-title" value={meta.title} onChange={(e) => setMeta((m) => ({ ...m, title: e.target.value }))} required maxLength={160} />
@@ -2148,21 +2288,7 @@ export function WebinarStudio() {
                                     </div>
                                 </div>
 
-                                <div className="grid gap-2">
-                                    <Label htmlFor="da-product-url">
-                                        {__('Product URL')} <span className="font-normal text-label-3">({__('optional')})</span>
-                                    </Label>
-                                    <Input
-                                        id="da-product-url"
-                                        value={meta.product_url}
-                                        onChange={(e) => setMeta((m) => ({ ...m, product_url: e.target.value }))}
-                                        placeholder="https://app.monproduit.com"
-                                        maxLength={500}
-                                    />
-                                    <p className="text-xs text-label-3">{__('Displayed in the live room header as product context.')}</p>
-                                </div>
-
-                                {/* Collapsible AI spoken directives (keeps default view clean & prevents confusion with on-screen steps) */}
+                                {/* Collapsible AI spoken directives */}
                                 <div className="border-t border-hairline pt-3">
                                     <button
                                         type="button"
@@ -2191,7 +2317,7 @@ export function WebinarStudio() {
                                                     onChange={(e) => setMeta((m) => ({ ...m, demo_plan: e.target.value }))}
                                                     placeholder={DEFAULT_DEMO_PLAN()}
                                                 />
-                                                <p className="text-xs text-label-3">{__('High-level order the agent follows orally during the call, even without on-screen slides.')}</p>
+                                                <p className="text-xs text-label-3">{__('High-level order the agent follows orally during the call.')}</p>
                                             </div>
                                             <div className="grid gap-2">
                                                 <Label htmlFor="da-inst">{__('Tone, positioning & boundaries')}</Label>
@@ -2208,260 +2334,29 @@ export function WebinarStudio() {
                                 </div>
                             </Card>
 
-                            {/* 2. On-Screen Walkthrough (Compact ordered list + modal editor, identical to Courses Programme) */}
-                            <Card className="overflow-hidden" data-testid="webinar-deck-editor">
-                                <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
-                                    <div className="grid gap-0.5">
-                                        <h2 className="text-base font-semibold text-label-1">{__('On-screen walkthrough')}</h2>
-                                        <p className="text-xs text-muted-foreground">
-                                            {__('What the prospect sees on stage while the agent speaks: slides, videos from your library, polls or a call to action.')}
-                                        </p>
-                                    </div>
-                                    {slides.length > 0 && (
-                                        <span className="text-xs tabular-nums text-label-2">
-                                            {slides.length === 1 ? __('1 step') : __(':n steps', { n: slides.length })} · ~{totalDurationMin} min
-                                        </span>
-                                    )}
-                                </header>
+                            {/* 2. Live Software Piloting (shown in `live_demo` & `hybrid` modes) */}
+                            {meta.demo_mode !== 'slides' && (
+                                <LiveDemoConfigCard
+                                    meta={meta}
+                                    setMeta={setMeta}
+                                    webinarId={webinar.id}
+                                />
+                            )}
 
-                                {slides.length === 0 ? (
-                                    <div className="grid justify-items-center gap-3 px-6 py-8 text-center" data-testid="demo-deck-empty">
-                                        <p className="text-sm font-medium text-label-1">{__('No on-screen step yet')}</p>
-                                        <p className="max-w-md text-xs text-muted-foreground">
-                                            {__('Add a slide, a ready video from your library, a poll or a CTA below — or start from a 3-step example.')}
-                                        </p>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            busy={savingSlides}
-                                            onClick={() => persistSlides(sampleDeck(meta.title), __('3-step example added.'))}
-                                        >
-                                            <Sparkles className="size-3.5" />{__('Insert 3-step example')}
-                                        </Button>
-                                    </div>
-                                ) : (
-                                    <ul className="divide-y divide-hairline">
-                                        {slides.map((slide, idx) => {
-                                            const linkedVideo = slide.kind === 'tutorial_video' && slide.media_asset_id
-                                                ? tutorialByVideoId.get(slide.media_asset_id)
-                                                : null;
-                                            const kindMeta = {
-                                                slide: { icon: FileText, label: __('Editorial slide') },
-                                                tutorial_video: { icon: Film, label: __('Library video') },
-                                                poll: { icon: MessageSquarePlus, label: __('Interactive poll') },
-                                                cta: { icon: Sparkles, label: __('Call to action (CTA)') },
-                                            }[slide.kind] ?? { icon: FileText, label: slide.kind };
-                                            const KindIcon = kindMeta.icon;
-                                            const detail = (() => {
-                                                if (slide.kind === 'tutorial_video') {
-                                                    if (linkedVideo) {
-                                                        return `${linkedVideo.title}${linkedVideo.duration_ms ? ` · ${duration(linkedVideo.duration_ms)}` : ''}`;
-                                                    }
-                                                    return slide.media_asset_id ? __('Linked library video') : null;
-                                                }
-                                                if (slide.kind === 'slide') {
-                                                    const n = (slide.content?.bullets || []).filter((b) => String(b).trim()).length;
-                                                    return n > 0 ? (n === 1 ? __('1 bullet point') : __(':n bullet points', { n })) : null;
-                                                }
-                                                if (slide.kind === 'poll') {
-                                                    const n = (slide.content?.options || []).filter((o) => String(o).trim()).length;
-                                                    return n > 0 ? __(':n choices', { n }) : null;
-                                                }
-                                                if (slide.kind === 'cta') {
-                                                    return slide.content?.button_label || slide.content?.button_url || null;
-                                                }
-                                                return null;
-                                            })();
+                            {/* 3. Canva-like Visual Slide Studio (shown in `slides` & `hybrid` modes) */}
+                            {meta.demo_mode !== 'live_demo' && (
+                                <DemoSlideStudio
+                                    slides={slides}
+                                    onSaveSlides={(next) => persistSlides(next, __('Slides saved.'))}
+                                    saving={savingSlides}
+                                    tutorials={tutorials}
+                                    company={{ name: workspace?.name, accent: workspace?.appearance?.accent }}
+                                    demoTitle={meta.title}
+                                />
+                            )}
 
-                                            return (
-                                                <li
-                                                    key={slide.id || `scene-${idx}`}
-                                                    className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-fill-1/40"
-                                                    data-testid="demo-scene-row"
-                                                >
-                                                    <span className="w-5 shrink-0 text-right text-xs font-medium tabular-nums text-label-3">
-                                                        {idx + 1}
-                                                    </span>
-                                                    {slide.kind === 'tutorial_video' && linkedVideo?.poster_url ? (
-                                                        <span className="relative aspect-video w-16 shrink-0 overflow-hidden rounded border border-hairline bg-fill-2">
-                                                            <img src={linkedVideo.poster_url} alt="" loading="lazy" className="size-full object-cover" />
-                                                        </span>
-                                                    ) : (
-                                                        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-fill-1 text-label-2" aria-hidden>
-                                                            <KindIcon className="size-4" />
-                                                        </span>
-                                                    )}
-                                                    <div className="min-w-0 flex-1">
-                                                        <p className="truncate font-medium text-label-1">{slide.title || kindMeta.label}</p>
-                                                        <p className="truncate text-xs text-label-3">
-                                                            {kindMeta.label}{detail ? ` · ${detail}` : ''}
-                                                        </p>
-                                                    </div>
-                                                    {slide.kind === 'tutorial_video' && !slide.media_asset_id && (
-                                                        <Badge variant="warning" className="shrink-0">{__('No video selected')}</Badge>
-                                                    )}
-                                                    <span className="hidden shrink-0 text-xs tabular-nums text-label-3 sm:inline">
-                                                        {formatSec(slide.duration_sec)}
-                                                    </span>
-                                                    <div className="flex shrink-0 items-center gap-0.5">
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            className="size-8"
-                                                            aria-label={__('Move up')}
-                                                            disabled={idx === 0 || savingSlides}
-                                                            onClick={() => moveSlide(idx, -1)}
-                                                        >
-                                                            <ArrowUp className="size-3.5" />
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            className="size-8"
-                                                            aria-label={__('Move down')}
-                                                            disabled={idx === slides.length - 1 || savingSlides}
-                                                            onClick={() => moveSlide(idx, 1)}
-                                                        >
-                                                            <ArrowDown className="size-3.5" />
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            className="size-8"
-                                                            aria-label={__('Edit step')}
-                                                            disabled={savingSlides}
-                                                            onClick={() => setEditingScene({ index: idx, slide })}
-                                                        >
-                                                            <Pencil className="size-3.5" />
-                                                        </Button>
-                                                        <ConfirmDialog
-                                                            trigger={(
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    className="size-8 text-destructive"
-                                                                    aria-label={__('Delete')}
-                                                                    disabled={savingSlides}
-                                                                >
-                                                                    <Trash2 className="size-3.5" />
-                                                                </Button>
-                                                            )}
-                                                            title={__('Delete this step?')}
-                                                            description={slide.title || kindMeta.label}
-                                                            confirm={__('Delete')}
-                                                            onConfirm={() => deleteSlide(idx)}
-                                                        />
-                                                    </div>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                )}
-
-                                <footer className="flex flex-wrap items-center gap-2 border-t border-hairline bg-fill-1/30 px-4 py-3">
-                                    <span className="mr-1 text-xs font-medium text-label-2">{__('Add:')}</span>
-                                    <Button type="button" variant="outline" size="sm" onClick={() => setEditingScene({ index: null, slide: emptySlide('slide') })}>
-                                        <FileText className="size-3.5" />{__('Slide')}
-                                    </Button>
-                                    <Button type="button" variant="outline" size="sm" onClick={() => setEditingScene({ index: null, slide: emptySlide('tutorial_video') })} data-testid="add-library-video-step">
-                                        <Film className="size-3.5" />{__('Library video')}
-                                        {tutorials.length > 0 && <span className="text-label-3">({tutorials.length})</span>}
-                                    </Button>
-                                    <Button type="button" variant="outline" size="sm" onClick={() => setEditingScene({ index: null, slide: emptySlide('poll') })}>
-                                        <MessageSquarePlus className="size-3.5" />{__('Poll')}
-                                    </Button>
-                                    <Button type="button" variant="outline" size="sm" onClick={() => setEditingScene({ index: null, slide: emptySlide('cta') })}>
-                                        <Sparkles className="size-3.5" />{__('CTA')}
-                                    </Button>
-                                </footer>
-                            </Card>
-
-                            {/* 3. Unified Links & End-of-Demo CTA */}
-                            <Card className="grid gap-4 p-5 sm:p-6">
-                                <div className="flex flex-wrap items-start justify-between gap-2">
-                                    <div>
-                                        <h2 className="flex items-center gap-2 text-base font-semibold">
-                                            <Link2 className="size-4 text-primary" />{__('Shared links & next step')}
-                                        </h2>
-                                        <p className="mt-0.5 text-xs text-muted-foreground">
-                                            {__('Main button offered at the end of the demo and extra links the agent can push during the conversation (booking, free trial, pricing) with click tracking.')}
-                                        </p>
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => setMeta((m) => ({
-                                            ...m,
-                                            smart_links: [...(m.smart_links || []), { id: `link_${Date.now()}`, label: '', url: '', description: '' }],
-                                        }))}
-                                    >
-                                        <Plus className="size-3.5" />{__('Add smart link')}
-                                    </Button>
-                                </div>
-
-                                <div className="grid gap-3 rounded-lg border border-hairline bg-fill-1/30 p-3.5 sm:grid-cols-2">
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="da-cta-lbl">{__('Primary next-step CTA label')}</Label>
-                                        <Input id="da-cta-lbl" value={meta.cta_label} onChange={(e) => setMeta((m) => ({ ...m, cta_label: e.target.value }))} placeholder={__('Book a call with the founder')} />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="da-cta-url">{__('Primary CTA URL')}</Label>
-                                        <Input id="da-cta-url" value={meta.cta_url} onChange={(e) => setMeta((m) => ({ ...m, cta_url: e.target.value }))} placeholder="https://cal.com/..." />
-                                    </div>
-                                </div>
-
-                                {(meta.smart_links || []).length > 0 && (
-                                    <div className="grid gap-2.5">
-                                        {(meta.smart_links || []).map((lk, idx) => (
-                                            <div key={lk.id || idx} className="grid gap-2 rounded-lg border border-hairline p-3 sm:grid-cols-[1fr_1.3fr_auto]">
-                                                <div className="grid gap-2">
-                                                    <Label>{__('Link label')}</Label>
-                                                    <Input
-                                                        value={lk.label || ''}
-                                                        onChange={(e) => setMeta((m) => ({
-                                                            ...m,
-                                                            smart_links: m.smart_links.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)),
-                                                        }))}
-                                                        placeholder={__('e.g. Book a 15-min founder call')}
-                                                    />
-                                                </div>
-                                                <div className="grid gap-2">
-                                                    <Label>{__('Destination URL')}</Label>
-                                                    <Input
-                                                        value={lk.url || ''}
-                                                        onChange={(e) => setMeta((m) => ({
-                                                            ...m,
-                                                            smart_links: m.smart_links.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)),
-                                                        }))}
-                                                        placeholder="https://..."
-                                                    />
-                                                </div>
-                                                <div className="flex items-end">
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        className="text-destructive"
-                                                        aria-label={__('Delete')}
-                                                        onClick={() => setMeta((m) => ({
-                                                            ...m,
-                                                            smart_links: m.smart_links.filter((_, i) => i !== idx),
-                                                        }))}
-                                                    >
-                                                        <Trash2 className="size-3.5" />
-                                                    </Button>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </Card>
+                            {/* 4. Interactions (Quick Live Polls), Closing CTA & Smart Links */}
+                            <LiveInteractionsCard meta={meta} setMeta={setMeta} />
 
                             {/* Single unified save bar: rests quietly at bottom when clean, floats sticky only when dirty */}
                             <div
@@ -2504,23 +2399,12 @@ export function WebinarStudio() {
                                         busy={savingMeta}
                                         disabled={!agentFieldsDirty}
                                         onClick={() => patchAgent({}, __('Agent settings saved.'))}
+                                        data-testid="save-agent-settings-btn"
                                     >
                                         <Save className="size-4" aria-hidden />{__('Save changes')}
                                     </Button>
                                 </div>
                             </div>
-
-                            {editingScene && (
-                                <SceneDialog
-                                    key={editingScene.index === null ? `new-${editingScene.slide.kind}` : `edit-${editingScene.index}`}
-                                    slide={editingScene.slide}
-                                    isNew={editingScene.index === null}
-                                    tutorials={tutorials}
-                                    busy={savingSlides}
-                                    onSave={saveSceneFromDialog}
-                                    onClose={() => setEditingScene(null)}
-                                />
-                            )}
                         </div>
                     )}
 

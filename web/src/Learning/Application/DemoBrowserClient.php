@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Learning\Application;
+
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Internal bridge to the dedicated `demo-browser` Playwright/Chromium microservice.
+ *
+ * Manages isolated cloud browser sessions for real-time AI SaaS product demos and
+ * encrypts optional sandbox demo credentials at rest with AES-256-GCM.
+ */
+final class DemoBrowserClient
+{
+    private string $baseUrl;
+    private string $secret;
+
+    public function __construct(
+        private ClientInterface $http,
+        private RequestFactoryInterface $requests,
+        private StreamFactoryInterface $streams,
+        ?string $baseUrl = null,
+        ?string $secret = null,
+    ) {
+        $this->baseUrl = rtrim($baseUrl ?? (string) env('DEMO_BROWSER_URL', 'http://demo-browser:3100'), '/');
+        $this->secret = trim($secret ?? (string) env('DEMO_BROWSER_SECRET', (string) env('JWT_TOKEN', '')));
+    }
+
+    public function isConfigured(): bool
+    {
+        return $this->baseUrl !== '';
+    }
+
+    /** @return array<string,mixed> */
+    public function health(): array
+    {
+        return $this->call('GET', '/health');
+    }
+
+    /**
+     * Spawns an isolated Chromium session at `target_url` with domain guardrails and optional sandbox login.
+     *
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    public function startSession(array $payload): array
+    {
+        return $this->call('POST', '/sessions', $payload);
+    }
+
+    /**
+     * Executes a guarded real-time action (`observe`, `navigate`, `click`, `type`, `scroll`, `highlight`, `back`, `press_key`).
+     *
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    public function action(string $browserSessionId, array $payload): array
+    {
+        return $this->call('POST', '/sessions/' . rawurlencode($browserSessionId) . '/action', $payload);
+    }
+
+    public function closeSession(string $browserSessionId): void
+    {
+        try {
+            $this->call('DELETE', '/sessions/' . rawurlencode($browserSessionId));
+        } catch (Throwable) {
+            // Best-effort cleanup when closing or replacing a live browser session.
+        }
+    }
+
+    /**
+     * Encrypts a sandbox demo password at rest using AES-256-GCM.
+     */
+    public static function encryptSecret(string $plaintext): string
+    {
+        $key = self::cryptoKey();
+        $iv = random_bytes(12);
+        $tag = '';
+        $ciphertext = openssl_encrypt($plaintext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+        if (!is_string($ciphertext)) {
+            throw new RuntimeException('Impossible de chiffrer l’identifiant démo.');
+        }
+
+        return 'v1:' . base64_encode($iv . $tag . $ciphertext);
+    }
+
+    /**
+     * Decrypts a previously encrypted sandbox demo password for internal injection into `demo-browser`.
+     */
+    public static function decryptSecret(?string $encoded): ?string
+    {
+        if (!is_string($encoded) || !str_starts_with($encoded, 'v1:')) {
+            return null;
+        }
+        $raw = base64_decode(substr($encoded, 3), true);
+        if (!is_string($raw) || strlen($raw) < 29) {
+            return null;
+        }
+        $iv = substr($raw, 0, 12);
+        $tag = substr($raw, 12, 16);
+        $ciphertext = substr($raw, 28);
+        $plain = openssl_decrypt($ciphertext, 'aes-256-gcm', self::cryptoKey(), OPENSSL_RAW_DATA, $iv, $tag);
+
+        return is_string($plain) ? $plain : null;
+    }
+
+    private static function cryptoKey(): string
+    {
+        $seed = trim((string) env('DEMO_BROWSER_SECRET', (string) env('JWT_TOKEN', 'agent-formation-demo-fallback')));
+
+        return hash('sha256', 'af-demo-browser-secret|' . $seed, true);
+    }
+
+    /**
+     * @param array<string,mixed>|null $body
+     * @return array<string,mixed>
+     */
+    private function call(string $method, string $path, ?array $body = null): array
+    {
+        if ($this->baseUrl === '') {
+            throw new RuntimeException('Le moteur de navigateur live n’est pas configuré sur cette plateforme.');
+        }
+
+        $req = $this->requests->createRequest($method, $this->baseUrl . $path)
+            ->withHeader('Accept', 'application/json');
+        if ($this->secret !== '') {
+            $req = $req->withHeader('X-Demo-Browser-Secret', $this->secret);
+        }
+        if ($body !== null) {
+            $req = $req
+                ->withHeader('Content-Type', 'application/json')
+                ->withBody($this->streams->createStream(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
+        }
+
+        try {
+            $resp = $this->http->sendRequest($req);
+        } catch (Throwable $e) {
+            throw new RuntimeException('Le service de navigateur live est momentanément injoignable.', 0, $e);
+        }
+
+        $decoded = json_decode((string) $resp->getBody(), true);
+        $status = $resp->getStatusCode();
+        if ($status < 200 || $status >= 300) {
+            $msg = is_array($decoded) && is_string($decoded['error'] ?? null)
+                ? $decoded['error']
+                : "Erreur du navigateur live (HTTP {$status}).";
+            throw new RuntimeException($msg, $status);
+        }
+
+        return is_array($decoded) ? $decoded : [];
+    }
+}
