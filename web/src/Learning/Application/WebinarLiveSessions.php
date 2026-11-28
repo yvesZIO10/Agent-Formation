@@ -669,7 +669,10 @@ final class WebinarLiveSessions
                         try {
                             $res = $this->executeTool($ctx, $tName, is_array($tArgs) ? $tArgs : []);
                             if (is_array($res['stage_command'] ?? null)) {
-                                $stageCommands[] = $res['stage_command'];
+                                $lastCmd = $stageCommands !== [] ? $stageCommands[array_key_last($stageCommands)] : null;
+                                if ($lastCmd !== $res['stage_command']) {
+                                    $stageCommands[] = $res['stage_command'];
+                                }
                             }
                             $outStr = json_encode($res['output'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                         } catch (Throwable $e) {
@@ -905,7 +908,7 @@ final class WebinarLiveSessions
         $livePolls = is_array($livePolls) ? array_values($livePolls) : [];
 
         // 1. Live-demo quick poll (overlay component over the live application)
-        if ($wantPollId !== '' || ($slides === [] && $livePolls !== [])) {
+        if ($livePolls !== [] && ($wantPollId !== '' || $slides === [] || !isset($args['slide_position']))) {
             $chosen = null;
             foreach ($livePolls as $lp) {
                 if (!is_array($lp)) {
@@ -916,6 +919,10 @@ final class WebinarLiveSessions
                     $chosen = $lp;
                     break;
                 }
+            }
+            // Fall back to the first configured live poll if the LLM passed an approximate ID.
+            if ($chosen === null && is_array($livePolls[0] ?? null)) {
+                $chosen = $livePolls[0];
             }
             if ($chosen !== null) {
                 $pollKey = 'live:' . (string) ($chosen['id'] ?? 'poll_1');

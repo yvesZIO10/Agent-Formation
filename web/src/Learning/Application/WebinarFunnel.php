@@ -74,6 +74,23 @@ final class WebinarFunnel
         $replay = is_string($row['replay_json']) ? json_decode($row['replay_json'], true) : null;
         $smartLinks = is_string($row['smart_links_json'] ?? null) ? json_decode($row['smart_links_json'], true) : [];
         $embedConfig = is_string($row['embed_config_json'] ?? null) ? json_decode($row['embed_config_json'], true) : [];
+        $rawLiveCfg = is_string($row['live_demo_config_json'] ?? null)
+            ? json_decode($row['live_demo_config_json'], true)
+            : [];
+        $guideSteps = is_array($rawLiveCfg['guide_steps'] ?? null) ? array_values($rawLiveCfg['guide_steps']) : [];
+        $agenda = $slides !== []
+            ? array_map(static fn(array $s): array => [
+                'position' => (int) $s['position'],
+                'kind' => (string) $s['kind'],
+                'title' => (string) $s['title'],
+                'duration_sec' => (int) $s['duration_sec'],
+            ], $slides)
+            : array_values(array_filter(array_map(static fn(int $i, mixed $st): ?array => is_array($st) && !empty($st['title']) ? [
+                'position' => $i + 1,
+                'kind' => 'guide_step',
+                'title' => (string) $st['title'],
+                'duration_sec' => 120,
+            ] : null, array_keys($guideSteps), $guideSteps)));
 
         return [
             'id' => Uuid::fromBytes($row['id'])->toString(),
@@ -114,12 +131,7 @@ final class WebinarFunnel
                     ? '/api/public/webinars/' . rawurlencode((string) $row['slug']) . '/logo'
                     : null,
             ],
-            'agenda' => array_map(static fn(array $s): array => [
-                'position' => (int) $s['position'],
-                'kind' => (string) $s['kind'],
-                'title' => (string) $s['title'],
-                'duration_sec' => (int) $s['duration_sec'],
-            ], $slides),
+            'agenda' => $agenda,
         ];
     }
 

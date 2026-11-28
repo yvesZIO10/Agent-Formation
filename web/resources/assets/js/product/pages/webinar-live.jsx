@@ -1170,7 +1170,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 {browserOverlay.action_label && (
                                     <Badge variant="outline" className="gap-1.5 border-primary/30 bg-primary/8 text-primary" data-testid="live-browser-action-pill">
                                         <MousePointer2 className="size-3" />
-                                        <span className="max-w-48 truncate">{browserOverlay.action_label}</span>
+                                        <span className="max-w-64 truncate sm:max-w-80">{browserOverlay.action_label}</span>
                                     </Badge>
                                 )}
                             </div>
@@ -1249,7 +1249,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                                         <path d="M4 3l7.2 18 2.6-6.8L21 11.4 4 3z" fill="var(--primary, #1d4b3e)" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
                                                     </svg>
                                                     <span className="ml-4 -mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow">
-                                                        {agentName}{browserOverlay.cursor.label ? ` · ${browserOverlay.cursor.label}` : ''}
+                                                        {agentName}{browserOverlay.cursor.label && !browserOverlay.highlight?.label ? ` · ${browserOverlay.cursor.label}` : ''}
                                                     </span>
                                                 </div>
                                             )}
@@ -1287,16 +1287,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 </div>
                             )}
 
-                            {/* Floating Quick Live Poll Overlay (triggered during a live software demo) */}
-                            {activeLivePoll && !concluded && (
-                                <LivePollOverlay
-                                    poll={activeLivePoll}
-                                    tally={polls[activeLivePoll.poll_key]}
-                                    onVote={(key, idx) => votePoll(key, idx)}
-                                    onDismiss={() => setActiveLivePoll(null)}
-                                />
-                            )}
-
                             {/* End-of-demo / On-demand Closing CTA Card */}
                             {ctaOverlay && !concluded && cta?.label && cta?.url && (
                                 <div className="mx-auto mt-4 flex w-full max-w-4xl flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
@@ -1310,6 +1300,16 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 </div>
                             )}
                         </div>
+
+                        {/* Floating Quick Live Poll Overlay pinned over the live stage */}
+                        {activeLivePoll && !concluded && (
+                            <LivePollOverlay
+                                poll={activeLivePoll}
+                                tally={polls[activeLivePoll.poll_key]}
+                                onVote={(key, idx) => votePoll(key, idx)}
+                                onDismiss={() => setActiveLivePoll(null)}
+                            />
+                        )}
                     </div>
                 </section>
 
