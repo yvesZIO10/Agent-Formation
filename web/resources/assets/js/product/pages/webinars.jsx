@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    ArrowLeft, Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, Flame, Globe, Link2, Pause, Play, Plus, Radio, RefreshCw, Save, Sparkles, Trash2, TrendingUp, Users,
+    ArrowLeft, Check, ChevronDown, ChevronRight, Copy, Download, ExternalLink, Flame, Globe, Link2, Pause, Play, Plus, Radio, RefreshCw, Save, Sparkles, Trash2, TrendingUp, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -9,12 +9,12 @@ import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader } 
 import { api, canSeeTeams, cn, dateTimeOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
-import { DateTimePicker } from '../ui/date-picker';
 import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
-import { Input, Label, NumberInput, Textarea } from '../ui/input';
+import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
-import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options';
+import { webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
+import { DemoEmbedCrmPanel } from './demo-embed-crm-panel';
 import { DemoKnowledgePanel } from './demo-knowledge-panel';
 import { LiveDemoConfigCard, LiveInteractionsCard } from './demo-live-config';
 import { DemoQualificationPanel } from './demo-qualification-panel';
@@ -26,12 +26,6 @@ const STATUS_META = () => ({
     ended: { label: __('Ended'), variant: 'outline' },
     archived: { label: __('Archived webinar'), variant: 'default' },
 });
-
-const SCHEDULE_OPTIONS = () => [
-    { value: 'evergreen', label: __('Evergreen (on demand)') },
-    { value: 'fixed', label: __('Fixed date and time') },
-    { value: 'both', label: __('Fixed date + on demand') },
-];
 
 const VOICE_OPTIONS = () => [
     { value: 'brise', label: 'Brise' },
@@ -845,378 +839,6 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
     );
 }
 
-/** Dynamic Composio MCP actions & live whitelist editor (CRM push & team alerts). */
-function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, savingMcp, setSavingMcp, reload }) {
-    const [toolsByToolkit, setToolsByToolkit] = useState({});
-    const [loadingToolkit, setLoadingToolkit] = useState({});
-    const [toolErrors, setToolErrors] = useState({});
-
-    const fallbackToolkits = [
-        { value: 'hubspot', label: 'HubSpot' },
-        { value: 'salesforce', label: 'Salesforce' },
-        { value: 'pipedrive', label: 'Pipedrive' },
-        { value: 'slack', label: 'Slack' },
-        { value: 'microsoft_teams', label: 'Microsoft Teams' },
-        { value: 'googlesheets', label: 'Google Sheets' },
-        { value: 'googlecalendar', label: 'Google Calendar' },
-        { value: 'calendly', label: 'Calendly' },
-        { value: 'notion', label: 'Notion' },
-    ];
-    const optionMap = new Map();
-    (webinar.connected_toolkits || []).forEach((ct) => {
-        if (ct?.toolkit) {
-            const suffix = ct.status === 'active' ? ` (${__('connected')})` : '';
-            optionMap.set(ct.toolkit, { value: ct.toolkit, label: `${ct.name || ct.toolkit}${suffix}` });
-        }
-    });
-    fallbackToolkits.forEach((opt) => {
-        if (!optionMap.has(opt.value)) {
-            optionMap.set(opt.value, opt);
-        }
-    });
-    [...(mcpPolicy.funnel_actions || []), ...(mcpPolicy.live_tools || [])].forEach((entry) => {
-        if (entry?.toolkit && !optionMap.has(entry.toolkit)) {
-            optionMap.set(entry.toolkit, { value: entry.toolkit, label: entry.toolkit });
-        }
-    });
-    const toolkitOptions = Array.from(optionMap.values());
-    const defaultFunnelToolkit = (webinar.connected_toolkits || []).find((c) => c.status === 'active')?.toolkit || 'hubspot';
-    const defaultLiveToolkit = (webinar.connected_toolkits || []).find((c) => c.status === 'active')?.toolkit || 'googlecalendar';
-
-    const loadTools = async (tk, force = false) => {
-        if (!tk || loadingToolkit[tk]) return;
-        if (!force && Array.isArray(toolsByToolkit[tk]) && toolsByToolkit[tk].length > 0) return;
-        setLoadingToolkit((cur) => ({ ...cur, [tk]: true }));
-        setToolErrors((cur) => ({ ...cur, [tk]: '' }));
-        try {
-            const res = await api('GET', `/api/workspaces/${workspace.id}/integrations/composio/tools?toolkit=${encodeURIComponent(tk)}`);
-            setToolsByToolkit((cur) => ({ ...cur, [tk]: Array.isArray(res?.data) ? res.data : [] }));
-        } catch (err) {
-            setToolErrors((cur) => ({ ...cur, [tk]: humanError(err) }));
-        } finally {
-            setLoadingToolkit((cur) => ({ ...cur, [tk]: false }));
-        }
-    };
-
-    const referencedToolkits = Array.from(new Set([
-        ...(mcpPolicy.funnel_actions || []).map((a) => a.toolkit).filter(Boolean),
-        ...(mcpPolicy.live_tools || []).map((l) => l.toolkit).filter(Boolean),
-    ])).join(',');
-
-    useEffect(() => {
-        if (!referencedToolkits) return;
-        referencedToolkits.split(',').forEach((tk) => loadTools(tk));
-    }, [referencedToolkits, workspace.id]);
-
-    const defaultValueForParam = (paramName) => {
-        const lower = String(paramName || '').toLowerCase();
-        if (lower.includes('email')) return '{email}';
-        if (lower.includes('first') || lower === 'prenom') return '{first_name}';
-        if (lower.includes('last') || lower === 'nom') return '{last_name}';
-        if (lower.includes('company') || lower.includes('org')) return '{company}';
-        if (lower.includes('score')) return '{qualification_score}';
-        if (lower.includes('summary') || lower.includes('note') || lower.includes('text')) return '{summary}';
-        if (lower.includes('url') || lower.includes('link')) return '{public_url}';
-        return '';
-    };
-
-    const buildToolOptions = (tk, currentTool) => {
-        const discovered = toolsByToolkit[tk] || [];
-        const opts = [
-            { value: '__none__', label: loadingToolkit[tk] ? __('Loading actions…') : __('Choose an action…') },
-            ...discovered.map((t) => ({ value: t.name, label: t.label || t.name })),
-        ];
-        if (currentTool && !discovered.some((t) => t.name === currentTool)) {
-            opts.push({ value: currentTool, label: currentTool });
-        }
-        return opts;
-    };
-
-    const updateFunnelParam = (actionIdx, oldKey, newKey, newVal) => {
-        setMcpPolicy((p) => ({
-            ...p,
-            funnel_actions: p.funnel_actions.map((x, idx) => {
-                if (idx !== actionIdx) return x;
-                const nextParams = { ...(x.params || {}) };
-                if (oldKey !== newKey) {
-                    delete nextParams[oldKey];
-                }
-                if (newKey !== null) {
-                    nextParams[newKey] = newVal;
-                }
-                return { ...x, params: nextParams };
-            }),
-        }));
-    };
-
-    return (
-        <Card className="grid gap-5 p-5 sm:p-6" data-testid="webinar-mcp-policy">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                    <h2 className="text-base font-semibold">{__('CRM & team alerts')}</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        {__('Push every qualified lead, score and AI summary into your CRM (HubSpot, Salesforce, Pipedrive, Google Sheets…) or alert your team in Slack & Teams.')}
-                    </p>
-                </div>
-                <Button variant="outline" size="sm" asChild>
-                    <Link to="/app/company?tab=integrations">{__('Manage Composio accounts')}</Link>
-                </Button>
-            </div>
-
-            <div className="grid gap-3 border-t border-hairline pt-4">
-                <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-medium">{__('Automated post-demo actions')}</h3>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                            loadTools(defaultFunnelToolkit);
-                            setMcpPolicy((p) => ({
-                                ...p,
-                                funnel_actions: [...(p.funnel_actions || []), {
-                                    trigger: 'funnel_end',
-                                    toolkit: defaultFunnelToolkit,
-                                    tool: '',
-                                    params: { email: '{email}', first_name: '{first_name}', score: '{qualification_score}', summary: '{summary}' },
-                                }],
-                            }));
-                        }}
-                    >
-                        <Plus className="size-3.5" />{__('Add CRM or alert action')}
-                    </Button>
-                </div>
-                {(mcpPolicy.funnel_actions || []).map((act, i) => {
-                    const discovered = toolsByToolkit[act.toolkit] || [];
-                    const selectedToolObj = discovered.find((t) => t.name === act.tool);
-                    const paramEntries = Object.entries(act.params || {});
-                    return (
-                        <div key={`fa-${i}`} className="grid gap-3 rounded-lg border border-hairline p-3.5">
-                            <div className="grid gap-2 sm:grid-cols-[175px_185px_1fr_auto]">
-                                <Select
-                                    value={act.trigger}
-                                    onValueChange={(trigger) => setMcpPolicy((p) => ({
-                                        ...p,
-                                        funnel_actions: p.funnel_actions.map((x, idx) => (idx === i ? { ...x, trigger } : x)),
-                                    }))}
-                                    options={[
-                                        { value: 'funnel_end', label: __('After demo (scored)') },
-                                        { value: 'funnel_register', label: __('On lead capture') },
-                                        { value: 'funnel_cta', label: __('On link click') },
-                                    ]}
-                                />
-                                <Select
-                                    value={act.toolkit}
-                                    onValueChange={(toolkit) => {
-                                        loadTools(toolkit);
-                                        setMcpPolicy((p) => ({
-                                            ...p,
-                                            funnel_actions: p.funnel_actions.map((x, idx) => (idx === i ? { ...x, toolkit, tool: '' } : x)),
-                                        }));
-                                    }}
-                                    options={toolkitOptions}
-                                />
-                                <div className="grid gap-1.5">
-                                    {(toolErrors[act.toolkit] && discovered.length === 0 && !loadingToolkit[act.toolkit]) ? (
-                                        <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-1.5 text-xs text-destructive">
-                                            <span className="truncate">{toolErrors[act.toolkit]}</span>
-                                            <Button type="button" variant="outline" size="sm" onClick={() => loadTools(act.toolkit, true)}>
-                                                <RefreshCw className="size-3" />{__('Try again')}
-                                            </Button>
-                                        </div>
-                                    ) : (discovered.length > 0 || loadingToolkit[act.toolkit] || !Array.isArray(toolsByToolkit[act.toolkit])) ? (
-                                        <Select
-                                            value={act.tool || '__none__'}
-                                            onValueChange={(tool) => {
-                                                if (tool === '__none__') return;
-                                                const metaTool = discovered.find((t) => t.name === tool);
-                                                setMcpPolicy((p) => ({
-                                                    ...p,
-                                                    funnel_actions: p.funnel_actions.map((x, idx) => {
-                                                        if (idx !== i) return x;
-                                                        const nextParams = { ...(x.params || {}) };
-                                                        (metaTool?.required_params || []).forEach((reqKey) => {
-                                                            if (!(reqKey in nextParams)) {
-                                                                nextParams[reqKey] = defaultValueForParam(reqKey);
-                                                            }
-                                                        });
-                                                        return { ...x, tool, params: nextParams };
-                                                    }),
-                                                }));
-                                            }}
-                                            options={buildToolOptions(act.toolkit, act.tool)}
-                                        />
-                                    ) : (
-                                        <Input
-                                            value={act.tool}
-                                            onChange={(e) => setMcpPolicy((p) => ({
-                                                ...p,
-                                                funnel_actions: p.funnel_actions.map((x, idx) => (idx === i ? { ...x, tool: e.target.value } : x)),
-                                            }))}
-                                            placeholder={__('Choose an action…')}
-                                        />
-                                    )}
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="self-start text-destructive"
-                                    onClick={() => setMcpPolicy((p) => ({ ...p, funnel_actions: p.funnel_actions.filter((_, idx) => idx !== i) }))}
-                                >
-                                    <Trash2 className="size-3.5" />
-                                </Button>
-                            </div>
-                            {selectedToolObj?.description && (
-                                <p className="text-xs text-muted-foreground">{selectedToolObj.description}</p>
-                            )}
-                            <div className="grid gap-2 border-t border-hairline/70 pt-2.5">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-xs font-medium text-label-2">
-                                        {__('Action parameters')}
-                                        <span className="ml-1.5 font-normal text-label-3">
-                                            ({__('Variables:')} {'{email}'}, {'{first_name}'}, {'{company}'}, {'{qualification_score}'}, {'{qualification_tier}'}, {'{summary}'})
-                                        </span>
-                                    </span>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => updateFunnelParam(i, `field_${paramEntries.length + 1}`, `field_${paramEntries.length + 1}`, '')}
-                                    >
-                                        <Plus className="size-3" />{__('Add parameter')}
-                                    </Button>
-                                </div>
-                                {paramEntries.map(([pKey, pVal], pIdx) => (
-                                    <div key={`p-${i}-${pIdx}`} className="grid gap-2 sm:grid-cols-[180px_1fr_auto]">
-                                        <Input
-                                            value={pKey}
-                                            onChange={(e) => updateFunnelParam(i, pKey, e.target.value, String(pVal ?? ''))}
-                                            placeholder={__('Parameter name')}
-                                            className="font-mono text-xs"
-                                        />
-                                        <Input
-                                            value={String(pVal ?? '')}
-                                            onChange={(e) => updateFunnelParam(i, pKey, pKey, e.target.value)}
-                                            placeholder="{email}"
-                                            className="text-xs"
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            className="text-destructive"
-                                            onClick={() => updateFunnelParam(i, pKey, null, '')}
-                                        >
-                                            <Trash2 className="size-3" />
-                                        </Button>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
-
-            <div className="grid gap-3 border-t border-hairline pt-4">
-                <div className="flex items-center justify-between gap-2">
-                    <div>
-                        <h3 className="text-sm font-medium">{__('Whitelisted live AI tools')}</h3>
-                        <p className="text-xs text-muted-foreground">{__('Only tools listed here can be invoked by the AI agent during a live call.')}</p>
-                    </div>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                            loadTools(defaultLiveToolkit);
-                            setMcpPolicy((p) => ({
-                                ...p,
-                                live_tools: [...(p.live_tools || []), { toolkit: defaultLiveToolkit, tool: '' }],
-                            }));
-                        }}
-                    >
-                        <Plus className="size-3.5" />{__('Allow live tool')}
-                    </Button>
-                </div>
-                {(mcpPolicy.live_tools || []).map((lt, i) => {
-                    const discovered = toolsByToolkit[lt.toolkit] || [];
-                    return (
-                        <div key={`lt-${i}`} className="grid gap-2 rounded-lg border border-hairline p-3 sm:grid-cols-[190px_1fr_auto]">
-                            <Select
-                                value={lt.toolkit}
-                                onValueChange={(toolkit) => {
-                                    loadTools(toolkit);
-                                    setMcpPolicy((p) => ({
-                                        ...p,
-                                        live_tools: p.live_tools.map((x, idx) => (idx === i ? { ...x, toolkit, tool: '' } : x)),
-                                    }));
-                                }}
-                                options={toolkitOptions}
-                            />
-                            <div className="grid gap-1.5">
-                                {(discovered.length > 0 || loadingToolkit[lt.toolkit] || !Array.isArray(toolsByToolkit[lt.toolkit])) ? (
-                                    <Select
-                                        value={lt.tool || '__none__'}
-                                        onValueChange={(tool) => {
-                                            if (tool === '__none__') return;
-                                            setMcpPolicy((p) => ({
-                                                ...p,
-                                                live_tools: p.live_tools.map((x, idx) => (idx === i ? { ...x, tool } : x)),
-                                            }));
-                                        }}
-                                        options={buildToolOptions(lt.toolkit, lt.tool)}
-                                    />
-                                ) : (
-                                    <Input
-                                        value={lt.tool}
-                                        onChange={(e) => setMcpPolicy((p) => ({
-                                            ...p,
-                                            live_tools: p.live_tools.map((x, idx) => (idx === i ? { ...x, tool: e.target.value } : x)),
-                                        }))}
-                                        placeholder={__('Choose an action…')}
-                                    />
-                                )}
-                            </div>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="self-start text-destructive"
-                                onClick={() => setMcpPolicy((p) => ({ ...p, live_tools: p.live_tools.filter((_, idx) => idx !== i) }))}
-                            >
-                                <Trash2 className="size-3.5" />
-                            </Button>
-                        </div>
-                    );
-                })}
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-hairline pt-4">
-                <Button
-                    type="button"
-                    busy={savingMcp}
-                    onClick={async () => {
-                        setSavingMcp(true);
-                        try {
-                            await api('PATCH', `/api/workspaces/${workspace.id}/webinars/${webinar.id}`, { mcp_policy: mcpPolicy });
-                            await reload();
-                            toast.success(__('Integrations saved.'));
-                        } catch (err) {
-                            toast.error(humanError(err));
-                        } finally {
-                            setSavingMcp(false);
-                        }
-                    }}
-                >
-                    <Save className="size-4" aria-hidden />
-                    {__('Save integrations')}
-                </Button>
-            </div>
-        </Card>
-    );
-}
-
 /** 4-Step Guided AI Demo Agent Studio (/app/webinars/:id & /app/demos/:id). */
 export function WebinarStudio() {
     const { id } = useParams();
@@ -1237,13 +859,16 @@ export function WebinarStudio() {
     const [savingMeta, setSavingMeta] = useState(false);
     const [togglingLive, setTogglingLive] = useState(false);
     const [mcpPolicy, setMcpPolicy] = useState({ funnel_actions: [], live_tools: [] });
+    const [savedMcpPolicy, setSavedMcpPolicy] = useState({ funnel_actions: [], live_tools: [] });
     const [savingMcp, setSavingMcp] = useState(false);
 
     useEffect(() => {
         if (!webinar) {
             return;
         }
-        setMcpPolicy(webinar.mcp_policy ?? { funnel_actions: [], live_tools: [] });
+        const nextMcp = webinar.mcp_policy ?? { funnel_actions: [], live_tools: [] };
+        setMcpPolicy(nextMcp);
+        setSavedMcpPolicy(nextMcp);
         const nextMeta = {
             title: webinar.title || '',
             subtitle: webinar.subtitle || '',
@@ -1385,12 +1010,6 @@ export function WebinarStudio() {
         }
     };
 
-    const copyText = (text, msg = __('Copied to clipboard.')) => {
-        navigator.clipboard?.writeText(text)
-            .then(() => toast.success(msg))
-            .catch(() => {});
-    };
-
     const statuses = STATUS_META();
     const agentFieldsDirty = Boolean(meta && savedMeta && (
         meta.title !== savedMeta.title
@@ -1409,13 +1028,6 @@ export function WebinarStudio() {
         || JSON.stringify(meta.smart_links) !== JSON.stringify(savedMeta.smart_links)
     ));
     const isActive = webinar && (webinar.status === 'live' || webinar.status === 'scheduled');
-
-    const embedScriptTag = webinar && meta
-        ? `<script src="${webinar.embed_script_url || `${window.location.origin}/embed/demo.js`}" data-demo="${webinar.slug}" data-label="${(meta.embed_config?.button_label || 'Demander une démo').replace(/"/g, '&quot;')}"${meta.embed_config?.floating === false ? ' data-floating="false"' : ''}${meta.embed_config?.position === 'bottom-left' ? ' data-position="bottom-left"' : ''} async></script>`
-        : '';
-    const triggerButtonSnippet = webinar
-        ? `<button data-demo-trigger="${webinar.slug}">${meta?.embed_config?.button_label || 'Demander une démo'}</button>`
-        : '';
 
     return (
         <>
@@ -1714,148 +1326,21 @@ export function WebinarStudio() {
 
                     {/* STEP 4: WEBSITE EMBED SCRIPT & CRM */}
                     {tab === 'embed' && (
-                        <div className="grid gap-5" data-testid="demo-step-embed">
-                            <Card className="grid gap-5 p-5 sm:p-6">
-                                <div>
-                                    <h2 className="flex items-center gap-2 text-base font-semibold">
-                                        <Code2 className="size-4 text-primary" />{__('Connect to your website')}
-                                    </h2>
-                                    <p className="mt-1 text-sm text-muted-foreground">
-                                        {__('Paste this one-line script before </body> on your website. Every click on your "Request a demo" button opens a live video call right in the visitor’s browser.')}
-                                    </p>
-                                </div>
-
-                                <div className="grid gap-3 sm:grid-cols-3">
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="da-emb-lbl">{__('Floating button label')}</Label>
-                                        <Input
-                                            id="da-emb-lbl"
-                                            value={meta.embed_config?.button_label || ''}
-                                            onChange={(e) => setMeta((m) => ({
-                                                ...m,
-                                                embed_config: { ...m.embed_config, button_label: e.target.value },
-                                            }))}
-                                            placeholder={__('Book a live demo')}
-                                        />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label>{__('Floating launcher')}</Label>
-                                        <Select
-                                            value={meta.embed_config?.floating === false ? 'off' : 'on'}
-                                            onValueChange={(v) => setMeta((m) => ({
-                                                ...m,
-                                                embed_config: { ...m.embed_config, floating: v === 'on' },
-                                            }))}
-                                            options={[
-                                                { value: 'on', label: __('Show floating button') },
-                                                { value: 'off', label: __('Use my existing buttons only') },
-                                            ]}
-                                        />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label>{__('Launcher position')}</Label>
-                                        <Select
-                                            value={meta.embed_config?.position || 'bottom-right'}
-                                            onValueChange={(position) => setMeta((m) => ({
-                                                ...m,
-                                                embed_config: { ...m.embed_config, position },
-                                            }))}
-                                            options={[
-                                                { value: 'bottom-right', label: __('Bottom right') },
-                                                { value: 'bottom-left', label: __('Bottom left') },
-                                            ]}
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <Label>{__('1. Install the script on your site')}</Label>
-                                        <Button type="button" variant="outline" size="sm" onClick={() => copyText(embedScriptTag, __('Embed script copied.'))}>
-                                            <Copy className="size-3.5" />{__('Copy script')}
-                                        </Button>
-                                    </div>
-                                    <pre className="overflow-x-auto rounded-lg border border-hairline bg-fill-1 p-3.5 font-mono text-xs text-label-1">
-                                        <code>{embedScriptTag}</code>
-                                    </pre>
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <Label>{__('2. Optional: bind your existing "Request a demo" button')}</Label>
-                                        <Button type="button" variant="outline" size="sm" onClick={() => copyText(triggerButtonSnippet, __('Button attribute copied.'))}>
-                                            <Copy className="size-3.5" />{__('Copy snippet')}
-                                        </Button>
-                                    </div>
-                                    <pre className="overflow-x-auto rounded-lg border border-hairline bg-fill-1 p-3.5 font-mono text-xs text-label-1">
-                                        <code>{triggerButtonSnippet}</code>
-                                    </pre>
-                                </div>
-
-                                <div className="grid gap-2 border-t border-hairline pt-4">
-                                    <Label>{__('Direct shareable demo page')}</Label>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <Input value={webinar.public_url} readOnly className="flex-1 font-mono text-xs" />
-                                        <Button type="button" variant="outline" size="sm" onClick={() => copyText(webinar.public_url, __('Demo link copied.'))}>
-                                            <Copy className="size-3.5" />{__('Copy')}
-                                        </Button>
-                                        {isActive && (
-                                            <Button type="button" variant="outline" size="sm" asChild>
-                                                <a href={webinar.public_path} target="_blank" rel="noopener noreferrer">
-                                                    <ExternalLink className="size-3.5" />{__('Open')}
-                                                </a>
-                                            </Button>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* Optional fixed-date scheduling */}
-                                <details className="rounded-lg border border-hairline p-3.5">
-                                    <summary className="text-xs font-medium text-label-2">{__('Advanced scheduling & seat limit (optional webinar mode)')}</summary>
-                                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                        <div className="grid gap-2">
-                                            <Label>{__('Availability mode')}</Label>
-                                            <Select value={meta.schedule_mode} onValueChange={(schedule_mode) => setMeta((m) => ({ ...m, schedule_mode }))} options={SCHEDULE_OPTIONS()} />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="da-start">{__('Start date & time')}</Label>
-                                            <DateTimePicker id="da-start" value={meta.starts_at} onChange={(starts_at) => setMeta((m) => ({ ...m, starts_at }))} />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="da-seats">{__('Max seats')}</Label>
-                                            <NumberInput
-                                                id="da-seats"
-                                                min={1}
-                                                max={100000}
-                                                value={meta.max_seats}
-                                                onChange={(e) => setMeta((m) => ({ ...m, max_seats: e.target.value }))}
-                                                placeholder={__('Unlimited')}
-                                            />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="da-tz">{__('Time zone')}</Label>
-                                            <Select id="da-tz" value={meta.timezone} onValueChange={(timezone) => setMeta((m) => ({ ...m, timezone }))} options={timezoneOptions({ current: meta.timezone })} />
-                                        </div>
-                                    </div>
-                                </details>
-
-                                <div className="flex justify-end border-t border-hairline pt-4">
-                                    <Button type="button" busy={savingMeta} onClick={() => patchAgent({}, __('Embed settings saved.'))}>
-                                        <Save className="size-4" aria-hidden />{__('Save embed settings')}
-                                    </Button>
-                                </div>
-                            </Card>
-
-                            <WebinarMcpPolicyPanel
-                                workspace={workspace}
-                                webinar={webinar}
-                                mcpPolicy={mcpPolicy}
-                                setMcpPolicy={setMcpPolicy}
-                                savingMcp={savingMcp}
-                                setSavingMcp={setSavingMcp}
-                                reload={reload}
-                            />
-                        </div>
+                        <DemoEmbedCrmPanel
+                            workspace={workspace}
+                            webinar={webinar}
+                            meta={meta}
+                            savedMeta={savedMeta}
+                            setMeta={setMeta}
+                            savingMeta={savingMeta}
+                            onSaveEmbed={() => patchAgent({}, __('Embed settings saved.'))}
+                            mcpPolicy={mcpPolicy}
+                            savedMcpPolicy={savedMcpPolicy}
+                            setMcpPolicy={setMcpPolicy}
+                            savingMcp={savingMcp}
+                            setSavingMcp={setSavingMcp}
+                            reload={reload}
+                        />
                     )}
 
                     {/* LEADS & INSIGHTS */}

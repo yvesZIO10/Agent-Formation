@@ -1712,6 +1712,7 @@ final class Webinars
                             'trigger' => mb_substr($trigger, 0, 32),
                             'toolkit' => mb_substr($toolkit, 0, 64),
                             'tool' => mb_substr($tool, 0, 128),
+                            'only_hot' => (bool) ($action['only_hot'] ?? false),
                             'params' => is_array($action['params'] ?? null) ? $action['params'] : [],
                         ];
                     }
