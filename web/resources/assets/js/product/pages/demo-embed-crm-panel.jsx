@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    Check, ChevronDown, ChevronRight, Code2, Copy, ExternalLink, Flame, Link2, Plug, Plus, Radio, RefreshCw, Save, SlidersHorizontal, Sparkles, Trash2, Zap,
+    Check, ChevronDown, ChevronRight, Code2, Copy, ExternalLink, Flame, Link2, Plug, Plus, Radio, RefreshCw, Save, SlidersHorizontal, Trash2, Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -607,20 +607,19 @@ export function DemoEmbedCrmPanel({
                         </Button>
                     </div>
 
-                    {/* One-click starter recipes */}
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-fill-1/40 p-2.5" data-testid="crm-starter-recipes">
-                        <span className="px-1.5 text-xs font-medium text-label-2">{__('Quick recipes:')}</span>
+                    {/* One-click starter recipes — aligned with Quick add chips */}
+                    <div className="flex flex-wrap items-center gap-1.5" data-testid="crm-starter-recipes">
+                        <span className="text-xs text-label-3">{__('Quick recipes:')}</span>
                         {CRM_RECIPES().map((recipe) => (
-                            <Button
+                            <button
                                 key={recipe.id}
                                 type="button"
-                                variant="outline"
-                                size="sm"
                                 onClick={() => addRecipe(recipe)}
                                 data-testid={`crm-recipe-${recipe.id}`}
+                                className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-xs text-label-2 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-label-1"
                             >
-                                <Sparkles className="size-3 text-primary" />{recipe.label}
-                            </Button>
+                                + {recipe.label}
+                            </button>
                         ))}
                     </div>
 
@@ -639,7 +638,7 @@ export function DemoEmbedCrmPanel({
                                 const paramsOpen = Boolean(expandedParams[i]);
                                 return (
                                     <div key={`fa-${i}`} className="grid gap-3 rounded-xl border border-hairline bg-surface p-3.5">
-                                        <div className="grid gap-2 sm:grid-cols-[24px_205px_170px_1fr_auto] sm:items-center">
+                                        <div className="grid gap-2 sm:grid-cols-[24px_220px_155px_1fr_auto] sm:items-center">
                                             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-fill-1 text-xs font-semibold tabular-nums text-label-2">
                                                 {i + 1}
                                             </span>
