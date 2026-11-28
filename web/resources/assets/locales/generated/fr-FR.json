@@ -6328,5 +6328,14 @@
   "Ask the assistant to produce it": "Demander à l'assistant de la produire",
   "On: the learner can download it from the lesson resources.": "Activé : l'apprenant peut le télécharger depuis les ressources de la leçon.",
   "Send this course to be checked?": "Envoyer cette formation à la validation ?",
-  "The platform reviews the course before listing it on the market place. You can take back the request at any time.": "La plateforme vérifie la formation avant sa mise en ligne sur la place de marché. Vous pouvez retirer la demande à tout moment."
+  "The platform reviews the course before listing it on the market place. You can take back the request at any time.": "La plateforme vérifie la formation avant sa mise en ligne sur la place de marché. Vous pouvez retirer la demande à tout moment.",
+  "Fit to width": "Ajuster à la largeur",
+  "Previous page": "Page précédente",
+  "Next page": "Page suivante",
+  "Fullscreen": "Plein écran",
+  "Exit fullscreen": "Quitter le plein écran",
+  "Page :current of :total": "Page :current / :total",
+  "This PDF could not be displayed.": "Impossible d'afficher ce document PDF.",
+  "Open in a new tab": "Ouvrir dans un nouvel onglet",
+  "Loading…": "Chargement…"
 }

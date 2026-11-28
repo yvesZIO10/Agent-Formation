@@ -27,6 +27,7 @@ const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: 
 const LessonChapters = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.LessonChapters })));
 const LessonGuide = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.LessonGuide })));
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
+const PdfViewer = lazy(() => import('../media/PdfViewer.jsx').then((m) => ({ default: m.PdfViewer })));
 
 const icons = { tutorial: FileVideo, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks, webinar: Radio, planned: Clock };
 
@@ -351,7 +352,15 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
         case 'audio':
             return <AudioFile src={fileUrl} startAt={startAt} onTime={onTime} />;
         case 'document':
-            return <iframe src={fileUrl} title={lesson.title} className="h-[70dvh] w-full rounded-md border border-separator bg-white" />;
+            return (
+                <Suspense fallback={<Loading rows={4} />}>
+                    <PdfViewer
+                        src={fileUrl}
+                        title={lesson.title}
+                        downloadUrl={lesson.downloadable && lesson.file ? `${fileUrl}?download=1` : null}
+                    />
+                </Suspense>
+            );
         case 'text':
             return (
                 <div
