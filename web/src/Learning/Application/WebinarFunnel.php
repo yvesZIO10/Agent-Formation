@@ -93,9 +93,7 @@ final class WebinarFunnel
             'language' => is_string($row['language'] ?? null) && trim($row['language']) !== ''
                 ? trim($row['language'])
                 : Webinars::DEFAULT_LANGUAGE,
-            'demo_mode' => is_string($row['demo_mode'] ?? null) && in_array($row['demo_mode'], Webinars::DEMO_MODES, true)
-                ? (string) $row['demo_mode']
-                : Webinars::MODE_LIVE_DEMO,
+            'demo_mode' => Webinars::MODE_LIVE_DEMO,
             'product_url' => is_string($row['product_url'] ?? null) && trim($row['product_url']) !== ''
                 ? trim($row['product_url'])
                 : null,

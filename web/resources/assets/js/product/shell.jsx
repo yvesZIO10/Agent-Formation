@@ -874,9 +874,7 @@ export function AppShell() {
         || /^\/app\/courses\/[^/]+\/preview$/.test(pathname)
         || /^\/app\/(webinars|demos)\/[^/]+\/rehearsal$/.test(pathname);
     const bare = pathname.startsWith('/app/chat') || pathname.startsWith('/app/assistant') || courseSplit;
-    const wide = /^\/app\/(webinars|demos)\/[^/]+$/.test(pathname)
-        ? 'full'
-        : /^\/app\/(catalogue|my-courses|learn\/paths|inspiration)/.test(pathname);
+    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|inspiration)/.test(pathname);
     // Apply the account-persisted display theme when the browser has no explicit local override.
     const accountTheme = user?.preferences?.theme;
     useEffect(() => {
