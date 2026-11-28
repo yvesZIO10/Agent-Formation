@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import {
-    Check, ChevronDown, ChevronRight, Flame, ListChecks, Plus, Save, SlidersHorizontal, Sparkles, Target, Trash2,
+    Check, ChevronDown, ChevronRight, Flame, ListChecks, Minus, Plus, Save, SlidersHorizontal, Sparkles, Target, Trash2,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
 import { Input, Label, Textarea } from '../ui/input';
-import { Badge, Card } from '../ui/misc';
+import { Card } from '../ui/misc';
 
 function slugKeyFromLabel(label, fallbackIdx) {
     const clean = String(label || '')
@@ -78,6 +78,205 @@ const THRESHOLD_PRESETS = () => [
         desc: __('Only high-intent prospects ready to buy'),
     },
 ];
+
+const THRESHOLD_MIN = 30;
+const THRESHOLD_MAX = 95;
+const THRESHOLD_STEP = 5;
+const SCALE_TICKS = [0, 25, 50, 75, 100];
+
+/**
+ * Modern interactive segmented 0–100 threshold control:
+ * - Precision -/+ stepper pill
+ * - Floating live callout badge + tactile grip handle aligned on the Warm/Hot seam
+ * - Segmented 3-zone spectrum bar (Cold / Warm / Hot) + ruler ticks
+ * - Live 3-column zone breakdown cards
+ */
+function HotLeadThresholdGauge({ value, onChange }) {
+    const threshold = Math.max(THRESHOLD_MIN, Math.min(THRESHOLD_MAX, Number(value) || 70));
+    const coldPct = Math.min(50, threshold);
+    const warmPct = Math.max(0, threshold - coldPct);
+    const hotPct = Math.max(0, 100 - threshold);
+
+    const clamp = (n) => Math.max(THRESHOLD_MIN, Math.min(THRESHOLD_MAX, Math.round(n / THRESHOLD_STEP) * THRESHOLD_STEP));
+
+    return (
+        <div
+            className="grid gap-4 rounded-2xl border border-hairline bg-surface p-4 shadow-xs sm:p-5"
+            data-testid="hot-lead-threshold-gauge"
+        >
+            {/* Header + precision stepper */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                    <Label htmlFor="da-threshold" className="text-sm font-medium text-label-1">
+                        {__('Fine-tune hot lead threshold')}
+                    </Label>
+                    <p className="mt-0.5 text-xs text-label-3">
+                        {__('Prospects scoring :score/100 or above are flagged as priority hot leads.', { score: threshold })}
+                    </p>
+                </div>
+
+                <div className="inline-flex shrink-0 items-center rounded-xl border border-hairline bg-fill-1/60 p-1">
+                    <button
+                        type="button"
+                        onClick={() => onChange(clamp(threshold - THRESHOLD_STEP))}
+                        disabled={threshold <= THRESHOLD_MIN}
+                        aria-label={__('Decrease threshold by 5 points')}
+                        data-testid="threshold-dec-btn"
+                        className="grid size-7 place-items-center rounded-lg text-label-2 transition-all hover:bg-surface hover:text-label-1 hover:shadow-xs disabled:pointer-events-none disabled:opacity-35"
+                    >
+                        <Minus className="size-3.5" />
+                    </button>
+                    <span
+                        className="min-w-[4.75rem] px-2 text-center text-sm font-semibold tabular-nums text-label-1"
+                        data-testid="threshold-value-readout"
+                    >
+                        <span className="text-primary">{threshold}</span>
+                        <span className="text-xs font-normal text-label-3"> / 100</span>
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => onChange(clamp(threshold + THRESHOLD_STEP))}
+                        disabled={threshold >= THRESHOLD_MAX}
+                        aria-label={__('Increase threshold by 5 points')}
+                        data-testid="threshold-inc-btn"
+                        className="grid size-7 place-items-center rounded-lg text-label-2 transition-all hover:bg-surface hover:text-label-1 hover:shadow-xs disabled:pointer-events-none disabled:opacity-35"
+                    >
+                        <Plus className="size-3.5" />
+                    </button>
+                </div>
+            </div>
+
+            {/* Interactive segmented spectrum track + floating callout + tactile grip handle */}
+            <div className="pt-8">
+                <div className="group relative flex h-7 items-center">
+                    {/* Floating callout anchored directly above the handle */}
+                    <div
+                        aria-hidden
+                        style={{ left: `${threshold}%` }}
+                        className="pointer-events-none absolute -top-8 z-10 flex -translate-x-1/2 flex-col items-center transition-[left] duration-150 ease-out"
+                    >
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-foreground shadow-sm">
+                            <Flame className="size-3" />≥ {threshold}
+                        </span>
+                        <span className="-mt-1 size-2 rotate-45 bg-primary" />
+                    </div>
+
+                    {/* Segmented 3-zone spectrum bar with clean breathing gaps */}
+                    <div className="flex h-3.5 w-full items-stretch gap-1" aria-hidden>
+                        {coldPct > 0 && (
+                            <div
+                                style={{ width: `${coldPct}%` }}
+                                className="rounded-l-full rounded-r-sm bg-fill-3 transition-[width] duration-150 ease-out"
+                            />
+                        )}
+                        {warmPct > 0 && (
+                            <div
+                                style={{ width: `${warmPct}%` }}
+                                className="rounded-sm bg-gradient-to-r from-amber-300 to-amber-400 transition-[width] duration-150 ease-out"
+                            />
+                        )}
+                        {hotPct > 0 && (
+                            <div
+                                style={{ width: `${hotPct}%` }}
+                                className={cn(
+                                    'rounded-r-full bg-gradient-to-r from-primary to-emerald-600 transition-[width] duration-150 ease-out',
+                                    coldPct === 0 && warmPct === 0 ? 'rounded-l-full' : 'rounded-l-sm',
+                                )}
+                            />
+                        )}
+                    </div>
+
+                    {/* Accessible full-range overlay (keyboard, touch, pointer drag & click) */}
+                    <input
+                        id="da-threshold"
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={THRESHOLD_STEP}
+                        value={threshold}
+                        onChange={(e) => onChange(clamp(Number(e.target.value)))}
+                        className="peer absolute inset-0 z-20 h-full w-full cursor-ew-resize opacity-0"
+                    />
+
+                    {/* Elevated tactile circular grip handle pinned on the Warm/Hot seam */}
+                    <span
+                        aria-hidden
+                        style={{ left: `${threshold}%` }}
+                        className="pointer-events-none absolute top-1/2 z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-primary bg-surface shadow-md transition-[left,transform] duration-150 ease-out group-hover:scale-110 peer-active:scale-95 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
+                    >
+                        <span className="flex items-center gap-0.5">
+                            <span className="h-2.5 w-0.5 rounded-full bg-primary/75" />
+                            <span className="h-2.5 w-0.5 rounded-full bg-primary/75" />
+                        </span>
+                    </span>
+                </div>
+
+                {/* Proportional 0–100 ruler ticks */}
+                <div className="relative mt-1.5 h-5 select-none" aria-hidden>
+                    {SCALE_TICKS.map((tick) => (
+                        <span
+                            key={tick}
+                            style={{ left: `${tick}%` }}
+                            className={cn(
+                                'absolute top-0 flex flex-col items-center text-[11px] tabular-nums text-label-3',
+                                tick === 0 && 'items-start',
+                                tick > 0 && tick < 100 && '-translate-x-1/2',
+                                tick === 100 && '-translate-x-full items-end',
+                            )}
+                        >
+                            <span className="mb-0.5 h-1.5 w-px bg-stroke" />
+                            {tick}
+                        </span>
+                    ))}
+                </div>
+            </div>
+
+            {/* 3-column live zone breakdown */}
+            <div className={cn('grid gap-2', warmPct > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+                <div className="rounded-xl border border-hairline bg-fill-1/40 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-2">
+                            <span className="size-2 rounded-full bg-label-4" aria-hidden />
+                            {__('Cold')}
+                        </span>
+                        <span className="text-xs font-semibold tabular-nums text-label-2">
+                            0–{Math.max(0, coldPct - 1)}
+                        </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-label-3">{__('Low fit — no urgent follow-up')}</p>
+                </div>
+
+                {warmPct > 0 && (
+                    <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-1">
+                                <span className="size-2 rounded-full bg-amber-400" aria-hidden />
+                                {__('Warm lead')}
+                            </span>
+                            <span className="text-xs font-semibold tabular-nums text-amber-700">
+                                {coldPct}–{threshold - 1}
+                            </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-label-3">{__('Interested — nurture by email')}</p>
+                    </div>
+                )}
+
+                <div className="rounded-xl border border-primary/30 bg-primary/8 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-label-1">
+                            <span className="size-2 rounded-full bg-primary" aria-hidden />
+                            {__('Hot')}
+                        </span>
+                        <span className="text-xs font-semibold tabular-nums text-primary">
+                            ≥ {threshold}
+                        </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-primary/80">{__('Priority — alert team & follow up')}</p>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 /**
  * Step 3: Methodical, beginner-friendly Qualification & Lead Scoring panel.
@@ -168,11 +367,6 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
             },
         }));
     };
-
-    // Visual bar widths for Cold (<50) / Warm (50..threshold-1) / Hot (threshold..100)
-    const coldPct = Math.min(50, threshold);
-    const warmPct = Math.max(0, threshold - coldPct);
-    const hotPct = Math.max(0, 100 - threshold);
 
     return (
         <div className="grid gap-5" data-testid="demo-step-qualification">
@@ -356,45 +550,8 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                     })}
                 </div>
 
-                {/* Visual 0-100 gauge + fine slider */}
-                <div className="grid gap-3 rounded-xl border border-hairline bg-fill-1/35 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Label htmlFor="da-threshold" className="text-xs font-medium text-label-2">{__('Fine-tune hot lead threshold')}</Label>
-                        <span className="text-base font-semibold tabular-nums text-primary">{threshold} / 100</span>
-                    </div>
-
-                    {/* Single unified 0-100 interactive gauge with thumb pinned to the Hot threshold seam */}
-                    <div className="relative flex h-6 items-center">
-                        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-fill-2" aria-hidden>
-                            {coldPct > 0 && <div style={{ width: `${coldPct}%` }} className="bg-label-4/40 transition-all duration-150" />}
-                            {warmPct > 0 && <div style={{ width: `${warmPct}%` }} className="bg-amber-400/85 transition-all duration-150" />}
-                            {hotPct > 0 && <div style={{ width: `${hotPct}%` }} className="bg-primary transition-all duration-150" />}
-                        </div>
-                        <input
-                            id="da-threshold"
-                            type="range"
-                            min={0}
-                            max={100}
-                            step={5}
-                            value={threshold}
-                            onChange={(e) => setThreshold(Math.max(30, Math.min(95, Number(e.target.value))))}
-                            className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
-                        />
-                        <span
-                            aria-hidden
-                            style={{ left: `${threshold}%` }}
-                            className="pointer-events-none absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-surface shadow-sm transition-all duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
-                        />
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="default">{__('Cold')}: 0–{Math.max(0, coldPct - 1)}</Badge>
-                            {warmPct > 0 && <Badge variant="warning">{__('Warm lead')}: {coldPct}–{threshold - 1}</Badge>}
-                            <Badge variant="success">{__('Hot')}: ≥ {threshold}</Badge>
-                        </div>
-                        <span className="text-[11px] tabular-nums text-label-3">0 — 100</span>
-                    </div>
-                </div>
+                {/* Modern interactive segmented 0-100 gauge */}
+                <HotLeadThresholdGauge value={threshold} onChange={setThreshold} />
 
                 {/* Optional plain-language ideal lead description */}
                 <div className="grid gap-1.5">
