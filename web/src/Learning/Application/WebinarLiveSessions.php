@@ -207,7 +207,9 @@ final class WebinarLiveSessions
                 'name' => $workspace->getName()->value,
                 'accent' => is_string($appearance['accent'] ?? null) ? $appearance['accent'] : null,
                 'logo_url' => $this->logos->png($workspace) !== null
-                    ? '/api/public/webinars/' . rawurlencode($slug) . '/logo'
+                    ? ($ctx['is_dry_run']
+                        ? CompanyLogos::url($workspace)
+                        : '/api/public/webinars/' . rawurlencode($slug) . '/logo')
                     : null,
             ],
             'participant' => [
@@ -390,6 +392,89 @@ final class WebinarLiveSessions
             'content' => $clean,
             'created_at' => (new DateTimeImmutable($now, new DateTimeZone('UTC')))->getTimestamp(),
         ];
+    }
+
+    /**
+     * Generates and persists a live AI demo agent text reply when a participant chats in text-only mode
+     * (without an active WebRTC voice stream), grounded in the demo plan, slides and company Knowledge Base.
+     *
+     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string} $ctx
+     * @return array<string,mixed>|null
+     */
+    public function replyToTextQuestion(array $ctx, string $question, ?int $slidePosition = null): ?array
+    {
+        $cleanQ = trim($question);
+        $key = trim((string) $this->apiKey);
+        if ($cleanQ === '' || $key === '') {
+            return null;
+        }
+
+        $webinar = $ctx['webinar'];
+        $slides = $this->slidesForRoom($webinar['id'], true);
+        $kbHits = $this->toolSearchKnowledge($ctx, $cleanQ)['output']['matches'] ?? [];
+        $recent = array_slice($this->recentTurns($webinar['id'], $ctx['is_dry_run']), -12);
+
+        $historyLines = [];
+        foreach ($recent as $t) {
+            if (!in_array($t['kind'], ['participant_q', 'presenter_a'], true)) {
+                continue;
+            }
+            $who = $t['kind'] === 'presenter_a'
+                ? ((string) ($webinar['agent_name'] ?? Webinars::DEFAULT_AGENT_NAME))
+                : $ctx['participant_name'];
+            $historyLines[] = "{$who} : {$t['content']}";
+        }
+
+        $kbBlock = '';
+        if ($kbHits !== []) {
+            $parts = array_map(
+                static fn(array $h): string => "- [{$h['source']}] {$h['excerpt']}",
+                array_slice($kbHits, 0, 4),
+            );
+            $kbBlock = "\n\n## Extraits de la base de connaissances entreprise\n" . implode("\n", $parts);
+        }
+
+        $currentSlideNote = '';
+        if ($slidePosition !== null && isset($slides[$slidePosition - 1])) {
+            $cs = $slides[$slidePosition - 1];
+            $currentSlideNote = "\nScène actuellement affichée : #{$slidePosition} — {$cs['title']}.";
+        }
+
+        $instructions = $this->voicePersonaPrompt($ctx)
+            . "\n\n"
+            . $this->brainRunOfShowPrompt($ctx, $slides, [])
+            . $currentSlideNote
+            . $kbBlock
+            . "\n\nRéponds par écrit en mode chat : sois clair, chaleureux, concis (2 à 4 phrases utiles), sans inventer d'information absente du plan ou de la base de connaissances, et pose si pertinent une question de suivi naturelle.";
+
+        $input = ($historyLines !== [] ? "Historique récent :\n" . implode("\n", $historyLines) . "\n\n" : '')
+            . "Message du prospect ({$ctx['participant_name']}) : {$cleanQ}";
+
+        try {
+            $brain = trim((string) $this->brain) ?: LiveSessions::DEFAULT_BRAIN;
+            $resp = $this->http->withHttpsOnly()->withMaxBytes(512 * 1024)->withMaxDuration(15.0)->sendRequest(
+                $this->requests->createRequest('POST', rtrim($this->baseUrl, '/') . '/v1/responses')
+                    ->withHeader('Authorization', 'Bearer ' . $key)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream(json_encode([
+                        'model' => $brain,
+                        'instructions' => $instructions,
+                        'input' => $input,
+                    ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))),
+            );
+            if ($resp->getStatusCode() < 200 || $resp->getStatusCode() >= 300) {
+                return null;
+            }
+            $payload = json_decode((string) $resp->getBody(), true);
+            $answer = trim(self::extractResponseText($payload));
+            if ($answer === '') {
+                return null;
+            }
+
+            return $this->recordTurn($ctx, 'presenter_a', $answer, $slidePosition);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**

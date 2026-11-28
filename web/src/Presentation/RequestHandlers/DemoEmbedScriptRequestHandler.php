@@ -49,7 +49,7 @@ class DemoEmbedScriptRequestHandler extends AbstractRequestHandler implements Re
 
   var defaultSlug = script ? (script.getAttribute('data-demo') || '').trim() : '';
   var buttonLabel = script ? (script.getAttribute('data-label') || 'Demander une démo').trim() : 'Demander une démo';
-  var accent = script ? (script.getAttribute('data-accent') || '#111827').trim() : '#111827';
+  var accent = script ? (script.getAttribute('data-accent') || '#1d4b3e').trim() : '#1d4b3e';
   var showFloating = !script || script.getAttribute('data-floating') !== 'false';
   var position = script ? (script.getAttribute('data-position') || 'bottom-right').trim() : 'bottom-right';
 
@@ -86,10 +86,10 @@ class DemoEmbedScriptRequestHandler extends AbstractRequestHandler implements Re
 
     var shell = document.createElement('div');
     shell.style.cssText = [
-      'position:relative', 'width:min(1180px, 96vw)', 'height:min(760px, 92vh)',
-      'border-radius:18px', 'overflow:hidden',
-      'background:#0d0f12', 'box-shadow:0 28px 90px rgba(0,0,0,0.48)',
-      'border:1px solid rgba(255,255,255,0.12)'
+      'position:relative', 'width:min(1200px, 96vw)', 'height:min(780px, 92vh)',
+      'border-radius:16px', 'overflow:hidden',
+      'background:#fbfaf9', 'box-shadow:0 28px 90px rgba(0,0,0,0.38)',
+      'border:1px solid rgba(0,0,0,0.12)'
     ].join(';');
 
     frame = document.createElement('iframe');
@@ -146,7 +146,7 @@ class DemoEmbedScriptRequestHandler extends AbstractRequestHandler implements Re
     ].join(';');
 
     var orb = document.createElement('span');
-    orb.style.cssText = 'width:10px;height:10px;border-radius:999px;background:radial-gradient(circle at 30% 30%,#a7f3d0,#38bdf8 65%,#2563eb);box-shadow:0 0 10px rgba(56,189,248,0.85);flex-shrink:0;';
+    orb.style.cssText = 'width:8px;height:8px;border-radius:999px;background:#86cfa9;box-shadow:0 0 8px rgba(134,207,169,0.75);flex-shrink:0;';
     var txt = document.createElement('span');
     txt.textContent = buttonLabel;
     btn.appendChild(orb);

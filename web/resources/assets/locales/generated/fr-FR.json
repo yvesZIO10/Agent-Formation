@@ -6320,5 +6320,8 @@
   "Advanced scheduling & seat limit (optional webinar mode)": "Options avancées : date fixe et nombre de places (mode webinaire optionnel)",
   "Availability mode": "Mode de disponibilité",
   "Embed settings saved.": "Paramètres d’intégration enregistrés.",
-  "Save embed settings": "Enregistrer les paramètres"
+  "Save embed settings": "Enregistrer les paramètres",
+  "Audio unavailable": "Audio indisponible",
+  "Links & info": "Liens & infos",
+  "Microphone active": "Micro actif"
 }

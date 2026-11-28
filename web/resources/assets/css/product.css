@@ -481,35 +481,3 @@
   background: #000;
   object-fit: contain;
 }
-
-/* AI Demo Agent glowing sphere & cinematic visio stage */
-@keyframes demo-orb-breathe {
-  0%, 100% { transform: scale(1); filter: saturate(1) brightness(1); }
-  50% { transform: scale(1.045); filter: saturate(1.12) brightness(1.05); }
-}
-@keyframes demo-orb-speak {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 28px rgb(56 189 248 / 0.42), inset 0 0 22px rgb(255 255 255 / 0.35); }
-  50% { transform: scale(1.09); box-shadow: 0 0 44px rgb(52 211 153 / 0.58), inset 0 0 28px rgb(255 255 255 / 0.5); }
-}
-.demo-agent-orb {
-  background:
-    radial-gradient(circle at 28% 26%, rgba(255, 255, 255, 0.92) 0%, rgba(219, 244, 255, 0.65) 18%, transparent 48%),
-    radial-gradient(circle at 72% 35%, #38bdf8 0%, #2563eb 52%, transparent 78%),
-    radial-gradient(circle at 32% 76%, #6ee7b7 0%, #10b981 42%, #0ea5e9 100%);
-  box-shadow: 0 10px 30px rgb(56 189 248 / 0.32), inset 0 0 18px rgb(255 255 255 / 0.38);
-  animation: demo-orb-breathe 4.2s ease-in-out infinite;
-}
-.demo-agent-orb-speaking {
-  animation: demo-orb-speak 1.15s ease-in-out infinite;
-}
-.demo-stage-gradient {
-  background:
-    radial-gradient(circle at 12% 18%, rgba(244, 114, 182, 0.62) 0%, transparent 48%),
-    radial-gradient(circle at 86% 22%, rgba(129, 140, 248, 0.68) 0%, transparent 52%),
-    radial-gradient(circle at 82% 86%, rgba(244, 114, 182, 0.58) 0%, transparent 48%),
-    radial-gradient(circle at 18% 85%, rgba(167, 139, 250, 0.62) 0%, transparent 50%),
-    linear-gradient(135deg, #2d1b4e 0%, #1e1b4b 50%, #3b1d4a 100%);
-}
-@media (prefers-reduced-motion: reduce) {
-  .demo-agent-orb, .demo-agent-orb-speaking { animation: none; }
-}

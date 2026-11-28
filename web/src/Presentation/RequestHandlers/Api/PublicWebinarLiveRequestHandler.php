@@ -120,8 +120,12 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                 $kind = is_string($body['kind'] ?? null) ? $body['kind'] : 'participant_q';
                 $content = is_string($body['content'] ?? null) ? $body['content'] : '';
                 $pos = isset($body['slide_position']) && is_numeric($body['slide_position']) ? (int) $body['slide_position'] : null;
+                $turn = $this->live->recordTurn($ctx, $kind, $content, $pos);
+                $reply = ($kind === 'participant_q' && !empty($body['reply']))
+                    ? $this->live->replyToTextQuestion($ctx, $content, $pos)
+                    : null;
 
-                return new JsonResponse(['data' => $this->live->recordTurn($ctx, $kind, $content, $pos)], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
+                return new JsonResponse(['data' => $turn, 'reply' => $reply], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/vote')) {
