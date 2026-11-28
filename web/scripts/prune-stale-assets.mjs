@@ -15,6 +15,22 @@ for (const entry of Object.values(manifest)) {
         live.add(`${path.basename(file)}.map`);
     }
 }
+// Vite ?worker bundles are emitted in public/assets without a manifest entry; keep any worker referenced by a live chunk.
+const workerRef = /assets\/([A-Za-z0-9._-]+-[A-Za-z0-9_-]{8}\.js)\b/g;
+for (const name of [...live]) {
+    if (!name.endsWith('.js')) {
+        continue;
+    }
+    const full = path.join(assetsDir, name);
+    if (!fs.existsSync(full)) {
+        continue;
+    }
+    const source = fs.readFileSync(full, 'utf8');
+    for (const match of source.matchAll(workerRef)) {
+        live.add(match[1]);
+        live.add(`${match[1]}.map`);
+    }
+}
 
 let removed = 0;
 for (const name of fs.readdirSync(assetsDir)) {
