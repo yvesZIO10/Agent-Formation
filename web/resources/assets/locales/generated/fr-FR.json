@@ -6649,5 +6649,11 @@
   "Who is your ideal customer?": "Qui est votre client idéal ?",
   "e.g. Company with 10+ employees looking to automate workflows within 3 months. Students or personal projects are not priority.": "Ex. : Entreprise de 10+ salariés cherchant à automatiser ses workflows sous 3 mois. Les projets étudiants ou personnels ne sont pas prioritaires.",
   "Write in plain words what makes a great prospect for you — the AI uses this to adjust the /100 score.": "Décrivez simplement ce qui fait un bon prospect pour vous — l’IA s’en sert pour ajuster la note sur 100.",
-  "How is the /100 score calculated?": "Comment la note sur 100 est-elle calculée ?"
+  "How is the /100 score calculated?": "Comment la note sur 100 est-elle calculée ?",
+  "Prospects scoring :score/100 or above are flagged as priority hot leads.": "Les prospects notés :score/100 ou plus sont classés prioritaires.",
+  "Decrease threshold by 5 points": "Baisser le seuil de 5 points",
+  "Increase threshold by 5 points": "Augmenter le seuil de 5 points",
+  "Low fit — no urgent follow-up": "Hors cible — pas de relance urgente",
+  "Interested — nurture by email": "Intéressé — à nourrir par email",
+  "Priority — alert team & follow up": "Prioritaire — alerte & rappel rapide"
 }
