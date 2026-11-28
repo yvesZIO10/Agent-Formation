@@ -168,7 +168,7 @@ final class ScormExporter
             $file = $res->getFile();
             $ext = self::safeExtension($file->getName(), 'bin');
             $href = sprintf('assets/l%02d_res%02d.%s', $index, $rIdx + 1, $ext);
-            $added = $this->bundleStorageKey($file->sourceKey(), $href, $mode, $zip, $bundledFiles);
+            $added = $this->bundleStorageKey($file->key(), $href, self::MODE_EMBEDDED, $zip, $bundledFiles);
             if ($added !== null) {
                 $base['resources'][] = ['name' => $file->getName(), 'href' => $added];
             }
@@ -267,7 +267,7 @@ final class ScormExporter
         });
         $href = sprintf('assets/l%02d_file.%s', $index, $ext);
         $useMode = $file->getKind() === CourseFileEntity::VIDEO ? $mode : self::MODE_EMBEDDED;
-        $src = $this->bundleStorageKey($file->sourceKey(), $href, $useMode, $zip, $bundledFiles);
+        $src = $this->bundleStorageKey($file->key(), $href, $useMode, $zip, $bundledFiles);
 
         return [
             'file_src' => $src,

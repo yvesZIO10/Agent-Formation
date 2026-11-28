@@ -29,18 +29,33 @@ final class ScormExportTest extends AgentTestCase
         $courseId = $course['id'];
         $sectionId = $course['sections'][0]['id'];
 
-        // 1. Add tutorial lesson, text lesson, and quiz lesson with all 4 question types.
+        // 1. Add tutorial lesson, text lesson (with attachment), PDF document lesson, and quiz lesson with all 4 question types.
         self::assertSame(201, $this->request('POST', "$this->base/courses/$courseId/sections/$sectionId/lessons", $this->c->creator, [
             'type' => 'tutorial', 'request_id' => $video['request'],
         ])->getStatusCode());
-        self::assertSame(201, $this->request('POST', "$this->base/courses/$courseId/sections/$sectionId/lessons", $this->c->creator, [
+        $textAdded = $this->request('POST', "$this->base/courses/$courseId/sections/$sectionId/lessons", $this->c->creator, [
             'type' => 'text', 'title' => 'Points clés', 'body' => 'Vérifier le numéro de facture avant envoi.',
+        ]);
+        self::assertSame(201, $textAdded->getStatusCode());
+        $textLessonId = $this->json($textAdded)['data']['sections'][0]['lessons'][1]['id'];
+
+        // Upload a PDF attachment and attach it to the text lesson, plus a PDF document lesson (regression guard for CourseFileEntity::key()).
+        $pdfBytes = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n";
+        $attachId = $this->uploadCourseFile('attachment', 'modele-facture.pdf', $pdfBytes);
+        self::assertSame(201, $this->request('POST', "$this->base/courses/$courseId/lessons/$textLessonId/resources", $this->c->creator, [
+            'file_id' => $attachId,
         ])->getStatusCode());
+
+        $docFileId = $this->uploadCourseFile('document', 'guide-facturation.pdf', $pdfBytes);
+        self::assertSame(201, $this->request('POST', "$this->base/courses/$courseId/sections/$sectionId/lessons", $this->c->creator, [
+            'type' => 'document', 'title' => 'Support PDF', 'file_id' => $docFileId, 'downloadable' => true,
+        ])->getStatusCode());
+
         $quizAdded = $this->request('POST', "$this->base/courses/$courseId/sections/$sectionId/lessons", $this->c->creator, [
             'type' => 'quiz', 'title' => 'Évaluation finale',
         ]);
         self::assertSame(201, $quizAdded->getStatusCode(), (string) $quizAdded->getBody());
-        $quizLessonId = $this->json($quizAdded)['data']['sections'][0]['lessons'][2]['id'];
+        $quizLessonId = $this->json($quizAdded)['data']['sections'][0]['lessons'][3]['id'];
 
         $quizSaved = $this->request('PATCH', "$this->base/courses/$courseId/lessons/$quizLessonId", $this->c->creator, [
             'quiz' => [
@@ -103,19 +118,23 @@ final class ScormExportTest extends AgentTestCase
         self::assertStringNotContainsString('https://', $html);
         self::assertStringNotContainsString('http://', $html);
 
-        // Validate course-data.json includes embedded video, subtitles & all 4 quiz question types.
+        // Validate course-data.json includes embedded video, subtitles, attachment, PDF document & all 4 quiz question types.
         $data = json_decode((string) $zip->getFromName('course-data.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('embedded', $data['media_mode']);
-        self::assertCount(3, $data['sections'][0]['lessons']);
+        self::assertCount(4, $data['sections'][0]['lessons']);
         self::assertSame('assets/l01_video.mp4', $data['sections'][0]['lessons'][0]['video_src']);
         self::assertSame('source', (string) $zip->getFromName('assets/l01_video.mp4'));
         self::assertStringStartsWith('WEBVTT', (string) $zip->getFromName('assets/l01_subtitles.vtt'));
-        self::assertSame(75, $data['sections'][0]['lessons'][2]['quiz']['pass_percent']);
-        self::assertSame(['single', 'multiple', 'true_false', 'blank'], array_column($data['sections'][0]['lessons'][2]['quiz']['questions'], 'type'));
+        self::assertSame('assets/l02_res01.pdf', $data['sections'][0]['lessons'][1]['resources'][0]['href']);
+        self::assertSame($pdfBytes, (string) $zip->getFromName('assets/l02_res01.pdf'));
+        self::assertSame('assets/l03_file.pdf', $data['sections'][0]['lessons'][2]['file_src']);
+        self::assertSame($pdfBytes, (string) $zip->getFromName('assets/l03_file.pdf'));
+        self::assertSame(75, $data['sections'][0]['lessons'][3]['quiz']['pass_percent']);
+        self::assertSame(['single', 'multiple', 'true_false', 'blank'], array_column($data['sections'][0]['lessons'][3]['quiz']['questions'], 'type'));
         $zip->close();
         @unlink($tmp);
 
-        // 3. Export in linked (lightweight) mode does NOT embed video bytes.
+        // 3. Export in linked (lightweight) mode does NOT embed video bytes, while still bundling PDF resources & documents.
         $linkedResp = $this->request('GET', "$this->base/courses/$courseId/export/scorm?media=linked", $this->c->creator);
         self::assertSame(200, $linkedResp->getStatusCode());
         self::assertSame('linked', $linkedResp->getHeaderLine('X-Scorm-Media-Mode'));
@@ -124,6 +143,8 @@ final class ScormExportTest extends AgentTestCase
         $zip2 = new ZipArchive();
         self::assertTrue($zip2->open($tmp2) === true);
         self::assertFalse($zip2->locateName('assets/l01_video.mp4'));
+        self::assertSame($pdfBytes, (string) $zip2->getFromName('assets/l02_res01.pdf'));
+        self::assertSame($pdfBytes, (string) $zip2->getFromName('assets/l03_file.pdf'));
         $linkedData = json_decode((string) $zip2->getFromName('course-data.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertStringContainsString('X-Amz-Signature', (string) $linkedData['sections'][0]['lessons'][0]['video_src']);
         $zip2->close();
@@ -131,5 +152,22 @@ final class ScormExportTest extends AgentTestCase
 
         // Audit trail recorded both exports.
         self::assertSame(['success', 'success'], $this->audited('learning.course.scorm_exported'));
+    }
+
+    private function uploadCourseFile(string $kind, string $name, string $bytes): string
+    {
+        $started = $this->request('POST', "$this->base/course-files", $this->c->creator, [
+            'kind' => $kind,
+            'name' => $name,
+            'size' => strlen($bytes),
+        ]);
+        self::assertSame(201, $started->getStatusCode(), (string) $started->getBody());
+        $id = $this->json($started)['data']['id'];
+        $part = $this->request('PUT', "$this->base/course-files/$id/parts/1", $this->c->creator, $bytes, ['Content-Type' => 'application/octet-stream']);
+        self::assertSame(204, $part->getStatusCode(), (string) $part->getBody());
+        $done = $this->request('POST', "$this->base/course-files/$id/complete", $this->c->creator);
+        self::assertSame(200, $done->getStatusCode(), (string) $done->getBody());
+
+        return $id;
     }
 }

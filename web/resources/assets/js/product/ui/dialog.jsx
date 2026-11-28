@@ -29,6 +29,16 @@ export function DialogContent({ className, headerClassName, closeClassName, flus
         <DialogPrimitive.Portal>
             <Overlay />
             <DialogPrimitive.Content
+                onPointerDownOutside={(event) => {
+                    if (event.target?.closest?.('[data-testid="slash-menu"]')) {
+                        event.preventDefault();
+                    }
+                }}
+                onInteractOutside={(event) => {
+                    if (event.target?.closest?.('[data-testid="slash-menu"]')) {
+                        event.preventDefault();
+                    }
+                }}
                 className={cn(
                     'fixed left-1/2 top-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overscroll-contain motion-menu subtle-scroll rounded-xl bg-surface text-label-1 shadow-float ring-1 ring-stroke',
                     flush ? 'gap-0 overflow-hidden p-0' : 'gap-4 overflow-y-auto scroll-rounded px-6 py-3',

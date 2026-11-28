@@ -159,7 +159,14 @@ function App() {
                 <Route path="*" element={<NotFound />} />
             </Routes>
             <TooltipHost />
-            <Toaster position="bottom-center" theme={document.documentElement.dataset.mode} richColors closeButton />
+            <Toaster
+                position="bottom-right"
+                theme={document.documentElement.dataset.mode}
+                richColors
+                closeButton
+                containerAriaLabel={__('Notifications')}
+                toastOptions={{ closeButtonAriaLabel: __('Close') }}
+            />
         </BrowserRouter>
     );
 }

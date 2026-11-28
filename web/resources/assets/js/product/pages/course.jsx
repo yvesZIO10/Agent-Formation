@@ -414,10 +414,14 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, webinars =
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent
+                flush
                 title={fresh ? type.label : (wasPlanned ? __('Remplir ou modifier la leçon à produire') : __('Edit the lesson'))}
-                className={activeType === 'text' || isQuiz ? 'max-w-3xl' : undefined}
+                className={cn('flex flex-col', activeType === 'text' || isQuiz ? 'max-w-3xl' : 'max-w-lg')}
+                headerClassName="shrink-0 border-b border-hairline px-6 py-4 pr-12"
+                closeClassName="right-4 top-4"
             >
-                <form className="grid gap-4" onSubmit={save.submit} data-testid="lesson-dialog">
+                <form className="flex min-h-0 flex-1 flex-col" onSubmit={save.submit} data-testid="lesson-dialog">
+                    <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto subtle-scroll px-6 py-4">
                     <FormError submission={save} />
                     {wasPlanned && (
                         <div className="grid gap-1.5 rounded-md border border-warning/30 bg-warning/10 p-3">
@@ -428,7 +432,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, webinars =
                                 onValueChange={setActiveType}
                                 options={Object.entries(allTypes).map(([k, v]) => ({ value: k, label: k === 'planned' ? __('Garder « À produire »') : v.label }))}
                             />
-                            <p className="text-xs text-muted-foreground">{__('Choisis un type concret (tuto vidéo, texte, quiz…) pour remplir cet emplacement et débloquer la publication.')}</p>
+                            <p className="text-xs text-muted-foreground">{__('Choose a concrete type (video tutorial, text, quiz…) to fill this slot and unlock publication.')}</p>
                         </div>
                     )}
                     {activeType === 'tutorial' && (
@@ -469,7 +473,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, webinars =
                     </div>
                         )}
                     {activeType === 'text' && (
-                        <div className="flex h-[50dvh] flex-col overflow-hidden rounded-md border border-separator">
+                        <div className="flex h-[46dvh] min-h-[260px] flex-col overflow-hidden rounded-md border border-separator">
                             <Suspense fallback={<Loading />}>
                                 <DocumentEditor content={lesson.body ?? ''} onChange={setBody} autofocus={false} />
                             </Suspense>
@@ -486,7 +490,10 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, webinars =
                                 onChange={(event) => setBrief(event.target.value)}
                                 placeholder={__('Ex. Vidéo animée 45 s sur les 3 réflexes sécurité, ou tuto filmé dans Excel…')}
                             />
-                            <p className="text-xs text-muted-foreground">{__('Cette leçon reste marquée « À produire » et bloque la publication tant qu\'elle n\'est pas remplie.')}</p>
+                            <p className="text-xs text-muted-foreground">
+                                {__('Cette leçon reste marquée « À produire » et bloque la publication tant qu\'elle n\'est pas remplie.')}{' '}
+                                <Link to="/app/chat" className="font-medium text-primary hover:underline">{__('Ask the assistant to produce it')}</Link>
+                            </p>
                         </div>
                     )}
                     {isQuiz && (quiz
@@ -538,7 +545,11 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, webinars =
                                 <Switch checked={downloadable} onCheckedChange={setDownloadable} />
                                 <span>
                                     {__('Download allowed')}
-                                    <span className="block text-xs text-muted-foreground">{__('Off: the learner reads it in the page only.')}</span>
+                                    <span className="block text-xs text-muted-foreground">
+                                        {downloadable
+                                            ? __('On: the learner can download it from the lesson resources.')
+                                            : __('Off: the learner reads it in the page only.')}
+                                    </span>
                                 </span>
                             </label>
                             )}
@@ -608,8 +619,9 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, webinars =
                             <p className="text-xs text-muted-foreground">{__('Files the learner takes away: a template, an exercise. 100 MB at most each.')}</p>
                         </section>
                     )}
-                    <div className="flex justify-end gap-2">
-                        <Button type="button" variant="ghost" onClick={onClose}>{fresh ? __('Cancel') : __('Close')}</Button>
+                    </div>
+                    <div className="flex shrink-0 items-center justify-end gap-2 border-t border-hairline bg-surface px-6 py-3">
+                        <Button type="button" variant="ghost" onClick={onClose}>{__('Cancel')}</Button>
                         <Button type="submit" busy={save.busy} disabled={(activeType === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz) || (activeType === 'webinar' && !webinarId)}>
                             {many ? __('Add :count lessons', { count: picked.length }) : fresh ? __('Add the lesson') : (wasPlanned && activeType !== 'planned' ? __('Remplir la leçon') : __('Save'))}
                         </Button>
@@ -713,8 +725,23 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                         setRenaming(null);
                                     }}
                                 >
-                                    <input name="title" defaultValue={section.title} required maxLength={120} autoFocus aria-label={__('Section title')} className="h-8 min-w-0 flex-1 rounded-md border border-separator bg-surface px-2 text-sm" />
+                                    <input
+                                        name="title"
+                                        defaultValue={section.title}
+                                        required
+                                        maxLength={120}
+                                        autoFocus
+                                        aria-label={__('Section title')}
+                                        onKeyDown={(event) => {
+                                            if (event.key === 'Escape') {
+                                                event.preventDefault();
+                                                setRenaming(null);
+                                            }
+                                        }}
+                                        className="h-8 min-w-0 flex-1 rounded-md border border-separator bg-surface px-2 text-sm"
+                                    />
                                     <Button type="submit" size="sm" variant="outline">{__('Rename')}</Button>
+                                    <Button type="button" size="sm" variant="ghost" onClick={() => setRenaming(null)}>{__('Cancel')}</Button>
                                 </form>
                             )
                             : (
@@ -783,10 +810,10 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                             <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
                                 <Plus />{__('Add a lesson')}
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start">
+                            <DropdownMenuContent align="start" side="bottom" className="grid w-[min(26rem,calc(100vw-2rem))] grid-cols-1 gap-0.5 p-1.5 sm:grid-cols-2">
                                 {Object.entries(types).map(([type, { label, icon: Icon }]) => (
                                     <DropdownMenuItem key={type} onSelect={() => setEditing({ lesson: { type }, section: section.id })}>
-                                        <Icon className="size-4" />{label}
+                                        <Icon className="size-4 shrink-0" />{label}
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuContent>
@@ -949,10 +976,14 @@ function ScormExportCard({ coursePath, courseTitle }) {
             });
             if (!response.ok) {
                 let msg = __('SCORM export failed.');
-                try {
-                    const err = await response.json();
-                    if (err?.message) msg = err.message;
-                } catch {}
+                if (response.status < 500) {
+                    try {
+                        const err = await response.json();
+                        if (err?.message && err?.code !== 'unexpected_error') {
+                            msg = err.message;
+                        }
+                    } catch {}
+                }
                 throw new Error(msg);
             }
             const blob = await response.blob();
@@ -982,7 +1013,7 @@ function ScormExportCard({ coursePath, courseTitle }) {
                 </p>
             </div>
             <div className="flex flex-wrap items-end gap-3">
-                <div className="grid min-w-0 flex-1 gap-2 sm:max-w-xs">
+                <div className="grid min-w-0 flex-1 gap-2 sm:max-w-sm">
                     <Label htmlFor="scorm-media-mode">{__('Video packaging')}</Label>
                     <Select
                         id="scorm-media-mode"

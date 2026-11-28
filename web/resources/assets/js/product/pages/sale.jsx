@@ -254,9 +254,22 @@ export function CourseSale({ coursePath, course }) {
                     />
                 )}
                 {listing.may_submit && !['submitted', 'live'].includes(listing.status) && (
-                    <Button busy={busy === 'submit'} disabled={!sendable} onClick={async () => { if (await call('submit', 'POST', `${path}/submit`)) { toast.success(__('Sent: the platform checks the course, you are told of its answer.')); } }}>
-                        <Send />{__('Send to be checked')}
-                    </Button>
+                    <ConfirmDialog
+                        trigger={(
+                            <Button busy={busy === 'submit'} disabled={!sendable}>
+                                <Send />{__('Send to be checked')}
+                            </Button>
+                        )}
+                        title={__('Send this course to be checked?')}
+                        description={__('The platform reviews the course before listing it on the market place. You can take back the request at any time.')}
+                        confirm={__('Send to be checked')}
+                        destructive={false}
+                        onConfirm={async () => {
+                            if (await call('submit', 'POST', `${path}/submit`)) {
+                                toast.success(__('Sent: the platform checks the course, you are told of its answer.'));
+                            }
+                        }}
+                    />
                 )}
             </div>
         </div>
