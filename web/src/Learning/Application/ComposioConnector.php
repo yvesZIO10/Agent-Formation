@@ -712,6 +712,12 @@ final class ComposioConnector
             if (!is_array($action) || (string) ($action['trigger'] ?? '') !== $trigger) {
                 continue;
             }
+            if (!empty($action['only_hot']) && $trigger === 'funnel_end') {
+                $tier = strtolower(trim((string) ($vars['qualification_tier'] ?? '')));
+                if ($tier !== 'hot') {
+                    continue;
+                }
+            }
             $toolkit = strtolower(trim((string) ($action['toolkit'] ?? '')));
             $tool = trim((string) ($action['tool'] ?? ''));
             if ($toolkit === '' || $tool === '') {

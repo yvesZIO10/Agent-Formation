@@ -722,7 +722,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
             if (url) {
                 awaitingOAuthRef.current = true;
                 window.open(url, '_blank', 'noopener,noreferrer');
-                toast.success(__('Complete the sign-in in the Composio window. Status will refresh automatically when you return.'));
+                toast.success(__('Complete sign-in in the new window. Status will refresh automatically when you return.'));
             }
             await reload();
             setCatalogNonce((n) => n + 1);
@@ -740,7 +740,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
             await reload();
             setCatalogNonce((n) => n + 1);
             if (!silent) {
-                toast.success(__('Composio connections synchronized.'));
+                toast.success(__('Connected apps synchronized.'));
             }
         } catch (err) {
             if (!silent) {
@@ -792,7 +792,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
     const featuredSuggestions = connections.filter((c) => c.featured);
 
     const showingDynamicCatalog = Boolean(payload?.configured) && (catalogView === 'all' || debouncedQuery !== '');
-    const visibleCatalog = showingDynamicCatalog
+    const visibleCatalog = (showingDynamicCatalog
         ? catalogItems.map((item) => {
             const local = connectedMap.get(item.toolkit);
             return local ? { ...item, status: local.status, account_label: local.account_label || item.account_label } : item;
@@ -801,7 +801,8 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
             if (!debouncedQuery) return true;
             const hay = `${item.toolkit} ${item.name} ${item.category || ''} ${item.description || ''}`.toLowerCase();
             return hay.includes(debouncedQuery.toLowerCase());
-        });
+        })
+    ).filter((item) => String(item.toolkit || '').toLowerCase() !== 'composio');
 
     const renderToolkitCard = (item) => (
         <div key={item.toolkit} className="flex items-start justify-between gap-3 rounded-lg border border-hairline p-3.5">
@@ -843,15 +844,15 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
         <Card className="p-5 sm:p-6" data-testid="company-composio">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <h2 className="text-lg font-semibold">{__('External tools (MCP via Composio)')}</h2>
+                    <h2 className="text-lg font-semibold">{__('Connected apps & CRM')}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        {__('Search and connect any app available on Composio (CRM, calendar, messaging, database…) so your webinar funnels and AI presenter can trigger approved actions.')}
+                        {__('Connect your business apps (CRM, calendar, messaging, spreadsheets…) so your demo agents can sync leads and run approved actions.')}
                     </p>
                 </div>
                 {payload && (
                     <div className="flex flex-wrap items-center gap-2">
                         <Badge variant={payload.configured ? 'success' : 'warning'}>
-                            {payload.configured ? __('Composio ready') : __('Composio key required')}
+                            {payload.configured ? __('Integrations active') : __('Setup required')}
                         </Badge>
                         {!payload.configured && isPlatformAdmin && (
                             <Button variant="outline" size="sm" asChild>
@@ -884,7 +885,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
 
                     <div className={cn('grid gap-3', activeOrPending.length > 0 ? 'mt-6 border-t border-hairline pt-5' : 'mt-5')}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h3 className="text-sm font-medium text-label-1">{__('Composio app catalog')}</h3>
+                            <h3 className="text-sm font-medium text-label-1">{__('App catalog')}</h3>
                             {payload.configured && (
                                 <div className="inline-flex rounded-lg border border-hairline bg-surface-1 p-0.5 text-xs">
                                     <button
@@ -895,7 +896,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                             catalogView === 'all' ? 'bg-surface-2 text-label-1' : 'text-label-2 hover:text-label-1',
                                         )}
                                     >
-                                        {__('All Composio tools')}
+                                        {__('All apps')}
                                     </button>
                                     <button
                                         type="button"
@@ -909,7 +910,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                             catalogView === 'featured' && debouncedQuery === '' ? 'bg-surface-2 text-label-1' : 'text-label-2 hover:text-label-1',
                                         )}
                                     >
-                                        {__('Webinar essentials')}
+                                        {__('Demo essentials')}
                                     </button>
                                 </div>
                             )}
@@ -926,7 +927,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                         setCatalogView('all');
                                     }
                                 }}
-                                placeholder={__('Search any Composio tool (Salesforce, Pipedrive, Airtable, Teams, Mailchimp…)')}
+                                placeholder={__('Search an app (HubSpot, Salesforce, Slack, Google Calendar, Pipedrive…)')}
                                 className="pl-9 pr-9"
                                 data-testid="composio-catalog-search"
                             />
@@ -971,13 +972,13 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
 
                         {catalogLoading ? (
                             <div className="py-6">
-                                <Loading label={__('Searching Composio catalog…')} />
+                                <Loading label={__('Searching apps…')} />
                             </div>
                         ) : visibleCatalog.length === 0 ? (
                             <p className="rounded-lg border border-dashed border-hairline p-4 text-center text-sm text-label-2">
                                 {debouncedQuery
-                                    ? __('No Composio tool matched “:query”. Try another name or slug.', { query: debouncedQuery })
-                                    : __('No tools returned by Composio.')}
+                                    ? __('No app matched “:query”. Try another name.', { query: debouncedQuery })
+                                    : __('No apps available right now.')}
                             </p>
                         ) : (
                             <div className="grid gap-3 sm:grid-cols-2" data-testid="composio-catalog-results">
@@ -1139,7 +1140,7 @@ const COMPANY_TABS = () => [
     ['general', Building2, __('General')],
     ['branding', Palette, __('Branding & Studio')],
     ['learning', GraduationCap, __('E-Learning & Webinars')],
-    ['integrations', Plug, __('Integrations (MCP & xAPI)')],
+    ['integrations', Plug, __('Integrations')],
     ['security', ShieldCheck, __('Security & Access')],
 ];
 
