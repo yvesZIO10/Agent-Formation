@@ -49052,3 +49052,561 @@ msgstr "Image :n"
 
 msgid "The 2D video will be rendered on the server with its voice-over."
 msgstr "La vidéo 2D sera rendue sur le serveur avec sa voix off."
+
+msgid "Editorial light"
+msgstr "Éditorial clair"
+
+msgid "Executive dark"
+msgstr "Exécutif sombre"
+
+msgid "Brand gradient"
+msgstr "Dégradé marque"
+
+msgid "Split contrast"
+msgstr "Split contraste"
+
+msgid "Modern bento"
+msgstr "Bento moderne"
+
+msgid "Minimal paper"
+msgstr "Papier minimal"
+
+msgid "Hero cover"
+msgstr "Couverture / Hero"
+
+msgid "Split text + media"
+msgstr "Split texte + média"
+
+msgid "Key metrics (KPI)"
+msgstr "Chiffres clés (KPI)"
+
+msgid "Highlights grid"
+msgstr "Grille de points"
+
+msgid "Full-stage media"
+msgstr "Plein écran média"
+
+msgid "Before / After"
+msgstr "Avant / Après"
+
+msgid "Freeflow blocks"
+msgstr "Blocs libres"
+
+msgid "Welcome & overview"
+msgstr "Bienvenue & vue d’ensemble"
+
+msgid "Introduce yourself warmly, confirm the prospect context and frame the value proposition."
+msgstr "Présentez-vous chaleureusement, vérifiez le contexte du prospect et posez la proposition de valeur."
+
+msgid "LIVE DEMO"
+msgstr "DÉMO LIVE"
+
+msgid "Discover the platform in 10 minutes"
+msgstr "Découvrez la plateforme en 10 minutes"
+
+msgid "A tailored walkthrough designed around your daily workflow."
+msgstr "Une visite guidée adaptée à votre quotidien et à vos équipes."
+
+msgid "Faster execution"
+msgstr "Exécution plus rapide"
+
+msgid "Always available"
+msgstr "Disponible 24/7"
+
+msgid "Tailored to your team"
+msgstr "Adaptée à votre équipe"
+
+msgid "Product walkthrough video"
+msgstr "Vidéo produit de la bibliothèque"
+
+msgid "Play the library video and pause if the prospect has questions."
+msgstr "Lancez la vidéo de la bibliothèque et mettez-la en pause si le prospect pose une question."
+
+msgid "IN ACTION"
+msgstr "EN ACTION"
+
+msgid "See the core workflow step by step"
+msgstr "Découvrez le parcours clé étape par étape"
+
+msgid "Watch how teams save hours every week."
+msgstr "Voyez comment les équipes gagnent plusieurs heures chaque semaine."
+
+msgid "Setup in under 5 minutes without IT"
+msgstr "Mise en place en moins de 5 minutes sans équipe IT"
+
+msgid "Real-time visibility for every stakeholder"
+msgstr "Visibilité en temps réel pour chaque partie prenante"
+
+msgid "Built-in guardrails and instant reporting"
+msgstr "Garde-fous intégrés et suivi instantané"
+
+msgid "Measured impact"
+msgstr "Impact mesuré"
+
+msgid "Connect these figures to the prospect current pain points."
+msgstr "Reliez ces chiffres aux irritants exprimés par le prospect."
+
+msgid "IMPACT"
+msgstr "IMPACT"
+
+msgid "Results observed across customer teams"
+msgstr "Résultats observés chez nos clients"
+
+msgid "Tangible gains starting in the first month."
+msgstr "Des gains concrets dès le premier mois."
+
+msgid "Manual coordination"
+msgstr "Coordination manuelle"
+
+msgid "Average onboarding"
+msgstr "Prise en main moyenne"
+
+msgid "Team adoption"
+msgstr "Adoption équipe"
+
+msgid "We replaced three spreadsheets and cut review delays in half within two weeks."
+msgstr "Nous avons remplacé trois tableurs et divisé nos délais de validation par deux en quinze jours."
+
+msgid "Operations Director"
+msgstr "Directeur des opérations"
+
+msgid "Quick audience check"
+msgstr "Sondage rapide"
+
+msgid "Invite the prospect to click their answer so you can tailor the next steps."
+msgstr "Invitez le prospect à cliquer sa réponse pour adapter la suite de la présentation."
+
+msgid "YOUR CONTEXT"
+msgstr "VOTRE CONTEXTE"
+
+msgid "Select an option so we focus on what matters most to you."
+msgstr "Choisissez une option pour concentrer la suite sur votre priorité."
+
+msgid "Which area do you want to improve first?"
+msgstr "Quel point souhaitez-vous améliorer en priorité ?"
+
+msgid "Summarize key takeaways and invite the prospect to book a call or start a trial."
+msgstr "Résumez les points clés et proposez de réserver un créneau ou de démarrer un essai."
+
+msgid "NEXT STEP"
+msgstr "PROCHAINE ÉTAPE"
+
+msgid "Ready to test it with your team?"
+msgstr "Prêt à tester avec votre équipe ?"
+
+msgid "Launch your sandbox or schedule a tailored session with our team."
+msgstr "Lancez votre espace d’essai ou réservez une session dédiée avec notre équipe."
+
+msgid "Book a call with our team"
+msgstr "Réserver un appel avec l’équipe"
+
+msgid "15-minute tailored setup · No commitment"
+msgstr "Session de 15 min sur mesure · Sans engagement"
+
+msgid "Key feature"
+msgstr "Fonctionnalité clé"
+
+msgid "New visual slide"
+msgstr "Nouvelle slide visuelle"
+
+msgid "Key point #1"
+msgstr "Point clé n° 1"
+
+msgid "Key point #2"
+msgstr "Point clé n° 2"
+
+msgid "PRODUCT VIDEO"
+msgstr "VIDÉO PRODUIT"
+
+msgid "LIVE POLL"
+msgstr "SONDAGE EN DIRECT"
+
+msgid "Heading block"
+msgstr "Bloc titre"
+
+msgid "Add narrative copy here…"
+msgstr "Ajoutez votre texte explicatif ici…"
+
+msgid "Key point"
+msgstr "Point clé"
+
+msgid "Metric"
+msgstr "Indicateur"
+
+msgid "Pick a video from your library in the right inspector"
+msgstr "Sélectionnez une vidéo de votre bibliothèque dans l’inspecteur à droite"
+
+msgid "Add an image URL in the inspector"
+msgstr "Ajoutez l’URL d’une image dans l’inspecteur à droite"
+
+msgid "Key takeaway or customer testimonial…"
+msgstr "Point clé à retenir ou témoignage client…"
+
+msgid "Option A"
+msgstr "Option A"
+
+msgid "Option B"
+msgstr "Option B"
+
+msgid "Interactive poll question"
+msgstr "Question du sondage interactif"
+
+msgid "Book a call"
+msgstr "Réserver un appel"
+
+msgid "Untitled slide"
+msgstr "Slide sans titre"
+
+msgid "Add a library video, image or poll to this column"
+msgstr "Ajoutez une vidéo de la bibliothèque, une image ou un sondage dans cette colonne"
+
+msgid "Section heading"
+msgstr "Titre de section"
+
+msgid "Explain the key benefit clearly in 2 short sentences."
+msgstr "Expliquez le bénéfice clé clairement en 2 phrases courtes."
+
+msgid "First key point"
+msgstr "Premier point clé"
+
+msgid "Second key point"
+msgstr "Deuxième point clé"
+
+msgid "Time saved"
+msgstr "Temps gagné"
+
+msgid "Customer proof or key takeaway."
+msgstr "Preuve client ou point essentiel à retenir."
+
+msgid "What matters most to your team?"
+msgstr "Qu’est-ce qui compte le plus pour votre équipe ?"
+
+msgid "Speed & automation"
+msgstr "Rapidité & automatisation"
+
+msgid "Team visibility"
+msgstr "Visibilité d’équipe"
+
+msgid "Easy integration"
+msgstr "Intégration simple"
+
+msgid "Bullet list"
+msgstr "Liste à puces"
+
+msgid "KPI metrics"
+msgstr "Chiffres clés KPI"
+
+msgid "Quote / highlight"
+msgstr "Citation / encadré"
+
+msgid "Poll component"
+msgstr "Composant Sondage"
+
+msgid "CTA component"
+msgstr "Composant CTA"
+
+msgid "copy"
+msgstr "copie"
+
+msgid "Visual slide studio"
+msgstr "Studio de slides visuel"
+
+msgid "Design rich 16:9 slides with styles, layouts, library videos, KPIs, polls and CTAs embedded directly on stage."
+msgstr "Composez des slides 16:9 stylisées avec mises en page, vidéos de la bibliothèque, chiffres clés, sondages et CTA intégrés."
+
+msgid "1 slide"
+msgstr "1 slide"
+
+msgid ":n slides"
+msgstr ":n slides"
+
+msgid "Split text + library video"
+msgstr "Split texte + vidéo bibliothèque"
+
+msgid "Key metrics (KPI) & quote"
+msgstr "Chiffres clés (KPI) & citation"
+
+msgid "Slide with interactive poll"
+msgstr "Slide avec sondage interactif"
+
+msgid "Closing slide with CTA"
+msgstr "Slide de clôture avec CTA"
+
+msgid "Blank styled slide"
+msgstr "Slide vierge stylisée"
+
+msgid "Save slides"
+msgstr "Enregistrer les slides"
+
+msgid "Start designing your presentation deck"
+msgstr "Créez votre présentation visuelle"
+
+msgid "Create styled 16:9 slides and drop in library videos, visuals, metrics, polls or a call to action — your AI agent will present them live."
+msgstr "Composez des slides 16:9 riches et intégrez-y vos vidéos de bibliothèque, visuels, indicateurs, sondages ou CTA — votre agent IA les présentera en direct."
+
+msgid "Create first slide"
+msgstr "Créer une première slide"
+
+msgid "Start from a 3-slide styled deck"
+msgstr "Partir d’un deck stylisé (3 slides)"
+
+msgid "Add an element to this slide:"
+msgstr "Ajouter un élément dans cette slide :"
+
+msgid "Bullets"
+msgstr "Puces"
+
+msgid "AI notes"
+msgstr "Notes IA"
+
+msgid "Eyebrow tag"
+msgstr "Surtitre / badge"
+
+msgid "e.g. KEY FEATURE"
+msgstr "ex. FONCTIONNALITÉ CLÉ"
+
+msgid "Slide headline"
+msgstr "Titre principal de la slide"
+
+msgid "One short supporting line"
+msgstr "Une courte phrase de sous-titre"
+
+msgid "Elements on this slide"
+msgstr "Éléments dans cette slide"
+
+msgid "Click any element button below the canvas to insert bullets, a library video, KPIs, a poll or a CTA."
+msgstr "Cliquez sur un bouton sous le canevas pour ajouter des puces, une vidéo de bibliothèque, des KPI, un sondage ou un CTA."
+
+msgid "Left"
+msgstr "Gauche"
+
+msgid "Heading text"
+msgstr "Texte du titre"
+
+msgid "Paragraph copy…"
+msgstr "Texte du paragraphe…"
+
+msgid "One bullet per line"
+msgstr "Un point clé par ligne"
+
+msgid "Label"
+msgstr "Libellé"
+
+msgid "Satisfaction"
+msgstr "Satisfaction"
+
+msgid "Add metric"
+msgstr "Ajouter un indicateur"
+
+msgid "Optional video caption"
+msgstr "Légende vidéo (optionnel)"
+
+msgid "Optional caption"
+msgstr "Légende (optionnel)"
+
+msgid "Quote or key highlight"
+msgstr "Citation ou point fort"
+
+msgid "Author or source (optional)"
+msgstr "Auteur ou source (optionnel)"
+
+msgid "One option per line"
+msgstr "Une option par ligne"
+
+msgid "Supporting line (optional)"
+msgstr "Phrase d’accompagnement (optionnel)"
+
+msgid "Visual theme"
+msgstr "Thème visuel"
+
+msgid "Slide layout"
+msgstr "Mise en page"
+
+msgid "Slide accent color"
+msgstr "Couleur d’accent de la slide"
+
+msgid "Company accent"
+msgstr "Couleur de l’entreprise"
+
+msgid "What the AI agent should explain aloud while showing this slide…"
+msgstr "Ce que l’agent IA doit expliquer à l’oral pendant cette slide…"
+
+msgid "Target duration (sec)"
+msgstr "Durée estimée (sec)"
+
+msgid "Live software piloting"
+msgstr "Pilotage du logiciel en live"
+
+msgid "The agent opens your web app in an isolated cloud browser, shares its screen in real time, clicks, types and improvises based on prospect questions."
+msgstr "L’agent ouvre votre application web dans un navigateur cloud isolé, partage son écran en temps réel, clique, saisit et improvise selon les questions du prospect."
+
+msgid "Test live piloting"
+msgstr "Tester le pilotage live"
+
+msgid "Application URL to pilot live"
+msgstr "URL de l’application à piloter en direct"
+
+msgid "The isolated browser starts on this address as soon as the prospect joins."
+msgstr "Le navigateur isolé démarre sur cette adresse dès que le prospect rejoint la démo."
+
+msgid "Allowed domains (security boundary)"
+msgstr "Domaines autorisés (périmètre de sécurité)"
+
+msgid "Allow real-time improvisation"
+msgstr "Autoriser l’improvisation en temps réel"
+
+msgid "When enabled, the agent can explore other menus and screens freely to answer unexpected prospect questions directly inside the product."
+msgstr "Activé, l’agent peut explorer librement d’autres menus et écrans pour répondre en direct aux questions imprévues du prospect dans le produit."
+
+msgid "Demo milestones (guide path)"
+msgstr "Étapes repères de la démo"
+
+msgid "Key screens and workflows the agent aims to showcase during the live tour."
+msgstr "Les écrans et parcours clés que l’agent cherche à montrer pendant la visite live."
+
+msgid "Add milestone"
+msgstr "Ajouter une étape repère"
+
+msgid "e.g. Create a project and filter by team"
+msgstr "ex. Créer un projet et filtrer par équipe"
+
+msgid "What to highlight to the prospect on this screen"
+msgstr "Ce que l’agent doit mettre en valeur sur cet écran"
+
+msgid "Sandbox demo account (auto-login)"
+msgstr "Compte démo sandbox (connexion automatique)"
+
+msgid "Encrypted server-side with AES-256-GCM. Never shown or spoken to prospects."
+msgstr "Chiffré côté serveur (AES-256-GCM). Jamais affiché ni prononcé aux prospects."
+
+msgid "Enable auto-login"
+msgstr "Activer la connexion automatique"
+
+msgid "Login URL"
+msgstr "URL de connexion"
+
+msgid "Demo email / username"
+msgstr "E-mail / identifiant démo"
+
+msgid "Demo password"
+msgstr "Mot de passe démo"
+
+msgid "Sandbox password stored encrypted."
+msgstr "Mot de passe sandbox enregistré et chiffré."
+
+msgid "Remove stored password"
+msgstr "Supprimer le mot de passe enregistré"
+
+msgid "Safety guardrails (forbidden actions)"
+msgstr "Garde-fous de sécurité (actions interdites)"
+
+msgid "e.g. Never open Billing or delete records"
+msgstr "ex. Ne jamais ouvrir la facturation ni supprimer de données"
+
+msgid "How do you handle this workflow today?"
+msgstr "Comment gérez-vous ce processus aujourd’hui ?"
+
+msgid "Spreadsheets"
+msgstr "Tableurs Excel"
+
+msgid "Another tool"
+msgstr "Un autre logiciel"
+
+msgid "Manual process"
+msgstr "Processus manuel"
+
+msgid "Interactions, closing CTA & smart links"
+msgstr "Interactions, CTA de clôture & liens intelligents"
+
+msgid "Polls and CTAs work like real demo components: trigger a quick poll on top of the live app and display your closing CTA at the end."
+msgstr "Les sondages et CTA fonctionnent comme de vrais composants : déclenchez un sondage rapide par-dessus le logiciel et affichez votre CTA en fin de démo."
+
+msgid "End-of-demo call to action (CTA)"
+msgstr "Appel à l’action (CTA) de fin de démo"
+
+msgid "Target URL"
+msgstr "URL de destination"
+
+msgid "Live quick polls (overlay)"
+msgstr "Sondages rapides en direct (superposition)"
+
+msgid "Optional quick polls the agent can pop over the screen during a live demo."
+msgstr "Sondages optionnels que l’agent peut afficher en superposition pendant une démo live."
+
+msgid "Add quick poll"
+msgstr "Ajouter un sondage rapide"
+
+msgid "Smart links shared during the call"
+msgstr "Liens intelligents partagés pendant l’appel"
+
+msgid "e.g. Start free trial"
+msgstr "ex. Démarrer l’essai gratuit"
+
+msgid "Slides"
+msgstr "Slides"
+
+msgid "Live app"
+msgstr "Logiciel live"
+
+msgid "Launching live product environment…"
+msgstr "Lancement de l’environnement produit en direct…"
+
+msgid "Live product environment ready"
+msgstr "Environnement produit live prêt"
+
+msgid "No application URL configured yet"
+msgstr "Aucune URL d’application configurée"
+
+msgid "Click below to open the real product screen piloted by :agent."
+msgstr "Cliquez ci-dessous pour afficher l’écran réel du produit piloté par :agent."
+
+msgid "Set your application URL in Step 1 of the studio so :agent can pilot it live."
+msgstr "Renseignez l’URL de votre application à l’étape 1 pour que :agent puisse la piloter en direct."
+
+msgid "Start live product screen"
+msgstr "Afficher le produit en direct"
+
+msgid "Live software demo"
+msgstr "Démo logiciel en live"
+
+msgid "Live software"
+msgstr "Démo live"
+
+msgid "The AI opens and drives your real web app live, improvising around prospect questions."
+msgstr "L’IA ouvre et pilote votre vraie application web en direct, en improvisant selon le prospect."
+
+msgid "Live slide presentation"
+msgstr "Présentation de slides"
+
+msgid "Design rich styled 16:9 slides with library videos, visuals, metrics, polls and CTAs."
+msgstr "Créez des slides 16:9 stylisées avec vidéos de bibliothèque, visuels, KPI, sondages et CTA."
+
+msgid "Hybrid (Slides + Live demo)"
+msgstr "Hybride (Slides + Démo live)"
+
+msgid "Open with styled slides, switch live into your real app, then close with your CTA."
+msgstr "Démarrez avec des slides stylisées, basculez sur votre vrai produit en live, puis concluez avec votre CTA."
+
+msgid "Choose whether your agent drives your live web app, presents styled slides, or combines both."
+msgstr "Choisissez si votre agent pilote votre application web en direct, présente des slides stylisées, ou combine les deux."
+
+msgid "Presentation mode"
+msgstr "Mode de présentation"
+
+msgid "Presentation mode & agent identity"
+msgstr "Mode de présentation & identité de l’agent"
+
+msgid "Choose how your AI agent presents live: real-time software piloting, rich visual slides, or both."
+msgstr "Choisissez comment votre agent présente en direct : pilotage logiciel temps réel, slides visuelles riches, ou les deux."
+
+msgid "High-level order the agent follows orally during the call."
+msgstr "Fil conducteur suivi à l’oral par l’agent pendant l’appel."
+
+msgid "Slides saved."
+msgstr "Slides enregistrées."
+
+msgid "Column left"
+msgstr "Gauche"
+
+msgid "Column right"
+msgstr "Droite"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-    ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Globe, Link2, Loader2, MessageSquare, Mic, MicOff, Pause, PhoneOff, Play, Radio, RefreshCw, Sparkles, Users, X,
+    ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Globe, LayoutGrid, Link2, Loader2, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Radio, RefreshCw, Sparkles, Users, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -15,6 +15,7 @@ import {
 import { IconButton } from '../ui/icon-button';
 import { Badge, Card } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';
+import { LivePollOverlay, SlideCanvas } from './demo-slide-canvas';
 import { VoiceBars } from './VoiceMode.jsx';
 
 const FILLER_NOISE = /^(mhm+|hm+|hmm+|euh+|ah+|oh+)[.!?…,\s]*$/i;
@@ -193,8 +194,10 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
     // Split-pane UI state — Conversation tab is active by default for a genuine chat-first experience
     const [railTab, setRailTab] = useState('chat'); // chat | resources
+    const [stageMode, setStageMode] = useState('slides'); // live_app | slides
     const [slideIndex, setSlideIndex] = useState(0);
     const [polls, setPolls] = useState({});
+    const [activeLivePoll, setActiveLivePoll] = useState(null);
     const [turns, setTurns] = useState([]);
     const [sharedLinks, setSharedLinks] = useState([]);
     const [unreadLinks, setUnreadLinks] = useState(false);
@@ -208,6 +211,19 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [paused, setPaused] = useState(false);
     const [remainingSec, setRemainingSec] = useState(900);
 
+    // Real-time cloud browser session state (for `live_demo` & `hybrid` modes)
+    const [browserSession, setBrowserSession] = useState(null);
+    const [browserStarting, setBrowserStarting] = useState(false);
+    const [browserError, setBrowserError] = useState(null);
+    const [browserOverlay, setBrowserOverlay] = useState({
+        url: '',
+        title: '',
+        cursor: { x: 640, y: 360, clicking: false, visible: false, label: '' },
+        highlight: null,
+        action_label: '',
+        status: 'idle',
+    });
+
     // Live WebRTC GPT-Live runtime state
     const [liveState, setLiveState] = useState('idle'); // idle | connecting | listening | speaking | working | error
     const [muted, setMuted] = useState(false);
@@ -217,6 +233,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const videoRef = useRef(null);
     const viewportRef = useRef(null);
     const transportRef = useRef(null);
+    const browserStartedRef = useRef(false);
+    const browserSessionRef = useRef(null);
+    browserSessionRef.current = browserSession;
     const autoStartedRef = useRef(false);
     const mutedRef = useRef(false);
     mutedRef.current = muted || paused;
@@ -244,6 +263,14 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 setTurns(d.turns || []);
                 setSharedLinks(d.participant?.shared_links || []);
                 setRemainingSec((Number(d.webinar?.duration_min) || 15) * 60);
+                const mode = d.webinar?.demo_mode || 'live_demo';
+                const hasUrl = Boolean(d.webinar?.product_url || d.webinar?.live_demo_config?.target_url);
+                const hasSlides = (d.slides || []).length > 0;
+                if (mode === 'live_demo' || (mode === 'hybrid' && !hasSlides && hasUrl)) {
+                    setStageMode('live_app');
+                } else {
+                    setStageMode('slides');
+                }
                 setPrepStep(1);
                 setError(null);
             })
@@ -319,7 +346,95 @@ export function WebinarLiveRoom({ dryRun = false }) {
         setStreamingTurn(null);
     }, []);
 
-    useEffect(() => () => stopLive(), [stopLive]);
+    const startBrowser = useCallback(async () => {
+        if (browserStarting) return null;
+        setBrowserStarting(true);
+        setBrowserError(null);
+        try {
+            const res = await api('POST', `${apiPrefix}/browser/start`, dryRun ? {} : { token });
+            const info = res?.data || null;
+            if (info?.browser_session_id) {
+                setBrowserSession(info);
+                setBrowserOverlay((cur) => ({
+                    ...cur,
+                    url: info.observation?.url || cur.url,
+                    title: info.observation?.title || cur.title,
+                    status: 'ready',
+                }));
+                setStageMode('live_app');
+            }
+            return info;
+        } catch (err) {
+            const msg = humanError(err);
+            setBrowserError(msg);
+            return null;
+        } finally {
+            setBrowserStarting(false);
+        }
+    }, [apiPrefix, browserStarting, dryRun, token]);
+
+    const closeBrowser = useCallback(() => {
+        const sid = browserSessionRef.current?.browser_session_id;
+        if (!sid) return;
+        setBrowserSession(null);
+        api('POST', `${apiPrefix}/browser/close`, {
+            ...(dryRun ? {} : { token }),
+            browser_session_id: sid,
+        }).catch(() => {});
+    }, [apiPrefix, dryRun, token]);
+
+    // Auto-start isolated live browser once entering the room in `live_demo` or `hybrid` mode.
+    useEffect(() => {
+        if (phase !== 'room' || !room || browserStartedRef.current) return;
+        const mode = room.webinar?.demo_mode || 'live_demo';
+        const hasTarget = Boolean(room.webinar?.product_url || room.webinar?.live_demo_config?.target_url);
+        if (mode !== 'slides' && hasTarget && room.live_browser_available) {
+            browserStartedRef.current = true;
+            startBrowser();
+        }
+    }, [phase, room, startBrowser]);
+
+    // Subscribe to real-time SSE cursor, highlight & URL updates from `demo-browser`.
+    useEffect(() => {
+        if (!browserSession?.events_url) return undefined;
+        const es = new EventSource(browserSession.events_url);
+        const onPayload = (ev) => {
+            try {
+                const d = JSON.parse(ev.data);
+                setBrowserOverlay((cur) => ({
+                    url: d.url ?? cur.url,
+                    title: d.title ?? cur.title,
+                    cursor: d.cursor ?? cur.cursor,
+                    highlight: d.highlight !== undefined ? d.highlight : cur.highlight,
+                    action_label: d.action_label !== undefined ? d.action_label : cur.action_label,
+                    status: d.status ?? cur.status,
+                }));
+            } catch { /* ignore malformed event */ }
+        };
+        es.addEventListener('state', onPayload);
+        es.addEventListener('cursor', onPayload);
+        es.addEventListener('highlight', onPayload);
+        es.addEventListener('closed', () => {
+            setBrowserSession(null);
+        });
+        return () => es.close();
+    }, [browserSession?.events_url]);
+
+    // Expire spotlight highlight ring automatically when its timer ends.
+    useEffect(() => {
+        const exp = browserOverlay.highlight?.expires_at;
+        if (!exp) return undefined;
+        const delay = Math.max(250, exp - Date.now());
+        const t = setTimeout(() => {
+            setBrowserOverlay((cur) => ({ ...cur, highlight: null }));
+        }, delay);
+        return () => clearTimeout(t);
+    }, [browserOverlay.highlight?.expires_at]);
+
+    useEffect(() => () => {
+        stopLive();
+        closeBrowser();
+    }, [stopLive, closeBrowser]);
 
     useEffect(() => {
         const title = room?.webinar?.title;
@@ -346,10 +461,36 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
     const applyStageCommand = useCallback((cmd) => {
         if (!cmd || !cmd.action) return;
-        if (cmd.action === 'go_to_slide' && typeof cmd.position === 'number') {
+        if (cmd.action === 'browser_ready' && cmd.browser?.browser_session_id) {
+            setBrowserSession(cmd.browser);
+            setBrowserError(null);
+            setBrowserOverlay((cur) => ({
+                ...cur,
+                url: cmd.browser.observation?.url || cur.url,
+                title: cmd.browser.observation?.title || cur.title,
+                status: 'ready',
+            }));
+            setStageMode('live_app');
+            setCtaOverlay(false);
+        } else if (cmd.action === 'switch_stage') {
+            if (cmd.mode === 'live_app') {
+                setStageMode('live_app');
+                if (cmd.url) {
+                    setBrowserOverlay((cur) => ({ ...cur, url: cmd.url }));
+                }
+            } else if (cmd.mode === 'slides') {
+                setStageMode('slides');
+                if (typeof cmd.position === 'number') {
+                    setSlideIndex(Math.max(0, cmd.position - 1));
+                }
+            }
+            setCtaOverlay(false);
+        } else if (cmd.action === 'go_to_slide' && typeof cmd.position === 'number') {
+            setStageMode('slides');
             setSlideIndex(Math.max(0, cmd.position - 1));
             setCtaOverlay(false);
         } else if (cmd.action === 'play_video') {
+            setStageMode('slides');
             if (typeof cmd.position === 'number') {
                 setSlideIndex(Math.max(0, cmd.position - 1));
             }
@@ -364,7 +505,10 @@ export function WebinarLiveRoom({ dryRun = false }) {
             }, 150);
         } else if (cmd.action === 'pause_video') {
             videoRef.current?.pause();
+        } else if (cmd.action === 'launch_live_poll' && cmd.poll) {
+            setActiveLivePoll(cmd.poll);
         } else if (cmd.action === 'launch_poll' && typeof cmd.position === 'number') {
+            setStageMode('slides');
             setSlideIndex(Math.max(0, cmd.position - 1));
         } else if (cmd.action === 'share_link' && cmd.link) {
             setSharedLinks((cur) => (cur.some((l) => l.url === cmd.link.url) ? cur : [...cur, cmd.link]));
@@ -384,6 +528,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
         } else if (cmd.action === 'show_cta') {
             setCtaOverlay(true);
         } else if (cmd.action === 'conclude') {
+            closeBrowser();
             setConcluded({
                 summary: cmd.summary || __('Thank you for joining this live demo!'),
                 score: cmd.qualification_score ?? null,
@@ -394,7 +539,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
             }
             setCtaOverlay(true);
         }
-    }, []);
+    }, [closeBrowser]);
 
     const persistTurn = useCallback(async (kind, content, { requestReply = false } = {}) => {
         const text = String(content || '').trim();
@@ -421,6 +566,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
             if (res?.data?.id) {
                 setTurns((cur) => cur.map((t) => (t.id === tempId ? res.data : t)));
             }
+            if (Array.isArray(res?.stage_commands)) {
+                res.stage_commands.forEach((cmd) => applyStageCommand(cmd));
+            }
             if (res?.reply?.id) {
                 setTurns((cur) => [...cur, res.reply]);
             }
@@ -428,7 +576,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
         } catch {
             return null;
         }
-    }, [apiPrefix, dryRun, token]);
+    }, [apiPrefix, applyStageCommand, dryRun, token]);
 
     const startLive = useCallback(async (attempt = 0) => {
         if (!room?.voice_available) {
@@ -777,25 +925,31 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }
     };
 
-    const votePoll = async (slideId, optionIndex) => {
-        if (dryRun) {
+    const votePoll = async (pollKeyOrSlideId, optionIndex, isLegacySlide = false) => {
+        if (dryRun && isLegacySlide) {
             setPolls((cur) => {
-                const prev = cur[slideId] || { counts: {}, total: 0, my_vote: null };
-                const counts = { ...(prev.counts || {}) };
+                const prev = cur[pollKeyOrSlideId] || { counts: [], total: 0, my_vote: null };
+                const counts = Array.isArray(prev.counts) ? [...prev.counts] : [];
                 if (prev.my_vote !== null && prev.my_vote !== undefined && (counts[prev.my_vote] || 0) > 0) {
                     counts[prev.my_vote] -= 1;
                 }
                 counts[optionIndex] = (counts[optionIndex] || 0) + 1;
-                const total = Object.values(counts).reduce((a, b) => a + b, 0);
-                return { ...cur, [slideId]: { counts, total, my_vote: optionIndex } };
+                const total = counts.reduce((a, b) => a + (b || 0), 0);
+                return { ...cur, [pollKeyOrSlideId]: { counts, total, my_vote: optionIndex } };
             });
             toast.success(__('Poll vote simulated in test mode.'));
             return;
         }
         try {
-            const res = await api('POST', `${apiPrefix}/polls/${slideId}/vote`, { token, option_index: optionIndex });
-            setPolls((cur) => ({ ...cur, [slideId]: res.data }));
-            toast.success(__('Vote recorded.'));
+            const res = isLegacySlide
+                ? await api('POST', `${apiPrefix}/polls/${pollKeyOrSlideId}/vote`, { token, option_index: optionIndex })
+                : await api('POST', `${apiPrefix}/component-polls/vote`, {
+                    ...(dryRun ? {} : { token }),
+                    poll_key: pollKeyOrSlideId,
+                    option_index: optionIndex,
+                });
+            setPolls((cur) => ({ ...cur, [pollKeyOrSlideId]: res.data }));
+            toast.success(dryRun ? __('Poll vote simulated in test mode.') : __('Vote recorded.'));
         } catch (err) {
             toast.error(humanError(err));
         }
@@ -1069,21 +1223,74 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
             {/* Viewport-locked Split Pane: Stage (left) + Native Chat & Voice Rail (right) */}
             <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
-                {/* LEFT PANE: Product Demo Stage */}
+                {/* LEFT PANE: Product Demo Stage (Real Live Piloted Software OR Canva-like Slides) */}
                 <section
                     className="flex min-h-0 flex-col bg-ground p-3 sm:p-5"
                     data-testid="webinar-stage"
                 >
-                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stroke bg-surface shadow-float">
-                        {/* Clean Stage Chrome Bar */}
-                        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline bg-fill-1/50 px-4 py-2.5">
-                            <div className="flex min-w-0 items-center gap-2 text-xs text-label-2">
-                                <Globe className="size-3.5 shrink-0 text-label-3" />
-                                <span className="truncate font-mono text-label-2">{productHost}</span>
+                    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stroke bg-surface shadow-float">
+                        {/* Stage Chrome Bar: Live URL / Mode Switcher / Action Pill */}
+                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-fill-1/50 px-4 py-2">
+                            <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-label-2">
+                                {stageMode === 'live_app' ? (
+                                    <>
+                                        <span className={cn('size-2 shrink-0 rounded-full', browserSession ? 'bg-success animate-pulse' : 'bg-label-4')} />
+                                        <Globe className="size-3.5 shrink-0 text-label-3" />
+                                        <span className="truncate font-mono text-label-1" data-testid="live-browser-url">
+                                            {browserOverlay.url || room.webinar.product_url || productHost}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <LayoutGrid className="size-3.5 shrink-0 text-label-3" />
+                                        <span className="truncate font-medium text-label-1">
+                                            {currentSlide?.title || room.webinar.title}
+                                        </span>
+                                    </>
+                                )}
                             </div>
                             <div className="flex shrink-0 items-center gap-2 text-xs text-label-3">
-                                <span className="hidden sm:inline">{__('Live demo with :agent', { agent: agentName })}</span>
-                                {slides.length > 0 && !concluded && (
+                                {browserOverlay.action_label && stageMode === 'live_app' && (
+                                    <Badge variant="outline" className="gap-1.5 border-primary/30 bg-primary/8 text-primary" data-testid="live-browser-action-pill">
+                                        <MousePointer2 className="size-3" />
+                                        <span className="max-w-48 truncate">{browserOverlay.action_label}</span>
+                                    </Badge>
+                                )}
+                                {/* Hybrid switcher when both live app & slides exist */}
+                                {room.webinar.demo_mode !== 'slides' && room.webinar.product_url && slides.length > 0 && !concluded && (
+                                    <div className="inline-flex items-center rounded-full border border-hairline bg-surface p-0.5" role="tablist">
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={stageMode === 'slides'}
+                                            onClick={() => setStageMode('slides')}
+                                            className={cn(
+                                                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                                                stageMode === 'slides' ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:text-label-1',
+                                            )}
+                                            data-testid="stage-switch-slides"
+                                        >
+                                            <LayoutGrid className="size-3" />{__('Slides')}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={stageMode === 'live_app'}
+                                            onClick={() => {
+                                                setStageMode('live_app');
+                                                if (!browserSession && !browserStarting) startBrowser();
+                                            }}
+                                            className={cn(
+                                                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                                                stageMode === 'live_app' ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:text-label-1',
+                                            )}
+                                            data-testid="stage-switch-live"
+                                        >
+                                            <MonitorPlay className="size-3" />{__('Live app')}
+                                        </button>
+                                    </div>
+                                )}
+                                {stageMode === 'slides' && slides.length > 0 && !concluded && (
                                     <Badge variant="outline" className="tabular-nums">
                                         {slideIndex + 1} / {slides.length}
                                     </Badge>
@@ -1091,8 +1298,11 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             </div>
                         </div>
 
-                        {/* Stage Canvas Interior (self-scrolling if tall, never stretches outer viewport) */}
-                        <div className="subtle-scroll flex min-h-0 flex-1 flex-col justify-center overflow-y-auto overscroll-contain p-6 sm:p-10">
+                        {/* Stage Canvas Interior */}
+                        <div className={cn(
+                            'subtle-scroll relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto overscroll-contain',
+                            stageMode === 'live_app' && browserSession?.stream_url && !concluded ? 'bg-fill-1/40 p-2 sm:p-3' : 'p-4 sm:p-6',
+                        )}>
                             {concluded ? (
                                 <div className="mx-auto grid max-w-md justify-items-center gap-4 text-center" data-testid="demo-concluded-card">
                                     <span className="grid size-14 place-items-center rounded-full bg-primary/10 text-primary">
@@ -1110,114 +1320,106 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                         </div>
                                     )}
                                 </div>
-                            ) : currentSlide ? (
-                                <div className="mx-auto grid w-full max-w-2xl gap-5">
-                                    <div className="flex items-center gap-2">
-                                        <Badge variant="outline">{__('Scene :n', { n: slideIndex + 1 })}</Badge>
-                                        <span className="text-xs text-label-3">{currentSlide.title}</span>
-                                    </div>
+                            ) : stageMode === 'live_app' ? (
+                                /* REAL LIVE PILOTED SOFTWARE STAGE (MJPEG Stream + 60fps Animated AI Cursor + Spotlight) */
+                                <div className="relative flex h-full w-full items-center justify-center" data-testid="live-browser-stage">
+                                    {browserSession?.stream_url ? (
+                                        <div className="relative aspect-video max-h-full w-full overflow-hidden rounded-xl border border-hairline bg-white shadow-sm">
+                                            <img
+                                                src={browserSession.stream_url}
+                                                alt={browserOverlay.title || room.webinar.title}
+                                                className="size-full object-contain select-none"
+                                                data-testid="live-browser-stream-img"
+                                            />
 
-                                    {currentSlide.kind === 'slide' && (
-                                        <div className="grid gap-4">
-                                            <h2 className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">
-                                                {currentSlide.content?.heading || currentSlide.title}
-                                            </h2>
-                                            {currentSlide.content?.bullets?.length > 0 && (
-                                                <ul className="grid gap-3 text-base leading-relaxed text-label-2">
-                                                    {currentSlide.content.bullets.filter(Boolean).map((b, i) => (
-                                                        <li key={i} className="flex items-start gap-3">
-                                                            <span className="mt-2.5 size-2 shrink-0 rounded-full bg-primary" />
-                                                            <span>{b}</span>
-                                                        </li>
-                                                    ))}
-                                                </ul>
+                                            {/* AI Spotlight Highlight Box */}
+                                            {browserOverlay.highlight && (
+                                                <div
+                                                    aria-hidden
+                                                    className="pointer-events-none absolute z-10 rounded-lg border-2 border-primary bg-primary/10 shadow-[0_0_0_4px_rgba(29,75,62,0.22)] transition-all duration-300"
+                                                    style={{
+                                                        left: `${(browserOverlay.highlight.x / 1280) * 100}%`,
+                                                        top: `${(browserOverlay.highlight.y / 720) * 100}%`,
+                                                        width: `${Math.max(2, (browserOverlay.highlight.w / 1280) * 100)}%`,
+                                                        height: `${Math.max(2, (browserOverlay.highlight.h / 720) * 100)}%`,
+                                                    }}
+                                                    data-testid="live-browser-highlight"
+                                                >
+                                                    {browserOverlay.highlight.label && (
+                                                        <span className="absolute -top-7 left-0 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground shadow">
+                                                            {browserOverlay.highlight.label}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             )}
-                                            {currentSlide.content?.highlight && (
-                                                <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm font-medium text-label-1">
-                                                    {currentSlide.content.highlight}
+
+                                            {/* Smooth 60fps Animated AI Cursor */}
+                                            {browserOverlay.cursor?.visible && (
+                                                <div
+                                                    aria-hidden
+                                                    className="pointer-events-none absolute z-20 transition-[left,top] duration-300 ease-out"
+                                                    style={{
+                                                        left: `${(browserOverlay.cursor.x / 1280) * 100}%`,
+                                                        top: `${(browserOverlay.cursor.y / 720) * 100}%`,
+                                                    }}
+                                                    data-testid="live-browser-cursor"
+                                                >
+                                                    {browserOverlay.cursor.clicking && (
+                                                        <span className="absolute -top-3 -left-3 size-7 animate-ping rounded-full bg-primary/50" />
+                                                    )}
+                                                    <svg width="22" height="22" viewBox="0 0 24 24" className="-translate-x-0.5 -translate-y-0.5 drop-shadow-md">
+                                                        <path d="M4 3l7.2 18 2.6-6.8L21 11.4 4 3z" fill="var(--primary, #1d4b3e)" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
+                                                    </svg>
+                                                    <span className="ml-4 -mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow">
+                                                        {agentName}{browserOverlay.cursor.label ? ` · ${browserOverlay.cursor.label}` : ''}
+                                                    </span>
                                                 </div>
                                             )}
                                         </div>
-                                    )}
-
-                                    {currentSlide.kind === 'tutorial_video' && (
-                                        <div className="grid gap-3">
-                                            <h2 className="text-xl font-semibold text-label-1">{currentSlide.title}</h2>
-                                            {currentSlide.video_url ? (
-                                                <video
-                                                    ref={videoRef}
-                                                    src={currentSlide.video_url}
-                                                    controls
-                                                    playsInline
-                                                    className="aspect-video w-full rounded-xl border border-hairline bg-black"
-                                                />
-                                            ) : (
-                                                <div className="grid aspect-video place-items-center rounded-xl border border-dashed border-stroke text-sm text-muted-foreground">
-                                                    {__('No video attached to this demo scene yet.')}
-                                                </div>
-                                            )}
+                                    ) : browserStarting ? (
+                                        <div className="grid aspect-video w-full place-items-center rounded-xl border border-hairline bg-fill-1/40 p-8 text-center">
+                                            <div className="grid justify-items-center gap-3">
+                                                <Loader2 className="size-7 animate-spin text-primary" />
+                                                <p className="text-sm font-semibold text-label-1">{__('Launching live product environment…')}</p>
+                                                <p className="text-xs text-label-2">{room.webinar.product_url}</p>
+                                            </div>
                                         </div>
-                                    )}
-
-                                    {currentSlide.kind === 'poll' && (
-                                        <div className="grid gap-4">
-                                            <h2 className="text-2xl font-semibold text-label-1">
-                                                {currentSlide.content?.question || currentSlide.title}
-                                            </h2>
-                                            <div className="grid gap-2.5">
-                                                {(currentSlide.content?.options || []).map((opt, idx) => {
-                                                    const count = pollTally?.counts?.[idx] ?? 0;
-                                                    const total = pollTally?.total ?? 0;
-                                                    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-                                                    const mine = pollTally?.my_vote === idx;
-                                                    return (
-                                                        <button
-                                                            key={idx}
-                                                            type="button"
-                                                            onClick={() => votePoll(currentSlide.id, idx)}
-                                                            className={cn(
-                                                                'relative overflow-hidden rounded-xl border p-3.5 text-left text-sm transition-colors',
-                                                                mine ? 'border-primary bg-primary/10 font-medium text-label-1' : 'border-stroke bg-surface hover:bg-fill-1',
-                                                            )}
-                                                        >
-                                                            {total > 0 && (
-                                                                <span
-                                                                    aria-hidden
-                                                                    className="pointer-events-none absolute inset-y-0 left-0 bg-primary/12 transition-[width] duration-300"
-                                                                    style={{ width: `${pct}%` }}
-                                                                />
-                                                            )}
-                                                            <div className="relative z-10 flex items-center justify-between gap-2">
-                                                                <span>{opt}</span>
-                                                                {total > 0 && <span className="tabular-nums text-xs text-label-2">{pct}% ({count})</span>}
-                                                            </div>
-                                                        </button>
-                                                    );
-                                                })}
+                                    ) : (
+                                        <div className="grid aspect-video w-full place-items-center rounded-xl border border-dashed border-stroke bg-fill-1/30 p-8 text-center">
+                                            <div className="grid max-w-md justify-items-center gap-3">
+                                                <span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary">
+                                                    <MonitorPlay className="size-5" />
+                                                </span>
+                                                <h2 className="text-base font-semibold text-label-1">
+                                                    {room.webinar.product_url ? __('Live product environment ready') : __('No application URL configured yet')}
+                                                </h2>
+                                                <p className="text-xs leading-relaxed text-label-2">
+                                                    {browserError || (room.webinar.product_url
+                                                        ? __('Click below to open the real product screen piloted by :agent.', { agent: agentName })
+                                                        : __('Set your application URL in Step 1 of the studio so :agent can pilot it live.', { agent: agentName }))}
+                                                </p>
+                                                {room.webinar.product_url && (
+                                                    <Button size="sm" onClick={startBrowser} data-testid="launch-live-browser-btn">
+                                                        <MonitorPlay className="size-3.5" />{__('Start live product screen')}
+                                                    </Button>
+                                                )}
                                             </div>
                                         </div>
                                     )}
-
-                                    {currentSlide.kind === 'cta' && (
-                                        <div className="grid justify-items-start gap-4">
-                                            <h2 className="text-2xl font-semibold text-label-1 sm:text-3xl">
-                                                {currentSlide.content?.heading || currentSlide.title}
-                                            </h2>
-                                            {currentSlide.content?.body && (
-                                                <p className="max-w-xl text-sm leading-relaxed text-label-2">{currentSlide.content.body}</p>
-                                            )}
-                                            <Button
-                                                onClick={() => openSmartLink({
-                                                    id: 'cta',
-                                                    label: currentSlide.content?.button_label || cta?.label || __('Continue'),
-                                                    url: currentSlide.content?.button_url || cta?.url,
-                                                })}
-                                            >
-                                                <ExternalLink className="size-4" />
-                                                {currentSlide.content?.button_label || cta?.label || __('Continue')}
-                                            </Button>
-                                        </div>
-                                    )}
+                                </div>
+                            ) : currentSlide ? (
+                                /* RICH CANVA-LIKE 16:9 SLIDE PRESENTATION STAGE */
+                                <div className="mx-auto w-full max-w-4xl">
+                                    <SlideCanvas
+                                        slide={currentSlide}
+                                        company={room.company}
+                                        mode="live"
+                                        videoRef={videoRef}
+                                        polls={polls}
+                                        onVotePoll={(key, idx, isLegacy) => votePoll(key, idx, isLegacy)}
+                                        onOpenLink={openSmartLink}
+                                        fallbackCta={cta}
+                                    />
                                 </div>
                             ) : (
                                 <div className="mx-auto grid max-w-xl gap-5">
@@ -1233,8 +1435,19 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 </div>
                             )}
 
+                            {/* Floating Quick Live Poll Overlay (triggered during a live software demo) */}
+                            {activeLivePoll && !concluded && (
+                                <LivePollOverlay
+                                    poll={activeLivePoll}
+                                    tally={polls[activeLivePoll.poll_key]}
+                                    onVote={(key, idx) => votePoll(key, idx, false)}
+                                    onDismiss={() => setActiveLivePoll(null)}
+                                />
+                            )}
+
+                            {/* End-of-demo / On-demand Closing CTA Card */}
                             {ctaOverlay && !concluded && cta?.label && cta?.url && (
-                                <div className="mx-auto mt-6 flex w-full max-w-2xl flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
+                                <div className="mx-auto mt-4 flex w-full max-w-4xl flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
                                     <div>
                                         <p className="text-sm font-semibold text-label-1">{cta.label}</p>
                                         {cta.description && <p className="text-xs text-label-2">{cta.description}</p>}
@@ -1246,8 +1459,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             )}
                         </div>
 
-                        {/* Stage Footer Navigation */}
-                        {slides.length > 1 && !concluded && (
+                        {/* Stage Footer Navigation (shown in Slides view when > 1 slide) */}
+                        {stageMode === 'slides' && slides.length > 1 && !concluded && (
                             <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline bg-surface px-4 py-2.5">
                                 <Button
                                     variant="ghost"

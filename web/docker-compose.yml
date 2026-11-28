@@ -59,6 +59,9 @@ services:
       MEDIA_S3_BUCKET: "${MEDIA_S3_BUCKET:-agent-formation}"
       # The search index of the assistant of the learners (lot 7).
       QDRANT_URL: "${QDRANT_URL:-http://qdrant:6333}"
+      # Live AI Demo Browser runner (isolated Chromium sessions for real-time SaaS piloting).
+      DEMO_BROWSER_URL: "${DEMO_BROWSER_URL:-http://demo-browser:3100}"
+      DEMO_BROWSER_SECRET: "${DEMO_BROWSER_SECRET:-${JWT_TOKEN}}"
     # PHP moves a request body over 16 KB to a temporary file. In memory, the
     # screenshots of the Claude relay never reach a disk (docker/nginx.conf).
     tmpfs:
@@ -134,6 +137,34 @@ services:
     depends_on:
       app:
         condition: service_healthy
+
+  # Live AI Demo Browser runner (Node 22 + Chromium + Playwright Core).
+  # Never published outside the compose network; Nginx proxies only signed session streams.
+  demo-browser:
+    build:
+      context: ../demo-browser
+    container_name: agent_formation_demo_browser
+    init: true
+    restart: unless-stopped
+    cpus: "${DEMO_BROWSER_CPUS:-2}"
+    cpu_shares: 512
+    mem_limit: "${DEMO_BROWSER_MEM_LIMIT:-2g}"
+    memswap_limit: "${DEMO_BROWSER_MEMSWAP_LIMIT:-2560m}"
+    oom_score_adj: 400
+    shm_size: 512m
+    env_file:
+      - .env
+    environment:
+      PORT: "3100"
+      DEMO_BROWSER_SECRET: "${DEMO_BROWSER_SECRET:-${JWT_TOKEN}}"
+      DEMO_BROWSER_MAX_SESSIONS: "${DEMO_BROWSER_MAX_SESSIONS:-6}"
+      DEMO_BROWSER_ALLOW_PRIVATE_HOSTS: "${DEMO_BROWSER_ALLOW_PRIVATE_HOSTS:-false}"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
 
   # Piper, the local voice-over, only with `--profile piper`. Its address for the
   # back office: http://piper:5000. Nothing published outside the network.

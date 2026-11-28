@@ -44,6 +44,22 @@ final class Webinars
     public const SLIDE_CTA = 'cta';
     public const SLIDE_KINDS = [self::SLIDE_EDITORIAL, self::SLIDE_VIDEO, self::SLIDE_POLL, self::SLIDE_CTA];
 
+    public const MODE_LIVE_DEMO = 'live_demo';
+    public const MODE_SLIDES = 'slides';
+    public const MODE_HYBRID = 'hybrid';
+    public const DEMO_MODES = [self::MODE_LIVE_DEMO, self::MODE_SLIDES, self::MODE_HYBRID];
+
+    public const SLIDE_THEMES = ['editorial_light', 'executive_dark', 'brand_gradient', 'split_contrast', 'bento_soft', 'minimal_paper'];
+    public const SLIDE_LAYOUTS = ['hero', 'split_media', 'kpi_grid', 'cards_grid', 'full_media', 'comparison', 'freeform'];
+    public const SLIDE_BLOCK_TYPES = ['heading', 'text', 'bullets', 'metrics', 'library_video', 'image', 'quote', 'poll', 'cta'];
+
+    /** @var list<string> */
+    public const DEFAULT_FORBIDDEN_ACTIONS = [
+        'Ne jamais supprimer de données, d’utilisateurs ou de projets existants',
+        'Ne pas modifier la facturation, les moyens de paiement ou les paramètres de sécurité',
+        'Ne pas soumettre de formulaires irréversibles ou envoyer d’e-mails externes',
+    ];
+
     public const SLIDES_MAX = 40;
     public const TITLE_MAX = 160;
     public const SUBTITLE_MAX = 260;
@@ -166,6 +182,17 @@ final class Webinars
         $agentName = self::cleanAgentName($input['agent_name'] ?? self::DEFAULT_AGENT_NAME);
         $language = self::cleanLanguage($input['language'] ?? self::DEFAULT_LANGUAGE);
         $productUrl = self::cleanProductUrl($input['product_url'] ?? null);
+        $liveDemoConfig = self::cleanLiveDemoConfig($input['live_demo_config'] ?? null, $productUrl, null);
+        if ($productUrl === null && !empty($liveDemoConfig['target_url'])) {
+            $productUrl = (string) $liveDemoConfig['target_url'];
+        }
+        $hasInitialSlides = isset($input['slides']) && is_array($input['slides']) && $input['slides'] !== [];
+        $hasTargetUrl = $productUrl !== null && $productUrl !== '';
+        $defaultMode = $hasInitialSlides
+            ? ($hasTargetUrl ? self::MODE_HYBRID : self::MODE_SLIDES)
+            : self::MODE_LIVE_DEMO;
+        $demoMode = self::cleanDemoMode($input['demo_mode'] ?? $defaultMode);
+        $livePolls = self::cleanLivePolls($input['live_polls'] ?? null);
         $demoPlan = self::optionalText($input['demo_plan'] ?? null, 8000);
         $qualificationQuestions = array_key_exists('qualification_questions', $input)
             ? self::cleanQualificationQuestions($input['qualification_questions'])
@@ -196,7 +223,10 @@ final class Webinars
             'voice' => $voice,
             'agent_name' => $agentName,
             'language' => $language,
+            'demo_mode' => $demoMode,
             'product_url' => $productUrl,
+            'live_demo_config_json' => json_encode($liveDemoConfig, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'live_polls_json' => json_encode($livePolls, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'demo_plan' => $demoPlan,
             'qualification_questions_json' => json_encode($qualificationQuestions, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'smart_links_json' => json_encode($smartLinks, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -291,8 +321,36 @@ final class Webinars
         if (array_key_exists('language', $changes)) {
             $updates['language'] = self::cleanLanguage($changes['language']);
         }
+        if (array_key_exists('demo_mode', $changes)) {
+            $updates['demo_mode'] = self::cleanDemoMode($changes['demo_mode']);
+        }
         if (array_key_exists('product_url', $changes)) {
             $updates['product_url'] = self::cleanProductUrl($changes['product_url']);
+        }
+        if (array_key_exists('live_demo_config', $changes) || array_key_exists('product_url', $changes)) {
+            $rawRowCfg = $this->db->fetchOne(
+                'SELECT live_demo_config_json FROM webinar WHERE id = ? AND workspace_id = ?',
+                [Uuid::fromString($id)->getBytes(), $workspace->getId()->getValue()->getBytes()],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            $existingRawCfg = is_string($rawRowCfg) ? json_decode($rawRowCfg, true) : null;
+            $fallbackUrl = array_key_exists('product_url', $updates) ? $updates['product_url'] : ($current['product_url'] ?? null);
+            $incomingCfg = array_key_exists('live_demo_config', $changes)
+                ? $changes['live_demo_config']
+                : (is_array($existingRawCfg) ? $existingRawCfg : []);
+            $cleanedCfg = self::cleanLiveDemoConfig(
+                $incomingCfg,
+                is_string($fallbackUrl) ? $fallbackUrl : null,
+                is_array($existingRawCfg) ? $existingRawCfg : null,
+            );
+            $updates['live_demo_config_json'] = json_encode($cleanedCfg, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if (!array_key_exists('product_url', $updates) && !empty($cleanedCfg['target_url'])) {
+                $updates['product_url'] = (string) $cleanedCfg['target_url'];
+            }
+        }
+        if (array_key_exists('live_polls', $changes)) {
+            $lp = self::cleanLivePolls($changes['live_polls']);
+            $updates['live_polls_json'] = json_encode($lp, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
         if (array_key_exists('demo_plan', $changes)) {
             $updates['demo_plan'] = self::optionalText($changes['demo_plan'], 8000);
@@ -434,7 +492,10 @@ final class Webinars
             'voice' => $source['voice'],
             'agent_name' => $source['agent_name'],
             'language' => $source['language'],
+            'demo_mode' => $source['demo_mode'] ?? self::MODE_LIVE_DEMO,
             'product_url' => $source['product_url'],
+            'live_demo_config' => $source['live_demo_config'] ?? null,
+            'live_polls' => $source['live_polls'] ?? [],
             'demo_plan' => $source['demo_plan'],
             'qualification_questions' => $source['qualification_questions'],
             'smart_links' => $source['smart_links'],
@@ -1135,6 +1196,33 @@ final class Webinars
                 $mediaBytes = Uuid::fromString($mid)->getBytes();
             }
 
+            // Validate any embedded library_video blocks inside rich slides against workspace ownership.
+            if (is_array($content['blocks'] ?? null)) {
+                foreach ($content['blocks'] as $blk) {
+                    if (!is_array($blk) || ($blk['type'] ?? '') !== 'library_video') {
+                        continue;
+                    }
+                    $bMid = is_string($blk['media_asset_id'] ?? null) ? trim($blk['media_asset_id']) : '';
+                    if ($bMid === '') {
+                        continue;
+                    }
+                    if (!Uuid::isValid($bMid)) {
+                        throw new InvalidArgumentException('Identifiant de vidéo de bibliothèque invalide dans la diapositive.');
+                    }
+                    $found = (bool) $this->db->fetchOne(
+                        'SELECT 1 FROM media_asset WHERE id = ? AND workspace_id = ?',
+                        [Uuid::fromString($bMid)->getBytes(), $wsBytes],
+                        [ParameterType::BINARY, ParameterType::BINARY],
+                    );
+                    if (!$found) {
+                        throw new InvalidArgumentException('La vidéo sélectionnée dans la diapositive n’appartient pas à cette entreprise.');
+                    }
+                    if ($mediaBytes === null) {
+                        $mediaBytes = Uuid::fromString($bMid)->getBytes();
+                    }
+                }
+            }
+
             $cleaned[] = [
                 'id' => Uuid::uuid7()->getBytes(),
                 'workspace_id' => $wsBytes,
@@ -1191,6 +1279,9 @@ final class Webinars
             'language' => is_string($row['language'] ?? null) && trim($row['language']) !== ''
                 ? trim($row['language'])
                 : self::DEFAULT_LANGUAGE,
+            'demo_mode' => is_string($row['demo_mode'] ?? null) && in_array($row['demo_mode'], self::DEMO_MODES, true)
+                ? (string) $row['demo_mode']
+                : self::MODE_LIVE_DEMO,
             'product_url' => is_string($row['product_url'] ?? null) && trim($row['product_url']) !== ''
                 ? trim($row['product_url'])
                 : null,
@@ -1269,10 +1360,21 @@ final class Webinars
         $embedConfig = is_string($row['embed_config_json'] ?? null)
             ? json_decode($row['embed_config_json'], true)
             : null;
+        $rawLiveDemoConfig = is_string($row['live_demo_config_json'] ?? null)
+            ? json_decode($row['live_demo_config_json'], true)
+            : null;
+        $livePolls = is_string($row['live_polls_json'] ?? null)
+            ? json_decode($row['live_polls_json'], true)
+            : null;
 
         return $this->summaryView($row) + [
             'description' => is_string($row['description']) ? $row['description'] : '',
             'demo_plan' => is_string($row['demo_plan'] ?? null) ? $row['demo_plan'] : '',
+            'live_demo_config' => self::publicLiveDemoConfig(
+                is_array($rawLiveDemoConfig) ? $rawLiveDemoConfig : null,
+                is_string($row['product_url'] ?? null) ? $row['product_url'] : null,
+            ),
+            'live_polls' => is_array($livePolls) ? array_values($livePolls) : [],
             'qualification_questions' => is_array($qualificationQuestions) ? array_values($qualificationQuestions) : self::DEFAULT_QUALIFICATION_QUESTIONS,
             'smart_links' => is_array($smartLinks) ? array_values($smartLinks) : [],
             'kb_folder_id' => is_string($row['kb_folder_id'] ?? null) ? Uuid::fromBytes($row['kb_folder_id'])->toString() : null,
@@ -1396,11 +1498,124 @@ final class Webinars
             }
         }
 
-        return [
+        $theme = is_string($raw['theme'] ?? null) && in_array($raw['theme'], self::SLIDE_THEMES, true)
+            ? $raw['theme']
+            : 'editorial_light';
+        $layout = is_string($raw['layout'] ?? null) && in_array($raw['layout'], self::SLIDE_LAYOUTS, true)
+            ? $raw['layout']
+            : 'split_media';
+        $accent = is_string($raw['accent'] ?? null) && preg_match('/\A#[0-9a-fA-F]{6}\z/', trim($raw['accent'])) === 1
+            ? strtolower(trim($raw['accent']))
+            : null;
+        $eyebrow = is_string($raw['eyebrow'] ?? null) ? mb_substr(trim($raw['eyebrow']), 0, 60) : '';
+        $subheading = is_string($raw['subheading'] ?? null) ? mb_substr(trim($raw['subheading']), 0, 320) : '';
+
+        $blocks = [];
+        if (isset($raw['blocks']) && is_array($raw['blocks'])) {
+            foreach (array_slice($raw['blocks'], 0, 12) as $idx => $blk) {
+                if (!is_array($blk)) {
+                    continue;
+                }
+                $type = is_string($blk['type'] ?? null) ? strtolower(trim($blk['type'])) : '';
+                if (!in_array($type, self::SLIDE_BLOCK_TYPES, true)) {
+                    continue;
+                }
+                $bid = is_string($blk['id'] ?? null) && trim($blk['id']) !== ''
+                    ? mb_substr(preg_replace('/[^a-zA-Z0-9_-]/', '', trim($blk['id'])) ?: ('blk_' . ($idx + 1)), 0, 48)
+                    : ('blk_' . ($idx + 1));
+                $slot = is_string($blk['slot'] ?? null) && in_array($blk['slot'], ['main', 'media', 'full'], true)
+                    ? $blk['slot']
+                    : (in_array($type, ['library_video', 'image'], true) ? 'media' : 'main');
+
+                $cleanedBlock = ['id' => $bid, 'type' => $type, 'slot' => $slot];
+                if ($type === 'heading') {
+                    $cleanedBlock['text'] = is_string($blk['text'] ?? null) ? mb_substr(trim($blk['text']), 0, 200) : '';
+                    $cleanedBlock['size'] = in_array($blk['size'] ?? 'md', ['sm', 'md', 'lg'], true) ? $blk['size'] : 'md';
+                } elseif ($type === 'text') {
+                    $cleanedBlock['text'] = is_string($blk['text'] ?? null) ? mb_substr(trim($blk['text']), 0, 1400) : '';
+                } elseif ($type === 'bullets') {
+                    $items = [];
+                    if (is_array($blk['items'] ?? null)) {
+                        foreach (array_slice($blk['items'], 0, 8) as $it) {
+                            if (is_string($it) && trim($it) !== '') {
+                                $items[] = mb_substr(trim($it), 0, 260);
+                            }
+                        }
+                    }
+                    $cleanedBlock['items'] = $items;
+                } elseif ($type === 'metrics') {
+                    $items = [];
+                    if (is_array($blk['items'] ?? null)) {
+                        foreach (array_slice($blk['items'], 0, 4) as $it) {
+                            if (!is_array($it)) {
+                                continue;
+                            }
+                            $val = is_string($it['value'] ?? null) ? mb_substr(trim($it['value']), 0, 32) : '';
+                            $lbl = is_string($it['label'] ?? null) ? mb_substr(trim($it['label']), 0, 80) : '';
+                            if ($val !== '' || $lbl !== '') {
+                                $items[] = ['value' => $val, 'label' => $lbl];
+                            }
+                        }
+                    }
+                    $cleanedBlock['items'] = $items;
+                } elseif ($type === 'library_video') {
+                    $mid = is_string($blk['media_asset_id'] ?? null) && Uuid::isValid(trim($blk['media_asset_id']))
+                        ? trim($blk['media_asset_id'])
+                        : null;
+                    $cleanedBlock['media_asset_id'] = $mid;
+                    $cleanedBlock['title'] = is_string($blk['title'] ?? null) ? mb_substr(trim($blk['title']), 0, 160) : '';
+                    $cleanedBlock['caption'] = is_string($blk['caption'] ?? null) ? mb_substr(trim($blk['caption']), 0, 220) : '';
+                    $cleanedBlock['autoplay'] = (bool) ($blk['autoplay'] ?? false);
+                } elseif ($type === 'image') {
+                    $imgUrl = is_string($blk['url'] ?? null) ? trim($blk['url']) : '';
+                    if ($imgUrl !== '' && !preg_match('#\Ahttps?://#i', $imgUrl) && !str_starts_with($imgUrl, '/')) {
+                        $imgUrl = '';
+                    }
+                    $cleanedBlock['url'] = mb_substr($imgUrl, 0, 600);
+                    $cleanedBlock['caption'] = is_string($blk['caption'] ?? null) ? mb_substr(trim($blk['caption']), 0, 220) : '';
+                    $cleanedBlock['fit'] = in_array($blk['fit'] ?? 'cover', ['cover', 'contain'], true) ? $blk['fit'] : 'cover';
+                } elseif ($type === 'quote') {
+                    $cleanedBlock['text'] = is_string($blk['text'] ?? null) ? mb_substr(trim($blk['text']), 0, 500) : '';
+                    $cleanedBlock['author'] = is_string($blk['author'] ?? null) ? mb_substr(trim($blk['author']), 0, 120) : '';
+                } elseif ($type === 'poll') {
+                    $opts = [];
+                    if (is_array($blk['options'] ?? null)) {
+                        foreach (array_slice($blk['options'], 0, 6) as $opt) {
+                            if (is_string($opt) && trim($opt) !== '') {
+                                $opts[] = mb_substr(trim($opt), 0, 140);
+                            }
+                        }
+                    }
+                    $cleanedBlock['question'] = is_string($blk['question'] ?? null) ? mb_substr(trim($blk['question']), 0, 260) : '';
+                    $cleanedBlock['options'] = $opts;
+                } elseif ($type === 'cta') {
+                    $ctaUrl = is_string($blk['url'] ?? null) ? trim($blk['url']) : '';
+                    if ($ctaUrl !== '' && !preg_match('#\Ahttps?://#i', $ctaUrl) && !str_starts_with($ctaUrl, '/')) {
+                        $ctaUrl = '';
+                    }
+                    $cleanedBlock['label'] = is_string($blk['label'] ?? null) ? mb_substr(trim($blk['label']), 0, 80) : '';
+                    $cleanedBlock['url'] = mb_substr($ctaUrl, 0, 500);
+                    $cleanedBlock['description'] = is_string($blk['description'] ?? null) ? mb_substr(trim($blk['description']), 0, 260) : '';
+                }
+                $blocks[] = $cleanedBlock;
+            }
+        }
+
+        $out = [
             'heading' => is_string($raw['heading'] ?? null) ? mb_substr(trim($raw['heading']), 0, 200) : '',
             'bullets' => $bullets,
             'highlight' => is_string($raw['highlight'] ?? null) ? mb_substr(trim($raw['highlight']), 0, 300) : '',
         ];
+        if (isset($raw['theme']) || isset($raw['layout']) || isset($raw['blocks']) || $eyebrow !== '' || $subheading !== '' || $accent !== null) {
+            $out['theme'] = $theme;
+            $out['layout'] = $layout;
+            $out['accent'] = $accent;
+            $out['eyebrow'] = $eyebrow;
+            $out['subheading'] = $subheading;
+            $out['blocks'] = $blocks;
+        }
+
+        return $out;
     }
 
     /** @return array<string,mixed>|null */
@@ -1559,6 +1774,185 @@ final class Webinars
         }
 
         return mb_substr($lang, 0, 16);
+    }
+
+    private static function cleanDemoMode(mixed $raw): string
+    {
+        $mode = is_string($raw) ? strtolower(trim($raw)) : self::MODE_LIVE_DEMO;
+        if (!in_array($mode, self::DEMO_MODES, true)) {
+            throw new InvalidArgumentException('Mode de démonstration invalide (live_demo, slides ou hybrid).');
+        }
+
+        return $mode;
+    }
+
+    /**
+     * Validates and sanitizes live software piloting configuration, encrypting any newly provided sandbox password.
+     *
+     * @param array<string,mixed>|null $existingRaw
+     * @return array<string,mixed>
+     */
+    private static function cleanLiveDemoConfig(mixed $raw, ?string $fallbackProductUrl, ?array $existingRaw): array
+    {
+        $in = is_array($raw) ? $raw : [];
+        $targetUrl = array_key_exists('target_url', $in)
+            ? self::cleanProductUrl($in['target_url'])
+            : ($fallbackProductUrl ?: (is_string($existingRaw['target_url'] ?? null) ? $existingRaw['target_url'] : null));
+
+        $allowed = [];
+        if (is_array($in['allowed_domains'] ?? null)) {
+            foreach (array_slice($in['allowed_domains'], 0, 12) as $d) {
+                if (!is_string($d)) {
+                    continue;
+                }
+                $clean = strtolower(trim((string) preg_replace('#\Ahttps?://#i', '', $d)));
+                $clean = explode('/', $clean)[0];
+                $clean = explode(':', $clean)[0];
+                if ($clean !== '' && preg_match('/\A[a-z0-9.-]+\z/', $clean) === 1) {
+                    $allowed[] = mb_substr($clean, 0, 160);
+                }
+            }
+        } elseif (is_array($existingRaw['allowed_domains'] ?? null) && !array_key_exists('allowed_domains', $in)) {
+            $allowed = array_values(array_filter($existingRaw['allowed_domains'], 'is_string'));
+        }
+        if ($targetUrl !== null) {
+            $host = strtolower((string) parse_url($targetUrl, PHP_URL_HOST));
+            if ($host !== '' && !in_array($host, $allowed, true)) {
+                array_unshift($allowed, $host);
+            }
+        }
+        $allowed = array_values(array_unique($allowed));
+
+        $guideSteps = [];
+        if (isset($in['guide_steps']) && is_array($in['guide_steps'])) {
+            foreach (array_slice($in['guide_steps'], 0, 15) as $idx => $st) {
+                if (!is_array($st)) {
+                    continue;
+                }
+                $title = is_string($st['title'] ?? null) ? mb_substr(trim($st['title']), 0, 140) : '';
+                $goal = is_string($st['goal'] ?? null) ? mb_substr(trim($st['goal']), 0, 400) : '';
+                $urlHint = is_string($st['url_hint'] ?? null) ? mb_substr(trim($st['url_hint']), 0, 260) : '';
+                if ($title === '' && $goal === '') {
+                    continue;
+                }
+                $sid = is_string($st['id'] ?? null) && trim($st['id']) !== ''
+                    ? mb_substr(preg_replace('/[^a-zA-Z0-9_-]/', '', trim($st['id'])) ?: ('step_' . ($idx + 1)), 0, 48)
+                    : ('step_' . ($idx + 1));
+                $guideSteps[] = ['id' => $sid, 'title' => $title ?: ('Étape ' . ($idx + 1)), 'goal' => $goal, 'url_hint' => $urlHint];
+            }
+        } elseif (is_array($existingRaw['guide_steps'] ?? null) && !array_key_exists('guide_steps', $in)) {
+            $guideSteps = $existingRaw['guide_steps'];
+        }
+
+        $forbidden = [];
+        if (isset($in['forbidden_actions']) && is_array($in['forbidden_actions'])) {
+            foreach (array_slice($in['forbidden_actions'], 0, 15) as $fa) {
+                if (is_string($fa) && trim($fa) !== '') {
+                    $forbidden[] = mb_substr(trim($fa), 0, 240);
+                }
+            }
+        } elseif (is_array($existingRaw['forbidden_actions'] ?? null) && !array_key_exists('forbidden_actions', $in)) {
+            $forbidden = $existingRaw['forbidden_actions'];
+        } else {
+            $forbidden = self::DEFAULT_FORBIDDEN_ACTIONS;
+        }
+
+        $loginUrl = array_key_exists('login_url', $in)
+            ? self::cleanProductUrl($in['login_url'])
+            : (is_string($existingRaw['login_url'] ?? null) ? $existingRaw['login_url'] : null);
+        $demoUser = array_key_exists('demo_username', $in)
+            ? mb_substr(trim((string) ($in['demo_username'] ?? '')), 0, 180)
+            : (is_string($existingRaw['demo_username'] ?? null) ? $existingRaw['demo_username'] : '');
+
+        $passwordEnc = is_string($existingRaw['demo_password_enc'] ?? null) ? $existingRaw['demo_password_enc'] : null;
+        if (!empty($in['clear_demo_password'])) {
+            $passwordEnc = null;
+        } elseif (is_string($in['demo_password'] ?? null) && trim($in['demo_password']) !== '') {
+            $passwordEnc = DemoBrowserClient::encryptSecret(mb_substr($in['demo_password'], 0, 200));
+        }
+
+        return [
+            'target_url' => $targetUrl,
+            'allowed_domains' => $allowed,
+            'allow_improvisation' => array_key_exists('allow_improvisation', $in)
+                ? (bool) $in['allow_improvisation']
+                : (bool) ($existingRaw['allow_improvisation'] ?? true),
+            'auto_login' => array_key_exists('auto_login', $in)
+                ? (bool) $in['auto_login']
+                : (bool) ($existingRaw['auto_login'] ?? false),
+            'login_url' => $loginUrl,
+            'demo_username' => $demoUser,
+            'demo_password_enc' => $passwordEnc,
+            'guide_steps' => $guideSteps,
+            'forbidden_actions' => $forbidden,
+        ];
+    }
+
+    /**
+     * Public/Studio-safe view of `live_demo_config`: never returns `demo_password_enc`.
+     *
+     * @param array<string,mixed>|null $raw
+     * @return array<string,mixed>
+     */
+    public static function publicLiveDemoConfig(?array $raw, ?string $fallbackProductUrl = null): array
+    {
+        $cfg = is_array($raw) ? $raw : [];
+        $target = is_string($cfg['target_url'] ?? null) && trim($cfg['target_url']) !== ''
+            ? trim($cfg['target_url'])
+            : ($fallbackProductUrl ?: null);
+        $allowed = is_array($cfg['allowed_domains'] ?? null) ? array_values($cfg['allowed_domains']) : [];
+        if ($target !== null && $allowed === []) {
+            $host = strtolower((string) parse_url($target, PHP_URL_HOST));
+            if ($host !== '') {
+                $allowed = [$host];
+            }
+        }
+
+        return [
+            'target_url' => $target,
+            'allowed_domains' => $allowed,
+            'allow_improvisation' => (bool) ($cfg['allow_improvisation'] ?? true),
+            'auto_login' => (bool) ($cfg['auto_login'] ?? false),
+            'login_url' => is_string($cfg['login_url'] ?? null) ? $cfg['login_url'] : null,
+            'demo_username' => is_string($cfg['demo_username'] ?? null) ? $cfg['demo_username'] : '',
+            'has_demo_password' => is_string($cfg['demo_password_enc'] ?? null) && $cfg['demo_password_enc'] !== '',
+            'guide_steps' => is_array($cfg['guide_steps'] ?? null) ? array_values($cfg['guide_steps']) : [],
+            'forbidden_actions' => is_array($cfg['forbidden_actions'] ?? null)
+                ? array_values($cfg['forbidden_actions'])
+                : self::DEFAULT_FORBIDDEN_ACTIONS,
+        ];
+    }
+
+    /** @return list<array{id:string,question:string,options:list<string>}> */
+    private static function cleanLivePolls(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        foreach (array_slice($raw, 0, 10) as $idx => $p) {
+            if (!is_array($p)) {
+                continue;
+            }
+            $question = is_string($p['question'] ?? null) ? mb_substr(trim($p['question']), 0, 260) : '';
+            $options = [];
+            if (is_array($p['options'] ?? null)) {
+                foreach (array_slice($p['options'], 0, 6) as $opt) {
+                    if (is_string($opt) && trim($opt) !== '') {
+                        $options[] = mb_substr(trim($opt), 0, 140);
+                    }
+                }
+            }
+            if ($question === '' || count($options) < 2) {
+                continue;
+            }
+            $pid = is_string($p['id'] ?? null) && trim($p['id']) !== ''
+                ? mb_substr(preg_replace('/[^a-zA-Z0-9_-]/', '', trim($p['id'])) ?: ('poll_' . ($idx + 1)), 0, 48)
+                : ('poll_' . ($idx + 1));
+            $out[] = ['id' => $pid, 'question' => $question, 'options' => $options];
+        }
+
+        return $out;
     }
 
     private static function cleanProductUrl(mixed $raw): ?string

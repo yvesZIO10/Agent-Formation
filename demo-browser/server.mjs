@@ -1,0 +1,987 @@
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import http from 'node:http';
+import net from 'node:net';
+import { chromium } from 'playwright-core';
+
+const PORT = Number(process.env.PORT || 3100);
+const CHROMIUM_PATH = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
+const CONTROL_SECRET = (process.env.DEMO_BROWSER_SECRET || '').trim();
+const ALLOW_PRIVATE_HOSTS = String(process.env.DEMO_BROWSER_ALLOW_PRIVATE_HOSTS || 'false').toLowerCase() === 'true';
+const MAX_SESSIONS = Math.max(1, Number(process.env.DEMO_BROWSER_MAX_SESSIONS || 8));
+const SESSION_TTL_MS = Math.max(60_000, Number(process.env.DEMO_BROWSER_SESSION_TTL_MS || 15 * 60 * 1000));
+const VIEWPORT = { width: 1280, height: 720 };
+
+/** Inject into every demo page: keep links/popups in the single streamed tab and block print dialogs. */
+const PAGE_GUARD_SCRIPT = `(() => {
+  const stayHere = (u) => {
+    if (u) {
+      try { location.href = new URL(String(u), location.href).href; } catch {}
+    }
+    return window;
+  };
+  window.open = (u) => stayHere(u);
+  const keepSameTab = (e) => {
+    const el = e.target && e.target.closest && e.target.closest('a[target], form[target]');
+    if (el && el.target && el.target !== '_self') el.target = '_self';
+  };
+  document.addEventListener('click', keepSameTab, true);
+  document.addEventListener('submit', keepSameTab, true);
+  window.print = () => {};
+})();`;
+
+const SAFE_KEYS = new Set([
+    'Enter', 'Escape', 'Tab', 'Backspace', 'Delete', 'Space', ' ',
+    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown',
+]);
+
+function timingEqual(a, b) {
+    const ba = Buffer.from(String(a || ''), 'utf8');
+    const bb = Buffer.from(String(b || ''), 'utf8');
+    if (ba.length === 0 || ba.length !== bb.length) return false;
+    return crypto.timingSafeEqual(ba, bb);
+}
+
+function ipToInt(ip) {
+    return ip.split('.').reduce((acc, oct) => ((acc << 8) | Number(oct)) >>> 0, 0);
+}
+
+function isMetadataIp(ip) {
+    if (net.isIPv4(ip)) {
+        const n = ipToInt(ip);
+        // 169.254.0.0/16 (link-local / cloud metadata), 100.64.0.0/10 (CGNAT / metadata)
+        return (n & 0xffff0000) === 0xa9fe0000 || (n & 0xffc00000) === 0x64400000;
+    }
+    const low = ip.toLowerCase();
+    return low.startsWith('fe80:') || low.startsWith('fd00:ec2:') || low.startsWith('::ffff:169.254.');
+}
+
+function isPrivateOrLoopbackIp(ip) {
+    if (net.isIPv4(ip)) {
+        const n = ipToInt(ip);
+        return (
+            (n & 0xff000000) === 0x0a000000 // 10.0.0.0/8
+            || (n & 0xff000000) === 0x7f000000 // 127.0.0.0/8
+            || (n & 0xff000000) === 0x00000000 // 0.0.0.0/8
+            || (n & 0xfff00000) === 0xac100000 // 172.16.0.0/12
+            || (n & 0xffff0000) === 0xc0a80000 // 192.168.0.0/16
+            || isMetadataIp(ip)
+        );
+    }
+    const low = ip.toLowerCase();
+    return (
+        low === '::1'
+        || low === '::'
+        || low.startsWith('fc')
+        || low.startsWith('fd')
+        || low.startsWith('::ffff:127.')
+        || low.startsWith('::ffff:10.')
+        || low.startsWith('::ffff:192.168.')
+        || isMetadataIp(ip)
+    );
+}
+
+function normalizeHost(raw) {
+    return String(raw || '').trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
+}
+
+function isHostAllowed(hostname, allowedDomains) {
+    const h = normalizeHost(hostname);
+    if (!h) return false;
+    if (!allowedDomains || allowedDomains.length === 0) return true;
+    return allowedDomains.some((d) => {
+        const clean = normalizeHost(d);
+        if (!clean) return false;
+        return h === clean || h.endsWith(`.${clean}`);
+    });
+}
+
+async function validateNavigationUrl(rawUrl, allowedDomains = []) {
+    let parsed;
+    try {
+        parsed = new URL(String(rawUrl || '').trim());
+    } catch {
+        throw Object.assign(new Error('URL invalide pour la démo en direct.'), { status: 422 });
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw Object.assign(new Error('Seules les adresses http:// et https:// sont autorisées.'), { status: 422 });
+    }
+    if (!isHostAllowed(parsed.hostname, allowedDomains)) {
+        throw Object.assign(
+            new Error(`Domaine non autorisé (${parsed.hostname}). Domaines permis : ${allowedDomains.join(', ')}.`),
+            { status: 403 },
+        );
+    }
+
+    const host = parsed.hostname;
+    if (net.isIP(host)) {
+        if (isMetadataIp(host) || (!ALLOW_PRIVATE_HOSTS && isPrivateOrLoopbackIp(host))) {
+            throw Object.assign(new Error('Adresse réseau privée ou métadonnée refusée.'), { status: 403 });
+        }
+        return parsed.href;
+    }
+
+    let records;
+    try {
+        records = await dns.lookup(host, { all: true });
+    } catch {
+        throw Object.assign(new Error(`Impossible de résoudre le domaine ${host}.`), { status: 502 });
+    }
+    for (const r of records) {
+        if (isMetadataIp(r.address) || (!ALLOW_PRIVATE_HOSTS && isPrivateOrLoopbackIp(r.address))) {
+            throw Object.assign(new Error(`Adresse cible refusée pour ${host}.`), { status: 403 });
+        }
+    }
+    return parsed.href;
+}
+
+let sharedBrowser = null;
+let browserLaunching = null;
+
+async function getBrowser() {
+    if (sharedBrowser && sharedBrowser.isConnected()) {
+        return sharedBrowser;
+    }
+    if (!browserLaunching) {
+        browserLaunching = chromium.launch({
+            executablePath: CHROMIUM_PATH,
+            headless: true,
+            args: [
+                '--no-sandbox',
+                '--disable-dev-shm-usage',
+                '--disable-gpu',
+                '--disable-extensions',
+                '--disable-background-timer-throttling',
+                '--disable-backgrounding-occluded-windows',
+                '--disable-renderer-backgrounding',
+                '--hide-scrollbars',
+                '--window-size=1280,720',
+            ],
+        }).then((b) => {
+            sharedBrowser = b;
+            b.on('disconnected', () => {
+                if (sharedBrowser === b) sharedBrowser = null;
+            });
+            return b;
+        }).finally(() => {
+            browserLaunching = null;
+        });
+    }
+    return browserLaunching;
+}
+
+/** @type {Map<string, any>} */
+const sessions = new Map();
+
+function broadcastEvent(session, type, payload = {}) {
+    const data = JSON.stringify({ type, ts: Date.now(), ...payload });
+    const msg = `event: ${type}\ndata: ${data}\n\n`;
+    for (const res of session.sseClients) {
+        try {
+            res.write(msg);
+        } catch {
+            session.sseClients.delete(res);
+        }
+    }
+}
+
+function pushMjpegFrame(session, jpegBuffer) {
+    session.lastFrame = jpegBuffer;
+    session.lastFrameAt = Date.now();
+    session.frameSeq += 1;
+    if (session.mjpegClients.size === 0) return;
+    const header = Buffer.from(
+        `--demoframe\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpegBuffer.length}\r\n\r\n`,
+        'ascii',
+    );
+    const tail = Buffer.from('\r\n', 'ascii');
+    for (const res of session.mjpegClients) {
+        try {
+            if (!res.writableEnded) {
+                res.write(header);
+                res.write(jpegBuffer);
+                res.write(tail);
+            }
+        } catch {
+            session.mjpegClients.delete(res);
+        }
+    }
+}
+
+async function captureFallbackFrame(session) {
+    if (session.closed) return;
+    try {
+        const buf = await session.page.screenshot({ type: 'jpeg', quality: 74 });
+        if (buf && buf.length > 0) {
+            pushMjpegFrame(session, buf);
+        }
+    } catch {
+        // Ignore transient navigation screenshot errors.
+    }
+}
+
+async function observePage(session) {
+    session.lastActivity = Date.now();
+    const page = session.page;
+    const data = await page.evaluate(() => {
+        const vw = window.innerWidth || 1280;
+        const vh = window.innerHeight || 720;
+        const selector = [
+            'a[href]',
+            'button',
+            'input:not([type="hidden"])',
+            'textarea',
+            'select',
+            '[role="button"]',
+            '[role="link"]',
+            '[role="tab"]',
+            '[role="menuitem"]',
+            '[role="checkbox"]',
+            '[role="switch"]',
+            '[role="option"]',
+            '[contenteditable="true"]',
+            '[onclick]',
+        ].join(',');
+
+        const isVisible = (el) => {
+            const style = window.getComputedStyle(el);
+            if (!style || style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
+                return false;
+            }
+            const rect = el.getBoundingClientRect();
+            if (rect.width < 6 || rect.height < 6) return false;
+            if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) return false;
+            return true;
+        };
+
+        const clean = (s, max = 90) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+        const nodes = Array.from(document.querySelectorAll(selector));
+        const seen = new Set();
+        const elements = [];
+        for (const el of nodes) {
+            if (elements.length >= 60) break;
+            if (!isVisible(el)) continue;
+            const rect = el.getBoundingClientRect();
+            const key = `${Math.round(rect.left / 8)}:${Math.round(rect.top / 8)}:${Math.round(rect.width / 8)}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+
+            const tag = el.tagName.toLowerCase();
+            const role = el.getAttribute('role') || (tag === 'a' ? 'link' : tag === 'button' ? 'button' : tag);
+            const inputType = tag === 'input' ? (el.getAttribute('type') || 'text') : null;
+            const label = clean(
+                el.getAttribute('aria-label')
+                || el.getAttribute('title')
+                || el.getAttribute('placeholder')
+                || (el.labels && el.labels[0] ? el.labels[0].innerText : '')
+                || el.innerText
+                || el.textContent
+                || (el.getAttribute('name') || ''),
+            );
+            const value = (tag === 'input' || tag === 'textarea' || tag === 'select')
+                ? (inputType === 'password' ? '••••••' : clean(el.value, 60))
+                : '';
+
+            if (!label && tag !== 'input' && tag !== 'textarea' && tag !== 'select') continue;
+
+            elements.push({
+                id: elements.length + 1,
+                tag,
+                role,
+                type: inputType,
+                label: label || `${role} #${elements.length + 1}`,
+                value,
+                disabled: Boolean(el.disabled || el.getAttribute('aria-disabled') === 'true'),
+                rect: {
+                    x: Math.max(0, Math.round(rect.left)),
+                    y: Math.max(0, Math.round(rect.top)),
+                    w: Math.round(rect.width),
+                    h: Math.round(rect.height),
+                    cx: Math.max(1, Math.min(vw - 1, Math.round(rect.left + rect.width / 2))),
+                    cy: Math.max(1, Math.min(vh - 1, Math.round(rect.top + rect.height / 2))),
+                },
+            });
+        }
+
+        const headings = Array.from(document.querySelectorAll('h1, h2, h3'))
+            .filter(isVisible)
+            .slice(0, 8)
+            .map((h) => clean(h.innerText || h.textContent, 110))
+            .filter(Boolean);
+
+        const bodyText = clean(document.body?.innerText || '', 1100);
+        const maxScroll = Math.max(1, (document.documentElement.scrollHeight || vh) - vh);
+        const scrollPct = Math.min(100, Math.max(0, Math.round((window.scrollY / maxScroll) * 100)));
+
+        return {
+            url: location.href,
+            title: clean(document.title, 140),
+            headings,
+            text_excerpt: bodyText,
+            scroll_pct: scrollPct,
+            elements,
+        };
+    });
+
+    session.url = data.url;
+    session.title = data.title;
+    session.elementMap = new Map(data.elements.map((el) => [el.id, el]));
+    broadcastEvent(session, 'state', {
+        url: session.url,
+        title: session.title,
+        cursor: session.cursor,
+        highlight: session.highlight,
+        action_label: session.actionLabel,
+        status: session.status,
+    });
+
+    // Return compact element list (without raw rect internals needed only server-side)
+    return {
+        url: data.url,
+        title: data.title,
+        headings: data.headings,
+        scroll_pct: data.scroll_pct,
+        text_excerpt: data.text_excerpt,
+        elements: data.elements.map(({ id, role, type, label, value, disabled }) => ({
+            id,
+            role,
+            ...(type ? { type } : {}),
+            label,
+            ...(value ? { value } : {}),
+            ...(disabled ? { disabled: true } : {}),
+        })),
+    };
+}
+
+async function resolveTargetRect(session, { element_id, target_text, x, y }) {
+    if (element_id !== undefined && element_id !== null) {
+        const hit = session.elementMap.get(Number(element_id));
+        if (hit && hit.rect) {
+            return { ...hit.rect, label: hit.label };
+        }
+    }
+    if (typeof target_text === 'string' && target_text.trim() !== '') {
+        const q = target_text.trim();
+        for (const el of session.elementMap.values()) {
+            if (el.label.toLowerCase().includes(q.toLowerCase())) {
+                return { ...el.rect, label: el.label };
+            }
+        }
+        try {
+            const loc = session.page.getByText(q, { exact: false }).first();
+            const box = await loc.boundingBox({ timeout: 2000 });
+            if (box) {
+                return {
+                    x: Math.round(box.x),
+                    y: Math.round(box.y),
+                    w: Math.round(box.width),
+                    h: Math.round(box.height),
+                    cx: Math.round(box.x + box.width / 2),
+                    cy: Math.round(box.y + box.height / 2),
+                    label: q,
+                };
+            }
+        } catch {
+            // Fall through to coordinate fallback.
+        }
+    }
+    if (Number.isFinite(Number(x)) && Number.isFinite(Number(y))) {
+        const cx = Math.max(2, Math.min(VIEWPORT.width - 2, Math.round(Number(x))));
+        const cy = Math.max(2, Math.min(VIEWPORT.height - 2, Math.round(Number(y))));
+        return { x: cx - 24, y: cy - 16, w: 48, h: 32, cx, cy, label: '' };
+    }
+    return null;
+}
+
+async function attemptAutoLogin(session, { login_url, target_url, demo_username, demo_password }) {
+    if (!demo_username || !demo_password) return;
+    const entry = login_url || target_url;
+    try {
+        const safeUrl = await validateNavigationUrl(entry, session.allowedDomains);
+        await session.page.goto(safeUrl, { waitUntil: 'domcontentloaded', timeout: 15000 });
+        await session.page.waitForTimeout(700);
+
+        const userSel = 'input[type="email"], input[name*="email" i], input[name*="user" i], input[name*="login" i], input[autocomplete="username"], input[type="text"]';
+        const passSel = 'input[type="password"]';
+        const userInput = session.page.locator(userSel).first();
+        const passInput = session.page.locator(passSel).first();
+
+        if (await passInput.count() > 0 && await userInput.count() > 0) {
+            await userInput.fill(String(demo_username), { timeout: 4000 });
+            await passInput.fill(String(demo_password), { timeout: 4000 });
+            const submitBtn = session.page.locator('button[type="submit"], input[type="submit"], button:has-text("Sign in"), button:has-text("Log in"), button:has-text("Connexion"), button:has-text("Se connecter")').first();
+            if (await submitBtn.count() > 0) {
+                await submitBtn.click({ timeout: 4000 });
+            } else {
+                await passInput.press('Enter');
+            }
+            await session.page.waitForLoadState('domcontentloaded', { timeout: 8000 }).catch(() => {});
+            await session.page.waitForTimeout(900);
+        }
+    } catch {
+        // Never leak credentials or crash session creation if login selectors differ.
+    }
+}
+
+async function createSession(body) {
+    if (sessions.size >= MAX_SESSIONS) {
+        reapExpiredSessions();
+    }
+    if (sessions.size >= MAX_SESSIONS) {
+        throw Object.assign(new Error('Capacité maximale de navigateurs de démo atteinte. Réessayez dans un instant.'), { status: 429 });
+    }
+
+    const rawUrl = String(body.target_url || '').trim();
+    if (!rawUrl) {
+        throw Object.assign(new Error('Une URL d’application est requise pour démarrer une démo live.'), { status: 422 });
+    }
+
+    let targetParsed;
+    try {
+        targetParsed = new URL(rawUrl);
+    } catch {
+        throw Object.assign(new Error('URL produit invalide.'), { status: 422 });
+    }
+
+    const allowedDomains = Array.from(new Set([
+        normalizeHost(targetParsed.hostname),
+        ...(Array.isArray(body.allowed_domains) ? body.allowed_domains.map(normalizeHost) : []),
+    ].filter(Boolean)));
+
+    const safeUrl = await validateNavigationUrl(rawUrl, allowedDomains);
+    const browser = await getBrowser();
+    const locale = typeof body.locale === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(body.locale) ? body.locale : 'fr-FR';
+
+    const context = await browser.newContext({
+        viewport: VIEWPORT,
+        locale,
+        acceptDownloads: false,
+        ignoreHTTPSErrors: false,
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 AgentFormationDemo/1.0',
+    });
+
+    await context.addInitScript(PAGE_GUARD_SCRIPT);
+
+    // Block top-level navigations that escape allowedDomains (prevents redirect/link escapes).
+    await context.route('**/*', async (route) => {
+        const req = route.request();
+        if (req.isNavigationRequest() && req.frame() === context.pages()[0]?.mainFrame()) {
+            try {
+                await validateNavigationUrl(req.url(), allowedDomains);
+            } catch {
+                await route.abort('blockedbyclient');
+                return;
+            }
+        }
+        await route.continue();
+    });
+
+    const page = await context.newPage();
+    page.on('dialog', async (dialog) => {
+        try { await dialog.accept(); } catch {}
+    });
+
+    const sessionId = crypto.randomUUID();
+    const streamToken = crypto.randomBytes(24).toString('hex');
+    const cdp = await context.newCDPSession(page);
+
+    const session = {
+        id: sessionId,
+        streamToken,
+        context,
+        page,
+        cdp,
+        allowedDomains,
+        url: safeUrl,
+        title: '',
+        status: 'ready',
+        actionLabel: 'Ouverture de l’application…',
+        cursor: { x: 640, y: 360, clicking: false, visible: false, label: '' },
+        highlight: null,
+        elementMap: new Map(),
+        lastFrame: null,
+        lastFrameAt: 0,
+        frameSeq: 0,
+        mjpegClients: new Set(),
+        sseClients: new Set(),
+        createdAt: Date.now(),
+        lastActivity: Date.now(),
+        closed: false,
+        busy: Promise.resolve(),
+    };
+
+    sessions.set(sessionId, session);
+
+    cdp.on('Page.screencastFrame', async (evt) => {
+        if (session.closed) return;
+        try {
+            await cdp.send('Page.screencastFrameAck', { sessionId: evt.sessionId });
+        } catch {}
+        if (evt.data) {
+            pushMjpegFrame(session, Buffer.from(evt.data, 'base64'));
+        }
+    });
+
+    await cdp.send('Page.startScreencast', {
+        format: 'jpeg',
+        quality: 74,
+        maxWidth: VIEWPORT.width,
+        maxHeight: VIEWPORT.height,
+        everyNthFrame: 1,
+    });
+
+    if (body.auto_login && body.demo_username && body.demo_password) {
+        await attemptAutoLogin(session, {
+            login_url: body.login_url,
+            target_url: safeUrl,
+            demo_username: body.demo_username,
+            demo_password: body.demo_password,
+        });
+    }
+
+    try {
+        if (!body.auto_login || !session.page.url().startsWith(safeUrl.split('?')[0])) {
+            await page.goto(safeUrl, { waitUntil: 'domcontentloaded', timeout: 18000 });
+        }
+    } catch (err) {
+        // Keep session open even if a slow SPA times out on domcontentloaded, unless page is completely empty.
+        if (page.url() === 'about:blank') {
+            await closeSession(sessionId);
+            throw Object.assign(new Error(`Impossible d’ouvrir ${safeUrl} : ${err?.message || 'timeout'}`), { status: 502 });
+        }
+    }
+
+    await page.waitForTimeout(550);
+    await captureFallbackFrame(session);
+    session.actionLabel = '';
+    const observation = await observePage(session);
+
+    return {
+        session_id: sessionId,
+        stream_token: streamToken,
+        viewport: VIEWPORT,
+        allowed_domains: allowedDomains,
+        observation,
+    };
+}
+
+function enqueueAction(session, fn) {
+    const next = session.busy.then(fn, fn);
+    session.busy = next.catch(() => {});
+    return next;
+}
+
+async function executeAction(session, body) {
+    return enqueueAction(session, async () => {
+        if (session.closed) {
+            throw Object.assign(new Error('Session navigateur fermée.'), { status: 410 });
+        }
+        session.lastActivity = Date.now();
+        session.status = 'acting';
+        const action = String(body.action || '').trim();
+        const page = session.page;
+
+        try {
+            if (action === 'observe') {
+                session.actionLabel = 'Lecture de l’écran…';
+                broadcastEvent(session, 'state', { action_label: session.actionLabel, status: 'acting' });
+                await captureFallbackFrame(session);
+                session.status = 'ready';
+                session.actionLabel = '';
+                return { ok: true, action, observation: await observePage(session) };
+            }
+
+            if (action === 'navigate') {
+                const rawTarget = String(body.url || '').trim();
+                const resolved = rawTarget.startsWith('/') ? new URL(rawTarget, session.url).href : rawTarget;
+                const safeUrl = await validateNavigationUrl(resolved, session.allowedDomains);
+                session.highlight = null;
+                session.actionLabel = `Navigation vers ${new URL(safeUrl).pathname || safeUrl}`;
+                broadcastEvent(session, 'state', { action_label: session.actionLabel, highlight: null, status: 'acting' });
+                await page.goto(safeUrl, { waitUntil: 'domcontentloaded', timeout: 16000 });
+                await page.waitForTimeout(550);
+                await captureFallbackFrame(session);
+                session.status = 'ready';
+                session.actionLabel = '';
+                return { ok: true, action, navigated_to: page.url(), observation: await observePage(session) };
+            }
+
+            if (action === 'click') {
+                const rect = await resolveTargetRect(session, body);
+                if (!rect) {
+                    throw Object.assign(new Error('Élément cible introuvable sur l’écran actuel. Appelez browser_observe pour voir les éléments visibles.'), { status: 422 });
+                }
+                const humanLabel = String(body.label || rect.label || '').slice(0, 60);
+                session.highlight = null;
+                session.actionLabel = humanLabel ? `Clic sur « ${humanLabel} »` : 'Clic sur l’interface';
+                session.cursor = { x: rect.cx, y: rect.cy, clicking: false, visible: true, label: humanLabel };
+                broadcastEvent(session, 'cursor', { cursor: session.cursor, highlight: null, action_label: session.actionLabel });
+                await page.mouse.move(rect.cx, rect.cy, { steps: 10 });
+                await page.waitForTimeout(160);
+                session.cursor = { x: rect.cx, y: rect.cy, clicking: true, visible: true, label: humanLabel };
+                broadcastEvent(session, 'cursor', { cursor: session.cursor, action_label: session.actionLabel });
+                await page.mouse.click(rect.cx, rect.cy);
+                await page.waitForTimeout(550);
+                session.cursor = { x: rect.cx, y: rect.cy, clicking: false, visible: true, label: '' };
+                await captureFallbackFrame(session);
+                session.status = 'ready';
+                session.actionLabel = '';
+                return { ok: true, action, clicked: humanLabel || `${rect.cx},${rect.cy}`, observation: await observePage(session) };
+            }
+
+            if (action === 'type') {
+                const text = String(body.text ?? '').slice(0, 400);
+                const rect = await resolveTargetRect(session, body);
+                const humanLabel = String(body.label || rect?.label || 'champ').slice(0, 60);
+                session.highlight = null;
+                session.actionLabel = `Saisie dans « ${humanLabel} »`;
+                if (rect) {
+                    session.cursor = { x: rect.cx, y: rect.cy, clicking: true, visible: true, label: humanLabel };
+                    broadcastEvent(session, 'cursor', { cursor: session.cursor, highlight: null, action_label: session.actionLabel });
+                    await page.mouse.move(rect.cx, rect.cy, { steps: 8 });
+                    await page.mouse.click(rect.cx, rect.cy);
+                    await page.waitForTimeout(140);
+                }
+                if (body.clear !== false) {
+                    await page.keyboard.press('Control+a').catch(() => {});
+                    await page.keyboard.press('Backspace').catch(() => {});
+                }
+                if (text) {
+                    await page.keyboard.type(text, { delay: 18 });
+                }
+                if (body.submit) {
+                    await page.keyboard.press('Enter');
+                }
+                await page.waitForTimeout(450);
+                session.cursor = { ...session.cursor, clicking: false, label: '' };
+                await captureFallbackFrame(session);
+                session.status = 'ready';
+                session.actionLabel = '';
+                return { ok: true, action, typed_into: humanLabel, observation: await observePage(session) };
+            }
+
+            if (action === 'scroll') {
+                const dir = String(body.direction || 'down').toLowerCase();
+                const amount = Math.max(120, Math.min(1800, Number(body.amount || 460)));
+                session.highlight = null;
+                session.actionLabel = dir === 'up' || dir === 'top' ? 'Défilement vers le haut' : 'Défilement vers le bas';
+                broadcastEvent(session, 'state', { action_label: session.actionLabel, highlight: null, status: 'acting' });
+                if (dir === 'top') {
+                    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+                } else if (dir === 'bottom') {
+                    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }));
+                } else {
+                    await page.mouse.wheel(0, dir === 'up' ? -amount : amount);
+                }
+                await page.waitForTimeout(420);
+                await captureFallbackFrame(session);
+                session.status = 'ready';
+                session.actionLabel = '';
+                return { ok: true, action, direction: dir, observation: await observePage(session) };
+            }
+
+            if (action === 'press_key') {
+                const key = String(body.key || 'Enter');
+                if (!SAFE_KEYS.has(key)) {
+                    throw Object.assign(new Error(`Touche non autorisée : ${key}`), { status: 422 });
+                }
+                session.actionLabel = `Touche ${key}`;
+                broadcastEvent(session, 'state', { action_label: session.actionLabel, status: 'acting' });
+                await page.keyboard.press(key);
+                await page.waitForTimeout(350);
+                await captureFallbackFrame(session);
+                session.status = 'ready';
+                session.actionLabel = '';
+                return { ok: true, action, key, observation: await observePage(session) };
+            }
+
+            if (action === 'back') {
+                session.highlight = null;
+                session.actionLabel = 'Retour à la page précédente';
+                broadcastEvent(session, 'state', { action_label: session.actionLabel, highlight: null, status: 'acting' });
+                await page.goBack({ waitUntil: 'domcontentloaded', timeout: 10000 }).catch(() => {});
+                await page.waitForTimeout(450);
+                await captureFallbackFrame(session);
+                session.status = 'ready';
+                session.actionLabel = '';
+                return { ok: true, action, observation: await observePage(session) };
+            }
+
+            if (action === 'highlight') {
+                const rect = await resolveTargetRect(session, body);
+                if (!rect) {
+                    throw Object.assign(new Error('Élément à mettre en avant introuvable sur l’écran actuel.'), { status: 422 });
+                }
+                const note = String(body.label || rect.label || '').slice(0, 90);
+                session.cursor = { x: rect.cx, y: rect.cy, clicking: false, visible: true, label: note };
+                session.highlight = {
+                    x: rect.x,
+                    y: rect.y,
+                    w: rect.w,
+                    h: rect.h,
+                    label: note,
+                    expires_at: Date.now() + 7000,
+                };
+                session.actionLabel = note ? `Focus : ${note}` : 'Mise en avant sur l’écran';
+                broadcastEvent(session, 'highlight', {
+                    cursor: session.cursor,
+                    highlight: session.highlight,
+                    action_label: session.actionLabel,
+                });
+                session.status = 'ready';
+                return { ok: true, action, highlighted: note || `${rect.x},${rect.y}`, observation: await observePage(session) };
+            }
+
+            throw Object.assign(new Error(`Action navigateur inconnue : ${action}`), { status: 422 });
+        } finally {
+            session.status = 'ready';
+        }
+    });
+}
+
+async function closeSession(sessionId) {
+    const session = sessions.get(sessionId);
+    if (!session) return false;
+    session.closed = true;
+    sessions.delete(sessionId);
+    broadcastEvent(session, 'closed', { reason: 'session_closed' });
+    for (const res of session.sseClients) {
+        try { res.end(); } catch {}
+    }
+    for (const res of session.mjpegClients) {
+        try { res.end(); } catch {}
+    }
+    session.sseClients.clear();
+    session.mjpegClients.clear();
+    try { await session.cdp.send('Page.stopScreencast'); } catch {}
+    try { await session.context.close(); } catch {}
+    return true;
+}
+
+function reapExpiredSessions() {
+    const now = Date.now();
+    for (const [id, s] of sessions.entries()) {
+        if (now - s.lastActivity > SESSION_TTL_MS) {
+            closeSession(id).catch(() => {});
+        }
+    }
+}
+
+setInterval(reapExpiredSessions, 60_000).unref();
+
+async function readJsonBody(req) {
+    const chunks = [];
+    let total = 0;
+    for await (const chunk of req) {
+        total += chunk.length;
+        if (total > 256 * 1024) {
+            throw Object.assign(new Error('Payload trop volumineux.'), { status: 413 });
+        }
+        chunks.push(chunk);
+    }
+    const raw = Buffer.concat(chunks).toString('utf8').trim();
+    if (!raw) return {};
+    try {
+        return JSON.parse(raw);
+    } catch {
+        throw Object.assign(new Error('JSON invalide.'), { status: 400 });
+    }
+}
+
+function sendJson(res, status, data) {
+    const body = JSON.stringify(data);
+    res.writeHead(status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Length': Buffer.byteLength(body),
+    });
+    res.end(body);
+}
+
+function requireControlAuth(req) {
+    if (!CONTROL_SECRET) return true;
+    const provided = req.headers['x-demo-browser-secret'];
+    return timingEqual(provided, CONTROL_SECRET);
+}
+
+const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
+    const pathname = url.pathname;
+    const method = req.method || 'GET';
+
+    try {
+        if (method === 'GET' && pathname === '/health') {
+            return sendJson(res, 200, { ok: true, sessions: sessions.size, max_sessions: MAX_SESSIONS });
+        }
+
+        // Public viewer MJPEG video stream (authenticated by per-session 256-bit stream_token)
+        const streamMatch = pathname.match(/^\/stream\/([0-9a-f-]+)$/i);
+        if (method === 'GET' && streamMatch) {
+            const session = sessions.get(streamMatch[1]);
+            const token = url.searchParams.get('t') || '';
+            if (!session || !timingEqual(token, session.streamToken)) {
+                return sendJson(res, 403, { error: 'Stream non autorisé ou expiré.' });
+            }
+            session.lastActivity = Date.now();
+            res.writeHead(200, {
+                'Content-Type': 'multipart/x-mixed-replace; boundary=demoframe',
+                'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+                Pragma: 'no-cache',
+                Connection: 'keep-alive',
+                'X-Accel-Buffering': 'no',
+            });
+            session.mjpegClients.add(res);
+            if (session.lastFrame) {
+                const header = Buffer.from(
+                    `--demoframe\r\nContent-Type: image/jpeg\r\nContent-Length: ${session.lastFrame.length}\r\n\r\n`,
+                    'ascii',
+                );
+                res.write(header);
+                res.write(session.lastFrame);
+                res.write(Buffer.from('\r\n', 'ascii'));
+            }
+            const keepAlive = setInterval(() => {
+                if (session.closed || res.writableEnded) {
+                    clearInterval(keepAlive);
+                    return;
+                }
+                if (session.lastFrame && Date.now() - session.lastFrameAt > 3000) {
+                    try {
+                        const header = Buffer.from(
+                            `--demoframe\r\nContent-Type: image/jpeg\r\nContent-Length: ${session.lastFrame.length}\r\n\r\n`,
+                            'ascii',
+                        );
+                        res.write(header);
+                        res.write(session.lastFrame);
+                        res.write(Buffer.from('\r\n', 'ascii'));
+                    } catch {
+                        clearInterval(keepAlive);
+                        session.mjpegClients.delete(res);
+                    }
+                }
+            }, 3500);
+            req.on('close', () => {
+                clearInterval(keepAlive);
+                session.mjpegClients.delete(res);
+            });
+            return;
+        }
+
+        // Single JPEG snapshot fallback for viewers
+        const frameMatch = pathname.match(/^\/frame\/([0-9a-f-]+)$/i);
+        if (method === 'GET' && frameMatch) {
+            const session = sessions.get(frameMatch[1]);
+            const token = url.searchParams.get('t') || '';
+            if (!session || !timingEqual(token, session.streamToken)) {
+                return sendJson(res, 403, { error: 'Accès refusé.' });
+            }
+            session.lastActivity = Date.now();
+            if (!session.lastFrame) {
+                await captureFallbackFrame(session);
+            }
+            if (!session.lastFrame) {
+                return sendJson(res, 503, { error: 'Image non prête.' });
+            }
+            res.writeHead(200, {
+                'Content-Type': 'image/jpeg',
+                'Cache-Control': 'no-store',
+                'Content-Length': session.lastFrame.length,
+            });
+            res.end(session.lastFrame);
+            return;
+        }
+
+        // SSE overlay channel (real URL, live AI cursor coordinates, highlight boxes, action pill)
+        const eventsMatch = pathname.match(/^\/events\/([0-9a-f-]+)$/i);
+        if (method === 'GET' && eventsMatch) {
+            const session = sessions.get(eventsMatch[1]);
+            const token = url.searchParams.get('t') || '';
+            if (!session || !timingEqual(token, session.streamToken)) {
+                return sendJson(res, 403, { error: 'Flux d’événements non autorisé.' });
+            }
+            session.lastActivity = Date.now();
+            res.writeHead(200, {
+                'Content-Type': 'text/event-stream; charset=utf-8',
+                'Cache-Control': 'no-store, no-cache',
+                Connection: 'keep-alive',
+                'X-Accel-Buffering': 'no',
+            });
+            session.sseClients.add(res);
+            const init = JSON.stringify({
+                type: 'state',
+                ts: Date.now(),
+                url: session.url,
+                title: session.title,
+                cursor: session.cursor,
+                highlight: session.highlight,
+                action_label: session.actionLabel,
+                status: session.status,
+                viewport: VIEWPORT,
+            });
+            res.write(`event: state\ndata: ${init}\n\n`);
+            const ping = setInterval(() => {
+                if (session.closed || res.writableEnded) {
+                    clearInterval(ping);
+                    return;
+                }
+                try { res.write(': keepalive\n\n'); } catch { clearInterval(ping); }
+            }, 15_000);
+            req.on('close', () => {
+                clearInterval(ping);
+                session.sseClients.delete(res);
+            });
+            return;
+        }
+
+        // Internal control plane (PHP backend only)
+        if (!requireControlAuth(req)) {
+            return sendJson(res, 401, { error: 'Secret de contrôle invalide.' });
+        }
+
+        if (method === 'POST' && pathname === '/sessions') {
+            const body = await readJsonBody(req);
+            const created = await createSession(body);
+            return sendJson(res, 201, created);
+        }
+
+        const actionMatch = pathname.match(/^\/sessions\/([0-9a-f-]+)\/action$/i);
+        if (method === 'POST' && actionMatch) {
+            const session = sessions.get(actionMatch[1]);
+            if (!session) {
+                return sendJson(res, 404, { error: 'Session navigateur introuvable ou expirée.' });
+            }
+            const body = await readJsonBody(req);
+            const result = await executeAction(session, body);
+            return sendJson(res, 200, result);
+        }
+
+        const closeMatch = pathname.match(/^\/sessions\/([0-9a-f-]+)$/i);
+        if (method === 'DELETE' && closeMatch) {
+            await closeSession(closeMatch[1]);
+            return sendJson(res, 200, { closed: true });
+        }
+
+        return sendJson(res, 404, { error: 'Route inconnue.' });
+    } catch (err) {
+        const status = Number(err?.status) || 500;
+        return sendJson(res, status, { error: err?.message || 'Erreur interne du navigateur de démo.' });
+    }
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+    console.log(`[demo-browser] listening on :${PORT} (max_sessions=${MAX_SESSIONS}, allow_private=${ALLOW_PRIVATE_HOSTS})`);
+});
+
+const shutdown = async () => {
+    for (const id of Array.from(sessions.keys())) {
+        await closeSession(id);
+    }
+    if (sharedBrowser) {
+        await sharedBrowser.close().catch(() => {});
+    }
+    server.close(() => process.exit(0));
+};
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

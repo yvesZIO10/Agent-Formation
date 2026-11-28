@@ -33,6 +33,9 @@ use Shared\Infrastructure\Security\PersistentRateLimiter;
 #[Route(path: '/[:slug]/live/tools', method: RequestMethod::POST)]
 #[Route(path: '/[:slug]/live/turns', method: RequestMethod::POST)]
 #[Route(path: '/[:slug]/live/polls/[uuid:sid]/vote', method: RequestMethod::POST)]
+#[Route(path: '/[:slug]/live/component-polls/vote', method: RequestMethod::POST)]
+#[Route(path: '/[:slug]/live/browser/start', method: RequestMethod::POST)]
+#[Route(path: '/[:slug]/live/browser/close', method: RequestMethod::POST)]
 class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {
     public const SESSIONS_PER_HOUR_IP = 10;
@@ -121,11 +124,41 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                 $content = is_string($body['content'] ?? null) ? $body['content'] : '';
                 $pos = isset($body['slide_position']) && is_numeric($body['slide_position']) ? (int) $body['slide_position'] : null;
                 $turn = $this->live->recordTurn($ctx, $kind, $content, $pos);
-                $reply = ($kind === 'participant_q' && !empty($body['reply']))
-                    ? $this->live->replyToTextQuestion($ctx, $content, $pos)
-                    : null;
+                $replyBundle = ($kind === 'participant_q' && !empty($body['reply']))
+                    ? $this->live->replyToTextQuestionWithActions($ctx, $content, $pos)
+                    : ['reply' => null, 'stage_commands' => []];
 
-                return new JsonResponse(['data' => $turn, 'reply' => $reply], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
+                return new JsonResponse([
+                    'data' => $turn,
+                    'reply' => $replyBundle['reply'],
+                    'stage_commands' => $replyBundle['stage_commands'],
+                ], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/browser/start')) {
+                if (!$this->limiter->consume('webinar-live-browser', "{$clientIp}:{$slug}", self::SESSIONS_PER_HOUR_IP, 3600)->allowed) {
+                    throw new HttpException(
+                        message: 'Trop de démarrages du navigateur live. Patientez quelques minutes.',
+                        statusCode: StatusCode::TOO_MANY_REQUESTS,
+                        errorCode: 'too_many_browser_sessions',
+                    );
+                }
+
+                return new JsonResponse(['data' => $this->live->startBrowserSession($ctx)], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/browser/close')) {
+                $sid = is_string($body['browser_session_id'] ?? null) ? $body['browser_session_id'] : null;
+                $this->live->closeBrowserSession($ctx, $sid);
+
+                return new JsonResponse(['closed' => true], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/component-polls/vote')) {
+                $pollKey = is_string($body['poll_key'] ?? null) ? $body['poll_key'] : '';
+                $opt = isset($body['option_index']) && is_numeric($body['option_index']) ? (int) $body['option_index'] : -1;
+
+                return new JsonResponse(['data' => $this->live->voteComponentPoll($ctx, $pollKey, $opt)], headers: ['Cache-Control' => 'no-store']);
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/vote')) {
