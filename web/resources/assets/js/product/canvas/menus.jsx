@@ -68,11 +68,15 @@ const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 32
     useImperativeHandle(ref, () => ({
         onKeyDown: ({ event }) => {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                event.stopPropagation();
                 const step = event.key === 'ArrowDown' ? 1 : -1;
                 setActive((i) => (i + step + items.length) % Math.max(items.length, 1));
                 return true;
             }
             if (event.key === 'Enter' && items[active]) {
+                event.preventDefault();
+                event.stopPropagation();
                 command(items[active]);
                 return true;
             }
@@ -102,6 +106,7 @@ const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 32
                     onMouseEnter={() => setActive(index)}
                     onMouseDown={(e) => {
                         e.preventDefault();
+                        e.stopPropagation();
                         command(item);
                     }}
                     className={cn('flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 transition-colors', index === active && 'bg-fill-1')}
@@ -156,7 +161,8 @@ export const SlashCommand = Extension.create({
                         position: 'fixed',
                         left: `${pos.left}px`,
                         top: `${pos.top}px`,
-                        zIndex: 60,
+                        zIndex: '70',
+                        pointerEvents: 'auto',
                     });
                 };
 
@@ -185,7 +191,8 @@ export const SlashCommand = Extension.create({
                     onStart: (props) => {
                         renderer = new ReactRenderer(SlashList, { props, editor: props.editor });
                         renderer.element.style.position = 'fixed';
-                        renderer.element.style.zIndex = '60';
+                        renderer.element.style.zIndex = '70';
+                        renderer.element.style.pointerEvents = 'auto';
                         document.body.appendChild(renderer.element);
                         window.addEventListener('scroll', onViewportChange, true);
                         window.addEventListener('resize', onViewportChange);

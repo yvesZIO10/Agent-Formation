@@ -6323,5 +6323,10 @@
   "Save embed settings": "Enregistrer les paramètres",
   "Audio unavailable": "Audio indisponible",
   "Links & info": "Liens & infos",
-  "Microphone active": "Micro actif"
+  "Microphone active": "Micro actif",
+  "Choose a concrete type (video tutorial, text, quiz…) to fill this slot and unlock publication.": "Choisissez un type concret (tuto vidéo, texte, quiz…) pour remplir cet emplacement et débloquer la publication.",
+  "Ask the assistant to produce it": "Demander à l'assistant de la produire",
+  "On: the learner can download it from the lesson resources.": "Activé : l'apprenant peut le télécharger depuis les ressources de la leçon.",
+  "Send this course to be checked?": "Envoyer cette formation à la validation ?",
+  "The platform reviews the course before listing it on the market place. You can take back the request at any time.": "La plateforme vérifie la formation avant sa mise en ligne sur la place de marché. Vous pouvez retirer la demande à tout moment."
 }
