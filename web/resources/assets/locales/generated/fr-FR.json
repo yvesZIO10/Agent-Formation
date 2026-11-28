@@ -6744,5 +6744,20 @@
   "Link your existing “Request a demo” button": "Reliez votre bouton « Demander une démo »",
   "Add this attribute to any existing button on your website (or use “Send to my developer” above):": "Ajoutez cet attribut sur le bouton de votre site qui doit lancer la démo (ou utilisez « Envoyer à mon développeur » ci-dessus) :",
   "Available 24/7 (on demand)": "Disponible 24h/24 (à la demande)",
-  "Schedule a fixed date or limit seats (optional webinar mode)": "Planifier une date fixe ou limiter les places (mode webinaire)"
+  "Schedule a fixed date or limit seats (optional webinar mode)": "Planifier une date fixe ou limiter les places (mode webinaire)",
+  "Share your demo": "Diffuser la démo",
+  "Direct link": "Lien direct",
+  "Embed on website": "Intégrer sur mon site",
+  "Share this link by email, on LinkedIn or behind any button on your site — no code needed.": "Partagez ce lien par email, sur LinkedIn ou derrière un bouton de votre site — aucun code requis.",
+  "My existing buttons": "Mes boutons existants",
+  "Install code (1 line)": "Code à installer (1 ligne)",
+  "Send to developer": "Envoyer au développeur",
+  "Attribute on your existing button": "Attribut sur votre bouton existant",
+  "How to install? (WordPress, Webflow, Shopify, Wix…)": "Comment l’installer ? (WordPress, Webflow, Shopify, Wix…)",
+  "Scheduling & seats (webinar mode)": "Planification & places (mode webinaire)",
+  "CRM & connected apps": "CRM & outils connectés",
+  "Sync qualified leads automatically and allow actions during live calls.": "Synchronisez vos leads qualifiés et autorisez des actions pendant l’appel.",
+  "After the demo (CRM & alerts)": "Après la démo (CRM & alertes)",
+  "During the demo (live tools)": "Pendant la démo (outils en direct)",
+  "Only tools listed here can be used live.": "Seuls les outils autorisés ici sont utilisables en direct."
 }

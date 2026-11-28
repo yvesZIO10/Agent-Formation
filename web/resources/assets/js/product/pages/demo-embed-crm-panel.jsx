@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    Check, ChevronDown, ChevronRight, Code2, Copy, ExternalLink, Flame, Link2, Plug, Plus, Radio, RefreshCw, Save, Send, SlidersHorizontal, Trash2, Zap,
+    Check, ChevronDown, ChevronRight, Copy, ExternalLink, Flame, Globe, Plug, Plus, Radio, RefreshCw, Save, Send, SlidersHorizontal, Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -152,8 +152,10 @@ const LIVE_TOOL_CHIPS = () => [
 ];
 
 /**
- * Step 4: Guided Website Embed + CRM / Alerts & Live Tools panel.
- * Zero internal infrastructure jargon (no "Composio" / "MCP" mentions for end users).
+ * Step 4: Calm, low-noise Publishing + CRM & Live Tools panel.
+ * - Tabbed publish card (Direct link default vs Website embed)
+ * - Compact CRM & Live Tools card (no redundant empty banners or dashed boxes)
+ * - Single unified save bar at the bottom
  */
 export function DemoEmbedCrmPanel({
     workspace,
@@ -162,15 +164,13 @@ export function DemoEmbedCrmPanel({
     savedMeta,
     setMeta,
     savingMeta,
-    onSaveEmbed,
+    onSaveAll,
     mcpPolicy,
     savedMcpPolicy,
     setMcpPolicy,
-    savingMcp,
-    setSavingMcp,
-    reload,
 }) {
-    const [showBindSnippet, setShowBindSnippet] = useState(false);
+    const [publishTab, setPublishTab] = useState('link');
+    const [showCmsGuide, setShowCmsGuide] = useState(false);
     const [showSchedule, setShowSchedule] = useState(meta.schedule_mode !== 'evergreen' || Boolean(meta.max_seats));
     const [cmsGuide, setCmsGuide] = useState('wordpress');
     const [expandedParams, setExpandedParams] = useState({});
@@ -178,7 +178,6 @@ export function DemoEmbedCrmPanel({
     const [loadingToolkit, setLoadingToolkit] = useState({});
     const [toolErrors, setToolErrors] = useState({});
 
-    const agentName = webinar?.agent_name || 'Aria';
     const isActive = webinar && (webinar.status === 'live' || webinar.status === 'scheduled');
     const hotThreshold = Number(meta.hot_score_threshold ?? webinar?.hot_score_threshold ?? 70);
     const isFloating = meta.embed_config?.floating !== false;
@@ -199,10 +198,32 @@ export function DemoEmbedCrmPanel({
         !== JSON.stringify(savedMcpPolicy || { funnel_actions: [], live_tools: [] }),
     );
 
+    const anyDirty = embedDirty || mcpDirty;
+
     const copyText = (text, msg = __('Copied to clipboard.')) => {
         navigator.clipboard?.writeText(text)
             .then(() => toast.success(msg))
             .catch(() => {});
+    };
+
+    const copyDevInstructions = () => {
+        const lines = [
+            'Bonjour,',
+            '',
+            `Peux-tu installer le bouton de démo interactive "${webinar.title}" sur notre site ?`,
+            '',
+            '1. Colle cette ligne juste avant la balise fermante </body> du site :',
+            embedScriptTag,
+            ...(isFloating ? [] : [
+                '',
+                '2. Ajoute cet attribut sur notre bouton "Demander une démo" existant :',
+                triggerButtonSnippet,
+            ]),
+            '',
+            `Lien direct de test : ${webinar.public_url}`,
+            'Merci !',
+        ];
+        copyText(lines.join('\n'), __('Ready-to-send developer instructions copied.'));
     };
 
     // Build toolkit select options from connected workspace apps + common business tools
@@ -323,240 +344,213 @@ export function DemoEmbedCrmPanel({
         }));
     };
 
-    const saveIntegrations = async () => {
-        setSavingMcp(true);
-        try {
-            await api('PATCH', `/api/workspaces/${workspace.id}/webinars/${webinar.id}`, { mcp_policy: mcpPolicy });
-            await reload();
-            toast.success(__('Integrations saved.'));
-        } catch (err) {
-            toast.error(humanError(err));
-        } finally {
-            setSavingMcp(false);
-        }
-    };
-
-    const copyDevInstructions = () => {
-        const lines = [
-            `Bonjour,`,
-            ``,
-            `Peux-tu installer le bouton de démo interactive "${webinar.title}" sur notre site ?`,
-            ``,
-            `1. Colle cette ligne juste avant la balise fermante </body> du site :`,
-            embedScriptTag,
-            ...(isFloating ? [] : [
-                ``,
-                `2. Ajoute cet attribut sur notre bouton "Demander une démo" existant :`,
-                triggerButtonSnippet,
-            ]),
-            ``,
-            `Lien direct de test : ${webinar.public_url}`,
-            `Merci !`,
-        ];
-        copyText(lines.join('\n'), __('Ready-to-send developer instructions copied.'));
-    };
-
     const guides = CMS_GUIDES();
     const activeGuide = guides.find((g) => g.id === cmsGuide) || guides[0];
 
     return (
         <div className="grid gap-5" data-testid="demo-step-embed">
-            {/* STEP 1 OF 2: PUBLISH ON WEBSITE OR SHARE DIRECT LINK */}
-            <Card className="grid gap-5 p-5 sm:p-6">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary">1</span>
-                        <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                            <Code2 className="size-4 text-primary" />{__('Publish the demo on your website')}
-                        </h2>
+            {/* CARD 1: SHARE OR EMBED (TABBED — ZERO VISUAL CLUTTER) */}
+            <Card className="grid gap-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
+                        <Globe className="size-4 text-primary" />{__('Share your demo')}
+                    </h2>
+
+                    <div
+                        className="inline-flex rounded-xl border border-hairline bg-fill-1/60 p-1"
+                        role="tablist"
+                        aria-label={__('Share your demo')}
+                        data-testid="publish-mode-switch"
+                    >
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={publishTab === 'link'}
+                            onClick={() => setPublishTab('link')}
+                            data-testid="publish-tab-link"
+                            className={cn(
+                                'rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
+                                publishTab === 'link'
+                                    ? 'bg-surface text-label-1 shadow-xs'
+                                    : 'text-label-2 hover:text-label-1',
+                            )}
+                        >
+                            {__('Direct link')}
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={publishTab === 'embed'}
+                            onClick={() => setPublishTab('embed')}
+                            data-testid="publish-tab-embed"
+                            className={cn(
+                                'rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
+                                publishTab === 'embed'
+                                    ? 'bg-surface text-label-1 shadow-xs'
+                                    : 'text-label-2 hover:text-label-1',
+                            )}
+                        >
+                            {__('Embed on website')}
+                        </button>
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        {__('Share the direct link right away or add a live demo button to your website with one line of code.')}
-                    </p>
                 </div>
 
-                {/* OPTION 1: DIRECT SHAREABLE LINK (ZERO CODE) */}
-                <div className="grid gap-2.5 rounded-xl border border-hairline bg-fill-1/40 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                {publishTab === 'link' ? (
+                    <div className="grid gap-2.5" data-testid="publish-panel-link">
                         <div className="flex flex-wrap items-center gap-2">
-                            <Label className="flex items-center gap-1.5 text-xs font-semibold text-label-1">
-                                <Link2 className="size-3.5 text-primary" />{__('Option 1 · Share the direct link (no code)')}
-                            </Label>
-                            <Badge variant="success">{__('No code')}</Badge>
-                        </div>
-                        {!isActive && (
-                            <span className="text-[11px] text-label-3">{__('Activate your agent above so prospects can open this page.')}</span>
-                        )}
-                    </div>
-                    <p className="text-xs leading-relaxed text-label-2">
-                        {__('Fastest option: paste this link in an email, on LinkedIn or as the URL of your existing “Request a demo” button.')}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Input value={webinar.public_url} readOnly className="min-w-0 flex-1 bg-surface font-mono text-xs" />
-                        <Button type="button" variant="outline" size="sm" onClick={() => copyText(webinar.public_url, __('Demo link copied.'))}>
-                            <Copy className="size-3.5" />{__('Copy')}
-                        </Button>
-                        {isActive && (
-                            <Button type="button" variant="outline" size="sm" asChild>
-                                <a href={webinar.public_path} target="_blank" rel="noopener noreferrer">
-                                    <ExternalLink className="size-3.5" />{__('Open')}
-                                </a>
+                            <Input value={webinar.public_url} readOnly className="min-w-0 flex-1 font-mono text-xs" />
+                            <Button type="button" variant="outline" size="sm" onClick={() => copyText(webinar.public_url, __('Demo link copied.'))}>
+                                <Copy className="size-3.5" />{__('Copy')}
                             </Button>
-                        )}
-                    </div>
-                </div>
-
-                {/* OPTION 2: EMBED ON WEBSITE IN 3 CLEAR GUIDED STEPS */}
-                <div className="grid gap-4 border-t border-hairline pt-4">
-                    <div>
-                        <h3 className="text-sm font-semibold text-label-1">{__('Option 2 · Embed directly on your website')}</h3>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                            {__('Follow these 3 simple steps so the live demo opens right on your website without visitors leaving the page.')}
+                            {isActive && (
+                                <Button type="button" variant="outline" size="sm" asChild>
+                                    <a href={webinar.public_path} target="_blank" rel="noopener noreferrer">
+                                        <ExternalLink className="size-3.5" />{__('Open')}
+                                    </a>
+                                </Button>
+                            )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                            {isActive
+                                ? __('Share this link by email, on LinkedIn or behind any button on your site — no code needed.')
+                                : __('Activate your agent above so prospects can open this page.')}
                         </p>
                     </div>
-
-                    <ol className="grid gap-4" data-testid="embed-guided-steps">
-                        {/* SUB-STEP 1: APPEARANCE */}
-                        <li className="grid grid-cols-[24px_1fr] gap-3">
-                            <div className="flex flex-col items-center">
-                                <span className="grid size-6 shrink-0 place-items-center rounded-full border border-primary/35 bg-primary/10 text-xs font-semibold tabular-nums text-primary">1</span>
-                                <span className="mt-1.5 w-px flex-1 bg-hairline" aria-hidden />
-                            </div>
-                            <div className="grid min-w-0 gap-3 pb-1">
-                                <p className="pt-0.5 text-xs font-semibold text-label-1">{__('Choose how the demo appears')}</p>
-                                <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label={__('Floating launcher')}>
-                                    {[
-                                        {
-                                            floating: true,
-                                            title: __('Floating button (recommended)'),
-                                            desc: __('A button appears automatically at the bottom of your pages — nothing to edit on your existing buttons.'),
-                                        },
-                                        {
-                                            floating: false,
-                                            title: __('Existing buttons only'),
-                                            desc: __('No floating widget: the demo only opens when visitors click your own buttons.'),
-                                        },
-                                    ].map((opt) => {
-                                        const active = isFloating === opt.floating;
-                                        return (
-                                            <button
-                                                key={String(opt.floating)}
-                                                type="button"
-                                                role="radio"
-                                                aria-checked={active}
-                                                onClick={() => {
-                                                    setMeta((m) => ({
-                                                        ...m,
-                                                        embed_config: { ...m.embed_config, floating: opt.floating },
-                                                    }));
-                                                }}
-                                                data-testid={opt.floating ? 'embed-mode-floating' : 'embed-mode-existing'}
-                                                className={cn(
-                                                    'flex items-start gap-2.5 rounded-xl border p-3.5 text-left transition-all',
-                                                    active
-                                                        ? 'border-primary bg-primary/8 ring-1 ring-primary/25'
-                                                        : 'border-hairline bg-surface hover:border-stroke hover:bg-fill-1/40',
-                                                )}
-                                            >
-                                                <span className={cn('mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border', active ? 'border-primary bg-primary text-primary-foreground' : 'border-stroke bg-surface')}>
-                                                    {active && <Check className="size-2.5" />}
-                                                </span>
-                                                <div className="min-w-0">
-                                                    <p className="text-xs font-semibold text-label-1">{opt.title}</p>
-                                                    <p className="mt-0.5 text-[11px] leading-snug text-label-3">{opt.desc}</p>
-                                                </div>
-                                            </button>
-                                        );
-                                    })}
+                ) : (
+                    <div className="grid gap-4" data-testid="publish-panel-embed">
+                        {/* Appearance */}
+                        <div className="grid gap-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <Label className="text-xs font-medium text-label-2">{__('Appearance')}</Label>
+                                <div className="inline-flex rounded-lg border border-hairline bg-fill-1/50 p-0.5 text-xs" role="radiogroup" aria-label={__('Floating launcher')}>
+                                    <button
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={isFloating}
+                                        onClick={() => setMeta((m) => ({ ...m, embed_config: { ...m.embed_config, floating: true } }))}
+                                        data-testid="embed-mode-floating"
+                                        className={cn(
+                                            'rounded-md px-2.5 py-1 font-medium transition-colors',
+                                            isFloating ? 'bg-surface text-label-1 shadow-xs' : 'text-label-2 hover:text-label-1',
+                                        )}
+                                    >
+                                        {__('Floating button')}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={!isFloating}
+                                        onClick={() => setMeta((m) => ({ ...m, embed_config: { ...m.embed_config, floating: false } }))}
+                                        data-testid="embed-mode-existing"
+                                        className={cn(
+                                            'rounded-md px-2.5 py-1 font-medium transition-colors',
+                                            !isFloating ? 'bg-surface text-label-1 shadow-xs' : 'text-label-2 hover:text-label-1',
+                                        )}
+                                    >
+                                        {__('My existing buttons')}
+                                    </button>
                                 </div>
+                            </div>
 
-                                {isFloating && (
-                                    <div className="grid gap-3 rounded-xl border border-hairline bg-surface p-3.5 sm:grid-cols-[1fr_180px_auto] sm:items-end">
-                                        <div className="grid gap-1.5">
-                                            <Label htmlFor="da-emb-lbl">{__('Floating button label')}</Label>
-                                            <Input
-                                                id="da-emb-lbl"
-                                                value={meta.embed_config?.button_label || ''}
-                                                onChange={(e) => setMeta((m) => ({
-                                                    ...m,
-                                                    embed_config: { ...m.embed_config, button_label: e.target.value },
-                                                }))}
-                                                placeholder={__('Book a live demo')}
-                                            />
-                                        </div>
-                                        <div className="grid gap-1.5">
-                                            <Label>{__('Launcher position')}</Label>
-                                            <Select
-                                                value={meta.embed_config?.position || 'bottom-right'}
-                                                onValueChange={(position) => setMeta((m) => ({
-                                                    ...m,
-                                                    embed_config: { ...m.embed_config, position },
-                                                }))}
-                                                options={[
-                                                    { value: 'bottom-right', label: __('Bottom right') },
-                                                    { value: 'bottom-left', label: __('Bottom left') },
-                                                ]}
-                                            />
-                                        </div>
-                                        <div className="grid gap-1.5">
-                                            <span className="text-[11px] font-medium text-label-3">{__('Live preview')}</span>
-                                            <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-sm">
-                                                <Radio className="size-3.5" aria-hidden />
-                                                {meta.embed_config?.button_label?.trim() || __('Book a live demo')}
-                                            </span>
-                                        </div>
+                            {isFloating && (
+                                <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="da-emb-lbl">{__('Floating button label')}</Label>
+                                        <Input
+                                            id="da-emb-lbl"
+                                            value={meta.embed_config?.button_label || ''}
+                                            onChange={(e) => setMeta((m) => ({
+                                                ...m,
+                                                embed_config: { ...m.embed_config, button_label: e.target.value },
+                                            }))}
+                                            placeholder={__('Book a live demo')}
+                                        />
                                     </div>
-                                )}
-                            </div>
-                        </li>
+                                    <div className="grid gap-1.5">
+                                        <Label>{__('Launcher position')}</Label>
+                                        <Select
+                                            value={meta.embed_config?.position || 'bottom-right'}
+                                            onValueChange={(position) => setMeta((m) => ({
+                                                ...m,
+                                                embed_config: { ...m.embed_config, position },
+                                            }))}
+                                            options={[
+                                                { value: 'bottom-right', label: __('Bottom right') },
+                                                { value: 'bottom-left', label: __('Bottom left') },
+                                            ]}
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <span className="text-[11px] text-label-3">{__('Live preview')}</span>
+                                        <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-sm">
+                                            <Radio className="size-3.5" aria-hidden />
+                                            {meta.embed_config?.button_label?.trim() || __('Book a live demo')}
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
 
-                        {/* SUB-STEP 2: COPY CODE OR HAND OFF TO DEVELOPER */}
-                        <li className="grid grid-cols-[24px_1fr] gap-3">
-                            <div className="flex flex-col items-center">
-                                <span className="grid size-6 shrink-0 place-items-center rounded-full border border-primary/35 bg-primary/10 text-xs font-semibold tabular-nums text-primary">2</span>
-                                <span className="mt-1.5 w-px flex-1 bg-hairline" aria-hidden />
+                        {/* One-line install code */}
+                        <div className="grid gap-2 border-t border-hairline pt-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <Label className="text-xs font-medium text-label-2">{__('Install code (1 line)')}</Label>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => copyText(embedScriptTag, __('Embed script copied.'))}
+                                        data-testid="copy-embed-script-btn"
+                                    >
+                                        <Copy className="size-3.5" />{__('Copy code')}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={copyDevInstructions}
+                                        data-testid="copy-dev-brief-btn"
+                                    >
+                                        <Send className="size-3.5" />{__('Send to developer')}
+                                    </Button>
+                                </div>
                             </div>
-                            <div className="grid min-w-0 gap-2.5 pb-1">
+                            <pre className="overflow-x-auto rounded-lg border border-hairline bg-fill-1/60 p-3 font-mono text-xs text-label-1">
+                                <code>{embedScriptTag}</code>
+                            </pre>
+                        </div>
+
+                        {/* Button attribute snippet only when binding existing buttons */}
+                        {!isFloating && (
+                            <div className="grid gap-2" data-testid="embed-step-bind-button">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <p className="text-xs font-semibold text-label-1">{__('Copy the 1-line install code')}</p>
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => copyText(embedScriptTag, __('Embed script copied.'))}
-                                            data-testid="copy-embed-script-btn"
-                                        >
-                                            <Copy className="size-3.5" />{__('Copy code')}
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={copyDevInstructions}
-                                            data-testid="copy-dev-brief-btn"
-                                        >
-                                            <Send className="size-3.5" />{__('Copy message for my developer')}
-                                        </Button>
-                                    </div>
+                                    <Label className="text-xs font-medium text-label-2">{__('Attribute on your existing button')}</Label>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => copyText(triggerButtonSnippet, __('Button attribute copied.'))}>
+                                        <Copy className="size-3.5" />{__('Copy snippet')}
+                                    </Button>
                                 </div>
-                                <pre className="overflow-x-auto rounded-xl border border-hairline bg-fill-1/60 p-3 font-mono text-xs text-label-1">
-                                    <code>{embedScriptTag}</code>
+                                <pre className="overflow-x-auto rounded-lg border border-hairline bg-fill-1/60 p-3 font-mono text-xs text-label-1">
+                                    <code>{triggerButtonSnippet}</code>
                                 </pre>
                             </div>
-                        </li>
+                        )}
 
-                        {/* SUB-STEP 3: WHERE TO PASTE IT (CMS QUICK GUIDES) */}
-                        <li className="grid grid-cols-[24px_1fr] gap-3">
-                            <div className="flex flex-col items-center">
-                                <span className="grid size-6 shrink-0 place-items-center rounded-full border border-primary/35 bg-primary/10 text-xs font-semibold tabular-nums text-primary">3</span>
-                                {!isFloating && <span className="mt-1.5 w-px flex-1 bg-hairline" aria-hidden />}
-                            </div>
-                            <div className="grid min-w-0 gap-2.5">
-                                <p className="pt-0.5 text-xs font-semibold text-label-1">{__('Paste it on your website')}</p>
-                                <div className="grid gap-3 rounded-xl border border-hairline bg-fill-1/35 p-3.5">
-                                    <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={__('Pick the tool you use to manage your website:')} data-testid="embed-platform-guides">
-                                        <span className="mr-1 text-xs text-label-3">{__('Pick the tool you use to manage your website:')}</span>
+                        {/* Collapsible CMS guide — hidden until needed */}
+                        <div>
+                            <button
+                                type="button"
+                                onClick={() => setShowCmsGuide((v) => !v)}
+                                aria-expanded={showCmsGuide}
+                                data-testid="toggle-cms-guide-btn"
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-label-2 hover:text-label-1"
+                            >
+                                {showCmsGuide ? <ChevronDown className="size-3.5 text-label-3" /> : <ChevronRight className="size-3.5 text-label-3" />}
+                                {__('How to install? (WordPress, Webflow, Shopify, Wix…)')}
+                            </button>
+                            {showCmsGuide && (
+                                <div className="mt-2.5 grid gap-3 rounded-xl border border-hairline bg-fill-1/35 p-3.5" data-testid="embed-platform-guides">
+                                    <div className="flex flex-wrap items-center gap-1.5" role="tablist">
                                         {guides.map((g) => {
                                             const active = activeGuide.id === g.id;
                                             return (
@@ -590,181 +584,88 @@ export function DemoEmbedCrmPanel({
                                         ))}
                                     </ol>
                                 </div>
-                            </div>
-                        </li>
-
-                        {/* SUB-STEP 4 (AUTO SHOWN ONLY WHEN "EXISTING BUTTONS ONLY" MODE IS PICKED) */}
-                        {!isFloating && (
-                            <li className="grid grid-cols-[24px_1fr] gap-3" data-testid="embed-step-bind-button">
-                                <div className="flex flex-col items-center">
-                                    <span className="grid size-6 shrink-0 place-items-center rounded-full border border-primary/35 bg-primary/10 text-xs font-semibold tabular-nums text-primary">4</span>
-                                </div>
-                                <div className="grid min-w-0 gap-2">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <p className="text-xs font-semibold text-label-1">{__('Link your existing “Request a demo” button')}</p>
-                                        <Button type="button" variant="outline" size="sm" onClick={() => copyText(triggerButtonSnippet, __('Button attribute copied.'))}>
-                                            <Copy className="size-3.5" />{__('Copy snippet')}
-                                        </Button>
-                                    </div>
-                                    <p className="text-xs text-label-2">
-                                        {__('Add this attribute to any existing button on your website (or use “Send to my developer” above):')}
-                                    </p>
-                                    <pre className="overflow-x-auto rounded-xl border border-hairline bg-fill-1/60 p-3 font-mono text-xs text-label-1">
-                                        <code>{triggerButtonSnippet}</code>
-                                    </pre>
-                                </div>
-                            </li>
-                        )}
-                    </ol>
-                </div>
-
-                {/* Optional disclosures (collapsed cleanly by default) */}
-                <div className="grid gap-2 border-t border-hairline pt-3">
-                    {isFloating && (
-                        <div>
-                            <button
-                                type="button"
-                                onClick={() => setShowBindSnippet((v) => !v)}
-                                aria-expanded={showBindSnippet}
-                                className="inline-flex items-center gap-1.5 text-xs font-medium text-label-2 hover:text-label-1"
-                            >
-                                {showBindSnippet ? <ChevronDown className="size-3.5 text-label-3" /> : <ChevronRight className="size-3.5 text-label-3" />}
-                                {__('Bind one of your existing buttons (optional)')}
-                            </button>
-                            {showBindSnippet && (
-                                <div className="mt-2.5 grid gap-2 rounded-xl border border-hairline bg-fill-1/35 p-3.5">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <p className="text-xs text-label-2">{__('Add this attribute to any existing button on your website (or use “Send to my developer” above):')}</p>
-                                        <Button type="button" variant="outline" size="sm" onClick={() => copyText(triggerButtonSnippet, __('Button attribute copied.'))}>
-                                            <Copy className="size-3.5" />{__('Copy snippet')}
-                                        </Button>
-                                    </div>
-                                    <pre className="overflow-x-auto rounded-lg border border-hairline bg-surface p-3 font-mono text-xs text-label-1">
-                                        <code>{triggerButtonSnippet}</code>
-                                    </pre>
-                                </div>
                             )}
                         </div>
-                    )}
-
-                    <div>
-                        <button
-                            type="button"
-                            onClick={() => setShowSchedule((v) => !v)}
-                            aria-expanded={showSchedule}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-label-2 hover:text-label-1"
-                        >
-                            {showSchedule ? <ChevronDown className="size-3.5 text-label-3" /> : <ChevronRight className="size-3.5 text-label-3" />}
-                            {__('Schedule a fixed date or limit seats (optional webinar mode)')}
-                        </button>
-                        {showSchedule && (
-                            <div className="mt-2.5 grid gap-3 rounded-xl border border-hairline bg-fill-1/35 p-3.5 sm:grid-cols-2">
-                                <div className="grid gap-1.5">
-                                    <Label>{__('Availability mode')}</Label>
-                                    <Select value={meta.schedule_mode} onValueChange={(schedule_mode) => setMeta((m) => ({ ...m, schedule_mode }))} options={SCHEDULE_OPTIONS()} />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="da-start">{__('Start date & time')}</Label>
-                                    <DateTimePicker id="da-start" value={meta.starts_at} onChange={(starts_at) => setMeta((m) => ({ ...m, starts_at }))} />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="da-seats">{__('Max seats')}</Label>
-                                    <NumberInput
-                                        id="da-seats"
-                                        min={1}
-                                        max={100000}
-                                        value={meta.max_seats}
-                                        onChange={(e) => setMeta((m) => ({ ...m, max_seats: e.target.value }))}
-                                        placeholder={__('Unlimited')}
-                                    />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="da-tz">{__('Time zone')}</Label>
-                                    <Select id="da-tz" value={meta.timezone} onValueChange={(timezone) => setMeta((m) => ({ ...m, timezone }))} options={timezoneOptions({ current: meta.timezone })} />
-                                </div>
-                            </div>
-                        )}
                     </div>
-                </div>
+                )}
 
-                {/* Card 1 save bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-                    <div className="flex items-center gap-2 text-xs text-label-2">
-                        {embedDirty ? (
-                            <>
-                                <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
-                                <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
-                            </>
-                        ) : (
-                            <>
-                                <Check className="size-3.5 shrink-0 text-success" aria-hidden />
-                                <span>{__('All changes saved')}</span>
-                            </>
-                        )}
-                    </div>
-                    <Button
+                {/* Subtle optional scheduling disclosure */}
+                <div className="border-t border-hairline pt-3">
+                    <button
                         type="button"
-                        variant={embedDirty ? 'default' : 'outline'}
-                        busy={savingMeta}
-                        onClick={onSaveEmbed}
-                        data-testid="save-embed-btn"
+                        onClick={() => setShowSchedule((v) => !v)}
+                        aria-expanded={showSchedule}
+                        className="inline-flex items-center gap-1.5 text-xs text-label-3 transition-colors hover:text-label-1"
                     >
-                        <Save className="size-4" aria-hidden />{__('Save embed settings')}
-                    </Button>
+                        {showSchedule ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+                        {__('Scheduling & seats (webinar mode)')}
+                    </button>
+                    {showSchedule && (
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                            <div className="grid gap-1.5">
+                                <Label>{__('Availability mode')}</Label>
+                                <Select value={meta.schedule_mode} onValueChange={(schedule_mode) => setMeta((m) => ({ ...m, schedule_mode }))} options={SCHEDULE_OPTIONS()} />
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="da-start">{__('Start date & time')}</Label>
+                                <DateTimePicker id="da-start" value={meta.starts_at} onChange={(starts_at) => setMeta((m) => ({ ...m, starts_at }))} />
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="da-seats">{__('Max seats')}</Label>
+                                <NumberInput
+                                    id="da-seats"
+                                    min={1}
+                                    max={100000}
+                                    value={meta.max_seats}
+                                    onChange={(e) => setMeta((m) => ({ ...m, max_seats: e.target.value }))}
+                                    placeholder={__('Unlimited')}
+                                />
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="da-tz">{__('Time zone')}</Label>
+                                <Select id="da-tz" value={meta.timezone} onValueChange={(timezone) => setMeta((m) => ({ ...m, timezone }))} options={timezoneOptions({ current: meta.timezone })} />
+                            </div>
+                        </div>
+                    )}
                 </div>
             </Card>
 
-            {/* STEP 2 OF 2: CRM, TEAM ALERTS & LIVE TOOLS */}
+            {/* CARD 2: CRM & CONNECTED APPS (ZERO REDUNDANT BANNERS OR EMPTY BOXES) */}
             <Card className="grid gap-5 p-5 sm:p-6" data-testid="webinar-mcp-policy">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary">2</span>
-                            <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                                <Plug className="size-4 text-primary" />{__('CRM, team alerts & live tools')}
-                            </h2>
-                        </div>
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                            {__('Automatically send qualified leads to your CRM or Slack, and choose which tools :agent can use live during calls.', { agent: agentName })}
+                        <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
+                            <Plug className="size-4 text-primary" />{__('CRM & connected apps')}
+                        </h2>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                            {__('Sync qualified leads automatically and allow actions during live calls.')}
                         </p>
                     </div>
-                    <Button variant="outline" size="sm" asChild>
+                    <Button variant="outline" size="sm" className="shrink-0" asChild>
                         <Link to="/app/company?tab=integrations">
                             <Plug className="size-3.5" />{__('Connect my apps')}
                         </Link>
                     </Button>
                 </div>
 
-                {/* Connected apps status strip */}
-                {activeConnected.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
-                        <span className="text-xs font-medium text-label-2">{__('Connected apps:')}</span>
+                {activeConnected.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs text-label-3">{__('Connected apps:')}</span>
                         {activeConnected.map((ct) => (
                             <Badge key={ct.toolkit} variant="success">
                                 {ct.name || ct.toolkit}
                             </Badge>
                         ))}
                     </div>
-                ) : (
-                    <p className="rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5 text-xs leading-relaxed text-label-2">
-                        {__('No app connected yet — connect HubSpot, Slack, Google Calendar or Sheets in one click to turn on automations.')}
-                    </p>
                 )}
 
-                {/* SUB-SECTION A: POST-DEMO / FUNNEL AUTOMATIONS */}
-                <div className="grid gap-3 border-t border-hairline pt-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-label-1">
-                                <Zap className="size-4 text-primary" />{__('Automatic workflows (after or around the demo)')}
-                            </h3>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                {__('Runs automatically after each demo, on registration or when a prospect clicks your CTA.')}
-                            </p>
-                        </div>
+                {/* After the demo: CRM & team alerts */}
+                <div className="grid gap-2.5 border-t border-hairline pt-4">
+                    <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-medium text-label-1">{__('After the demo (CRM & alerts)')}</h3>
                         <Button
                             type="button"
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
                             data-testid="add-funnel-action-btn"
                             onClick={() => {
@@ -781,13 +682,11 @@ export function DemoEmbedCrmPanel({
                                 }));
                             }}
                         >
-                            <Plus className="size-3.5" />{__('Custom action')}
+                            <Plus className="size-3.5" />{__('Other')}
                         </Button>
                     </div>
 
-                    {/* One-click starter recipes — aligned with Quick add chips */}
                     <div className="flex flex-wrap items-center gap-1.5" data-testid="crm-starter-recipes">
-                        <span className="text-xs text-label-3">{__('Quick recipes:')}</span>
                         {CRM_RECIPES().map((recipe) => (
                             <button
                                 key={recipe.id}
@@ -801,14 +700,8 @@ export function DemoEmbedCrmPanel({
                         ))}
                     </div>
 
-                    {(mcpPolicy.funnel_actions || []).length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-stroke p-5 text-center">
-                            <p className="text-xs text-muted-foreground">
-                                {__('No automation yet — click a quick recipe above to set up your first CRM sync or team alert in seconds.')}
-                            </p>
-                        </div>
-                    ) : (
-                        <div className="grid gap-2.5" data-testid="crm-funnel-actions-list">
+                    {(mcpPolicy.funnel_actions || []).length > 0 && (
+                        <div className="mt-1 grid gap-2.5" data-testid="crm-funnel-actions-list">
                             {(mcpPolicy.funnel_actions || []).map((act, i) => {
                                 const discovered = toolsByToolkit[act.toolkit] || [];
                                 const selectedToolObj = discovered.find((t) => t.name === act.tool);
@@ -816,10 +709,7 @@ export function DemoEmbedCrmPanel({
                                 const paramsOpen = Boolean(expandedParams[i]);
                                 return (
                                     <div key={`fa-${i}`} className="grid gap-3 rounded-xl border border-hairline bg-surface p-3.5">
-                                        <div className="grid gap-2 sm:grid-cols-[24px_220px_155px_1fr_auto] sm:items-center">
-                                            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-fill-1 text-xs font-semibold tabular-nums text-label-2">
-                                                {i + 1}
-                                            </span>
+                                        <div className="grid gap-2 sm:grid-cols-[220px_155px_1fr_auto] sm:items-center">
                                             <Select
                                                 value={act.trigger}
                                                 onValueChange={(trigger) => updateFunnelAction(i, {
@@ -888,11 +778,10 @@ export function DemoEmbedCrmPanel({
                                         </div>
 
                                         {selectedToolObj?.description && (
-                                            <p className="pl-8 text-xs text-muted-foreground">{selectedToolObj.description}</p>
+                                            <p className="text-xs text-muted-foreground">{selectedToolObj.description}</p>
                                         )}
 
-                                        {/* Filter toggle + collapsible parameters */}
-                                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2.5 sm:pl-8">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2.5">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 {act.trigger === 'funnel_end' && (
                                                     <button
@@ -929,7 +818,7 @@ export function DemoEmbedCrmPanel({
                                         </div>
 
                                         {paramsOpen && (
-                                            <div className="grid gap-2 rounded-lg border border-hairline bg-fill-1/35 p-3 sm:ml-8">
+                                            <div className="grid gap-2 rounded-lg border border-hairline bg-fill-1/35 p-3">
                                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                                     <span className="text-[11px] text-label-3">
                                                         {__('Variables:')} {'{email}'}, {'{first_name}'}, {'{company}'}, {'{qualification_score}'}, {'{qualification_tier}'}, {'{summary}'}
@@ -978,30 +867,26 @@ export function DemoEmbedCrmPanel({
                     )}
                 </div>
 
-                {/* SUB-SECTION B: LIVE TOOLS ALLOWED DURING CALLS */}
-                <div className="grid gap-3 border-t border-hairline pt-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                            <h3 className="text-sm font-semibold text-label-1">{__('Live tools allowed during the call')}</h3>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                {__('For safety, :agent cannot touch your external tools during a live call unless you explicitly allow them below (e.g. booking a calendar slot).', { agent: agentName })}
-                            </p>
+                {/* During the demo: whitelisted live tools */}
+                <div className="grid gap-2.5 border-t border-hairline pt-4">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-baseline gap-2">
+                            <h3 className="text-sm font-medium text-label-1">{__('During the demo (live tools)')}</h3>
+                            <span className="text-xs text-label-3">{__('Only tools listed here can be used live.')}</span>
                         </div>
                         <Button
                             type="button"
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
                             className="shrink-0"
                             data-testid="add-live-tool-btn"
                             onClick={() => addLiveTool(defaultLiveToolkit)}
                         >
-                            <Plus className="size-3.5" />{__('Allow live tool')}
+                            <Plus className="size-3.5" />{__('Other')}
                         </Button>
                     </div>
 
-                    {/* Quick-add live tool chips */}
                     <div className="flex flex-wrap items-center gap-1.5" data-testid="live-tool-quick-chips">
-                        <span className="text-xs text-label-3">{__('Quick add:')}</span>
                         {LIVE_TOOL_CHIPS().map((chip) => (
                             <button
                                 key={chip.id}
@@ -1014,12 +899,8 @@ export function DemoEmbedCrmPanel({
                         ))}
                     </div>
 
-                    {(mcpPolicy.live_tools || []).length === 0 ? (
-                        <p className="rounded-xl border border-dashed border-stroke px-4 py-3 text-xs text-muted-foreground">
-                            {__('No external tool allowed live — :agent stays focused on running the product demo and answering from your knowledge base.', { agent: agentName })}
-                        </p>
-                    ) : (
-                        <div className="grid gap-2" data-testid="crm-live-tools-list">
+                    {(mcpPolicy.live_tools || []).length > 0 && (
+                        <div className="mt-1 grid gap-2" data-testid="crm-live-tools-list">
                             {(mcpPolicy.live_tools || []).map((lt, i) => {
                                 const discovered = toolsByToolkit[lt.toolkit] || [];
                                 return (
@@ -1078,33 +959,41 @@ export function DemoEmbedCrmPanel({
                         </div>
                     )}
                 </div>
-
-                {/* Card 2 save bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-                    <div className="flex items-center gap-2 text-xs text-label-2">
-                        {mcpDirty ? (
-                            <>
-                                <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
-                                <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
-                            </>
-                        ) : (
-                            <>
-                                <Check className="size-3.5 shrink-0 text-success" aria-hidden />
-                                <span>{__('All changes saved')}</span>
-                            </>
-                        )}
-                    </div>
-                    <Button
-                        type="button"
-                        variant={mcpDirty ? 'default' : 'outline'}
-                        busy={savingMcp}
-                        onClick={saveIntegrations}
-                        data-testid="save-integrations-btn"
-                    >
-                        <Save className="size-4" aria-hidden />{__('Save integrations')}
-                    </Button>
-                </div>
             </Card>
+
+            {/* SINGLE UNIFIED SAVE BAR FOR STEP 4 */}
+            <div
+                className={cn(
+                    'flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-shadow',
+                    anyDirty
+                        ? 'sticky bottom-3 z-20 border-stroke bg-surface/95 shadow-float backdrop-blur-sm'
+                        : 'border-hairline bg-fill-1/40',
+                )}
+                data-testid="step4-save-bar"
+            >
+                <div className="flex items-center gap-2 text-xs text-label-2">
+                    {anyDirty ? (
+                        <>
+                            <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
+                            <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
+                        </>
+                    ) : (
+                        <>
+                            <Check className="size-3.5 shrink-0 text-success" aria-hidden />
+                            <span>{__('All changes saved')}</span>
+                        </>
+                    )}
+                </div>
+                <Button
+                    type="button"
+                    variant={anyDirty ? 'default' : 'outline'}
+                    busy={savingMeta}
+                    onClick={onSaveAll}
+                    data-testid="save-step4-btn"
+                >
+                    <Save className="size-4" aria-hidden />{__('Save changes')}
+                </Button>
+            </div>
         </div>
     );
 }

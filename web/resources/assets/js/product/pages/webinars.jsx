@@ -860,7 +860,6 @@ export function WebinarStudio() {
     const [togglingLive, setTogglingLive] = useState(false);
     const [mcpPolicy, setMcpPolicy] = useState({ funnel_actions: [], live_tools: [] });
     const [savedMcpPolicy, setSavedMcpPolicy] = useState({ funnel_actions: [], live_tools: [] });
-    const [savingMcp, setSavingMcp] = useState(false);
 
     useEffect(() => {
         if (!webinar) {
@@ -970,6 +969,7 @@ export function WebinarStudio() {
                 cta: (m.cta_label?.trim() || m.cta_url?.trim())
                     ? { label: m.cta_label.trim(), url: m.cta_url.trim(), description: (m.cta_description || '').trim() }
                     : null,
+                ...(overrides.mcp_policy !== undefined ? { mcp_policy: overrides.mcp_policy } : {}),
             };
             await api('PATCH', `/api/workspaces/${workspace.id}/webinars/${id}`, body);
             await reload();
@@ -1333,13 +1333,10 @@ export function WebinarStudio() {
                             savedMeta={savedMeta}
                             setMeta={setMeta}
                             savingMeta={savingMeta}
-                            onSaveEmbed={() => patchAgent({}, __('Embed settings saved.'))}
+                            onSaveAll={() => patchAgent({ mcp_policy: mcpPolicy }, __('Settings saved.'))}
                             mcpPolicy={mcpPolicy}
                             savedMcpPolicy={savedMcpPolicy}
                             setMcpPolicy={setMcpPolicy}
-                            savingMcp={savingMcp}
-                            setSavingMcp={setSavingMcp}
-                            reload={reload}
                         />
                     )}
 
