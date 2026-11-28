@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    ArrowDown, ArrowLeft, ArrowUp, BookOpenText, Check, Code2, Copy, Download, ExternalLink, Film, Flame, Globe, Link2, ListChecks, MessageSquarePlus, Pause, Play, Plus, Radio, RefreshCw, Save, Sparkles, Target, Trash2, TrendingUp, Users,
+    ArrowDown, ArrowLeft, ArrowUp, BookOpenText, Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, FileVideo, Film, Flame, Globe, Link2, ListChecks, MessageSquarePlus, Pause, Pencil, Play, Plus, Radio, RefreshCw, Save, Search, Sparkles, Target, Trash2, TrendingUp, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -15,6 +15,7 @@ import { Input, Label, NumberInput, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
+import { duration } from './library';
 
 const STATUS_META = () => ({
     draft: { label: __('Draft'), variant: 'default' },
@@ -88,11 +89,18 @@ function formatDateTimeInput(ts) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const folded = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function formatSec(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 function emptySlide(kind = 'slide') {
     if (kind === 'poll') {
         return {
             kind,
-            title: __('Interactive poll'),
+            title: '',
             duration_sec: 90,
             speaker_notes: '',
             media_asset_id: null,
@@ -102,7 +110,7 @@ function emptySlide(kind = 'slide') {
     if (kind === 'cta') {
         return {
             kind,
-            title: __('Next step'),
+            title: '',
             duration_sec: 120,
             speaker_notes: '',
             media_asset_id: null,
@@ -111,12 +119,402 @@ function emptySlide(kind = 'slide') {
     }
     return {
         kind,
-        title: kind === 'tutorial_video' ? __('Product demo') : __('New slide'),
-        duration_sec: kind === 'tutorial_video' ? 180 : 120,
+        title: '',
+        duration_sec: kind === 'tutorial_video' ? 120 : 90,
         speaker_notes: '',
         media_asset_id: null,
-        content: { heading: '', bullets: [''], highlight: '' },
+        content: { heading: '', bullets: [], highlight: '' },
     };
+}
+
+function sampleDeck(demoTitle) {
+    return [
+        {
+            kind: 'slide',
+            title: __('Product overview'),
+            duration_sec: 90,
+            speaker_notes: __('Greet the prospect warmly, check their context and present the core value proposition.'),
+            media_asset_id: null,
+            content: {
+                heading: demoTitle || __('Product overview'),
+                bullets: [
+                    __('Live interactive product walkthrough'),
+                    __('Instant answers from our product knowledge base'),
+                    __('Tailored to your use case and team size'),
+                ],
+            },
+        },
+        {
+            kind: 'poll',
+            title: __('Quick context check'),
+            duration_sec: 60,
+            speaker_notes: __('Invite the prospect to pick what matters most so you can adapt the rest of the demo.'),
+            media_asset_id: null,
+            content: {
+                question: __('What is your top priority today?'),
+                options: [
+                    __('Save time on daily operations'),
+                    __('Centralize team workflows'),
+                    __('Compare pricing & integrations'),
+                ],
+            },
+        },
+        {
+            kind: 'cta',
+            title: __('Next step'),
+            duration_sec: 90,
+            speaker_notes: __('Summarize what resonated and suggest the clearest next step.'),
+            media_asset_id: null,
+            content: {
+                heading: __('Ready to try it with your team?'),
+                body: '',
+                button_label: __('Book a call with the founder'),
+                button_url: '',
+            },
+        },
+    ];
+}
+
+/** Visual searchable picker for ready videos in the workspace library (reuses Course TutorialPicker ergonomics). */
+function LibraryVideoPicker({ tutorials, selectedId, onSelect }) {
+    const [query, setQuery] = useState('');
+
+    if (tutorials.length === 0) {
+        return (
+            <div className="rounded-lg border border-dashed border-stroke bg-fill-1/40 p-4 text-sm text-muted-foreground" data-testid="demo-video-picker-empty">
+                <p className="font-medium text-label-1">{__('No ready video in your library yet.')}</p>
+                <p className="mt-1 text-xs">
+                    {__('Ask the assistant to film a tutorial or generate a video capsule, then attach it here.')}{' '}
+                    <Link to="/app/chat" className="font-medium text-primary hover:underline">{__('Create a video with the assistant')}</Link>
+                </p>
+            </div>
+        );
+    }
+
+    const words = folded(query).split(/\s+/).filter(Boolean);
+    const found = tutorials.filter((one) => {
+        const hay = folded(`${one.title} ${one.software?.name ?? ''} ${one.description ?? ''}`);
+        return words.every((w) => hay.includes(w));
+    });
+
+    return (
+        <div className="grid gap-2" data-testid="demo-video-picker">
+            <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={__('Search a library video by title or software')}
+                    aria-label={__('Search a library video')}
+                    className="h-9 w-full rounded-md border border-separator bg-surface pl-9 pr-3 text-sm focus:outline-none focus-visible:border-label-3"
+                />
+            </div>
+            <p className="text-xs text-label-2" aria-live="polite">
+                {found.length === tutorials.length
+                    ? (tutorials.length === 1 ? __('1 video available') : __(':count videos available', { count: tutorials.length }))
+                    : __(':found of :count videos', { found: found.length, count: tutorials.length })}
+            </p>
+            {found.length === 0 ? (
+                <p className="py-5 text-center text-sm text-muted-foreground">{__('No video matches this search.')}</p>
+            ) : (
+                <ul className="subtle-scroll grid max-h-60 gap-1 overflow-y-auto rounded-lg border border-hairline p-1" role="listbox" aria-label={__('Library videos')}>
+                    {found.slice(0, 100).map((one) => {
+                        const selected = one.video_id === selectedId;
+                        return (
+                            <li key={one.video_id}>
+                                <button
+                                    type="button"
+                                    role="option"
+                                    aria-selected={selected}
+                                    onClick={() => onSelect(one)}
+                                    className={cn(
+                                        'flex w-full items-center gap-3 rounded-md p-1.5 text-left text-sm transition-colors duration-150',
+                                        selected ? 'bg-primary/12 ring-1 ring-primary/40' : 'hover:bg-fill-1',
+                                    )}
+                                >
+                                    <span className="relative aspect-video w-24 shrink-0 overflow-hidden rounded bg-fill-2">
+                                        {one.poster_url
+                                            ? <img src={one.poster_url} alt="" loading="lazy" className="size-full object-cover" />
+                                            : <FileVideo className="absolute inset-0 m-auto size-5 text-label-3" aria-hidden />}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="line-clamp-2 font-medium text-label-1">{one.title}</span>
+                                        <span className="text-xs text-label-2">
+                                            {duration(one.duration_ms)}{one.software ? ` · ${one.software.name}` : ''}
+                                        </span>
+                                    </span>
+                                    {selected && <Check className="mr-1 size-4 shrink-0 text-primary" aria-hidden />}
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+/** Focused modal to add or edit one on-screen step (matching Course LessonDialog ergonomics). */
+function SceneDialog({ slide, isNew, tutorials, busy, onSave, onClose }) {
+    const [draft, setDraft] = useState(() => ({
+        ...emptySlide(slide?.kind || 'slide'),
+        ...slide,
+        content: { ...(emptySlide(slide?.kind || 'slide').content), ...(slide?.content || {}) },
+    }));
+
+    const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
+    const setContent = (patch) => setDraft((d) => ({ ...d, content: { ...(d.content || {}), ...patch } }));
+
+    const handleKindChange = (nextKind) => {
+        const fresh = emptySlide(nextKind);
+        setDraft((d) => ({
+            ...fresh,
+            id: d.id,
+            title: d.title,
+            speaker_notes: d.speaker_notes,
+        }));
+    };
+
+    const handlePickVideo = (video) => {
+        setDraft((d) => {
+            const autoTitle = !d.title.trim() || tutorials.some((t) => t.title === d.title);
+            const autoDur = video.duration_ms ? Math.max(15, Math.min(3600, Math.round(video.duration_ms / 1000))) : d.duration_sec;
+            return {
+                ...d,
+                media_asset_id: video.video_id,
+                title: autoTitle ? video.title.slice(0, 160) : d.title,
+                duration_sec: autoDur,
+            };
+        });
+    };
+
+    const canSubmit = (() => {
+        if (draft.kind === 'tutorial_video') {
+            return Boolean(draft.media_asset_id) && Boolean(draft.title.trim());
+        }
+        if (draft.kind === 'poll') {
+            return Boolean((draft.content?.question || '').trim());
+        }
+        if (draft.kind === 'cta') {
+            return Boolean((draft.content?.heading || draft.title || '').trim());
+        }
+        return Boolean((draft.title || draft.content?.heading || '').trim());
+    })();
+
+    const submit = async (e) => {
+        e.preventDefault();
+        if (!canSubmit) {
+            return;
+        }
+        const cleaned = {
+            ...draft,
+            duration_sec: Math.max(15, Math.min(3600, Number(draft.duration_sec) || 90)),
+        };
+        if (cleaned.kind === 'slide') {
+            const headline = (cleaned.title || cleaned.content?.heading || '').trim();
+            cleaned.title = headline;
+            cleaned.content = {
+                ...cleaned.content,
+                heading: headline,
+                bullets: (cleaned.content?.bullets || []).map((b) => String(b).trim()).filter(Boolean),
+            };
+        } else if (cleaned.kind === 'poll') {
+            const question = (cleaned.content?.question || '').trim();
+            cleaned.title = (cleaned.title || question).trim().slice(0, 160);
+            cleaned.content = {
+                ...cleaned.content,
+                question,
+                options: (cleaned.content?.options || []).map((o) => String(o).trim()).filter(Boolean).slice(0, 6),
+            };
+        } else if (cleaned.kind === 'cta') {
+            const heading = (cleaned.content?.heading || cleaned.title || '').trim();
+            cleaned.title = (cleaned.title || heading).trim().slice(0, 160);
+            cleaned.content = {
+                ...cleaned.content,
+                heading,
+                button_label: (cleaned.content?.button_label || '').trim(),
+                button_url: (cleaned.content?.button_url || '').trim(),
+            };
+        } else if (cleaned.kind === 'tutorial_video') {
+            cleaned.title = cleaned.title.trim().slice(0, 160);
+        }
+        await onSave(cleaned);
+    };
+
+    const kindLabel = SLIDE_KIND_OPTIONS().find((o) => o.value === draft.kind)?.label ?? __('Step');
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent
+                flush
+                title={isNew ? __('Add: :kind', { kind: kindLabel }) : __('Edit step')}
+                className="flex max-w-2xl flex-col"
+                headerClassName="shrink-0 border-b border-hairline px-6 py-4 pr-12"
+                closeClassName="right-4 top-4"
+            >
+                <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit} data-testid="demo-scene-dialog">
+                    <div className="subtle-scroll grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 py-4">
+                        <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+                            <div className="grid gap-2">
+                                <Label>{__('Step type')}</Label>
+                                <Select value={draft.kind} onValueChange={handleKindChange} options={SLIDE_KIND_OPTIONS()} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="scene-duration">{__('Duration (sec)')}</Label>
+                                <NumberInput
+                                    id="scene-duration"
+                                    min={15}
+                                    max={3600}
+                                    step={15}
+                                    value={String(draft.duration_sec ?? 90)}
+                                    onChange={(e) => set({ duration_sec: e.target.value === '' ? 90 : Number(e.target.value) })}
+                                />
+                            </div>
+                        </div>
+
+                        {draft.kind === 'tutorial_video' && (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label>{__('Choose a video from your library')}</Label>
+                                    <LibraryVideoPicker
+                                        tutorials={tutorials}
+                                        selectedId={draft.media_asset_id}
+                                        onSelect={handlePickVideo}
+                                    />
+                                    {!draft.media_asset_id && tutorials.length > 0 && (
+                                        <p className="text-xs text-label-3">{__('Select one video above to play on stage during this step.')}</p>
+                                    )}
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="scene-title">{__('Step title')}</Label>
+                                    <Input
+                                        id="scene-title"
+                                        value={draft.title}
+                                        onChange={(e) => set({ title: e.target.value })}
+                                        placeholder={__('e.g. Live walkthrough of team scheduling')}
+                                        maxLength={160}
+                                        required
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        {draft.kind === 'slide' && (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="scene-headline">{__('Slide title')}</Label>
+                                    <Input
+                                        id="scene-headline"
+                                        value={draft.title || draft.content?.heading || ''}
+                                        onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value, content: { ...(d.content || {}), heading: e.target.value } }))}
+                                        placeholder={__('Main title shown on screen')}
+                                        maxLength={160}
+                                        required
+                                        autoFocus
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="scene-bullets">{__('Key bullet points')}</Label>
+                                    <Textarea
+                                        id="scene-bullets"
+                                        rows={4}
+                                        value={(draft.content?.bullets || []).join('\n')}
+                                        onChange={(e) => setContent({ bullets: e.target.value.split('\n') })}
+                                        placeholder={__('One key bullet point per line')}
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        {draft.kind === 'poll' && (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="scene-poll-q">{__('Poll question')}</Label>
+                                    <Input
+                                        id="scene-poll-q"
+                                        value={draft.content?.question || ''}
+                                        onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value, content: { ...(d.content || {}), question: e.target.value } }))}
+                                        placeholder={__('Live poll question')}
+                                        maxLength={200}
+                                        required
+                                        autoFocus
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="scene-poll-opts">{__('Poll choices')}</Label>
+                                    <Textarea
+                                        id="scene-poll-opts"
+                                        rows={4}
+                                        value={(draft.content?.options || []).join('\n')}
+                                        onChange={(e) => setContent({ options: e.target.value.split('\n') })}
+                                        placeholder={__('One poll option per line (up to 6)')}
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        {draft.kind === 'cta' && (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="scene-cta-head">{__('Offer headline')}</Label>
+                                    <Input
+                                        id="scene-cta-head"
+                                        value={draft.content?.heading || draft.title || ''}
+                                        onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value, content: { ...(d.content || {}), heading: e.target.value } }))}
+                                        placeholder={__('e.g. Start your free 14-day trial')}
+                                        maxLength={160}
+                                        required
+                                        autoFocus
+                                    />
+                                </div>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="scene-cta-btn">{__('Button label')}</Label>
+                                        <Input
+                                            id="scene-cta-btn"
+                                            value={draft.content?.button_label || ''}
+                                            onChange={(e) => setContent({ button_label: e.target.value })}
+                                            placeholder={__('Button label (e.g. Book a demo)')}
+                                        />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="scene-cta-url">{__('Destination link')}</Label>
+                                        <Input
+                                            id="scene-cta-url"
+                                            value={draft.content?.button_url || ''}
+                                            onChange={(e) => setContent({ button_url: e.target.value })}
+                                            placeholder="https://..."
+                                        />
+                                    </div>
+                                </div>
+                            </>
+                        )}
+
+                        <div className="grid gap-2">
+                            <Label htmlFor="scene-notes">
+                                {__('AI presenter notes')} <span className="font-normal text-label-3">({__('optional')})</span>
+                            </Label>
+                            <Textarea
+                                id="scene-notes"
+                                rows={2}
+                                value={draft.speaker_notes || ''}
+                                onChange={(e) => set({ speaker_notes: e.target.value })}
+                                placeholder={__('Key talking points, examples, or what the AI should highlight on this scene')}
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center justify-end gap-2 border-t border-hairline bg-surface px-6 py-3">
+                        <Button type="button" variant="ghost" onClick={onClose}>{__('Cancel')}</Button>
+                        <Button type="submit" busy={busy} disabled={!canSubmit}>
+                            {isNew ? __('Add step') : __('Save')}
+                        </Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
 }
 
 function tierBadge(tier, score) {
@@ -154,44 +552,15 @@ function CreateDemoAgentDialog({ workspace, onCreated }) {
             const cleanAgent = agentName.trim() || 'Aria';
             const res = await api('POST', `/api/workspaces/${workspace.id}/webinars`, {
                 title: cleanTitle,
-                subtitle: __(':agent walks you through the product live and answers all your questions.', { agent: cleanAgent }),
+                subtitle: '',
                 schedule_mode: 'evergreen',
                 duration_min: Number(durationMin) || 15,
                 voice,
                 agent_name: cleanAgent,
                 language,
                 product_url: productUrl.trim() || null,
-                demo_plan: DEFAULT_DEMO_PLAN(),
-                slides: [
-                    {
-                        kind: 'slide',
-                        title: __('Product overview'),
-                        duration_sec: 120,
-                        speaker_notes: __('Greet the prospect warmly, check their context and present the core value proposition.'),
-                        content: {
-                            heading: cleanTitle,
-                            bullets: [
-                                __('Live interactive product walkthrough'),
-                                __('Instant answers from our product knowledge base'),
-                                __('Tailored to your use case and team size'),
-                            ],
-                        },
-                    },
-                    {
-                        kind: 'slide',
-                        title: __('Key features & integrations'),
-                        duration_sec: 180,
-                        speaker_notes: __('Walk through the 3 flagship capabilities and highlight integrations.'),
-                        content: {
-                            heading: __('Built to save hours every week'),
-                            bullets: [
-                                __('Fast setup in under 10 minutes'),
-                                __('Connects cleanly to your existing workflow'),
-                                __('Clear analytics and measurable ROI'),
-                            ],
-                        },
-                    },
-                ],
+                demo_plan: '',
+                slides: [],
             });
             setOpen(false);
             setTitle('');
@@ -1410,13 +1779,17 @@ export function WebinarStudio() {
     );
 
     const webinar = data?.data ?? null;
-    const tutorials = (libraryRes?.data ?? []).filter((t) => t.video?.id && t.video?.status === 'ready');
+    // `/api/workspaces/{id}/library` returns ready library items directly with `video_id`, `poster_url` and `duration_ms`.
+    const tutorials = (libraryRes?.data ?? []).filter((t) => Boolean(t.video_id) && !t.archived);
+    const tutorialByVideoId = new Map(tutorials.map((t) => [t.video_id, t]));
 
     const [slides, setSlides] = useState([]);
-    const [savedSlides, setSavedSlides] = useState([]);
     const [savingSlides, setSavingSlides] = useState(false);
+    const [editingScene, setEditingScene] = useState(null);
+    const [showDirectives, setShowDirectives] = useState(false);
 
     const [meta, setMeta] = useState(null);
+    const [savedMeta, setSavedMeta] = useState(null);
     const [savingMeta, setSavingMeta] = useState(false);
     const [togglingLive, setTogglingLive] = useState(false);
     const [mcpPolicy, setMcpPolicy] = useState({ funnel_actions: [], live_tools: [] });
@@ -1428,9 +1801,8 @@ export function WebinarStudio() {
         }
         const initialSlides = webinar.slides ?? [];
         setSlides(initialSlides);
-        setSavedSlides(initialSlides);
         setMcpPolicy(webinar.mcp_policy ?? { funnel_actions: [], live_tools: [] });
-        setMeta({
+        const nextMeta = {
             title: webinar.title || '',
             subtitle: webinar.subtitle || '',
             description: webinar.description || '',
@@ -1458,42 +1830,57 @@ export function WebinarStudio() {
             cta_label: webinar.cta?.label || '',
             cta_url: webinar.cta?.url || '',
             cta_description: webinar.cta?.description || '',
-        });
+        };
+        setMeta(nextMeta);
+        setSavedMeta(nextMeta);
+        setShowDirectives((prev) => prev || Boolean(nextMeta.demo_plan.trim() || nextMeta.presenter_instructions.trim()));
     }, [webinar?.updated_at, webinar?.id]);
 
     if (!canSeeTeams(role)) {
         return <><PageHeader title={__('Demo agent studio')} /><Forbidden /></>;
     }
 
-    const updateSlide = (index, patch) => {
-        setSlides((cur) => cur.map((s, i) => (i === index ? { ...s, ...patch } : s)));
-    };
-
-    const moveSlide = (index, delta) => {
-        setSlides((cur) => {
-            const next = [...cur];
-            const target = index + delta;
-            if (target < 0 || target >= next.length) {
-                return cur;
-            }
-            [next[index], next[target]] = [next[target], next[index]];
-            return next;
-        });
-    };
-
-    const saveDeck = async () => {
+    const persistSlides = async (nextSlides, successMsg = __('On-screen steps saved.')) => {
         setSavingSlides(true);
         try {
-            const res = await api('PUT', `/api/workspaces/${workspace.id}/webinars/${id}/slides`, { slides });
-            const persisted = res?.data?.slides ?? slides;
+            const res = await api('PUT', `/api/workspaces/${workspace.id}/webinars/${id}/slides`, { slides: nextSlides });
+            const persisted = res?.data?.slides ?? nextSlides;
             setSlides(persisted);
-            setSavedSlides(persisted);
             await reload();
-            toast.success(__('Visual scenes saved.'));
+            toast.success(successMsg);
+            return true;
         } catch (err) {
             toast.error(humanError(err));
+            return false;
         } finally {
             setSavingSlides(false);
+        }
+    };
+
+    const moveSlide = async (index, delta) => {
+        const target = index + delta;
+        if (target < 0 || target >= slides.length) {
+            return;
+        }
+        const next = [...slides];
+        [next[index], next[target]] = [next[target], next[index]];
+        setSlides(next);
+        await persistSlides(next, __('Order updated.'));
+    };
+
+    const deleteSlide = async (index) => {
+        const next = slides.filter((_, i) => i !== index);
+        await persistSlides(next, __('Step deleted.'));
+    };
+
+    const saveSceneFromDialog = async (cleaned) => {
+        if (!editingScene) return;
+        const next = editingScene.index === null
+            ? [...slides, cleaned]
+            : slides.map((s, i) => (i === editingScene.index ? cleaned : s));
+        const ok = await persistSlides(next, editingScene.index === null ? __('Step added.') : __('Step updated.'));
+        if (ok) {
+            setEditingScene(null);
         }
     };
 
@@ -1573,12 +1960,21 @@ export function WebinarStudio() {
     };
 
     const statuses = STATUS_META();
-    const deckDirty = JSON.stringify(slides) !== JSON.stringify(savedSlides);
     const totalDurationMin = Math.max(1, Math.round(slides.reduce((sum, s) => sum + (Number(s.duration_sec) || 0), 0) / 60));
-    const videoOptions = [
-        { value: '__none__', label: __('No video selected') },
-        ...tutorials.map((t) => ({ value: t.video.id, label: t.title })),
-    ];
+    const agentFieldsDirty = Boolean(meta && savedMeta && (
+        meta.title !== savedMeta.title
+        || meta.subtitle !== savedMeta.subtitle
+        || meta.agent_name !== savedMeta.agent_name
+        || meta.language !== savedMeta.language
+        || meta.voice !== savedMeta.voice
+        || meta.duration_min !== savedMeta.duration_min
+        || meta.product_url !== savedMeta.product_url
+        || meta.demo_plan !== savedMeta.demo_plan
+        || meta.presenter_instructions !== savedMeta.presenter_instructions
+        || meta.cta_label !== savedMeta.cta_label
+        || meta.cta_url !== savedMeta.cta_url
+        || JSON.stringify(meta.smart_links) !== JSON.stringify(savedMeta.smart_links)
+    ));
     const isActive = webinar && (webinar.status === 'live' || webinar.status === 'scheduled');
 
     const embedScriptTag = webinar && meta
@@ -1698,114 +2094,302 @@ export function WebinarStudio() {
                         ))}
                     </div>
 
-                    {/* STEP 1: AGENT PERSONA, DEMO PLAN, SMART LINKS & VISUAL SCENES */}
+                    {/* STEP 1: AGENT IDENTITY, ON-SCREEN WALKTHROUGH & SHARED LINKS */}
                     {tab === 'agent' && (
                         <div className="grid gap-5" data-testid="demo-step-agent">
-                            <Card className="p-5 sm:p-6">
-                                <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); patchAgent(); }}>
-                                    <div>
-                                        <h2 className="text-base font-semibold">{__('Agent identity & demo plan')}</h2>
-                                        <p className="mt-0.5 text-xs text-muted-foreground">
-                                            {__('Configure your AI presenter persona, voice, product URL and the live walkthrough flow.')}
-                                        </p>
-                                    </div>
+                            {/* 1. Identity & Voice */}
+                            <Card className="grid gap-4 p-5 sm:p-6">
+                                <div>
+                                    <h2 className="text-base font-semibold">{__('Agent identity & voice')}</h2>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                        {__('How your AI presenter introduces itself on the lobby and during the live call.')}
+                                    </p>
+                                </div>
 
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="da-title">{__('Demo title')}</Label>
-                                            <Input id="da-title" value={meta.title} onChange={(e) => setMeta((m) => ({ ...m, title: e.target.value }))} required maxLength={160} />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="da-sub">{__('Subtitle on the lobby')}</Label>
-                                            <Input id="da-sub" value={meta.subtitle} onChange={(e) => setMeta((m) => ({ ...m, subtitle: e.target.value }))} maxLength={260} />
-                                        </div>
-                                    </div>
-
-                                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="da-agent">{__('Agent name')}</Label>
-                                            <Input id="da-agent" value={meta.agent_name} onChange={(e) => setMeta((m) => ({ ...m, agent_name: e.target.value }))} maxLength={80} />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label>{__('Primary language')}</Label>
-                                            <Select value={meta.language} onValueChange={(language) => setMeta((m) => ({ ...m, language }))} options={LANGUAGE_OPTIONS()} />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label>{__('Voice')}</Label>
-                                            <Select value={meta.voice} onValueChange={(voice) => setMeta((m) => ({ ...m, voice }))} options={VOICE_OPTIONS()} />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label>{__('Target duration (min)')}</Label>
-                                            <Select
-                                                value={meta.duration_min}
-                                                onValueChange={(duration_min) => setMeta((m) => ({ ...m, duration_min }))}
-                                                options={webinarDurationOptions({ current: meta.duration_min })}
-                                            />
-                                        </div>
-                                    </div>
-
+                                <div className="grid gap-3 sm:grid-cols-2">
                                     <div className="grid gap-2">
-                                        <Label htmlFor="da-product-url">{__('Product URL')}</Label>
+                                        <Label htmlFor="da-title">{__('Demo title')}</Label>
+                                        <Input id="da-title" value={meta.title} onChange={(e) => setMeta((m) => ({ ...m, title: e.target.value }))} required maxLength={160} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="da-sub">
+                                            {__('Subtitle on the lobby')} <span className="font-normal text-label-3">({__('optional')})</span>
+                                        </Label>
                                         <Input
-                                            id="da-product-url"
-                                            value={meta.product_url}
-                                            onChange={(e) => setMeta((m) => ({ ...m, product_url: e.target.value }))}
-                                            placeholder="https://app.monproduit.com"
-                                            maxLength={500}
+                                            id="da-sub"
+                                            value={meta.subtitle}
+                                            onChange={(e) => setMeta((m) => ({ ...m, subtitle: e.target.value }))}
+                                            placeholder={__('e.g. Live 10-minute walkthrough with Q&A')}
+                                            maxLength={260}
                                         />
-                                        <p className="text-xs text-label-3">{__('Displayed in the live call browser frame and used as context during the product demo.')}</p>
                                     </div>
+                                </div>
 
+                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                     <div className="grid gap-2">
-                                        <Label htmlFor="da-plan">{__('Demo plan')}</Label>
-                                        <Textarea
-                                            id="da-plan"
-                                            rows={5}
-                                            value={meta.demo_plan}
-                                            onChange={(e) => setMeta((m) => ({ ...m, demo_plan: e.target.value }))}
-                                            placeholder={DEFAULT_DEMO_PLAN()}
-                                        />
+                                        <Label htmlFor="da-agent">{__('Agent name')}</Label>
+                                        <Input id="da-agent" value={meta.agent_name} onChange={(e) => setMeta((m) => ({ ...m, agent_name: e.target.value }))} maxLength={80} />
                                     </div>
-
                                     <div className="grid gap-2">
-                                        <Label htmlFor="da-inst">{__('Additional instructions & boundaries')}</Label>
-                                        <Textarea
-                                            id="da-inst"
-                                            rows={3}
-                                            value={meta.presenter_instructions}
-                                            onChange={(e) => setMeta((m) => ({ ...m, presenter_instructions: e.target.value }))}
-                                            placeholder={__('Tone of voice, ICP positioning, pricing guidelines or topics to avoid')}
+                                        <Label>{__('Primary language')}</Label>
+                                        <Select value={meta.language} onValueChange={(language) => setMeta((m) => ({ ...m, language }))} options={LANGUAGE_OPTIONS()} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label>{__('Voice')}</Label>
+                                        <Select value={meta.voice} onValueChange={(voice) => setMeta((m) => ({ ...m, voice }))} options={VOICE_OPTIONS()} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label>{__('Target duration (min)')}</Label>
+                                        <Select
+                                            value={meta.duration_min}
+                                            onValueChange={(duration_min) => setMeta((m) => ({ ...m, duration_min }))}
+                                            options={webinarDurationOptions({ current: meta.duration_min })}
                                         />
                                     </div>
+                                </div>
 
-                                    <div className="grid gap-3 border-t border-hairline pt-4 sm:grid-cols-2">
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="da-cta-lbl">{__('Primary next-step CTA label')}</Label>
-                                            <Input id="da-cta-lbl" value={meta.cta_label} onChange={(e) => setMeta((m) => ({ ...m, cta_label: e.target.value }))} placeholder={__('Book a call with the founder')} />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="da-cta-url">{__('Primary CTA URL')}</Label>
-                                            <Input id="da-cta-url" value={meta.cta_url} onChange={(e) => setMeta((m) => ({ ...m, cta_url: e.target.value }))} placeholder="https://cal.com/..." />
-                                        </div>
-                                    </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="da-product-url">
+                                        {__('Product URL')} <span className="font-normal text-label-3">({__('optional')})</span>
+                                    </Label>
+                                    <Input
+                                        id="da-product-url"
+                                        value={meta.product_url}
+                                        onChange={(e) => setMeta((m) => ({ ...m, product_url: e.target.value }))}
+                                        placeholder="https://app.monproduit.com"
+                                        maxLength={500}
+                                    />
+                                    <p className="text-xs text-label-3">{__('Displayed in the live room header as product context.')}</p>
+                                </div>
 
-                                    <div className="flex justify-end border-t border-hairline pt-4">
-                                        <Button type="submit" busy={savingMeta}>
-                                            <Save className="size-4" aria-hidden />{__('Save agent & plan')}
-                                        </Button>
-                                    </div>
-                                </form>
+                                {/* Collapsible AI spoken directives (keeps default view clean & prevents confusion with on-screen steps) */}
+                                <div className="border-t border-hairline pt-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowDirectives((v) => !v)}
+                                        aria-expanded={showDirectives}
+                                        className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left text-sm font-medium text-label-1 hover:text-primary"
+                                        data-testid="toggle-ai-directives"
+                                    >
+                                        <span className="flex items-center gap-2">
+                                            {showDirectives ? <ChevronDown className="size-4 text-label-3" /> : <ChevronRight className="size-4 text-label-3" />}
+                                            {__('AI spoken guidelines')}
+                                            <span className="text-xs font-normal text-label-3">({__('optional')})</span>
+                                        </span>
+                                        {(meta.demo_plan.trim() || meta.presenter_instructions.trim()) && !showDirectives && (
+                                            <Badge variant="outline">{__('Configured')}</Badge>
+                                        )}
+                                    </button>
+                                    {showDirectives && (
+                                        <div className="mt-3 grid gap-4">
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="da-plan">{__('Spoken demo outline')}</Label>
+                                                <Textarea
+                                                    id="da-plan"
+                                                    rows={4}
+                                                    value={meta.demo_plan}
+                                                    onChange={(e) => setMeta((m) => ({ ...m, demo_plan: e.target.value }))}
+                                                    placeholder={DEFAULT_DEMO_PLAN()}
+                                                />
+                                                <p className="text-xs text-label-3">{__('High-level order the agent follows orally during the call, even without on-screen slides.')}</p>
+                                            </div>
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="da-inst">{__('Tone, positioning & boundaries')}</Label>
+                                                <Textarea
+                                                    id="da-inst"
+                                                    rows={3}
+                                                    value={meta.presenter_instructions}
+                                                    onChange={(e) => setMeta((m) => ({ ...m, presenter_instructions: e.target.value }))}
+                                                    placeholder={__('Tone of voice, ICP positioning, pricing guidelines or topics to avoid')}
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             </Card>
 
-                            {/* Smart Links Card */}
+                            {/* 2. On-Screen Walkthrough (Compact ordered list + modal editor, identical to Courses Programme) */}
+                            <Card className="overflow-hidden" data-testid="webinar-deck-editor">
+                                <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+                                    <div className="grid gap-0.5">
+                                        <h2 className="text-base font-semibold text-label-1">{__('On-screen walkthrough')}</h2>
+                                        <p className="text-xs text-muted-foreground">
+                                            {__('What the prospect sees on stage while the agent speaks: slides, videos from your library, polls or a call to action.')}
+                                        </p>
+                                    </div>
+                                    {slides.length > 0 && (
+                                        <span className="text-xs tabular-nums text-label-2">
+                                            {slides.length === 1 ? __('1 step') : __(':n steps', { n: slides.length })} · ~{totalDurationMin} min
+                                        </span>
+                                    )}
+                                </header>
+
+                                {slides.length === 0 ? (
+                                    <div className="grid justify-items-center gap-3 px-6 py-8 text-center" data-testid="demo-deck-empty">
+                                        <p className="text-sm font-medium text-label-1">{__('No on-screen step yet')}</p>
+                                        <p className="max-w-md text-xs text-muted-foreground">
+                                            {__('Add a slide, a ready video from your library, a poll or a CTA below — or start from a 3-step example.')}
+                                        </p>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            busy={savingSlides}
+                                            onClick={() => persistSlides(sampleDeck(meta.title), __('3-step example added.'))}
+                                        >
+                                            <Sparkles className="size-3.5" />{__('Insert 3-step example')}
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <ul className="divide-y divide-hairline">
+                                        {slides.map((slide, idx) => {
+                                            const linkedVideo = slide.kind === 'tutorial_video' && slide.media_asset_id
+                                                ? tutorialByVideoId.get(slide.media_asset_id)
+                                                : null;
+                                            const kindMeta = {
+                                                slide: { icon: FileText, label: __('Editorial slide') },
+                                                tutorial_video: { icon: Film, label: __('Library video') },
+                                                poll: { icon: MessageSquarePlus, label: __('Interactive poll') },
+                                                cta: { icon: Sparkles, label: __('Call to action (CTA)') },
+                                            }[slide.kind] ?? { icon: FileText, label: slide.kind };
+                                            const KindIcon = kindMeta.icon;
+                                            const detail = (() => {
+                                                if (slide.kind === 'tutorial_video') {
+                                                    if (linkedVideo) {
+                                                        return `${linkedVideo.title}${linkedVideo.duration_ms ? ` · ${duration(linkedVideo.duration_ms)}` : ''}`;
+                                                    }
+                                                    return slide.media_asset_id ? __('Linked library video') : null;
+                                                }
+                                                if (slide.kind === 'slide') {
+                                                    const n = (slide.content?.bullets || []).filter((b) => String(b).trim()).length;
+                                                    return n > 0 ? (n === 1 ? __('1 bullet point') : __(':n bullet points', { n })) : null;
+                                                }
+                                                if (slide.kind === 'poll') {
+                                                    const n = (slide.content?.options || []).filter((o) => String(o).trim()).length;
+                                                    return n > 0 ? __(':n choices', { n }) : null;
+                                                }
+                                                if (slide.kind === 'cta') {
+                                                    return slide.content?.button_label || slide.content?.button_url || null;
+                                                }
+                                                return null;
+                                            })();
+
+                                            return (
+                                                <li
+                                                    key={slide.id || `scene-${idx}`}
+                                                    className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-fill-1/40"
+                                                    data-testid="demo-scene-row"
+                                                >
+                                                    <span className="w-5 shrink-0 text-right text-xs font-medium tabular-nums text-label-3">
+                                                        {idx + 1}
+                                                    </span>
+                                                    {slide.kind === 'tutorial_video' && linkedVideo?.poster_url ? (
+                                                        <span className="relative aspect-video w-16 shrink-0 overflow-hidden rounded border border-hairline bg-fill-2">
+                                                            <img src={linkedVideo.poster_url} alt="" loading="lazy" className="size-full object-cover" />
+                                                        </span>
+                                                    ) : (
+                                                        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-fill-1 text-label-2" aria-hidden>
+                                                            <KindIcon className="size-4" />
+                                                        </span>
+                                                    )}
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="truncate font-medium text-label-1">{slide.title || kindMeta.label}</p>
+                                                        <p className="truncate text-xs text-label-3">
+                                                            {kindMeta.label}{detail ? ` · ${detail}` : ''}
+                                                        </p>
+                                                    </div>
+                                                    {slide.kind === 'tutorial_video' && !slide.media_asset_id && (
+                                                        <Badge variant="warning" className="shrink-0">{__('No video selected')}</Badge>
+                                                    )}
+                                                    <span className="hidden shrink-0 text-xs tabular-nums text-label-3 sm:inline">
+                                                        {formatSec(slide.duration_sec)}
+                                                    </span>
+                                                    <div className="flex shrink-0 items-center gap-0.5">
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="size-8"
+                                                            aria-label={__('Move up')}
+                                                            disabled={idx === 0 || savingSlides}
+                                                            onClick={() => moveSlide(idx, -1)}
+                                                        >
+                                                            <ArrowUp className="size-3.5" />
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="size-8"
+                                                            aria-label={__('Move down')}
+                                                            disabled={idx === slides.length - 1 || savingSlides}
+                                                            onClick={() => moveSlide(idx, 1)}
+                                                        >
+                                                            <ArrowDown className="size-3.5" />
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="size-8"
+                                                            aria-label={__('Edit step')}
+                                                            disabled={savingSlides}
+                                                            onClick={() => setEditingScene({ index: idx, slide })}
+                                                        >
+                                                            <Pencil className="size-3.5" />
+                                                        </Button>
+                                                        <ConfirmDialog
+                                                            trigger={(
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    className="size-8 text-destructive"
+                                                                    aria-label={__('Delete')}
+                                                                    disabled={savingSlides}
+                                                                >
+                                                                    <Trash2 className="size-3.5" />
+                                                                </Button>
+                                                            )}
+                                                            title={__('Delete this step?')}
+                                                            description={slide.title || kindMeta.label}
+                                                            confirm={__('Delete')}
+                                                            onConfirm={() => deleteSlide(idx)}
+                                                        />
+                                                    </div>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                )}
+
+                                <footer className="flex flex-wrap items-center gap-2 border-t border-hairline bg-fill-1/30 px-4 py-3">
+                                    <span className="mr-1 text-xs font-medium text-label-2">{__('Add:')}</span>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setEditingScene({ index: null, slide: emptySlide('slide') })}>
+                                        <FileText className="size-3.5" />{__('Slide')}
+                                    </Button>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setEditingScene({ index: null, slide: emptySlide('tutorial_video') })} data-testid="add-library-video-step">
+                                        <Film className="size-3.5" />{__('Library video')}
+                                        {tutorials.length > 0 && <span className="text-label-3">({tutorials.length})</span>}
+                                    </Button>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setEditingScene({ index: null, slide: emptySlide('poll') })}>
+                                        <MessageSquarePlus className="size-3.5" />{__('Poll')}
+                                    </Button>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setEditingScene({ index: null, slide: emptySlide('cta') })}>
+                                        <Sparkles className="size-3.5" />{__('CTA')}
+                                    </Button>
+                                </footer>
+                            </Card>
+
+                            {/* 3. Unified Links & End-of-Demo CTA */}
                             <Card className="grid gap-4 p-5 sm:p-6">
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div>
                                         <h2 className="flex items-center gap-2 text-base font-semibold">
-                                            <Link2 className="size-4 text-primary" />{__('Smart links shared during demos')}
+                                            <Link2 className="size-4 text-primary" />{__('Shared links & next step')}
                                         </h2>
                                         <p className="mt-0.5 text-xs text-muted-foreground">
-                                            {__('Your agent can push these links live into the prospect Links panel (booking, free trial, pricing page) with automatic click tracking.')}
+                                            {__('Main button offered at the end of the demo and extra links the agent can push during the conversation (booking, free trial, pricing) with click tracking.')}
                                         </p>
                                     </div>
                                     <Button
@@ -1814,17 +2398,26 @@ export function WebinarStudio() {
                                         size="sm"
                                         onClick={() => setMeta((m) => ({
                                             ...m,
-                                            smart_links: [...(m.smart_links || []), { id: `link_${(m.smart_links || []).length + 1}`, label: '', url: '', description: '' }],
+                                            smart_links: [...(m.smart_links || []), { id: `link_${Date.now()}`, label: '', url: '', description: '' }],
                                         }))}
                                     >
                                         <Plus className="size-3.5" />{__('Add smart link')}
                                     </Button>
                                 </div>
 
-                                {(meta.smart_links || []).length === 0 ? (
-                                    <p className="text-sm text-muted-foreground">{__('No smart link configured yet. Add your booking calendar, free trial or pricing page.')}</p>
-                                ) : (
-                                    <div className="grid gap-3">
+                                <div className="grid gap-3 rounded-lg border border-hairline bg-fill-1/30 p-3.5 sm:grid-cols-2">
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="da-cta-lbl">{__('Primary next-step CTA label')}</Label>
+                                        <Input id="da-cta-lbl" value={meta.cta_label} onChange={(e) => setMeta((m) => ({ ...m, cta_label: e.target.value }))} placeholder={__('Book a call with the founder')} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="da-cta-url">{__('Primary CTA URL')}</Label>
+                                        <Input id="da-cta-url" value={meta.cta_url} onChange={(e) => setMeta((m) => ({ ...m, cta_url: e.target.value }))} placeholder="https://cal.com/..." />
+                                    </div>
+                                </div>
+
+                                {(meta.smart_links || []).length > 0 && (
+                                    <div className="grid gap-2.5">
                                         {(meta.smart_links || []).map((lk, idx) => (
                                             <div key={lk.id || idx} className="grid gap-2 rounded-lg border border-hairline p-3 sm:grid-cols-[1fr_1.3fr_auto]">
                                                 <div className="grid gap-2">
@@ -1855,6 +2448,7 @@ export function WebinarStudio() {
                                                         variant="ghost"
                                                         size="sm"
                                                         className="text-destructive"
+                                                        aria-label={__('Delete')}
                                                         onClick={() => setMeta((m) => ({
                                                             ...m,
                                                             smart_links: m.smart_links.filter((_, i) => i !== idx),
@@ -1867,213 +2461,66 @@ export function WebinarStudio() {
                                         ))}
                                     </div>
                                 )}
-
-                                <div className="flex justify-end border-t border-hairline pt-4">
-                                    <Button type="button" variant="outline" busy={savingMeta} onClick={() => patchAgent({}, __('Smart links saved.'))}>
-                                        <Save className="size-4" aria-hidden />{__('Save smart links')}
-                                    </Button>
-                                </div>
                             </Card>
 
-                            {/* Visual Scenes & Product Demo Videos */}
-                            <div className="grid gap-4" data-testid="webinar-deck-editor">
-                                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-fill-1/60 px-4 py-3">
-                                    <div className="grid gap-0.5">
-                                        <h2 className="text-sm font-semibold text-label-1">{__('On-screen visual scenes & product videos')}</h2>
-                                        <p className="text-xs text-label-2">
-                                            {slides.length === 1 ? __('1 scene') : __(':n scenes', { n: slides.length })}
-                                            {slides.length > 0 ? ` · ~${totalDurationMin} min` : ''}
-                                        </p>
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                        <Button type="button" variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('slide')])}>
-                                            <Plus className="size-3.5" />{__('Slide')}
-                                        </Button>
-                                        <Button type="button" variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('tutorial_video')])}>
-                                            <Film className="size-3.5" />{__('Demo video')}
-                                        </Button>
-                                        <Button type="button" variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('poll')])}>
-                                            <MessageSquarePlus className="size-3.5" />{__('Poll')}
-                                        </Button>
-                                        <Button type="button" variant="outline" size="sm" onClick={() => setSlides((s) => [...s, emptySlide('cta')])}>
-                                            <Sparkles className="size-3.5" />{__('CTA')}
-                                        </Button>
-                                    </div>
-                                </div>
-
-                                {slides.length > 0 && (
-                                    <div className="grid gap-3">
-                                        {slides.map((slide, idx) => (
-                                            <Card key={slide.id || `new-${idx}`} className="grid gap-3 p-4">
-                                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                                    <div className="flex items-center gap-2">
-                                                        <Badge variant="outline">#{idx + 1}</Badge>
-                                                        <Select
-                                                            className="w-52"
-                                                            value={slide.kind}
-                                                            onValueChange={(kind) => updateSlide(idx, { ...emptySlide(kind), title: slide.title, speaker_notes: slide.speaker_notes })}
-                                                            options={SLIDE_KIND_OPTIONS()}
-                                                        />
-                                                    </div>
-                                                    <div className="flex items-center gap-1">
-                                                        <Button type="button" variant="ghost" size="sm" disabled={idx === 0} onClick={() => moveSlide(idx, -1)}>
-                                                            <ArrowUp className="size-3.5" />
-                                                        </Button>
-                                                        <Button type="button" variant="ghost" size="sm" disabled={idx === slides.length - 1} onClick={() => moveSlide(idx, 1)}>
-                                                            <ArrowDown className="size-3.5" />
-                                                        </Button>
-                                                        <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setSlides((s) => s.filter((_, i) => i !== idx))}>
-                                                            <Trash2 className="size-3.5" />
-                                                        </Button>
-                                                    </div>
-                                                </div>
-
-                                                <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
-                                                    <div className="grid gap-2">
-                                                        <Label>{__('Scene title')}</Label>
-                                                        <Input value={slide.title} onChange={(e) => updateSlide(idx, { title: e.target.value })} maxLength={160} />
-                                                    </div>
-                                                    <div className="grid gap-2">
-                                                        <Label>{__('Duration (sec)')}</Label>
-                                                        <Input
-                                                            type="number"
-                                                            min={15}
-                                                            max={3600}
-                                                            value={slide.duration_sec}
-                                                            onChange={(e) => updateSlide(idx, { duration_sec: Number(e.target.value) || 120 })}
-                                                        />
-                                                    </div>
-                                                </div>
-
-                                                {slide.kind === 'tutorial_video' && (
-                                                    <div className="grid gap-2">
-                                                        <Label>{__('Library video to play on stage')}</Label>
-                                                        <Select
-                                                            value={slide.media_asset_id || '__none__'}
-                                                            onValueChange={(v) => updateSlide(idx, { media_asset_id: v === '__none__' ? null : v })}
-                                                            options={videoOptions}
-                                                        />
-                                                    </div>
-                                                )}
-
-                                                {slide.kind === 'slide' && (
-                                                    <div className="grid gap-3.5">
-                                                        <div className="grid gap-2">
-                                                            <Label>{__('On-screen headline')}</Label>
-                                                            <Input
-                                                                value={slide.content?.heading || ''}
-                                                                onChange={(e) => updateSlide(idx, { content: { ...slide.content, heading: e.target.value } })}
-                                                                placeholder={__('Main on-screen headline')}
-                                                            />
-                                                        </div>
-                                                        <div className="grid gap-2">
-                                                            <Label>{__('Key bullet points')}</Label>
-                                                            <Textarea
-                                                                rows={3}
-                                                                value={(slide.content?.bullets || []).join('\n')}
-                                                                onChange={(e) => updateSlide(idx, { content: { ...slide.content, bullets: e.target.value.split('\n') } })}
-                                                                placeholder={__('One key bullet point per line')}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {slide.kind === 'poll' && (
-                                                    <div className="grid gap-3.5">
-                                                        <div className="grid gap-2">
-                                                            <Label>{__('Poll question')}</Label>
-                                                            <Input
-                                                                value={slide.content?.question || ''}
-                                                                onChange={(e) => updateSlide(idx, { content: { ...slide.content, question: e.target.value } })}
-                                                                placeholder={__('Live poll question')}
-                                                            />
-                                                        </div>
-                                                        <div className="grid gap-2">
-                                                            <Label>{__('Poll choices')}</Label>
-                                                            <Textarea
-                                                                rows={3}
-                                                                value={(slide.content?.options || []).join('\n')}
-                                                                onChange={(e) => updateSlide(idx, { content: { ...slide.content, options: e.target.value.split('\n') } })}
-                                                                placeholder={__('One poll option per line (up to 6)')}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {slide.kind === 'cta' && (
-                                                    <div className="grid gap-3.5">
-                                                        <div className="grid gap-2">
-                                                            <Label>{__('Offer headline')}</Label>
-                                                            <Input
-                                                                value={slide.content?.heading || ''}
-                                                                onChange={(e) => updateSlide(idx, { content: { ...slide.content, heading: e.target.value } })}
-                                                                placeholder={__('e.g. Start your free 14-day trial')}
-                                                            />
-                                                        </div>
-                                                        <div className="grid gap-3 sm:grid-cols-2">
-                                                            <div className="grid gap-2">
-                                                                <Label>{__('Button label')}</Label>
-                                                                <Input
-                                                                    value={slide.content?.button_label || ''}
-                                                                    onChange={(e) => updateSlide(idx, { content: { ...slide.content, button_label: e.target.value } })}
-                                                                    placeholder={__('Button label (e.g. Book a demo)')}
-                                                                />
-                                                            </div>
-                                                            <div className="grid gap-2">
-                                                                <Label>{__('Destination link')}</Label>
-                                                                <Input
-                                                                    value={slide.content?.button_url || ''}
-                                                                    onChange={(e) => updateSlide(idx, { content: { ...slide.content, button_url: e.target.value } })}
-                                                                    placeholder="https://..."
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                <div className="grid gap-2">
-                                                    <Label>{__('AI presenter notes')}</Label>
-                                                    <Textarea
-                                                        rows={2}
-                                                        value={slide.speaker_notes || ''}
-                                                        onChange={(e) => updateSlide(idx, { speaker_notes: e.target.value })}
-                                                        placeholder={__('Key talking points, examples, or what the AI should highlight on this scene')}
-                                                    />
-                                                </div>
-                                            </Card>
-                                        ))}
-                                    </div>
+                            {/* Single unified save bar: rests quietly at bottom when clean, floats sticky only when dirty */}
+                            <div
+                                className={cn(
+                                    'flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 transition-shadow',
+                                    agentFieldsDirty
+                                        ? 'sticky bottom-3 z-20 border-stroke bg-surface/95 shadow-float backdrop-blur-sm'
+                                        : 'border-hairline bg-fill-1/40',
                                 )}
-
-                                <div
-                                    className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stroke bg-surface/95 px-4 py-3 shadow-float backdrop-blur-sm"
-                                    data-testid="webinar-deck-savebar"
-                                >
-                                    <div className="flex items-center gap-2 text-xs text-label-2">
-                                        {deckDirty ? (
-                                            <>
-                                                <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
-                                                <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Check className="size-3.5 shrink-0 text-success" aria-hidden />
-                                                <span>{__('All changes saved')}</span>
-                                            </>
-                                        )}
-                                    </div>
-                                    <div className="ml-auto flex items-center gap-2">
-                                        {deckDirty && (
-                                            <Button type="button" variant="ghost" size="sm" disabled={savingSlides} onClick={() => setSlides(savedSlides)}>
-                                                {__('Discard')}
-                                            </Button>
-                                        )}
-                                        <Button type="button" busy={savingSlides} onClick={saveDeck}>
-                                            <Save className="size-4" aria-hidden />{__('Save scenes')}
+                                data-testid="demo-agent-savebar"
+                            >
+                                <div className="flex items-center gap-2 text-xs text-label-2">
+                                    {agentFieldsDirty ? (
+                                        <>
+                                            <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
+                                            <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Check className="size-3.5 shrink-0 text-success" aria-hidden />
+                                            <span>{__('All changes saved')}</span>
+                                        </>
+                                    )}
+                                </div>
+                                <div className="ml-auto flex items-center gap-2">
+                                    {agentFieldsDirty && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            disabled={savingMeta}
+                                            onClick={() => savedMeta && setMeta(savedMeta)}
+                                        >
+                                            {__('Discard')}
                                         </Button>
-                                    </div>
+                                    )}
+                                    <Button
+                                        type="button"
+                                        variant={agentFieldsDirty ? 'default' : 'outline'}
+                                        busy={savingMeta}
+                                        disabled={!agentFieldsDirty}
+                                        onClick={() => patchAgent({}, __('Agent settings saved.'))}
+                                    >
+                                        <Save className="size-4" aria-hidden />{__('Save changes')}
+                                    </Button>
                                 </div>
                             </div>
+
+                            {editingScene && (
+                                <SceneDialog
+                                    key={editingScene.index === null ? `new-${editingScene.slide.kind}` : `edit-${editingScene.index}`}
+                                    slide={editingScene.slide}
+                                    isNew={editingScene.index === null}
+                                    tutorials={tutorials}
+                                    busy={savingSlides}
+                                    onSave={saveSceneFromDialog}
+                                    onClose={() => setEditingScene(null)}
+                                />
+                            )}
                         </div>
                     )}
 
