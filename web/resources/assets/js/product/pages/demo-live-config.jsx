@@ -96,8 +96,8 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId }) {
             </div>
 
             {/* Target URL & Allowed Domains */}
-            <div className="grid gap-4 sm:grid-cols-2">
-                <div className="grid gap-2">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+                <div className="grid content-start gap-2">
                     <Label htmlFor="ld-target-url">{__('Application URL to pilot live')}</Label>
                     <Input
                         id="ld-target-url"
@@ -119,9 +119,9 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId }) {
                     <p className="text-xs text-label-3">{__('The isolated browser starts on this address as soon as the prospect joins.')}</p>
                 </div>
 
-                <div className="grid gap-2">
+                <div className="grid content-start gap-2">
                     <Label htmlFor="ld-domains">{__('Allowed domains (security boundary)')}</Label>
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2">
                         <Input
                             id="ld-domains"
                             value={domainDraft}
@@ -134,26 +134,28 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId }) {
                             }}
                             placeholder="docs.monproduit.com"
                         />
-                        <Button type="button" variant="outline" size="sm" onClick={addDomain}>
+                        <Button type="button" variant="outline" className="shrink-0" onClick={addDomain}>
                             <Plus className="size-3.5" />{__('Add')}
                         </Button>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                        {(cfg.allowed_domains || []).map((dom) => (
-                            <Badge key={dom} variant="outline" className="gap-1.5 font-mono text-[11px]">
-                                <Globe className="size-3 text-label-3" />
-                                {dom}
-                                <button
-                                    type="button"
-                                    onClick={() => patchCfg({ allowed_domains: (cfg.allowed_domains || []).filter((d) => d !== dom) })}
-                                    className="text-label-3 hover:text-destructive"
-                                    aria-label={__('Delete')}
-                                >
-                                    ×
-                                </button>
-                            </Badge>
-                        ))}
-                    </div>
+                    {(cfg.allowed_domains || []).length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                            {(cfg.allowed_domains || []).map((dom) => (
+                                <Badge key={dom} variant="outline" className="gap-1.5 font-mono text-[11px]">
+                                    <Globe className="size-3 text-label-3" />
+                                    {dom}
+                                    <button
+                                        type="button"
+                                        onClick={() => patchCfg({ allowed_domains: (cfg.allowed_domains || []).filter((d) => d !== dom) })}
+                                        className="text-label-3 hover:text-destructive"
+                                        aria-label={__('Delete')}
+                                    >
+                                        ×
+                                    </button>
+                                </Badge>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -314,7 +316,7 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId }) {
                     <ShieldAlert className="size-4 text-primary" />
                     <p className="text-sm font-medium text-label-1">{__('Safety guardrails (forbidden actions)')}</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
                     <Input
                         value={forbiddenDraft}
                         onChange={(e) => setForbiddenDraft(e.target.value)}
@@ -326,7 +328,7 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId }) {
                         }}
                         placeholder={__('e.g. Never open Billing or delete records')}
                     />
-                    <Button type="button" variant="outline" size="sm" onClick={addForbidden}>
+                    <Button type="button" variant="outline" className="shrink-0" onClick={addForbidden}>
                         <Plus className="size-3.5" />{__('Add')}
                     </Button>
                 </div>
