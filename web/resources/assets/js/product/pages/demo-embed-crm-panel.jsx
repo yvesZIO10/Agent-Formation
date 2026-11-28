@@ -549,28 +549,18 @@ export function DemoEmbedCrmPanel({
 
                 {/* Connected apps status strip */}
                 {activeConnected.length > 0 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-medium text-label-2">{__('Connected apps:')}</span>
-                            {activeConnected.map((ct) => (
-                                <Badge key={ct.toolkit} variant="success">
-                                    {ct.name || ct.toolkit}
-                                </Badge>
-                            ))}
-                        </div>
-                        <Link to="/app/company?tab=integrations" className="text-xs font-medium text-primary hover:underline">
-                            {__('Manage')}
-                        </Link>
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                        <span className="text-xs font-medium text-label-2">{__('Connected apps:')}</span>
+                        {activeConnected.map((ct) => (
+                            <Badge key={ct.toolkit} variant="success">
+                                {ct.name || ct.toolkit}
+                            </Badge>
+                        ))}
                     </div>
                 ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-4 py-3">
-                        <p className="min-w-0 flex-1 text-xs leading-relaxed text-label-2">
-                            {__('No app connected yet — connect HubSpot, Slack, Google Calendar or Sheets in one click to turn on automations.')}
-                        </p>
-                        <Button variant="outline" size="sm" className="shrink-0" asChild>
-                            <Link to="/app/company?tab=integrations">{__('Connect an app')}</Link>
-                        </Button>
-                    </div>
+                    <p className="rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5 text-xs leading-relaxed text-label-2">
+                        {__('No app connected yet — connect HubSpot, Slack, Google Calendar or Sheets in one click to turn on automations.')}
+                    </p>
                 )}
 
                 {/* SUB-SECTION A: POST-DEMO / FUNNEL AUTOMATIONS */}
