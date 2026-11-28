@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    ArrowDown, ArrowUp, BarChart3, Check, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, FileVideo, Film, Globe, Image as ImageIcon, KeyRound, LayoutGrid, Link2, List, Lock, MessageSquarePlus, MonitorPlay, Palette, Plus, Quote, Radio, Save, Search, ShieldAlert, Sparkles, Trash2, Type,
+    ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, Check, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, FileVideo, Film, Globe, Image as ImageIcon, KeyRound, LayoutGrid, Link2, List, Lock, Maximize2, MessageSquarePlus, Minimize2, MonitorPlay, Palette, Plus, Quote, Radio, Save, Search, ShieldAlert, Sparkles, Trash2, Type,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
@@ -12,12 +12,29 @@ import { Input, Label, NumberInput, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
+import { Tooltip } from '../ui/tooltip';
 import {
     SLIDE_LAYOUTS, SLIDE_THEMES, SlideCanvas, createSlideFromTemplate, normalizeSlideForCanvas, uid,
 } from './demo-slide-canvas';
 import { duration } from './library';
 
 const folded = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Safe thumbnail tile with fallback icon when a poster URL fails to load. */
+function VideoPosterThumb({ posterUrl }) {
+    const [broken, setBroken] = useState(false);
+    useEffect(() => {
+        setBroken(false);
+    }, [posterUrl]);
+
+    return (
+        <span className="relative aspect-video w-16 shrink-0 overflow-hidden rounded bg-fill-2">
+            {posterUrl && !broken
+                ? <img src={posterUrl} alt="" loading="lazy" onError={() => setBroken(true)} className="size-full object-cover" />
+                : <FileVideo className="absolute inset-0 m-auto size-4 text-label-3" aria-hidden />}
+        </span>
+    );
+}
 
 /** Searchable visual library video picker embedded inside a slide block inspector. */
 export function SlideLibraryVideoPicker({ tutorials, selectedId, onSelect }) {
@@ -76,11 +93,7 @@ export function SlideLibraryVideoPicker({ tutorials, selectedId, onSelect }) {
                                         selected ? 'bg-primary/12 ring-1 ring-primary/40' : 'hover:bg-fill-1',
                                     )}
                                 >
-                                    <span className="relative aspect-video w-16 shrink-0 overflow-hidden rounded bg-fill-2">
-                                        {one.poster_url
-                                            ? <img src={one.poster_url} alt="" loading="lazy" className="size-full object-cover" />
-                                            : <FileVideo className="absolute inset-0 m-auto size-4 text-label-3" aria-hidden />}
-                                    </span>
+                                    <VideoPosterThumb posterUrl={one.poster_url} />
                                     <span className="min-w-0 flex-1">
                                         <span className="line-clamp-2 font-medium text-label-1">{one.title}</span>
                                         <span className="text-[11px] text-label-3">
@@ -188,6 +201,16 @@ export function DemoSlideStudio({
     const [selectedIdx, setSelectedIdx] = useState(0);
     const [selectedBlockId, setSelectedBlockId] = useState(null);
     const [inspectorTab, setInspectorTab] = useState('content'); // content | style | notes
+    const [fullscreen, setFullscreen] = useState(false);
+
+    useEffect(() => {
+        if (!fullscreen) return undefined;
+        const onKey = (e) => {
+            if (e.key === 'Escape') setFullscreen(false);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [fullscreen]);
 
     const incomingKey = JSON.stringify(slides || []);
     if (incomingKey !== lastSyncedKey && !saving) {
@@ -265,7 +288,8 @@ export function DemoSlideStudio({
         if (!currentSlide) return;
         const blk = defaultBlock(type);
         updateCurrentSlide((s) => {
-            const nextLayout = (type === 'library_video' || type === 'image') && s.content.layout === 'freeform'
+            const isMedia = type === 'library_video' || type === 'image';
+            const nextLayout = isMedia && (s.content.layout === 'hero' || s.content.layout === 'freeform')
                 ? 'split_media'
                 : s.content.layout;
             return {
@@ -346,16 +370,24 @@ export function DemoSlideStudio({
     const totalMin = Math.max(1, Math.round(localSlides.reduce((sum, s) => sum + (Number(s.duration_sec) || 90), 0) / 60));
 
     return (
-        <Card className="overflow-hidden" data-testid="canva-slide-studio">
+        <Card
+            className={cn(
+                'overflow-hidden',
+                fullscreen && 'fixed inset-0 z-50 flex flex-col rounded-none border-0 shadow-none',
+            )}
+            data-testid="canva-slide-studio"
+        >
             {/* Studio Header Bar */}
-            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-3.5">
+            <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-hairline bg-surface px-5 py-3.5">
                 <div className="grid gap-0.5">
                     <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
                         <LayoutGrid className="size-4 text-primary" />{__('Visual slide studio')}
                     </h2>
-                    <p className="text-xs text-muted-foreground">
-                        {__('Design rich 16:9 slides with styles, layouts, library videos, KPIs, polls and CTAs embedded directly on stage.')}
-                    </p>
+                    {!fullscreen && (
+                        <p className="text-xs text-muted-foreground">
+                            {__('Design rich 16:9 slides with styles, layouts, library videos, KPIs, polls and CTAs embedded directly on stage.')}
+                        </p>
+                    )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     {localSlides.length > 0 && (
@@ -378,6 +410,18 @@ export function DemoSlideStudio({
                             <DropdownMenuItem onSelect={() => addSlide('blank')}>{__('Blank styled slide')}</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
+                    {localSlides.length > 0 && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setFullscreen((v) => !v)}
+                            data-testid="toggle-slide-studio-fullscreen"
+                        >
+                            {fullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+                            {fullscreen ? __('Exit full screen') : __('Full screen')}
+                        </Button>
+                    )}
                     {dirty && (
                         <Button type="button" size="sm" busy={saving} onClick={handleSave} data-testid="save-slides-studio-btn">
                             <Save className="size-3.5" />{__('Save slides')}
@@ -405,16 +449,29 @@ export function DemoSlideStudio({
                     </div>
                 </div>
             ) : (
-                <div className="grid min-h-[540px] grid-cols-1 lg:grid-cols-[196px_minmax(0,1fr)_328px]">
-                    {/* LEFT RAIL: Scaled 16:9 Slide Thumbnails */}
-                    <aside className="subtle-scroll flex gap-2.5 overflow-x-auto border-b border-hairline bg-fill-1/35 p-3 lg:max-h-[680px] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-r lg:border-b-0">
+                <div className={cn(
+                    'grid min-h-0 flex-1 grid-cols-1',
+                    fullscreen
+                        ? 'lg:grid-cols-[204px_minmax(0,1fr)_356px]'
+                        : 'lg:grid-cols-[minmax(0,1fr)_344px]',
+                )}>
+                    {/* SLIDE FILMSTRIP: vertical left rail in fullscreen, spacious top filmstrip inline so the 16:9 canvas gets max width */}
+                    <aside
+                        className={cn(
+                            'subtle-scroll flex gap-2.5 bg-fill-1/35 p-3',
+                            fullscreen
+                                ? 'overflow-x-auto border-b border-hairline lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-r lg:border-b-0'
+                                : 'overflow-x-auto border-b border-hairline lg:col-span-2',
+                        )}
+                    >
                         {localSlides.map((s, idx) => {
                             const active = idx === selectedIdx;
                             return (
                                 <div
                                     key={s.id || `thumb-${idx}`}
                                     className={cn(
-                                        'group relative w-40 shrink-0 rounded-lg border p-1.5 transition-all lg:w-full',
+                                        'group relative shrink-0 rounded-xl border p-1.5 transition-all',
+                                        fullscreen ? 'w-44 lg:w-full' : 'w-44',
                                         active ? 'border-primary bg-primary/8 shadow-xs' : 'border-hairline bg-surface hover:border-stroke',
                                     )}
                                 >
@@ -441,7 +498,7 @@ export function DemoSlideStudio({
                                             aria-label={__('Move up')}
                                             className="rounded p-1 text-label-3 hover:bg-fill-2 hover:text-label-1 disabled:opacity-30"
                                         >
-                                            <ArrowUp className="size-3" />
+                                            {fullscreen ? <ArrowUp className="size-3" /> : <ArrowLeft className="size-3" />}
                                         </button>
                                         <button
                                             type="button"
@@ -450,7 +507,7 @@ export function DemoSlideStudio({
                                             aria-label={__('Move down')}
                                             className="rounded p-1 text-label-3 hover:bg-fill-2 hover:text-label-1 disabled:opacity-30"
                                         >
-                                            <ArrowDown className="size-3" />
+                                            {fullscreen ? <ArrowDown className="size-3" /> : <ArrowRight className="size-3" />}
                                         </button>
                                         <button
                                             type="button"
@@ -474,31 +531,34 @@ export function DemoSlideStudio({
                         })}
                     </aside>
 
-                    {/* CENTER: Interactive 16:9 Canva-like Canvas + Element Palette */}
-                    <div className="flex min-w-0 flex-col justify-between gap-4 bg-ground/70 p-4 sm:p-5">
-                        {/* Quick Theme & Layout Strip */}
+                    {/* CENTER: Spacious Proportional 16:9 Canva-like Canvas + Clean Compact Toolbars */}
+                    <div className="flex min-w-0 flex-col justify-between gap-4 bg-ground/75 p-4 sm:p-6">
+                        {/* Single-row Theme Swatches + Layout Switcher */}
                         {currentSlide && (
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex items-center gap-1.5">
+                                    <span className="mr-1 text-xs font-medium text-label-3">{__('Theme')}</span>
                                     {SLIDE_THEMES.map((th) => {
                                         const isCur = currentSlide.content.theme === th.id;
                                         return (
-                                            <button
-                                                key={th.id}
-                                                type="button"
-                                                onClick={() => updateCurrentSlide((s) => ({ ...s, content: { ...s.content, theme: th.id } }))}
-                                                className={cn(
-                                                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all',
-                                                    isCur ? 'border-primary bg-primary/10 text-label-1' : 'border-hairline bg-surface text-label-2 hover:border-stroke',
-                                                )}
-                                            >
-                                                <span className="size-3 rounded-full border border-black/15" style={{ background: th.swatch }} />
-                                                <span className="hidden sm:inline">{th.label()}</span>
-                                            </button>
+                                            <Tooltip key={th.id} label={th.label()} side="top">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => updateCurrentSlide((s) => ({ ...s, content: { ...s.content, theme: th.id } }))}
+                                                    aria-label={th.label()}
+                                                    aria-pressed={isCur}
+                                                    className={cn(
+                                                        'grid size-7 place-items-center rounded-full border transition-all',
+                                                        isCur ? 'border-primary ring-2 ring-primary/35' : 'border-stroke hover:scale-105',
+                                                    )}
+                                                >
+                                                    <span className="size-5 rounded-full border border-black/15" style={{ background: th.swatch }} />
+                                                </button>
+                                            </Tooltip>
                                         );
                                     })}
                                 </div>
-                                <div className="w-44">
+                                <div className="w-48">
                                     <Select
                                         value={currentSlide.content.layout}
                                         onValueChange={(layout) => updateCurrentSlide((s) => ({ ...s, content: { ...s.content, layout } }))}
@@ -508,9 +568,9 @@ export function DemoSlideStudio({
                             </div>
                         )}
 
-                        {/* Live 16:9 WYSIWYG Slide Preview */}
+                        {/* Live Proportional 960×540 WYSIWYG Slide Preview (ZERO clipping!) */}
                         {currentSlide && (
-                            <div className="mx-auto w-full max-w-3xl">
+                            <div className={cn('mx-auto w-full', fullscreen ? 'max-w-5xl' : 'max-w-4xl')}>
                                 <SlideCanvas
                                     slide={currentSlide}
                                     company={company}
@@ -528,10 +588,10 @@ export function DemoSlideStudio({
                         {/* Composable Element Palette (Add elements INTO the current slide) */}
                         {currentSlide && (
                             <div className="rounded-xl border border-hairline bg-surface px-3.5 py-2.5">
-                                <p className="mb-2 text-[11px] font-medium text-label-3">
-                                    {__('Add an element to this slide:')}
-                                </p>
                                 <div className="flex flex-wrap items-center gap-1.5" data-testid="slide-element-palette">
+                                    <span className="mr-1 text-xs font-medium text-label-3">
+                                        {__('Add:')}
+                                    </span>
                                     {[
                                         ['bullets', List, __('Bullets')],
                                         ['text', FileText, __('Text')],
@@ -561,7 +621,10 @@ export function DemoSlideStudio({
 
                     {/* RIGHT INSPECTOR: Slide content, Selected block editor, Style, AI Notes */}
                     {currentSlide && (
-                        <aside className="subtle-scroll flex flex-col border-t border-hairline bg-surface lg:max-h-[680px] lg:overflow-y-auto lg:border-t-0 lg:border-l">
+                        <aside className={cn(
+                            'subtle-scroll flex flex-col border-t border-hairline bg-surface lg:overflow-y-auto lg:border-t-0 lg:border-l',
+                            fullscreen ? 'min-h-0' : 'lg:max-h-[680px]',
+                        )}>
                             <div className="flex shrink-0 items-center gap-1 border-b border-hairline p-2" role="tablist">
                                 {[
                                     ['content', __('Content')],

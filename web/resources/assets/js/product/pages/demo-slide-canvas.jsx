@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import {
     CheckCircle2, ExternalLink, FileVideo, Image as ImageIcon, MessageSquarePlus, Play, Quote, Sparkles,
 } from 'lucide-react';
@@ -5,11 +6,14 @@ import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
 
+const CANVAS_W = 960;
+const CANVAS_H = 540;
+
 export const SLIDE_THEMES = [
     {
         id: 'editorial_light',
         label: () => __('Editorial light'),
-        swatch: 'linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%)',
+        swatch: 'linear-gradient(135deg, #ffffff 0%, #e2e8f0 100%)',
         dark: false,
     },
     {
@@ -401,10 +405,10 @@ function themeStyleFor(themeId, accentHex) {
                 dark: true,
                 accent,
                 bgStyle: { background: `radial-gradient(120% 100% at 100% 0%, ${darkAccent} 0%, #0b1020 55%, #070a14 100%)` },
-                cardClass: 'border-white/12 bg-white/6 backdrop-blur-sm',
+                cardClass: 'border-white/14 bg-white/7 backdrop-blur-sm',
                 titleClass: 'text-white',
                 bodyClass: 'text-slate-200/90',
-                mutedClass: 'text-slate-400',
+                mutedClass: 'text-slate-300/80',
             };
         case 'brand_gradient':
             return {
@@ -414,7 +418,7 @@ function themeStyleFor(themeId, accentHex) {
                 cardClass: 'border-white/18 bg-white/10 backdrop-blur-md',
                 titleClass: 'text-white',
                 bodyClass: 'text-white/90',
-                mutedClass: 'text-white/70',
+                mutedClass: 'text-white/75',
             };
         case 'bento_soft':
             return {
@@ -431,7 +435,7 @@ function themeStyleFor(themeId, accentHex) {
                 dark: false,
                 accent,
                 bgStyle: { background: 'linear-gradient(180deg, #fbf9f5 0%, #f4efe6 100%)' },
-                cardClass: 'border-stone-300/70 bg-white/80',
+                cardClass: 'border-stone-300/70 bg-white/85',
                 titleClass: 'text-stone-900',
                 bodyClass: 'text-stone-600',
                 mutedClass: 'text-stone-500',
@@ -453,7 +457,7 @@ function themeStyleFor(themeId, accentHex) {
                 dark: false,
                 accent,
                 bgStyle: { background: 'radial-gradient(95% 85% at 100% 0%, rgba(29,75,62,0.06) 0%, #ffffff 60%)' },
-                cardClass: 'border-slate-200/80 bg-slate-50/80',
+                cardClass: 'border-slate-200/80 bg-slate-50/85',
                 titleClass: 'text-slate-900',
                 bodyClass: 'text-slate-600',
                 mutedClass: 'text-slate-500',
@@ -461,12 +465,27 @@ function themeStyleFor(themeId, accentHex) {
     }
 }
 
+/** Graceful video poster that never renders a broken browser image icon. */
+function SafePosterImage({ src, alt, className }) {
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        setFailed(false);
+    }, [src]);
+
+    if (!src || failed) {
+        return null;
+    }
+    return <img src={src} alt={alt || ''} onError={() => setFailed(true)} className={className} />;
+}
+
+/** Canonical 960×540 block view — scales proportionally with the entire slide artboard. */
 function SlideBlockView({
     block,
     slideId,
     theme,
     tutorialsMap,
     mode,
+    dense,
     selected,
     onSelect,
     videoRef,
@@ -475,7 +494,6 @@ function SlideBlockView({
     onOpenLink,
     fallbackCta,
 }) {
-    const isThumb = mode === 'thumb';
     const isStudio = mode === 'studio';
     const isDark = theme.dark;
 
@@ -485,20 +503,16 @@ function SlideBlockView({
             onSelect?.(block.id);
         },
         className: cn(
-            'group/blk relative cursor-pointer rounded-xl transition-all',
-            selected ? 'ring-2 ring-primary ring-offset-2 ring-offset-transparent' : 'hover:ring-1 hover:ring-primary/50',
+            'relative cursor-pointer rounded-2xl transition-shadow',
+            selected ? 'ring-[3px] ring-primary ring-offset-2 ring-offset-transparent' : 'hover:ring-2 hover:ring-primary/55',
         ),
     } : {};
 
     if (block.type === 'heading') {
-        const sizeCls = block.size === 'lg'
-            ? (isThumb ? 'text-[10px]' : 'text-xl sm:text-2xl')
-            : block.size === 'sm'
-                ? (isThumb ? 'text-[7px]' : 'text-sm sm:text-base')
-                : (isThumb ? 'text-[8px]' : 'text-base sm:text-lg');
+        const sizeCls = block.size === 'lg' ? 'text-[26px]' : block.size === 'sm' ? 'text-[17px]' : 'text-[21px]';
         return (
             <div {...wrapProps}>
-                <h3 className={cn('font-semibold tracking-tight', sizeCls, theme.titleClass)}>
+                <h3 className={cn('font-semibold leading-snug tracking-tight', sizeCls, theme.titleClass)}>
                     {block.text || __('Heading block')}
                 </h3>
             </div>
@@ -508,7 +522,7 @@ function SlideBlockView({
     if (block.type === 'text') {
         return (
             <div {...wrapProps}>
-                <p className={cn(isThumb ? 'line-clamp-3 text-[6px] leading-tight' : 'whitespace-pre-line text-sm leading-relaxed sm:text-[15px]', theme.bodyClass)}>
+                <p className={cn('whitespace-pre-line leading-relaxed', dense ? 'text-[15px]' : 'text-[17px]', theme.bodyClass)}>
                     {block.text || __('Add narrative copy here…')}
                 </p>
             </div>
@@ -519,14 +533,14 @@ function SlideBlockView({
         const items = (block.items || []).filter(Boolean);
         return (
             <div {...wrapProps}>
-                <ul className={cn('grid', isThumb ? 'gap-0.5 text-[6px]' : 'gap-2.5 text-sm sm:text-[15px]', theme.bodyClass)}>
+                <ul className={cn('grid', dense ? 'gap-2 text-[15px]' : 'gap-3 text-[17px]', theme.bodyClass)}>
                     {(items.length > 0 ? items : [__('Key point')]).map((item, i) => (
-                        <li key={i} className="flex items-start gap-2.5">
+                        <li key={i} className="flex items-start gap-3">
                             <span
-                                className={cn('shrink-0 rounded-full', isThumb ? 'mt-0.5 size-1' : 'mt-2 size-2')}
+                                className="mt-2 size-2 shrink-0 rounded-full"
                                 style={{ backgroundColor: isDark ? '#ffffff' : theme.accent }}
                             />
-                            <span className={isThumb ? 'line-clamp-1' : 'leading-snug'}>{item}</span>
+                            <span className="leading-snug">{item}</span>
                         </li>
                     ))}
                 </ul>
@@ -540,16 +554,16 @@ function SlideBlockView({
             : [{ value: '3×', label: __('Metric') }];
         return (
             <div {...wrapProps}>
-                <div className={cn('grid gap-2.5', items.length === 1 ? 'grid-cols-1' : items.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+                <div className={cn('grid gap-3', items.length === 1 ? 'grid-cols-1' : items.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
                     {items.map((m, i) => (
-                        <div key={i} className={cn('rounded-xl border', isThumb ? 'p-1' : 'p-3.5 sm:p-4', theme.cardClass)}>
+                        <div key={i} className={cn('rounded-2xl border', dense ? 'px-4 py-3' : 'px-5 py-4', theme.cardClass)}>
                             <p
-                                className={cn('font-bold tracking-tight tabular-nums', isThumb ? 'text-[9px]' : 'text-2xl sm:text-3xl')}
+                                className={cn('font-bold tracking-tight tabular-nums', dense ? 'text-[26px] leading-tight' : 'text-[34px] leading-tight')}
                                 style={{ color: isDark ? '#ffffff' : theme.accent }}
                             >
                                 {m.value || '—'}
                             </p>
-                            <p className={cn('mt-0.5', isThumb ? 'truncate text-[5px]' : 'text-xs leading-snug', theme.mutedClass)}>
+                            <p className={cn('mt-1 text-[13px] leading-snug', theme.mutedClass)}>
                                 {m.label}
                             </p>
                         </div>
@@ -567,7 +581,7 @@ function SlideBlockView({
 
         return (
             <div {...wrapProps}>
-                <div className={cn('overflow-hidden rounded-xl border', isDark ? 'border-white/15 bg-black/50' : 'border-slate-200 bg-slate-950')}>
+                <div className={cn('overflow-hidden rounded-2xl border', isDark ? 'border-white/18 bg-black/55' : 'border-slate-200 bg-slate-950')}>
                     {mode === 'live' && playableUrl ? (
                         <video
                             ref={videoRef}
@@ -577,29 +591,29 @@ function SlideBlockView({
                             playsInline
                             className="aspect-video w-full bg-black object-contain"
                         />
-                    ) : poster ? (
-                        <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
-                            <img src={poster} alt={label} className="size-full object-cover opacity-90" />
-                            <div className="absolute inset-0 flex items-center justify-center bg-black/25">
-                                <span className={cn('grid place-items-center rounded-full bg-white/95 text-slate-900 shadow-lg', isThumb ? 'size-4' : 'size-12')}>
-                                    <Play className={cn(isThumb ? 'size-2' : 'size-5 translate-x-0.5')} />
+                    ) : (
+                        <div className="relative aspect-video w-full overflow-hidden bg-slate-900">
+                            <SafePosterImage src={poster} alt={label} className="size-full object-cover opacity-90" />
+                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/25 p-4 text-center">
+                                <span className="grid size-14 place-items-center rounded-full bg-white/95 text-slate-900 shadow-lg">
+                                    {block.media_asset_id ? <Play className="size-6 translate-x-0.5" /> : <FileVideo className="size-6 text-slate-500" />}
                                 </span>
+                                {!block.media_asset_id && (
+                                    <p className="max-w-[260px] text-[13px] font-medium text-white/85">
+                                        {__('Pick a video from your library in the right inspector')}
+                                    </p>
+                                )}
                             </div>
-                            {!isThumb && (
-                                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 py-2 text-xs font-medium text-white">
+                            {block.media_asset_id && (
+                                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-4 py-2.5 text-[13px] font-medium text-white">
                                     {label}
                                 </div>
                             )}
                         </div>
-                    ) : (
-                        <div className={cn('grid aspect-video w-full place-items-center gap-1.5 p-3 text-center', isDark ? 'text-white/60' : 'text-slate-400')}>
-                            <FileVideo className={isThumb ? 'size-3' : 'size-7'} />
-                            {!isThumb && <p className="text-xs">{__('Pick a video from your library in the right inspector')}</p>}
-                        </div>
                     )}
                 </div>
-                {!isThumb && block.caption && (
-                    <p className={cn('mt-1.5 text-xs', theme.mutedClass)}>{block.caption}</p>
+                {block.caption && (
+                    <p className={cn('mt-2 text-[13px]', theme.mutedClass)}>{block.caption}</p>
                 )}
             </div>
         );
@@ -608,22 +622,22 @@ function SlideBlockView({
     if (block.type === 'image') {
         return (
             <div {...wrapProps}>
-                <div className={cn('overflow-hidden rounded-xl border', isDark ? 'border-white/15 bg-white/5' : 'border-slate-200 bg-slate-100')}>
+                <div className={cn('overflow-hidden rounded-2xl border', isDark ? 'border-white/18 bg-white/6' : 'border-slate-200 bg-slate-100')}>
                     {block.url ? (
                         <img
                             src={block.url}
                             alt={block.caption || ''}
-                            className={cn('aspect-video w-full', block.fit === 'contain' ? 'object-contain bg-black/5' : 'object-cover')}
+                            className={cn('aspect-video w-full', block.fit === 'contain' ? 'bg-black/5 object-contain' : 'object-cover')}
                         />
                     ) : (
-                        <div className={cn('grid aspect-video w-full place-items-center gap-1.5 p-3 text-center', theme.mutedClass)}>
-                            <ImageIcon className={isThumb ? 'size-3' : 'size-7'} />
-                            {!isThumb && <p className="text-xs">{__('Add an image URL in the inspector')}</p>}
+                        <div className={cn('grid aspect-video w-full place-items-center gap-2 p-4 text-center', theme.mutedClass)}>
+                            <ImageIcon className="size-8" />
+                            <p className="text-[13px]">{__('Add an image URL in the inspector')}</p>
                         </div>
                     )}
                 </div>
-                {!isThumb && block.caption && (
-                    <p className={cn('mt-1.5 text-xs', theme.mutedClass)}>{block.caption}</p>
+                {block.caption && (
+                    <p className={cn('mt-2 text-[13px]', theme.mutedClass)}>{block.caption}</p>
                 )}
             </div>
         );
@@ -632,13 +646,13 @@ function SlideBlockView({
     if (block.type === 'quote') {
         return (
             <div {...wrapProps}>
-                <blockquote className={cn('rounded-xl border', isThumb ? 'p-1.5 text-[5px]' : 'p-4 text-sm', theme.cardClass)}>
-                    {!isThumb && <Quote className="mb-1.5 size-4 opacity-50" style={{ color: isDark ? '#ffffff' : theme.accent }} />}
+                <blockquote className={cn('rounded-2xl border', dense ? 'p-4 text-[14px]' : 'p-5 text-[16px]', theme.cardClass)}>
+                    <Quote className="mb-1.5 size-5 opacity-50" style={{ color: isDark ? '#ffffff' : theme.accent }} />
                     <p className={cn('italic leading-relaxed', theme.titleClass)}>
                         {block.text || __('Key takeaway or customer testimonial…')}
                     </p>
-                    {!isThumb && block.author && (
-                        <footer className={cn('mt-2 text-xs font-medium', theme.mutedClass)}>— {block.author}</footer>
+                    {block.author && (
+                        <footer className={cn('mt-2 text-[13px] font-medium', theme.mutedClass)}>— {block.author}</footer>
                     )}
                 </blockquote>
             </div>
@@ -655,14 +669,14 @@ function SlideBlockView({
 
         return (
             <div {...wrapProps}>
-                <div className={cn('grid gap-2.5 rounded-xl border', isThumb ? 'p-1.5' : 'p-4', theme.cardClass)}>
+                <div className={cn('grid gap-2.5 rounded-2xl border p-4', theme.cardClass)}>
                     <div className="flex items-center gap-2">
-                        <MessageSquarePlus className={cn('shrink-0', isThumb ? 'size-2.5' : 'size-4')} style={{ color: isDark ? '#ffffff' : theme.accent }} />
-                        <p className={cn('font-semibold', isThumb ? 'truncate text-[6px]' : 'text-sm', theme.titleClass)}>
+                        <MessageSquarePlus className="size-4 shrink-0" style={{ color: isDark ? '#ffffff' : theme.accent }} />
+                        <p className={cn('text-[15px] font-semibold leading-snug', theme.titleClass)}>
                             {block.question || __('Interactive poll question')}
                         </p>
                     </div>
-                    <div className={cn('grid', isThumb ? 'gap-0.5' : 'gap-2')}>
+                    <div className="grid gap-2">
                         {options.map((opt, idx) => {
                             const count = tally?.counts?.[idx] ?? 0;
                             const pct = total > 0 ? Math.round((count / total) * 100) : 0;
@@ -674,14 +688,13 @@ function SlideBlockView({
                                     disabled={mode !== 'live'}
                                     onClick={() => mode === 'live' && onVotePoll?.(pollKey, idx, Boolean(block.legacySlideId))}
                                     className={cn(
-                                        'relative overflow-hidden rounded-lg border text-left transition-colors',
-                                        isThumb ? 'px-1.5 py-0.5 text-[5px]' : 'px-3 py-2 text-xs sm:text-sm',
+                                        'relative overflow-hidden rounded-xl border px-3.5 py-2 text-left text-[14px] transition-colors',
                                         isDark
-                                            ? (mine ? 'border-white/70 bg-white/20 text-white' : 'border-white/15 bg-white/6 text-white/90 hover:bg-white/12')
+                                            ? (mine ? 'border-white/75 bg-white/20 text-white' : 'border-white/18 bg-white/8 text-white/90 hover:bg-white/14')
                                             : (mine ? 'border-primary bg-primary/10 font-medium text-slate-900' : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'),
                                     )}
                                 >
-                                    {total > 0 && !isThumb && (
+                                    {total > 0 && (
                                         <span
                                             aria-hidden
                                             className="pointer-events-none absolute inset-y-0 left-0 opacity-20 transition-[width] duration-300"
@@ -690,8 +703,8 @@ function SlideBlockView({
                                     )}
                                     <div className="relative z-10 flex items-center justify-between gap-2">
                                         <span className="truncate">{opt}</span>
-                                        {total > 0 && !isThumb && (
-                                            <span className="shrink-0 tabular-nums text-[11px] opacity-80">{pct}%</span>
+                                        {total > 0 && (
+                                            <span className="shrink-0 tabular-nums text-[12px] opacity-80">{pct}%</span>
                                         )}
                                     </div>
                                 </button>
@@ -708,27 +721,25 @@ function SlideBlockView({
         const url = block.url || fallbackCta?.url || '';
         return (
             <div {...wrapProps}>
-                <div className={cn('flex flex-wrap items-center justify-between gap-3 rounded-xl border', isThumb ? 'p-1.5' : 'p-4', theme.cardClass)}>
+                <div className={cn('flex items-center justify-between gap-4 rounded-2xl border px-5 py-4', theme.cardClass)}>
                     <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                            <Sparkles className={cn('shrink-0', isThumb ? 'size-2' : 'size-4')} style={{ color: isDark ? '#ffffff' : theme.accent }} />
-                            <p className={cn('font-semibold', isThumb ? 'truncate text-[6px]' : 'text-sm', theme.titleClass)}>{label}</p>
+                        <div className="flex items-center gap-2">
+                            <Sparkles className="size-4 shrink-0" style={{ color: isDark ? '#ffffff' : theme.accent }} />
+                            <p className={cn('text-[16px] font-semibold', theme.titleClass)}>{label}</p>
                         </div>
-                        {!isThumb && block.description && (
-                            <p className={cn('mt-0.5 text-xs', theme.mutedClass)}>{block.description}</p>
+                        {block.description && (
+                            <p className={cn('mt-0.5 text-[13px]', theme.mutedClass)}>{block.description}</p>
                         )}
                     </div>
-                    {!isThumb && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            disabled={mode !== 'live' || !url}
-                            onClick={() => mode === 'live' && url && onOpenLink?.({ id: `slide_cta_${block.id}`, label, url, description: block.description || '' })}
-                            style={isDark ? { backgroundColor: '#ffffff', color: '#0f172a' } : { backgroundColor: theme.accent, color: '#ffffff' }}
-                        >
-                            <ExternalLink className="size-3.5" />{label}
-                        </Button>
-                    )}
+                    <Button
+                        type="button"
+                        size="sm"
+                        disabled={mode !== 'live' || !url}
+                        onClick={() => mode === 'live' && url && onOpenLink?.({ id: `slide_cta_${block.id}`, label, url, description: block.description || '' })}
+                        style={isDark ? { backgroundColor: '#ffffff', color: '#0f172a' } : { backgroundColor: theme.accent, color: '#ffffff' }}
+                    >
+                        <ExternalLink className="size-3.5" />{label}
+                    </Button>
                 </div>
             </div>
         );
@@ -738,8 +749,10 @@ function SlideBlockView({
 }
 
 /**
- * Shared 16:9 Canva-like visual slide renderer used identically in the Studio editor,
- * left thumbnail rail (`mode="thumb"`), and the prospect's Live Room (`mode="live"`).
+ * Shared 16:9 Canva-like visual slide renderer.
+ * Always lays out inside a canonical 960×540 artboard and scales proportionally via ResizeObserver
+ * (`transform: scale(containerWidth / 960)`), guaranteeing zero text clipping and pixel-faithful
+ * WYSIWYG parity across thumbnails, the Studio editor and the prospect's Live Room.
  */
 export function SlideCanvas({
     slide,
@@ -755,26 +768,54 @@ export function SlideCanvas({
     fallbackCta = null,
     className = '',
 }) {
+    const outerRef = useRef(null);
+    const [scale, setScale] = useState(mode === 'thumb' ? 0.16 : 0.7);
+
+    useEffect(() => {
+        const el = outerRef.current;
+        if (!el) return undefined;
+        const measure = () => {
+            const w = el.getBoundingClientRect().width;
+            if (w > 10) {
+                setScale(w / CANVAS_W);
+            }
+        };
+        measure();
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', measure);
+            return () => window.removeEventListener('resize', measure);
+        }
+        const ro = new ResizeObserver(measure);
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
+
     const model = normalizeSlideForCanvas(slide);
     const theme = themeStyleFor(model.theme, model.accent || company?.accent);
     const isThumb = mode === 'thumb';
-    const isHero = model.layout === 'hero';
-    const isFullMedia = model.layout === 'full_media';
-    const isSplit = model.layout === 'split_media' || model.layout === 'comparison';
-    const isCards = model.layout === 'cards_grid';
 
     const mainBlocks = model.blocks.filter((b) => b.slot !== 'media');
     const mediaBlocks = model.blocks.filter((b) => b.slot === 'media');
     const allBlocks = model.blocks;
 
-    const renderBlock = (blk, idx) => (
+    // Smart auto-split: if a Hero or Freeform slide has media blocks alongside text/metrics, split into 2 clean columns so nothing overflows vertically.
+    const autoSplit = (model.layout === 'hero' || model.layout === 'freeform') && mediaBlocks.length > 0;
+    const effectiveLayout = autoSplit ? 'split_media' : model.layout;
+    const isHero = effectiveLayout === 'hero';
+    const isFullMedia = effectiveLayout === 'full_media';
+    const isSplit = effectiveLayout === 'split_media' || effectiveLayout === 'comparison';
+    const isCards = effectiveLayout === 'cards_grid';
+    const dense = allBlocks.length >= 2;
+
+    const renderBlock = (blk, idx, overrideTheme = null) => (
         <SlideBlockView
             key={blk.id || idx}
             block={blk}
             slideId={model.id}
-            theme={theme}
+            theme={overrideTheme || theme}
             tutorialsMap={tutorialsMap}
             mode={mode}
+            dense={dense}
             selected={selectedBlockId === blk.id}
             onSelect={onSelectBlock}
             videoRef={videoRef}
@@ -785,41 +826,54 @@ export function SlideCanvas({
         />
     );
 
+    const darkLeftTheme = theme.splitDarkLeft
+        ? { ...theme, dark: true, titleClass: 'text-white', bodyClass: 'text-slate-200', mutedClass: 'text-slate-300', cardClass: 'border-white/15 bg-white/10' }
+        : theme;
+
     return (
         <div
+            ref={outerRef}
             className={cn(
-                'relative flex aspect-video w-full flex-col overflow-hidden select-none',
-                isThumb ? 'rounded-md' : 'rounded-2xl border border-hairline shadow-float select-text',
+                'relative aspect-video w-full overflow-hidden',
+                isThumb ? 'pointer-events-none rounded-md select-none' : 'rounded-2xl border border-hairline shadow-float',
                 className,
             )}
-            style={theme.bgStyle}
             onClick={() => mode === 'studio' && onSelectBlock?.(null)}
             data-testid={isThumb ? 'slide-thumb-canvas' : 'rich-slide-canvas'}
         >
-            {/* Split contrast architectural backdrop */}
-            {theme.splitDarkLeft && (
-                <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-y-0 left-0 w-[44%]"
-                    style={theme.leftStyle}
-                />
-            )}
+            <div
+                className="absolute top-0 left-0 flex flex-col overflow-hidden"
+                style={{
+                    width: CANVAS_W,
+                    height: CANVAS_H,
+                    transform: `scale(${scale})`,
+                    transformOrigin: 'top left',
+                    ...theme.bgStyle,
+                }}
+            >
+                {/* Split contrast architectural backdrop */}
+                {theme.splitDarkLeft && (
+                    <div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-y-0 left-0 w-[47%]"
+                        style={theme.leftStyle}
+                    />
+                )}
 
-            {/* Subtle top brand bar */}
-            {!isThumb && (
-                <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 px-6 pt-5 sm:px-8 sm:pt-6">
-                    <div className="flex items-center gap-2">
+                {/* Canonical top brand bar */}
+                <div className="relative z-10 flex shrink-0 items-center justify-between gap-4 px-12 pt-8">
+                    <div className="flex items-center gap-3">
                         {company?.logo_url && (
                             <img
                                 src={company.logo_url}
                                 alt={company.name || ''}
-                                className="h-5 w-auto max-w-20 rounded bg-white/95 object-contain p-0.5"
+                                className="h-6 w-auto max-w-28 rounded bg-white/95 object-contain p-0.5"
                             />
                         )}
                         {model.eyebrow && (
                             <span
                                 className={cn(
-                                    'inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase',
+                                    'inline-flex items-center rounded-full px-3.5 py-1 text-[11px] font-semibold tracking-wider uppercase',
                                     theme.dark || theme.splitDarkLeft ? 'bg-white/15 text-white' : 'bg-black/6 text-slate-700',
                                 )}
                             >
@@ -828,143 +882,125 @@ export function SlideCanvas({
                         )}
                     </div>
                     {company?.name && (
-                        <span className={cn('text-[11px] font-medium', theme.dark ? 'text-white/55' : 'text-slate-400')}>
+                        <span className={cn('text-[13px] font-medium', theme.dark ? 'text-white/60' : 'text-slate-400')}>
                             {company.name}
                         </span>
                     )}
                 </div>
-            )}
 
-            {/* Main slide body */}
-            <div
-                className={cn(
-                    'relative z-10 flex min-h-0 flex-1 flex-col justify-center overflow-hidden',
-                    isThumb ? 'p-2.5' : 'px-6 py-4 sm:px-8 sm:py-6',
-                )}
-            >
-                {isHero ? (
-                    <div className={cn('mx-auto grid w-full max-w-2xl justify-items-center text-center', isThumb ? 'gap-1' : 'gap-4')}>
-                        {model.eyebrow && isThumb && (
-                            <span className="text-[4px] font-bold tracking-wider uppercase opacity-75">{model.eyebrow}</span>
-                        )}
-                        <h2 className={cn('font-bold tracking-tight', isThumb ? 'line-clamp-2 text-[10px] leading-tight' : 'text-2xl sm:text-4xl leading-[1.12]', theme.titleClass)}>
-                            {model.heading || model.title || __('Untitled slide')}
-                        </h2>
-                        {model.subheading && (
-                            <p className={cn('max-w-xl', isThumb ? 'line-clamp-2 text-[6px]' : 'text-sm sm:text-base leading-relaxed', theme.bodyClass)}>
-                                {model.subheading}
-                            </p>
-                        )}
-                        {allBlocks.length > 0 && (
-                            <div className={cn('w-full text-left', isThumb ? 'mt-0.5 grid gap-1' : 'mt-2 grid gap-3')}>
-                                {allBlocks.map(renderBlock)}
+                {/* Canonical 960×540 content area */}
+                <div className="relative z-10 flex min-h-0 flex-1 flex-col justify-center px-12 pt-4 pb-10">
+                    {isHero ? (
+                        <div className={cn('mx-auto grid w-full max-w-[780px] justify-items-center text-center', dense ? 'gap-4' : 'gap-6')}>
+                            <div className="grid justify-items-center gap-2.5">
+                                <h2 className={cn('font-bold tracking-tight', dense ? 'text-[38px] leading-[1.1]' : 'text-[46px] leading-[1.08]', theme.titleClass)}>
+                                    {model.heading || model.title || __('Untitled slide')}
+                                </h2>
+                                {model.subheading && (
+                                    <p className={cn('max-w-[660px] text-[18px] leading-relaxed', theme.bodyClass)}>
+                                        {model.subheading}
+                                    </p>
+                                )}
                             </div>
-                        )}
-                    </div>
-                ) : isFullMedia ? (
-                    <div className={cn('grid h-full grid-rows-[auto_minmax(0,1fr)]', isThumb ? 'gap-1' : 'gap-3')}>
-                        <div>
-                            <h2 className={cn('font-bold tracking-tight', isThumb ? 'truncate text-[8px]' : 'text-lg sm:text-2xl', theme.titleClass)}>
-                                {model.heading || model.title}
-                            </h2>
-                            {model.subheading && !isThumb && (
-                                <p className={cn('mt-0.5 text-xs sm:text-sm', theme.bodyClass)}>{model.subheading}</p>
-                            )}
-                        </div>
-                        <div className="grid min-h-0 items-center gap-3">
-                            {(mediaBlocks.length > 0 ? mediaBlocks : allBlocks).slice(0, 1).map(renderBlock)}
-                        </div>
-                    </div>
-                ) : isSplit ? (
-                    <div className={cn('grid h-full items-center', isThumb ? 'grid-cols-2 gap-2' : 'grid-cols-1 gap-6 md:grid-cols-12')}>
-                        <div className={cn('grid min-w-0', isThumb ? 'gap-1' : 'gap-3 md:col-span-6', theme.splitDarkLeft ? 'text-white' : '')}>
-                            <h2 className={cn(
-                                'font-bold tracking-tight',
-                                isThumb ? 'line-clamp-2 text-[8px] leading-tight' : 'text-xl sm:text-3xl leading-[1.15]',
-                                theme.splitDarkLeft ? 'text-white' : theme.titleClass,
-                            )}>
-                                {model.heading || model.title}
-                            </h2>
-                            {model.subheading && (
-                                <p className={cn(
-                                    isThumb ? 'line-clamp-2 text-[5px]' : 'text-xs sm:text-sm leading-relaxed',
-                                    theme.splitDarkLeft ? 'text-slate-200' : theme.bodyClass,
-                                )}>
-                                    {model.subheading}
-                                </p>
-                            )}
-                            {mainBlocks.length > 0 && (
-                                <div className={cn('grid', isThumb ? 'gap-1' : 'gap-3')}>
-                                    {mainBlocks.map((b, i) => (
-                                        <SlideBlockView
-                                            key={b.id || i}
-                                            block={b}
-                                            slideId={model.id}
-                                            theme={theme.splitDarkLeft ? { ...theme, dark: true, titleClass: 'text-white', bodyClass: 'text-slate-200', mutedClass: 'text-slate-300', cardClass: 'border-white/15 bg-white/10' } : theme}
-                                            tutorialsMap={tutorialsMap}
-                                            mode={mode}
-                                            selected={selectedBlockId === b.id}
-                                            onSelect={onSelectBlock}
-                                            videoRef={videoRef}
-                                            polls={polls}
-                                            onVotePoll={onVotePoll}
-                                            onOpenLink={onOpenLink}
-                                            fallbackCta={fallbackCta}
-                                        />
-                                    ))}
+                            {allBlocks.length > 0 && (
+                                <div className={cn('grid w-full text-left', dense ? 'gap-3' : 'gap-4')}>
+                                    {allBlocks.map((b, i) => renderBlock(b, i))}
                                 </div>
                             )}
                         </div>
-                        <div className={cn('grid min-w-0', isThumb ? 'gap-1' : 'gap-3 md:col-span-6')}>
-                            {mediaBlocks.length > 0 ? (
-                                mediaBlocks.map(renderBlock)
-                            ) : (
-                                <div className={cn(
-                                    'grid aspect-video place-items-center rounded-xl border border-dashed text-center',
-                                    theme.dark ? 'border-white/20 text-white/45' : 'border-slate-300 text-slate-400',
-                                )}>
-                                    <span className={isThumb ? 'text-[5px]' : 'px-4 text-xs'}>
-                                        {__('Add a library video, image or poll to this column')}
-                                    </span>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                ) : isCards ? (
-                    <div className={cn('grid', isThumb ? 'gap-1' : 'gap-4')}>
-                        <div>
-                            <h2 className={cn('font-bold tracking-tight', isThumb ? 'truncate text-[9px]' : 'text-xl sm:text-3xl', theme.titleClass)}>
-                                {model.heading || model.title}
-                            </h2>
-                            {model.subheading && !isThumb && (
-                                <p className={cn('mt-1 text-sm', theme.bodyClass)}>{model.subheading}</p>
-                            )}
-                        </div>
-                        <div className={cn('grid', isThumb ? 'grid-cols-2 gap-1' : 'grid-cols-1 gap-3 sm:grid-cols-2')}>
-                            {allBlocks.map((b, i) => (
-                                <div key={b.id || i} className={cn('rounded-xl border', isThumb ? 'p-1' : 'p-3.5', theme.cardClass)}>
-                                    {renderBlock(b, i)}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                ) : (
-                    <div className={cn('mx-auto grid w-full max-w-3xl', isThumb ? 'gap-1' : 'gap-4')}>
-                        <div>
-                            <h2 className={cn('font-bold tracking-tight', isThumb ? 'truncate text-[9px]' : 'text-2xl sm:text-3xl', theme.titleClass)}>
-                                {model.heading || model.title}
-                            </h2>
-                            {model.subheading && !isThumb && (
-                                <p className={cn('mt-1 text-sm', theme.bodyClass)}>{model.subheading}</p>
-                            )}
-                        </div>
-                        {allBlocks.length > 0 && (
-                            <div className={cn('grid', isThumb ? 'gap-1' : 'gap-3.5')}>
-                                {allBlocks.map(renderBlock)}
+                    ) : isFullMedia ? (
+                        <div className="grid h-full grid-rows-[auto_minmax(0,1fr)] gap-4">
+                            <div>
+                                <h2 className={cn('text-[30px] font-bold leading-tight tracking-tight', theme.titleClass)}>
+                                    {model.heading || model.title}
+                                </h2>
+                                {model.subheading && (
+                                    <p className={cn('mt-1 text-[16px]', theme.bodyClass)}>{model.subheading}</p>
+                                )}
                             </div>
-                        )}
-                    </div>
-                )}
+                            <div className="mx-auto flex w-full max-w-[680px] items-center justify-center">
+                                {(mediaBlocks.length > 0 ? mediaBlocks : allBlocks).slice(0, 1).map((b, i) => (
+                                    <div key={b.id || i} className="w-full">{renderBlock(b, i)}</div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : isSplit ? (
+                        <div className="grid h-full grid-cols-12 items-center gap-8">
+                            <div className={cn('col-span-6 grid min-w-0', dense ? 'gap-3.5' : 'gap-5')}>
+                                <div className="grid gap-2">
+                                    <h2 className={cn(
+                                        'font-bold tracking-tight',
+                                        dense ? 'text-[30px] leading-[1.12]' : 'text-[36px] leading-[1.12]',
+                                        theme.splitDarkLeft ? 'text-white' : theme.titleClass,
+                                    )}>
+                                        {model.heading || model.title}
+                                    </h2>
+                                    {model.subheading && (
+                                        <p className={cn(
+                                            'text-[16px] leading-relaxed',
+                                            theme.splitDarkLeft ? 'text-slate-200' : theme.bodyClass,
+                                        )}>
+                                            {model.subheading}
+                                        </p>
+                                    )}
+                                </div>
+                                {mainBlocks.length > 0 && (
+                                    <div className={cn('grid', dense ? 'gap-3' : 'gap-4')}>
+                                        {mainBlocks.map((b, i) => renderBlock(b, i, darkLeftTheme))}
+                                    </div>
+                                )}
+                            </div>
+                            <div className="col-span-6 grid min-w-0 gap-4">
+                                {mediaBlocks.length > 0 ? (
+                                    mediaBlocks.map((b, i) => renderBlock(b, i))
+                                ) : (
+                                    <div className={cn(
+                                        'grid aspect-video place-items-center rounded-2xl border-2 border-dashed p-6 text-center',
+                                        theme.dark ? 'border-white/25 text-white/55' : 'border-slate-300 text-slate-400',
+                                    )}>
+                                        <span className="text-[14px]">
+                                            {__('Add a library video, image or poll to this column')}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    ) : isCards ? (
+                        <div className="grid gap-5">
+                            <div className="grid gap-1.5">
+                                <h2 className={cn('text-[34px] font-bold leading-tight tracking-tight', theme.titleClass)}>
+                                    {model.heading || model.title}
+                                </h2>
+                                {model.subheading && (
+                                    <p className={cn('text-[16px]', theme.bodyClass)}>{model.subheading}</p>
+                                )}
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                {allBlocks.map((b, i) => (
+                                    <div key={b.id || i} className={cn('rounded-2xl border p-4', theme.cardClass)}>
+                                        {renderBlock(b, i)}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="mx-auto grid w-full max-w-[820px] gap-5">
+                            <div className="grid gap-1.5">
+                                <h2 className={cn('text-[34px] font-bold leading-tight tracking-tight', theme.titleClass)}>
+                                    {model.heading || model.title}
+                                </h2>
+                                {model.subheading && (
+                                    <p className={cn('text-[16px]', theme.bodyClass)}>{model.subheading}</p>
+                                )}
+                            </div>
+                            {allBlocks.length > 0 && (
+                                <div className={cn('grid', dense ? 'gap-3' : 'gap-4')}>
+                                    {allBlocks.map((b, i) => renderBlock(b, i))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
             </div>
         </div>
     );
@@ -1009,7 +1045,7 @@ export function LivePollOverlay({ poll, tally, onVote, onDismiss }) {
                             onClick={() => onVote?.(poll.poll_key, idx)}
                             className={cn(
                                 'relative overflow-hidden rounded-lg border px-3 py-2 text-left text-xs transition-colors',
-                                mine ? 'border-primary bg-primary/10 font-medium text-label-1' : 'border-stroke bg-surface hover:bg-fill-1 text-label-1',
+                                mine ? 'border-primary bg-primary/10 font-medium text-label-1' : 'border-stroke bg-surface text-label-1 hover:bg-fill-1',
                             )}
                         >
                             {total > 0 && (
