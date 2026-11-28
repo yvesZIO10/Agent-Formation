@@ -72,6 +72,8 @@ final class WebinarFunnel
         $maxSeats = $row['max_seats'] === null ? null : (int) $row['max_seats'];
         $cta = is_string($row['cta_json']) ? json_decode($row['cta_json'], true) : null;
         $replay = is_string($row['replay_json']) ? json_decode($row['replay_json'], true) : null;
+        $smartLinks = is_string($row['smart_links_json'] ?? null) ? json_decode($row['smart_links_json'], true) : [];
+        $embedConfig = is_string($row['embed_config_json'] ?? null) ? json_decode($row['embed_config_json'], true) : [];
 
         return [
             'id' => Uuid::fromBytes($row['id'])->toString(),
@@ -84,6 +86,19 @@ final class WebinarFunnel
             'starts_at' => self::ts($row['starts_at']),
             'duration_min' => (int) $row['duration_min'],
             'timezone' => (string) $row['timezone'],
+            'voice' => (string) $row['voice'],
+            'agent_name' => is_string($row['agent_name'] ?? null) && trim($row['agent_name']) !== ''
+                ? trim($row['agent_name'])
+                : Webinars::DEFAULT_AGENT_NAME,
+            'language' => is_string($row['language'] ?? null) && trim($row['language']) !== ''
+                ? trim($row['language'])
+                : Webinars::DEFAULT_LANGUAGE,
+            'product_url' => is_string($row['product_url'] ?? null) && trim($row['product_url']) !== ''
+                ? trim($row['product_url'])
+                : null,
+            'demo_plan' => is_string($row['demo_plan'] ?? null) ? $row['demo_plan'] : '',
+            'smart_links' => is_array($smartLinks) ? array_values($smartLinks) : [],
+            'embed_config' => is_array($embedConfig) ? $embedConfig : [],
             'max_seats' => $maxSeats,
             'seats_left' => $maxSeats === null ? null : max(0, $maxSeats - $registered),
             'registrations_count' => $registered,
@@ -371,6 +386,130 @@ final class WebinarFunnel
                     'webinar_title' => (string) $row['title'],
                     'public_url' => $this->urls->forPath('/w/' . (string) $row['slug']),
                 ],
+            );
+        }
+
+        return true;
+    }
+
+    /**
+     * Records an anonymous or registrant-bound funnel event (`page_visit`, `form_started`, `link_opened`).
+     *
+     * @param array<string,mixed> $meta
+     */
+    public function trackEvent(
+        string $slug,
+        string $eventType,
+        string $clientIp,
+        ?string $token = null,
+        array $meta = [],
+    ): bool {
+        $allowed = ['page_visit', 'form_started', 'link_opened'];
+        $cleanType = strtolower(trim($eventType));
+        if (!in_array($cleanType, $allowed, true)) {
+            return false;
+        }
+        $row = $this->findPublicRow($slug);
+        if ($row === null) {
+            return false;
+        }
+
+        $visitorHash = substr(hash('sha256', (string) $row['slug'] . '|' . $clientIp . '|' . gmdate('Y-m-d')), 0, 32);
+        $regBytes = null;
+        $regRow = null;
+        if (is_string($token) && trim($token) !== '') {
+            $foundReg = $this->db->fetchAssociative(
+                'SELECT id, shared_links_json, cta_clicked_at FROM webinar_registration WHERE webinar_id = ? AND access_token_hash = ?',
+                [$row['id'], hash('sha256', trim($token))],
+                [ParameterType::BINARY, ParameterType::STRING],
+            );
+            if ($foundReg !== false) {
+                $regRow = $foundReg;
+                $regBytes = (string) $foundReg['id'];
+            }
+        }
+
+        if (in_array($cleanType, ['page_visit', 'form_started'], true)) {
+            $already = (bool) $this->db->fetchOne(
+                'SELECT 1 FROM webinar_funnel_event WHERE webinar_id = ? AND visitor_hash = ? AND event_type = ? LIMIT 1',
+                [$row['id'], $visitorHash, $cleanType],
+                [ParameterType::BINARY, ParameterType::STRING, ParameterType::STRING],
+            );
+            if ($already) {
+                return true;
+            }
+        }
+
+        $cleanMeta = [];
+        if (isset($meta['url']) && is_string($meta['url']) && trim($meta['url']) !== '') {
+            $cleanMeta['url'] = mb_substr(trim($meta['url']), 0, 500);
+        }
+        if (isset($meta['label']) && is_string($meta['label']) && trim($meta['label']) !== '') {
+            $cleanMeta['label'] = mb_substr(trim($meta['label']), 0, 120);
+        }
+        if (isset($meta['link_id']) && is_string($meta['link_id']) && trim($meta['link_id']) !== '') {
+            $cleanMeta['link_id'] = mb_substr(trim($meta['link_id']), 0, 64);
+        }
+        if (isset($meta['embed'])) {
+            $cleanMeta['embed'] = (bool) $meta['embed'];
+        }
+
+        $this->db->insert('webinar_funnel_event', [
+            'id' => Uuid::uuid7()->getBytes(),
+            'workspace_id' => $row['workspace_id'],
+            'webinar_id' => $row['id'],
+            'registration_id' => $regBytes,
+            'visitor_hash' => $visitorHash,
+            'event_type' => $cleanType,
+            'meta_json' => $cleanMeta === [] ? null : json_encode($cleanMeta, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'created_at' => self::nowSql(),
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'webinar_id' => ParameterType::BINARY,
+            'registration_id' => ParameterType::BINARY,
+        ]);
+
+        if ($cleanType === 'link_opened' && $regRow !== null && $regBytes !== null) {
+            $shared = is_string($regRow['shared_links_json'] ?? null)
+                ? json_decode($regRow['shared_links_json'], true)
+                : [];
+            $shared = is_array($shared) ? $shared : [];
+            $targetUrl = (string) ($cleanMeta['url'] ?? '');
+            $targetId = (string) ($cleanMeta['link_id'] ?? '');
+            $nowTs = time();
+            $matched = false;
+            foreach ($shared as $i => $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $sameId = $targetId !== '' && (($item['id'] ?? '') === $targetId);
+                $sameUrl = $targetUrl !== '' && (($item['url'] ?? '') === $targetUrl);
+                if ($sameId || $sameUrl) {
+                    $shared[$i]['opened_at'] = $shared[$i]['opened_at'] ?? $nowTs;
+                    $matched = true;
+                }
+            }
+            if (!$matched && $targetUrl !== '') {
+                $shared[] = [
+                    'id' => $targetId !== '' ? $targetId : substr(hash('sha256', $targetUrl), 0, 10),
+                    'label' => (string) ($cleanMeta['label'] ?? 'Lien'),
+                    'url' => $targetUrl,
+                    'shared_at' => $nowTs,
+                    'opened_at' => $nowTs,
+                ];
+            }
+            $updates = [
+                'shared_links_json' => json_encode(array_values($shared), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ];
+            if ($regRow['cta_clicked_at'] === null) {
+                $updates['cta_clicked_at'] = self::nowSql();
+            }
+            $this->db->update(
+                'webinar_registration',
+                $updates,
+                ['id' => $regBytes],
+                ['id' => ParameterType::BINARY],
             );
         }
 

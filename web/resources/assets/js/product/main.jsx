@@ -97,6 +97,9 @@ function App() {
                     <Route path="webinars" element={<Webinars />} />
                     <Route path="webinars/:id" element={<WebinarStudio />} />
                     <Route path="webinars/:id/rehearsal" element={<WebinarLiveRoom dryRun />} />
+                    <Route path="demos" element={<Webinars />} />
+                    <Route path="demos/:id" element={<WebinarStudio />} />
+                    <Route path="demos/:id/rehearsal" element={<WebinarLiveRoom dryRun />} />
                     <Route path="paths" element={<Paths />} />
                     <Route path="paths/:id" element={<PathBuilder />} />
                     <Route path="assignments" element={<FollowHub activeTab="assignments" />} />

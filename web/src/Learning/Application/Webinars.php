@@ -47,6 +47,17 @@ final class Webinars
     public const SLIDES_MAX = 40;
     public const TITLE_MAX = 160;
     public const SUBTITLE_MAX = 260;
+    public const DEFAULT_AGENT_NAME = 'Aria';
+    public const DEFAULT_LANGUAGE = 'fr';
+    public const DEFAULT_HOT_THRESHOLD = 70;
+    public const LANGUAGES = ['fr', 'en', 'es', 'de', 'it', 'pt', 'nl', 'ar', 'ja', 'zh'];
+    /** @var list<array{id:string,key:string,label:string,required:bool}> */
+    public const DEFAULT_QUALIFICATION_QUESTIONS = [
+        ['id' => 'team_size', 'key' => 'team_size', 'label' => 'Quelle est la taille de votre équipe ?', 'required' => true],
+        ['id' => 'use_case', 'key' => 'use_case', 'label' => 'Quel problème principal cherchez-vous à résoudre ?', 'required' => true],
+        ['id' => 'budget', 'key' => 'budget', 'label' => 'Avez-vous déjà un budget ou un outil actuel à remplacer ?', 'required' => false],
+        ['id' => 'timeline', 'key' => 'timeline', 'label' => 'Dans quel délai souhaitez-vous lancer ce projet ?', 'required' => true],
+    ];
     /** OpenAI GPT-Live WebRTC & signed video URL ceiling (60 min). */
     public const DURATION_MIN = 5;
     public const DURATION_MAX = 60;
@@ -77,7 +88,9 @@ final class Webinars
             "SELECT w.*,
                     (SELECT COUNT(*) FROM webinar_slide s WHERE s.webinar_id = w.id) AS slides_count,
                     (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run') AS registrations_count,
-                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.attended_at IS NOT NULL) AS attendees_count
+                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.attended_at IS NOT NULL) AS attendees_count,
+                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.qualification_score IS NOT NULL AND r.qualification_score >= w.hot_score_threshold) AS hot_leads_count,
+                    (SELECT ROUND(AVG(r.qualification_score), 0) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.qualification_score IS NOT NULL) AS avg_score
              FROM webinar w
              WHERE w.workspace_id = ?
              ORDER BY w.updated_at DESC",
@@ -103,7 +116,9 @@ final class Webinars
                     (SELECT COUNT(*) FROM webinar_slide s WHERE s.webinar_id = w.id) AS slides_count,
                     (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run') AS registrations_count,
                     (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.attended_at IS NOT NULL) AS attendees_count,
-                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.cta_clicked_at IS NOT NULL) AS cta_clicks_count
+                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.cta_clicked_at IS NOT NULL) AS cta_clicks_count,
+                    (SELECT COUNT(*) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.qualification_score IS NOT NULL AND r.qualification_score >= w.hot_score_threshold) AS hot_leads_count,
+                    (SELECT ROUND(AVG(r.qualification_score), 0) FROM webinar_registration r WHERE r.webinar_id = w.id AND r.source <> 'dry_run' AND r.qualification_score IS NOT NULL) AS avg_score
              FROM webinar w
              WHERE w.workspace_id = ? AND w.id = ?",
             [$workspace->getId()->getValue()->getBytes(), Uuid::fromString($id)->getBytes()],
@@ -148,6 +163,17 @@ final class Webinars
         $cta = self::cleanCta(array_key_exists('cta', $input) ? $input['cta'] : $defaultCta);
         $mcpPolicy = self::cleanMcpPolicy($input['mcp_policy'] ?? null);
         $courseIdBytes = $this->resolveWorkspaceCourseId($workspace, $input['course_id'] ?? null);
+        $agentName = self::cleanAgentName($input['agent_name'] ?? self::DEFAULT_AGENT_NAME);
+        $language = self::cleanLanguage($input['language'] ?? self::DEFAULT_LANGUAGE);
+        $productUrl = self::cleanProductUrl($input['product_url'] ?? null);
+        $demoPlan = self::optionalText($input['demo_plan'] ?? null, 8000);
+        $qualificationQuestions = array_key_exists('qualification_questions', $input)
+            ? self::cleanQualificationQuestions($input['qualification_questions'])
+            : self::DEFAULT_QUALIFICATION_QUESTIONS;
+        $smartLinks = self::cleanSmartLinks($input['smart_links'] ?? null);
+        $hotThreshold = self::cleanHotThreshold($input['hot_score_threshold'] ?? self::DEFAULT_HOT_THRESHOLD);
+        $kbFolderIdBytes = $this->resolveWorkspaceKbFolderId($workspace, $input['kb_folder_id'] ?? null);
+        $embedConfig = self::cleanEmbedConfig($input['embed_config'] ?? null);
 
         $id = Uuid::uuid7();
         $slug = $this->uniqueSlug(is_string($input['slug'] ?? null) && trim($input['slug']) !== '' ? $input['slug'] : $title);
@@ -168,6 +194,15 @@ final class Webinars
             'timezone' => $timezone,
             'max_seats' => $maxSeats,
             'voice' => $voice,
+            'agent_name' => $agentName,
+            'language' => $language,
+            'product_url' => $productUrl,
+            'demo_plan' => $demoPlan,
+            'qualification_questions_json' => json_encode($qualificationQuestions, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'smart_links_json' => json_encode($smartLinks, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'hot_score_threshold' => $hotThreshold,
+            'kb_folder_id' => $kbFolderIdBytes,
+            'embed_config_json' => $embedConfig === [] ? null : json_encode($embedConfig, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'presenter_instructions' => $instructions,
             'cta_json' => $cta === null ? null : json_encode($cta, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'mcp_policy_json' => json_encode($mcpPolicy, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -180,6 +215,7 @@ final class Webinars
             'workspace_id' => ParameterType::BINARY,
             'created_by' => ParameterType::BINARY,
             'course_id' => ParameterType::BINARY,
+            'kb_folder_id' => ParameterType::BINARY,
         ]);
 
         if (isset($input['slides']) && is_array($input['slides']) && $input['slides'] !== []) {
@@ -249,6 +285,37 @@ final class Webinars
         if (array_key_exists('voice', $changes)) {
             $updates['voice'] = self::voice($changes['voice']);
         }
+        if (array_key_exists('agent_name', $changes)) {
+            $updates['agent_name'] = self::cleanAgentName($changes['agent_name']);
+        }
+        if (array_key_exists('language', $changes)) {
+            $updates['language'] = self::cleanLanguage($changes['language']);
+        }
+        if (array_key_exists('product_url', $changes)) {
+            $updates['product_url'] = self::cleanProductUrl($changes['product_url']);
+        }
+        if (array_key_exists('demo_plan', $changes)) {
+            $updates['demo_plan'] = self::optionalText($changes['demo_plan'], 8000);
+        }
+        if (array_key_exists('qualification_questions', $changes)) {
+            $qq = self::cleanQualificationQuestions($changes['qualification_questions']);
+            $updates['qualification_questions_json'] = json_encode($qq, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        if (array_key_exists('smart_links', $changes)) {
+            $sl = self::cleanSmartLinks($changes['smart_links']);
+            $updates['smart_links_json'] = json_encode($sl, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        if (array_key_exists('hot_score_threshold', $changes)) {
+            $updates['hot_score_threshold'] = self::cleanHotThreshold($changes['hot_score_threshold']);
+        }
+        if (array_key_exists('kb_folder_id', $changes)) {
+            $updates['kb_folder_id'] = $this->resolveWorkspaceKbFolderId($workspace, $changes['kb_folder_id']);
+            $types['kb_folder_id'] = ParameterType::BINARY;
+        }
+        if (array_key_exists('embed_config', $changes)) {
+            $ec = self::cleanEmbedConfig($changes['embed_config']);
+            $updates['embed_config_json'] = $ec === [] ? null : json_encode($ec, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
         if (array_key_exists('presenter_instructions', $changes)) {
             $updates['presenter_instructions'] = self::optionalText($changes['presenter_instructions'], 6000);
         }
@@ -269,8 +336,13 @@ final class Webinars
             if (!in_array($status, self::STATUSES, true)) {
                 throw new InvalidArgumentException('Statut invalide (draft, scheduled, live, ended ou archived).');
             }
-            if (in_array($status, [self::SCHEDULED, self::LIVE], true) && count($current['slides']) === 0) {
-                throw new InvalidArgumentException('Ajoutez au moins une diapositive au conducteur avant de programmer ou lancer le webinaire.');
+            $effectiveDemoPlan = array_key_exists('demo_plan', $updates) ? $updates['demo_plan'] : ($current['demo_plan'] ?? null);
+            $effectiveProductUrl = array_key_exists('product_url', $updates) ? $updates['product_url'] : ($current['product_url'] ?? null);
+            $hasContent = count($current['slides']) > 0
+                || (is_string($effectiveDemoPlan) && trim($effectiveDemoPlan) !== '')
+                || (is_string($effectiveProductUrl) && trim($effectiveProductUrl) !== '');
+            if (in_array($status, [self::SCHEDULED, self::LIVE], true) && !$hasContent) {
+                throw new InvalidArgumentException('Ajoutez au moins une diapositive, un plan de démo ou une URL produit avant d’activer cet agent.');
             }
             $effectiveMode = $updates['schedule_mode'] ?? $current['schedule_mode'];
             $effectiveStart = array_key_exists('starts_at', $updates) ? $updates['starts_at'] : ($current['starts_at'] ? gmdate('Y-m-d H:i:s', (int) $current['starts_at']) : null);
@@ -360,6 +432,15 @@ final class Webinars
             'timezone' => $source['timezone'],
             'max_seats' => $source['max_seats'],
             'voice' => $source['voice'],
+            'agent_name' => $source['agent_name'],
+            'language' => $source['language'],
+            'product_url' => $source['product_url'],
+            'demo_plan' => $source['demo_plan'],
+            'qualification_questions' => $source['qualification_questions'],
+            'smart_links' => $source['smart_links'],
+            'hot_score_threshold' => $source['hot_score_threshold'],
+            'kb_folder_id' => $source['kb_folder_id'],
+            'embed_config' => $source['embed_config'],
             'presenter_instructions' => $source['presenter_instructions'],
             'cta' => $source['cta'],
             'mcp_policy' => $source['mcp_policy'],
@@ -555,7 +636,8 @@ final class Webinars
         $widBytes = Uuid::fromString($id)->getBytes();
 
         $rows = $this->db->fetchAllAssociative(
-            "SELECT id, email, first_name, last_name, company_name, source, registered_at, attended_at, left_at, cta_clicked_at
+            "SELECT id, email, first_name, last_name, company_name, source, registered_at, attended_at, left_at, cta_clicked_at,
+                    qualification_score, qualification_tier, qualification_answers_json, ai_summary_json, shared_links_json, recording_url
              FROM webinar_registration
              WHERE webinar_id = ? AND workspace_id = ? AND source <> 'dry_run'
              ORDER BY registered_at DESC
@@ -564,20 +646,59 @@ final class Webinars
             [ParameterType::BINARY, ParameterType::BINARY],
         );
 
+        // Group non-dry-run live conversation turns per registration so Lead Detail Cards display transcripts.
+        $turnRows = $this->db->fetchAllAssociative(
+            "SELECT registration_id, kind, author_name, content, created_at
+             FROM webinar_live_turn
+             WHERE webinar_id = ? AND workspace_id = ? AND is_dry_run = 0 AND registration_id IS NOT NULL
+               AND kind IN ('participant_q', 'presenter_a', 'qualification', 'link_shared')
+             ORDER BY created_at ASC, id ASC
+             LIMIT 2000",
+            [$widBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        $turnsByReg = [];
+        foreach ($turnRows as $tr) {
+            $rid = Uuid::fromBytes($tr['registration_id'])->toString();
+            $turnsByReg[$rid][] = [
+                'kind' => (string) $tr['kind'],
+                'author_name' => is_string($tr['author_name']) ? $tr['author_name'] : null,
+                'content' => (string) $tr['content'],
+                'created_at' => self::ts($tr['created_at']),
+            ];
+        }
+
+        $hotThreshold = (int) ($detail['hot_score_threshold'] ?? self::DEFAULT_HOT_THRESHOLD);
         $registrations = count($rows);
         $attendees = 0;
+        $engagedDemos = 0;
         $ctaClicks = 0;
+        $linksSharedLeads = 0;
+        $linksOpenedLeads = 0;
         $durationSum = 0;
         $durationSamples = 0;
+        $hotCount = 0;
+        $warmCount = 0;
+        $coldCount = 0;
+        $unscoredCount = 0;
+        $scoreSum = 0;
+        $scoreCount = 0;
         $registrants = [];
 
         foreach ($rows as $r) {
+            $rid = Uuid::fromBytes($r['id'])->toString();
             $attendedAt = self::ts($r['attended_at']);
             $leftAt = self::ts($r['left_at']);
             $ctaAt = self::ts($r['cta_clicked_at']);
             $dur = ($attendedAt !== null && $leftAt !== null && $leftAt > $attendedAt) ? ($leftAt - $attendedAt) : 0;
+            $regTurns = $turnsByReg[$rid] ?? [];
+            $dialogTurns = count(array_filter($regTurns, static fn(array $t): bool => in_array($t['kind'], ['participant_q', 'presenter_a'], true)));
+
             if ($attendedAt !== null) {
                 $attendees++;
+                if ($dur >= 120 || $dialogTurns >= 2) {
+                    $engagedDemos++;
+                }
                 if ($dur > 0) {
                     $durationSum += $dur;
                     $durationSamples++;
@@ -586,8 +707,53 @@ final class Webinars
             if ($ctaAt !== null) {
                 $ctaClicks++;
             }
+
+            $qAnswers = is_string($r['qualification_answers_json'] ?? null)
+                ? json_decode($r['qualification_answers_json'], true)
+                : [];
+            $aiSummary = is_string($r['ai_summary_json'] ?? null)
+                ? json_decode($r['ai_summary_json'], true)
+                : null;
+            $sharedLinks = is_string($r['shared_links_json'] ?? null)
+                ? json_decode($r['shared_links_json'], true)
+                : [];
+            $sharedLinks = is_array($sharedLinks) ? array_values($sharedLinks) : [];
+
+            $hasShared = $sharedLinks !== [];
+            $hasOpened = $ctaAt !== null;
+            foreach ($sharedLinks as $sl) {
+                if (is_array($sl) && !empty($sl['opened_at'])) {
+                    $hasOpened = true;
+                }
+            }
+            if ($hasShared) {
+                $linksSharedLeads++;
+            }
+            if ($hasOpened) {
+                $linksOpenedLeads++;
+            }
+
+            $score = $r['qualification_score'] === null ? null : (int) $r['qualification_score'];
+            $tier = is_string($r['qualification_tier'] ?? null) && $r['qualification_tier'] !== ''
+                ? (string) $r['qualification_tier']
+                : ($score !== null ? self::tierForScore($score, $hotThreshold) : null);
+
+            if ($score === null) {
+                $unscoredCount++;
+            } else {
+                $scoreSum += $score;
+                $scoreCount++;
+                if ($score >= $hotThreshold) {
+                    $hotCount++;
+                } elseif ($score >= 50) {
+                    $warmCount++;
+                } else {
+                    $coldCount++;
+                }
+            }
+
             $registrants[] = [
-                'id' => Uuid::fromBytes($r['id'])->toString(),
+                'id' => $rid,
                 'email' => (string) $r['email'],
                 'first_name' => (string) $r['first_name'],
                 'last_name' => (string) $r['last_name'],
@@ -598,6 +764,13 @@ final class Webinars
                 'left_at' => $leftAt,
                 'duration_sec' => $dur,
                 'cta_clicked_at' => $ctaAt,
+                'qualification_score' => $score,
+                'qualification_tier' => $tier,
+                'qualification_answers' => is_array($qAnswers) ? $qAnswers : [],
+                'ai_summary' => is_array($aiSummary) ? $aiSummary : null,
+                'shared_links' => $sharedLinks,
+                'recording_url' => is_string($r['recording_url'] ?? null) ? $r['recording_url'] : null,
+                'turns' => $regTurns,
             ];
         }
 
@@ -607,10 +780,33 @@ final class Webinars
             [ParameterType::BINARY, ParameterType::BINARY],
         );
 
+        $funnelRows = $this->db->fetchAllAssociative(
+            'SELECT event_type, COUNT(DISTINCT visitor_hash) AS uniq_visitors, COUNT(*) AS total_events
+             FROM webinar_funnel_event
+             WHERE webinar_id = ? AND workspace_id = ?
+             GROUP BY event_type',
+            [$widBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        $eventMap = [];
+        foreach ($funnelRows as $fr) {
+            $eventMap[(string) $fr['event_type']] = [
+                'uniq' => (int) $fr['uniq_visitors'],
+                'total' => (int) $fr['total_events'],
+            ];
+        }
+
+        $formStarted = max($registrations, $eventMap['form_started']['uniq'] ?? 0);
+        $pageVisits = max($formStarted, $eventMap['page_visit']['uniq'] ?? 0);
+        $linksShared = max($linksSharedLeads, $eventMap['link_shared']['uniq'] ?? 0);
+        $linksOpened = max($linksOpenedLeads, $eventMap['link_opened']['uniq'] ?? 0);
+
         $showUpRate = $registrations > 0 ? round(($attendees / $registrations) * 100, 1) : 0.0;
+        $visitToDemoRate = $pageVisits > 0 ? round(($attendees / $pageVisits) * 100, 1) : 0.0;
         $ctaDenominator = $attendees > 0 ? $attendees : $registrations;
         $ctaRate = $ctaDenominator > 0 ? round(($ctaClicks / $ctaDenominator) * 100, 1) : 0.0;
         $avgDurationMin = $durationSamples > 0 ? round(($durationSum / $durationSamples) / 60, 1) : 0.0;
+        $avgScore = $scoreCount > 0 ? (int) round($scoreSum / $scoreCount) : null;
 
         return [
             'webinar_id' => $detail['id'],
@@ -620,10 +816,33 @@ final class Webinars
                 'registrations' => $registrations,
                 'attendees' => $attendees,
                 'show_up_rate' => $showUpRate,
+                'visit_to_demo_rate' => $visitToDemoRate,
                 'cta_clicks' => $ctaClicks,
                 'cta_rate' => $ctaRate,
                 'avg_duration_min' => $avgDurationMin,
                 'questions_count' => $questionsCount,
+                'hot_leads' => $hotCount,
+                'engaged_demos' => $engagedDemos,
+                'links_opened' => $linksOpened,
+                'avg_score' => $avgScore,
+            ],
+            'funnel' => [
+                'page_visits' => $pageVisits,
+                'form_started' => $formStarted,
+                'leads_captured' => $registrations,
+                'demos' => $attendees,
+                'engaged_demos' => $engagedDemos,
+                'links_shared' => $linksShared,
+                'links_opened' => $linksOpened,
+            ],
+            'score_mix' => [
+                'hot' => $hotCount,
+                'warm' => $warmCount,
+                'cold' => $coldCount,
+                'unscored' => $unscoredCount,
+                'scored' => $scoreCount,
+                'avg_score' => $avgScore,
+                'hot_threshold' => $hotThreshold,
             ],
             'polls' => $this->pollSummary($widBytes, $wsBytes),
             'registrants' => $registrants,
@@ -645,8 +864,17 @@ final class Webinars
             return null;
         }
         fwrite($fh, "\xEF\xBB\xBF");
-        fputcsv($fh, ['Email', 'Prénom', 'Nom', 'Entreprise', 'Source', 'Inscrit le', 'Présent le', 'Durée (min)', 'Clic CTA'], ',', '"', '');
+        fputcsv($fh, ['Email', 'Prénom', 'Nom', 'Entreprise', 'Source', 'Inscrit le', 'Présent le', 'Durée (min)', 'Clic CTA', 'Score (/100)', 'Niveau', 'Résumé IA', 'Qualification'], ',', '"', '');
         foreach ($report['registrants'] as $r) {
+            $summaryText = is_array($r['ai_summary'] ?? null) ? (string) ($r['ai_summary']['overview'] ?? '') : '';
+            $qParts = [];
+            if (is_array($r['qualification_answers'] ?? null)) {
+                foreach ($r['qualification_answers'] as $k => $v) {
+                    if (is_scalar($v) && trim((string) $v) !== '') {
+                        $qParts[] = "{$k}: " . trim((string) $v);
+                    }
+                }
+            }
             fputcsv($fh, [
                 self::csvSafe((string) $r['email']),
                 self::csvSafe((string) $r['first_name']),
@@ -657,6 +885,10 @@ final class Webinars
                 $r['attended_at'] ? gmdate('Y-m-d H:i:s', (int) $r['attended_at']) : '',
                 $r['duration_sec'] > 0 ? (string) round(((int) $r['duration_sec']) / 60, 1) : '0',
                 $r['cta_clicked_at'] ? gmdate('Y-m-d H:i:s', (int) $r['cta_clicked_at']) : '',
+                $r['qualification_score'] !== null ? (string) $r['qualification_score'] : '',
+                self::csvSafe((string) ($r['qualification_tier'] ?? '')),
+                self::csvSafe($summaryText),
+                self::csvSafe(implode(' | ', $qParts)),
             ], ',', '"', '');
         }
         rewind($fh);
@@ -953,9 +1185,21 @@ final class Webinars
             'timezone' => (string) $row['timezone'],
             'max_seats' => $row['max_seats'] === null ? null : (int) $row['max_seats'],
             'voice' => (string) $row['voice'],
+            'agent_name' => is_string($row['agent_name'] ?? null) && trim($row['agent_name']) !== ''
+                ? trim($row['agent_name'])
+                : self::DEFAULT_AGENT_NAME,
+            'language' => is_string($row['language'] ?? null) && trim($row['language']) !== ''
+                ? trim($row['language'])
+                : self::DEFAULT_LANGUAGE,
+            'product_url' => is_string($row['product_url'] ?? null) && trim($row['product_url']) !== ''
+                ? trim($row['product_url'])
+                : null,
+            'hot_score_threshold' => isset($row['hot_score_threshold']) ? (int) $row['hot_score_threshold'] : self::DEFAULT_HOT_THRESHOLD,
             'slides_count' => (int) ($row['slides_count'] ?? 0),
             'registrations_count' => (int) ($row['registrations_count'] ?? 0),
             'attendees_count' => (int) ($row['attendees_count'] ?? 0),
+            'hot_leads_count' => (int) ($row['hot_leads_count'] ?? 0),
+            'avg_score' => isset($row['avg_score']) && $row['avg_score'] !== null ? (int) $row['avg_score'] : null,
             'has_replay' => is_string($row['replay_json']) && $row['replay_json'] !== '',
             'created_at' => self::ts($row['created_at']),
             'updated_at' => self::ts($row['updated_at']),
@@ -1016,8 +1260,24 @@ final class Webinars
             ];
         }, $connRows);
 
+        $qualificationQuestions = is_string($row['qualification_questions_json'] ?? null)
+            ? json_decode($row['qualification_questions_json'], true)
+            : null;
+        $smartLinks = is_string($row['smart_links_json'] ?? null)
+            ? json_decode($row['smart_links_json'], true)
+            : null;
+        $embedConfig = is_string($row['embed_config_json'] ?? null)
+            ? json_decode($row['embed_config_json'], true)
+            : null;
+
         return $this->summaryView($row) + [
             'description' => is_string($row['description']) ? $row['description'] : '',
+            'demo_plan' => is_string($row['demo_plan'] ?? null) ? $row['demo_plan'] : '',
+            'qualification_questions' => is_array($qualificationQuestions) ? array_values($qualificationQuestions) : self::DEFAULT_QUALIFICATION_QUESTIONS,
+            'smart_links' => is_array($smartLinks) ? array_values($smartLinks) : [],
+            'kb_folder_id' => is_string($row['kb_folder_id'] ?? null) ? Uuid::fromBytes($row['kb_folder_id'])->toString() : null,
+            'embed_config' => is_array($embedConfig) ? $embedConfig : [],
+            'embed_script_url' => $this->urls->forPath('/embed/demo.js'),
             'presenter_instructions' => is_string($row['presenter_instructions']) ? $row['presenter_instructions'] : '',
             'cta' => is_array($cta) ? $cta : null,
             'mcp_policy' => is_array($mcp) ? $mcp : ['funnel_actions' => [], 'live_tools' => []],
@@ -1027,6 +1287,27 @@ final class Webinars
             'cta_clicks_count' => (int) ($row['cta_clicks_count'] ?? 0),
             'slides' => $slides,
         ];
+    }
+
+    private function resolveWorkspaceKbFolderId(WorkspaceEntity $workspace, mixed $raw): ?string
+    {
+        if ($raw === null || $raw === '' || $raw === 'all') {
+            return null;
+        }
+        if (!is_string($raw) || !Uuid::isValid(trim($raw))) {
+            throw new InvalidArgumentException('Identifiant de dossier de base de connaissances invalide.');
+        }
+        $bytes = Uuid::fromString(trim($raw))->getBytes();
+        $exists = (bool) $this->db->fetchOne(
+            'SELECT 1 FROM kb_folder WHERE id = ? AND workspace_id = ?',
+            [$bytes, $workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$exists) {
+            throw new InvalidArgumentException('Dossier introuvable dans la base de connaissances de cette entreprise.');
+        }
+
+        return $bytes;
     }
 
     private function resolveWorkspaceCourseId(WorkspaceEntity $workspace, mixed $raw): ?string
@@ -1260,6 +1541,163 @@ final class Webinars
         $v = is_string($raw) ? strtolower(trim($raw)) : LiveSessions::DEFAULT_VOICE;
 
         return in_array($v, LiveSessions::VOICES, true) ? $v : LiveSessions::DEFAULT_VOICE;
+    }
+
+    private static function cleanAgentName(mixed $raw): string
+    {
+        $name = is_string($raw) ? trim((string) preg_replace('/\s+/u', ' ', $raw)) : '';
+
+        return $name !== '' ? mb_substr($name, 0, 80) : self::DEFAULT_AGENT_NAME;
+    }
+
+    private static function cleanLanguage(mixed $raw): string
+    {
+        $lang = is_string($raw) ? strtolower(trim($raw)) : self::DEFAULT_LANGUAGE;
+        $lang = preg_replace('/[^a-z-]/', '', $lang) ?? self::DEFAULT_LANGUAGE;
+        if ($lang === '') {
+            return self::DEFAULT_LANGUAGE;
+        }
+
+        return mb_substr($lang, 0, 16);
+    }
+
+    private static function cleanProductUrl(mixed $raw): ?string
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        $url = is_string($raw) ? trim($raw) : '';
+        if ($url === '') {
+            return null;
+        }
+        if (!preg_match('#\Ahttps?://#i', $url)) {
+            $url = 'https://' . $url;
+        }
+        if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+            throw new InvalidArgumentException('Saisissez une URL produit valide (ex. https://app.monproduit.com).');
+        }
+
+        return mb_substr($url, 0, 500);
+    }
+
+    /** @return list<array{id:string,key:string,label:string,required:bool}> */
+    private static function cleanQualificationQuestions(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        $seen = [];
+        foreach (array_slice($raw, 0, 12) as $idx => $item) {
+            if (is_string($item)) {
+                $label = trim($item);
+                if ($label === '') {
+                    continue;
+                }
+                $key = 'q_' . ($idx + 1);
+                $out[] = ['id' => $key, 'key' => $key, 'label' => mb_substr($label, 0, 220), 'required' => true];
+                continue;
+            }
+            if (!is_array($item)) {
+                continue;
+            }
+            $label = is_string($item['label'] ?? null) ? trim($item['label']) : '';
+            if ($label === '') {
+                continue;
+            }
+            $rawKey = is_string($item['key'] ?? null) && trim($item['key']) !== ''
+                ? trim($item['key'])
+                : (is_string($item['id'] ?? null) && trim($item['id']) !== '' ? trim($item['id']) : ('q_' . ($idx + 1)));
+            $key = trim((string) preg_replace('/[^a-z0-9_]+/', '_', strtolower($rawKey)), '_');
+            if ($key === '' || isset($seen[$key])) {
+                $key = 'q_' . ($idx + 1);
+            }
+            $seen[$key] = true;
+            $out[] = [
+                'id' => mb_substr($key, 0, 48),
+                'key' => mb_substr($key, 0, 48),
+                'label' => mb_substr($label, 0, 220),
+                'required' => (bool) ($item['required'] ?? true),
+            ];
+        }
+
+        return $out;
+    }
+
+    /** @return list<array{id:string,label:string,url:string,description:string}> */
+    private static function cleanSmartLinks(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        foreach (array_slice($raw, 0, 10) as $idx => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $label = is_string($item['label'] ?? null) ? trim($item['label']) : '';
+            $url = is_string($item['url'] ?? null) ? trim($item['url']) : '';
+            $desc = is_string($item['description'] ?? null) ? trim($item['description']) : '';
+            if ($label === '' || $url === '') {
+                continue;
+            }
+            if (!preg_match('#\Ahttps?://#i', $url) && !str_starts_with($url, '/')) {
+                throw new InvalidArgumentException('Chaque lien intelligent doit commencer par https://, http:// ou /.');
+            }
+            $id = is_string($item['id'] ?? null) && trim($item['id']) !== ''
+                ? mb_substr(preg_replace('/[^a-zA-Z0-9_-]/', '', trim($item['id'])) ?: ('link_' . ($idx + 1)), 0, 48)
+                : ('link_' . ($idx + 1));
+            $out[] = [
+                'id' => $id,
+                'label' => mb_substr($label, 0, 100),
+                'url' => mb_substr($url, 0, 500),
+                'description' => mb_substr($desc, 0, 240),
+            ];
+        }
+
+        return $out;
+    }
+
+    private static function cleanHotThreshold(mixed $raw): int
+    {
+        $n = is_numeric($raw) ? (int) $raw : self::DEFAULT_HOT_THRESHOLD;
+
+        return max(10, min(100, $n));
+    }
+
+    /** @return array<string,mixed> */
+    private static function cleanEmbedConfig(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        if (is_string($raw['button_label'] ?? null) && trim($raw['button_label']) !== '') {
+            $out['button_label'] = mb_substr(trim($raw['button_label']), 0, 60);
+        }
+        if (isset($raw['floating'])) {
+            $out['floating'] = (bool) $raw['floating'];
+        }
+        if (is_string($raw['position'] ?? null) && in_array($raw['position'], ['bottom-right', 'bottom-left'], true)) {
+            $out['position'] = $raw['position'];
+        }
+        if (is_string($raw['accent'] ?? null) && preg_match('/\A#[0-9a-fA-F]{6}\z/', trim($raw['accent'])) === 1) {
+            $out['accent'] = trim($raw['accent']);
+        }
+
+        return $out;
+    }
+
+    public static function tierForScore(int $score, int $hotThreshold = self::DEFAULT_HOT_THRESHOLD): string
+    {
+        if ($score >= $hotThreshold) {
+            return 'hot';
+        }
+        if ($score >= 50) {
+            return 'warm';
+        }
+
+        return 'cold';
     }
 
     private static function parseSqlDate(mixed $raw): ?string
