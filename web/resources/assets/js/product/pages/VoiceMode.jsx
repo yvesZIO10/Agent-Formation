@@ -155,7 +155,7 @@ export function useVoice() {
 /**
  * 5-bar reactive Studio Equalizer driven at 60fps via DOM refs (zero React re-render overhead).
  */
-function VoiceBars({ getLevels, state, muted, compact = false }) {
+export function VoiceBars({ getLevels, state, muted, compact = false }) {
     const barsRef = useRef([]);
     const haloRef = useRef(null);
 

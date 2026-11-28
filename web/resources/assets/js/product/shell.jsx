@@ -871,7 +871,8 @@ export function AppShell() {
     const session = user ? { user, role: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, reload } : null;
     const conversations = useThreads(session);
     const courseSplit = /^\/app\/learn\/(?!paths(?:\/|$))[^/]+$/.test(pathname)
-        || /^\/app\/courses\/[^/]+\/preview$/.test(pathname);
+        || /^\/app\/courses\/[^/]+\/preview$/.test(pathname)
+        || /^\/app\/(webinars|demos)\/[^/]+\/rehearsal$/.test(pathname);
     const bare = pathname.startsWith('/app/chat') || pathname.startsWith('/app/assistant') || courseSplit;
     const wide = /^\/app\/(catalogue|my-courses|learn\/paths|inspiration)/.test(pathname);
     // Apply the account-persisted display theme when the browser has no explicit local override.

@@ -1,14 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-    ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Globe, Link2, Loader2, MessageSquareText, Mic, MicOff, Pause, PhoneOff, Play, Radio, Send, Users, X,
+    ArrowLeft, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Globe, Link2, Loader2, MessageSquare, Mic, MicOff, Pause, PhoneOff, Play, Radio, RefreshCw, Sparkles, Users, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Loading } from '../common';
 import { api, boot, cn, humanError } from '../lib';
-import { useSession } from '../shell';
+import { UnfoldSidebar, accentStyle, useSession } from '../shell';
 import { Button } from '../ui/button';
+import {
+    ChatAssistantTurn, ChatComposer, ChatHeader, ChatMessageActions, ChatStreamingDots, ChatThreadViewport, ChatUserBubble,
+} from '../ui/chat-primitives';
+import { IconButton } from '../ui/icon-button';
+import { Badge, Card } from '../ui/misc';
+import { Tooltip } from '../ui/tooltip';
+import { VoiceBars } from './VoiceMode.jsx';
+
+const FILLER_NOISE = /^(mhm+|hm+|hmm+|euh+|ah+|oh+)[.!?…,\s]*$/i;
 
 /** Wait until ICE candidates are gathered into localDescription (GPT-Live does not use trickle ICE). */
 const gathered = (pc) => new Promise((resolve) => {
@@ -45,10 +54,19 @@ function hostFromUrl(url, fallback) {
     }
 }
 
+function formatTime(ts) {
+    if (!ts) return null;
+    try {
+        return new Date(ts * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    } catch {
+        return null;
+    }
+}
+
 /**
- * Animated 4-step Preparing Checklist screen shown while resources, content and live AI voice connect.
+ * Native Agent-Formation preparing checklist shown while resources, content and live AI voice connect.
  */
-function PreparingDemoScreen({ agentName, step, errorText, onRetryMic, onContinueText, isEmbed, onCloseEmbed }) {
+function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onContinueText, isEmbed, onCloseEmbed, dryRun }) {
     const steps = [
         { key: 'resources', label: __('Loading resources') },
         { key: 'content', label: __('Preparing content') },
@@ -59,30 +77,35 @@ function PreparingDemoScreen({ agentName, step, errorText, onRetryMic, onContinu
     return (
         <div
             className={cn(
-                'relative flex min-h-screen flex-col items-center justify-center bg-surface px-6 py-12 text-label-1',
-                !isEmbed && 'bg-bg',
+                'relative flex flex-col items-center justify-center bg-ground px-6 py-12 text-label-1',
+                dryRun ? 'h-full min-h-0 flex-1' : 'min-h-dvh',
             )}
             data-testid="demo-preparing-screen"
         >
             {isEmbed && (
-                <button
-                    type="button"
+                <IconButton
+                    label={__('Close')}
                     onClick={onCloseEmbed}
-                    aria-label={__('Close')}
-                    className="absolute top-4 right-4 grid size-9 place-items-center rounded-full bg-fill-2 text-label-1 hover:bg-fill-3"
+                    className="absolute top-4 right-4 rounded-full bg-fill-1"
                 >
-                    <X className="size-4" />
-                </button>
+                    <X />
+                </IconButton>
             )}
 
-            <div className="grid w-full max-w-sm justify-items-center gap-6 text-center">
-                <span className="demo-agent-orb size-28 rounded-full" aria-hidden />
+            <Card className="grid w-full max-w-md justify-items-center gap-6 p-7 text-center shadow-float sm:p-8">
+                <VoiceBars state={errorText ? 'error' : 'connecting'} muted={false} />
+
                 <div className="grid gap-1">
+                    {room?.company?.name && (
+                        <p className="text-xs font-medium text-label-3">{room.company.name}</p>
+                    )}
                     <h1 className="text-xl font-semibold tracking-tight text-label-1">{__('Preparing your demo')}</h1>
-                    <p className="text-sm text-label-2">{agentName}</p>
+                    <p className="text-sm text-label-2">
+                        {__('Live demo with :agent', { agent: agentName })}
+                    </p>
                 </div>
 
-                <div className="grid w-full gap-3 text-left">
+                <div className="grid w-full gap-3 border-y border-hairline py-4 text-left">
                     {steps.map((s, idx) => {
                         const done = step > idx;
                         const active = step === idx && !errorText;
@@ -90,7 +113,7 @@ function PreparingDemoScreen({ agentName, step, errorText, onRetryMic, onContinu
                             <div key={s.key} className="flex items-center justify-between gap-3 text-sm">
                                 <div className="flex items-center gap-2.5">
                                     {done ? (
-                                        <span className="grid size-5 place-items-center rounded-full border border-success text-success">
+                                        <span className="grid size-5 place-items-center rounded-full bg-primary/12 text-primary">
                                             <Check className="size-3" />
                                         </span>
                                     ) : active ? (
@@ -102,22 +125,22 @@ function PreparingDemoScreen({ agentName, step, errorText, onRetryMic, onContinu
                                         {s.label}
                                     </span>
                                 </div>
-                                {done && <span className="text-[11px] font-semibold tracking-wider text-label-3 uppercase">{__('Step done')}</span>}
-                                {active && <span className="text-[11px] font-semibold tracking-wider text-primary uppercase">{__('In progress')}</span>}
+                                {done && <span className="text-[11px] font-medium text-label-3">{__('Step done')}</span>}
+                                {active && <span className="text-[11px] font-medium text-primary">{__('In progress')}</span>}
                             </div>
                         );
                     })}
                 </div>
 
                 {errorText ? (
-                    <div className="grid w-full gap-3 rounded-xl border border-hairline bg-fill-1/70 p-4 text-left">
+                    <div className="grid w-full gap-3 rounded-xl border border-hairline bg-fill-1/60 p-4 text-left">
                         <p className="text-xs leading-relaxed text-label-2">{errorText}</p>
                         <div className="flex flex-wrap items-center gap-2">
                             <Button size="sm" onClick={onContinueText} className="flex-1" data-testid="continue-text-demo-btn">
                                 {__('Join in text mode')}
                             </Button>
                             <Button size="sm" variant="outline" onClick={onRetryMic}>
-                                {__('Retry mic')}
+                                <RefreshCw className="size-3.5" />{__('Retry mic')}
                             </Button>
                         </div>
                     </div>
@@ -125,22 +148,27 @@ function PreparingDemoScreen({ agentName, step, errorText, onRetryMic, onContinu
                     <button
                         type="button"
                         onClick={onContinueText}
-                        className="text-xs text-label-3 underline-offset-4 hover:text-label-1 hover:underline"
+                        data-testid="continue-text-demo-btn"
+                        className="text-xs text-label-3 underline-offset-4 transition-colors hover:text-label-1 hover:underline"
                     >
                         {__('Join without microphone (text chat)')}
                     </button>
                 )}
-            </div>
+            </Card>
         </div>
     );
 }
 
 /**
- * Dark Cinematic Live AI Demo Visio Room (`/w/:slug/live?token=...` and `/app/webinars/:id/rehearsal`).
+ * Native Agent-Formation Live Demo Room (`/w/:slug/live?token=...` & `/app/webinars/:id/rehearsal`).
  *
- * - Animated 4-step preparing screen with auto WebRTC voice initiation (graceful text-mode fallback).
- * - Dark studio chrome (`LIVE` · `• REC` · live countdown timer), centered macOS browser window stage,
- *   switchable right panel (`People (2)`, `Transcript`, `Links`), and bottom control dock.
+ * Built strictly with Agent-Formation's design tokens and visual bricks:
+ * - Viewport-locked split-pane (`h-full` inside Frame `bare` for rehearsal, `h-dvh` in public/embed):
+ *   zero outer page growth regardless of conversation length.
+ * - Left pane: crisp product stage framed in company accent + scene navigation.
+ * - Right pane: native conversational rail (`ChatHeader` + compact 60fps `VoiceBars` deck +
+ *   `ChatThreadViewport` with `ChatUserBubble`/`ChatAssistantTurn` + floating `ChatComposer`).
+ * - Full-duplex GPT-Live turn segmentation & WebAudio reactive audio levels (ported from `VoiceMode.jsx`).
  */
 export function WebinarLiveRoom({ dryRun = false }) {
     const { slug, id } = useParams();
@@ -158,13 +186,13 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // Preparing flow: 0=loading resources, 1=preparing content, 2=connecting agent, 3=ready
+    // Preparing flow: 0=loading resources, 1=preparing content, 2=connecting agent, 3+=ready
     const [phase, setPhase] = useState('preparing'); // preparing | room
     const [prepStep, setPrepStep] = useState(0);
     const [prepError, setPrepError] = useState(null);
 
-    // Visio room UI state
-    const [sideTab, setSideTab] = useState('people'); // people | transcript | links
+    // Split-pane UI state — Conversation tab is active by default for a genuine chat-first experience
+    const [railTab, setRailTab] = useState('chat'); // chat | resources
     const [slideIndex, setSlideIndex] = useState(0);
     const [polls, setPolls] = useState({});
     const [turns, setTurns] = useState([]);
@@ -175,23 +203,27 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [concluding, setConcluding] = useState(false);
     const [chatText, setChatText] = useState('');
     const [sendingChat, setSendingChat] = useState(false);
+    const [awaitingTextReply, setAwaitingTextReply] = useState(false);
+    const [logoFailed, setLogoFailed] = useState(false);
     const [paused, setPaused] = useState(false);
     const [remainingSec, setRemainingSec] = useState(900);
 
     // Live WebRTC GPT-Live runtime state
     const [liveState, setLiveState] = useState('idle'); // idle | connecting | listening | speaking | working | error
     const [muted, setMuted] = useState(false);
-    const [subtitle, setSubtitle] = useState(null);
+    const [streamingTurn, setStreamingTurn] = useState(null); // { role: 'user'|'assistant', text: string } | null
     const [liveError, setLiveError] = useState(null);
 
     const videoRef = useRef(null);
-    const transcriptEndRef = useRef(null);
+    const viewportRef = useRef(null);
     const transportRef = useRef(null);
     const autoStartedRef = useRef(false);
     const mutedRef = useRef(false);
     mutedRef.current = muted || paused;
     const slideIndexRef = useRef(0);
     slideIndexRef.current = slideIndex;
+    const agentNameRef = useRef('Aria');
+    const participantNameRef = useRef('');
 
     // Load room state.
     useEffect(() => {
@@ -220,6 +252,11 @@ export function WebinarLiveRoom({ dryRun = false }) {
         return () => { alive = false; };
     }, [apiPrefix, dryRun, token, workspaceId]);
 
+    const agentName = room?.webinar?.agent_name || 'Aria';
+    const participantName = room?.participant?.name || __('Guest');
+    agentNameRef.current = agentName;
+    participantNameRef.current = participantName;
+
     const sendDc = useCallback((evt) => {
         const dc = transportRef.current?.dc;
         if (dc && dc.readyState === 'open') {
@@ -233,15 +270,38 @@ export function WebinarLiveRoom({ dryRun = false }) {
         return false;
     }, []);
 
+    const getLevels = useCallback(() => {
+        const rt = transportRef.current;
+        if (!rt) return { user: 0, assistant: 0 };
+        const measure = (analyser) => {
+            if (!analyser || !rt.samples) return 0;
+            analyser.getByteTimeDomainData(rt.samples);
+            let sum = 0;
+            for (let i = 0; i < rt.samples.length; i++) {
+                const v = (rt.samples[i] - 128) / 128;
+                sum += v * v;
+            }
+            return Math.min(1, Math.sqrt(sum / rt.samples.length) * 4.5);
+        };
+        return {
+            user: mutedRef.current ? 0 : measure(rt.mineAnalyser),
+            assistant: measure(rt.saidAnalyser),
+        };
+    }, []);
+
     const stopLive = useCallback(() => {
         const rt = transportRef.current;
         if (!rt) {
             setLiveState('idle');
+            setStreamingTurn(null);
             return;
         }
+        rt.flushAll?.();
         rt.disposed = true;
         clearTimeout(rt.quiet);
         clearTimeout(rt.reconnectTimer);
+        clearTimeout(rt.pause?.user);
+        clearTimeout(rt.pause?.assistant);
         try {
             if (rt.dc?.readyState === 'open') {
                 rt.dc.send(JSON.stringify({ type: 'session.close' }));
@@ -253,8 +313,10 @@ export function WebinarLiveRoom({ dryRun = false }) {
         if (rt.audio) {
             rt.audio.srcObject = null;
         }
+        try { rt.audioCtx?.close(); } catch { /* ignore */ }
         transportRef.current = null;
         setLiveState('idle');
+        setStreamingTurn(null);
     }, []);
 
     useEffect(() => () => stopLive(), [stopLive]);
@@ -263,10 +325,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
         const title = room?.webinar?.title;
         if (!title) return undefined;
         const previous = document.title;
-        const agent = room?.webinar?.agent_name || 'Aria';
-        document.title = `${__('Live demo with :agent', { agent })} — ${title}`;
+        document.title = `${__('Live demo with :agent', { agent: agentName })} — ${title}`;
         return () => { document.title = previous; };
-    }, [room?.webinar?.title, room?.webinar?.agent_name]);
+    }, [room?.webinar?.title, agentName]);
 
     useEffect(() => {
         transportRef.current?.mic?.getAudioTracks().forEach((t) => {
@@ -282,13 +343,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }, 1000);
         return () => clearInterval(t);
     }, [phase, concluded, paused]);
-
-    // Auto-scroll transcript panel.
-    useEffect(() => {
-        if (sideTab === 'transcript') {
-            transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-        }
-    }, [turns.length, subtitle?.text, sideTab]);
 
     const applyStageCommand = useCallback((cmd) => {
         if (!cmd || !cmd.action) return;
@@ -315,6 +369,17 @@ export function WebinarLiveRoom({ dryRun = false }) {
         } else if (cmd.action === 'share_link' && cmd.link) {
             setSharedLinks((cur) => (cur.some((l) => l.url === cmd.link.url) ? cur : [...cur, cmd.link]));
             setUnreadLinks(true);
+            setTurns((cur) => [
+                ...cur,
+                {
+                    id: `link-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                    kind: 'link_shared',
+                    author_name: agentNameRef.current,
+                    content: cmd.link.label,
+                    link: cmd.link,
+                    created_at: Math.floor(Date.now() / 1000),
+                },
+            ]);
             toast.success(__('New link shared: :label', { label: cmd.link.label }));
         } else if (cmd.action === 'show_cta') {
             setCtaOverlay(true);
@@ -331,20 +396,38 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }
     }, []);
 
-    const persistTurn = useCallback(async (kind, content) => {
+    const persistTurn = useCallback(async (kind, content, { requestReply = false } = {}) => {
         const text = String(content || '').trim();
-        if (!text) return;
+        if (!text) return null;
+        const tempId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const optimistic = {
+            id: tempId,
+            kind,
+            author_name: kind === 'presenter_a' ? agentNameRef.current : participantNameRef.current,
+            content: text,
+            slide_position: slideIndexRef.current + 1,
+            created_at: Math.floor(Date.now() / 1000),
+        };
+        setTurns((cur) => [...cur, optimistic]);
+
         try {
             const res = await api('POST', `${apiPrefix}/turns`, {
                 ...(dryRun ? {} : { token }),
                 kind,
                 content: text,
                 slide_position: slideIndexRef.current + 1,
+                ...(requestReply ? { reply: true } : {}),
             });
-            if (res?.data) {
-                setTurns((cur) => [...cur, res.data]);
+            if (res?.data?.id) {
+                setTurns((cur) => cur.map((t) => (t.id === tempId ? res.data : t)));
             }
-        } catch { /* best effort */ }
+            if (res?.reply?.id) {
+                setTurns((cur) => [...cur, res.reply]);
+            }
+            return res;
+        } catch {
+            return null;
+        }
     }, [apiPrefix, dryRun, token]);
 
     const startLive = useCallback(async (attempt = 0) => {
@@ -366,14 +449,61 @@ export function WebinarLiveRoom({ dryRun = false }) {
             dc: null,
             mic: null,
             audio: null,
+            audioCtx: null,
+            mineAnalyser: null,
+            saidAnalyser: null,
+            samples: new Uint8Array(256),
             calls: [],
             said: { user: '', assistant: '' },
+            pause: { user: null, assistant: null },
             quiet: null,
             reconnectTimer: null,
             wasConnected: false,
             attempt,
         };
         transportRef.current = rt;
+
+        // Clean full-duplex turn flushing (ported from VoiceMode.jsx):
+        // commits completed spoken segments into distinct chat bubbles so speech never forms one giant wall of text.
+        const commitRole = (role) => {
+            const raw = rt.said[role];
+            rt.said[role] = '';
+            clearTimeout(rt.pause[role]);
+            rt.pause[role] = null;
+            const text = raw.trim().replace(/^[.,;:!?…]+\s*/, '').replace(/\s+/g, ' ');
+            setStreamingTurn((cur) => (cur?.role === role ? null : cur));
+            if (!text || (text.length < 2 && !/[0-9a-zA-ZÀ-ÿ]/.test(text))) return;
+            if (role === 'assistant' && FILLER_NOISE.test(text)) return;
+            persistTurn(role === 'assistant' ? 'presenter_a' : 'participant_q', text);
+        };
+
+        const scheduleCommit = (role, delayMs) => {
+            if (!rt.said[role].trim()) return;
+            clearTimeout(rt.pause[role]);
+            rt.pause[role] = setTimeout(() => commitRole(role), delayMs);
+        };
+
+        const flushAll = () => {
+            commitRole('user');
+            commitRole('assistant');
+        };
+        rt.flushAll = flushAll;
+
+        const heard = (role, delta) => {
+            if (!delta) return;
+            // As soon as the other speaker begins talking, seal the previous speaker's bubble cleanly.
+            const other = role === 'user' ? 'assistant' : 'user';
+            if (rt.said[other].trim()) {
+                commitRole(other);
+            }
+            rt.said[role] += delta;
+            const liveText = rt.said[role].trim().replace(/^[.,;:!?…]+\s*/, '');
+            if (liveText) {
+                setStreamingTurn({ role, text: liveText });
+            }
+            // Safety idle flush guarantees natural turn boundaries even if GPT-Live batches segments without `.done`.
+            scheduleCommit(role, role === 'user' ? 1800 : 2100);
+        };
 
         const scheduleReconnect = (reason) => {
             if (rt.disposed || transportRef.current !== rt) return;
@@ -390,6 +520,18 @@ export function WebinarLiveRoom({ dryRun = false }) {
             }, 1500);
         };
 
+        const createAnalyser = (stream) => {
+            if (!rt.audioCtx) return null;
+            try {
+                const analyser = rt.audioCtx.createAnalyser();
+                analyser.fftSize = 512;
+                rt.audioCtx.createMediaStreamSource(stream).connect(analyser);
+                return analyser;
+            } catch {
+                return null;
+            }
+        };
+
         try {
             if (!navigator.mediaDevices?.getUserMedia) {
                 const msg = __('Microphone access is unavailable in this browser. Join in text mode to chat with the demo agent.');
@@ -400,7 +542,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
             }
             let mic;
             try {
-                mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mic = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                });
             } catch (micErr) {
                 if (rt.disposed) return;
                 const name = micErr?.name || '';
@@ -421,15 +565,26 @@ export function WebinarLiveRoom({ dryRun = false }) {
             rt.mic = mic;
             mic.getAudioTracks().forEach((t) => { t.enabled = !mutedRef.current; });
 
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                try {
+                    rt.audioCtx = new AudioCtx();
+                    rt.mineAnalyser = createAnalyser(mic);
+                } catch { /* optional reactive meter */ }
+            }
+
             const pc = new RTCPeerConnection();
             rt.pc = pc;
             mic.getTracks().forEach((t) => pc.addTrack(t, mic));
 
             const audio = document.createElement('audio');
             audio.autoplay = true;
+            audio.playsInline = true;
             rt.audio = audio;
             pc.ontrack = (ev) => {
+                if (rt.disposed) return;
                 audio.srcObject = ev.streams[0];
+                rt.saidAnalyser = createAnalyser(ev.streams[0]);
             };
             pc.onconnectionstatechange = () => {
                 if (rt.disposed) return;
@@ -452,6 +607,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
             };
 
             const runCalls = async (calls) => {
+                flushAll();
                 setLiveState('working');
                 for (const call of calls) {
                     let output;
@@ -499,30 +655,21 @@ export function WebinarLiveRoom({ dryRun = false }) {
                         setPhase('room');
                         setLiveState('listening');
                         sendDc({
-                            type: 'session.thinking.append',
+                            type: 'session.commentary.append',
+                            delegation_id: null,
                             content: attempt > 0
                                 ? `[Reconnexion] La connexion audio vient d'être rétablie sur la scène #${slideIndexRef.current + 1}. Reprends naturellement la démo.`
-                                : `[Début] Le prospect vient de rejoindre l'appel. Salue-le par son prénom, présente-toi brièvement et vérifie son contexte avant de dérouler la démo.`,
+                                : `[Début] Le prospect vient de rejoindre l'appel. Salue-le brièvement par son prénom (2 phrases maximum), présente-toi et pose-lui une question simple sur son contexte avant de dérouler la démo.`,
                         });
-                        sendDc({ type: 'response.create' });
                         break;
                     case 'session.input_transcript.delta':
-                        rt.said.user += evt.delta || '';
-                        if (rt.said.user.trim()) {
-                            setSubtitle({ role: 'user', text: rt.said.user.trim() });
-                        }
+                        heard('user', evt.delta || '');
                         break;
                     case 'session.input_transcript.done':
-                        if (rt.said.user.trim()) {
-                            persistTurn('participant_q', rt.said.user);
-                        }
-                        rt.said.user = '';
+                        scheduleCommit('user', 450);
                         break;
                     case 'session.output_transcript.delta':
-                        rt.said.assistant += evt.delta || '';
-                        if (rt.said.assistant.trim()) {
-                            setSubtitle({ role: 'assistant', text: rt.said.assistant.trim() });
-                        }
+                        heard('assistant', evt.delta || '');
                         setLiveState('speaking');
                         clearTimeout(rt.quiet);
                         rt.quiet = setTimeout(() => {
@@ -530,10 +677,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                         }, 1200);
                         break;
                     case 'session.output_transcript.done':
-                        if (rt.said.assistant.trim()) {
-                            persistTurn('presenter_a', rt.said.assistant);
-                        }
-                        rt.said.assistant = '';
+                        scheduleCommit('assistant', 350);
                         break;
                     case 'response.event': {
                         const inner = evt.event || {};
@@ -606,23 +750,30 @@ export function WebinarLiveRoom({ dryRun = false }) {
     }, [room, startLive]);
 
     const sendWrittenQuestion = async (e) => {
-        e.preventDefault();
+        e?.preventDefault();
         const q = chatText.trim();
         if (!q || sendingChat) return;
+        const voiceActive = liveState === 'listening' || liveState === 'speaking' || liveState === 'working';
         setSendingChat(true);
+        if (!voiceActive) {
+            setAwaitingTextReply(true);
+        }
         try {
-            await persistTurn('participant_q', q);
+            transportRef.current?.flushAll?.();
             setChatText('');
-            setSideTab('transcript');
-            if (liveState !== 'idle' && liveState !== 'error') {
+            setRailTab('chat');
+            await persistTurn('participant_q', q, { requestReply: !voiceActive });
+            viewportRef.current?.scrollToBottom?.(true);
+            if (voiceActive) {
                 sendDc({
-                    type: 'session.thinking.append',
-                    content: `[Question écrite du prospect] ${q} — Réponds clairement en t'appuyant sur la base de connaissances (via search_knowledge si nécessaire) puis continue la démo.`,
+                    type: 'session.commentary.append',
+                    delegation_id: null,
+                    content: `Message écrit par le prospect pendant la démo : ${q} — Réponds clairement et brièvement en t'appuyant sur la base de connaissances puis poursuis la démo.`.slice(0, 1400),
                 });
-                sendDc({ type: 'response.create' });
             }
         } finally {
             setSendingChat(false);
+            setAwaitingTextReply(false);
         }
     };
 
@@ -692,13 +843,30 @@ export function WebinarLiveRoom({ dryRun = false }) {
         } catch { /* ignore */ }
     };
 
+    // Merge agent-shared links + configured smart links + CTA (deduped by URL)
+    const allLinks = useMemo(() => {
+        const out = [];
+        const seen = new Set();
+        const cta = room?.webinar?.cta;
+        [
+            ...sharedLinks,
+            ...(room?.webinar?.smart_links || []),
+            ...(cta?.url ? [{ id: 'cta', label: cta.label || __('Continue'), url: cta.url, description: cta.description || '' }] : []),
+        ].forEach((lk) => {
+            if (!lk?.url || seen.has(lk.url)) return;
+            seen.add(lk.url);
+            out.push({ ...lk, isShared: sharedLinks.some((s) => s.url === lk.url) });
+        });
+        return out;
+    }, [sharedLinks, room?.webinar?.smart_links, room?.webinar?.cta]);
+
     if (loading && !room) {
-        return <div className="grid min-h-screen place-items-center bg-[#0d0f12] p-8"><Loading /></div>;
+        return <div className="grid h-dvh place-items-center bg-ground p-8"><Loading /></div>;
     }
 
     if (error || !room) {
         return (
-            <div className="grid min-h-screen place-items-center bg-bg p-8">
+            <div className="grid min-h-dvh place-items-center bg-ground p-8">
                 <div className="w-full max-w-lg">
                     <EmptyState icon={Radio} title={__('Access unavailable')}>
                         {__('This live demo link is invalid or expired. Start again from the demo page.')}
@@ -708,22 +876,26 @@ export function WebinarLiveRoom({ dryRun = false }) {
         );
     }
 
-    const agentName = room.webinar?.agent_name || 'Aria';
     if (phase === 'preparing') {
         return (
-            <PreparingDemoScreen
-                agentName={agentName}
-                step={prepStep}
-                errorText={prepError}
-                isEmbed={isEmbed}
-                onCloseEmbed={closeEmbed}
-                onRetryMic={() => startLive(0)}
-                onContinueText={() => {
-                    stopLive();
-                    setPrepStep(4);
-                    setPhase('room');
-                }}
-            />
+            <>
+                {!dryRun && room.company?.accent && <style>{accentStyle(room.company.accent)}</style>}
+                <PreparingDemoScreen
+                    room={room}
+                    agentName={agentName}
+                    step={prepStep}
+                    errorText={prepError}
+                    isEmbed={isEmbed}
+                    dryRun={dryRun}
+                    onCloseEmbed={closeEmbed}
+                    onRetryMic={() => startLive(0)}
+                    onContinueText={() => {
+                        stopLive();
+                        setPrepStep(4);
+                        setPhase('room');
+                    }}
+                />
+            </>
         );
     }
 
@@ -732,128 +904,208 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const pollTally = currentSlide ? polls[currentSlide.id] : null;
     const cta = room.webinar.cta;
     const productHost = hostFromUrl(room.webinar.product_url, room.company?.name || room.webinar.slug);
-    const participantName = room.participant?.name || __('Guest');
     const participantInitial = participantName.trim().charAt(0).toUpperCase() || 'P';
-    const visibleTurns = turns.filter((t) => t.kind === 'participant_q' || t.kind === 'presenter_a');
-
-    // Merge agent-shared links + configured smart links + CTA (deduped by URL)
-    const allLinks = [];
-    const seenUrls = new Set();
-    [...sharedLinks, ...(room.webinar.smart_links || []), ...(cta?.url ? [{ id: 'cta', label: cta.label || __('Continue'), url: cta.url, description: cta.description || '' }] : [])].forEach((lk) => {
-        if (!lk?.url || seenUrls.has(lk.url)) return;
-        seenUrls.add(lk.url);
-        allLinks.push({ ...lk, isShared: sharedLinks.some((s) => s.url === lk.url) });
-    });
-
+    const chatTurns = turns.filter((t) => ['participant_q', 'presenter_a', 'link_shared'].includes(t.kind));
     const planLines = (room.webinar.demo_plan || '')
         .split('\n')
         .map((l) => l.trim())
         .filter(Boolean);
 
     const isVoiceConnected = liveState === 'listening' || liveState === 'speaking' || liveState === 'working';
+    const voiceStateForBars = paused
+        ? 'idle'
+        : liveState === 'error'
+            ? 'error'
+            : liveState === 'connecting'
+                ? 'connecting'
+                : liveState === 'speaking'
+                    ? 'speaking'
+                    : liveState === 'working'
+                        ? 'working'
+                        : isVoiceConnected
+                            ? 'listening'
+                            : 'idle';
+
+    const voiceStatusLabel = paused
+        ? __('Paused')
+        : liveState === 'error'
+            ? __('Audio unavailable')
+            : liveState === 'connecting'
+                ? __('Connecting…')
+                : muted
+                    ? __('Microphone muted')
+                    : liveState === 'speaking'
+                        ? __('Speaking')
+                        : liveState === 'working'
+                            ? __('Thinking')
+                            : isVoiceConnected
+                                ? __('Listening')
+                                : __('Text mode');
+
+    const voiceHairline = liveState === 'error'
+        ? 'from-rose-500/70 via-red-500/70 to-rose-400/70'
+        : muted || paused || !isVoiceConnected
+            ? 'from-fill-3 via-fill-3 to-fill-3'
+            : liveState === 'speaking'
+                ? 'from-primary via-emerald-400 to-sky-400'
+                : liveState === 'working'
+                    ? 'from-amber-400 via-primary to-sky-400'
+                    : 'from-emerald-400/80 via-primary/70 to-teal-400/80';
+
+    const railTabs = (
+        <div className="flex items-center gap-1" role="tablist">
+            <button
+                type="button"
+                role="tab"
+                aria-selected={railTab === 'chat'}
+                onClick={() => setRailTab('chat')}
+                data-testid="dock-tab-transcript"
+                className={cn(
+                    'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
+                    railTab === 'chat' ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                )}
+            >
+                <MessageSquare className="size-3.5" />
+                {__('Conversation')}
+            </button>
+            <button
+                type="button"
+                role="tab"
+                aria-selected={railTab === 'resources'}
+                onClick={() => {
+                    setRailTab('resources');
+                    setUnreadLinks(false);
+                }}
+                data-testid="dock-tab-links"
+                className={cn(
+                    'relative inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
+                    railTab === 'resources' ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                )}
+            >
+                <Link2 className="size-3.5" />
+                {__('Links & info')}
+                {unreadLinks ? (
+                    <span className="size-2 rounded-full bg-primary" />
+                ) : allLinks.length > 0 ? (
+                    <span className="rounded-full bg-fill-2 px-1.5 text-[10px] font-semibold tabular-nums text-label-2">
+                        {allLinks.length}
+                    </span>
+                ) : null}
+            </button>
+        </div>
+    );
 
     return (
         <div
             className={cn(
-                'flex flex-col bg-[#0d0f12] text-white selection:bg-sky-500/30',
-                dryRun ? 'min-h-[calc(100vh-4rem)] rounded-2xl overflow-hidden' : 'min-h-screen',
+                'flex min-h-0 flex-col overflow-hidden bg-surface text-label-1',
+                dryRun ? 'h-full flex-1' : 'h-dvh',
             )}
             data-testid="webinar-live-room"
         >
-            {/* Top Dark Visio Bar */}
-            <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                <div className="flex min-w-0 items-center gap-3">
-                    {dryRun && (
-                        <Link
-                            to={`/app/webinars/${id}`}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-                        >
-                            <ArrowLeft className="size-3.5" />{__('Studio')}
-                        </Link>
-                    )}
-                    <span className={cn('demo-agent-orb size-9 shrink-0 rounded-full', liveState === 'speaking' && 'demo-agent-orb-speaking')} aria-hidden />
-                    <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h1 className="truncate text-sm font-semibold text-white sm:text-base">
-                                {__('Live demo with :agent', { agent: agentName })}
-                            </h1>
-                            <span className="rounded bg-[#ef4444] px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
-                                LIVE
+            {!dryRun && room.company?.accent && <style>{accentStyle(room.company.accent)}</style>}
+
+            {/* Native Agent-Formation Top Bar (52px) */}
+            <ChatHeader
+                bordered
+                left={(
+                    <div className="flex min-w-0 items-center gap-2.5">
+                        {dryRun && <UnfoldSidebar />}
+                        {dryRun && (
+                            <Button variant="ghost" size="sm" asChild className="h-8 px-2.5">
+                                <Link to={`/app/webinars/${id}`}>
+                                    <ArrowLeft className="size-4" />{__('Studio')}
+                                </Link>
+                            </Button>
+                        )}
+                        {room.company?.logo_url && !logoFailed ? (
+                            <img
+                                src={room.company.logo_url}
+                                alt={room.company.name}
+                                onError={() => setLogoFailed(true)}
+                                className="h-7 w-auto max-w-28 rounded bg-white object-contain p-0.5"
+                            />
+                        ) : (
+                            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                                <Radio className="size-4" />
                             </span>
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#f87171]">
-                                <span className="size-2 rounded-full bg-[#ef4444] animate-pulse" />
-                                REC
-                            </span>
-                            {dryRun && (
-                                <span className="rounded bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-300">
-                                    {__('Test mode')}
-                                </span>
-                            )}
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-3 text-xs text-white/55 tabular-nums">
-                            <span className="inline-flex items-center gap-1">
-                                <Clock className="size-3" />
-                                {__(':time left', { time: formatMmSs(remainingSec) })}
-                            </span>
-                            <span className="hidden truncate sm:inline">{room.company?.name} · {room.webinar.title}</span>
+                        )}
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                                <h1 className="truncate text-sm font-semibold text-label-1">{room.webinar.title}</h1>
+                                <Badge variant={dryRun ? 'warning' : 'success'} className="shrink-0">
+                                    <span className={cn('mr-1 size-1.5 rounded-full', dryRun ? 'bg-warning' : 'bg-success animate-pulse')} />
+                                    {dryRun ? __('Test mode') : __('Live')}
+                                </Badge>
+                            </div>
                         </div>
                     </div>
-                </div>
+                )}
+                right={(
+                    <div className="flex items-center gap-2">
+                        <span className="hidden items-center gap-1 rounded-full border border-hairline bg-fill-1/60 px-2.5 py-1 text-xs text-label-2 tabular-nums sm:inline-flex">
+                            <Clock className="size-3.5 text-label-3" />
+                            {__(':time left', { time: formatMmSs(remainingSec) })}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={hangUp}
+                            disabled={concluding || Boolean(concluded)}
+                            data-testid="demo-hangup-btn"
+                            className="h-8 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        >
+                            <PhoneOff className="size-3.5" />
+                            <span className="hidden sm:inline">{__('End call')}</span>
+                        </Button>
+                        {isEmbed && (
+                            <IconButton label={__('Close')} onClick={closeEmbed}>
+                                <X />
+                            </IconButton>
+                        )}
+                    </div>
+                )}
+            />
 
-                <button
-                    type="button"
-                    onClick={isEmbed ? closeEmbed : hangUp}
-                    aria-label={__('Close')}
-                    className="grid size-9 place-items-center rounded-full bg-white/8 text-white/75 transition-colors hover:bg-white/15 hover:text-white"
-                >
-                    <X className="size-4" />
-                </button>
-            </header>
-
-            {/* Main Visio Grid: Studio Stage + Right Panel */}
-            <div className="grid min-h-0 flex-1 gap-4 px-4 pb-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-                {/* Center Stage inside Studio Gradient & macOS Browser Frame */}
+            {/* Viewport-locked Split Pane: Stage (left) + Native Chat & Voice Rail (right) */}
+            <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
+                {/* LEFT PANE: Product Demo Stage */}
                 <section
-                    className="demo-stage-gradient relative flex min-h-[380px] flex-col items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-7"
+                    className="flex min-h-0 flex-col bg-ground p-3 sm:p-5"
                     data-testid="webinar-stage"
                 >
-                    <div className="flex h-full w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-black/25 bg-white text-slate-900 shadow-[0_24px_70px_rgba(0,0,0,0.45)]">
-                        {/* macOS Browser Bar */}
-                        <div className="flex shrink-0 items-center justify-between border-b border-black/10 bg-[#24262b] px-3.5 py-2">
-                            <div className="flex items-center gap-1.5">
-                                <span className="size-2.5 rounded-full bg-[#ff5f57]" />
-                                <span className="size-2.5 rounded-full bg-[#febc2e]" />
-                                <span className="size-2.5 rounded-full bg-[#28c840]" />
+                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stroke bg-surface shadow-float">
+                        {/* Clean Stage Chrome Bar */}
+                        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline bg-fill-1/50 px-4 py-2.5">
+                            <div className="flex min-w-0 items-center gap-2 text-xs text-label-2">
+                                <Globe className="size-3.5 shrink-0 text-label-3" />
+                                <span className="truncate font-mono text-label-2">{productHost}</span>
                             </div>
-                            <div className="flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-0.5 font-mono text-[11px] text-white/80">
-                                <Globe className="size-3 text-white/55" />
-                                <span className="max-w-[220px] truncate">{productHost}</span>
+                            <div className="flex shrink-0 items-center gap-2 text-xs text-label-3">
+                                <span className="hidden sm:inline">{__('Live demo with :agent', { agent: agentName })}</span>
+                                {slides.length > 0 && !concluded && (
+                                    <Badge variant="outline" className="tabular-nums">
+                                        {slideIndex + 1} / {slides.length}
+                                    </Badge>
+                                )}
                             </div>
-                            <span className="text-[11px] text-white/45 tabular-nums">
-                                {slides.length > 0 ? `${slideIndex + 1}/${slides.length}` : ''}
-                            </span>
                         </div>
 
-                        {/* Browser Stage Interior */}
-                        <div className="subtle-scroll relative flex flex-1 flex-col justify-center overflow-y-auto overscroll-contain bg-white p-6 sm:p-10">
+                        {/* Stage Canvas Interior (self-scrolling if tall, never stretches outer viewport) */}
+                        <div className="subtle-scroll flex min-h-0 flex-1 flex-col justify-center overflow-y-auto overscroll-contain p-6 sm:p-10">
                             {concluded ? (
                                 <div className="mx-auto grid max-w-md justify-items-center gap-4 text-center" data-testid="demo-concluded-card">
-                                    <span className="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600">
-                                        <CheckCircle2 className="size-8" />
+                                    <span className="grid size-14 place-items-center rounded-full bg-primary/10 text-primary">
+                                        <CheckCircle2 className="size-7" />
                                     </span>
-                                    <h2 className="text-2xl font-semibold tracking-tight text-slate-900">{__('Thank you for joining!')}</h2>
-                                    <p className="text-sm leading-relaxed text-slate-600">{concluded.summary}</p>
+                                    <h2 className="text-2xl font-semibold tracking-tight text-label-1">{__('Thank you for joining!')}</h2>
+                                    <p className="text-sm leading-relaxed text-label-2">{concluded.summary}</p>
                                     {allLinks.length > 0 && (
                                         <div className="mt-1 flex flex-wrap justify-center gap-2">
                                             {allLinks.slice(0, 3).map((lk) => (
-                                                <button
-                                                    key={lk.url}
-                                                    type="button"
-                                                    onClick={() => openSmartLink(lk)}
-                                                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800"
-                                                >
+                                                <Button key={lk.url} size="sm" onClick={() => openSmartLink(lk)}>
                                                     <ExternalLink className="size-3.5" />{lk.label}
-                                                </button>
+                                                </Button>
                                             ))}
                                         </div>
                                     )}
@@ -861,29 +1113,27 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             ) : currentSlide ? (
                                 <div className="mx-auto grid w-full max-w-2xl gap-5">
                                     <div className="flex items-center gap-2">
-                                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                                            {__('Scene :n', { n: slideIndex + 1 })}
-                                        </span>
-                                        <span className="text-xs text-slate-400">{currentSlide.title}</span>
+                                        <Badge variant="outline">{__('Scene :n', { n: slideIndex + 1 })}</Badge>
+                                        <span className="text-xs text-label-3">{currentSlide.title}</span>
                                     </div>
 
                                     {currentSlide.kind === 'slide' && (
                                         <div className="grid gap-4">
-                                            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                                            <h2 className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">
                                                 {currentSlide.content?.heading || currentSlide.title}
                                             </h2>
                                             {currentSlide.content?.bullets?.length > 0 && (
-                                                <ul className="grid gap-3 text-base text-slate-700">
+                                                <ul className="grid gap-3 text-base leading-relaxed text-label-2">
                                                     {currentSlide.content.bullets.filter(Boolean).map((b, i) => (
                                                         <li key={i} className="flex items-start gap-3">
-                                                            <span className="mt-2 size-2 shrink-0 rounded-full bg-emerald-500" />
+                                                            <span className="mt-2.5 size-2 shrink-0 rounded-full bg-primary" />
                                                             <span>{b}</span>
                                                         </li>
                                                     ))}
                                                 </ul>
                                             )}
                                             {currentSlide.content?.highlight && (
-                                                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm font-medium text-emerald-900">
+                                                <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm font-medium text-label-1">
                                                     {currentSlide.content.highlight}
                                                 </div>
                                             )}
@@ -892,17 +1142,17 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
                                     {currentSlide.kind === 'tutorial_video' && (
                                         <div className="grid gap-3">
-                                            <h2 className="text-xl font-semibold text-slate-900">{currentSlide.title}</h2>
+                                            <h2 className="text-xl font-semibold text-label-1">{currentSlide.title}</h2>
                                             {currentSlide.video_url ? (
                                                 <video
                                                     ref={videoRef}
                                                     src={currentSlide.video_url}
                                                     controls
                                                     playsInline
-                                                    className="aspect-video w-full rounded-lg bg-black shadow-md"
+                                                    className="aspect-video w-full rounded-xl border border-hairline bg-black"
                                                 />
                                             ) : (
-                                                <div className="grid aspect-video place-items-center rounded-lg border border-dashed border-slate-300 text-sm text-slate-500">
+                                                <div className="grid aspect-video place-items-center rounded-xl border border-dashed border-stroke text-sm text-muted-foreground">
                                                     {__('No video attached to this demo scene yet.')}
                                                 </div>
                                             )}
@@ -911,7 +1161,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
                                     {currentSlide.kind === 'poll' && (
                                         <div className="grid gap-4">
-                                            <h2 className="text-2xl font-semibold text-slate-900">
+                                            <h2 className="text-2xl font-semibold text-label-1">
                                                 {currentSlide.content?.question || currentSlide.title}
                                             </h2>
                                             <div className="grid gap-2.5">
@@ -927,19 +1177,19 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                                             onClick={() => votePoll(currentSlide.id, idx)}
                                                             className={cn(
                                                                 'relative overflow-hidden rounded-xl border p-3.5 text-left text-sm transition-colors',
-                                                                mine ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-950' : 'border-slate-200 hover:bg-slate-50',
+                                                                mine ? 'border-primary bg-primary/10 font-medium text-label-1' : 'border-stroke bg-surface hover:bg-fill-1',
                                                             )}
                                                         >
                                                             {total > 0 && (
                                                                 <span
                                                                     aria-hidden
-                                                                    className="pointer-events-none absolute inset-y-0 left-0 bg-emerald-500/15 transition-[width] duration-300"
+                                                                    className="pointer-events-none absolute inset-y-0 left-0 bg-primary/12 transition-[width] duration-300"
                                                                     style={{ width: `${pct}%` }}
                                                                 />
                                                             )}
                                                             <div className="relative z-10 flex items-center justify-between gap-2">
                                                                 <span>{opt}</span>
-                                                                {total > 0 && <span className="tabular-nums text-xs text-slate-500">{pct}% ({count})</span>}
+                                                                {total > 0 && <span className="tabular-nums text-xs text-label-2">{pct}% ({count})</span>}
                                                             </div>
                                                         </button>
                                                     );
@@ -950,39 +1200,32 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
                                     {currentSlide.kind === 'cta' && (
                                         <div className="grid justify-items-start gap-4">
-                                            <h2 className="text-2xl font-semibold text-slate-900 sm:text-3xl">
+                                            <h2 className="text-2xl font-semibold text-label-1 sm:text-3xl">
                                                 {currentSlide.content?.heading || currentSlide.title}
                                             </h2>
                                             {currentSlide.content?.body && (
-                                                <p className="max-w-xl text-sm text-slate-600">{currentSlide.content.body}</p>
+                                                <p className="max-w-xl text-sm leading-relaxed text-label-2">{currentSlide.content.body}</p>
                                             )}
-                                            <button
-                                                type="button"
+                                            <Button
                                                 onClick={() => openSmartLink({
                                                     id: 'cta',
                                                     label: currentSlide.content?.button_label || cta?.label || __('Continue'),
                                                     url: currentSlide.content?.button_url || cta?.url,
                                                 })}
-                                                className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
                                             >
                                                 <ExternalLink className="size-4" />
                                                 {currentSlide.content?.button_label || cta?.label || __('Continue')}
-                                            </button>
+                                            </Button>
                                         </div>
                                     )}
                                 </div>
                             ) : (
                                 <div className="mx-auto grid max-w-xl gap-5">
-                                    <div className="flex items-center gap-3">
-                                        {room.company?.logo_url && (
-                                            <img src={room.company.logo_url} alt={room.company.name} className="h-8 w-auto max-w-32 object-contain" />
-                                        )}
-                                        <h2 className="text-2xl font-semibold text-slate-900">{room.webinar.title}</h2>
-                                    </div>
+                                    <h2 className="text-2xl font-semibold tracking-tight text-label-1">{room.webinar.title}</h2>
                                     {planLines.length > 0 && (
-                                        <div className="grid gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                                            <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">{__('Demo walkthrough')}</p>
-                                            <ul className="grid gap-2 text-sm text-slate-700">
+                                        <div className="grid gap-2.5 rounded-xl border border-hairline bg-fill-1/50 p-5">
+                                            <p className="text-xs font-medium text-label-3">{__('Demo walkthrough')}</p>
+                                            <ul className="grid gap-2 text-sm text-label-2">
                                                 {planLines.map((line, i) => <li key={i}>{line}</li>)}
                                             </ul>
                                         </div>
@@ -991,331 +1234,319 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             )}
 
                             {ctaOverlay && !concluded && cta?.label && cta?.url && (
-                                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                                <div className="mx-auto mt-6 flex w-full max-w-2xl flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
                                     <div>
-                                        <p className="text-sm font-semibold text-slate-900">{cta.label}</p>
-                                        {cta.description && <p className="text-xs text-slate-600">{cta.description}</p>}
+                                        <p className="text-sm font-semibold text-label-1">{cta.label}</p>
+                                        {cta.description && <p className="text-xs text-label-2">{cta.description}</p>}
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => openSmartLink({ id: 'cta', label: cta.label, url: cta.url })}
-                                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
-                                    >
+                                    <Button size="sm" onClick={() => openSmartLink({ id: 'cta', label: cta.label, url: cta.url })}>
                                         <ExternalLink className="size-3.5" />{cta.label}
-                                    </button>
+                                    </Button>
                                 </div>
                             )}
                         </div>
-                    </div>
 
-                    {/* Subtle Floating Scene Controls */}
-                    {slides.length > 1 && !concluded && (
-                        <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-2.5 py-1 text-xs text-white/85 backdrop-blur-md">
-                            <button
-                                type="button"
-                                disabled={slideIndex === 0}
-                                onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
-                                className="grid size-6 place-items-center rounded-full hover:bg-white/15 disabled:opacity-35"
-                                aria-label={__('Previous')}
-                            >
-                                <ChevronLeft className="size-4" />
-                            </button>
-                            <span className="px-1.5 tabular-nums">{slideIndex + 1} / {slides.length}</span>
-                            <button
-                                type="button"
-                                disabled={slideIndex >= slides.length - 1}
-                                onClick={() => setSlideIndex((i) => Math.min(slides.length - 1, i + 1))}
-                                className="grid size-6 place-items-center rounded-full hover:bg-white/15 disabled:opacity-35"
-                                aria-label={__('Next')}
-                            >
-                                <ChevronRight className="size-4" />
-                            </button>
-                        </div>
-                    )}
+                        {/* Stage Footer Navigation */}
+                        {slides.length > 1 && !concluded && (
+                            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline bg-surface px-4 py-2.5">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={slideIndex === 0}
+                                    onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
+                                >
+                                    <ChevronLeft className="size-4" />{__('Previous')}
+                                </Button>
+                                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                                    {slides.map((s, idx) => (
+                                        <Tooltip key={s.id} label={s.title} side="top">
+                                            <button
+                                                type="button"
+                                                onClick={() => setSlideIndex(idx)}
+                                                aria-label={s.title}
+                                                className={cn(
+                                                    'h-2 rounded-full transition-all',
+                                                    idx === slideIndex ? 'w-6 bg-primary' : 'w-2 bg-fill-3 hover:bg-fill-4',
+                                                )}
+                                            />
+                                        </Tooltip>
+                                    ))}
+                                </div>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={slideIndex >= slides.length - 1}
+                                    onClick={() => setSlideIndex((i) => Math.min(slides.length - 1, i + 1))}
+                                >
+                                    {__('Next')}<ChevronRight className="size-4" />
+                                </Button>
+                            </div>
+                        )}
+                    </div>
                 </section>
 
-                {/* Right Switchable Visio Side Panel: People (2) | Transcript | Links */}
-                <aside className="flex min-h-[340px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#15171c]" data-testid="demo-side-panel">
-                    <div className="flex items-center justify-between border-b border-white/8 px-4 py-3.5">
-                        <h2 className="text-sm font-semibold text-white">
-                            {sideTab === 'people' && `${__('Call participants')} (2)`}
-                            {sideTab === 'transcript' && __('Transcript')}
-                            {sideTab === 'links' && __('Links')}
-                        </h2>
-                        {!isVoiceConnected && !concluded && (
-                            <button
-                                type="button"
-                                onClick={() => startLive(0)}
-                                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20"
-                            >
-                                <Mic className="size-3" />{__('Connect voice')}
-                            </button>
+                {/* RIGHT PANE: Native Agent-Formation Conversational & Voice Rail */}
+                <aside
+                    className="flex min-h-0 flex-col overflow-hidden border-t border-hairline bg-surface lg:border-t-0 lg:border-l"
+                    data-testid="demo-side-panel"
+                >
+                    <ChatHeader bordered compact left={railTabs} />
+
+                    {/* Compact Fixed Live Voice Deck (reuses VoiceBars — never stretches vertically!) */}
+                    <div className="shrink-0 border-b border-hairline bg-surface" data-testid="demo-voice-deck">
+                        <div className={cn('h-[2px] w-full bg-gradient-to-r transition-all duration-300', voiceHairline)} />
+                        <div className="flex items-center gap-3 px-3.5 py-2.5">
+                            <VoiceBars getLevels={getLevels} state={voiceStateForBars} muted={muted || paused} compact />
+                            <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                    <span className="truncate text-sm font-semibold text-label-1">{agentName}</span>
+                                    <Badge variant="outline" className="h-5 px-1.5 text-[10px]">IA</Badge>
+                                </div>
+                                <p className="truncate text-xs text-label-2">{voiceStatusLabel}</p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                                {!isVoiceConnected && !concluded ? (
+                                    <Button size="sm" variant="outline" className="h-8 rounded-full px-3 text-xs" onClick={() => startLive(0)}>
+                                        <Mic className="size-3.5" />{__('Connect voice')}
+                                    </Button>
+                                ) : (
+                                    <>
+                                        <Tooltip label={muted ? __('Unmute') : __('Mute')} side="bottom">
+                                            <button
+                                                type="button"
+                                                onClick={() => setMuted((m) => !m)}
+                                                aria-label={muted ? __('Unmute') : __('Mute')}
+                                                aria-pressed={muted}
+                                                disabled={Boolean(concluded)}
+                                                className={cn(
+                                                    'grid size-8 place-items-center rounded-full border transition-colors disabled:opacity-45',
+                                                    muted
+                                                        ? 'border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15'
+                                                        : 'border-stroke bg-fill-1/60 text-label-1 hover:bg-fill-2',
+                                                )}
+                                            >
+                                                {muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+                                            </button>
+                                        </Tooltip>
+                                        <Tooltip label={paused ? __('Resume') : __('Pause')} side="bottom">
+                                            <button
+                                                type="button"
+                                                onClick={() => setPaused((p) => {
+                                                    const next = !p;
+                                                    if (next) videoRef.current?.pause();
+                                                    return next;
+                                                })}
+                                                aria-label={paused ? __('Resume') : __('Pause')}
+                                                aria-pressed={paused}
+                                                disabled={Boolean(concluded)}
+                                                className={cn(
+                                                    'grid size-8 place-items-center rounded-full border transition-colors disabled:opacity-45',
+                                                    paused
+                                                        ? 'border-primary/40 bg-primary/10 text-primary'
+                                                        : 'border-stroke bg-fill-1/60 text-label-2 hover:bg-fill-2 hover:text-label-1',
+                                                )}
+                                            >
+                                                {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+                                            </button>
+                                        </Tooltip>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                        {liveError && !isVoiceConnected && (
+                            <p className="border-t border-hairline bg-fill-1/50 px-3.5 py-2 text-[11px] leading-snug text-label-2">
+                                {liveError}
+                            </p>
                         )}
                     </div>
 
-                    {/* PEOPLE VIEW */}
-                    {sideTab === 'people' && (
-                        <div className="flex flex-1 flex-col gap-3 p-3.5" data-testid="demo-panel-people">
-                            {/* AI Agent Video Tile */}
-                            <div
-                                className={cn(
-                                    'relative flex min-h-[175px] flex-1 flex-col items-center justify-center rounded-xl border bg-[#0e1014] p-4 transition-all',
-                                    liveState === 'speaking' ? 'border-emerald-400/70 shadow-[0_0_0_1px_rgba(52,211,153,0.35)]' : 'border-white/10',
-                                )}
-                            >
-                                <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/8 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-white/90 uppercase">
-                                    <span className={cn('size-1.5 rounded-full', liveState === 'speaking' ? 'bg-emerald-400 animate-pulse' : isVoiceConnected ? 'bg-sky-400' : 'bg-white/40')} />
-                                    {liveState === 'speaking'
-                                        ? __('Speaking')
-                                        : liveState === 'working'
-                                            ? __('Thinking')
-                                            : isVoiceConnected
-                                                ? __('Listening')
-                                                : __('Text mode')}
-                                </span>
-                                <span className="absolute top-3 right-3 grid size-7 place-items-center rounded-full bg-white/8 text-white/75">
-                                    <Mic className="size-3.5" />
-                                </span>
-                                <span
-                                    className={cn(
-                                        'demo-agent-orb size-24 rounded-full',
-                                        liveState === 'speaking' && 'demo-agent-orb-speaking',
-                                    )}
-                                    aria-hidden
+                    {/* TAB 1: NATIVE CONVERSATION THREAD (ChatThreadViewport + ChatUserBubble + ChatAssistantTurn + ChatComposer) */}
+                    {railTab === 'chat' && (
+                        <ChatThreadViewport
+                            compact
+                            viewportRef={viewportRef}
+                            testId="demo-panel-transcript"
+                            scrollKey={`${chatTurns.length}-${streamingTurn?.text?.length || 0}`}
+                            footerHint={!dryRun ? __('Powered by :name', { name: boot.site_name }) : null}
+                            composer={(
+                                <ChatComposer
+                                    compact
+                                    autoFocus={false}
+                                    text={chatText}
+                                    setText={setChatText}
+                                    onSend={sendWrittenQuestion}
+                                    sending={sendingChat}
+                                    disabled={Boolean(concluded)}
+                                    placeholder={__('Type to ask…')}
+                                    ariaLabel={__('Type to ask…')}
                                 />
-                                <div className="absolute bottom-3 left-3 flex items-center gap-1.5 text-xs font-semibold text-white">
-                                    <span>{agentName}</span>
-                                    <span className="rounded bg-white/12 px-1.5 py-0.5 text-[10px] font-medium text-white/75">AI</span>
+                            )}
+                        >
+                            {chatTurns.length === 0 && !streamingTurn ? (
+                                <div className="my-8 grid justify-items-center gap-2 text-center">
+                                    <span className="grid size-10 place-items-center rounded-full bg-fill-1 text-label-3">
+                                        <Sparkles className="size-4" />
+                                    </span>
+                                    <p className="max-w-[260px] text-xs leading-relaxed text-label-3">
+                                        {__('Speak naturally or type a question below. Every exchange appears here in real time.')}
+                                    </p>
                                 </div>
-                            </div>
+                            ) : (
+                                <div className="grid gap-4">
+                                    {chatTurns.map((t, idx) => {
+                                        if (t.kind === 'link_shared' && t.link) {
+                                            return (
+                                                <button
+                                                    key={t.id}
+                                                    type="button"
+                                                    onClick={() => openSmartLink(t.link)}
+                                                    className="motion-message flex w-full items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-primary/10"
+                                                >
+                                                    <div className="flex min-w-0 items-center gap-2">
+                                                        <Link2 className="size-3.5 shrink-0 text-primary" />
+                                                        <span className="truncate font-medium text-label-1">{t.link.label}</span>
+                                                    </div>
+                                                    <ExternalLink className="size-3.5 shrink-0 text-primary" />
+                                                </button>
+                                            );
+                                        }
+                                        if (t.kind === 'participant_q') {
+                                            return (
+                                                <ChatUserBubble
+                                                    key={t.id}
+                                                    compact
+                                                    text={t.content}
+                                                />
+                                            );
+                                        }
+                                        const timeStr = formatTime(t.created_at);
+                                        return (
+                                            <ChatAssistantTurn
+                                                key={t.id}
+                                                compact
+                                                scope={t.id}
+                                                text={t.content}
+                                                leading={(
+                                                    <p className="mb-1 text-[11px] font-medium text-label-3">
+                                                        {t.author_name || agentName}
+                                                    </p>
+                                                )}
+                                                actions={(
+                                                    <ChatMessageActions
+                                                        text={t.content}
+                                                        last={idx === chatTurns.length - 1 && !streamingTurn}
+                                                        meta={timeStr}
+                                                    />
+                                                )}
+                                            />
+                                        );
+                                    })}
 
-                            {/* Prospect Video Tile */}
-                            <div className="relative flex min-h-[155px] flex-1 flex-col items-center justify-center rounded-xl border border-white/10 bg-[#0e1014] p-4">
-                                <span className="absolute top-3 right-3 grid size-7 place-items-center rounded-full bg-white/8 text-white/75">
-                                    {muted || paused || !isVoiceConnected ? <MicOff className="size-3.5 text-white/45" /> : <Mic className="size-3.5" />}
-                                </span>
-                                <span className="grid size-16 place-items-center rounded-full bg-white/15 text-xl font-semibold text-white">
-                                    {participantInitial}
-                                </span>
-                                <div className="absolute bottom-3 left-3 flex items-center gap-1.5 text-xs text-white">
-                                    <span className="font-semibold">{participantName}</span>
-                                    <span className="text-white/50">({__('you')})</span>
-                                </div>
-                            </div>
+                                    {/* Live in-progress spoken turn right inside the scrollable thread */}
+                                    {streamingTurn?.text && (
+                                        streamingTurn.role === 'user' ? (
+                                            <ChatUserBubble
+                                                compact
+                                                text={streamingTurn.text}
+                                                className="opacity-80"
+                                            />
+                                        ) : (
+                                            <ChatAssistantTurn
+                                                compact
+                                                scope="live-stream"
+                                                text={streamingTurn.text}
+                                                streaming
+                                                leading={(
+                                                    <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-primary">
+                                                        <span className="size-1.5 rounded-full bg-primary animate-pulse" />
+                                                        {agentName}
+                                                    </p>
+                                                )}
+                                            />
+                                        )
+                                    )}
 
-                            {subtitle?.text && (
-                                <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs leading-relaxed text-white/85">
-                                    <span className="font-semibold text-white">{subtitle.role === 'user' ? participantName : agentName}: </span>
-                                    {subtitle.text}
+                                    {(liveState === 'working' || awaitingTextReply) && !streamingTurn && (
+                                        <div className="flex items-center gap-2 text-xs text-label-3">
+                                            <span className="focus-shimmer font-medium">{agentName}</span>
+                                            <ChatStreamingDots label={__('Thinking')} />
+                                        </div>
+                                    )}
                                 </div>
                             )}
-
-                            {liveError && !isVoiceConnected && (
-                                <p className="rounded-xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
-                                    {liveError}
-                                </p>
-                            )}
-                        </div>
+                        </ChatThreadViewport>
                     )}
 
-                    {/* TRANSCRIPT VIEW */}
-                    {sideTab === 'transcript' && (
-                        <div className="chat-scroll flex flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3.5" data-testid="demo-panel-transcript">
-                            {visibleTurns.length === 0 ? (
-                                <p className="my-auto text-center text-xs leading-relaxed text-white/50">
-                                    {__('Speak naturally or type a question below. Every exchange appears here in real time.')}
+                    {/* TAB 2: SMART LINKS & PARTICIPANTS */}
+                    {railTab === 'resources' && (
+                        <div className="subtle-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4" data-testid="demo-panel-links">
+                            <div className="grid gap-2.5">
+                                <p className="text-xs font-medium text-label-3">{__('Smart links')}</p>
+                                {allLinks.length === 0 ? (
+                                    <p className="rounded-xl border border-hairline bg-fill-1/40 p-3.5 text-xs leading-relaxed text-label-3">
+                                        {__('Resources and next-step links shared by :agent during the demo will appear here.', { agent: agentName })}
+                                    </p>
+                                ) : (
+                                    allLinks.map((lk) => (
+                                        <button
+                                            key={lk.url}
+                                            type="button"
+                                            onClick={() => openSmartLink(lk)}
+                                            className="group flex items-start justify-between gap-3 rounded-xl border border-stroke bg-surface p-3.5 text-left transition-colors hover:border-separator hover:bg-fill-1"
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-2">
+                                                    <p className="truncate text-sm font-medium text-label-1">{lk.label}</p>
+                                                    {lk.isShared && <Badge variant="success">{__('Link shared')}</Badge>}
+                                                </div>
+                                                {lk.description && <p className="mt-0.5 line-clamp-2 text-xs text-label-2">{lk.description}</p>}
+                                                <p className="mt-1 truncate font-mono text-[11px] text-label-3">{lk.url}</p>
+                                            </div>
+                                            <ExternalLink className="mt-0.5 size-4 shrink-0 text-label-3 transition-colors group-hover:text-label-1" />
+                                        </button>
+                                    ))
+                                )}
+                            </div>
+
+                            <div className="grid gap-2.5 border-t border-hairline pt-4" data-testid="demo-panel-people">
+                                <p className="flex items-center gap-1.5 text-xs font-medium text-label-3">
+                                    <Users className="size-3.5" />{__('Call participants')} (2)
                                 </p>
-                            ) : (
-                                visibleTurns.map((t) => {
-                                    const isUser = t.kind === 'participant_q';
-                                    return (
-                                        <div key={t.id} className={cn('flex', isUser ? 'justify-end' : 'justify-start')}>
-                                            <div
-                                                className={cn(
-                                                    'max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed',
-                                                    isUser
-                                                        ? 'rounded-br-sm bg-white text-slate-900'
-                                                        : 'rounded-bl-sm bg-[#272a32] text-white/95',
-                                                )}
-                                            >
-                                                <p className="whitespace-pre-line">{t.content}</p>
+                                <div className="grid gap-2">
+                                    <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                                        <div className="flex items-center gap-2.5">
+                                            <span className="grid size-8 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary">
+                                                {agentName.charAt(0).toUpperCase()}
+                                            </span>
+                                            <div>
+                                                <p className="text-sm font-medium text-label-1">{agentName}</p>
+                                                <p className="text-[11px] text-label-3">{voiceStatusLabel}</p>
                                             </div>
                                         </div>
-                                    );
-                                })
-                            )}
-                            {subtitle?.text && (
-                                <div className={cn('flex', subtitle.role === 'user' ? 'justify-end' : 'justify-start')}>
-                                    <div
-                                        className={cn(
-                                            'max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed opacity-80',
-                                            subtitle.role === 'user' ? 'bg-white text-slate-900' : 'bg-[#272a32] text-white/90',
-                                        )}
-                                    >
-                                        {subtitle.text}
+                                        <Badge variant="outline">IA</Badge>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                                        <div className="flex items-center gap-2.5">
+                                            <span className="grid size-8 place-items-center rounded-full bg-fill-2 text-xs font-semibold text-label-1">
+                                                {participantInitial}
+                                            </span>
+                                            <div>
+                                                <p className="text-sm font-medium text-label-1">
+                                                    {participantName} <span className="font-normal text-label-3">({__('you')})</span>
+                                                </p>
+                                                <p className="text-[11px] text-label-3">
+                                                    {muted || !isVoiceConnected ? __('Microphone muted') : __('Microphone active')}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        {muted || !isVoiceConnected ? <MicOff className="size-4 text-label-3" /> : <Mic className="size-4 text-primary" />}
                                     </div>
                                 </div>
-                            )}
-                            <div ref={transcriptEndRef} />
-                        </div>
-                    )}
-
-                    {/* SMART LINKS VIEW */}
-                    {sideTab === 'links' && (
-                        <div className="chat-scroll flex flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain p-3.5" data-testid="demo-panel-links">
-                            {allLinks.length === 0 ? (
-                                <p className="my-auto text-center text-xs leading-relaxed text-white/50">
-                                    {__('Resources and next-step links shared by :agent during the demo will appear here.', { agent: agentName })}
-                                </p>
-                            ) : (
-                                allLinks.map((lk) => (
-                                    <button
-                                        key={lk.url}
-                                        type="button"
-                                        onClick={() => openSmartLink(lk)}
-                                        className="group flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/5 p-3.5 text-left transition-colors hover:border-white/25 hover:bg-white/10"
-                                    >
-                                        <div className="min-w-0">
-                                            <div className="flex items-center gap-2">
-                                                <p className="truncate text-sm font-medium text-white">{lk.label}</p>
-                                                {lk.isShared && (
-                                                    <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-                                                        {__('Link shared')}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            {lk.description && <p className="mt-0.5 line-clamp-2 text-xs text-white/60">{lk.description}</p>}
-                                            <p className="mt-1 truncate font-mono text-[11px] text-white/40">{lk.url}</p>
-                                        </div>
-                                        <ExternalLink className="mt-0.5 size-4 shrink-0 text-white/50 transition-colors group-hover:text-white" />
-                                    </button>
-                                ))
-                            )}
+                            </div>
                         </div>
                     )}
                 </aside>
             </div>
-
-            {/* Bottom Control Dock */}
-            <footer className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                <p className="hidden text-xs text-white/45 md:block">
-                    {__('Powered by :name', { name: boot.site_name })}
-                </p>
-
-                {/* Center Floating Pill: Mic + Type to ask + Pause + Red Hang-up */}
-                <form
-                    onSubmit={sendWrittenQuestion}
-                    className="mx-auto flex w-full max-w-xl items-center gap-2 rounded-full border border-white/12 bg-[#1a1d24] p-1.5 shadow-xl md:mx-0"
-                >
-                    <button
-                        type="button"
-                        onClick={() => (isVoiceConnected ? setMuted((m) => !m) : startLive(0))}
-                        aria-label={muted ? __('Unmute') : __('Mute')}
-                        className={cn(
-                            'grid size-10 shrink-0 place-items-center rounded-full transition-colors',
-                            !isVoiceConnected
-                                ? 'bg-white/10 text-white/80 hover:bg-white/20'
-                                : muted
-                                    ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
-                                    : 'bg-white/12 text-white hover:bg-white/20',
-                        )}
-                    >
-                        {muted || !isVoiceConnected ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-                    </button>
-
-                    <input
-                        type="text"
-                        value={chatText}
-                        onChange={(e) => setChatText(e.target.value)}
-                        placeholder={__('Type to ask…')}
-                        disabled={Boolean(concluded)}
-                        className="min-w-0 flex-1 bg-transparent px-2 text-sm text-white placeholder:text-white/40 focus:outline-none"
-                    />
-
-                    {chatText.trim() !== '' && (
-                        <button
-                            type="submit"
-                            disabled={sendingChat}
-                            aria-label={__('Send')}
-                            className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-slate-900 transition-colors hover:bg-white/90"
-                        >
-                            <Send className="size-4" />
-                        </button>
-                    )}
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setPaused((p) => {
-                                const next = !p;
-                                if (next) videoRef.current?.pause();
-                                return next;
-                            });
-                        }}
-                        aria-label={paused ? __('Resume') : __('Pause')}
-                        className={cn(
-                            'grid size-10 shrink-0 place-items-center rounded-full transition-colors',
-                            paused ? 'bg-white text-slate-900' : 'bg-white/10 text-white/80 hover:bg-white/20',
-                        )}
-                    >
-                        {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={hangUp}
-                        disabled={concluding || Boolean(concluded)}
-                        aria-label={__('End call')}
-                        data-testid="demo-hangup-btn"
-                        className="grid size-10 shrink-0 place-items-center rounded-full bg-[#ef4444] text-white transition-colors hover:bg-[#dc2626] disabled:opacity-45"
-                    >
-                        <PhoneOff className="size-4" />
-                    </button>
-                </form>
-
-                {/* Right Dock Switchers: People (2) | Transcript | Links */}
-                <div className="mx-auto flex items-center gap-1.5 md:mx-0">
-                    {[
-                        ['people', __('Call participants'), Users, '2'],
-                        ['transcript', __('Transcript'), MessageSquareText, null],
-                        ['links', __('Links'), Link2, unreadLinks ? '•' : (allLinks.length > 0 ? String(allLinks.length) : null)],
-                    ].map(([key, label, Icon, badge]) => {
-                        const active = sideTab === key;
-                        return (
-                            <button
-                                key={key}
-                                type="button"
-                                onClick={() => {
-                                    setSideTab(key);
-                                    if (key === 'links') setUnreadLinks(false);
-                                }}
-                                data-testid={`dock-tab-${key}`}
-                                className={cn(
-                                    'relative flex flex-col items-center justify-center gap-0.5 rounded-xl px-3.5 py-2 text-[11px] font-medium transition-colors',
-                                    active ? 'bg-white text-slate-900 shadow-sm' : 'text-white/70 hover:bg-white/10 hover:text-white',
-                                )}
-                            >
-                                <Icon className="size-4" />
-                                <span>{label}</span>
-                                {badge && (
-                                    <span
-                                        className={cn(
-                                            'absolute top-1 right-1.5 grid min-w-4 place-items-center rounded-full px-1 text-[9px] font-bold',
-                                            badge === '•'
-                                                ? 'bg-emerald-400 text-slate-900'
-                                                : active
-                                                    ? 'bg-slate-900 text-white'
-                                                    : 'bg-white/20 text-white',
-                                        )}
-                                    >
-                                        {badge}
-                                    </span>
-                                )}
-                            </button>
-                        );
-                    })}
-                </div>
-            </footer>
         </div>
     );
 }

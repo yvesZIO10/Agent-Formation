@@ -382,7 +382,9 @@ export function Webinars() {
                                 <div className="grid gap-2.5">
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="flex min-w-0 flex-1 items-start gap-3">
-                                            <span className="demo-agent-orb mt-0.5 size-9 shrink-0 rounded-full" aria-hidden />
+                                            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary" aria-hidden>
+                                                <Radio className="size-4" />
+                                            </span>
                                             <div className="min-w-0 flex-1">
                                                 <Link to={`/app/webinars/${w.id}`} className="line-clamp-2 text-base font-semibold text-label-1 hover:underline">
                                                     {w.title}
@@ -1620,7 +1622,9 @@ export function WebinarStudio() {
                 <>
                     <header className="mb-6 grid gap-4">
                         <div className="flex items-start gap-3.5">
-                            <span className="demo-agent-orb mt-1 size-11 shrink-0 rounded-full" aria-hidden />
+                            <span className="mt-1 grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary" aria-hidden>
+                                <Radio className="size-5" />
+                            </span>
                             <div className="grid min-w-0 flex-1 gap-1">
                                 <h1 className="max-w-4xl text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">{webinar.title}</h1>
                                 <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">

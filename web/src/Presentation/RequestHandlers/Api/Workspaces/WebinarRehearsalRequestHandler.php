@@ -80,8 +80,12 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
                 $kind = is_string($body['kind'] ?? null) ? $body['kind'] : 'participant_q';
                 $content = is_string($body['content'] ?? null) ? $body['content'] : '';
                 $pos = isset($body['slide_position']) && is_numeric($body['slide_position']) ? (int) $body['slide_position'] : null;
+                $turn = $this->live->recordTurn($ctx, $kind, $content, $pos);
+                $reply = ($kind === 'participant_q' && !empty($body['reply']))
+                    ? $this->live->replyToTextQuestion($ctx, $content, $pos)
+                    : null;
 
-                return new JsonResponse(['data' => $this->live->recordTurn($ctx, $kind, $content, $pos)], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
+                return new JsonResponse(['data' => $turn, 'reply' => $reply], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
             }
         } catch (InvalidArgumentException $e) {
             throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_rehearsal_request');

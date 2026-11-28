@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-    ArrowRight, Clock, Download, ExternalLink, Globe, Lock, Mail, MessageSquare, Mic, Radio, Volume2, X,
+    ArrowRight, Check, Clock, Download, ExternalLink, Globe, Lock, Mail, MessageSquare, Mic, Radio, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -9,8 +9,9 @@ import { EmptyState, Loading } from '../common';
 import { api, boot, cn, humanError, useResource } from '../lib';
 import { accentStyle } from '../shell';
 import { Button } from '../ui/button';
+import { IconButton } from '../ui/icon-button';
 import { Input, Label } from '../ui/input';
-import { Card } from '../ui/misc';
+import { Badge, Card } from '../ui/misc';
 
 function hostFromUrl(url, fallback) {
     if (!url) return fallback;
@@ -23,8 +24,8 @@ function hostFromUrl(url, fallback) {
 
 /**
  * Public Instant Live Demo Lobby (`/w/:slug` and `/w/:slug?embed=1`).
- * Two-column split layout: macOS product preview on the left, frictionless 3-field
- * entry form on the right that connects the prospect straight into the live AI call.
+ * Built with Agent-Formation's visual system: two-column split with live demo preview on the left
+ * and a frictionless 3-field entry form on the right that opens the interactive call immediately.
  */
 export function PublicWebinarPage() {
     const { slug } = useParams();
@@ -82,12 +83,12 @@ export function PublicWebinarPage() {
     };
 
     if (loading && !data) {
-        return <div className="grid min-h-screen place-items-center bg-bg p-8"><Loading /></div>;
+        return <div className="grid min-h-dvh place-items-center bg-ground p-8"><Loading /></div>;
     }
 
     if (error || !webinar) {
         return (
-            <div className="grid min-h-screen place-items-center bg-bg p-8">
+            <div className="grid min-h-dvh place-items-center bg-ground p-8">
                 <div className="w-full max-w-lg">
                     <EmptyState icon={Radio} title={__('Demo unavailable')}>
                         {__('This live demo is currently paused or no longer exists.')}
@@ -102,11 +103,14 @@ export function PublicWebinarPage() {
     const endedFixed = webinar.status === 'ended' && webinar.schedule_mode === 'fixed';
     const replay = webinar.has_replay && webinar.replay ? webinar.replay : null;
     const productHost = hostFromUrl(webinar.product_url, webinar.company?.name || webinar.slug);
-    const previewBullets = (webinar.demo_plan || '')
+    const planSteps = (webinar.demo_plan || '')
         .split('\n')
         .map((l) => l.trim())
         .filter(Boolean)
-        .slice(0, 4);
+        .slice(0, 5);
+    const agendaItems = planSteps.length > 0
+        ? planSteps
+        : (webinar.agenda || []).filter((s) => s.kind !== 'cta').slice(0, 5).map((s) => s.title);
 
     const register = async (e) => {
         e.preventDefault();
@@ -135,10 +139,9 @@ export function PublicWebinarPage() {
         }
     };
 
-    // Ended fixed-date webinar archive with chaptered replay.
     if (endedFixed) {
         return (
-            <div className="min-h-screen bg-bg text-label-1">
+            <div className="min-h-dvh bg-ground text-label-1">
                 {webinar.company?.accent && <style>{accentStyle(webinar.company.accent)}</style>}
                 <div className="mx-auto grid max-w-4xl gap-6 px-5 py-10">
                     <div className="flex items-center justify-between gap-3">
@@ -183,7 +186,7 @@ export function PublicWebinarPage() {
     return (
         <div
             className={cn(
-                'relative flex min-h-screen items-center justify-center bg-bg text-label-1',
+                'relative flex min-h-dvh items-center justify-center bg-ground text-label-1',
                 isEmbed ? 'p-0' : 'p-4 sm:p-8',
             )}
             data-testid="demo-public-lobby"
@@ -192,117 +195,104 @@ export function PublicWebinarPage() {
 
             <div
                 className={cn(
-                    'relative grid w-full overflow-hidden bg-surface lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]',
+                    'relative grid w-full overflow-hidden bg-surface lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]',
                     isEmbed
-                        ? 'min-h-screen rounded-none'
-                        : 'max-w-5xl rounded-2xl border border-hairline shadow-float',
+                        ? 'min-h-dvh rounded-none'
+                        : 'max-w-5xl rounded-2xl border border-stroke shadow-float',
                 )}
             >
                 {isEmbed && (
-                    <button
-                        type="button"
+                    <IconButton
+                        label={__('Close')}
                         onClick={closeEmbed}
-                        aria-label={__('Close')}
-                        className="absolute top-4 right-4 z-20 grid size-9 place-items-center rounded-full bg-fill-2 text-label-1 transition-colors hover:bg-fill-3"
+                        className="absolute top-4 right-4 z-20 rounded-full bg-fill-1"
                     >
-                        <X className="size-4" />
-                    </button>
+                        <X />
+                    </IconButton>
                 )}
 
-                {/* Left Column: macOS Frosted Live Product Window Preview */}
-                <div className="flex flex-col items-center justify-center bg-surface-2/70 p-6 sm:p-10">
-                    <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-black/15 bg-[#1e232a] shadow-2xl">
-                        {/* macOS Title Bar */}
-                        <div className="flex items-center justify-between border-b border-white/10 bg-[#232830] px-4 py-2.5">
+                {/* Left Column: Native Agent-Formation Product Preview Stage */}
+                <div className="flex flex-col justify-between gap-6 border-b border-hairline bg-surface-2/60 p-6 sm:p-10 lg:border-r lg:border-b-0">
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                            {webinar.company?.logo_url ? (
+                                <img src={webinar.company.logo_url} alt={webinar.company.name} className="h-7 w-auto max-w-36 rounded bg-white object-contain p-0.5" />
+                            ) : (
+                                <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+                                    <Radio className="size-4" />
+                                </span>
+                            )}
+                            <span className="text-sm font-semibold text-label-1">{webinar.company?.name}</span>
+                        </div>
+                        <Badge variant="success">
+                            <span className="mr-1.5 size-1.5 rounded-full bg-success animate-pulse" />
+                            {__('Demo with :agent', { agent: agentName })}
+                        </Badge>
+                    </div>
+
+                    {/* Clean Product Window Preview Card */}
+                    <div className="overflow-hidden rounded-2xl border border-stroke bg-surface shadow-float">
+                        <div className="flex items-center justify-between border-b border-hairline bg-fill-1/60 px-4 py-2.5">
                             <div className="flex items-center gap-1.5">
-                                <span className="size-2.5 rounded-full bg-[#ff5f57]" />
-                                <span className="size-2.5 rounded-full bg-[#febc2e]" />
-                                <span className="size-2.5 rounded-full bg-[#28c840]" />
+                                <span className="size-2.5 rounded-full bg-fill-3" />
+                                <span className="size-2.5 rounded-full bg-fill-3" />
+                                <span className="size-2.5 rounded-full bg-fill-3" />
                             </div>
-                            <span className="rounded-md bg-white/10 px-3 py-0.5 font-mono text-[11px] text-white/75">
+                            <span className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-0.5 font-mono text-[11px] text-label-2 ring-1 ring-hairline">
+                                <Globe className="size-3 text-label-3" />
                                 {productHost}
                             </span>
-                            <span className="w-10" aria-hidden />
+                            <span className="w-8" aria-hidden />
                         </div>
 
-                        {/* Frosted Product Stage Preview */}
-                        <div className="relative overflow-hidden bg-gradient-to-br from-slate-50 via-white to-slate-100 px-6 py-8 text-slate-900">
-                            {/* Subtle blurred dashboard skeleton behind */}
-                            <div className="pointer-events-none select-none opacity-35 blur-[2px]" aria-hidden>
-                                <div className="grid grid-cols-3 gap-2.5">
-                                    <div className="h-14 rounded-lg border border-slate-200 bg-white p-2.5">
-                                        <div className="h-2 w-12 rounded bg-slate-200" />
-                                        <div className="mt-2 h-4 w-8 rounded bg-slate-300" />
-                                    </div>
-                                    <div className="h-14 rounded-lg border border-slate-200 bg-white p-2.5">
-                                        <div className="h-2 w-14 rounded bg-slate-200" />
-                                        <div className="mt-2 h-4 w-10 rounded bg-emerald-200" />
-                                    </div>
-                                    <div className="h-14 rounded-lg border border-slate-200 bg-white p-2.5">
-                                        <div className="h-2 w-10 rounded bg-slate-200" />
-                                        <div className="mt-2 h-4 w-12 rounded bg-sky-200" />
-                                    </div>
-                                </div>
-                                <div className="mt-3 h-28 rounded-lg border border-slate-200 bg-white p-3">
-                                    <div className="h-2.5 w-32 rounded bg-slate-200" />
-                                    <div className="mt-3 space-y-2">
-                                        <div className="h-2 w-full rounded bg-slate-100" />
-                                        <div className="h-2 w-4/5 rounded bg-slate-100" />
-                                        <div className="h-2 w-3/5 rounded bg-slate-100" />
-                                    </div>
+                        <div className="grid gap-4 p-5 sm:p-6">
+                            <div className="flex items-center gap-3">
+                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                                    <Mic className="size-5" />
+                                </span>
+                                <div className="min-w-0">
+                                    <p className="text-xs font-medium text-label-3">{__('Live interactive demo of')}</p>
+                                    <p className="truncate text-sm font-semibold text-label-1">{productHost}</p>
                                 </div>
                             </div>
 
-                            {/* Center Live Overlay Badge */}
-                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-white/35 via-white/50 to-slate-900/70 px-6 text-center">
-                                <div className="grid size-12 place-items-center rounded-full border border-slate-300/80 bg-white/90 text-slate-700 shadow-sm">
-                                    <Globe className="size-6" />
-                                </div>
-                                <p className="mt-3 text-xs font-medium text-slate-600">{__('Live interactive demo of')}</p>
-                                <p className="mt-0.5 text-sm font-semibold text-slate-900">{productHost}</p>
-                                {previewBullets.length > 0 && (
-                                    <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-                                        {previewBullets.slice(0, 2).map((line, i) => (
-                                            <span key={i} className="max-w-[240px] truncate rounded-full bg-white/85 px-2.5 py-0.5 text-[11px] text-slate-700 shadow-xs">
-                                                {line}
-                                            </span>
+                            {agendaItems.length > 0 && (
+                                <div className="grid gap-2 border-t border-hairline pt-4">
+                                    <p className="text-xs font-medium text-label-3">{__('Demo walkthrough')}</p>
+                                    <ul className="grid gap-2">
+                                        {agendaItems.map((line, i) => (
+                                            <li key={i} className="flex items-start gap-2.5 text-sm text-label-2">
+                                                <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                                                    <Check className="size-2.5" />
+                                                </span>
+                                                <span className="min-w-0 flex-1 leading-snug">{line}</span>
+                                            </li>
                                         ))}
-                                    </div>
-                                )}
-                            </div>
+                                    </ul>
+                                </div>
+                            )}
                         </div>
+                    </div>
 
-                        {/* Bottom Agent Bar inside macOS preview */}
-                        <div className="flex flex-col items-center gap-3 bg-[#1e232a] px-4 py-4 text-white">
-                            <span className="inline-flex items-center gap-2 text-xs font-medium text-white/85">
-                                <span className="size-2 rounded-full bg-emerald-400 animate-pulse" />
-                                {__('Demo with :agent', { agent: agentName })}
-                            </span>
-                            <div className="flex items-center gap-2.5">
-                                <span className="grid size-9 place-items-center rounded-full bg-white/10 text-white/80">
-                                    <Mic className="size-4" />
-                                </span>
-                                <span className="grid size-9 place-items-center rounded-full bg-white/10 text-white/80">
-                                    <Volume2 className="size-4" />
-                                </span>
-                            </div>
-                        </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-label-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1">
+                            <MessageSquare className="size-3.5 text-primary" />
+                            {__('Ask questions in real time')}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1">
+                            <Clock className="size-3.5 text-primary" />
+                            {__(':min min · no commitment', { min: webinar.duration_min })}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1">
+                            <Lock className="size-3.5 text-primary" />
+                            {__('Camera off · audio only')}
+                        </span>
                     </div>
                 </div>
 
                 {/* Right Column: Instant Join Call Form */}
                 <div className="flex flex-col justify-center p-6 sm:p-10" data-testid="webinar-registration-card">
                     <div className="mx-auto grid w-full max-w-sm gap-6">
-                        {/* Brand */}
-                        <div className="flex items-center gap-2.5">
-                            {webinar.company?.logo_url ? (
-                                <img src={webinar.company.logo_url} alt={webinar.company.name} className="h-7 w-auto max-w-36 rounded bg-white object-contain p-0.5" />
-                            ) : (
-                                <span className="demo-agent-orb size-6 shrink-0 rounded-full" aria-hidden />
-                            )}
-                            <span className="text-sm font-semibold text-label-1">{webinar.company?.name}</span>
-                        </div>
-
                         {confirmation ? (
                             <div className="grid gap-4" data-testid="webinar-registration-confirmed">
                                 <div className="flex items-center gap-2 text-primary">
@@ -381,25 +371,9 @@ export function PublicWebinarPage() {
                                     {full ? __('Demo full') : <>{__('Join Call')} <ArrowRight className="size-4" /></>}
                                 </Button>
 
-                                <div className="grid gap-3 border-t border-hairline pt-4">
-                                    <p className="text-xs text-label-3">
-                                        {__('Powered by :name', { name: boot.site_name })}
-                                    </p>
-                                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-label-2">
-                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-fill-1/60 px-2.5 py-1">
-                                            <MessageSquare className="size-3 text-primary" />
-                                            {__('Ask questions in real time')}
-                                        </span>
-                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-fill-1/60 px-2.5 py-1">
-                                            <Clock className="size-3 text-primary" />
-                                            {__(':min min · no commitment', { min: webinar.duration_min })}
-                                        </span>
-                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-fill-1/60 px-2.5 py-1">
-                                            <Lock className="size-3 text-primary" />
-                                            {__('Camera off · audio only')}
-                                        </span>
-                                    </div>
-                                </div>
+                                <p className="border-t border-hairline pt-4 text-xs text-label-3">
+                                    {__('Powered by :name', { name: boot.site_name })}
+                                </p>
                             </form>
                         )}
                     </div>
