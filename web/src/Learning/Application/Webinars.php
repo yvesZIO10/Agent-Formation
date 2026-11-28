@@ -193,6 +193,9 @@ final class Webinars
         $smartLinks = self::cleanSmartLinks($input['smart_links'] ?? null);
         $hotThreshold = self::cleanHotThreshold($input['hot_score_threshold'] ?? self::DEFAULT_HOT_THRESHOLD);
         $kbFolderIdBytes = $this->resolveWorkspaceKbFolderId($workspace, $input['kb_folder_id'] ?? null);
+        $kbItemIds = array_key_exists('kb_item_ids', $input)
+            ? $this->resolveWorkspaceKbItemIds($workspace, $input['kb_item_ids'])
+            : null;
         $embedConfig = self::cleanEmbedConfig($input['embed_config'] ?? null);
 
         $id = Uuid::uuid7();
@@ -225,6 +228,7 @@ final class Webinars
             'smart_links_json' => json_encode($smartLinks, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'hot_score_threshold' => $hotThreshold,
             'kb_folder_id' => $kbFolderIdBytes,
+            'kb_item_ids_json' => $kbItemIds === null ? null : json_encode($kbItemIds, JSON_THROW_ON_ERROR),
             'embed_config_json' => $embedConfig === [] ? null : json_encode($embedConfig, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'presenter_instructions' => $instructions,
             'cta_json' => $cta === null ? null : json_encode($cta, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -363,6 +367,10 @@ final class Webinars
             $updates['kb_folder_id'] = $this->resolveWorkspaceKbFolderId($workspace, $changes['kb_folder_id']);
             $types['kb_folder_id'] = ParameterType::BINARY;
         }
+        if (array_key_exists('kb_item_ids', $changes)) {
+            $kbItemIds = $this->resolveWorkspaceKbItemIds($workspace, $changes['kb_item_ids']);
+            $updates['kb_item_ids_json'] = $kbItemIds === null ? null : json_encode($kbItemIds, JSON_THROW_ON_ERROR);
+        }
         if (array_key_exists('embed_config', $changes)) {
             $ec = self::cleanEmbedConfig($changes['embed_config']);
             $updates['embed_config_json'] = $ec === [] ? null : json_encode($ec, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -494,6 +502,7 @@ final class Webinars
             'smart_links' => $source['smart_links'],
             'hot_score_threshold' => $source['hot_score_threshold'],
             'kb_folder_id' => $source['kb_folder_id'],
+            'kb_item_ids' => $source['kb_item_ids'] ?? null,
             'embed_config' => $source['embed_config'],
             'presenter_instructions' => $source['presenter_instructions'],
             'cta' => $source['cta'],
@@ -1357,6 +1366,9 @@ final class Webinars
         $livePolls = is_string($row['live_polls_json'] ?? null)
             ? json_decode($row['live_polls_json'], true)
             : null;
+        $kbItemIds = is_string($row['kb_item_ids_json'] ?? null)
+            ? json_decode($row['kb_item_ids_json'], true)
+            : null;
 
         return $this->summaryView($row) + [
             'description' => is_string($row['description']) ? $row['description'] : '',
@@ -1369,6 +1381,7 @@ final class Webinars
             'qualification_questions' => is_array($qualificationQuestions) ? array_values($qualificationQuestions) : self::DEFAULT_QUALIFICATION_QUESTIONS,
             'smart_links' => is_array($smartLinks) ? array_values($smartLinks) : [],
             'kb_folder_id' => is_string($row['kb_folder_id'] ?? null) ? Uuid::fromBytes($row['kb_folder_id'])->toString() : null,
+            'kb_item_ids' => is_array($kbItemIds) ? array_values(array_filter($kbItemIds, 'is_string')) : null,
             'embed_config' => is_array($embedConfig) ? $embedConfig : [],
             'embed_script_url' => $this->urls->forPath('/embed/demo.js'),
             'presenter_instructions' => is_string($row['presenter_instructions']) ? $row['presenter_instructions'] : '',
@@ -1401,6 +1414,49 @@ final class Webinars
         }
 
         return $bytes;
+    }
+
+    /**
+     * Validates an explicit list of `kb_item` UUIDs owned by the workspace (`null` = not restricted by item list).
+     *
+     * @return list<string>|null
+     */
+    private function resolveWorkspaceKbItemIds(WorkspaceEntity $workspace, mixed $raw): ?array
+    {
+        if ($raw === null) {
+            return null;
+        }
+        if (!is_array($raw)) {
+            throw new InvalidArgumentException('La liste des sources de connaissances est invalide.');
+        }
+
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $cleanIds = [];
+        $seen = [];
+        foreach (array_slice($raw, 0, 100) as $id) {
+            if (!is_string($id)) {
+                continue;
+            }
+            $trimmed = strtolower(trim($id));
+            if ($trimmed === '' || isset($seen[$trimmed])) {
+                continue;
+            }
+            if (!Uuid::isValid($trimmed)) {
+                throw new InvalidArgumentException('Identifiant de source de connaissances invalide.');
+            }
+            $exists = (bool) $this->db->fetchOne(
+                'SELECT 1 FROM kb_item WHERE id = ? AND workspace_id = ?',
+                [Uuid::fromString($trimmed)->getBytes(), $wsBytes],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            if (!$exists) {
+                throw new InvalidArgumentException('Une source sélectionnée n’appartient pas à la base de connaissances de cette entreprise.');
+            }
+            $seen[$trimmed] = true;
+            $cleanIds[] = $trimmed;
+        }
+
+        return $cleanIds;
     }
 
     private function resolveWorkspaceCourseId(WorkspaceEntity $workspace, mixed $raw): ?string

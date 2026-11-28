@@ -1109,11 +1109,20 @@ final class WebinarLiveSessions
         $wsUuid = (string) $ctx['workspace']->getId();
         $matches = [];
 
-        // 0. Enterprise Knowledge Base (product docs, site pages, pricing, integrations) — scoped to kb_folder_id when set.
+        $kbItemIds = is_string($ctx['webinar']['kb_item_ids_json'] ?? null)
+            ? json_decode($ctx['webinar']['kb_item_ids_json'], true)
+            : null;
+        $hasItemScope = is_array($kbItemIds);
+        $hasFolderScope = !$hasItemScope && is_string($ctx['webinar']['kb_folder_id'] ?? null) && $ctx['webinar']['kb_folder_id'] !== '';
+        $isStrictlyScoped = $hasItemScope || $hasFolderScope;
+
+        // 0. Enterprise Knowledge Base (product docs, site pages, pricing, integrations) — scoped to kb_item_ids or kb_folder_id when set.
         if ($this->workspaceKnowledge !== null) {
             try {
                 $kbFilters = ['kind' => 'knowledge'];
-                if (is_string($ctx['webinar']['kb_folder_id'] ?? null) && $ctx['webinar']['kb_folder_id'] !== '') {
+                if ($hasItemScope) {
+                    $kbFilters['item_ids'] = array_values(array_filter($kbItemIds, 'is_string'));
+                } elseif ($hasFolderScope) {
                     $kbFilters['folder_id'] = Uuid::fromBytes($ctx['webinar']['kb_folder_id'])->toString();
                 }
                 $kbRes = $this->workspaceKnowledge->search($ctx['workspace'], $q, $kbFilters, 5);
@@ -1127,12 +1136,12 @@ final class WebinarLiveSessions
                     ];
                 }
             } catch (Throwable) {
-                // Continue to course knowledge fallback.
+                // Continue to fallback only when not strictly scoped.
             }
         }
 
-        // 1. Supplement/fallback: Qdrant semantic + sparse hybrid search restricted to this company's published courses.
-        if (count($matches) < 3 && $this->knowledge !== null) {
+        // 1. Supplement/fallback (only when unscoped): Qdrant semantic + sparse hybrid search over published courses.
+        if (!$isStrictlyScoped && count($matches) < 3 && $this->knowledge !== null) {
             try {
                 $courseRows = $this->db->fetchFirstColumn(
                     "SELECT id FROM course WHERE workspace_id = ? AND status = 'published'",
@@ -1154,8 +1163,8 @@ final class WebinarLiveSessions
             }
         }
 
-        // 2. Fallback: stop-word-filtered multi-term SQL search over company knowledge chunks.
-        if ($matches === []) {
+        // 2. Fallback (only when unscoped): stop-word-filtered multi-term SQL search over company course chunks.
+        if (!$isStrictlyScoped && $matches === []) {
             $stop = [
                 'comment', 'pourquoi', 'quand', 'quoi', 'quel', 'quelle', 'quels', 'quelles',
                 'avec', 'sans', 'dans', 'pour', 'mais', 'donc', 'alors', 'ainsi', 'tout', 'tous',
@@ -2176,9 +2185,44 @@ TXT;
 
         if ($this->workspaceKnowledge !== null) {
             try {
-                $kbSummary = trim($this->workspaceKnowledge->promptSummary($ctx['workspace']));
-                if ($kbSummary !== '') {
-                    $lines[] = "\n## Base de connaissances entreprise (interroge `search_knowledge` avant de répondre)\n" . mb_substr($kbSummary, 0, 1200);
+                $kbItemIds = is_string($webinar['kb_item_ids_json'] ?? null)
+                    ? json_decode($webinar['kb_item_ids_json'], true)
+                    : null;
+                $hasItemScope = is_array($kbItemIds);
+                $hasFolderScope = !$hasItemScope && is_string($webinar['kb_folder_id'] ?? null) && $webinar['kb_folder_id'] !== '';
+
+                if ($hasItemScope || $hasFolderScope) {
+                    $wsBytes = $webinar['workspace_id'];
+                    if ($hasItemScope) {
+                        $validBytes = [];
+                        foreach (array_slice($kbItemIds, 0, 25) as $kid) {
+                            if (is_string($kid) && Uuid::isValid($kid)) {
+                                $validBytes[] = Uuid::fromString($kid)->getBytes();
+                            }
+                        }
+                        $scopedRows = $validBytes !== []
+                            ? $this->db->fetchAllAssociative(
+                                "SELECT title, kind FROM kb_item WHERE workspace_id = ? AND active = 1 AND kind IN ('document','text','url') AND id IN (?) ORDER BY updated_at DESC LIMIT 20",
+                                [$wsBytes, $validBytes],
+                                [ParameterType::BINARY, \Doctrine\DBAL\ArrayParameterType::BINARY],
+                            )
+                            : [];
+                    } else {
+                        $scopedRows = $this->db->fetchAllAssociative(
+                            "SELECT title, kind FROM kb_item WHERE workspace_id = ? AND active = 1 AND kind IN ('document','text','url') AND folder_id = ? ORDER BY updated_at DESC LIMIT 20",
+                            [$wsBytes, $webinar['kb_folder_id']],
+                            [ParameterType::BINARY, ParameterType::BINARY],
+                        );
+                    }
+                    if ($scopedRows !== []) {
+                        $sourceLines = array_map(static fn(array $r): string => "- [{$r['kind']}] {$r['title']}", $scopedRows);
+                        $lines[] = "\n## Sources de connaissances autorisées pour cet agent (interroge `search_knowledge` avant de répondre)\n" . implode("\n", $sourceLines);
+                    }
+                } else {
+                    $kbSummary = trim($this->workspaceKnowledge->promptSummary($ctx['workspace']));
+                    if ($kbSummary !== '') {
+                        $lines[] = "\n## Base de connaissances entreprise (interroge `search_knowledge` avant de répondre)\n" . mb_substr($kbSummary, 0, 1200);
+                    }
                 }
             } catch (Throwable) {
             }

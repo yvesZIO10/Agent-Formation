@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    ArrowLeft, BookOpenText, Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, Flame, Globe, Link2, ListChecks, Pause, Play, Plus, Radio, RefreshCw, Save, Sparkles, Target, Trash2, TrendingUp, Users,
+    ArrowLeft, Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, Flame, Globe, Link2, ListChecks, Pause, Play, Plus, Radio, RefreshCw, Save, Sparkles, Target, Trash2, TrendingUp, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -15,6 +15,7 @@ import { Input, Label, NumberInput, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
+import { DemoKnowledgePanel } from './demo-knowledge-panel';
 import { LiveDemoConfigCard, LiveInteractionsCard } from './demo-live-config';
 
 const STATUS_META = () => ({
@@ -1222,117 +1223,6 @@ function WebinarMcpPolicyPanel({ workspace, webinar, mcpPolicy, setMcpPolicy, sa
     );
 }
 
-/** Step 2: Enterprise Knowledge Base linkage for the AI Demo Agent. */
-function DemoKnowledgePanel({ workspace, webinar, meta, setMeta, onSave, saving }) {
-    const { data, loading, error, reload } = useResource(
-        () => api('GET', `/api/workspaces/${workspace.id}/knowledge?kind=knowledge`),
-        `demo-kb-${workspace.id}`,
-    );
-
-    const kb = data?.data ?? null;
-    const folders = kb?.folders ?? [];
-    const allItems = (kb?.items ?? []).filter((it) => it.active);
-    const selectedFolder = meta.kb_folder_id || '__all__';
-    const matchingItems = selectedFolder === '__all__'
-        ? allItems
-        : allItems.filter((it) => it.folder_id === selectedFolder);
-
-    const folderOptions = [
-        { value: '__all__', label: __('Entire active Knowledge Base (:n items)', { n: allItems.length }) },
-        ...folders.map((f) => ({ value: f.id, label: `${f.name} (${f.items_count ?? 0})` })),
-    ];
-
-    return (
-        <div className="grid gap-4" data-testid="demo-knowledge-panel">
-            <Card className="grid gap-5 p-5 sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h2 className="flex items-center gap-2 text-base font-semibold">
-                            <BookOpenText className="size-4 text-primary" />{__('Product knowledge base')}
-                        </h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {__('Add your website pages, product documentation, pricing and integrations. Your agent answers strictly from these sources so you stay in control.')}
-                        </p>
-                    </div>
-                    <Button variant="outline" size="sm" asChild>
-                        <Link to="/app/knowledge">
-                            <ExternalLink className="size-3.5" />{__('Manage Knowledge Base')}
-                        </Link>
-                    </Button>
-                </div>
-
-                <div className="grid gap-3 sm:max-w-lg">
-                    <div className="grid gap-2">
-                        <Label>{__('Knowledge scope for this agent')}</Label>
-                        <Select
-                            value={selectedFolder}
-                            onValueChange={(v) => setMeta((m) => ({ ...m, kb_folder_id: v === '__all__' ? null : v }))}
-                            options={folderOptions}
-                        />
-                    </div>
-                </div>
-
-                {loading && !kb && <Loading />}
-                {error && <LoadError error={error} retry={reload} />}
-
-                {kb && (
-                    <div className="grid gap-3">
-                        <div className="grid gap-3 sm:grid-cols-3">
-                            <div className="rounded-lg border border-hairline p-3">
-                                <p className="text-xs text-label-2">{__('Active sources')}</p>
-                                <p className="mt-1 text-xl font-semibold tabular-nums">{matchingItems.length}</p>
-                            </div>
-                            <div className="rounded-lg border border-hairline p-3">
-                                <p className="text-xs text-label-2">{__('Indexed chunks')}</p>
-                                <p className="mt-1 text-xl font-semibold tabular-nums">{kb.stats?.indexed_chunks ?? 0}</p>
-                            </div>
-                            <div className="rounded-lg border border-hairline p-3">
-                                <p className="text-xs text-label-2">{__('Web pages & docs')}</p>
-                                <p className="mt-1 text-xl font-semibold tabular-nums">{kb.stats?.urls_count ?? 0}</p>
-                            </div>
-                        </div>
-
-                        {matchingItems.length === 0 ? (
-                            <div className="rounded-xl border border-dashed border-stroke p-6 text-center">
-                                <p className="text-sm font-medium text-label-1">{__('No active document in this scope yet')}</p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    {__('Import website URLs, product docs, pricing sheets or free text notes in your Knowledge Base so :agent can answer prospect questions accurately.', { agent: webinar.agent_name || 'Aria' })}
-                                </p>
-                                <Button variant="outline" size="sm" className="mt-3" asChild>
-                                    <Link to="/app/knowledge">{__('Add product knowledge')}</Link>
-                                </Button>
-                            </div>
-                        ) : (
-                            <div className="grid gap-2">
-                                <p className="text-xs font-medium text-label-2">{__('Ready sources accessible during live demos')}</p>
-                                <div className="subtle-scroll grid max-h-72 gap-2 overflow-y-auto overscroll-contain pr-1">
-                                    {matchingItems.slice(0, 20).map((it) => (
-                                        <div key={it.id} className="flex items-center justify-between gap-3 rounded-lg border border-hairline px-3.5 py-2.5 text-sm">
-                                            <div className="min-w-0">
-                                                <p className="truncate font-medium text-label-1">{it.title}</p>
-                                                <p className="truncate text-xs text-label-3">{it.source_url || it.original_name || it.kind}</p>
-                                            </div>
-                                            <Badge variant={it.rag_status === 'indexed' || it.rag_status === 'ready' ? 'success' : 'outline'}>
-                                                {it.rag_status === 'indexed' || it.rag_status === 'ready' ? __('Indexed') : it.rag_status}
-                                            </Badge>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                <div className="flex items-center justify-end gap-2 border-t border-hairline pt-4">
-                    <Button type="button" busy={saving} onClick={onSave}>
-                        <Save className="size-4" aria-hidden />{__('Save knowledge scope')}
-                    </Button>
-                </div>
-            </Card>
-        </div>
-    );
-}
-
 /** 4-Step Guided AI Demo Agent Studio (/app/webinars/:id & /app/demos/:id). */
 export function WebinarStudio() {
     const { id } = useParams();
@@ -1393,6 +1283,7 @@ export function WebinarStudio() {
             smart_links: Array.isArray(webinar.smart_links) ? webinar.smart_links : [],
             hot_score_threshold: Number(webinar.hot_score_threshold ?? 70),
             kb_folder_id: webinar.kb_folder_id || null,
+            kb_item_ids: Array.isArray(webinar.kb_item_ids) ? webinar.kb_item_ids : null,
             embed_config: {
                 button_label: webinar.embed_config?.button_label || __('Book a live demo'),
                 floating: webinar.embed_config?.floating !== false,
@@ -1452,6 +1343,7 @@ export function WebinarStudio() {
                 smart_links: m.smart_links.filter((l) => l.label?.trim() && l.url?.trim()),
                 hot_score_threshold: Number(m.hot_score_threshold) || 70,
                 kb_folder_id: m.kb_folder_id || null,
+                kb_item_ids: Array.isArray(m.kb_item_ids) ? m.kb_item_ids : null,
                 embed_config: m.embed_config,
                 presenter_instructions: m.presenter_instructions,
                 cta: (m.cta_label?.trim() || m.cta_url?.trim())
@@ -1805,9 +1697,10 @@ export function WebinarStudio() {
                             workspace={workspace}
                             webinar={webinar}
                             meta={meta}
+                            savedMeta={savedMeta}
                             setMeta={setMeta}
                             saving={savingMeta}
-                            onSave={() => patchAgent({}, __('Knowledge scope saved.'))}
+                            onSave={(overrides) => patchAgent(overrides || {}, __('Knowledge scope saved.'))}
                         />
                     )}
 

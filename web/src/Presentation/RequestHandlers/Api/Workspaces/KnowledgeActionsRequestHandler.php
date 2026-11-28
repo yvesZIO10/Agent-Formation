@@ -42,11 +42,15 @@ class KnowledgeActionsRequestHandler extends ConversationApi implements RequestH
 
             $q = (string) ($body['q'] ?? '');
             $limit = max(1, min(20, (int) ($body['limit'] ?? 8)));
-            $result = $this->knowledge->search($workspace, $q, [
+            $filters = [
                 'kind' => is_string($body['kind'] ?? null) ? $body['kind'] : null,
                 'folder_id' => is_string($body['folder_id'] ?? null) ? $body['folder_id'] : null,
                 'tag' => is_string($body['tag'] ?? null) ? $body['tag'] : null,
-            ], $limit);
+            ];
+            if (array_key_exists('item_ids', $body) && is_array($body['item_ids'])) {
+                $filters['item_ids'] = array_values(array_filter($body['item_ids'], 'is_string'));
+            }
+            $result = $this->knowledge->search($workspace, $q, $filters, $limit);
 
             return new JsonResponse(['data' => $result]);
         } catch (RuntimeException $e) {
