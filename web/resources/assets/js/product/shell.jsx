@@ -130,7 +130,7 @@ function navigation(role, leads) {
         ] },
         { title: __('Create'), entries: [
             canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
-            canSeeTeams(role) && { to: '/app/webinars', label: __('Webinars'), icon: Radio },
+            canSeeTeams(role) && { to: '/app/webinars', label: __('Demo agents'), icon: Radio, match: ['/app/webinars', '/app/demos'] },
             canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
             canSeeTeams(role) && { to: '/app/knowledge', label: __('Knowledge Base'), icon: BookOpenText },
             canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },

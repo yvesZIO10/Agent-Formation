@@ -51,7 +51,7 @@ const TOOL_LABELS = {
     generate_scene_images: 'Création des visuels studio',
     draft_2d_video: 'Composition de la vidéo animée',
     draft_2d_scene: 'Mise en scène d\'une séquence',
-    draft_webinar: 'Préparation du webinaire live',
+    draft_webinar: 'Préparation de l\'agent de démo IA',
     prepare_voiceover: 'Enregistrement de la voix off',
     generate_music: 'Composition de la bande-son',
     fetch_stock_media: 'Recherche de visuels photo',

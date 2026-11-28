@@ -34,11 +34,13 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[:slug]/register', method: RequestMethod::POST)]
 #[Route(path: '/[:slug]/ics', method: RequestMethod::GET)]
 #[Route(path: '/[:slug]/cta-click', method: RequestMethod::POST)]
+#[Route(path: '/[:slug]/event', method: RequestMethod::POST)]
 #[Route(path: '/[:slug]/logo', method: RequestMethod::GET)]
 class PublicWebinarRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {
     public const REGISTRATIONS_PER_HOUR_IP = 20;
     public const CTA_CLICKS_PER_HOUR_IP = 60;
+    public const EVENTS_PER_HOUR_IP = 180;
 
     public function __construct(
         private WebinarFunnel $funnel,
@@ -119,6 +121,23 @@ class PublicWebinarRequestHandler extends AbstractRequestHandler implements Requ
             $body = json_decode((string) json_encode($request->getParsedBody()), true);
             $token = is_array($body) && is_string($body['token'] ?? null) ? $body['token'] : '';
             $recorded = $this->funnel->recordCtaClick($slug, $token);
+
+            return new JsonResponse(['data' => ['recorded' => $recorded]], headers: ['Cache-Control' => 'no-store']);
+        }
+
+        if ($method === RequestMethod::POST->value && str_ends_with($path, '/event')) {
+            if (!$this->limiter->consume('webinar-event', $clientIp, self::EVENTS_PER_HOUR_IP, 3600)->allowed) {
+                throw new HttpException(
+                    message: 'Trop de requêtes.',
+                    statusCode: StatusCode::TOO_MANY_REQUESTS,
+                    errorCode: 'too_many_requests',
+                );
+            }
+            $body = json_decode((string) json_encode($request->getParsedBody()), true);
+            $eventType = is_array($body) && is_string($body['event'] ?? null) ? $body['event'] : '';
+            $token = is_array($body) && is_string($body['token'] ?? null) ? $body['token'] : null;
+            $meta = is_array($body) && is_array($body['meta'] ?? null) ? $body['meta'] : [];
+            $recorded = $this->funnel->trackEvent($slug, $eventType, $clientIp, $token, $meta);
 
             return new JsonResponse(['data' => ['recorded' => $recorded]], headers: ['Cache-Control' => 'no-store']);
         }

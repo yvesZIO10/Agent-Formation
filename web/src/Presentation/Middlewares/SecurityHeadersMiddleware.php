@@ -61,21 +61,41 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
             $response = $response->withHeader('Strict-Transport-Security', self::HSTS);
         }
 
+        $path = $request->getUri()->getPath();
+        $isEmbeddableDemo = str_starts_with($path, '/w/')
+            && (($request->getQueryParams()['embed'] ?? '') === '1');
+
+        $cspReportOnly = self::CSP_REPORT_ONLY;
+        $cspEnforced = self::CSP_ENFORCED;
+        if ($isEmbeddableDemo) {
+            $cspReportOnly = array_map(
+                static fn(string $d): string => $d === "frame-ancestors 'self'" ? 'frame-ancestors *' : $d,
+                $cspReportOnly,
+            );
+            $cspEnforced = array_map(
+                static fn(string $d): string => $d === "frame-ancestors 'self'" ? 'frame-ancestors *' : $d,
+                $cspEnforced,
+            );
+        }
+
         $response = $response
             ->withHeader('X-Content-Type-Options', 'nosniff')
-            ->withHeader('X-Frame-Options', 'SAMEORIGIN')
             ->withHeader(
                 'Permissions-Policy',
                 'camera=(self), display-capture=(self), geolocation=(), microphone=(self), payment=(self), usb=()'
             )
             ->withHeader(
                 'Content-Security-Policy-Report-Only',
-                implode('; ', self::CSP_REPORT_ONLY)
+                implode('; ', $cspReportOnly)
             )
             ->withHeader(
                 'Reporting-Endpoints',
                 'csp-endpoint="/security/csp-report"'
             );
+
+        if (!$isEmbeddableDemo) {
+            $response = $response->withHeader('X-Frame-Options', 'SAMEORIGIN');
+        }
 
         if (!$response->hasHeader('Referrer-Policy')) {
             $response = $response->withHeader(
@@ -87,7 +107,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         if (!$response->hasHeader('Content-Security-Policy')) {
             $response = $response->withHeader(
                 'Content-Security-Policy',
-                implode('; ', self::CSP_ENFORCED)
+                implode('; ', $cspEnforced)
             );
         }
 
