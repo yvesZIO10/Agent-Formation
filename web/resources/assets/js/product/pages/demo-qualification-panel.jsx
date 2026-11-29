@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import {
-    Check, ChevronDown, ChevronRight, Flame, ListChecks, Minus, Plus, Save, SlidersHorizontal, Target, Trash2,
+    Check, CheckCircle2, ChevronDown, ChevronRight, Flame, GraduationCap, ListChecks, Minus, Plus, Save, SlidersHorizontal, Target, Trash2,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Card } from '../ui/misc';
+import { Switch } from '../ui/switch';
 
 function slugKeyFromLabel(label, fallbackIdx) {
     const clean = String(label || '')
@@ -79,6 +80,61 @@ const THRESHOLD_PRESETS = () => [
     },
 ];
 
+const ONBOARDING_STARTER_PACKS = () => [
+    {
+        id: 'employee',
+        label: __('Internal employee tool'),
+        questions: [
+            { id: 'role_goal', key: 'role_goal', label: __('What is your role and main goal with this tool?'), required: true },
+            { id: 'priority_workflow', key: 'priority_workflow', label: __('Which workflow would you like to master first today?'), required: true },
+            { id: 'confidence_check', key: 'confidence_check', label: __('Do you feel comfortable with these steps or want to review any point?'), required: false },
+        ],
+    },
+    {
+        id: 'saas_onboarding',
+        label: __('SaaS customer activation'),
+        questions: [
+            { id: 'role_goal', key: 'role_goal', label: __('What do you want to achieve first in the product?'), required: true },
+            { id: 'existing_data', key: 'existing_data', label: __('Do you have existing data or a team to import?'), required: false },
+            { id: 'confidence_check', key: 'confidence_check', label: __('Are you ready to continue on your own or do you have a question?'), required: true },
+        ],
+    },
+    {
+        id: 'quick_check',
+        label: __('Quick check (2 points)'),
+        questions: [
+            { id: 'role_goal', key: 'role_goal', label: __('What is your main objective for this session?'), required: true },
+            { id: 'confidence_check', key: 'confidence_check', label: __('Did you complete the key action without any blocker?'), required: true },
+        ],
+    },
+];
+
+const ONBOARDING_SUGGESTIONS = () => [
+    { key: 'role_goal', label: __('What is your role and main goal with this tool?') },
+    { key: 'priority_workflow', label: __('Which workflow would you like to master first today?') },
+    { key: 'blockers', label: __('Did any screen or step feel unclear?') },
+    { key: 'confidence_check', label: __('Do you feel comfortable with these steps or want to review any point?') },
+];
+
+const ONBOARDING_THRESHOLD_PRESETS = () => [
+    {
+        value: 60,
+        label: __('Flexible (≥ 60)'),
+        desc: __('Validates once core steps are explored'),
+    },
+    {
+        value: 70,
+        label: __('Balanced (≥ 70)'),
+        desc: __('Recommended for most onboarding tracks'),
+        recommended: true,
+    },
+    {
+        value: 80,
+        label: __('Thorough (≥ 80)'),
+        desc: __('Requires full comprehension and autonomy'),
+    },
+];
+
 const THRESHOLD_MIN = 30;
 const THRESHOLD_MAX = 95;
 const THRESHOLD_STEP = 5;
@@ -91,7 +147,7 @@ const SCALE_TICKS = [0, 25, 50, 75, 100];
  * - Segmented 3-zone spectrum bar (Cold / Warm / Hot) + ruler ticks
  * - Live 3-column zone breakdown cards
  */
-function HotLeadThresholdGauge({ value, onChange }) {
+function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
     const threshold = Math.max(THRESHOLD_MIN, Math.min(THRESHOLD_MAX, Number(value) || 70));
     const coldPct = Math.min(50, threshold);
     const warmPct = Math.max(0, threshold - coldPct);
@@ -108,10 +164,12 @@ function HotLeadThresholdGauge({ value, onChange }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                     <Label htmlFor="da-threshold" className="text-sm font-medium text-label-1">
-                        {__('Fine-tune hot lead threshold')}
+                        {isOnboarding ? __('Fine-tune activation threshold') : __('Fine-tune hot lead threshold')}
                     </Label>
                     <p className="mt-0.5 text-xs text-label-3">
-                        {__('Prospects scoring :score/100 or above are flagged as priority hot leads.', { score: threshold })}
+                        {isOnboarding
+                            ? __('Learners scoring :score/100 or above are marked as activated and autonomous.', { score: threshold })
+                            : __('Prospects scoring :score/100 or above are flagged as priority hot leads.', { score: threshold })}
                     </p>
                 </div>
 
@@ -237,13 +295,15 @@ function HotLeadThresholdGauge({ value, onChange }) {
                     <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-2">
                             <span className="size-2 rounded-full bg-label-4" aria-hidden />
-                            {__('Cold')}
+                            {isOnboarding ? __('Needs follow-up') : __('Cold')}
                         </span>
                         <span className="text-xs font-semibold tabular-nums text-label-2">
                             0–{Math.max(0, coldPct - 1)}
                         </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-label-3">{__('Low fit — no urgent follow-up')}</p>
+                    <p className="mt-1 text-[11px] text-label-3">
+                        {isOnboarding ? __('Incomplete steps or blockers detected') : __('Low fit — no urgent follow-up')}
+                    </p>
                 </div>
 
                 {warmPct > 0 && (
@@ -251,13 +311,15 @@ function HotLeadThresholdGauge({ value, onChange }) {
                         <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-1">
                                 <span className="size-2 rounded-full bg-amber-400" aria-hidden />
-                                {__('Warm lead')}
+                                {isOnboarding ? __('In progress') : __('Warm lead')}
                             </span>
                             <span className="text-xs font-semibold tabular-nums text-amber-700">
                                 {coldPct}–{threshold - 1}
                             </span>
                         </div>
-                        <p className="mt-1 text-[11px] text-label-3">{__('Interested — nurture by email')}</p>
+                        <p className="mt-1 text-[11px] text-label-3">
+                            {isOnboarding ? __('Good progress — minor point to reinforce') : __('Interested — nurture by email')}
+                        </p>
                     </div>
                 )}
 
@@ -265,13 +327,15 @@ function HotLeadThresholdGauge({ value, onChange }) {
                     <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-label-1">
                             <span className="size-2 rounded-full bg-primary" aria-hidden />
-                            {__('Hot')}
+                            {isOnboarding ? __('Activated') : __('Hot')}
                         </span>
                         <span className="text-xs font-semibold tabular-nums text-primary">
                             ≥ {threshold}
                         </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-primary/80">{__('Priority — alert team & follow up')}</p>
+                    <p className="mt-1 text-[11px] text-primary/80">
+                        {isOnboarding ? __('Autonomous — ready to use the product') : __('Priority — alert team & follow up')}
+                    </p>
                 </div>
             </div>
         </div>
@@ -287,19 +351,26 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
     const [showCrmKeys, setShowCrmKeys] = useState(false);
     const [showScoringDetails, setShowScoringDetails] = useState(false);
 
-    const agentName = webinar?.agent_name || 'Aria';
+    const agentMode = webinar?.agent_mode || meta?.agent_mode || 'sales';
+    const isOnboarding = agentMode === 'onboarding';
+    const agentName = webinar?.agent_name || (isOnboarding ? 'Alex' : 'Aria');
     const questions = meta.qualification_questions || [];
     const threshold = Number(meta.hot_score_threshold ?? 70);
     const scoringCriteria = meta.live_demo_config?.scoring_criteria || '';
+    const autoCompleteLesson = meta.live_demo_config?.auto_complete_lesson !== false;
 
     const dirty = Boolean(savedMeta && (
         JSON.stringify(meta.qualification_questions || []) !== JSON.stringify(savedMeta.qualification_questions || [])
         || Number(meta.hot_score_threshold ?? 70) !== Number(savedMeta.hot_score_threshold ?? 70)
         || (meta.live_demo_config?.scoring_criteria || '') !== (savedMeta.live_demo_config?.scoring_criteria || '')
+        || Boolean(meta.live_demo_config?.auto_complete_lesson !== false) !== Boolean(savedMeta.live_demo_config?.auto_complete_lesson !== false)
     ));
 
     const existingKeys = new Set(questions.map((q) => (q.key || '').toLowerCase()));
-    const availableSuggestions = QUICK_SUGGESTIONS().filter((s) => !existingKeys.has(s.key));
+    const suggestionSource = isOnboarding ? ONBOARDING_SUGGESTIONS() : QUICK_SUGGESTIONS();
+    const availableSuggestions = suggestionSource.filter((s) => !existingKeys.has(s.key));
+    const starterPacks = isOnboarding ? ONBOARDING_STARTER_PACKS() : STARTER_PACKS();
+    const thresholdPresets = isOnboarding ? ONBOARDING_THRESHOLD_PRESETS() : THRESHOLD_PRESETS();
 
     const applyPack = (pack) => {
         setMeta((m) => ({
@@ -377,22 +448,27 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                         <div className="flex items-center gap-2">
                             <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary">1</span>
                             <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                                <ListChecks className="size-4 text-primary" />{__('What should :agent ask during the demo?', { agent: agentName })}
+                                <ListChecks className="size-4 text-primary" />
+                                {isOnboarding
+                                    ? __('What should :agent check during onboarding?', { agent: agentName })
+                                    : __('What should :agent ask during the demo?', { agent: agentName })}
                             </h2>
                         </div>
                         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                            {__('Pick the key details to gather naturally in conversation. Start from a ready template or edit in plain words.')}
+                            {isOnboarding
+                                ? __('Define the checkpoints :agent uses to adapt the walkthrough and confirm the user is comfortable.', { agent: agentName })
+                                : __('Pick the key details to gather naturally in conversation. Start from a ready template or edit in plain words.')}
                         </p>
                     </div>
                     <Button type="button" variant="outline" size="sm" onClick={addEmptyQuestion} data-testid="add-qual-question-btn">
-                        <Plus className="size-3.5" />{__('Add question')}
+                        <Plus className="size-3.5" />{isOnboarding ? __('Add checkpoint') : __('Add question')}
                     </Button>
                 </div>
 
                 {/* One-click starter packs — aligned with Step 4 CRM chips */}
                 <div className="flex flex-wrap items-center gap-1.5" data-testid="qual-starter-packs">
                     <span className="text-xs text-label-3">{__('Starter templates:')}</span>
-                    {STARTER_PACKS().map((pack) => (
+                    {starterPacks.map((pack) => (
                         <button
                             key={pack.id}
                             type="button"
@@ -489,38 +565,64 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                     </div>
                 )}
 
-                {/* Optional CRM keys toggle — hidden by default for beginners */}
-                <div className="border-t border-hairline pt-3">
-                    <button
-                        type="button"
-                        onClick={() => setShowCrmKeys((v) => !v)}
-                        aria-expanded={showCrmKeys}
-                        data-testid="toggle-crm-keys-btn"
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-label-3 transition-colors hover:text-label-1"
-                    >
-                        <SlidersHorizontal className="size-3.5" />
-                        {showCrmKeys ? __('Hide CRM field keys') : __('Advanced CRM options (field keys)')}
-                    </button>
-                </div>
+                {/* Optional CRM keys toggle — only in Sales/Webinar mode */}
+                {!isOnboarding && (
+                    <div className="border-t border-hairline pt-3">
+                        <button
+                            type="button"
+                            onClick={() => setShowCrmKeys((v) => !v)}
+                            aria-expanded={showCrmKeys}
+                            data-testid="toggle-crm-keys-btn"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-label-3 transition-colors hover:text-label-1"
+                        >
+                            <SlidersHorizontal className="size-3.5" />
+                            {showCrmKeys ? __('Hide CRM field keys') : __('Advanced CRM options (field keys)')}
+                        </button>
+                    </div>
+                )}
             </Card>
 
-            {/* STEP 2 OF 2: WHEN IS A LEAD HOT? */}
+            {/* STEP 2 OF 2: VALIDATION / HOT LEAD THRESHOLD */}
             <Card className="grid gap-5 p-5 sm:p-6">
                 <div>
                     <div className="flex items-center gap-2">
                         <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary">2</span>
                         <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                            <Target className="size-4 text-primary" />{__('How should :agent spot hot leads?', { agent: agentName })}
+                            {isOnboarding ? <GraduationCap className="size-4 text-primary" /> : <Target className="size-4 text-primary" />}
+                            {isOnboarding
+                                ? __('How should :agent validate mastery?', { agent: agentName })
+                                : __('How should :agent spot hot leads?', { agent: agentName })}
                         </h2>
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        {__('After each call, the AI scores the prospect out of 100 so you immediately know who to call back first.')}
+                        {isOnboarding
+                            ? __('After each session, the AI scores comprehension and completed steps out of 100 to flag autonomous learners and blockers.')
+                            : __('After each call, the AI scores the prospect out of 100 so you immediately know who to call back first.')}
                     </p>
                 </div>
 
+                {isOnboarding && (
+                    <div className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-fill-1/40 p-3.5">
+                        <div className="grid gap-0.5">
+                            <p className="text-sm font-medium text-label-1">{__('Automatically complete E-learning lesson')}</p>
+                            <p className="text-xs text-muted-foreground">
+                                {__('When an employee finishes this session from a course or path, the lesson is marked complete automatically (unlocking the next lesson and certificate).')}
+                            </p>
+                        </div>
+                        <Switch
+                            checked={autoCompleteLesson}
+                            onCheckedChange={(checked) => setMeta((m) => ({
+                                ...m,
+                                live_demo_config: { ...(m.live_demo_config || {}), auto_complete_lesson: checked },
+                            }))}
+                            aria-label={__('Automatically complete E-learning lesson')}
+                        />
+                    </div>
+                )}
+
                 {/* 3 simple one-click threshold presets */}
-                <div className="grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label={__('Hot lead threshold')} data-testid="qual-threshold-presets">
-                    {THRESHOLD_PRESETS().map((p) => {
+                <div className="grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label={isOnboarding ? __('Activation threshold') : __('Hot lead threshold')} data-testid="qual-threshold-presets">
+                    {thresholdPresets.map((p) => {
                         const active = threshold === p.value;
                         return (
                             <button
@@ -538,7 +640,7 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                                 )}
                             >
                                 <span className={cn('mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg', active ? 'bg-primary text-primary-foreground' : 'bg-fill-1 text-label-2')}>
-                                    <Flame className="size-3.5" />
+                                    {isOnboarding ? <CheckCircle2 className="size-3.5" /> : <Flame className="size-3.5" />}
                                 </span>
                                 <div className="min-w-0">
                                     <p className="text-xs font-semibold text-label-1">{p.label}</p>
@@ -550,23 +652,27 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                 </div>
 
                 {/* Modern interactive segmented 0-100 gauge */}
-                <HotLeadThresholdGauge value={threshold} onChange={setThreshold} />
+                <HotLeadThresholdGauge value={threshold} onChange={setThreshold} isOnboarding={isOnboarding} />
 
-                {/* Optional plain-language ideal lead description */}
+                {/* Optional plain-language validation / ICP criteria */}
                 <div className="grid gap-1.5">
                     <Label htmlFor="da-icp">
-                        {__('Who is your ideal customer?')} <span className="font-normal text-label-3">({__('optional')})</span>
+                        {isOnboarding ? __('Validation criteria') : __('Who is your ideal customer?')} <span className="font-normal text-label-3">({__('optional')})</span>
                     </Label>
                     <Textarea
                         id="da-icp"
                         rows={2}
                         value={scoringCriteria}
                         onChange={(e) => setScoringCriteria(e.target.value)}
-                        placeholder={__('e.g. Company with 10+ employees looking to automate workflows within 3 months. Students or personal projects are not priority.')}
+                        placeholder={isOnboarding
+                            ? __('e.g. User should create their first item and understand how to invite colleagues before finishing.')
+                            : __('e.g. Company with 10+ employees looking to automate workflows within 3 months. Students or personal projects are not priority.')}
                         maxLength={600}
                     />
                     <p className="text-xs text-label-3">
-                        {__('Write in plain words what makes a great prospect for you — the AI uses this to adjust the /100 score.')}
+                        {isOnboarding
+                            ? __('Write in plain words what successful onboarding looks like — the AI uses this to adjust the /100 score.')
+                            : __('Write in plain words what makes a great prospect for you — the AI uses this to adjust the /100 score.')}
                     </p>
                 </div>
 
@@ -583,12 +689,17 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                     </button>
                     {showScoringDetails && (
                         <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                            {[
+                            {(isOnboarding ? [
+                                [__('Comprehension'), __('25 pts'), __('Clarity of answers to onboarding checkpoints')],
+                                [__('Steps completed'), __('25 pts'), __('Share of guided steps completed during the walkthrough')],
+                                [__('Autonomy'), __('25 pts'), __('Ease navigating the tool and handling user steps')],
+                                [__('Engagement'), __('25 pts'), __('Questions asked and active participation')],
+                            ] : [
                                 [__('Product fit'), __('25 pts'), __('Match between prospect use case and your product')],
                                 [__('Budget'), __('25 pts'), __('Available budget or current paid tool to replace')],
                                 [__('Urgency'), __('25 pts'), __('Project timeline and priority level')],
                                 [__('Buying intent'), __('25 pts'), __('Questions asked, engagement and requested next steps')],
-                            ].map(([title, pts, desc]) => (
+                            ]).map(([title, pts, desc]) => (
                                 <div key={title} className="rounded-lg border border-hairline bg-surface p-3">
                                     <div className="flex items-center justify-between gap-2">
                                         <p className="text-xs font-semibold text-label-1">{title}</p>
@@ -623,7 +734,8 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                         onClick={onSave}
                         data-testid="save-qualification-btn"
                     >
-                        <Save className="size-4" aria-hidden />{__('Save qualification & scoring')}
+                        <Save className="size-4" aria-hidden />
+                        {isOnboarding ? __('Save validation settings') : __('Save qualification & scoring')}
                     </Button>
                 </div>
             </Card>

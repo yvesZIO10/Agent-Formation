@@ -98,7 +98,8 @@ export function PublicWebinarPage() {
         );
     }
 
-    const agentName = webinar.agent_name || 'Aria';
+    const isOnboarding = (webinar.agent_mode || 'sales') === 'onboarding';
+    const agentName = webinar.agent_name || (isOnboarding ? 'Alex' : 'Aria');
     const full = webinar.seats_left !== null && webinar.seats_left <= 0;
     const endedFixed = webinar.status === 'ended' && webinar.schedule_mode === 'fixed';
     const replay = webinar.has_replay && webinar.replay ? webinar.replay : null;
@@ -226,7 +227,9 @@ export function PublicWebinarPage() {
                         </div>
                         <Badge variant="success">
                             <span className="mr-1.5 size-1.5 rounded-full bg-success animate-pulse" />
-                            {__('Demo with :agent', { agent: agentName })}
+                            {isOnboarding
+                                ? __('Guided onboarding with :agent', { agent: agentName })
+                                : __('Demo with :agent', { agent: agentName })}
                         </Badge>
                     </div>
 
@@ -251,14 +254,18 @@ export function PublicWebinarPage() {
                                     <Mic className="size-5" />
                                 </span>
                                 <div className="min-w-0">
-                                    <p className="text-xs font-medium text-label-3">{__('Live interactive demo of')}</p>
+                                    <p className="text-xs font-medium text-label-3">
+                                        {isOnboarding ? __('Interactive guided walkthrough of') : __('Live interactive demo of')}
+                                    </p>
                                     <p className="truncate text-sm font-semibold text-label-1">{productHost}</p>
                                 </div>
                             </div>
 
                             {agendaItems.length > 0 && (
                                 <div className="grid gap-2 border-t border-hairline pt-4">
-                                    <p className="text-xs font-medium text-label-3">{__('Demo walkthrough')}</p>
+                                    <p className="text-xs font-medium text-label-3">
+                                        {isOnboarding ? __('Onboarding steps') : __('Demo walkthrough')}
+                                    </p>
                                     <ul className="grid gap-2">
                                         {agendaItems.map((line, i) => (
                                             <li key={i} className="flex items-start gap-2.5 text-sm text-label-2">
@@ -368,7 +375,9 @@ export function PublicWebinarPage() {
                                 </div>
 
                                 <Button type="submit" busy={submitting} disabled={full} className="mt-1 h-11 w-full text-sm font-semibold">
-                                    {full ? __('Demo full') : <>{__('Join Call')} <ArrowRight className="size-4" /></>}
+                                    {full
+                                        ? __('Session full')
+                                        : <>{isOnboarding ? __('Start onboarding') : __('Join Call')} <ArrowRight className="size-4" /></>}
                                 </Button>
 
                                 <p className="border-t border-hairline pt-4 text-xs text-label-3">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    Check, ChevronDown, ChevronRight, Copy, ExternalLink, Flame, Globe, Plug, Plus, Radio, RefreshCw, Save, Send, SlidersHorizontal, Trash2,
+    BookOpen, Check, ChevronDown, ChevronRight, Copy, ExternalLink, Flame, Globe, GraduationCap, Plug, Plus, Radio, RefreshCw, Save, Send, SlidersHorizontal, Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -12,6 +12,7 @@ import { Input, Label, NumberInput } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { timezoneOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
+import { Switch } from '../ui/switch';
 
 const SCHEDULE_OPTIONS = () => [
     { value: 'evergreen', label: __('Available 24/7 (on demand)') },
@@ -144,6 +145,51 @@ const CRM_RECIPES = () => [
     },
 ];
 
+const ONBOARDING_RECIPES = () => [
+    {
+        id: 'slack-onboarding',
+        label: __('Slack recap (onboarding done)'),
+        action: {
+            trigger: 'funnel_end',
+            only_hot: false,
+            toolkit: 'slack',
+            tool: '',
+            params: {
+                text: 'Onboarding terminé ({qualification_score}/100) : {first_name} ({email}) — {summary}',
+            },
+        },
+    },
+    {
+        id: 'sheets-onboarding',
+        label: __('Google Sheets tracking row'),
+        action: {
+            trigger: 'funnel_end',
+            only_hot: false,
+            toolkit: 'googlesheets',
+            tool: '',
+            params: {
+                email: '{email}',
+                first_name: '{first_name}',
+                score: '{qualification_score}',
+                summary: '{summary}',
+            },
+        },
+    },
+    {
+        id: 'teams-onboarding',
+        label: __('Teams alert (onboarding done)'),
+        action: {
+            trigger: 'funnel_end',
+            only_hot: false,
+            toolkit: 'microsoft_teams',
+            tool: '',
+            params: {
+                message: 'Onboarding terminé ({qualification_score}/100) : {first_name} ({email}) — {summary}',
+            },
+        },
+    },
+];
+
 const LIVE_TOOL_CHIPS = () => [
     { id: 'googlecalendar', toolkit: 'googlecalendar', label: __('Google Calendar (book meeting)') },
     { id: 'calendly', toolkit: 'calendly', label: __('Calendly (booking)') },
@@ -178,15 +224,23 @@ export function DemoEmbedCrmPanel({
     const [loadingToolkit, setLoadingToolkit] = useState({});
     const [toolErrors, setToolErrors] = useState({});
 
+    const agentMode = webinar?.agent_mode || meta?.agent_mode || 'sales';
+    const isOnboarding = agentMode === 'onboarding';
     const isActive = webinar && (webinar.status === 'live' || webinar.status === 'scheduled');
     const hotThreshold = Number(meta.hot_score_threshold ?? webinar?.hot_score_threshold ?? 70);
     const isFloating = meta.embed_config?.floating !== false;
+    const visibility = meta.visibility || webinar?.visibility || (isOnboarding ? 'workspace' : 'public');
+    const externalEnabled = visibility === 'public' || visibility === 'both';
+    const showInCatalogue = meta.live_demo_config?.show_in_catalogue !== false;
+    const defaultBtnLabel = isOnboarding ? __('Guided onboarding') : __('Book a live demo');
 
-    const embedScriptTag = `<script src="${webinar.embed_script_url || `${window.location.origin}/embed/demo.js`}" data-demo="${webinar.slug}" data-label="${(meta.embed_config?.button_label || 'Demander une démo').replace(/"/g, '&quot;')}"${!isFloating ? ' data-floating="false"' : ''}${meta.embed_config?.position === 'bottom-left' ? ' data-position="bottom-left"' : ''} async></script>`;
-    const triggerButtonSnippet = `<button data-demo-trigger="${webinar.slug}">${meta?.embed_config?.button_label || 'Demander une démo'}</button>`;
+    const embedScriptTag = `<script src="${webinar.embed_script_url || `${window.location.origin}/embed/demo.js`}" data-demo="${webinar.slug}" data-label="${(meta.embed_config?.button_label || defaultBtnLabel).replace(/"/g, '&quot;')}"${!isFloating ? ' data-floating="false"' : ''}${meta.embed_config?.position === 'bottom-left' ? ' data-position="bottom-left"' : ''} async></script>`;
+    const triggerButtonSnippet = `<button data-demo-trigger="${webinar.slug}">${meta?.embed_config?.button_label || defaultBtnLabel}</button>`;
 
     const embedDirty = Boolean(savedMeta && (
         JSON.stringify(meta.embed_config || {}) !== JSON.stringify(savedMeta.embed_config || {})
+        || meta.visibility !== savedMeta.visibility
+        || Boolean(meta.live_demo_config?.show_in_catalogue !== false) !== Boolean(savedMeta.live_demo_config?.show_in_catalogue !== false)
         || meta.schedule_mode !== savedMeta.schedule_mode
         || meta.starts_at !== savedMeta.starts_at
         || meta.max_seats !== savedMeta.max_seats
@@ -349,11 +403,70 @@ export function DemoEmbedCrmPanel({
 
     return (
         <div className="grid gap-5" data-testid="demo-step-embed">
+            {/* ONBOARDING INTERNAL E-LEARNING DISTRIBUTION CARD */}
+            {isOnboarding && (
+                <Card className="grid gap-4 p-5 sm:p-6" data-testid="onboarding-elearning-card">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
+                                <GraduationCap className="size-4 text-primary" />{__('Internal E-learning access (employees)')}
+                            </h2>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                {__('Employees launch this guided session with 1 click using their workspace account — no sign-up form needed.')}
+                            </p>
+                        </div>
+                        <Button variant="outline" size="sm" asChild>
+                            <Link to="/app/courses">
+                                <BookOpen className="size-3.5" />{__('Attach to a course')}
+                            </Link>
+                        </Button>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-fill-1/40 p-3.5">
+                        <div className="grid gap-0.5">
+                            <p className="text-sm font-medium text-label-1">{__('Show directly in the employee Catalogue')}</p>
+                            <p className="text-xs text-muted-foreground">
+                                {__('Displays this onboarding agent in the Learn › Catalogue section so any team member can start it directly, even outside a course.')}
+                            </p>
+                        </div>
+                        <Switch
+                            checked={showInCatalogue}
+                            onCheckedChange={(checked) => setMeta((m) => ({
+                                ...m,
+                                live_demo_config: { ...(m.live_demo_config || {}), show_in_catalogue: checked },
+                            }))}
+                            aria-label={__('Show directly in the employee Catalogue')}
+                            data-testid="onboarding-show-catalogue-switch"
+                        />
+                    </div>
+
+                    <div className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-surface p-3.5">
+                        <div className="grid gap-0.5">
+                            <p className="text-sm font-medium text-label-1">{__('Also enable external link & SaaS website embed')}</p>
+                            <p className="text-xs text-muted-foreground">
+                                {__('For SaaS teams: generate a public link and single-line embed script to place this onboarding agent inside your own web product.')}
+                            </p>
+                        </div>
+                        <Switch
+                            checked={externalEnabled}
+                            onCheckedChange={(checked) => setMeta((m) => ({
+                                ...m,
+                                visibility: checked ? 'both' : 'workspace',
+                            }))}
+                            aria-label={__('Also enable external link & SaaS website embed')}
+                            data-testid="onboarding-external-toggle"
+                        />
+                    </div>
+                </Card>
+            )}
+
             {/* CARD 1: SHARE OR EMBED (TABBED — ZERO VISUAL CLUTTER) */}
+            {(!isOnboarding || externalEnabled) && (
             <Card className="grid gap-4 p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                        <Globe className="size-4 text-primary" />{__('Share your demo')}
+                        <Globe className="size-4 text-primary" />
+                        {isOnboarding ? __('External SaaS link & embed') : __('Share your demo')}
                     </h2>
 
                     <div
@@ -590,6 +703,7 @@ export function DemoEmbedCrmPanel({
                 )}
 
                 {/* Subtle optional scheduling disclosure */}
+                {!isOnboarding && (
                 <div className="border-t border-hairline pt-3">
                     <button
                         type="button"
@@ -628,17 +742,22 @@ export function DemoEmbedCrmPanel({
                         </div>
                     )}
                 </div>
+                )}
             </Card>
+            )}
 
             {/* CARD 2: CRM & CONNECTED APPS (ZERO REDUNDANT BANNERS OR EMPTY BOXES) */}
             <Card className="grid gap-5 p-5 sm:p-6" data-testid="webinar-mcp-policy">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                         <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                            <Plug className="size-4 text-primary" />{__('CRM & connected apps')}
+                            <Plug className="size-4 text-primary" />
+                            {isOnboarding ? __('Notifications & connected apps') : __('CRM & connected apps')}
                         </h2>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            {__('Sync qualified leads automatically and allow actions during live calls.')}
+                            {isOnboarding
+                                ? __('Notify your team on Slack/Teams or log completed onboarding sessions automatically.')
+                                : __('Sync qualified leads automatically and allow actions during live calls.')}
                         </p>
                     </div>
                     <Button variant="outline" size="sm" className="shrink-0" asChild>
@@ -687,7 +806,7 @@ export function DemoEmbedCrmPanel({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5" data-testid="crm-starter-recipes">
-                        {CRM_RECIPES().map((recipe) => (
+                        {(isOnboarding ? ONBOARDING_RECIPES() : CRM_RECIPES()).map((recipe) => (
                             <button
                                 key={recipe.id}
                                 type="button"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-    ArrowLeft, Check, CheckCircle2, Clock, ExternalLink, Globe, Link2, Loader2, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Radio, RefreshCw, Sparkles, Users, X,
+    ArrowLeft, Check, CheckCircle2, Clock, ExternalLink, Globe, GraduationCap, Hand, Link2, Loader2, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Radio, RefreshCw, Sparkles, Users, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -68,10 +68,11 @@ function formatTime(ts) {
  * Native Agent-Formation preparing checklist shown while resources, content and live AI voice connect.
  */
 function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onContinueText, isEmbed, onCloseEmbed, dryRun }) {
+    const isOnboarding = (room?.webinar?.agent_mode || 'sales') === 'onboarding';
     const steps = [
         { key: 'resources', label: __('Loading resources') },
         { key: 'content', label: __('Preparing content') },
-        { key: 'agent', label: __('Connecting to agent') },
+        { key: 'agent', label: isOnboarding ? __('Connecting to instructor') : __('Connecting to agent') },
         { key: 'ready', label: __('Ready') },
     ];
 
@@ -100,9 +101,13 @@ function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onC
                     {room?.company?.name && (
                         <p className="text-xs font-medium text-label-3">{room.company.name}</p>
                     )}
-                    <h1 className="text-xl font-semibold tracking-tight text-label-1">{__('Preparing your demo')}</h1>
+                    <h1 className="text-xl font-semibold tracking-tight text-label-1">
+                        {isOnboarding ? __('Preparing your guided session') : __('Preparing your demo')}
+                    </h1>
                     <p className="text-sm text-label-2">
-                        {__('Live demo with :agent', { agent: agentName })}
+                        {isOnboarding
+                            ? __('Guided onboarding with :agent', { agent: agentName })
+                            : __('Live demo with :agent', { agent: agentName })}
                     </p>
                 </div>
 
@@ -198,6 +203,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [activeLivePoll, setActiveLivePoll] = useState(null);
     const [turns, setTurns] = useState([]);
     const [sharedLinks, setSharedLinks] = useState([]);
+    const [completedSteps, setCompletedSteps] = useState([]);
+    const [handoverStep, setHandoverStep] = useState(null);
     const [unreadLinks, setUnreadLinks] = useState(false);
     const [ctaOverlay, setCtaOverlay] = useState(false);
     const [concluded, setConcluded] = useState(null);
@@ -257,6 +264,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 setPolls(d.polls || {});
                 setTurns(d.turns || []);
                 setSharedLinks(d.participant?.shared_links || []);
+                setCompletedSteps(d.participant?.completed_steps || []);
                 setRemainingSec((Number(d.webinar?.duration_min) || 15) * 60);
                 setPrepStep(1);
                 setError(null);
@@ -268,8 +276,20 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
     const agentName = room?.webinar?.agent_name || 'Aria';
     const participantName = room?.participant?.name || __('Guest');
+    const roomAgentMode = room?.webinar?.agent_mode || 'sales';
     agentNameRef.current = agentName;
     participantNameRef.current = participantName;
+
+    useEffect(() => {
+        if (!room?.webinar?.title) return;
+        if (roomAgentMode === 'onboarding') {
+            document.title = __('Guided onboarding with :agent — :title', { agent: agentName, title: room.webinar.title });
+        } else if (roomAgentMode === 'webinar') {
+            document.title = __('Live webinar with :agent — :title', { agent: agentName, title: room.webinar.title });
+        } else {
+            document.title = __('Live demo with :agent — :title', { agent: agentName, title: room.webinar.title });
+        }
+    }, [agentName, room?.webinar?.title, roomAgentMode]);
 
     const sendDc = useCallback((evt) => {
         const dc = transportRef.current?.dc;
@@ -478,14 +498,30 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 },
             ]);
             toast.success(__('New link shared: :label', { label: cmd.link.label }));
+        } else if (cmd.action === 'onboarding_step') {
+            if (Array.isArray(cmd.completed_steps)) {
+                setCompletedSteps(cmd.completed_steps);
+            } else if (cmd.step?.step_id) {
+                setCompletedSteps((cur) => {
+                    const filtered = cur.filter((s) => s.step_id !== cmd.step.step_id);
+                    return [...filtered, cmd.step];
+                });
+            }
+            if (cmd.step?.status === 'waiting_user') {
+                setHandoverStep(cmd.step);
+            } else {
+                setHandoverStep((cur) => (cur?.step_id === cmd.step?.step_id ? null : cur));
+            }
         } else if (cmd.action === 'show_cta') {
             setCtaOverlay(true);
         } else if (cmd.action === 'conclude') {
             closeBrowser();
+            setHandoverStep(null);
             setConcluded({
-                summary: cmd.summary || __('Thank you for joining this live demo!'),
+                summary: cmd.summary || __('Thank you for joining!'),
                 score: cmd.qualification_score ?? null,
                 tier: cmd.qualification_tier ?? null,
+                lmsLessonCompleted: Boolean(cmd.lms_lesson_completed),
             });
             if (Array.isArray(cmd.shared_links) && cmd.shared_links.length > 0) {
                 setSharedLinks(cmd.shared_links);
@@ -756,9 +792,13 @@ export function WebinarLiveRoom({ dryRun = false }) {
                         sendDc({
                             type: 'session.commentary.append',
                             delegation_id: null,
-                            content: attempt > 0
-                                ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la démo logiciel en direct.`
-                                : `[Début] Le prospect vient de rejoindre l'appel. Salue-le brièvement par son prénom (2 phrases maximum), présente-toi et pose-lui une question simple sur son contexte avant de piloter le logiciel en direct.`,
+                            content: roomAgentMode === 'onboarding'
+                                ? (attempt > 0
+                                    ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la session d'onboarding guidé.`
+                                    : `[Début] L'apprenant vient de rejoindre la session d'onboarding guidé. Accueille-le chaleureusement par son prénom en tant qu'instructeur produit (2 phrases maximum, aucun pitch commercial) et lance la première étape du parcours.`)
+                                : (attempt > 0
+                                    ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la démo logiciel en direct.`
+                                    : `[Début] Le prospect vient de rejoindre l'appel. Salue-le brièvement par son prénom (2 phrases maximum), présente-toi et pose-lui une question simple sur son contexte avant de piloter le logiciel en direct.`),
                         });
                         break;
                     case 'session.input_transcript.delta':
@@ -836,7 +876,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 setLiveState('error');
             }
         }
-    }, [apiPrefix, applyStageCommand, dryRun, persistTurn, room?.voice_available, sendDc, stopLive, token]);
+    }, [apiPrefix, applyStageCommand, dryRun, persistTurn, room?.voice_available, roomAgentMode, sendDc, stopLive, token]);
 
     // Automatically run preparing sequence once room state is loaded.
     useEffect(() => {
@@ -867,7 +907,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 sendDc({
                     type: 'session.commentary.append',
                     delegation_id: null,
-                    content: `Message écrit par le prospect pendant la démo : ${q} — Réponds clairement et brièvement en t'appuyant sur la base de connaissances puis poursuis la démo.`.slice(0, 1400),
+                    content: (roomAgentMode === 'onboarding'
+                        ? `Question écrite par l'apprenant pendant l'onboarding : ${q} — Réponds clairement et pédagogiquement depuis la base de connaissances puis poursuis l'étape en cours.`
+                        : `Message écrit par le prospect pendant la démo : ${q} — Réponds clairement et brièvement en t'appuyant sur la base de connaissances puis poursuis la démo.`).slice(0, 1400),
                 });
             }
         } finally {
@@ -903,6 +945,33 @@ export function WebinarLiveRoom({ dryRun = false }) {
         window.open(link.url, '_blank', 'noopener,noreferrer');
     };
 
+    const confirmUserStepDone = async (stepObj) => {
+        if (!stepObj) return;
+        const stepId = stepObj.step_id || stepObj.id;
+        const stepTitle = stepObj.title || __('current step');
+        setHandoverStep(null);
+        try {
+            const res = await api('POST', `${apiPrefix}/tools`, {
+                ...(dryRun ? {} : { token }),
+                name: 'complete_onboarding_step',
+                arguments: { step_id: stepId, title: stepTitle, status: 'completed' },
+            });
+            if (res?.data?.stage_command) {
+                applyStageCommand(res.data.stage_command);
+            }
+        } catch { /* ignore */ }
+        const msg = __('I finished step ":step", we can continue.', { step: stepTitle });
+        const voiceActive = liveState === 'listening' || liveState === 'speaking' || liveState === 'working';
+        await persistTurn('participant_q', msg, { requestReply: !voiceActive });
+        if (voiceActive) {
+            sendDc({
+                type: 'session.commentary.append',
+                delegation_id: null,
+                content: `L'apprenant confirme avoir terminé l'étape « ${stepTitle} ». Félicite-le brièvement et passe à l'étape suivante.`,
+            });
+        }
+    };
+
     const hangUp = async () => {
         if (concluding || concluded) return;
         setConcluding(true);
@@ -911,15 +980,31 @@ export function WebinarLiveRoom({ dryRun = false }) {
             const res = await api('POST', `${apiPrefix}/tools`, {
                 ...(dryRun ? {} : { token }),
                 name: 'conclude_webinar',
-                arguments: { summary: __('Call concluded by prospect.') },
+                arguments: {
+                    summary: roomAgentMode === 'onboarding'
+                        ? __('Session concluded by learner.')
+                        : __('Call concluded by prospect.'),
+                },
             });
             if (res?.data?.stage_command) {
                 applyStageCommand(res.data.stage_command);
             } else {
-                setConcluded({ summary: __('Thank you for joining this live demo!'), score: null, tier: null });
+                setConcluded({
+                    summary: roomAgentMode === 'onboarding'
+                        ? __('Thank you for completing this guided onboarding!')
+                        : __('Thank you for joining this live demo!'),
+                    score: null,
+                    tier: null,
+                });
             }
         } catch {
-            setConcluded({ summary: __('Thank you for joining this live demo!'), score: null, tier: null });
+            setConcluded({
+                summary: roomAgentMode === 'onboarding'
+                    ? __('Thank you for completing this guided onboarding!')
+                    : __('Thank you for joining this live demo!'),
+                score: null,
+                tier: null,
+            });
         } finally {
             setConcluding(false);
         }
@@ -988,6 +1073,10 @@ export function WebinarLiveRoom({ dryRun = false }) {
         );
     }
 
+    const isOnboarding = (room.webinar?.agent_mode || 'sales') === 'onboarding';
+    const onboardingSteps = Array.isArray(room.webinar?.onboarding_steps) ? room.webinar.onboarding_steps : [];
+    const stepStatusMap = new Map(completedSteps.map((s) => [s.step_id, s.status]));
+    const doneStepsCount = onboardingSteps.filter((st) => stepStatusMap.get(st.id) === 'completed').length;
     const cta = room.webinar.cta;
     const productHost = hostFromUrl(room.webinar.product_url, room.company?.name || room.webinar.slug);
     const participantInitial = participantName.trim().charAt(0).toUpperCase() || 'P';
@@ -1109,7 +1198,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             />
                         ) : (
                             <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                                <Radio className="size-4" />
+                                {isOnboarding ? <GraduationCap className="size-4" /> : <Radio className="size-4" />}
                             </span>
                         )}
                         <div className="min-w-0">
@@ -1117,7 +1206,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 <h1 className="truncate text-sm font-semibold text-label-1">{room.webinar.title}</h1>
                                 <Badge variant={dryRun ? 'warning' : 'success'} className="shrink-0">
                                     <span className={cn('mr-1 size-1.5 rounded-full', dryRun ? 'bg-warning' : 'bg-success animate-pulse')} />
-                                    {dryRun ? __('Test mode') : __('Live')}
+                                    {dryRun ? __('Test mode') : (isOnboarding ? __('Guided onboarding') : __('Live'))}
                                 </Badge>
                             </div>
                         </div>
@@ -1176,6 +1265,62 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             </div>
                         </div>
 
+                        {/* Onboarding Checklist Progress Strip */}
+                        {isOnboarding && onboardingSteps.length > 0 && !concluded && (
+                            <div
+                                className="no-scrollbar flex shrink-0 items-center gap-2 overflow-x-auto border-b border-hairline bg-surface px-4 py-2"
+                                data-testid="onboarding-progress-strip"
+                            >
+                                <span className="shrink-0 text-[11px] font-semibold text-label-3 tabular-nums">
+                                    {doneStepsCount}/{onboardingSteps.length}
+                                </span>
+                                {onboardingSteps.map((st, idx) => {
+                                    const stStatus = stepStatusMap.get(st.id);
+                                    const isDone = stStatus === 'completed';
+                                    const isWaiting = stStatus === 'waiting_user' || handoverStep?.step_id === st.id;
+                                    return (
+                                        <span
+                                            key={st.id || idx}
+                                            className={cn(
+                                                'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                                                isDone
+                                                    ? 'border-success/30 bg-success/10 text-success'
+                                                    : isWaiting
+                                                        ? 'border-primary bg-primary/10 text-primary'
+                                                        : 'border-hairline bg-fill-1/50 text-label-2',
+                                            )}
+                                        >
+                                            {isDone ? <Check className="size-3" /> : <span className="tabular-nums opacity-70">{idx + 1}.</span>}
+                                            <span className="max-w-44 truncate">{st.title}</span>
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {/* User Hand-over Banner ("À vous de jouer") */}
+                        {isOnboarding && handoverStep && !concluded && (
+                            <div
+                                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-primary/25 bg-primary/8 px-4 py-2.5"
+                                data-testid="onboarding-handover-banner"
+                            >
+                                <div className="flex min-w-0 items-center gap-2 text-xs text-label-1">
+                                    <Hand className="size-4 shrink-0 text-primary" />
+                                    <span className="font-semibold">{__('Your turn:')}</span>
+                                    <span className="truncate text-label-2">{handoverStep.note || handoverStep.title}</span>
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    className="h-7 shrink-0 text-xs"
+                                    onClick={() => confirmUserStepDone(handoverStep)}
+                                    data-testid="onboarding-step-done-btn"
+                                >
+                                    <Check className="size-3.5" />{__('Done, continue')}
+                                </Button>
+                            </div>
+                        )}
+
                         {/* Stage Canvas Interior */}
                         <div className={cn(
                             'subtle-scroll relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto overscroll-contain',
@@ -1186,7 +1331,15 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                     <span className="grid size-14 place-items-center rounded-full bg-primary/10 text-primary">
                                         <CheckCircle2 className="size-7" />
                                     </span>
-                                    <h2 className="text-2xl font-semibold tracking-tight text-label-1">{__('Thank you for joining!')}</h2>
+                                    <h2 className="text-2xl font-semibold tracking-tight text-label-1">
+                                        {isOnboarding ? __('Onboarding session completed!') : __('Thank you for joining!')}
+                                    </h2>
+                                    {concluded.lmsLessonCompleted && (
+                                        <Badge variant="success" className="gap-1.5" data-testid="lms-lesson-completed-badge">
+                                            <GraduationCap className="size-3.5" />
+                                            {__('Lesson automatically completed in your course')}
+                                        </Badge>
+                                    )}
                                     <p className="text-sm leading-relaxed text-label-2">{concluded.summary}</p>
                                     {allLinks.length > 0 && (
                                         <div className="mt-1 flex flex-wrap justify-center gap-2">

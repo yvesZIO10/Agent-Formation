@@ -47,6 +47,21 @@ final class Webinars
     public const MODE_LIVE_DEMO = 'live_demo';
     public const DEMO_MODES = [self::MODE_LIVE_DEMO];
 
+    public const AGENT_SALES = 'sales';
+    public const AGENT_ONBOARDING = 'onboarding';
+    public const AGENT_WEBINAR = 'webinar';
+    public const AGENT_MODES = [self::AGENT_SALES, self::AGENT_ONBOARDING, self::AGENT_WEBINAR];
+
+    public const STAGE_LIVE_APP = 'live_app';
+    public const STAGE_PDF_DECK = 'pdf_deck';
+    public const STAGE_HYBRID = 'hybrid';
+    public const STAGE_TYPES = [self::STAGE_LIVE_APP, self::STAGE_PDF_DECK, self::STAGE_HYBRID];
+
+    public const VISIBILITY_PUBLIC = 'public';
+    public const VISIBILITY_WORKSPACE = 'workspace';
+    public const VISIBILITY_BOTH = 'both';
+    public const VISIBILITIES = [self::VISIBILITY_PUBLIC, self::VISIBILITY_WORKSPACE, self::VISIBILITY_BOTH];
+
     public const SLIDE_THEMES = ['editorial_light', 'executive_dark', 'brand_gradient', 'split_contrast', 'bento_soft', 'minimal_paper'];
     public const SLIDE_LAYOUTS = ['hero', 'split_media', 'kpi_grid', 'cards_grid', 'full_media', 'comparison', 'freeform'];
     public const SLIDE_BLOCK_TYPES = ['heading', 'text', 'bullets', 'metrics', 'library_video', 'image', 'quote', 'poll', 'cta'];
@@ -58,10 +73,19 @@ final class Webinars
         'Ne pas soumettre de formulaires irréversibles ou envoyer d’e-mails externes',
     ];
 
+    /** @var list<string> */
+    public const DEFAULT_ONBOARDING_FORBIDDEN_ACTIONS = [
+        'Ne jamais saisir de mot de passe, d’e-mail personnel, de téléphone ou de coordonnées bancaires',
+        'Ne jamais supprimer de données, annuler un abonnement ou valider un paiement à la place de l’utilisateur',
+        'Toujours passer la main à l’utilisateur sur les étapes marquées "Utilisateur"',
+    ];
+
     public const SLIDES_MAX = 40;
     public const TITLE_MAX = 160;
     public const SUBTITLE_MAX = 260;
     public const DEFAULT_AGENT_NAME = 'Aria';
+    public const DEFAULT_ONBOARDING_AGENT_NAME = 'Alex';
+    public const DEFAULT_WEBINAR_AGENT_NAME = 'Clara';
     public const DEFAULT_LANGUAGE = 'fr';
     public const DEFAULT_HOT_THRESHOLD = 70;
     public const LANGUAGES = ['fr', 'en', 'es', 'de', 'it', 'pt', 'nl', 'ar', 'ja', 'zh'];
@@ -71,6 +95,12 @@ final class Webinars
         ['id' => 'use_case', 'key' => 'use_case', 'label' => 'Quel problème principal cherchez-vous à résoudre ?', 'required' => true],
         ['id' => 'budget', 'key' => 'budget', 'label' => 'Avez-vous déjà un budget ou un outil actuel à remplacer ?', 'required' => false],
         ['id' => 'timeline', 'key' => 'timeline', 'label' => 'Dans quel délai souhaitez-vous lancer ce projet ?', 'required' => true],
+    ];
+    /** @var list<array{id:string,key:string,label:string,required:bool}> */
+    public const DEFAULT_ONBOARDING_QUESTIONS = [
+        ['id' => 'role_goal', 'key' => 'role_goal', 'label' => 'Quel est votre rôle et votre objectif principal avec cet outil ?', 'required' => true],
+        ['id' => 'priority_workflow', 'key' => 'priority_workflow', 'label' => 'Quelle action souhaitez-vous maîtriser en priorité aujourd’hui ?', 'required' => true],
+        ['id' => 'confidence_check', 'key' => 'confidence_check', 'label' => 'Vous sentez-vous autonome sur les étapes parcourues ou souhaitez-vous revoir un point ?', 'required' => false],
     ];
     /** OpenAI GPT-Live WebRTC & signed video URL ceiling (60 min). */
     public const DURATION_MIN = 5;
@@ -161,7 +191,13 @@ final class Webinars
         $title = self::requireTitle($input['title'] ?? null);
         $subtitle = self::optionalText($input['subtitle'] ?? null, self::SUBTITLE_MAX);
         $description = self::optionalText($input['description'] ?? null, 8000);
-        $scheduleMode = self::scheduleMode($input['schedule_mode'] ?? self::SCHEDULE_FIXED);
+        $agentMode = self::cleanAgentMode($input['agent_mode'] ?? self::AGENT_SALES);
+        $defaultStage = $agentMode === self::AGENT_WEBINAR ? self::STAGE_PDF_DECK : self::STAGE_LIVE_APP;
+        $stageType = self::cleanStageType($input['stage_type'] ?? $defaultStage);
+        $defaultVisibility = $agentMode === self::AGENT_ONBOARDING ? self::VISIBILITY_WORKSPACE : self::VISIBILITY_PUBLIC;
+        $visibility = self::cleanVisibility($input['visibility'] ?? $defaultVisibility);
+        $defaultSchedule = $agentMode === self::AGENT_WEBINAR ? self::SCHEDULE_FIXED : self::SCHEDULE_EVERGREEN;
+        $scheduleMode = self::scheduleMode($input['schedule_mode'] ?? $defaultSchedule);
         $startsAt = self::parseSqlDate($input['starts_at'] ?? null);
         $durationMin = self::durationMin($input['duration_min'] ?? $fallbackDuration);
         $timezone = self::timezone($input['timezone'] ?? $fallbackTimezone);
@@ -171,31 +207,40 @@ final class Webinars
             array_key_exists('presenter_instructions', $input) ? $input['presenter_instructions'] : $defaults['presenter_instructions'],
             6000,
         );
-        $defaultCta = ($defaults['cta_label'] || $defaults['cta_url'])
+        $defaultCta = ($agentMode !== self::AGENT_ONBOARDING && ($defaults['cta_label'] || $defaults['cta_url']))
             ? ['label' => $defaults['cta_label'] ?? '', 'url' => $defaults['cta_url'] ?? '']
             : null;
         $cta = self::cleanCta(array_key_exists('cta', $input) ? $input['cta'] : $defaultCta);
         $mcpPolicy = self::cleanMcpPolicy($input['mcp_policy'] ?? null);
         $courseIdBytes = $this->resolveWorkspaceCourseId($workspace, $input['course_id'] ?? null);
-        $agentName = self::cleanAgentName($input['agent_name'] ?? self::DEFAULT_AGENT_NAME);
+        $defaultAgentName = match ($agentMode) {
+            self::AGENT_ONBOARDING => self::DEFAULT_ONBOARDING_AGENT_NAME,
+            self::AGENT_WEBINAR => self::DEFAULT_WEBINAR_AGENT_NAME,
+            default => self::DEFAULT_AGENT_NAME,
+        };
+        $agentName = self::cleanAgentName($input['agent_name'] ?? $defaultAgentName);
         $language = self::cleanLanguage($input['language'] ?? self::DEFAULT_LANGUAGE);
         $productUrl = self::cleanProductUrl($input['product_url'] ?? null);
-        $liveDemoConfig = self::cleanLiveDemoConfig($input['live_demo_config'] ?? null, $productUrl, null);
+        $liveDemoConfig = self::cleanLiveDemoConfig($input['live_demo_config'] ?? null, $productUrl, null, $agentMode);
         if ($productUrl === null && !empty($liveDemoConfig['target_url'])) {
             $productUrl = (string) $liveDemoConfig['target_url'];
         }
         $demoMode = self::MODE_LIVE_DEMO;
         $livePolls = self::cleanLivePolls($input['live_polls'] ?? null);
         $demoPlan = self::optionalText($input['demo_plan'] ?? null, 8000);
+        $defaultQuestions = $agentMode === self::AGENT_ONBOARDING
+            ? self::DEFAULT_ONBOARDING_QUESTIONS
+            : ($agentMode === self::AGENT_WEBINAR ? [] : self::DEFAULT_QUALIFICATION_QUESTIONS);
         $qualificationQuestions = array_key_exists('qualification_questions', $input)
             ? self::cleanQualificationQuestions($input['qualification_questions'])
-            : self::DEFAULT_QUALIFICATION_QUESTIONS;
+            : $defaultQuestions;
         $smartLinks = self::cleanSmartLinks($input['smart_links'] ?? null);
         $hotThreshold = self::cleanHotThreshold($input['hot_score_threshold'] ?? self::DEFAULT_HOT_THRESHOLD);
         $kbFolderIdBytes = $this->resolveWorkspaceKbFolderId($workspace, $input['kb_folder_id'] ?? null);
         $kbItemIds = array_key_exists('kb_item_ids', $input)
             ? $this->resolveWorkspaceKbItemIds($workspace, $input['kb_item_ids'])
             : null;
+        $deckKbItemIdBytes = $this->resolveWorkspaceKbItemId($workspace, $input['deck_kb_item_id'] ?? null);
         $embedConfig = self::cleanEmbedConfig($input['embed_config'] ?? null);
 
         $id = Uuid::uuid7();
@@ -220,6 +265,9 @@ final class Webinars
             'agent_name' => $agentName,
             'language' => $language,
             'demo_mode' => $demoMode,
+            'agent_mode' => $agentMode,
+            'stage_type' => $stageType,
+            'visibility' => $visibility,
             'product_url' => $productUrl,
             'live_demo_config_json' => json_encode($liveDemoConfig, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'live_polls_json' => json_encode($livePolls, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -229,6 +277,7 @@ final class Webinars
             'hot_score_threshold' => $hotThreshold,
             'kb_folder_id' => $kbFolderIdBytes,
             'kb_item_ids_json' => $kbItemIds === null ? null : json_encode($kbItemIds, JSON_THROW_ON_ERROR),
+            'deck_kb_item_id' => $deckKbItemIdBytes,
             'embed_config_json' => $embedConfig === [] ? null : json_encode($embedConfig, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'presenter_instructions' => $instructions,
             'cta_json' => $cta === null ? null : json_encode($cta, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -243,6 +292,7 @@ final class Webinars
             'created_by' => ParameterType::BINARY,
             'course_id' => ParameterType::BINARY,
             'kb_folder_id' => ParameterType::BINARY,
+            'deck_kb_item_id' => ParameterType::BINARY,
         ]);
 
         if (isset($input['slides']) && is_array($input['slides']) && $input['slides'] !== []) {
@@ -321,6 +371,15 @@ final class Webinars
         if (array_key_exists('demo_mode', $changes)) {
             $updates['demo_mode'] = self::MODE_LIVE_DEMO;
         }
+        if (array_key_exists('agent_mode', $changes)) {
+            $updates['agent_mode'] = self::cleanAgentMode($changes['agent_mode']);
+        }
+        if (array_key_exists('stage_type', $changes)) {
+            $updates['stage_type'] = self::cleanStageType($changes['stage_type']);
+        }
+        if (array_key_exists('visibility', $changes)) {
+            $updates['visibility'] = self::cleanVisibility($changes['visibility']);
+        }
         if (array_key_exists('product_url', $changes)) {
             $updates['product_url'] = self::cleanProductUrl($changes['product_url']);
         }
@@ -335,10 +394,12 @@ final class Webinars
             $incomingCfg = array_key_exists('live_demo_config', $changes)
                 ? $changes['live_demo_config']
                 : (is_array($existingRawCfg) ? $existingRawCfg : []);
+            $effectiveAgentMode = (string) ($updates['agent_mode'] ?? $current['agent_mode'] ?? self::AGENT_SALES);
             $cleanedCfg = self::cleanLiveDemoConfig(
                 $incomingCfg,
                 is_string($fallbackUrl) ? $fallbackUrl : null,
                 is_array($existingRawCfg) ? $existingRawCfg : null,
+                $effectiveAgentMode,
             );
             $updates['live_demo_config_json'] = json_encode($cleanedCfg, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             if (!array_key_exists('product_url', $updates) && !empty($cleanedCfg['target_url'])) {
@@ -371,6 +432,10 @@ final class Webinars
             $kbItemIds = $this->resolveWorkspaceKbItemIds($workspace, $changes['kb_item_ids']);
             $updates['kb_item_ids_json'] = $kbItemIds === null ? null : json_encode($kbItemIds, JSON_THROW_ON_ERROR);
         }
+        if (array_key_exists('deck_kb_item_id', $changes)) {
+            $updates['deck_kb_item_id'] = $this->resolveWorkspaceKbItemId($workspace, $changes['deck_kb_item_id']);
+            $types['deck_kb_item_id'] = ParameterType::BINARY;
+        }
         if (array_key_exists('embed_config', $changes)) {
             $ec = self::cleanEmbedConfig($changes['embed_config']);
             $updates['embed_config_json'] = $ec === [] ? null : json_encode($ec, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -397,11 +462,13 @@ final class Webinars
             }
             $effectiveDemoPlan = array_key_exists('demo_plan', $updates) ? $updates['demo_plan'] : ($current['demo_plan'] ?? null);
             $effectiveProductUrl = array_key_exists('product_url', $updates) ? $updates['product_url'] : ($current['product_url'] ?? null);
+            $effectiveDeckId = array_key_exists('deck_kb_item_id', $updates) ? $updates['deck_kb_item_id'] : ($current['deck_kb_item_id'] ?? null);
             $hasContent = count($current['slides']) > 0
                 || (is_string($effectiveDemoPlan) && trim($effectiveDemoPlan) !== '')
-                || (is_string($effectiveProductUrl) && trim($effectiveProductUrl) !== '');
+                || (is_string($effectiveProductUrl) && trim($effectiveProductUrl) !== '')
+                || ($effectiveDeckId !== null && $effectiveDeckId !== '');
             if (in_array($status, [self::SCHEDULED, self::LIVE], true) && !$hasContent) {
-                throw new InvalidArgumentException('Configurez l’URL de votre application ou un plan de démo avant d’activer cet agent.');
+                throw new InvalidArgumentException('Configurez l’URL de votre application, un document PDF ou un plan avant d’activer cet agent.');
             }
             $effectiveMode = $updates['schedule_mode'] ?? $current['schedule_mode'];
             $effectiveStart = array_key_exists('starts_at', $updates) ? $updates['starts_at'] : ($current['starts_at'] ? gmdate('Y-m-d H:i:s', (int) $current['starts_at']) : null);
@@ -494,6 +561,10 @@ final class Webinars
             'agent_name' => $source['agent_name'],
             'language' => $source['language'],
             'demo_mode' => self::MODE_LIVE_DEMO,
+            'agent_mode' => $source['agent_mode'] ?? self::AGENT_SALES,
+            'stage_type' => $source['stage_type'] ?? self::STAGE_LIVE_APP,
+            'visibility' => $source['visibility'] ?? self::VISIBILITY_PUBLIC,
+            'deck_kb_item_id' => $source['deck_kb_item_id'] ?? null,
             'product_url' => $source['product_url'],
             'live_demo_config' => $source['live_demo_config'] ?? null,
             'live_polls' => $source['live_polls'] ?? [],
@@ -700,7 +771,7 @@ final class Webinars
 
         $rows = $this->db->fetchAllAssociative(
             "SELECT id, email, first_name, last_name, company_name, source, registered_at, attended_at, left_at, cta_clicked_at,
-                    qualification_score, qualification_tier, qualification_answers_json, ai_summary_json, shared_links_json, recording_url
+                    qualification_score, qualification_tier, qualification_answers_json, completed_steps_json, ai_summary_json, shared_links_json, recording_url
              FROM webinar_registration
              WHERE webinar_id = ? AND workspace_id = ? AND source <> 'dry_run'
              ORDER BY registered_at DESC
@@ -747,6 +818,17 @@ final class Webinars
         $scoreSum = 0;
         $scoreCount = 0;
         $registrants = [];
+        $objectionCounts = [];
+        $questionSamples = [];
+        $guideSteps = is_array($detail['live_demo_config']['guide_steps'] ?? null)
+            ? array_values($detail['live_demo_config']['guide_steps'])
+            : [];
+        $stepCompletedCounts = [];
+        foreach ($guideSteps as $gs) {
+            if (is_array($gs) && !empty($gs['id'])) {
+                $stepCompletedCounts[(string) $gs['id']] = 0;
+            }
+        }
 
         foreach ($rows as $r) {
             $rid = Uuid::fromBytes($r['id'])->toString();
@@ -756,6 +838,14 @@ final class Webinars
             $dur = ($attendedAt !== null && $leftAt !== null && $leftAt > $attendedAt) ? ($leftAt - $attendedAt) : 0;
             $regTurns = $turnsByReg[$rid] ?? [];
             $dialogTurns = count(array_filter($regTurns, static fn(array $t): bool => in_array($t['kind'], ['participant_q', 'presenter_a'], true)));
+            foreach ($regTurns as $rt) {
+                if ($rt['kind'] === 'participant_q') {
+                    $qNorm = trim((string) $rt['content']);
+                    if (mb_strlen($qNorm) >= 8 && count($questionSamples) < 40) {
+                        $questionSamples[] = mb_substr($qNorm, 0, 180);
+                    }
+                }
+            }
 
             if ($attendedAt !== null) {
                 $attendees++;
@@ -774,9 +864,36 @@ final class Webinars
             $qAnswers = is_string($r['qualification_answers_json'] ?? null)
                 ? json_decode($r['qualification_answers_json'], true)
                 : [];
+            $completedSteps = is_string($r['completed_steps_json'] ?? null)
+                ? json_decode($r['completed_steps_json'], true)
+                : [];
+            $completedSteps = is_array($completedSteps) ? array_values($completedSteps) : [];
+            $doneStepIds = [];
+            foreach ($completedSteps as $cs) {
+                if (is_array($cs) && !empty($cs['step_id']) && (($cs['status'] ?? 'completed') === 'completed')) {
+                    $doneStepIds[(string) $cs['step_id']] = true;
+                }
+            }
+            foreach (array_keys($doneStepIds) as $sid) {
+                if (array_key_exists($sid, $stepCompletedCounts)) {
+                    $stepCompletedCounts[$sid]++;
+                }
+            }
             $aiSummary = is_string($r['ai_summary_json'] ?? null)
                 ? json_decode($r['ai_summary_json'], true)
                 : null;
+            if (is_array($aiSummary) && is_array($aiSummary['objections'] ?? null)) {
+                foreach ($aiSummary['objections'] as $obj) {
+                    if (is_string($obj) && trim($obj) !== '') {
+                        $cleanObj = mb_substr(trim($obj), 0, 140);
+                        $keyObj = mb_strtolower($cleanObj);
+                        if (!isset($objectionCounts[$keyObj])) {
+                            $objectionCounts[$keyObj] = ['label' => $cleanObj, 'count' => 0];
+                        }
+                        $objectionCounts[$keyObj]['count']++;
+                    }
+                }
+            }
             $sharedLinks = is_string($r['shared_links_json'] ?? null)
                 ? json_decode($r['shared_links_json'], true)
                 : [];
@@ -830,6 +947,7 @@ final class Webinars
                 'qualification_score' => $score,
                 'qualification_tier' => $tier,
                 'qualification_answers' => is_array($qAnswers) ? $qAnswers : [],
+                'completed_steps' => $completedSteps,
                 'ai_summary' => is_array($aiSummary) ? $aiSummary : null,
                 'shared_links' => $sharedLinks,
                 'recording_url' => is_string($r['recording_url'] ?? null) ? $r['recording_url'] : null,
@@ -871,8 +989,43 @@ final class Webinars
         $avgDurationMin = $durationSamples > 0 ? round(($durationSum / $durationSamples) / 60, 1) : 0.0;
         $avgScore = $scoreCount > 0 ? (int) round($scoreSum / $scoreCount) : null;
 
+        usort($objectionCounts, static fn(array $a, array $b): int => $b['count'] <=> $a['count']);
+        $topObjections = array_map(
+            static fn(array $item): array => [
+                'label' => $item['label'],
+                'count' => $item['count'],
+                'pct' => $attendees > 0 ? (int) round(($item['count'] / $attendees) * 100) : 0,
+            ],
+            array_slice(array_values($objectionCounts), 0, 6),
+        );
+
+        $stepDropoff = [];
+        $prevStepCount = $attendees;
+        foreach ($guideSteps as $idx => $gs) {
+            if (!is_array($gs)) {
+                continue;
+            }
+            $sid = (string) ($gs['id'] ?? ('step_' . ($idx + 1)));
+            $completed = $stepCompletedCounts[$sid] ?? 0;
+            $completionPct = $attendees > 0 ? (int) round(($completed / $attendees) * 100) : 0;
+            $dropFromPrev = $prevStepCount > 0 ? max(0, (int) round((($prevStepCount - $completed) / $prevStepCount) * 100)) : 0;
+            $stepDropoff[] = [
+                'id' => $sid,
+                'position' => $idx + 1,
+                'title' => (string) ($gs['title'] ?? ('Étape ' . ($idx + 1))),
+                'actor' => ($gs['actor'] ?? 'agent') === 'user' ? 'user' : 'agent',
+                'completed_count' => $completed,
+                'completion_rate' => $completionPct,
+                'dropoff_rate' => $dropFromPrev,
+            ];
+            $prevStepCount = $completed;
+        }
+
+        $activationRate = $attendees > 0 ? round(($hotCount / $attendees) * 100, 1) : 0.0;
+
         return [
             'webinar_id' => $detail['id'],
+            'agent_mode' => $detail['agent_mode'] ?? self::AGENT_SALES,
             'status' => $detail['status'],
             'has_replay' => $detail['has_replay'],
             'metrics' => [
@@ -885,6 +1038,8 @@ final class Webinars
                 'avg_duration_min' => $avgDurationMin,
                 'questions_count' => $questionsCount,
                 'hot_leads' => $hotCount,
+                'activated_count' => $hotCount,
+                'activation_rate' => $activationRate,
                 'engaged_demos' => $engagedDemos,
                 'links_opened' => $linksOpened,
                 'avg_score' => $avgScore,
@@ -907,6 +1062,9 @@ final class Webinars
                 'avg_score' => $avgScore,
                 'hot_threshold' => $hotThreshold,
             ],
+            'top_objections' => $topObjections,
+            'top_questions' => array_slice(array_values(array_unique($questionSamples)), 0, 8),
+            'step_dropoff' => $stepDropoff,
             'polls' => $this->pollSummary($widBytes, $wsBytes),
             'registrants' => $registrants,
         ];
@@ -974,7 +1132,8 @@ final class Webinars
         $wsBytes = $workspace->getId()->getValue()->getBytes();
         $widBytes = Uuid::fromString($id)->getBytes();
         $row = $this->db->fetchAssociative(
-            'SELECT id, slug, title, subtitle, description, status, schedule_mode, starts_at, duration_min, timezone, cta_json, replay_json
+            'SELECT id, slug, title, subtitle, description, status, schedule_mode, starts_at, duration_min, timezone,
+                    agent_name, agent_mode, stage_type, visibility, product_url, live_demo_config_json, cta_json, replay_json
              FROM webinar
              WHERE id = ? AND workspace_id = ?',
             [$widBytes, $wsBytes],
@@ -995,19 +1154,30 @@ final class Webinars
 
         $cta = is_string($row['cta_json']) ? json_decode($row['cta_json'], true) : null;
         $replay = is_string($row['replay_json']) ? json_decode($row['replay_json'], true) : null;
+        $rawLiveCfg = is_string($row['live_demo_config_json'] ?? null) ? json_decode($row['live_demo_config_json'], true) : [];
+        $onboardingSteps = is_array($rawLiveCfg['guide_steps'] ?? null) ? array_values($rawLiveCfg['guide_steps']) : [];
+        $agentMode = self::cleanAgentMode($row['agent_mode'] ?? self::AGENT_SALES);
+        $autoComplete = array_key_exists('auto_complete_lesson', is_array($rawLiveCfg) ? $rawLiveCfg : [])
+            ? (bool) $rawLiveCfg['auto_complete_lesson']
+            : ($agentMode === self::AGENT_ONBOARDING);
         $slug = (string) $row['slug'];
 
         $registered = false;
         $attended = false;
+        $score = null;
+        $completedSteps = [];
         if ($learner !== null) {
             $reg = $this->db->fetchAssociative(
-                "SELECT attended_at FROM webinar_registration WHERE webinar_id = ? AND workspace_id = ? AND (user_id = ? OR email = ?) AND source <> 'dry_run' LIMIT 1",
+                "SELECT attended_at, qualification_score, completed_steps_json FROM webinar_registration WHERE webinar_id = ? AND workspace_id = ? AND (user_id = ? OR email = ?) AND source <> 'dry_run' LIMIT 1",
                 [$widBytes, $wsBytes, $learner->getId()->getValue()->getBytes(), strtolower(trim($learner->getEmail()->value))],
                 [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
             );
             if ($reg !== false) {
                 $registered = true;
                 $attended = $reg['attended_at'] !== null;
+                $score = $reg['qualification_score'] === null ? null : (int) $reg['qualification_score'];
+                $decodedSteps = is_string($reg['completed_steps_json'] ?? null) ? json_decode($reg['completed_steps_json'], true) : [];
+                $completedSteps = is_array($decodedSteps) ? array_values($decodedSteps) : [];
             }
         }
 
@@ -1019,6 +1189,15 @@ final class Webinars
             'subtitle' => is_string($row['subtitle']) ? $row['subtitle'] : null,
             'description' => is_string($row['description']) ? $row['description'] : '',
             'status' => (string) $row['status'],
+            'agent_name' => is_string($row['agent_name'] ?? null) && trim($row['agent_name']) !== ''
+                ? trim($row['agent_name'])
+                : ($agentMode === self::AGENT_ONBOARDING ? self::DEFAULT_ONBOARDING_AGENT_NAME : self::DEFAULT_AGENT_NAME),
+            'agent_mode' => $agentMode,
+            'stage_type' => self::cleanStageType($row['stage_type'] ?? self::STAGE_LIVE_APP),
+            'visibility' => self::cleanVisibility($row['visibility'] ?? self::VISIBILITY_PUBLIC),
+            'product_url' => is_string($row['product_url'] ?? null) ? $row['product_url'] : null,
+            'onboarding_steps' => $onboardingSteps,
+            'auto_complete_lesson' => $autoComplete,
             'schedule_mode' => (string) $row['schedule_mode'],
             'starts_at' => self::ts($row['starts_at']),
             'duration_min' => (int) $row['duration_min'],
@@ -1028,6 +1207,8 @@ final class Webinars
             'replay' => is_array($replay) ? $replay : null,
             'registered' => $registered,
             'attended' => $attended,
+            'qualification_score' => $score,
+            'completed_steps' => $completedSteps,
             'agenda' => array_map(static function (array $s): array {
                 $content = is_array($decoded = is_string($s['content_json']) ? json_decode($s['content_json'], true) : []) ? $decoded : [];
 
@@ -1041,6 +1222,86 @@ final class Webinars
                 ];
             }, $slides),
         ];
+    }
+
+    /**
+     * Active internal onboarding agents exposed directly in the employee E-learning Catalogue.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function catalogueOnboardingAgents(WorkspaceEntity $workspace, UserEntity $learner): array
+    {
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT id, slug, title, subtitle, description, status, duration_min, agent_name, language, product_url, visibility, live_demo_config_json, hot_score_threshold
+             FROM webinar
+             WHERE workspace_id = ?
+               AND agent_mode = 'onboarding'
+               AND status IN ('scheduled', 'live')
+               AND visibility IN ('workspace', 'both')
+             ORDER BY updated_at DESC",
+            [$wsBytes],
+            [ParameterType::BINARY],
+        );
+
+        $learnerBytes = $learner->getId()->getValue()->getBytes();
+        $learnerEmail = strtolower(trim($learner->getEmail()->value));
+        $out = [];
+
+        foreach ($rows as $row) {
+            $rawCfg = is_string($row['live_demo_config_json'] ?? null) ? json_decode($row['live_demo_config_json'], true) : [];
+            $cfg = is_array($rawCfg) ? $rawCfg : [];
+            if (array_key_exists('show_in_catalogue', $cfg) && !$cfg['show_in_catalogue']) {
+                continue;
+            }
+            $steps = is_array($cfg['guide_steps'] ?? null) ? array_values($cfg['guide_steps']) : [];
+            $reg = $this->db->fetchAssociative(
+                "SELECT attended_at, left_at, qualification_score, completed_steps_json
+                 FROM webinar_registration
+                 WHERE webinar_id = ? AND workspace_id = ? AND (user_id = ? OR email = ?) AND source <> 'dry_run'
+                 ORDER BY registered_at DESC
+                 LIMIT 1",
+                [$row['id'], $wsBytes, $learnerBytes, $learnerEmail],
+                [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+            );
+            $doneSteps = 0;
+            $score = null;
+            $attended = false;
+            $completed = false;
+            if ($reg !== false) {
+                $attended = $reg['attended_at'] !== null;
+                $score = $reg['qualification_score'] === null ? null : (int) $reg['qualification_score'];
+                $decoded = is_string($reg['completed_steps_json'] ?? null) ? json_decode($reg['completed_steps_json'], true) : [];
+                if (is_array($decoded)) {
+                    foreach ($decoded as $st) {
+                        if (is_array($st) && (($st['status'] ?? 'completed') === 'completed')) {
+                            $doneSteps++;
+                        }
+                    }
+                }
+                $threshold = isset($row['hot_score_threshold']) ? (int) $row['hot_score_threshold'] : self::DEFAULT_HOT_THRESHOLD;
+                $completed = $reg['left_at'] !== null && ($score === null || $score >= $threshold || (count($steps) > 0 && $doneSteps >= count($steps)));
+            }
+
+            $out[] = [
+                'id' => Uuid::fromBytes($row['id'])->toString(),
+                'slug' => (string) $row['slug'],
+                'title' => (string) $row['title'],
+                'subtitle' => is_string($row['subtitle']) ? $row['subtitle'] : null,
+                'description' => is_string($row['description']) ? $row['description'] : '',
+                'agent_name' => is_string($row['agent_name'] ?? null) && trim($row['agent_name']) !== '' ? trim($row['agent_name']) : self::DEFAULT_ONBOARDING_AGENT_NAME,
+                'language' => is_string($row['language'] ?? null) ? (string) $row['language'] : self::DEFAULT_LANGUAGE,
+                'duration_min' => (int) $row['duration_min'],
+                'product_url' => is_string($row['product_url'] ?? null) ? $row['product_url'] : null,
+                'steps_count' => count($steps),
+                'steps_done' => min(count($steps), $doneSteps),
+                'attended' => $attended,
+                'completed' => $completed,
+                'score' => $score,
+            ];
+        }
+
+        return $out;
     }
 
     /**
@@ -1282,6 +1543,10 @@ final class Webinars
                 ? trim($row['language'])
                 : self::DEFAULT_LANGUAGE,
             'demo_mode' => self::MODE_LIVE_DEMO,
+            'agent_mode' => self::cleanAgentMode($row['agent_mode'] ?? self::AGENT_SALES),
+            'stage_type' => self::cleanStageType($row['stage_type'] ?? self::STAGE_LIVE_APP),
+            'visibility' => self::cleanVisibility($row['visibility'] ?? self::VISIBILITY_PUBLIC),
+            'deck_kb_item_id' => is_string($row['deck_kb_item_id'] ?? null) ? Uuid::fromBytes($row['deck_kb_item_id'])->toString() : null,
             'product_url' => is_string($row['product_url'] ?? null) && trim($row['product_url']) !== ''
                 ? trim($row['product_url'])
                 : null,
@@ -1370,15 +1635,21 @@ final class Webinars
             ? json_decode($row['kb_item_ids_json'], true)
             : null;
 
+        $agentMode = self::cleanAgentMode($row['agent_mode'] ?? self::AGENT_SALES);
+        $defaultQuestions = $agentMode === self::AGENT_ONBOARDING
+            ? self::DEFAULT_ONBOARDING_QUESTIONS
+            : ($agentMode === self::AGENT_WEBINAR ? [] : self::DEFAULT_QUALIFICATION_QUESTIONS);
+
         return $this->summaryView($row) + [
             'description' => is_string($row['description']) ? $row['description'] : '',
             'demo_plan' => is_string($row['demo_plan'] ?? null) ? $row['demo_plan'] : '',
             'live_demo_config' => self::publicLiveDemoConfig(
                 is_array($rawLiveDemoConfig) ? $rawLiveDemoConfig : null,
                 is_string($row['product_url'] ?? null) ? $row['product_url'] : null,
+                $agentMode,
             ),
             'live_polls' => is_array($livePolls) ? array_values($livePolls) : [],
-            'qualification_questions' => is_array($qualificationQuestions) ? array_values($qualificationQuestions) : self::DEFAULT_QUALIFICATION_QUESTIONS,
+            'qualification_questions' => is_array($qualificationQuestions) ? array_values($qualificationQuestions) : $defaultQuestions,
             'smart_links' => is_array($smartLinks) ? array_values($smartLinks) : [],
             'kb_folder_id' => is_string($row['kb_folder_id'] ?? null) ? Uuid::fromBytes($row['kb_folder_id'])->toString() : null,
             'kb_item_ids' => is_array($kbItemIds) ? array_values(array_filter($kbItemIds, 'is_string')) : null,
@@ -1457,6 +1728,27 @@ final class Webinars
         }
 
         return $cleanIds;
+    }
+
+    private function resolveWorkspaceKbItemId(WorkspaceEntity $workspace, mixed $raw): ?string
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (!is_string($raw) || !Uuid::isValid(trim($raw))) {
+            throw new InvalidArgumentException('Identifiant de document de présentation invalide.');
+        }
+        $bytes = Uuid::fromString(trim($raw))->getBytes();
+        $exists = (bool) $this->db->fetchOne(
+            'SELECT 1 FROM kb_item WHERE id = ? AND workspace_id = ?',
+            [$bytes, $workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$exists) {
+            throw new InvalidArgumentException('Document introuvable dans la base de connaissances de cette entreprise.');
+        }
+
+        return $bytes;
     }
 
     private function resolveWorkspaceCourseId(WorkspaceEntity $workspace, mixed $raw): ?string
@@ -1824,14 +2116,39 @@ final class Webinars
         return mb_substr($lang, 0, 16);
     }
 
+    public static function cleanAgentMode(mixed $raw): string
+    {
+        $m = is_string($raw) ? strtolower(trim($raw)) : self::AGENT_SALES;
+
+        return in_array($m, self::AGENT_MODES, true) ? $m : self::AGENT_SALES;
+    }
+
+    public static function cleanStageType(mixed $raw): string
+    {
+        $s = is_string($raw) ? strtolower(trim($raw)) : self::STAGE_LIVE_APP;
+
+        return in_array($s, self::STAGE_TYPES, true) ? $s : self::STAGE_LIVE_APP;
+    }
+
+    public static function cleanVisibility(mixed $raw): string
+    {
+        $v = is_string($raw) ? strtolower(trim($raw)) : self::VISIBILITY_PUBLIC;
+
+        return in_array($v, self::VISIBILITIES, true) ? $v : self::VISIBILITY_PUBLIC;
+    }
+
     /**
      * Validates and sanitizes live software piloting configuration, encrypting any newly provided sandbox password.
      *
      * @param array<string,mixed>|null $existingRaw
      * @return array<string,mixed>
      */
-    private static function cleanLiveDemoConfig(mixed $raw, ?string $fallbackProductUrl, ?array $existingRaw): array
-    {
+    private static function cleanLiveDemoConfig(
+        mixed $raw,
+        ?string $fallbackProductUrl,
+        ?array $existingRaw,
+        string $agentMode = self::AGENT_SALES,
+    ): array {
         $in = is_array($raw) ? $raw : [];
         $targetUrl = array_key_exists('target_url', $in)
             ? self::cleanProductUrl($in['target_url'])
@@ -1870,18 +2187,22 @@ final class Webinars
                 $title = is_string($st['title'] ?? null) ? mb_substr(trim($st['title']), 0, 140) : '';
                 $goal = is_string($st['goal'] ?? null) ? mb_substr(trim($st['goal']), 0, 400) : '';
                 $urlHint = is_string($st['url_hint'] ?? null) ? mb_substr(trim($st['url_hint']), 0, 260) : '';
+                $actor = ($st['actor'] ?? 'agent') === 'user' ? 'user' : 'agent';
                 if ($title === '' && $goal === '') {
                     continue;
                 }
                 $sid = is_string($st['id'] ?? null) && trim($st['id']) !== ''
                     ? mb_substr(preg_replace('/[^a-zA-Z0-9_-]/', '', trim($st['id'])) ?: ('step_' . ($idx + 1)), 0, 48)
                     : ('step_' . ($idx + 1));
-                $guideSteps[] = ['id' => $sid, 'title' => $title ?: ('Étape ' . ($idx + 1)), 'goal' => $goal, 'url_hint' => $urlHint];
+                $guideSteps[] = ['id' => $sid, 'title' => $title ?: ('Étape ' . ($idx + 1)), 'goal' => $goal, 'url_hint' => $urlHint, 'actor' => $actor];
             }
         } elseif (is_array($existingRaw['guide_steps'] ?? null) && !array_key_exists('guide_steps', $in)) {
             $guideSteps = $existingRaw['guide_steps'];
         }
 
+        $defaultForbidden = $agentMode === self::AGENT_ONBOARDING
+            ? self::DEFAULT_ONBOARDING_FORBIDDEN_ACTIONS
+            : self::DEFAULT_FORBIDDEN_ACTIONS;
         $forbidden = [];
         if (isset($in['forbidden_actions']) && is_array($in['forbidden_actions'])) {
             foreach (array_slice($in['forbidden_actions'], 0, 15) as $fa) {
@@ -1892,7 +2213,7 @@ final class Webinars
         } elseif (is_array($existingRaw['forbidden_actions'] ?? null) && !array_key_exists('forbidden_actions', $in)) {
             $forbidden = $existingRaw['forbidden_actions'];
         } else {
-            $forbidden = self::DEFAULT_FORBIDDEN_ACTIONS;
+            $forbidden = $defaultForbidden;
         }
 
         $loginUrl = array_key_exists('login_url', $in)
@@ -1913,6 +2234,18 @@ final class Webinars
             ? mb_substr(trim((string) ($in['scoring_criteria'] ?? '')), 0, 600)
             : (is_string($existingRaw['scoring_criteria'] ?? null) ? $existingRaw['scoring_criteria'] : '');
 
+        $autoCompleteLesson = array_key_exists('auto_complete_lesson', $in)
+            ? (bool) $in['auto_complete_lesson']
+            : (array_key_exists('auto_complete_lesson', is_array($existingRaw) ? $existingRaw : [])
+                ? (bool) $existingRaw['auto_complete_lesson']
+                : ($agentMode === self::AGENT_ONBOARDING));
+
+        $showInCatalogue = array_key_exists('show_in_catalogue', $in)
+            ? (bool) $in['show_in_catalogue']
+            : (array_key_exists('show_in_catalogue', is_array($existingRaw) ? $existingRaw : [])
+                ? (bool) $existingRaw['show_in_catalogue']
+                : ($agentMode === self::AGENT_ONBOARDING));
+
         return [
             'target_url' => $targetUrl,
             'allowed_domains' => $allowed,
@@ -1928,6 +2261,8 @@ final class Webinars
             'guide_steps' => $guideSteps,
             'forbidden_actions' => $forbidden,
             'scoring_criteria' => $scoringCriteria,
+            'auto_complete_lesson' => $autoCompleteLesson,
+            'show_in_catalogue' => $showInCatalogue,
         ];
     }
 
@@ -1937,7 +2272,7 @@ final class Webinars
      * @param array<string,mixed>|null $raw
      * @return array<string,mixed>
      */
-    public static function publicLiveDemoConfig(?array $raw, ?string $fallbackProductUrl = null): array
+    public static function publicLiveDemoConfig(?array $raw, ?string $fallbackProductUrl = null, string $agentMode = self::AGENT_SALES): array
     {
         $cfg = is_array($raw) ? $raw : [];
         $target = is_string($cfg['target_url'] ?? null) && trim($cfg['target_url']) !== ''
@@ -1950,6 +2285,17 @@ final class Webinars
                 $allowed = [$host];
             }
         }
+        $steps = [];
+        if (is_array($cfg['guide_steps'] ?? null)) {
+            foreach (array_values($cfg['guide_steps']) as $st) {
+                if (is_array($st)) {
+                    $steps[] = $st + ['actor' => 'agent'];
+                }
+            }
+        }
+        $defaultForbidden = $agentMode === self::AGENT_ONBOARDING
+            ? self::DEFAULT_ONBOARDING_FORBIDDEN_ACTIONS
+            : self::DEFAULT_FORBIDDEN_ACTIONS;
 
         return [
             'target_url' => $target,
@@ -1959,11 +2305,17 @@ final class Webinars
             'login_url' => is_string($cfg['login_url'] ?? null) ? $cfg['login_url'] : null,
             'demo_username' => is_string($cfg['demo_username'] ?? null) ? $cfg['demo_username'] : '',
             'has_demo_password' => is_string($cfg['demo_password_enc'] ?? null) && $cfg['demo_password_enc'] !== '',
-            'guide_steps' => is_array($cfg['guide_steps'] ?? null) ? array_values($cfg['guide_steps']) : [],
+            'guide_steps' => $steps,
             'forbidden_actions' => is_array($cfg['forbidden_actions'] ?? null)
                 ? array_values($cfg['forbidden_actions'])
-                : self::DEFAULT_FORBIDDEN_ACTIONS,
+                : $defaultForbidden,
             'scoring_criteria' => is_string($cfg['scoring_criteria'] ?? null) ? $cfg['scoring_criteria'] : '',
+            'auto_complete_lesson' => array_key_exists('auto_complete_lesson', $cfg)
+                ? (bool) $cfg['auto_complete_lesson']
+                : ($agentMode === self::AGENT_ONBOARDING),
+            'show_in_catalogue' => array_key_exists('show_in_catalogue', $cfg)
+                ? (bool) $cfg['show_in_catalogue']
+                : ($agentMode === self::AGENT_ONBOARDING),
         ];
     }
 
