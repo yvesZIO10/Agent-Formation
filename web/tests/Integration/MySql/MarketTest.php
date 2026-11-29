@@ -43,11 +43,14 @@ final class MarketTest extends AgentTestCase
         $home = $this->json($this->request('GET', '/api/market', null))['data'];
         self::assertSame(['Bureautique', 'Word'], array_column($home['categories'], 'name'));
         self::assertSame([[$online['listing'], 'Insérer un tableau', 15000, 'Societe agent', 'Word']], array_map(static fn(array $c): array => [$c['id'], $c['title'], $c['price'], $c['company'], $c['category']], $home['courses']), 'online and published only');
+        self::assertSame(1, $home['courses'][0]['preview_count']);
         self::assertArrayNotHasKey('workspace_id', $home['courses'][0]);
 
         $titles = fn(string $query): array => array_column($this->json($this->request('GET', "/api/market?$query", null))['data']['courses'], 'title');
         self::assertSame(['Insérer un tableau'], $titles('q=tableau'));
         self::assertSame(['Insérer un tableau'], $titles('q=Apprendre'), 'the text of the shop window is searched');
+        self::assertSame(['Insérer un tableau'], $titles('q=Societe'), 'the company name is searched');
+        self::assertSame(['Insérer un tableau'], $titles('q=Bureautique'), 'the parent category name is searched');
         self::assertSame([], $titles('q=%25'), 'a % is a character, not a joker');
         self::assertSame(['Insérer un tableau'], $titles("category=$office"), 'a main category holds its sub-categories');
         self::assertSame(['Insérer un tableau'], $titles("category=$word"));
@@ -66,6 +69,8 @@ final class MarketTest extends AgentTestCase
         $course = $this->json($this->request('GET', $page, null))['data'];
         [$tutorial, $document, $text] = $course['sections'][0]['lessons'];
         self::assertSame(['Societe agent', 15000, 'Bureautique', true], [$course['company']['name'], $course['price'], $course['category']['name'], $course['on_sale']]);
+        self::assertFalse($course['own_company']);
+        self::assertTrue($this->json($this->request('GET', $page, $this->c->learner))['data']['own_company'], 'company members see own_company=true');
         self::assertSame($sale['video'], $tutorial['video_id'], 'open to all: read whole');
         self::assertArrayNotHasKey('request_id', $tutorial);
         self::assertSame(['id' => $document['id'], 'type' => 'document', 'title' => $document['title'], 'duration_ms' => null, 'locked' => true], $document, 'closed: its title only');

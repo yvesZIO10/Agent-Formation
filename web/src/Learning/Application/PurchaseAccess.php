@@ -49,6 +49,19 @@ class PurchaseAccess
         );
     }
 
+    /** Whether this person is the owner or a member of this company. */
+    public function isMember(UserEntity $user, WorkspaceEntity $workspace): bool
+    {
+        $uid = $user->getId()->getValue()->getBytes();
+        $wid = $workspace->getId()->getValue()->getBytes();
+
+        return (bool) $this->db->fetchOne(
+            'SELECT 1 FROM workspace w WHERE w.id = ? AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = w.id AND m.user_id = ?))',
+            [$wid, $uid, $uid],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+    }
+
     /** Whether the buyers of this course reach its forum and its announcements: the option of its sheet. */
     public function communityOpen(CourseEntity $course): bool
     {

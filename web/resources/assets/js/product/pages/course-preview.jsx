@@ -46,7 +46,7 @@ const kindOf = (lesson) => (lesson.type === 'link' && lesson.embed ? __('Video')
 const iconOf = (lesson) => (lesson.type === 'link' && lesson.embed ? Clapperboard : icons[lesson.type] ?? FileText);
 
 /** Numbered lessons under their section, what each is and how long it lasts, the one open marked. */
-function Sections({ course, lessons, current, onOpen, progress = {} }) {
+export function Sections({ course, lessons, current, onOpen, progress = {} }) {
     return course.sections.map((section, s) => (
         <section key={section.id} className={cn('py-2', s > 0 && 'border-t border-hairline')}>
             <div className="px-4 pb-1">
@@ -121,13 +121,13 @@ function Programme({ course, lessons, current, onOpen, progress, embedded = fals
         );
     }
     return (
-        <nav aria-label={__('Programme')} className="self-start overflow-hidden rounded-xl border border-stroke lg:sticky lg:top-4">
+        <nav aria-label={__('Programme')} className="self-start overflow-hidden rounded-xl border border-stroke bg-surface lg:sticky lg:top-20">
             <div className="border-b border-hairline px-4 py-3">
                 <h2 className="font-sans text-sm font-semibold">{__('Course content')}</h2>
                 <p className="text-xs text-label-3">{sectionLine(lessons)}</p>
                 {progress && <Done lessons={lessons} progress={progress} />}
             </div>
-            <div ref={list} className="max-h-[calc(100dvh-10rem)] overflow-y-auto">
+            <div ref={list} className="chat-scroll max-h-[calc(100dvh-11rem)] overflow-y-auto">
                 <Sections course={course} lessons={lessons} current={current} onOpen={onOpen} progress={progress} />
             </div>
         </nav>
@@ -492,7 +492,7 @@ function useVisibleRailHeight(enabled, ref) {
                 setHeight(null);
                 return;
             }
-            const top = Math.max(16, Math.round(ref.current.getBoundingClientRect().top));
+            const top = Math.max(80, Math.round(ref.current.getBoundingClientRect().top));
             setHeight(Math.max(360, window.innerHeight - top - 16));
         };
         update();
@@ -796,7 +796,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     // The page of the course, before the first lesson (with Assistant docked right beside it).
     if (!lesson) {
         const overviewBody = (
-            <div ref={top} className={cn('@container scroll-mt-6', split && 'mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 lg:py-7')}>
+            <div ref={top} className={cn('@container', split ? 'mx-auto w-full max-w-5xl scroll-mt-6 px-4 py-5 sm:px-6 lg:py-7' : 'scroll-mt-20')}>
                 {split && <UnfoldSidebar className="-mt-2 mb-3" />}
                 {banner}
                 {finished && <div className="mb-4">{finished}</div>}
@@ -896,7 +896,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     'flex min-h-0 flex-col overflow-hidden bg-surface',
                     split
                         ? 'h-[520px] shrink-0 border-t border-hairline lg:h-full lg:border-t-0'
-                        : 'h-[540px] rounded-xl border border-stroke lg:sticky lg:top-4',
+                        : 'h-[540px] rounded-xl border border-stroke lg:sticky lg:top-20',
                 )}
                 data-testid="course-assistant-rail"
             >
@@ -1012,7 +1012,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     const hasRightColumn = showDockedAssistant ? railOpen : true;
 
     const lessonColumn = (
-        <div ref={top} className={cn('grid min-w-0 content-start gap-4 scroll-mt-6', split && 'mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 lg:py-7')}>
+        <div ref={top} className={cn('grid min-w-0 content-start gap-4', split ? 'mx-auto w-full max-w-5xl scroll-mt-6 px-4 py-5 sm:px-6 lg:py-7' : 'scroll-mt-20')}>
             {split && <UnfoldSidebar className="-mt-2 mb-1" />}
             {banner}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1219,7 +1219,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     'flex min-h-0 flex-col overflow-hidden bg-surface',
                     split
                         ? 'h-[540px] shrink-0 border-t border-hairline lg:h-full lg:border-t-0'
-                        : 'h-[560px] rounded-xl border border-stroke lg:sticky lg:top-4',
+                        : 'h-[560px] rounded-xl border border-stroke lg:sticky lg:top-20',
                 )}
                 data-testid="course-assistant-rail"
             >
@@ -1249,7 +1249,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
             </aside>
         )
     ) : (
-        <aside className={cn('grid min-w-0 content-start gap-6', split && 'subtle-scroll w-full shrink-0 border-t border-hairline p-4 lg:h-full lg:w-[22rem] lg:overflow-y-auto lg:border-t-0 lg:border-l')}>
+        <aside className={cn('grid min-w-0 content-start gap-6', split ? 'subtle-scroll w-full shrink-0 border-t border-hairline p-4 lg:h-full lg:w-[22rem] lg:overflow-y-auto lg:border-t-0 lg:border-l' : 'lg:sticky lg:top-20')}>
             <Programme course={course} lessons={lessons} current={lesson.id} onOpen={openLesson} progress={progress} embedded={split} />
             {onRecord && community && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />}
         </aside>
