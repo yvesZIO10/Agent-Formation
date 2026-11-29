@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, Radio, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, Radio, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
@@ -319,7 +319,31 @@ function TutorialPicker({ tutorials, chosen, multiple, onChange }) {
 }
 
 /** A lesson, new (`lesson` is `{ type }`, in `section`) or changed: what it shows depends on its kind. */
-function LessonDialog({ lesson, section, base, coursePath, tutorials, webinars = [], onSaved, onClose }) {
+function buildPlannedLessonState(course, sectionTitle, lesson, briefOverride = null) {
+    const cleanBrief = (briefOverride ?? lesson.brief ?? '').trim();
+    return {
+        creationMode: 'course',
+        targetLesson: {
+            courseId: course.id,
+            courseTitle: course.title,
+            sectionTitle: sectionTitle || '',
+            lessonId: lesson.id,
+            lessonTitle: lesson.title,
+            brief: cleanBrief,
+        },
+        draft: __('Produce the planned lesson ":lesson" for the course ":course" (section: :section:brief), then place it directly into its slot (course_id: :cid, lesson_id: :lid) using manage_course_lessons.', {
+            lesson: lesson.title,
+            course: course.title,
+            section: sectionTitle || __('Programme'),
+            brief: cleanBrief ? ` — ${cleanBrief}` : '',
+            cid: course.id,
+            lid: lesson.id,
+        }),
+    };
+}
+
+function LessonDialog({ lesson, section, sectionTitle = '', course = null, base, coursePath, tutorials, webinars = [], onSaved, onClose }) {
+    const navigate = useNavigate();
     const fresh = !lesson.id;
     const wasPlanned = !fresh && lesson.type === 'planned';
     const [activeType, setActiveType] = useState(lesson.type);
@@ -492,7 +516,21 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, webinars =
                             />
                             <p className="text-xs text-muted-foreground">
                                 {__('Cette leçon reste marquée « À produire » et bloque la publication tant qu\'elle n\'est pas remplie.')}{' '}
-                                <Link to="/app/chat" className="font-medium text-primary hover:underline">{__('Ask the assistant to produce it')}</Link>
+                                {!fresh && course ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            onClose();
+                                            navigate('/app/chat', { state: buildPlannedLessonState(course, sectionTitle, { ...lesson, title: title || lesson.title }, brief) });
+                                        }}
+                                        className="font-medium text-primary hover:underline"
+                                        data-testid="dialog-produce-planned-btn"
+                                    >
+                                        {__('Ask the assistant to produce it')}
+                                    </button>
+                                ) : (
+                                    <Link to="/app/chat" className="font-medium text-primary hover:underline">{__('Ask the assistant to produce it')}</Link>
+                                )}
                             </p>
                         </div>
                     )}
@@ -634,6 +672,7 @@ function LessonDialog({ lesson, section, base, coursePath, tutorials, webinars =
 
 /** The programme: the sections and their lessons, moved by a drag or by the arrows. */
 function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved }) {
+    const navigate = useNavigate();
     const [editing, setEditing] = useState(null);
     const [renaming, setRenaming] = useState(null);
     const [dragged, setDragged] = useState(null);
@@ -783,7 +822,21 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                         <span className="block truncate">{lesson.title}</span>
                                         {lesson.type === 'planned' && lesson.brief && <span className="block truncate text-xs text-label-3">{lesson.brief}</span>}
                                     </span>
-                                    {lesson.type === 'planned' && <Badge variant="warning">{__('À produire')}</Badge>}
+                                    {lesson.type === 'planned' && (
+                                        <>
+                                            <Badge variant="warning">{__('À produire')}</Badge>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                className="h-7 shrink-0 gap-1 px-2.5 text-xs text-primary"
+                                                onClick={() => navigate('/app/chat', { state: buildPlannedLessonState(course, section.title, lesson) })}
+                                                data-testid="produce-planned-lesson-btn"
+                                            >
+                                                <Sparkles className="size-3" />{__('Produce with AI')}
+                                            </Button>
+                                        </>
+                                    )}
                                     {lesson.type === 'webinar' && lesson.webinar?.has_replay && <Badge variant="success">{__('Replay ready')}</Badge>}
                                     {lesson.newer_video && <Badge variant="warning">{__('New version')}</Badge>}
                                     <VideoState file={lesson.type === 'video' ? lesson.file : null} />
@@ -791,7 +844,7 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     {lesson.duration_ms ? <span className="text-xs text-label-3">{duration(lesson.duration_ms)}</span> : null}
                                     <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp /></Button>
                                     <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name down', { name: lesson.title })} disabled={index === last && place === section.lessons.length - 1} onClick={() => step(section, place, 1)}><ArrowDown /></Button>
-                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson, section: section.id })}><Pencil /></Button>
+                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson, section: section.id, sectionTitle: section.title })}><Pencil /></Button>
                                     <ConfirmDialog
                                         trigger={<Button variant="ghost" size="icon" className="size-8" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 /></Button>}
                                         title={__('Delete :name?', { name: lesson.title })}
@@ -838,6 +891,8 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                     key={editing.lesson.id ?? `new-${editing.lesson.type}`}
                     lesson={editing.lesson}
                     section={editing.section}
+                    sectionTitle={editing.sectionTitle || ''}
+                    course={course}
                     base={base}
                     coursePath={coursePath}
                     tutorials={tutorials}
@@ -1036,6 +1091,7 @@ function ScormExportCard({ coursePath, courseTitle }) {
 
 export function Course() {
     const { id } = useParams();
+    const navigate = useNavigate();
     const { role, workspace } = useSession();
     const [search] = useSearchParams();
     const [tab, setTab] = useState(search.get('tab') ?? 'programme');
@@ -1098,9 +1154,29 @@ export function Course() {
         <>
             <header className="mb-6 grid gap-3">
                 <Link to="/app/courses" className={cn(badgeLink, 'justify-self-start')}><ArrowLeft className="size-3" />{__('Courses')}</Link>
-                <div className="flex flex-wrap items-center gap-3">
-                    <h1 className="min-w-0 text-2xl font-semibold tracking-tight sm:text-3xl">{course.title}</h1>
-                    <Badge variant={courseStatusVariant[course.status]}>{courseStatusLabels()[course.status]}</Badge>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-3">
+                        <h1 className="min-w-0 text-2xl font-semibold tracking-tight sm:text-3xl">{course.title}</h1>
+                        <Badge variant={courseStatusVariant[course.status]}>{courseStatusLabels()[course.status]}</Badge>
+                    </div>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate('/app/chat', {
+                            state: {
+                                creationMode: 'course',
+                                draft: __('Read my existing course ":title" (id: :id) with read_course and help me complete or enrich its programme (fill planned lessons, add quizzes, recaps, or a live onboarding agent).', {
+                                    title: course.title,
+                                    id: course.id,
+                                }),
+                            },
+                        })}
+                        data-testid="complete-course-ai-btn"
+                    >
+                        <Sparkles className="size-3.5" />
+                        {__('Complete with AI')}
+                    </Button>
                 </div>
                 <div className="flex flex-wrap gap-1.5" role="tablist">
                     {tabs.map(([value, label]) => (

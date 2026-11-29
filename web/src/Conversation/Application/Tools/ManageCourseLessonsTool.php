@@ -50,7 +50,7 @@ final class ManageCourseLessonsTool extends TrainingTool implements ConfirmedWhe
         return [
             'name' => $this->name(),
             'description' => "Complète ou ajuste le programme d'une formation existante : "
-                . "remplit une leçon « à produire » (`fill_lesson` en passant son `lesson_id` + le type final `tutorial`/`text`/`link`/`quiz` et son contenu), "
+                . "remplit une leçon « à produire » (`fill_lesson` en passant son `lesson_id` + le type final `tutorial`/`webinar`/`text`/`link`/`quiz` et son contenu), "
                 . "ajoute une leçon (`add_lesson`), ajoute une section (`add_section`), supprime une leçon (`remove_lesson`) ou met à jour la fiche (`edit_course`). "
                 . "Sur un brouillon, l'action s'exécute immédiatement sans carte de confirmation ; sur une formation déjà publiée, la plateforme demande le clic du créateur. "
                 . "Lis d'abord les identifiants avec `read_course` si tu ne les as pas encore.",
@@ -59,9 +59,10 @@ final class ManageCourseLessonsTool extends TrainingTool implements ConfirmedWhe
                 'action' => ['type' => 'string', 'enum' => ['fill_lesson', 'add_lesson', 'add_section', 'remove_lesson', 'edit_course']],
                 'section_id' => ['type' => 'string', 'description' => 'Requis pour `add_lesson` : identifiant de la section cible.'],
                 'lesson_id' => ['type' => 'string', 'description' => 'Requis pour `fill_lesson` et `remove_lesson` : identifiant de la leçon.'],
-                'type' => ['type' => 'string', 'enum' => ['tutorial', 'text', 'link', 'quiz', 'planned'], 'description' => 'Type final de la leçon (pour `fill_lesson` ou `add_lesson`).'],
+                'type' => ['type' => 'string', 'enum' => ['tutorial', 'webinar', 'text', 'link', 'quiz', 'planned'], 'description' => 'Type final de la leçon (pour `fill_lesson` ou `add_lesson`).'],
                 'title' => ['type' => 'string', 'description' => 'Titre de la leçon, de la section ou de la formation.'],
                 'request_id' => ['type' => 'string', 'description' => 'Pour type=tutorial : identifiant du tuto ou de la vidéo 2D prête (de `find_tutorials` ou `get_job_status`).'],
+                'webinar_id' => ['type' => 'string', 'description' => 'Pour type=webinar : identifiant d’un Agent Live (Onboarding ou Webinaire, de `find_tutorials.webinars`).'],
                 'body' => ['type' => 'string', 'description' => 'Pour type=text : contenu Markdown de la leçon.'],
                 'brief' => ['type' => 'string', 'description' => 'Pour type=planned : brief de ce qu\'il reste à produire.'],
                 'url' => ['type' => 'string', 'description' => 'Pour type=link : adresse HTTPS.'],
@@ -117,7 +118,7 @@ final class ManageCourseLessonsTool extends TrainingTool implements ConfirmedWhe
         if ($lesson === null || !$lesson->getSection()->getCourse()->getId()->equals($course->getId())) {
             throw new RuntimeException("Cette leçon n'appartient pas à cette formation : vérifie son identifiant avec `read_course`.");
         }
-        $changes = array_intersect_key($input, array_flip(['title', 'type', 'request_id', 'body', 'brief', 'url', 'quiz']));
+        $changes = array_intersect_key($input, array_flip(['title', 'type', 'request_id', 'webinar_id', 'body', 'brief', 'url', 'quiz']));
 
         return $this->courses->editLesson($lesson, $changes);
     }
@@ -129,7 +130,7 @@ final class ManageCourseLessonsTool extends TrainingTool implements ConfirmedWhe
         if ($section === null || !$section->getCourse()->getId()->equals($course->getId())) {
             throw new RuntimeException("Cette section n'appartient pas à cette formation : vérifie son identifiant avec `read_course`.");
         }
-        $payload = array_intersect_key($input, array_flip(['type', 'title', 'request_id', 'body', 'brief', 'url', 'quiz']));
+        $payload = array_intersect_key($input, array_flip(['type', 'title', 'request_id', 'webinar_id', 'body', 'brief', 'url', 'quiz']));
 
         return $this->courses->addLesson($section, $payload);
     }

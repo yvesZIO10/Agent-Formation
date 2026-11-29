@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles } from './ChatActivity';
+import { AddToCourseDialog } from './AddToCourseDialog';
 import { QuestionCard } from './QuestionCard';
 import { Forbidden, LoadError, Loading } from '../common';
 import { api, cn, humanError, upload } from '../lib';
@@ -382,7 +383,13 @@ function CourseOfCard({ call, workspace }) {
     const built = call.name === 'build_course';
     useEffect(() => {
         const read = built
-            ? api('GET', `${base}/library`).then((r) => Object.fromEntries(r.data.map((t) => [t.request_id, t.title])))
+            ? Promise.all([
+                api('GET', `${base}/library`).catch(() => ({ data: [] })),
+                api('GET', `${base}/webinars`).catch(() => ({ data: [] })),
+            ]).then(([lib, wbs]) => ({
+                tutorials: Object.fromEntries((lib.data || []).map((t) => [t.request_id, t.title])),
+                webinars: Object.fromEntries((wbs.data || []).map((w) => [w.id, w.title])),
+            }))
             : api('GET', `${base}/courses/${call.input?.course}`).then((r) => r.data);
         read.then(setKnown).catch(() => setKnown(false));
     }, [base, built, call.input?.course]);
@@ -395,7 +402,9 @@ function CourseOfCard({ call, workspace }) {
             ? <p className="text-sm"><span className="font-medium text-label-1">{known.title}</span> <span className="text-label-3">· {__(':n lessons', { n: known.lessons_count })}</span></p>
             : <p className="text-sm text-destructive">{__('This course does not exist.')}</p>;
     }
-    const lessonBadge = { planned: __('À produire'), text: __('Texte'), quiz: __('Quiz'), link: __('Lien'), tutorial: __('Vidéo') };
+    const tutorialsMap = known?.tutorials || {};
+    const webinarsMap = known?.webinars || {};
+    const lessonBadge = { planned: __('À produire'), text: __('Texte'), quiz: __('Quiz'), link: __('Lien'), tutorial: __('Vidéo'), webinar: __('Live agent') };
     return (
         <div className="grid gap-2 text-sm" data-testid="course-plan">
             <p className="font-medium text-label-1">{call.input?.title}</p>
@@ -405,8 +414,15 @@ function CourseOfCard({ call, workspace }) {
                     <ol className="ml-5 list-decimal text-label-3">
                         {Array.isArray(section.lessons)
                             ? section.lessons.map((l, j) => {
-                                const missing = l.type === 'tutorial' && known && !known[l.request_id];
-                                const label = l.title || (l.type === 'tutorial' && known ? known[l.request_id] || __('Tutorial not found in the library') : l.type);
+                                const missing = (l.type === 'tutorial' && !tutorialsMap[l.request_id])
+                                    || (l.type === 'webinar' && !webinarsMap[l.webinar_id]);
+                                const label = l.title || (
+                                    l.type === 'tutorial'
+                                        ? (tutorialsMap[l.request_id] || __('Tutorial not found in the library'))
+                                        : l.type === 'webinar'
+                                            ? (webinarsMap[l.webinar_id] || __('Live agent not found'))
+                                            : l.type
+                                );
                                 return (
                                     <li key={j} className={cn(missing && 'text-destructive')}>
                                         <span>{label}</span>
@@ -419,8 +435,8 @@ function CourseOfCard({ call, workspace }) {
                                 );
                             })
                             : (section.tutorials || []).map((id, j) => (
-                                <li key={j} className={cn(known && !known[id] && 'text-destructive')}>
-                                    {known ? known[id] || __('Tutorial not found in the library') : id}
+                                <li key={j} className={cn(!tutorialsMap[id] && 'text-destructive')}>
+                                    {tutorialsMap[id] || __('Tutorial not found in the library')}
                                 </li>
                             ))}
                     </ol>
@@ -706,7 +722,7 @@ function formatDurationShort(ms) {
 }
 
 /** Clickable artifact card in the thread that opens or focuses the video in the Canvas panel. */
-function VideoCard({ video, onOpen }) {
+function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPlaceInTarget, placingTarget }) {
     if (!video?.id) {
         return null;
     }
@@ -720,27 +736,59 @@ function VideoCard({ video, onOpen }) {
     ].filter(Boolean).join(' · ');
 
     return (
-        <button
-            type="button"
-            onClick={() => onOpen?.({ kind: 'video', mediaId: video.id })}
-            className="mt-2.5 flex w-full max-w-[400px] items-center gap-3 rounded-xl border border-stroke bg-surface p-2.5 text-left transition-colors duration-150 hover:border-separator hover:bg-fill-1"
-            data-testid="video-card"
-        >
-            <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-fill-2 text-label-2">
-                {thumb ? (
-                    <img src={thumb} alt="" className="size-full object-cover" />
-                ) : rendering ? (
-                    <Loader2 className="size-5 animate-spin text-primary" />
-                ) : (
-                    <Film className="size-5" />
-                )}
-            </span>
-            <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-label-1">{video.title || 'Vidéo studio'}</span>
-                <span className="block truncate text-xs text-label-3">{meta}</span>
-            </span>
-            <PanelRight className="mr-1 size-4 shrink-0 text-label-3" />
-        </button>
+        <div className="mt-2.5 grid w-full max-w-[420px] gap-1.5">
+            <button
+                type="button"
+                onClick={() => onOpen?.({ kind: 'video', mediaId: video.id })}
+                className="flex w-full items-center gap-3 rounded-xl border border-stroke bg-surface p-2.5 text-left transition-colors duration-150 hover:border-separator hover:bg-fill-1"
+                data-testid="video-card"
+            >
+                <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-fill-2 text-label-2">
+                    {thumb ? (
+                        <img src={thumb} alt="" className="size-full object-cover" />
+                    ) : rendering ? (
+                        <Loader2 className="size-5 animate-spin text-primary" />
+                    ) : (
+                        <Film className="size-5" />
+                    )}
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-label-1">{video.title || 'Vidéo studio'}</span>
+                    <span className="block truncate text-xs text-label-3">{meta}</span>
+                </span>
+                <PanelRight className="mr-1 size-4 shrink-0 text-label-3" />
+            </button>
+            {ready && requestId && (onAddToCourse || (targetLesson && onPlaceInTarget)) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                    {targetLesson && onPlaceInTarget && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            className="h-7 text-xs"
+                            busy={placingTarget}
+                            onClick={() => onPlaceInTarget(requestId)}
+                            data-testid="video-place-in-target-btn"
+                        >
+                            <GraduationCap className="size-3.5" />
+                            {__('Place in ":lesson"', { lesson: targetLesson.lessonTitle })}
+                        </Button>
+                    )}
+                    {onAddToCourse && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs"
+                            onClick={() => onAddToCourse({ requestId, title: video.title || __('Tutorial') })}
+                            data-testid="video-add-to-course-btn"
+                        >
+                            <GraduationCap className="size-3.5" />
+                            {__('Add to a course')}
+                        </Button>
+                    )}
+                </div>
+            )}
+        </div>
     );
 }
 
@@ -856,7 +904,7 @@ function messageSpacing(prev, cur) {
     return 'mt-3.5';
 }
 
-function Message({ message, className, onDecide, last, running, models, hasPendingCard, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo }) {
+function Message({ message, className, onDecide, last, running, models, hasPendingCard, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo, requestId, targetLesson, onAddToCourse, onPlaceInTarget, placingTarget }) {
     if (message.role === 'user') {
         if (editing) {
             return (
@@ -891,7 +939,15 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
             <div className={cn('motion-message', className)} data-testid="assistant-message">
                 <ChatNoteCard tone={noteTone(message.text)}>{message.text}</ChatNoteCard>
                 {message.text.startsWith(VIDEO_READY) && video?.id && (
-                    <VideoCard video={video} onOpen={onOpen} />
+                    <VideoCard
+                        video={video}
+                        requestId={requestId}
+                        targetLesson={targetLesson}
+                        onOpen={onOpen}
+                        onAddToCourse={onAddToCourse}
+                        onPlaceInTarget={onPlaceInTarget}
+                        placingTarget={placingTarget}
+                    />
                 )}
             </div>
         );
@@ -1280,6 +1336,7 @@ const CREATION_MODES = () => [
     { key: 'tutorial', label: __('Software tutorial'), icon: MonitorSmartphone, placeholder: __('Ask for a software tutorial, or type / for a template…') },
     { key: 'capsule', label: __('Video capsule'), icon: Film, placeholder: __('Describe your animated capsule or documentary training…') },
     { key: 'webinar', label: __('Live webinar'), icon: Radio, placeholder: __('Describe your live webinar: topic, duration, audience and offer…') },
+    { key: 'course', label: __('Full course'), icon: GraduationCap, placeholder: __('Describe the full course you want to build (audience, goal, modules)…') },
 ];
 
 function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, creationMode, setCreationMode, workspace, files, onFiles, onRemoveFile, onZoomFile, onEditLast, queued, onRemoveQueued, folder, onVoice }) {
@@ -1513,7 +1570,26 @@ const STARTER_INTENTS = [
     },
 ];
 
-function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, onCanvas, onRequest, tick, request, onLive, onOpen }) {
+function readTargetLesson(id) {
+    try {
+        const raw = sessionStorage.getItem(`chat-target-lesson:${id}`);
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+}
+
+function saveTargetLesson(id, target) {
+    try {
+        if (target) {
+            sessionStorage.setItem(`chat-target-lesson:${id}`, JSON.stringify(target));
+        } else {
+            sessionStorage.removeItem(`chat-target-lesson:${id}`);
+        }
+    } catch { /* ignore */ }
+}
+
+function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, onCanvas, onRequest, tick, request, onLive, onOpen, onAddToCourse }) {
     const { reload, openMemory } = useConversations();
     const location = useLocation();
     const navigate = useNavigate();
@@ -1531,6 +1607,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [model, setModel] = useState(DEFAULT_MODEL);
     const [effort, setEffort] = useState(null);
     const [creationMode, setCreationMode] = useState(() => location.state?.creationMode || user?.preferences?.default_creation_mode || null);
+    const [targetLesson, setTargetLesson] = useState(() => location.state?.targetLesson || readTargetLesson(id));
+    const [placingTarget, setPlacingTarget] = useState(false);
     const [files, setFiles] = useState([]);
     // What the creator writes while Claude answers: sent one after the other.
     const [queued, setQueued] = useState([]);
@@ -1549,6 +1627,30 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     useEffect(() => {
         saveDraft(id, text);
     }, [id, text]);
+
+    useEffect(() => {
+        saveTargetLesson(id, targetLesson);
+    }, [id, targetLesson]);
+
+    const placeVideoInTargetLesson = useCallback(async (reqId) => {
+        if (!targetLesson || !reqId || placingTarget) return;
+        setPlacingTarget(true);
+        try {
+            await api('PATCH', `/api/workspaces/${workspace.id}/courses/${targetLesson.courseId}/lessons/${targetLesson.lessonId}`, {
+                type: 'tutorial',
+                request_id: reqId,
+            });
+            const cid = targetLesson.courseId;
+            const lTitle = targetLesson.lessonTitle;
+            setTargetLesson(null);
+            toast.success(__('Lesson ":lesson" filled with your video!', { lesson: lTitle }));
+            navigate(`/app/courses/${cid}`);
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setPlacingTarget(false);
+        }
+    }, [navigate, placingTarget, targetLesson, workspace.id]);
 
     const close = () => {
         source.current?.close();
@@ -1907,42 +2009,88 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         return <div className="p-6"><Loading /></div>;
     }
 
+    const targetBanner = targetLesson ? (
+        <div
+            className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-surface/95 px-3 py-2 text-xs shadow-xs backdrop-blur-sm"
+            data-testid="chat-target-lesson-banner"
+        >
+            <div className="flex min-w-0 items-center gap-2">
+                <GraduationCap className="size-4 shrink-0 text-primary" />
+                <span className="truncate text-label-1">
+                    <span className="font-semibold">{__('Target lesson:')}</span>{' '}
+                    {targetLesson.courseTitle} › {targetLesson.lessonTitle}
+                </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+                {request?.id && request?.video?.status === 'ready' && (
+                    <Button
+                        type="button"
+                        size="sm"
+                        className="h-6 px-2.5 text-[11px]"
+                        busy={placingTarget}
+                        onClick={() => placeVideoInTargetLesson(request.id)}
+                        data-testid="chat-place-in-target-btn"
+                    >
+                        <Check className="size-3" />{__('Place in lesson')}
+                    </Button>
+                )}
+                <Link
+                    to={`/app/courses/${targetLesson.courseId}`}
+                    className="inline-flex h-6 items-center gap-1 rounded-md border border-hairline bg-surface px-2 text-[11px] font-medium text-label-2 hover:text-label-1"
+                    data-testid="chat-target-course-link"
+                >
+                    {__('Open course')}<ArrowUpRight className="size-3" />
+                </Link>
+                <IconButton
+                    size="sm"
+                    label={__('Dismiss target lesson')}
+                    onClick={() => setTargetLesson(null)}
+                >
+                    <X className="size-3" />
+                </IconButton>
+            </div>
+        </div>
+    ) : null;
+
     const composer = voiceHere ? (
         <VoiceConsole
             onOpenVideo={() => onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: voiceSession?.activeTool?.name || null })}
         />
     ) : (
-                <Composer
-                    onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
-                    folder={thread ? <FolderPicker workspace={workspace} thread={thread} /> : null}
-                    text={text}
-                    setText={setText}
-                    onSend={send}
-                    onStop={stop}
-                    queued={queued}
-                    onRemoveQueued={(idx) => setQueued((now) => now.filter((_, i) => i !== idx))}
-                    running={running}
-                    sending={sending}
-                    models={models}
-                    model={model}
-                    effort={effort}
-                    setModel={(key, e) => { setModel(key); setEffort(e || null); }}
-                    creationMode={creationMode}
-                    setCreationMode={setCreationMode}
-                    workspace={workspace}
-                    files={files}
-                    onFiles={addFiles}
-                    onRemoveFile={(key) => setFiles((now) => {
-                        const target = now.find((f) => f.key === key);
-                        if (target?.preview) URL.revokeObjectURL(target.preview);
-                        return now.filter((f) => f.key !== key);
-                    })}
-                    onZoomFile={setZoomFile}
-                    onEditLast={() => {
-                        const lastUser = messages?.findLast((m) => m.role === 'user' && m.text);
-                        if (lastUser) setEditingId(lastUser.id);
-                    }}
-                />
+        <div>
+            {targetBanner}
+            <Composer
+                onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
+                folder={thread ? <FolderPicker workspace={workspace} thread={thread} /> : null}
+                text={text}
+                setText={setText}
+                onSend={send}
+                onStop={stop}
+                queued={queued}
+                onRemoveQueued={(idx) => setQueued((now) => now.filter((_, i) => i !== idx))}
+                running={running}
+                sending={sending}
+                models={models}
+                model={model}
+                effort={effort}
+                setModel={(key, e) => { setModel(key); setEffort(e || null); }}
+                creationMode={creationMode}
+                setCreationMode={setCreationMode}
+                workspace={workspace}
+                files={files}
+                onFiles={addFiles}
+                onRemoveFile={(key) => setFiles((now) => {
+                    const target = now.find((f) => f.key === key);
+                    if (target?.preview) URL.revokeObjectURL(target.preview);
+                    return now.filter((f) => f.key !== key);
+                })}
+                onZoomFile={setZoomFile}
+                onEditLast={() => {
+                    const lastUser = messages?.findLast((m) => m.role === 'user' && m.text);
+                    if (lastUser) setEditingId(lastUser.id);
+                }}
+            />
+        </div>
     );
 
     const docCount = messages.reduce(
@@ -2075,6 +2223,11 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                                 video={message === lastVideoReady ? request?.video : null}
                                 // The video of the thread, whatever the message: the card of a montage shows its preview.
                                 threadVideo={request?.video}
+                                requestId={request?.id}
+                                targetLesson={targetLesson}
+                                onAddToCourse={onAddToCourse}
+                                onPlaceInTarget={placeVideoInTargetLesson}
+                                placingTarget={placingTarget}
                             />
                         ));
                     })()}
@@ -2129,9 +2282,11 @@ export function Chat() {
     const { role, workspace, user } = useSession();
     const { threads, loaded, create, creating } = useConversations();
     const { id } = useParams();
+    const location = useLocation();
     const navigate = useNavigate();
     const [target, setTarget] = useState(null);
     const [request, setRequest] = useState(null);
+    const [courseDialogTarget, setCourseDialogTarget] = useState(null);
     // A save in the canvas: the progress bar reads the request again at once.
     const [tick, setTick] = useState(0);
     // The scenario Claude is writing, shown in the canvas until its tool runs.
@@ -2178,12 +2333,20 @@ export function Chat() {
         }
     }, [id]);
 
-    // Without a thread in the address: the latest one, or a new one.
+    // Without a thread in the address: if arriving with a creation intent (draft / creationMode / targetLesson),
+    // always start a fresh conversation with that context; otherwise open the latest thread.
     useEffect(() => {
         if (!allowed || id || !loaded) {
             return;
         }
-        if (threads.length > 0) {
+        const incoming = location.state;
+        const hasIntent = Boolean(incoming?.draft || incoming?.creationMode || incoming?.targetLesson);
+        if (hasIntent && !creating) {
+            create(incoming?.draft || '', {
+                creationMode: incoming?.creationMode || null,
+                targetLesson: incoming?.targetLesson || null,
+            });
+        } else if (threads.length > 0) {
             navigate(`/app/chat/${threads[0].id}`, { replace: true });
         } else if (!creating) {
             create();
@@ -2219,6 +2382,7 @@ export function Chat() {
                     tick={tick}
                     request={request}
                     onLive={onLive}
+                    onAddToCourse={setCourseDialogTarget}
                 />
             </section>
             {target && (
@@ -2235,10 +2399,18 @@ export function Chat() {
                         }}
                         onSwitchTarget={open}
                         onVideoReady={() => setTick((t) => t + 1)}
+                        onAddToCourse={setCourseDialogTarget}
                         onClose={() => setTarget(null)}
                     />
                 </Suspense>
             )}
+            <AddToCourseDialog
+                open={Boolean(courseDialogTarget)}
+                onOpenChange={(open) => !open && setCourseDialogTarget(null)}
+                workspaceId={workspace.id}
+                requestId={courseDialogTarget?.requestId}
+                title={courseDialogTarget?.title || ''}
+            />
         </div>
     );
 }

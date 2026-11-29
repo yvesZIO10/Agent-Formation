@@ -11,7 +11,7 @@ use Override;
 class Preferences implements JsonSerializable
 {
     public const ALLOWED_THEMES = ['system', 'light', 'dark'];
-    public const ALLOWED_CREATION_MODES = ['tutorial', 'capsule', 'webinar'];
+    public const ALLOWED_CREATION_MODES = ['tutorial', 'capsule', 'webinar', 'course'];
 
     /**
      * Whether the user consented to receiving news and offers. Consent is

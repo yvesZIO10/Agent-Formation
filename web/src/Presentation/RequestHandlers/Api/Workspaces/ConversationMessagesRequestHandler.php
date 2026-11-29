@@ -51,7 +51,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             'text' => 'nullable|string|max:20000',
             'model' => 'nullable|string|max:191',
             'effort' => 'nullable|string|max:16',
-            'creation_mode' => 'nullable|string|in:tutorial,capsule,webinar',
+            'creation_mode' => 'nullable|string|in:tutorial,capsule,webinar,course',
             'files' => 'nullable|array|max:10',
             'files.*' => 'string|uuid',
         ]);
