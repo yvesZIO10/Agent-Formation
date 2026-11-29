@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-    Check, ChevronDown, ChevronRight, Flame, ListChecks, Minus, Plus, Save, SlidersHorizontal, Sparkles, Target, Trash2,
+    Check, ChevronDown, ChevronRight, Flame, ListChecks, Minus, Plus, Save, SlidersHorizontal, Target, Trash2,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
@@ -389,20 +389,19 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                     </Button>
                 </div>
 
-                {/* One-click starter packs */}
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-fill-1/40 p-2.5" data-testid="qual-starter-packs">
-                    <span className="px-1.5 text-xs font-medium text-label-2">{__('Starter templates:')}</span>
+                {/* One-click starter packs — aligned with Step 4 CRM chips */}
+                <div className="flex flex-wrap items-center gap-1.5" data-testid="qual-starter-packs">
+                    <span className="text-xs text-label-3">{__('Starter templates:')}</span>
                     {STARTER_PACKS().map((pack) => (
-                        <Button
+                        <button
                             key={pack.id}
                             type="button"
-                            variant="outline"
-                            size="sm"
                             onClick={() => applyPack(pack)}
                             data-testid={`qual-pack-${pack.id}`}
+                            className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-xs text-label-2 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-label-1"
                         >
-                            <Sparkles className="size-3 text-primary" />{pack.label}
-                        </Button>
+                            + {pack.label}
+                        </button>
                     ))}
                 </div>
 
