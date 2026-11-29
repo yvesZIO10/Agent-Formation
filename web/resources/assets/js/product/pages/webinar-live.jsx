@@ -1,12 +1,13 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-    ArrowLeft, Calendar, Check, CheckCircle2, Clock, Download, ExternalLink, FileText, Globe, GraduationCap, Hand, HelpCircle, Link2, Loader2, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Presentation, Radio, RefreshCw, Send, Sparkles, ThumbsUp, Users, Volume2, VolumeX, X,
+    ArrowLeft, Ban, Calendar, Check, CheckCircle2, Clock, Download, ExternalLink, FileText, Globe, GraduationCap, Hand, HelpCircle, Link2, Loader2, Lock, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Presentation, Radio, RefreshCw, Send, ShieldCheck, Sparkles, ThumbsUp, Unlock, Users, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Loading } from '../common';
 import { api, boot, cn, humanError } from '../lib';
+import { WebinarRelayClient } from '../lib/webinar-relay-client';
 import { UnfoldSidebar, accentStyle, useSession } from '../shell';
 import { Button } from '../ui/button';
 import {
@@ -312,12 +313,14 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [search] = useSearchParams();
     const token = search.get('token') || '';
     const isEmbed = search.get('embed') === '1';
+    const isHostLiveMode = dryRun && search.get('mode') === 'host';
     const session = useSession();
     const workspaceId = session?.workspace?.id;
 
     const apiPrefix = dryRun
         ? `/api/workspaces/${workspaceId}/webinars/${id}/rehearsal`
         : `/api/public/webinars/${encodeURIComponent(slug || '')}/live`;
+    const hostModeQuery = isHostLiveMode ? '?mode=host' : '';
 
     const [room, setRoom] = useState(null);
     const [error, setError] = useState(null);
@@ -333,24 +336,28 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [currentDeckPage, setCurrentDeckPage] = useState(1);
     const [deckHighlightNote, setDeckHighlightNote] = useState('');
 
-    // Multi-attendee synchronized broadcast & Live Upvoted Q&A state (Lot 3)
+    // Shared 1-to-N GPT-Live Relay, Priority Raise-Hand Floor Control & Live Q&A state
     const [onlineCount, setOnlineCount] = useState(1);
     const [broadcastPhase, setBroadcastPhase] = useState('presenting');
     const [syncAudioEnabled, setSyncAudioEnabled] = useState(true);
+    const [audioBlocked, setAudioBlocked] = useState(false);
+    const [relayConnState, setRelayConnState] = useState('idle'); // idle | connecting | connected | reconnecting | disconnected
+    const [relayLiveStatus, setRelayLiveStatus] = useState('connecting'); // connecting | live | speaking | working | error
+    const [relayError, setRelayError] = useState(null);
+    const [relayRole, setRelayRole] = useState('attendee');
+    const [floorState, setFloorState] = useState(null);
+    const [speakerRemainingSec, setSpeakerRemainingSec] = useState(0);
     const [qaQuestions, setQaQuestions] = useState([]);
     const [qaDraft, setQaDraft] = useState('');
     const [submittingQa, setSubmittingQa] = useState(false);
     const [answeringQa, setAnsweringQa] = useState(false);
-    const [playingAudioUrl, setPlayingAudioUrl] = useState(null);
-    const broadcastAudioRef = useRef(null);
+    const [qaRefreshTick, setQaRefreshTick] = useState(0);
+    const relayRef = useRef(null);
+    const speakerLevelRef = useRef(0);
     const currentDeckPageRef = useRef(1);
     currentDeckPageRef.current = currentDeckPage;
     const broadcastPhaseRef = useRef('presenting');
     broadcastPhaseRef.current = broadcastPhase;
-    const syncAudioEnabledRef = useRef(true);
-    syncAudioEnabledRef.current = syncAudioEnabled;
-    const lastSlideAudioRef = useRef('');
-    const playedAnswersRef = useRef(new Set());
 
     // Split-pane UI state — Conversation tab is active by default for a genuine chat-first experience
     const [railTab, setRailTab] = useState('chat'); // chat | resources
@@ -409,7 +416,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
         let alive = true;
         setLoading(true);
         const stateUrl = dryRun
-            ? `${apiPrefix}/state`
+            ? `${apiPrefix}/state${hostModeQuery}`
             : `${apiPrefix}/state?token=${encodeURIComponent(token)}`;
         api('GET', stateUrl)
             .then((res) => {
@@ -424,11 +431,19 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 setActiveStage(d.webinar?.active_stage || (d.webinar?.stage_type === 'pdf_deck' ? 'pdf_deck' : 'live_app'));
                 setCurrentDeckPage(1);
                 setDeckHighlightNote('');
-                if ((d.webinar?.agent_mode || 'sales') === 'webinar') {
+                const mode = d.webinar?.agent_mode || 'sales';
+                if (mode === 'webinar') {
                     setRailTab('qa');
+                    if (d.shared_relay?.role) {
+                        setRelayRole(d.shared_relay.role);
+                    }
                 }
                 if (!dryRun && d.webinar?.waiting_until && d.webinar.waiting_until > Math.floor(Date.now() / 1000) + 15) {
                     setPhase('waiting');
+                } else if (mode === 'webinar' && d.shared_relay?.ws_path) {
+                    // 1-to-N shared GPT-Live webinars join in listen-only mode immediately (zero mic popup on entry!).
+                    setPrepStep(4);
+                    setPhase('room');
                 }
                 setPrepStep(1);
                 setError(null);
@@ -436,7 +451,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
             .catch((e) => alive && setError(e))
             .finally(() => alive && setLoading(false));
         return () => { alive = false; };
-    }, [apiPrefix, dryRun, token, workspaceId]);
+    }, [apiPrefix, dryRun, hostModeQuery, token, workspaceId]);
 
     const agentName = room?.webinar?.agent_name || 'Aria';
     const participantName = room?.participant?.name || __('Guest');
@@ -468,7 +483,12 @@ export function WebinarLiveRoom({ dryRun = false }) {
         return false;
     }, []);
 
+    const isSharedWebinar = roomAgentMode === 'webinar' && Boolean(room?.shared_relay?.ws_path);
+
     const getLevels = useCallback(() => {
+        if (relayRef.current) {
+            return relayRef.current.getVoiceLevels(speakerLevelRef.current);
+        }
         const rt = transportRef.current;
         if (!rt) return { user: 0, assistant: 0 };
         const measure = (analyser) => {
@@ -619,36 +639,147 @@ export function WebinarLiveRoom({ dryRun = false }) {
         });
     }, [muted, paused, liveState]);
 
-    // Synchronized 1-to-N Webinar Broadcast Heartbeat & Live Q&A Sync (Lot 3)
-    const playBroadcastAudio = useCallback((url, offsetSec = 0) => {
-        if (!url || !syncAudioEnabledRef.current) return;
-        const el = broadcastAudioRef.current;
-        if (!el) return;
-        try {
-            if (el.getAttribute('data-src') !== url) {
-                el.setAttribute('data-src', url);
-                el.src = url;
-                if (offsetSec > 1) {
-                    el.onloadedmetadata = () => {
-                        try {
-                            if (el.duration && offsetSec < el.duration - 1) {
-                                el.currentTime = offsetSec;
-                            }
-                        } catch { /* ignore */ }
-                    };
+    // Shared 1-to-N GPT-Live Webinar WebSocket Relay + Priority Raise-Hand Floor Control
+    useEffect(() => {
+        if (!isSharedWebinar || phase !== 'room' || !room?.shared_relay?.ws_path || concluded) {
+            return undefined;
+        }
+
+        const client = new WebinarRelayClient(room.shared_relay.ws_path, {
+            onConnectionState: (st) => setRelayConnState(st),
+            onAudioBlocked: (blocked) => setAudioBlocked(blocked),
+            onSnapshot: (snap) => {
+                if (typeof snap.online_count === 'number') setOnlineCount(snap.online_count);
+                if (snap.role) setRelayRole(snap.role);
+                if (snap.live_status) setRelayLiveStatus(snap.live_status);
+                setRelayError(snap.live_error || null);
+                if (snap.floor) setFloorState(snap.floor);
+                if (snap.stage) {
+                    if (typeof snap.stage.currentPage === 'number' && snap.stage.currentPage >= 1) {
+                        setCurrentDeckPage(snap.stage.currentPage);
+                    }
+                    if (snap.stage.activeStage) setActiveStage(snap.stage.activeStage);
+                    if (typeof snap.stage.highlightNote === 'string') setDeckHighlightNote(snap.stage.highlightNote);
+                    if (snap.stage.browser?.stream_url) setBrowserSession(snap.stage.browser);
+                    if (snap.stage.activePoll) setActiveLivePoll(snap.stage.activePoll);
+                    if (Array.isArray(snap.stage.sharedLinks) && snap.stage.sharedLinks.length > 0) {
+                        setSharedLinks(snap.stage.sharedLinks);
+                    }
+                    if (snap.stage.ctaVisible) setCtaOverlay(true);
+                    if (snap.stage.concluded) setConcluded(snap.stage.concluded);
                 }
+                if (Array.isArray(snap.recent_turns) && snap.recent_turns.length > 0) {
+                    setTurns(snap.recent_turns);
+                }
+            },
+            onPresence: (n) => {
+                if (typeof n === 'number') setOnlineCount(n);
+            },
+            onRoomStatus: (st) => {
+                if (st.live_status) setRelayLiveStatus(st.live_status);
+                setRelayError(st.live_error || null);
+            },
+            onStageCommand: (cmd) => {
+                if (cmd) applyStageCommand(cmd);
+            },
+            onTranscriptDelta: (msg) => {
+                if (msg?.text) {
+                    setStreamingTurn({ role: msg.role === 'user' ? 'user' : 'assistant', text: msg.text, author_name: msg.author_name });
+                }
+            },
+            onTranscriptTurn: (turn) => {
+                if (!turn) return;
+                setTurns((cur) => (cur.some((t) => t.id === turn.id) ? cur : [...cur, turn]));
+            },
+            onTranscriptClear: () => {
+                setStreamingTurn(null);
+            },
+            onFloorState: (fl, online) => {
+                if (fl) setFloorState(fl);
+                if (typeof online === 'number') setOnlineCount(online);
+            },
+            onFloorGranted: async (msg) => {
+                try {
+                    await client.startMic();
+                    toast.success(__('You have the floor (:sec s max). Speak now!', { sec: msg.max_turn_sec || 45 }));
+                } catch (err) {
+                    toast.error(humanError(err));
+                    client.releaseFloor();
+                }
+            },
+            onFloorEnded: (msg) => {
+                speakerLevelRef.current = 0;
+                if (msg?.message) toast.info(msg.message);
+            },
+            onFloorRevoked: (msg) => {
+                speakerLevelRef.current = 0;
+                toast.error(msg?.reason || __('Your microphone access was suspended for this session.'));
+            },
+            onGuardrailNotice: (msg) => {
+                if (msg?.message) toast.warning(msg.message);
+            },
+            onModerationEvent: (msg) => {
+                if (msg?.reason) {
+                    toast.warning(__('Moderation guardrail: :reason', { reason: msg.reason }));
+                }
+            },
+            onSpeakerLevel: (msg) => {
+                speakerLevelRef.current = typeof msg?.level === 'number' ? msg.level : 0;
+            },
+            onQaAnsweringLive: (msg) => {
+                setQaRefreshTick((t) => t + 1);
+                if (msg?.author_name) {
+                    toast.info(__(':agent is answering :name’s question live!', { agent: agentNameRef.current, name: msg.author_name }));
+                }
+            },
+            onQaRefresh: () => {
+                setQaRefreshTick((t) => t + 1);
+            },
+        });
+
+        client.setAudioEnabled(syncAudioEnabled);
+        relayRef.current = client;
+        client.connect();
+
+        // Auto-unlock Web Audio on the very first user click anywhere in the room.
+        const onFirstGesture = () => {
+            client.unlockAudio().catch(() => {});
+        };
+        window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+        window.addEventListener('keydown', onFirstGesture, { passive: true });
+
+        return () => {
+            window.removeEventListener('pointerdown', onFirstGesture);
+            window.removeEventListener('keydown', onFirstGesture);
+            client.disconnect();
+            if (relayRef.current === client) {
+                relayRef.current = null;
             }
-            setPlayingAudioUrl(url);
-            el.play().catch(() => {});
-        } catch { /* ignore autoplay restriction */ }
-    }, []);
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [concluded, isSharedWebinar, phase, room?.shared_relay?.ws_path]);
 
     useEffect(() => {
-        if (broadcastAudioRef.current) {
-            broadcastAudioRef.current.muted = !syncAudioEnabled;
-        }
+        relayRef.current?.setAudioEnabled(syncAudioEnabled);
     }, [syncAudioEnabled]);
 
+    // Live 1s countdown for active raised-hand speaker & personal cooldown display.
+    useEffect(() => {
+        if (!isSharedWebinar) return undefined;
+        const tick = () => {
+            const exp = floorState?.active_speaker?.expires_at;
+            if (exp) {
+                setSpeakerRemainingSec(Math.max(0, Math.ceil((exp - Date.now()) / 1000)));
+            } else {
+                setSpeakerRemainingSec(0);
+            }
+        };
+        tick();
+        const t = setInterval(tick, 500);
+        return () => clearInterval(t);
+    }, [floorState?.active_speaker?.expires_at, isSharedWebinar]);
+
+    // Analytics retention & shared written Q&A sync heartbeat (no TTS audio!)
     useEffect(() => {
         if (phase !== 'room' || !room || roomAgentMode !== 'webinar' || concluded) {
             return undefined;
@@ -658,16 +789,16 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
         const runSync = async () => {
             try {
-                const res = await api('POST', `${apiPrefix}/sync`, {
+                const res = await api('POST', `${apiPrefix}/sync${hostModeQuery}`, {
                     ...(dryRun ? {} : { token }),
-                    watched_delta_sec: firstTick ? 0 : 3,
+                    watched_delta_sec: firstTick ? 0 : 5,
                     current_slide: currentDeckPageRef.current,
                     phase: broadcastPhaseRef.current,
                 });
                 firstTick = false;
                 if (!alive || !res?.data) return;
                 const s = res.data;
-                if (typeof s.online_attendees === 'number') {
+                if (!isSharedWebinar && typeof s.online_attendees === 'number') {
                     setOnlineCount(s.online_attendees);
                 }
                 if (s.phase) {
@@ -675,25 +806,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 }
                 if (Array.isArray(s.questions)) {
                     setQaQuestions(s.questions);
-                    // Play newly answered spoken Q&A audio once across all connected attendees.
-                    const freshAnswered = s.questions.find(
-                        (q) => q.status === 'answered' && q.answer_audio_url && !playedAnswersRef.current.has(q.id),
-                    );
-                    if (freshAnswered) {
-                        playedAnswersRef.current.add(freshAnswered.id);
-                        if (!firstTick) {
-                            playBroadcastAudio(freshAnswered.answer_audio_url, 0);
-                        }
-                    }
-                }
-                if (!dryRun && s.has_synthesized_audio && s.phase === 'presenting') {
-                    if (typeof s.current_page === 'number' && s.current_page >= 1) {
-                        setCurrentDeckPage(s.current_page);
-                    }
-                    if (s.slide_audio_url && lastSlideAudioRef.current !== s.slide_audio_url) {
-                        lastSlideAudioRef.current = s.slide_audio_url;
-                        playBroadcastAudio(s.slide_audio_url, Number(s.slide_offset_sec) || 0);
-                    }
                 }
                 if (s.shared_browser?.stream_url && !browserSessionRef.current) {
                     setBrowserSession((cur) => cur || s.shared_browser);
@@ -704,12 +816,12 @@ export function WebinarLiveRoom({ dryRun = false }) {
         };
 
         runSync();
-        const timer = setInterval(runSync, 3000);
+        const timer = setInterval(runSync, 5000);
         return () => {
             alive = false;
             clearInterval(timer);
         };
-    }, [apiPrefix, concluded, dryRun, phase, playBroadcastAudio, room, roomAgentMode, token]);
+    }, [apiPrefix, concluded, dryRun, hostModeQuery, isSharedWebinar, phase, qaRefreshTick, room, roomAgentMode, token]);
 
     const submitQaQuestion = async (e) => {
         e?.preventDefault();
@@ -717,7 +829,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
         if (q.length < 4 || submittingQa) return;
         setSubmittingQa(true);
         try {
-            const res = await api('POST', `${apiPrefix}/questions`, {
+            const res = await api('POST', `${apiPrefix}/questions${hostModeQuery}`, {
                 ...(dryRun ? {} : { token }),
                 question: q,
             });
@@ -729,9 +841,11 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 toast.warning(__('Your message was filtered by anti-spam moderation.'));
             } else if (d?.merged) {
                 setQaDraft('');
+                relayRef.current?.notifyQaUpdated();
                 toast.success(__('Similar question already asked — your upvote (+1) was added!'));
             } else {
                 setQaDraft('');
+                relayRef.current?.notifyQaUpdated();
                 toast.success(__('Question added to live Q&A.'));
             }
         } catch (err) {
@@ -743,12 +857,13 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
     const upvoteQaQuestion = async (qid) => {
         try {
-            const res = await api('POST', `${apiPrefix}/questions/${encodeURIComponent(qid)}/upvote`, {
+            const res = await api('POST', `${apiPrefix}/questions/${encodeURIComponent(qid)}/upvote${hostModeQuery}`, {
                 ...(dryRun ? {} : { token }),
             });
             if (Array.isArray(res?.data?.questions)) {
                 setQaQuestions(res.data.questions);
             }
+            relayRef.current?.notifyQaUpdated();
         } catch (err) {
             toast.error(humanError(err));
         }
@@ -758,7 +873,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
         if (answeringQa) return;
         setAnsweringQa(true);
         try {
-            const res = await api('POST', `${apiPrefix}/questions/answer-next`, {
+            const res = await api('POST', `${apiPrefix}/questions/answer-next${hostModeQuery}`, {
                 ...(dryRun ? {} : { token }),
                 ...(qid ? { question_id: qid } : {}),
             });
@@ -767,10 +882,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
             }
             const answered = res?.data?.answered;
             if (answered) {
-                playedAnswersRef.current.add(answered.id);
-                if (answered.answer_audio_url) {
-                    playBroadcastAudio(answered.answer_audio_url, 0);
-                }
+                relayRef.current?.notifyQaUpdated();
                 toast.success(__(':agent answered :name live!', { agent: agentName, name: answered.author_name }));
             } else {
                 toast.info(__('No pending question left to answer.'));
@@ -1220,15 +1332,16 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }
     }, [apiPrefix, applyStageCommand, dryRun, persistTurn, room?.voice_available, roomAgentMode, sendDc, stopLive, token]);
 
-    // Automatically run preparing sequence once room state is loaded (unless waiting for scheduled start).
+    // Automatically run preparing sequence once room state is loaded (only for 1-to-1 Sales/Onboarding;
+    // 1-to-N Webinars connect directly to the single shared GPT-Live relay without opening per-attendee WebRTC).
     useEffect(() => {
-        if (!room || phase === 'waiting' || autoStartedRef.current) return undefined;
+        if (!room || phase === 'waiting' || isSharedWebinar || autoStartedRef.current) return undefined;
         autoStartedRef.current = true;
         const timer = setTimeout(() => {
             startLive(0);
         }, 450);
         return () => clearTimeout(timer);
-    }, [room, phase, startLive]);
+    }, [isSharedWebinar, room, phase, startLive]);
 
     const sendWrittenQuestion = async (e) => {
         e?.preventDefault();
@@ -1317,6 +1430,16 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const hangUp = async () => {
         if (concluding || concluded) return;
         setConcluding(true);
+        if (isSharedWebinar) {
+            relayRef.current?.disconnect();
+            setConcluded({
+                summary: __('Thank you for joining this live webinar!'),
+                score: null,
+                tier: null,
+            });
+            setConcluding(false);
+            return;
+        }
         stopLive();
         try {
             const res = await api('POST', `${apiPrefix}/tools`, {
@@ -1402,7 +1525,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                     waitingUntil={room.webinar.waiting_until}
                     isEmbed={isEmbed}
                     onCloseEmbed={closeEmbed}
-                    onReady={() => setPhase('preparing')}
+                    onReady={() => setPhase(isSharedWebinar ? 'room' : 'preparing')}
                 />
             </>
         );
@@ -1445,46 +1568,78 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const participantInitial = participantName.trim().charAt(0).toUpperCase() || 'P';
     const chatTurns = turns.filter((t) => ['participant_q', 'presenter_a', 'link_shared'].includes(t.kind));
 
-    const isVoiceConnected = liveState === 'listening' || liveState === 'speaking' || liveState === 'working';
+    const isRelayHost = isSharedWebinar && relayRole === 'host';
+    const activeSpeaker = floorState?.active_speaker || null;
+    const handQueue = Array.isArray(floorState?.queue) ? floorState.queue : [];
+    const myFloorStatus = floorState?.my_status || null;
+    const effectiveFloorGuardrails = floorState?.guardrails || room.webinar?.floor_guardrails || {};
+    const isVoiceConnected = isSharedWebinar
+        ? (relayConnState === 'connected' && relayLiveStatus !== 'error')
+        : (liveState === 'listening' || liveState === 'speaking' || liveState === 'working');
+    const effectiveLiveState = isSharedWebinar
+        ? (relayConnState === 'connecting' || relayConnState === 'reconnecting'
+            ? 'connecting'
+            : relayLiveStatus === 'live'
+                ? 'listening'
+                : relayLiveStatus)
+        : liveState;
     const voiceStateForBars = paused
         ? 'idle'
-        : liveState === 'error'
+        : effectiveLiveState === 'error'
             ? 'error'
-            : liveState === 'connecting'
+            : effectiveLiveState === 'connecting'
                 ? 'connecting'
-                : liveState === 'speaking'
+                : effectiveLiveState === 'speaking'
                     ? 'speaking'
-                    : liveState === 'working'
+                    : effectiveLiveState === 'working'
                         ? 'working'
                         : isVoiceConnected
                             ? 'listening'
                             : 'idle';
 
-    const voiceStatusLabel = paused
-        ? __('Paused')
-        : liveState === 'error'
-            ? __('Audio unavailable')
-            : liveState === 'connecting'
-                ? __('Connecting…')
-                : muted
-                    ? __('Microphone muted')
-                    : liveState === 'speaking'
-                        ? __('Speaking')
-                        : liveState === 'working'
-                            ? __('Thinking')
-                            : isVoiceConnected
-                                ? __('Listening')
-                                : __('Text mode');
+    const voiceStatusLabel = isSharedWebinar
+        ? (relayConnState === 'reconnecting'
+            ? __('Reconnecting…')
+            : relayLiveStatus === 'error'
+                ? __('Audio unavailable')
+                : activeSpeaker
+                    ? (myFloorStatus?.is_speaking
+                        ? __('You have the floor (:sec s)', { sec: speakerRemainingSec })
+                        : __(':name is speaking (:sec s)', { name: activeSpeaker.first_name || activeSpeaker.name, sec: speakerRemainingSec }))
+                    : relayLiveStatus === 'speaking'
+                        ? __('Live 1-to-N · Speaking')
+                        : relayLiveStatus === 'working'
+                            ? __('Live 1-to-N · Updating stage')
+                            : relayLiveStatus === 'connecting' || relayConnState === 'connecting'
+                                ? __('Connecting shared live…')
+                                : __('Live 1-to-N · Listening'))
+        : (paused
+            ? __('Paused')
+            : liveState === 'error'
+                ? __('Audio unavailable')
+                : liveState === 'connecting'
+                    ? __('Connecting…')
+                    : muted
+                        ? __('Microphone muted')
+                        : liveState === 'speaking'
+                            ? __('Speaking')
+                            : liveState === 'working'
+                                ? __('Thinking')
+                                : isVoiceConnected
+                                    ? __('Listening')
+                                    : __('Text mode'));
 
-    const voiceHairline = liveState === 'error'
+    const voiceHairline = effectiveLiveState === 'error'
         ? 'from-rose-500/70 via-red-500/70 to-rose-400/70'
-        : muted || paused || !isVoiceConnected
+        : (!isSharedWebinar && (muted || paused)) || !isVoiceConnected
             ? 'from-fill-3 via-fill-3 to-fill-3'
-            : liveState === 'speaking'
-                ? 'from-primary via-emerald-400 to-sky-400'
-                : liveState === 'working'
-                    ? 'from-amber-400 via-primary to-sky-400'
-                    : 'from-emerald-400/80 via-primary/70 to-teal-400/80';
+            : activeSpeaker
+                ? 'from-amber-400 via-emerald-400 to-primary'
+                : effectiveLiveState === 'speaking'
+                    ? 'from-primary via-emerald-400 to-sky-400'
+                    : effectiveLiveState === 'working'
+                        ? 'from-amber-400 via-primary to-sky-400'
+                        : 'from-emerald-400/80 via-primary/70 to-teal-400/80';
 
     const pendingQaCount = qaQuestions.filter((q) => q.status === 'pending').length;
 
@@ -1590,15 +1745,17 @@ export function WebinarLiveRoom({ dryRun = false }) {
                         <div className="min-w-0">
                             <div className="flex items-center gap-2">
                                 <h1 className="truncate text-sm font-semibold text-label-1">{room.webinar.title}</h1>
-                                <Badge variant={dryRun ? 'warning' : 'success'} className="shrink-0">
-                                    <span className={cn('mr-1 size-1.5 rounded-full', dryRun ? 'bg-warning' : 'bg-success animate-pulse')} />
-                                    {dryRun
-                                        ? __('Test mode')
-                                        : isOnboarding
-                                            ? __('Guided onboarding')
-                                            : isWebinar
-                                                ? __('Live webinar')
-                                                : __('Live')}
+                                <Badge variant={dryRun && !isHostLiveMode ? 'warning' : 'success'} className="shrink-0">
+                                    <span className={cn('mr-1 size-1.5 rounded-full', dryRun && !isHostLiveMode ? 'bg-warning' : 'bg-success animate-pulse')} />
+                                    {isHostLiveMode
+                                        ? __('Host moderation')
+                                        : dryRun
+                                            ? __('Test mode')
+                                            : isOnboarding
+                                                ? __('Guided onboarding')
+                                                : isWebinar
+                                                    ? __('Live webinar')
+                                                    : __('Live')}
                                 </Badge>
                             </div>
                         </div>
@@ -1716,6 +1873,95 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 )}
                             </div>
                         </div>
+
+                        {/* Shared 1-to-N Autoplay Unlock Banner (shown only if browser blocked autoplay) */}
+                        {isSharedWebinar && audioBlocked && syncAudioEnabled && !concluded && (
+                            <div
+                                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-primary/25 bg-primary/10 px-4 py-2"
+                                data-testid="webinar-unlock-audio-banner"
+                            >
+                                <span className="flex items-center gap-2 text-xs font-medium text-label-1">
+                                    <Volume2 className="size-4 text-primary" />
+                                    {__('Your browser paused live audio. Click to listen to :agent live.', { agent: agentName })}
+                                </span>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    className="h-7 text-xs"
+                                    onClick={() => relayRef.current?.unlockAudio()}
+                                    data-testid="webinar-unlock-audio-btn"
+                                >
+                                    <Volume2 className="size-3.5" />{__('Enable live audio')}
+                                </Button>
+                            </div>
+                        )}
+
+                        {/* Shared 1-to-N Priority Active Speaker Banner */}
+                        {isSharedWebinar && activeSpeaker && !concluded && (
+                            <div
+                                className={cn(
+                                    'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2',
+                                    myFloorStatus?.is_speaking
+                                        ? 'border-emerald-500/30 bg-emerald-500/10'
+                                        : 'border-primary/25 bg-primary/8',
+                                )}
+                                data-testid="webinar-active-speaker-banner"
+                            >
+                                <div className="flex min-w-0 items-center gap-2 text-xs text-label-1">
+                                    <span className="relative flex size-2.5 shrink-0">
+                                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                                        <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
+                                    </span>
+                                    <Mic className="size-3.5 shrink-0 text-primary" />
+                                    <span className="truncate font-semibold">
+                                        {myFloorStatus?.is_speaking
+                                            ? __('You have the floor')
+                                            : __(':name has the floor', { name: activeSpeaker.name })}
+                                    </span>
+                                    <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px] tabular-nums">
+                                        {__(':sec s left', { sec: speakerRemainingSec })}
+                                    </Badge>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                    {myFloorStatus?.is_speaking && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 border-destructive/30 bg-surface text-xs text-destructive hover:bg-destructive/10"
+                                            onClick={() => relayRef.current?.releaseFloor()}
+                                            data-testid="release-floor-btn"
+                                        >
+                                            <MicOff className="size-3.5" />{__('Release mic')}
+                                        </Button>
+                                    )}
+                                    {isRelayHost && !myFloorStatus?.is_speaking && (
+                                        <>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                className="h-6 px-2 text-[11px]"
+                                                onClick={() => relayRef.current?.cutSpeaker()}
+                                                data-testid="host-cut-speaker-btn"
+                                            >
+                                                <MicOff className="size-3" />{__('Cut mic')}
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                className="h-6 border-destructive/30 px-2 text-[11px] text-destructive hover:bg-destructive/10"
+                                                onClick={() => relayRef.current?.revokeSpeaker(activeSpeaker.participant_id)}
+                                                data-testid="host-revoke-speaker-btn"
+                                            >
+                                                <Ban className="size-3" />{__('Block mic')}
+                                            </Button>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Onboarding Checklist Progress Strip */}
                         {isOnboarding && onboardingSteps.length > 0 && !concluded && (
@@ -1966,16 +2212,65 @@ export function WebinarLiveRoom({ dryRun = false }) {
                     <div className="shrink-0 border-b border-hairline bg-surface" data-testid="demo-voice-deck">
                         <div className={cn('h-[2px] w-full bg-gradient-to-r transition-all duration-300', voiceHairline)} />
                         <div className="flex items-center gap-3 px-3.5 py-2.5">
-                            <VoiceBars getLevels={getLevels} state={voiceStateForBars} muted={muted || paused} compact />
+                            <VoiceBars getLevels={getLevels} state={voiceStateForBars} muted={isSharedWebinar ? !syncAudioEnabled : (muted || paused)} compact />
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
                                     <span className="truncate text-sm font-semibold text-label-1">{agentName}</span>
-                                    <Badge variant="outline" className="h-5 px-1.5 text-[10px]">IA</Badge>
+                                    <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+                                        {isSharedWebinar ? __('Live 1-to-N') : 'IA'}
+                                    </Badge>
                                 </div>
                                 <p className="truncate text-xs text-label-2">{voiceStatusLabel}</p>
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
-                                {!isVoiceConnected && !concluded ? (
+                                {isSharedWebinar ? (
+                                    !concluded && (
+                                        myFloorStatus?.is_speaking ? (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                className="h-8 rounded-full border-destructive/40 bg-destructive/10 px-3 text-xs text-destructive hover:bg-destructive/15"
+                                                onClick={() => relayRef.current?.releaseFloor()}
+                                                data-testid="raise-hand-btn"
+                                            >
+                                                <MicOff className="size-3.5" />{__('Release mic')}
+                                            </Button>
+                                        ) : myFloorStatus?.in_queue ? (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                className="h-8 rounded-full border-primary/40 bg-primary/10 px-3 text-xs text-primary"
+                                                onClick={() => relayRef.current?.lowerHand()}
+                                                data-testid="raise-hand-btn"
+                                            >
+                                                <Hand className="size-3.5" />
+                                                {__('Hand raised (#:n)', { n: myFloorStatus.queue_position || 1 })}
+                                            </Button>
+                                        ) : myFloorStatus?.revoked ? (
+                                            <Badge variant="outline" className="h-7 gap-1 border-destructive/30 px-2.5 text-[11px] text-destructive" data-testid="hand-revoked-badge">
+                                                <Ban className="size-3" />{__('Mic suspended')}
+                                            </Badge>
+                                        ) : (floorState?.locked && !isRelayHost) ? (
+                                            <Badge variant="outline" className="h-7 gap-1 px-2.5 text-[11px] text-label-3" data-testid="hand-locked-badge">
+                                                <Lock className="size-3" />{__('Mics locked')}
+                                            </Badge>
+                                        ) : effectiveFloorGuardrails.hand_raise_enabled !== false ? (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="default"
+                                                className="h-8 rounded-full px-3 text-xs"
+                                                disabled={relayConnState !== 'connected'}
+                                                onClick={() => relayRef.current?.raiseHand()}
+                                                data-testid="raise-hand-btn"
+                                            >
+                                                <Hand className="size-3.5" />{__('Raise hand')}
+                                            </Button>
+                                        ) : null
+                                    )
+                                ) : !isVoiceConnected && !concluded ? (
                                     <Button size="sm" variant="outline" className="h-8 rounded-full px-3 text-xs" onClick={() => startLive(0)}>
                                         <Mic className="size-3.5" />{__('Connect voice')}
                                     </Button>
@@ -2019,19 +2314,94 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 )}
                             </div>
                         </div>
-                        {liveError && !isVoiceConnected && (
-                            <p className="border-t border-hairline bg-fill-1/50 px-3.5 py-2 text-[11px] leading-snug text-label-2">
-                                {liveError}
-                            </p>
+                        {((isSharedWebinar ? relayError : liveError) && !isVoiceConnected) && (
+                            <div className="flex items-center justify-between gap-2 border-t border-hairline bg-fill-1/50 px-3.5 py-2 text-[11px] leading-snug text-label-2">
+                                <span className="min-w-0 truncate">{isSharedWebinar ? relayError : liveError}</span>
+                                {isSharedWebinar && isRelayHost && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-6 shrink-0 px-2 text-[11px]"
+                                        onClick={() => relayRef.current?.reconnectLive()}
+                                    >
+                                        <RefreshCw className="size-3" />{__('Retry')}
+                                    </Button>
+                                )}
+                            </div>
                         )}
                     </div>
 
-                    {/* Hidden synchronized audio element for TTS slide & Q&A broadcast */}
-                    <audio
-                        ref={broadcastAudioRef}
-                        className="hidden"
-                        onEnded={() => setPlayingAudioUrl(null)}
-                    />
+                    {/* Host Floor Moderation & Guardrails Strip (shown exclusively to workspace hosts) */}
+                    {isSharedWebinar && isRelayHost && !concluded && (
+                        <div className="shrink-0 border-b border-hairline bg-fill-1/40 px-3.5 py-2" data-testid="webinar-host-moderation-bar">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-label-1">
+                                    <ShieldCheck className="size-3.5 text-primary" />
+                                    {__('Host guardrails')}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={floorState?.locked ? 'default' : 'outline'}
+                                        className="h-6 px-2 text-[11px]"
+                                        onClick={() => relayRef.current?.toggleLock(!floorState?.locked)}
+                                        data-testid="host-lock-btn"
+                                    >
+                                        {floorState?.locked ? <Unlock className="size-3" /> : <Lock className="size-3" />}
+                                        {floorState?.locked ? __('Unlock mics') : __('Lock mics')}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={floorState?.phase === 'qa' ? 'default' : 'outline'}
+                                        className="h-6 px-2 text-[11px]"
+                                        onClick={() => relayRef.current?.setPhase(floorState?.phase === 'qa' ? 'presentation' : 'qa')}
+                                        data-testid="host-qa-phase-btn"
+                                    >
+                                        <HelpCircle className="size-3" />
+                                        {floorState?.phase === 'qa' ? __('Q&A open') : __('Open Q&A')}
+                                    </Button>
+                                </div>
+                            </div>
+
+                            {handQueue.length > 0 && (
+                                <div className="mt-2 grid gap-1.5 border-t border-hairline pt-2" data-testid="host-hand-queue">
+                                    <p className="text-[11px] font-medium text-label-2">
+                                        {__('Priority hand queue (:n)', { n: handQueue.length })}
+                                    </p>
+                                    {handQueue.slice(0, 4).map((item) => (
+                                        <div key={item.participant_id} className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs">
+                                            <span className="flex min-w-0 items-center gap-1.5 truncate font-medium text-label-1">
+                                                <Hand className="size-3 shrink-0 text-primary" />
+                                                <span className="truncate">{item.name}</span>
+                                                <span className="text-[10px] text-label-3">#{item.position}</span>
+                                            </span>
+                                            <div className="flex shrink-0 items-center gap-1">
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    className="h-6 px-2 text-[11px]"
+                                                    onClick={() => relayRef.current?.approveSpeaker(item.participant_id)}
+                                                    data-testid="host-approve-btn"
+                                                >
+                                                    {__('Give mic')}
+                                                </Button>
+                                                <IconButton
+                                                    size="sm"
+                                                    label={__('Dismiss hand')}
+                                                    onClick={() => relayRef.current?.dismissHand(item.participant_id)}
+                                                >
+                                                    <X className="size-3" />
+                                                </IconButton>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* TAB 0 (WEBINAR MODE): LIVE UPVOTED Q&A WITH SPOKEN ANSWERS BY NAME */}
                     {isWebinar && railTab === 'qa' && (
@@ -2112,17 +2482,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                                         <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-label-2" data-testid="qa-answer-box">
                                                             <div className="mb-1 flex items-center justify-between gap-2">
                                                                 <span className="font-semibold text-primary">{agentName}</span>
-                                                                {q.answer_audio_url && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => playBroadcastAudio(q.answer_audio_url, 0)}
-                                                                        className="inline-flex items-center gap-1 rounded-full border border-hairline bg-fill-1 px-2 py-0.5 text-[10px] font-medium text-label-1 hover:bg-fill-2"
-                                                                        data-testid="qa-play-audio-btn"
-                                                                    >
-                                                                        <Volume2 className="size-3 text-primary" />
-                                                                        {playingAudioUrl === q.answer_audio_url ? __('Playing…') : __('Listen')}
-                                                                    </button>
-                                                                )}
                                                             </div>
                                                             <p className="leading-relaxed">{q.answer_text}</p>
                                                         </div>

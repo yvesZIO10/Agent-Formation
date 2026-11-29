@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import {
-    Check, CheckCircle2, ChevronDown, ChevronRight, Flame, GraduationCap, ListChecks, Minus, Plus, Save, SlidersHorizontal, Target, Trash2,
+    Check, CheckCircle2, ChevronDown, ChevronRight, Flame, GraduationCap, Hand, ListChecks, Minus, Plus, Save, ShieldCheck, SlidersHorizontal, Target, Trash2,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Card } from '../ui/misc';
+import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 
 function slugKeyFromLabel(label, fallbackIdx) {
@@ -360,6 +361,29 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
     const scoringCriteria = meta.live_demo_config?.scoring_criteria || '';
     const autoCompleteLesson = meta.live_demo_config?.auto_complete_lesson !== false;
     const qaDurationMin = Number(meta.webinar_config?.qa_duration_min ?? 5);
+    const defaultGuardrails = {
+        hand_raise_enabled: true,
+        approval_mode: 'auto',
+        max_turn_sec: 45,
+        cooldown_sec: 90,
+        max_turns_per_attendee: 3,
+        silence_cutoff_sec: 12,
+        ai_moderation_enabled: true,
+        broadcast_speaker_audio: true,
+    };
+    const floorGuardrails = { ...defaultGuardrails, ...(meta.webinar_config?.floor_guardrails || {}) };
+    const savedFloorGuardrails = { ...defaultGuardrails, ...(savedMeta?.webinar_config?.floor_guardrails || {}) };
+    const updateGuardrails = (patch) => setMeta((m) => ({
+        ...m,
+        webinar_config: {
+            ...(m.webinar_config || { deck_pages: [], qa_duration_min: 5, recurrence: { type: 'none', days: [2, 4], time: '17:00', skip_holidays: false } }),
+            floor_guardrails: {
+                ...defaultGuardrails,
+                ...(m.webinar_config?.floor_guardrails || {}),
+                ...patch,
+            },
+        },
+    }));
 
     const dirty = Boolean(savedMeta && (
         JSON.stringify(meta.qualification_questions || []) !== JSON.stringify(savedMeta.qualification_questions || [])
@@ -367,11 +391,139 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
         || (meta.live_demo_config?.scoring_criteria || '') !== (savedMeta.live_demo_config?.scoring_criteria || '')
         || Boolean(meta.live_demo_config?.auto_complete_lesson !== false) !== Boolean(savedMeta.live_demo_config?.auto_complete_lesson !== false)
         || Number(meta.webinar_config?.qa_duration_min ?? 5) !== Number(savedMeta.webinar_config?.qa_duration_min ?? 5)
+        || JSON.stringify(floorGuardrails) !== JSON.stringify(savedFloorGuardrails)
     ));
 
     if (isWebinar) {
         return (
             <div className="grid gap-5" data-testid="webinar-qa-settings">
+                {/* Priority Raise-Hand Mic & Anti-Abuse Guardrails Card */}
+                <Card className="grid gap-4 p-5 sm:p-6" data-testid="webinar-floor-guardrails-card">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                                <Hand className="size-4" />
+                            </span>
+                            <div className="min-w-0">
+                                <h2 className="text-base font-semibold text-label-1">{__('Raise hand & live microphone guardrails')}</h2>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                    {__('One shared GPT-Live host speaks to all attendees. Raising a hand grants priority microphone access with automatic anti-abuse safeguards.')}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Label htmlFor="wb-hand-raise-enabled" className="text-xs font-medium text-label-2">
+                                {floorGuardrails.hand_raise_enabled ? __('Enabled') : __('Disabled')}
+                            </Label>
+                            <Switch
+                                id="wb-hand-raise-enabled"
+                                checked={floorGuardrails.hand_raise_enabled}
+                                onCheckedChange={(v) => updateGuardrails({ hand_raise_enabled: Boolean(v) })}
+                                data-testid="wb-hand-raise-toggle"
+                            />
+                        </div>
+                    </div>
+
+                    {floorGuardrails.hand_raise_enabled && (
+                        <div className="grid gap-4 border-t border-hairline pt-4">
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-approval-mode">{__('Microphone floor attribution')}</Label>
+                                    <Select
+                                        id="wb-approval-mode"
+                                        value={floorGuardrails.approval_mode}
+                                        onValueChange={(v) => updateGuardrails({ approval_mode: v })}
+                                        options={[
+                                            { value: 'auto', label: __('Automatic queue with guardrails (recommended)') },
+                                            { value: 'host_approval', label: __('Manual approval by host') },
+                                            { value: 'qa_only', label: __('During Q&A phase only') },
+                                        ]}
+                                    />
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-max-turn-sec">{__('Max speaking time per turn (seconds)')}</Label>
+                                    <Input
+                                        id="wb-max-turn-sec"
+                                        type="number"
+                                        min={15}
+                                        max={120}
+                                        value={floorGuardrails.max_turn_sec}
+                                        onChange={(e) => updateGuardrails({ max_turn_sec: Math.max(15, Math.min(120, Number(e.target.value) || 45)) })}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-3">
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-cooldown-sec">{__('Cooldown between turns (s)')}</Label>
+                                    <Input
+                                        id="wb-cooldown-sec"
+                                        type="number"
+                                        min={0}
+                                        max={600}
+                                        value={floorGuardrails.cooldown_sec}
+                                        onChange={(e) => updateGuardrails({ cooldown_sec: Math.max(0, Math.min(600, Number(e.target.value) || 0)) })}
+                                    />
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-max-turns">{__('Max turns per attendee')}</Label>
+                                    <Input
+                                        id="wb-max-turns"
+                                        type="number"
+                                        min={1}
+                                        max={10}
+                                        value={floorGuardrails.max_turns_per_attendee}
+                                        onChange={(e) => updateGuardrails({ max_turns_per_attendee: Math.max(1, Math.min(10, Number(e.target.value) || 3)) })}
+                                    />
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-silence-sec">{__('Silence auto-cutoff (s)')}</Label>
+                                    <Input
+                                        id="wb-silence-sec"
+                                        type="number"
+                                        min={5}
+                                        max={30}
+                                        value={floorGuardrails.silence_cutoff_sec}
+                                        onChange={(e) => updateGuardrails({ silence_cutoff_sec: Math.max(5, Math.min(30, Number(e.target.value) || 12)) })}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid gap-2.5 sm:grid-cols-2">
+                                <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                                    <div className="min-w-0">
+                                        <p className="flex items-center gap-1.5 text-xs font-semibold text-label-1">
+                                            <ShieldCheck className="size-3.5 text-primary" />
+                                            {__('AI anti-abuse & anti-jailbreak cutoff')}
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-label-3">
+                                            {__('Immediately cuts and mutes disruptive speech, spam, or prompt-injection attempts.')}
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        checked={floorGuardrails.ai_moderation_enabled}
+                                        onCheckedChange={(v) => updateGuardrails({ ai_moderation_enabled: Boolean(v) })}
+                                        aria-label={__('AI anti-abuse & anti-jailbreak cutoff')}
+                                    />
+                                </div>
+                                <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-label-1">{__('Room hears active speaker live')}</p>
+                                        <p className="mt-0.5 text-[11px] text-label-3">
+                                            {__('Broadcasts the raised-hand speaker’s voice to all other attendees as well as :agent.', { agent: agentName })}
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        checked={floorGuardrails.broadcast_speaker_audio}
+                                        onCheckedChange={(v) => updateGuardrails({ broadcast_speaker_audio: Boolean(v) })}
+                                        aria-label={__('Room hears active speaker live')}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </Card>
+
                 <Card className="grid gap-4 p-5 sm:p-6">
                     <div className="flex items-start gap-3">
                         <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">

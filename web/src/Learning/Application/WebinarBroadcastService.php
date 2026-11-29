@@ -59,6 +59,8 @@ final class WebinarBroadcastService
         #[Inject(WorkspaceKnowledge::class)]
         private ?WorkspaceKnowledge $workspaceKnowledge = null,
         private string $baseUrl = 'https://api.openai.com',
+        #[Inject(WebinarRelayClient::class)]
+        private ?WebinarRelayClient $relay = null,
     ) {
     }
 
@@ -646,17 +648,36 @@ final class WebinarBroadcastService
 
         // Ground answer in Knowledge Base + Webinar deck.
         $kbExcerpts = $this->searchKbExcerpts($ctx, $questionText);
-        $answerText = $this->generateSpokenQaAnswer($ctx, $authorName, $questionText, $kbExcerpts);
 
-        // Best-effort TTS audio synthesis for live broadcast playback.
-        $audioKey = null;
-        $ttsVoice = self::ttsVoiceFor((string) ($webinar['voice'] ?? 'brise'));
-        $mp3 = $this->synthesizeSpeech($answerText, $ttsVoice);
-        if ($mp3 !== null && strlen($mp3) > 256) {
-            $widLower = strtolower(Uuid::fromBytes($webinar['id'])->toString());
-            $audioKey = "webinars/{$widLower}/audio/qa-{$qidStr}.mp3";
-            $this->writeAudio($audioKey, $mp3);
+        // When the 1-to-N shared GPT-Live relay is active, inject the upvoted Q&A question
+        // directly into the single live GPT-Live voice session (respecting Raise-Hand priority!)
+        // instead of synthesizing robotic TTS audio.
+        $liveInjected = false;
+        if ($this->relay !== null && $this->relay->isConfigured()) {
+            $roomKey = WebinarRelayClient::roomKeyFor($ctx);
+            $kbSummary = $kbExcerpts !== [] ? implode(' | ', array_slice($kbExcerpts, 0, 3)) : '';
+            $injectRes = $this->relay->injectQaQuestion(
+                $roomKey,
+                $qidStr,
+                $authorName,
+                $questionText,
+                $kbSummary,
+                force: !empty($ctx['is_host']),
+            );
+            if (!empty($injectRes['hand_raise_priority'])) {
+                // Release optimistic lock so the question stays pending until raised hands finish.
+                $this->db->executeStatement(
+                    "UPDATE webinar_question SET status = 'pending' WHERE id = ? AND status = 'answering'",
+                    [$qRow['id']],
+                    [ParameterType::BINARY],
+                );
+                throw new InvalidArgumentException((string) ($injectRes['error'] ?? 'Une main levée est prioritaire : la question Q&A écrite passera juste après.'));
+            }
+            $liveInjected = !empty($injectRes['injected']);
         }
+
+        $answerText = $this->generateSpokenQaAnswer($ctx, $authorName, $questionText, $kbExcerpts);
+        $audioKey = null;
 
         $nowSql = self::nowSql();
         $this->db->update('webinar_question', [
@@ -720,6 +741,7 @@ final class WebinarBroadcastService
         return [
             'answered' => $answered,
             'questions' => $updatedList,
+            'live_injected' => $liveInjected,
         ];
     }
 

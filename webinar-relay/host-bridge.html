@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Webinar GPT-Live Host Bridge</title>
+</head>
+<body>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const roomKey = params.get('room') || '';
+  const secret = params.get('secret') || '';
+  const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = `${wsProto}//${location.host}/internal/host-ws?room=${encodeURIComponent(roomKey)}&secret=${encodeURIComponent(secret)}`;
+
+  const SAMPLE_RATE = 24000;
+  const FRAME_SAMPLES = 480; // 20ms @ 24kHz mono Int16
+
+  let ws = null;
+  let pc = null;
+  let dc = null;
+  let audioCtx = null;
+  let captureNode = null;
+  let injectNode = null;
+  let remoteAudioEl = null;
+  let disposed = false;
+
+  const CAPTURE_WORKLET_CODE = `
+    class CaptureProcessor extends AudioWorkletProcessor {
+      constructor() {
+        super();
+        this._buf = new Int16Array(${FRAME_SAMPLES});
+        this._pos = 0;
+        this._hangover = 0;
+      }
+      process(inputs) {
+        const input = inputs[0];
+        if (!input || !input[0]) return true;
+        const ch0 = input[0];
+        const ch1 = input[1];
+        for (let i = 0; i < ch0.length; i++) {
+          const s = ch1 ? (ch0[i] + ch1[i]) * 0.5 : ch0[i];
+          const clamped = s < -1 ? -1 : (s > 1 ? 1 : s);
+          this._buf[this._pos++] = clamped < 0 ? (clamped * 0x8000) : (clamped * 0x7fff);
+          if (this._pos >= ${FRAME_SAMPLES}) {
+            let sumSq = 0;
+            for (let j = 0; j < ${FRAME_SAMPLES}; j++) {
+              const v = this._buf[j] / 32768;
+              sumSq += v * v;
+            }
+            const rms = Math.sqrt(sumSq / ${FRAME_SAMPLES});
+            if (rms > 0.0004) {
+              this._hangover = 25; // 500ms tail so playback never clips
+            }
+            if (this._hangover > 0) {
+              this._hangover--;
+              const copy = new Int16Array(this._buf);
+              this.port.postMessage({ pcm: copy.buffer, rms }, [copy.buffer]);
+            }
+            this._pos = 0;
+          }
+        }
+        return true;
+      }
+    }
+    registerProcessor('capture-processor', CaptureProcessor);
+  `;
+
+  const INJECT_WORKLET_CODE = `
+    class InjectProcessor extends AudioWorkletProcessor {
+      constructor() {
+        super();
+        this._cap = ${SAMPLE_RATE * 2}; // 2s ring buffer
+        this._ring = new Float32Array(this._cap);
+        this._r = 0;
+        this._w = 0;
+        this._len = 0;
+        this.port.onmessage = (ev) => {
+          if (ev.data === 'clear') {
+            this._r = 0;
+            this._w = 0;
+            this._len = 0;
+            return;
+          }
+          const int16 = new Int16Array(ev.data);
+          for (let i = 0; i < int16.length; i++) {
+            if (this._len >= this._cap) {
+              this._r = (this._r + 1) % this._cap;
+              this._len--;
+            }
+            this._ring[this._w] = int16[i] / 32768;
+            this._w = (this._w + 1) % this._cap;
+            this._len++;
+          }
+        };
+      }
+      process(_inputs, outputs) {
+        const out = outputs[0];
+        if (!out || !out[0]) return true;
+        const ch = out[0];
+        for (let i = 0; i < ch.length; i++) {
+          if (this._len > 0) {
+            ch[i] = this._ring[this._r];
+            this._r = (this._r + 1) % this._cap;
+            this._len--;
+          } else {
+            ch[i] = 0;
+          }
+        }
+        return true;
+      }
+    }
+    registerProcessor('inject-processor', InjectProcessor);
+  `;
+
+  function sendJson(obj) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(obj));
+    }
+  }
+
+  function waitIceGathering(peer, timeoutMs = 4500) {
+    if (peer.iceGatheringState === 'complete') return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        peer.removeEventListener('icegatheringstatechange', onChange);
+        resolve();
+      };
+      const onChange = () => {
+        if (peer.iceGatheringState === 'complete') done();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      peer.addEventListener('icegatheringstatechange', onChange);
+    });
+  }
+
+  async function cleanupRtc() {
+    try { dc?.close(); } catch {}
+    dc = null;
+    try { pc?.close(); } catch {}
+    pc = null;
+    try { captureNode?.disconnect(); } catch {}
+    captureNode = null;
+    try { injectNode?.disconnect(); } catch {}
+    injectNode = null;
+    try {
+      if (remoteAudioEl) {
+        remoteAudioEl.pause();
+        remoteAudioEl.srcObject = null;
+        remoteAudioEl.remove();
+      }
+    } catch {}
+    remoteAudioEl = null;
+    try { await audioCtx?.close(); } catch {}
+    audioCtx = null;
+  }
+
+  async function startWebRtc() {
+    await cleanupRtc();
+    if (disposed) return;
+
+    audioCtx = new AudioContext({ sampleRate: SAMPLE_RATE });
+    await audioCtx.resume();
+
+    const capUrl = URL.createObjectURL(new Blob([CAPTURE_WORKLET_CODE], { type: 'application/javascript' }));
+    const injUrl = URL.createObjectURL(new Blob([INJECT_WORKLET_CODE], { type: 'application/javascript' }));
+    await audioCtx.audioWorklet.addModule(capUrl);
+    await audioCtx.audioWorklet.addModule(injUrl);
+    URL.revokeObjectURL(capUrl);
+    URL.revokeObjectURL(injUrl);
+
+    injectNode = new AudioWorkletNode(audioCtx, 'inject-processor', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+    const micDest = audioCtx.createMediaStreamDestination();
+    injectNode.connect(micDest);
+
+    pc = new RTCPeerConnection();
+    micDest.stream.getAudioTracks().forEach((track) => pc.addTrack(track, micDest.stream));
+
+    pc.ontrack = (ev) => {
+      if (disposed || !audioCtx) return;
+      const stream = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
+      // Attach to a muted <audio> element so Chromium continuously pulls & decodes WebRTC RTP Opus frames.
+      const a = document.createElement('audio');
+      a.srcObject = stream;
+      a.muted = true;
+      a.autoplay = true;
+      a.playsInline = true;
+      document.body.appendChild(a);
+      a.play().catch(() => {});
+      remoteAudioEl = a;
+
+      const src = audioCtx.createMediaStreamSource(stream);
+      captureNode = new AudioWorkletNode(audioCtx, 'capture-processor', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+      captureNode.port.onmessage = (msgEv) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const pcmBytes = new Uint8Array(msgEv.data.pcm);
+        const frame = new Uint8Array(1 + pcmBytes.byteLength);
+        frame[0] = 0x01; // opcode 0x01 = AI host voice
+        frame.set(pcmBytes, 1);
+        ws.send(frame.buffer);
+      };
+      // Connect through a zero-gain node to destination to keep the audio graph ticking cleanly.
+      const silentGain = audioCtx.createGain();
+      silentGain.gain.value = 0;
+      src.connect(captureNode);
+      captureNode.connect(silentGain);
+      silentGain.connect(audioCtx.destination);
+      sendJson({ type: 'host_track_ready' });
+    };
+
+    pc.onconnectionstatechange = () => {
+      if (!pc) return;
+      sendJson({ type: 'rtc_state', state: pc.connectionState });
+    };
+
+    dc = pc.createDataChannel('oai-events');
+    dc.onopen = () => sendJson({ type: 'dc_open' });
+    dc.onclose = () => sendJson({ type: 'dc_close' });
+    dc.onerror = () => sendJson({ type: 'dc_error' });
+    dc.onmessage = (ev) => {
+      sendJson({ type: 'dc_message', data: String(ev.data || '') });
+    };
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await waitIceGathering(pc);
+
+    const sdp = pc.localDescription?.sdp || offer.sdp || '';
+    sendJson({ type: 'sdp_offer', sdp });
+  }
+
+  ws = new WebSocket(wsUrl);
+  ws.binaryType = 'arraybuffer';
+
+  ws.onopen = () => {
+    sendJson({ type: 'host_ready' });
+  };
+
+  ws.onmessage = async (ev) => {
+    if (ev.data instanceof ArrayBuffer) {
+      const view = new Uint8Array(ev.data);
+      if (view.byteLength > 1 && view[0] === 0x02 && injectNode) {
+        const pcm = ev.data.slice(1);
+        injectNode.port.postMessage(pcm, [pcm]);
+      }
+      return;
+    }
+    let msg;
+    try { msg = JSON.parse(String(ev.data || '{}')); } catch { return; }
+
+    if (msg.type === 'start_rtc') {
+      try {
+        await startWebRtc();
+      } catch (err) {
+        sendJson({ type: 'host_error', message: String(err?.message || err || 'startWebRtc failed') });
+      }
+    } else if (msg.type === 'sdp_answer' && pc && typeof msg.sdp === 'string') {
+      try {
+        await pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp });
+        sendJson({ type: 'sdp_applied' });
+      } catch (err) {
+        sendJson({ type: 'host_error', message: String(err?.message || err || 'setRemoteDescription failed') });
+      }
+    } else if (msg.type === 'dc_send' && dc && dc.readyState === 'open') {
+      try {
+        dc.send(typeof msg.payload === 'string' ? msg.payload : JSON.stringify(msg.payload));
+      } catch {}
+    } else if (msg.type === 'clear_inject' && injectNode) {
+      injectNode.port.postMessage('clear');
+    } else if (msg.type === 'shutdown') {
+      disposed = true;
+      await cleanupRtc();
+      try { ws.close(); } catch {}
+    }
+  };
+
+  ws.onclose = async () => {
+    disposed = true;
+    await cleanupRtc();
+  };
+})();
+</script>
+</body>
+</html>

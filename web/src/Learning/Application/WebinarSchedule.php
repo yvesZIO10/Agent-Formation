@@ -20,13 +20,26 @@ final class WebinarSchedule
 {
     public const MAX_DECK_PAGES = 60;
 
+    /** Default real-time Raise-Hand floor control & anti-abuse guardrails for 1-to-N webinars. */
+    public const DEFAULT_FLOOR_GUARDRAILS = [
+        'hand_raise_enabled' => true,
+        'approval_mode' => 'auto', // 'auto' | 'host_approval' | 'qa_only'
+        'max_turn_sec' => 45,
+        'cooldown_sec' => 90,
+        'max_turns_per_attendee' => 3,
+        'silence_cutoff_sec' => 12,
+        'ai_moderation_enabled' => true,
+        'broadcast_speaker_audio' => true,
+    ];
+
     /**
      * Normalizes `webinar_config_json` payloads from API or DB into a strict shape.
      *
      * @return array{
      *   deck_pages:list<array{page:int,title:string,extracted_text:string,speaker_script:string,duration_sec:int,audio_key?:?string}>,
      *   qa_duration_min:int,
-     *   recurrence:array{type:string,days:list<int>,time:string,skip_holidays:bool}
+     *   recurrence:array{type:string,days:list<int>,time:string,skip_holidays:bool},
+     *   floor_guardrails:array{hand_raise_enabled:bool,approval_mode:string,max_turn_sec:int,cooldown_sec:int,max_turns_per_attendee:int,silence_cutoff_sec:int,ai_moderation_enabled:bool,broadcast_speaker_audio:bool}
      * }
      */
     public static function cleanConfig(mixed $raw): array
@@ -111,6 +124,36 @@ final class WebinarSchedule
             $time = '17:00';
         }
 
+        $rawGuard = is_array($cfg['floor_guardrails'] ?? null) ? $cfg['floor_guardrails'] : [];
+        $approvalMode = strtolower(trim((string) ($rawGuard['approval_mode'] ?? self::DEFAULT_FLOOR_GUARDRAILS['approval_mode'])));
+        if (!in_array($approvalMode, ['auto', 'host_approval', 'qa_only'], true)) {
+            $approvalMode = self::DEFAULT_FLOOR_GUARDRAILS['approval_mode'];
+        }
+        $floorGuardrails = [
+            'hand_raise_enabled' => array_key_exists('hand_raise_enabled', $rawGuard)
+                ? (bool) $rawGuard['hand_raise_enabled']
+                : self::DEFAULT_FLOOR_GUARDRAILS['hand_raise_enabled'],
+            'approval_mode' => $approvalMode,
+            'max_turn_sec' => isset($rawGuard['max_turn_sec']) && is_numeric($rawGuard['max_turn_sec'])
+                ? max(15, min(120, (int) $rawGuard['max_turn_sec']))
+                : self::DEFAULT_FLOOR_GUARDRAILS['max_turn_sec'],
+            'cooldown_sec' => isset($rawGuard['cooldown_sec']) && is_numeric($rawGuard['cooldown_sec'])
+                ? max(0, min(600, (int) $rawGuard['cooldown_sec']))
+                : self::DEFAULT_FLOOR_GUARDRAILS['cooldown_sec'],
+            'max_turns_per_attendee' => isset($rawGuard['max_turns_per_attendee']) && is_numeric($rawGuard['max_turns_per_attendee'])
+                ? max(1, min(10, (int) $rawGuard['max_turns_per_attendee']))
+                : self::DEFAULT_FLOOR_GUARDRAILS['max_turns_per_attendee'],
+            'silence_cutoff_sec' => isset($rawGuard['silence_cutoff_sec']) && is_numeric($rawGuard['silence_cutoff_sec'])
+                ? max(5, min(30, (int) $rawGuard['silence_cutoff_sec']))
+                : self::DEFAULT_FLOOR_GUARDRAILS['silence_cutoff_sec'],
+            'ai_moderation_enabled' => array_key_exists('ai_moderation_enabled', $rawGuard)
+                ? (bool) $rawGuard['ai_moderation_enabled']
+                : self::DEFAULT_FLOOR_GUARDRAILS['ai_moderation_enabled'],
+            'broadcast_speaker_audio' => array_key_exists('broadcast_speaker_audio', $rawGuard)
+                ? (bool) $rawGuard['broadcast_speaker_audio']
+                : self::DEFAULT_FLOOR_GUARDRAILS['broadcast_speaker_audio'],
+        ];
+
         return [
             'deck_pages' => $pages,
             'qa_duration_min' => $qaDuration,
@@ -120,6 +163,7 @@ final class WebinarSchedule
                 'time' => $time,
                 'skip_holidays' => !empty($rawRec['skip_holidays']),
             ],
+            'floor_guardrails' => $floorGuardrails,
         ];
     }
 
