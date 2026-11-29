@@ -73,7 +73,7 @@ export function SheetContent({ side = 'left', className, title, children }) {
             >
                 <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
                 {children}
-                <Close />
+                <Close className="right-4 top-4" />
             </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
     );

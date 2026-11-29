@@ -690,13 +690,23 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
             <SheetContent
                 side="right"
                 title={item?.title || __('Details')}
-                description={item ? `${kind.label} · ${formatBytes(item.size_bytes)}${item.width && item.height ? ` · ${item.width}×${item.height}` : ''}` : undefined}
-                className="w-full max-w-xl"
+                className="w-full max-w-xl overflow-hidden border-l border-stroke bg-surface"
             >
+                <div className="border-b border-hairline px-6 py-4 pr-14">
+                    <h2 className="truncate text-base font-semibold text-label-1">
+                        {item?.title || __('Details')}
+                    </h2>
+                    {item && (
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                            {`${kind.label} · ${formatBytes(item.size_bytes)}${item.width && item.height ? ` · ${item.width}×${item.height}` : ''}`}
+                        </p>
+                    )}
+                </div>
+                <div className="flex-1 overflow-y-auto px-6 py-5">
                 {loading && !item && <Loading rows={4} />}
                 {error && <LoadError error={error} retry={reload} />}
                 {item && (
-                    <div className="grid gap-5 pb-6">
+                    <div className="grid gap-5 pb-4">
                         {/* Top status & quick actions */}
                         <div className="flex flex-wrap items-center gap-2">
                             <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
@@ -888,6 +898,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
                         )}
                     </div>
                 )}
+                </div>
             </SheetContent>
         </Dialog>
     );
