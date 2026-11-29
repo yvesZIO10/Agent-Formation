@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
 import { LoaderCircle } from 'lucide-react';
@@ -26,13 +27,17 @@ export const buttonVariants = cva(
     },
 );
 
-export function Button({ className, variant, size, asChild, busy, children, disabled, ...props }) {
+export const Button = forwardRef(function Button(
+    { className, variant, size, asChild, busy, children, disabled, ...props },
+    ref,
+) {
     const Component = asChild ? Slot : 'button';
     // An icon alone says what it does in a tooltip, everywhere in the app.
     const tooltip = size === 'icon' && !asChild ? props['aria-label'] : null;
     return (
         <Tooltip label={tooltip}>
             <Component
+                ref={ref}
                 className={cn(buttonVariants({ variant, size }), className)}
                 disabled={busy || disabled}
                 {...props}
@@ -41,4 +46,4 @@ export function Button({ className, variant, size, asChild, busy, children, disa
             </Component>
         </Tooltip>
     );
-}
+});

@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import { cn } from '../lib';
 import { Tooltip } from './tooltip';
 
@@ -5,10 +6,14 @@ import { Tooltip } from './tooltip';
  * A square button with an icon and its tooltip (docs/DESIGN.md, Interactions):
  * transparent, fill-1 on hover.
  */
-export function IconButton({ label, children, className, size = 'md', tooltip = 'bottom', shortcut, ...props }) {
+export const IconButton = forwardRef(function IconButton(
+    { label, children, className, size = 'md', tooltip = 'bottom', shortcut, ...props },
+    ref,
+) {
     return (
         <Tooltip label={label} side={tooltip} shortcut={shortcut}>
             <button
+                ref={ref}
                 type="button"
                 aria-label={label}
                 className={cn(
@@ -22,4 +27,4 @@ export function IconButton({ label, children, className, size = 'md', tooltip = 
             </button>
         </Tooltip>
     );
-}
+});
