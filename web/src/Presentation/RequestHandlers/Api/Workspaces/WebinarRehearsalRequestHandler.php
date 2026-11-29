@@ -9,6 +9,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Laminas\Diactoros\Stream;
+use Learning\Application\WebinarBroadcastService;
 use Learning\Application\WebinarLiveSessions;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -28,6 +29,11 @@ use User\Domain\Entities\UserEntity;
  */
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/state', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/deck.pdf', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/audio', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/sync', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/questions', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/questions/[uuid:qid]/upvote', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/questions/answer-next', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/session', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/tools', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/turns', method: RequestMethod::POST)]
@@ -39,6 +45,7 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
     public function __construct(
         private WorkspaceAccessControl $ac,
         private WebinarLiveSessions $live,
+        private WebinarBroadcastService $broadcast,
     ) {
     }
 
@@ -74,6 +81,57 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
                     'Cache-Control' => 'private, max-age=300',
                     'X-Content-Type-Options' => 'nosniff',
                 ]);
+            }
+
+            if ($method === RequestMethod::GET->value && str_ends_with($path, '/rehearsal/audio')) {
+                $key = (string) ($request->getQueryParams()['key'] ?? '');
+                $mp3 = $this->broadcast->readAudio($ctx, $key);
+                if ($mp3 === null) {
+                    throw new NotFoundException(param: 'key');
+                }
+                $stream = new Stream('php://temp', 'wb+');
+                $stream->write($mp3);
+                $stream->rewind();
+
+                return new Response($stream, StatusCode::OK, [
+                    'Content-Type' => 'audio/mpeg',
+                    'Cache-Control' => 'private, max-age=3600',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/sync')) {
+                $watchedDelta = isset($body['watched_delta_sec']) && is_numeric($body['watched_delta_sec']) ? (int) $body['watched_delta_sec'] : 0;
+                $currentSlide = isset($body['current_slide']) && is_numeric($body['current_slide']) ? (int) $body['current_slide'] : 0;
+                $clientPhase = is_string($body['phase'] ?? null) ? $body['phase'] : null;
+
+                return new JsonResponse([
+                    'data' => $this->broadcast->syncState($ctx, $watchedDelta, $currentSlide, $clientPhase),
+                ], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/questions/answer-next')) {
+                $qid = is_string($body['question_id'] ?? null) && trim($body['question_id']) !== '' ? trim($body['question_id']) : null;
+
+                return new JsonResponse([
+                    'data' => $this->broadcast->answerNextQuestion($ctx, $qid),
+                ], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/upvote')) {
+                $qid = (string) $request->getAttribute('qid');
+
+                return new JsonResponse([
+                    'data' => $this->broadcast->upvoteQuestion($ctx, $qid),
+                ], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/questions')) {
+                $q = is_string($body['question'] ?? null) ? $body['question'] : '';
+
+                return new JsonResponse([
+                    'data' => $this->broadcast->submitQuestion($ctx, $q),
+                ], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/session')) {

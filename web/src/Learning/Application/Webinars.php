@@ -783,7 +783,8 @@ final class Webinars
         $widBytes = Uuid::fromString($id)->getBytes();
 
         $rows = $this->db->fetchAllAssociative(
-            "SELECT id, email, first_name, last_name, company_name, source, registered_at, attended_at, left_at, cta_clicked_at,
+            "SELECT id, email, first_name, last_name, company_name, source, registered_at, attended_at, left_at, last_seen_at,
+                    watch_seconds, max_slide_seen, stayed_for_qa, cta_clicked_at,
                     qualification_score, qualification_tier, qualification_answers_json, completed_steps_json, ai_summary_json, shared_links_json, recording_url
              FROM webinar_registration
              WHERE webinar_id = ? AND workspace_id = ? AND source <> 'dry_run'
@@ -818,6 +819,7 @@ final class Webinars
         $hotThreshold = (int) ($detail['hot_score_threshold'] ?? self::DEFAULT_HOT_THRESHOLD);
         $registrations = count($rows);
         $attendees = 0;
+        $stayedForQaCount = 0;
         $engagedDemos = 0;
         $ctaClicks = 0;
         $linksSharedLeads = 0;
@@ -833,6 +835,24 @@ final class Webinars
         $registrants = [];
         $objectionCounts = [];
         $questionSamples = [];
+        $deckPages = is_array($detail['webinar_config']['deck_pages'] ?? null)
+            ? array_values($detail['webinar_config']['deck_pages'])
+            : [];
+        $deckPageCount = count($deckPages);
+        $expectedWatchSec = max(60, (int) ($detail['duration_min'] ?? 15) * 60);
+        if ($deckPageCount > 0) {
+            $sumDeck = 0;
+            foreach ($deckPages as $dp) {
+                $sumDeck += max(10, (int) ($dp['duration_sec'] ?? 35));
+            }
+            if ($sumDeck > 0) {
+                $expectedWatchSec = $sumDeck;
+            }
+        }
+        $slideViewCounts = [];
+        foreach ($deckPages as $dp) {
+            $slideViewCounts[(int) ($dp['page'] ?? 1)] = 0;
+        }
         $guideSteps = is_array($detail['live_demo_config']['guide_steps'] ?? null)
             ? array_values($detail['live_demo_config']['guide_steps'])
             : [];
@@ -848,7 +868,27 @@ final class Webinars
             $attendedAt = self::ts($r['attended_at']);
             $leftAt = self::ts($r['left_at']);
             $ctaAt = self::ts($r['cta_clicked_at']);
-            $dur = ($attendedAt !== null && $leftAt !== null && $leftAt > $attendedAt) ? ($leftAt - $attendedAt) : 0;
+            $durFromBounds = ($attendedAt !== null && $leftAt !== null && $leftAt > $attendedAt) ? ($leftAt - $attendedAt) : 0;
+            $watchSec = max($durFromBounds, (int) ($r['watch_seconds'] ?? 0));
+            $dur = $watchSec;
+            $maxSlideSeen = (int) ($r['max_slide_seen'] ?? 0);
+            $stayedQa = !empty($r['stayed_for_qa']);
+            if ($attendedAt !== null && $maxSlideSeen === 0 && $deckPageCount > 0) {
+                $maxSlideSeen = 1;
+            }
+            if ($stayedQa) {
+                $stayedForQaCount++;
+            }
+            foreach (array_keys($slideViewCounts) as $pNum) {
+                if ($maxSlideSeen >= $pNum) {
+                    $slideViewCounts[$pNum]++;
+                }
+            }
+            $watchPct = $attendedAt !== null
+                ? ($deckPageCount > 0
+                    ? min(100, (int) round(($maxSlideSeen / $deckPageCount) * 100))
+                    : min(100, (int) round(($watchSec / $expectedWatchSec) * 100)))
+                : 0;
             $regTurns = $turnsByReg[$rid] ?? [];
             $dialogTurns = count(array_filter($regTurns, static fn(array $t): bool => in_array($t['kind'], ['participant_q', 'presenter_a'], true)));
             foreach ($regTurns as $rt) {
@@ -956,6 +996,10 @@ final class Webinars
                 'attended_at' => $attendedAt,
                 'left_at' => $leftAt,
                 'duration_sec' => $dur,
+                'watch_seconds' => $watchSec,
+                'watch_pct' => $watchPct,
+                'max_slide_seen' => $maxSlideSeen,
+                'stayed_for_qa' => $stayedQa,
                 'cta_clicked_at' => $ctaAt,
                 'qualification_score' => $score,
                 'qualification_tier' => $tier,
@@ -1035,6 +1079,45 @@ final class Webinars
         }
 
         $activationRate = $attendees > 0 ? round(($hotCount / $attendees) * 100, 1) : 0.0;
+        $qaRetentionRate = $attendees > 0 ? round(($stayedForQaCount / $attendees) * 100, 1) : 0.0;
+
+        $slideRetention = [];
+        $prevViewers = $attendees;
+        foreach ($deckPages as $dp) {
+            $pNum = (int) ($dp['page'] ?? 1);
+            $viewers = $slideViewCounts[$pNum] ?? 0;
+            $pct = $attendees > 0 ? (int) round(($viewers / $attendees) * 100) : 0;
+            $drop = $prevViewers > 0 ? max(0, (int) round((($prevViewers - $viewers) / $prevViewers) * 100)) : 0;
+            $slideRetention[] = [
+                'page' => $pNum,
+                'title' => (string) ($dp['title'] ?? "Slide {$pNum}"),
+                'viewers' => $viewers,
+                'pct' => $pct,
+                'dropoff_pct' => $drop,
+            ];
+            $prevViewers = $viewers;
+        }
+
+        $qaRows = $this->db->fetchAllAssociative(
+            "SELECT id, author_name, question, status, upvotes, answer_text, answered_at, created_at
+             FROM webinar_question
+             WHERE webinar_id = ? AND workspace_id = ? AND is_dry_run = 0 AND status IN ('pending', 'answering', 'answered')
+             ORDER BY upvotes DESC, created_at ASC
+             LIMIT 50",
+            [$widBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        $webinarQuestions = array_map(static fn(array $qr): array => [
+            'id' => Uuid::fromBytes($qr['id'])->toString(),
+            'author_name' => (string) $qr['author_name'],
+            'question' => (string) $qr['question'],
+            'status' => (string) $qr['status'],
+            'upvotes' => (int) $qr['upvotes'],
+            'answer_text' => is_string($qr['answer_text'] ?? null) ? $qr['answer_text'] : null,
+            'answered_at' => self::ts($qr['answered_at'] ?? null),
+            'created_at' => self::ts($qr['created_at']),
+        ], $qaRows);
+        $totalQuestions = max($questionsCount, count($webinarQuestions));
 
         return [
             'webinar_id' => $detail['id'],
@@ -1046,10 +1129,12 @@ final class Webinars
                 'attendees' => $attendees,
                 'show_up_rate' => $showUpRate,
                 'visit_to_demo_rate' => $visitToDemoRate,
+                'stayed_for_qa' => $stayedForQaCount,
+                'qa_retention_rate' => $qaRetentionRate,
                 'cta_clicks' => $ctaClicks,
                 'cta_rate' => $ctaRate,
                 'avg_duration_min' => $avgDurationMin,
-                'questions_count' => $questionsCount,
+                'questions_count' => $totalQuestions,
                 'hot_leads' => $hotCount,
                 'activated_count' => $hotCount,
                 'activation_rate' => $activationRate,
@@ -1062,6 +1147,7 @@ final class Webinars
                 'form_started' => $formStarted,
                 'leads_captured' => $registrations,
                 'demos' => $attendees,
+                'stayed_for_qa' => $stayedForQaCount,
                 'engaged_demos' => $engagedDemos,
                 'links_shared' => $linksShared,
                 'links_opened' => $linksOpened,
@@ -1078,6 +1164,8 @@ final class Webinars
             'top_objections' => $topObjections,
             'top_questions' => array_slice(array_values(array_unique($questionSamples)), 0, 8),
             'step_dropoff' => $stepDropoff,
+            'slide_retention' => $slideRetention,
+            'webinar_questions' => $webinarQuestions,
             'polls' => $this->pollSummary($widBytes, $wsBytes),
             'registrants' => $registrants,
         ];

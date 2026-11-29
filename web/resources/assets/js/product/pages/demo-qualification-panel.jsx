@@ -353,18 +353,115 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
 
     const agentMode = webinar?.agent_mode || meta?.agent_mode || 'sales';
     const isOnboarding = agentMode === 'onboarding';
-    const agentName = webinar?.agent_name || (isOnboarding ? 'Alex' : 'Aria');
+    const isWebinar = agentMode === 'webinar';
+    const agentName = webinar?.agent_name || (isOnboarding ? 'Alex' : isWebinar ? 'Clara' : 'Aria');
     const questions = meta.qualification_questions || [];
     const threshold = Number(meta.hot_score_threshold ?? 70);
     const scoringCriteria = meta.live_demo_config?.scoring_criteria || '';
     const autoCompleteLesson = meta.live_demo_config?.auto_complete_lesson !== false;
+    const qaDurationMin = Number(meta.webinar_config?.qa_duration_min ?? 5);
 
     const dirty = Boolean(savedMeta && (
         JSON.stringify(meta.qualification_questions || []) !== JSON.stringify(savedMeta.qualification_questions || [])
         || Number(meta.hot_score_threshold ?? 70) !== Number(savedMeta.hot_score_threshold ?? 70)
         || (meta.live_demo_config?.scoring_criteria || '') !== (savedMeta.live_demo_config?.scoring_criteria || '')
         || Boolean(meta.live_demo_config?.auto_complete_lesson !== false) !== Boolean(savedMeta.live_demo_config?.auto_complete_lesson !== false)
+        || Number(meta.webinar_config?.qa_duration_min ?? 5) !== Number(savedMeta.webinar_config?.qa_duration_min ?? 5)
     ));
+
+    if (isWebinar) {
+        return (
+            <div className="grid gap-5" data-testid="webinar-qa-settings">
+                <Card className="grid gap-4 p-5 sm:p-6">
+                    <div className="flex items-start gap-3">
+                        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                            <ListChecks className="size-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                            <h2 className="text-base font-semibold text-label-1">{__('Live Q&A & moderation')}</h2>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                {__('Attendees submit written questions and upvote (+1) the ones they want :agent to answer out loud by name.', { agent: agentName })}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="wb-step3-qa-min">{__('Dedicated Q&A duration (minutes)')}</Label>
+                            <Input
+                                id="wb-step3-qa-min"
+                                type="number"
+                                min={0}
+                                max={30}
+                                value={qaDurationMin}
+                                onChange={(e) => setMeta((m) => ({
+                                    ...m,
+                                    webinar_config: {
+                                        ...(m.webinar_config || { deck_pages: [], recurrence: { type: 'none', days: [2, 4], time: '17:00', skip_holidays: false } }),
+                                        qa_duration_min: Math.max(0, Math.min(30, Number(e.target.value) || 0)),
+                                    },
+                                }))}
+                            />
+                            <p className="text-xs text-label-3">{__('Opened automatically after the last slide (0 disables Q&A block).')}</p>
+                        </div>
+                        <div className="grid content-start gap-1.5 rounded-xl border border-hairline bg-fill-1/40 p-3.5 text-xs text-label-2">
+                            <p className="font-semibold text-label-1">{__('Active AI protections')}</p>
+                            <p className="flex items-center gap-1.5"><Check className="size-3.5 text-primary" />{__('Automatic anti-spam & off-topic filtering')}</p>
+                            <p className="flex items-center gap-1.5"><Check className="size-3.5 text-primary" />{__('Similar questions merged automatically (+1 vote)')}</p>
+                            <p className="flex items-center gap-1.5"><Check className="size-3.5 text-primary" />{__('Spoken answers grounded in your Knowledge Base')}</p>
+                        </div>
+                    </div>
+
+                    <div className="grid gap-1.5 border-t border-hairline pt-4">
+                        <Label htmlFor="wb-qa-guidelines">{__('Q&A boundaries & follow-up instructions')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
+                        <Textarea
+                            id="wb-qa-guidelines"
+                            rows={3}
+                            value={scoringCriteria}
+                            onChange={(e) => setMeta((m) => ({
+                                ...m,
+                                live_demo_config: { ...(m.live_demo_config || {}), scoring_criteria: e.target.value },
+                            }))}
+                            placeholder={__('e.g. Never quote custom enterprise discounts live; invite attendees to click the CTA link for a tailored quote.')}
+                        />
+                    </div>
+                </Card>
+
+                <div
+                    className={cn(
+                        'flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 transition-shadow',
+                        dirty
+                            ? 'sticky bottom-3 z-20 border-stroke bg-surface/95 shadow-float backdrop-blur-sm'
+                            : 'border-hairline bg-fill-1/40',
+                    )}
+                >
+                    <div className="flex items-center gap-2 text-xs text-label-2">
+                        {dirty ? (
+                            <>
+                                <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
+                                <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
+                            </>
+                        ) : (
+                            <>
+                                <Check className="size-3.5 shrink-0 text-success" aria-hidden />
+                                <span>{__('All changes saved')}</span>
+                            </>
+                        )}
+                    </div>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={dirty ? 'default' : 'outline'}
+                        busy={saving}
+                        disabled={!dirty}
+                        onClick={() => onSave?.()}
+                    >
+                        <Save className="size-3.5" />{__('Save Q&A settings')}
+                    </Button>
+                </div>
+            </div>
+        );
+    }
 
     const existingKeys = new Set(questions.map((q) => (q.key || '').toLowerCase()));
     const suggestionSource = isOnboarding ? ONBOARDING_SUGGESTIONS() : QUICK_SUGGESTIONS();
