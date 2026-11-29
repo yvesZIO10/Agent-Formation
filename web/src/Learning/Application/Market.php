@@ -30,10 +30,12 @@ class Market
     /** ponytail: one page of cards, each course read whole; a paging cursor once the shop holds more. */
     private const CARDS_MAX = 60;
 
-    /** The sheets online whose course is published, with their category. */
-    private const LIVE = "SELECT l.*, m.name AS category_name FROM listing l
+    /** The sheets online whose course is published, with their category and company name. */
+    private const LIVE = "SELECT l.*, m.name AS category_name, mp.name AS parent_category_name, w.name AS company_name FROM listing l
         JOIN course c ON c.id = l.course_id AND c.status = 'published'
+        JOIN workspace w ON w.id = l.workspace_id
         LEFT JOIN market_category m ON m.id = l.market_category_id
+        LEFT JOIN market_category mp ON mp.id = m.parent_id
         WHERE l.status = 'live'";
 
     public function __construct(
@@ -62,9 +64,9 @@ class Market
         $search = mb_substr(trim($search), 0, 100);
         if ($search !== '') {
             $like = '%' . addcslashes($search, '%_\\') . '%';
-            $where .= ' AND (c.title LIKE ? OR c.subtitle LIKE ? OR l.pitch LIKE ?)';
-            array_push($params, $like, $like, $like);
-            array_push($types, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING);
+            $where .= ' AND (c.title LIKE ? OR c.subtitle LIKE ? OR l.pitch LIKE ? OR w.name LIKE ? OR m.name LIKE ? OR mp.name LIKE ?)';
+            array_push($params, $like, $like, $like, $like, $like, $like);
+            array_push($types, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING);
         }
         if ($category !== null && Uuid::isValid($category)) {
             $where .= ' AND (m.id = ? OR m.parent_id = ?)';
@@ -106,20 +108,24 @@ class Market
         unset($section);
         $workspace = $course->getWorkspace();
         $id = Uuid::fromBytes($row['id'])->toString();
+        $card = $this->card($course, $row, $view);
 
-        return array_merge($view, $this->card($course, $row, $view), [
+        return array_merge($view, $card, [
             'on_sale' => true,
             'pitch' => $row['pitch'],
-            'category' => $row['category_name'] === null ? null : ['id' => Uuid::fromBytes($row['market_category_id'])->toString(), 'name' => $row['category_name']],
+            'category' => $row['category_name'] === null ? null : [
+                'id' => Uuid::fromBytes($row['market_category_id'])->toString(),
+                'name' => $row['category_name'],
+                'parent_name' => $row['parent_category_name'] ?? null,
+            ],
             'company' => [
                 'name' => $workspace->getName()->value,
                 'logo_url' => $workspace->getLogoKey() === null ? null : "/api/market/courses/{$id}/logo",
             ],
-            // The reviews of the buyers only (PR 3): those of the employees stay inside.
-            'rating' => ($reviews = $this->reviews->of($course, null, buyersOnly: true))['count'] === 0 ? null : ['average' => $reviews['average'], 'count' => $reviews['count']],
             'workspace_id' => (string) $workspace->getId(),
             'course_id' => (string) $course->getId(),
             'bought' => $viewer !== null && $this->purchases->bought($viewer, $workspace, (string) $course->getId()),
+            'own_company' => $viewer !== null && $this->purchases->isMember($viewer, $workspace),
         ]);
     }
 
@@ -226,11 +232,21 @@ class Market
      */
     private function card(CourseEntity $course, array $row, array $view): array
     {
+        $id = Uuid::fromBytes($row['id'])->toString();
+        $workspace = $course->getWorkspace();
+        $reviews = $this->reviews->of($course, null, buyersOnly: true);
+
         return [
-            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'id' => $id,
             'price' => (int) $row['price'],
-            'company' => $course->getWorkspace()->getName()->value,
+            'company' => $workspace->getName()->value,
+            'company_logo_url' => $workspace->getLogoKey() === null ? null : "/api/market/courses/{$id}/logo",
             'category' => $row['category_name'],
+            'category_id' => $row['market_category_id'] === null ? null : Uuid::fromBytes($row['market_category_id'])->toString(),
+            'parent_category' => $row['parent_category_name'] ?? null,
+            'preview_count' => count($this->openLessons($course, $row)),
+            'rating' => $reviews['count'] === 0 ? null : ['average' => $reviews['average'], 'count' => $reviews['count']],
+            'decided_at' => isset($row['decided_at']) && $row['decided_at'] !== null ? strtotime((string) $row['decided_at']) : null,
         ] + array_intersect_key($view, array_flip(['title', 'subtitle', 'level', 'lessons_count', 'duration_ms', 'poster_url']));
     }
 

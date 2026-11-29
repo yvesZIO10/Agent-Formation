@@ -1,279 +1,765 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Building2, Check, Clock, GraduationCap, LayoutGrid, LogOut, Search, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
+import {
+    ArrowLeft, ArrowRight, Award, BookOpen, Building2, Check, ChevronRight, Clock, CreditCard, Eye, GraduationCap, Layers, Play, RotateCcw, Search, ShieldCheck, Store, X,
+} from 'lucide-react';
 import { __ } from '../../base/translate';
+import { markdownToHtml } from '../../base/markdown';
 import { EmptyState, LoadError, Loading } from '../common';
-import { api, boot, cn, humanError, useResource } from '../lib';
-import { Logo, ThemeToggle } from '../shell';
+import { api, cn, humanError, useResource } from '../lib';
 import { CourseCardPill, CourseCardShell } from '../ui/course-card';
-import { IconButton } from '../ui/icon-button';
+import { PublicFrame } from '../ui/public-frame';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { Card } from '../ui/misc';
+import { Badge, Card, badgeLink } from '../ui/misc';
+import { Select } from '../ui/select';
 import { price } from '../admin/lib';
+import { lessonsLabel } from './catalogue';
+import { contents } from './courses';
 import { duration } from './library';
-import { CourseReader } from './course-preview';
+import { CourseReader, Sections } from './course-preview';
+import { CourseReviews, RatingLine } from './reviews';
 import { addToBasket, useBasket } from './basket';
 import { ReportButton } from './moderation';
 
-const levels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
+const ALL = 'all';
 
-/** Signed out from the shop window, one stays on it. */
-const signOut = async () => {
-    await api('POST', '/logout').catch(() => {});
-    window.location.href = '/formations';
-};
+const levels = () => ({
+    all: __('All levels'),
+    beginner: __('Beginner'),
+    intermediate: __('Intermediate'),
+    advanced: __('Advanced'),
+});
 
-/** The frame of the shop window, signed in or not: the logo, the theme, the way in, the purchases. */
+const lengths = () => [
+    { value: 'short', label: __('Less than 30 min'), fits: (ms) => ms < 30 * 60_000 },
+    { value: 'medium', label: __('30 min to 2 h'), fits: (ms) => ms >= 30 * 60_000 && ms <= 120 * 60_000 },
+    { value: 'long', label: __('More than 2 h'), fits: (ms) => ms > 120 * 60_000 },
+];
+
+const sorts = () => [
+    { value: 'recent', label: __('Most recent') },
+    { value: 'price_asc', label: __('Price: low to high') },
+    { value: 'price_desc', label: __('Price: high to low') },
+    { value: 'rating', label: __('Top rated') },
+];
+
+/** The frame of the open e-learning shop window, wired with live basket count. */
 export function Frame({ children }) {
     const basket = useBasket();
     const count = basket?.courses.length ?? 0;
     return (
-        <div className="min-h-dvh bg-background">
-            <header className="border-b border-hairline">
-                <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-                    <Link to="/formations" aria-label={__('All the courses')} className="flex min-w-0"><Logo className="min-w-0 whitespace-nowrap" /></Link>
-                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                        <ThemeToggle />
-                        <Button asChild variant="ghost" size="sm">
-                            <Link to="/formations/panier" aria-label={__('Basket')} data-testid="basket-link">
-                                <ShoppingCart />
-                                {count > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-foreground">{count}</span>}
-                            </Link>
-                        </Button>
-                        {boot.signed_in
-                            ? (
-                                <>
-                                    <Button asChild variant="ghost" size="sm"><Link to="/formations/mes-achats" aria-label={__('My purchases')}><ShoppingBag /><span className="hidden sm:inline">{__('My purchases')}</span></Link></Button>
-                                    {/* A buyer has no company: their space is their purchases. */}
-                                    {!boot.buyer_only && <Button asChild variant="outline" size="sm"><a href="/app" aria-label={__('My space')}><LayoutGrid className="sm:hidden" /><span className="hidden sm:inline">{__('My space')}</span></a></Button>}
-                                    <IconButton size="sm" label={__('Sign out')} onClick={signOut}><LogOut /></IconButton>
-                                </>
-                            )
-                            : <Button asChild size="sm"><a href={`/login?redirect=${encodeURIComponent(window.location.pathname)}`}>{__('Sign in')}</a></Button>}
-                    </div>
-                </div>
-            </header>
-            <main className="mx-auto max-w-6xl px-4 py-6 sm:py-8">{children}</main>
-        </div>
+        <PublicFrame basketCount={count} showBasket signOutRedirect="/formations">
+            {children}
+        </PublicFrame>
     );
 }
 
-/** A course on sale, as a card of the shop window. */
-function CourseCard({ course }) {
+/** A course on sale, as an enriched card of the open e-learning storefront. */
+export function MarketCourseCard({ course }) {
     const levelLabel = levels()[course.level];
+    const hasPreview = (course.preview_count ?? 0) > 0;
+
     return (
         <CourseCardShell
             to={`/formations/${course.id}`}
             title={course.title}
-            subtitle={course.company}
+            subtitle={course.subtitle || null}
             posterUrl={course.poster_url}
             rating={course.rating}
-            topLeft={!course.rating && levelLabel ? <CourseCardPill tone="neutral">{levelLabel}</CourseCardPill> : null}
-            topRight={course.rating && levelLabel ? <CourseCardPill tone="neutral">{levelLabel}</CourseCardPill> : null}
+            topLeft={hasPreview ? <CourseCardPill tone="primary" icon={Eye}>{__('Free preview')}</CourseCardPill> : null}
+            topRight={levelLabel ? <CourseCardPill tone="neutral">{levelLabel}</CourseCardPill> : null}
+            notice={(
+                <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs text-label-2">
+                    {course.company_logo_url ? (
+                        <img
+                            src={course.company_logo_url}
+                            alt=""
+                            className="size-4 shrink-0 rounded-sm border border-hairline bg-white object-contain p-0.5"
+                        />
+                    ) : (
+                        <Building2 className="size-3.5 shrink-0 text-label-3" aria-hidden />
+                    )}
+                    <span className="truncate font-medium">{course.company}</span>
+                </span>
+            )}
             stats={[
                 course.duration_ms > 0 && { key: 'duration', icon: Clock, label: duration(course.duration_ms) },
-                { key: 'lessons', icon: BookOpen, label: __(':n lessons', { n: course.lessons_count }) },
+                { key: 'lessons', icon: BookOpen, label: lessonsLabel(course.lessons_count) },
+                course.category && { key: 'category', icon: Layers, label: course.category, tooltip: course.category },
             ]}
             ctaMeta={price(course.price)}
-            ctaLabel={__('See')}
+            ctaLabel={__('Discover')}
             data-testid="market-course"
         />
     );
 }
 
-/** The home of the market place: the courses on sale, searched, by category. */
+/** The home of the open e-learning storefront: hero, search, categories, filters, sorting, and course cards. */
 export function MarketHome() {
     const [params, setParams] = useSearchParams();
     const q = params.get('q') ?? '';
     const category = params.get('category') ?? '';
+    const level = params.get('level') || ALL;
+    const lengthKey = params.get('length') || ALL;
+    const sort = params.get('sort') || 'recent';
+    const previewOnly = params.get('preview') === '1';
+
     const [typed, setTyped] = useState(q);
     useEffect(() => setTyped(q), [q]);
-    const query = new URLSearchParams({ ...(q && { q }), ...(category && { category }) }).toString();
-    const { data, error, loading, reload } = useResource(() => api('GET', `/api/market${query ? `?${query}` : ''}`), query);
+
+    const apiQuery = new URLSearchParams({ ...(q && { q }), ...(category && { category }) }).toString();
+    const { data, error, loading, reload } = useResource(
+        () => api('GET', `/api/market${apiQuery ? `?${apiQuery}` : ''}`),
+        apiQuery,
+    );
+
+    const setParam = useCallback((key, value, empty = '') => {
+        setParams((prev) => {
+            const next = new URLSearchParams(prev);
+            if (!value || value === empty) {
+                next.delete(key);
+            } else {
+                next.set(key, value);
+            }
+            return next;
+        }, { replace: true });
+    }, [setParams]);
+
+    const resetAll = useCallback(() => {
+        setTyped('');
+        setParams(new URLSearchParams(), { replace: true });
+    }, [setParams]);
+
     const categories = data?.data.categories ?? [];
     const chosen = categories.find((c) => c.id === category);
     const parent = chosen?.parent_id ?? chosen?.id ?? null;
-    const pick = (id) => setParams((p) => {
-        const next = new URLSearchParams(p);
-        if (id) {
-            next.set('category', id);
-        } else {
-            next.delete('category');
-        }
-        return next;
-    });
+
+    const rawCourses = data?.data.courses ?? [];
+    const lengthDef = lengths().find((l) => l.value === lengthKey);
+
+    const courses = useMemo(() => {
+        const filtered = rawCourses.filter((c) => (
+            (level === ALL || c.level === level)
+            && (!lengthDef || lengthDef.fits(c.duration_ms || 0))
+            && (!previewOnly || (c.preview_count ?? 0) > 0)
+        ));
+
+        return [...filtered].sort((a, b) => {
+            if (sort === 'price_asc') return a.price - b.price;
+            if (sort === 'price_desc') return b.price - a.price;
+            if (sort === 'rating') {
+                const ra = a.rating?.average ?? -1;
+                const rb = b.rating?.average ?? -1;
+                if (rb !== ra) return rb - ra;
+                return (b.rating?.count ?? 0) - (a.rating?.count ?? 0);
+            }
+            return (b.decided_at ?? 0) - (a.decided_at ?? 0);
+        });
+    }, [rawCourses, level, lengthDef, previewOnly, sort]);
+
+    const isFiltered = Boolean(q || category || level !== ALL || lengthKey !== ALL || previewOnly);
+
     const chip = (id, label) => (
         <button
             key={id || 'all'}
             type="button"
             aria-pressed={category === id}
-            onClick={() => pick(id)}
-            className={cn('h-8 shrink-0 rounded-full border px-3 text-sm transition-colors duration-150', category === id ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-stroke text-label-2 hover:bg-fill-1 hover:text-label-1')}
+            onClick={() => setParam('category', id)}
+            className={cn(
+                'h-8 shrink-0 rounded-full border px-3.5 text-sm transition-colors duration-150',
+                category === id
+                    ? 'border-primary bg-primary/10 font-medium text-primary'
+                    : 'border-stroke bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
+            )}
         >
             {label}
         </button>
     );
-    const courses = data?.data.courses ?? [];
+
+    const submitSearch = (e) => {
+        e.preventDefault();
+        setParam('q', typed.trim());
+    };
 
     return (
         <Frame>
-            <section className="grid gap-4 pb-6">
-                <div className="grid gap-1">
-                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{__('Courses on sale')}</h1>
-                    <p className="text-sm text-label-2">{__('Made by companies on their own software. Some lessons are open to all: try before you buy.')}</p>
+            {/* Editorial storefront hero */}
+            <section
+                className="mb-8 rounded-2xl border border-stroke bg-surface p-6 shadow-float sm:p-8"
+                data-testid="market-hero"
+            >
+                <div className="grid gap-5">
+                    <div className="grid gap-2">
+                        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                            <BookOpen className="size-3.5" aria-hidden />
+                            {__('Open e-learning')}
+                        </span>
+                        <h1 className="max-w-3xl text-balance text-2xl font-semibold tracking-tight sm:text-4xl">
+                            {__('Learn on real business software.')}
+                        </h1>
+                        <p className="max-w-2xl text-sm leading-6 text-label-2 sm:text-base">
+                            {__('Courses built by companies on their own tools. Try free preview lessons before buying, and earn a verifiable certificate.')}
+                        </p>
+                    </div>
+
+                    <form role="search" className="flex max-w-2xl flex-col gap-2 sm:flex-row" onSubmit={submitSearch}>
+                        <div className="relative flex-1">
+                            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                            <Input
+                                enterKeyHint="search"
+                                value={typed}
+                                maxLength={100}
+                                onChange={(e) => setTyped(e.target.value)}
+                                placeholder={__('Search a course, a software, a company…')}
+                                aria-label={__('Search')}
+                                className="h-11 rounded-xl pl-10 pr-9"
+                            />
+                            {typed && (
+                                <button
+                                    type="button"
+                                    aria-label={__('Clear search')}
+                                    onClick={() => { setTyped(''); setParam('q', ''); }}
+                                    className="absolute right-2.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-label-3 hover:bg-fill-1 hover:text-label-1"
+                                >
+                                    <X className="size-3.5" />
+                                </button>
+                            )}
+                        </div>
+                        <Button type="submit" className="h-11 rounded-xl px-5">
+                            {__('Search')}
+                        </Button>
+                    </form>
+
+                    <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-hairline pt-4 text-xs text-label-2">
+                        <li className="inline-flex items-center gap-1.5">
+                            <Eye className="size-3.5 text-primary" aria-hidden />
+                            {__('Free preview lessons without an account')}
+                        </li>
+                        <li className="inline-flex items-center gap-1.5">
+                            <ShieldCheck className="size-3.5 text-primary" aria-hidden />
+                            {__('Lifetime self-paced access')}
+                        </li>
+                        <li className="inline-flex items-center gap-1.5">
+                            <Award className="size-3.5 text-primary" aria-hidden />
+                            {__('Verifiable PDF certificate')}
+                        </li>
+                    </ul>
                 </div>
-                <form
-                    role="search"
-                    className="relative max-w-xl"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        setParams((p) => {
-                            const next = new URLSearchParams(p);
-                            if (typed.trim()) {
-                                next.set('q', typed.trim());
-                            } else {
-                                next.delete('q');
-                            }
-                            return next;
-                        });
-                    }}
-                >
-                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                    <Input enterKeyHint="search" value={typed} maxLength={100} onChange={(e) => setTyped(e.target.value)} placeholder={__('Search a course, a software…')} aria-label={__('Search')} className="h-10 pl-9" />
-                </form>
+            </section>
+
+            {/* Category ribbon + filter & sort toolbar */}
+            <section className="mb-6 grid gap-3" aria-label={__('Filter courses')}>
                 {categories.length > 0 && (
                     <div className="grid gap-2">
-                        <div className="flex gap-2 overflow-x-auto pb-1" aria-label={__('Categories')}>
+                        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1" aria-label={__('Categories')}>
                             {chip('', __('Every category'))}
                             {categories.filter((c) => !c.parent_id).map((c) => chip(c.id, c.name))}
                         </div>
                         {parent && categories.some((c) => c.parent_id === parent) && (
-                            <div className="flex gap-2 overflow-x-auto pb-1">
+                            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
                                 {categories.filter((c) => c.parent_id === parent).map((c) => chip(c.id, c.name))}
                             </div>
                         )}
                     </div>
                 )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Select
+                            className="w-40"
+                            aria-label={__('Level')}
+                            value={level}
+                            onValueChange={(v) => setParam('level', v, ALL)}
+                            options={Object.entries(levels()).map(([value, label]) => ({ value, label }))}
+                        />
+                        <Select
+                            className="w-44"
+                            aria-label={__('Duration')}
+                            value={lengthKey}
+                            onValueChange={(v) => setParam('length', v, ALL)}
+                            options={[{ value: ALL, label: __('Any duration') }, ...lengths()]}
+                        />
+                        <button
+                            type="button"
+                            aria-pressed={previewOnly}
+                            onClick={() => setParam('preview', previewOnly ? '' : '1')}
+                            data-testid="market-filter-preview"
+                            className={cn(
+                                'inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm transition-colors duration-150',
+                                previewOnly
+                                    ? 'border-primary bg-primary/10 font-medium text-primary'
+                                    : 'border-separator bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
+                            )}
+                        >
+                            <Eye className="size-3.5" aria-hidden />
+                            {__('Free preview')}
+                        </button>
+                        {isFiltered && (
+                            <Button type="button" variant="ghost" size="sm" onClick={resetAll} data-testid="market-reset-filters">
+                                <RotateCcw className="size-3.5" />{__('Reset filters')}
+                            </Button>
+                        )}
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        {data && (
+                            <span className="text-xs font-medium tabular-nums text-label-3" data-testid="market-count">
+                                {courses.length === 1 ? __('1 course') : __(':count courses', { count: courses.length })}
+                            </span>
+                        )}
+                        <Select
+                            className="w-44"
+                            aria-label={__('Sort by')}
+                            value={sort}
+                            onValueChange={(v) => setParam('sort', v, 'recent')}
+                            options={sorts()}
+                        />
+                    </div>
+                </div>
             </section>
+
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && courses.length === 0 && (
-                <EmptyState icon={Store} title={q || category ? __('No course found') : __('No course on sale yet')}>
-                    {q || category ? __('Try other words, or another category.') : __('The courses put on sale by the companies come here.')}
+                <EmptyState
+                    icon={Store}
+                    title={isFiltered ? __('No course found') : __('No course on sale yet')}
+                    action={isFiltered ? (
+                        <Button type="button" variant="outline" onClick={resetAll}>
+                            <RotateCcw className="size-4" />{__('Reset filters')}
+                        </Button>
+                    ) : null}
+                >
+                    {isFiltered
+                        ? __('Try other words, or reset your filters.')
+                        : __('The courses put on sale by the companies come here.')}
                 </EmptyState>
             )}
             {courses.length > 0 && (
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    {courses.map((course) => <CourseCard key={course.id} course={course} />)}
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="market-grid">
+                    {courses.map((course) => <MarketCourseCard key={course.id} course={course} />)}
                 </div>
             )}
         </Frame>
     );
 }
 
-/** The page of a course on sale: who sells it, its price, its programme, and its lessons open to all. */
+/** Smart purchase / open actions shared across sticky card, lesson banner, and mobile bar. */
+function MarketActions({ course, inBasket, adding, buying, onAdd, onBuy, compact = false }) {
+    if (course.own_company) {
+        return (
+            <div className={cn('grid gap-2', compact && 'flex flex-wrap items-center gap-2')}>
+                {!compact && (
+                    <p className="rounded-lg border border-hairline bg-fill-1 px-3 py-2 text-xs text-label-2" data-testid="market-own-company">
+                        {__('This course belongs to your company. Follow it directly in your workspace.')}
+                    </p>
+                )}
+                <Button asChild size={compact ? 'sm' : 'default'} className={cn(!compact && 'h-10 w-full')} data-testid="market-open-workspace">
+                    <a href={`/app/learn/${course.course_id}`}>
+                        {__('Open in my space')}<ArrowRight className="size-4" aria-hidden />
+                    </a>
+                </Button>
+            </div>
+        );
+    }
+
+    if (course.bought) {
+        return (
+            <Button asChild size={compact ? 'sm' : 'default'} className={cn(!compact && 'h-10 w-full')} data-testid="market-open-bought">
+                <Link to={`/formations/mes-achats/${course.workspace_id}/${course.course_id}`}>
+                    {__('Open the course')}<ArrowRight className="size-4" aria-hidden />
+                </Link>
+            </Button>
+        );
+    }
+
+    return (
+        <div className={cn(compact ? 'flex flex-wrap items-center gap-2' : 'grid gap-2.5')}>
+            <Button
+                size={compact ? 'sm' : 'default'}
+                className={cn(!compact && 'h-10 w-full')}
+                busy={buying}
+                onClick={onBuy}
+                data-testid="market-buy"
+            >
+                {__('Buy now')}
+            </Button>
+            {inBasket ? (
+                <Button asChild variant="outline" size={compact ? 'sm' : 'default'} className={cn(!compact && 'h-10 w-full')}>
+                    <Link to="/formations/panier"><Check />{__('In the basket')}</Link>
+                </Button>
+            ) : (
+                <Button
+                    variant="outline"
+                    size={compact ? 'sm' : 'default'}
+                    className={cn(!compact && 'h-10 w-full')}
+                    busy={adding}
+                    onClick={onAdd}
+                    data-testid="market-add"
+                >
+                    {__('Add to the basket')}
+                </Button>
+            )}
+        </div>
+    );
+}
+
+/** The sales & preview page of a course on the open e-learning storefront. */
 export function MarketCourse() {
     const { id } = useParams();
     const { data, error, loading, reload } = useResource(() => api('GET', `/api/market/courses/${id}`), id);
     const course = data?.data;
     const lessons = course?.sections.flatMap((s) => s.lessons) ?? [];
-    const first = lessons.find((l) => !l.locked);
+    const freeLessons = lessons.filter((l) => !l.locked);
+    const firstFree = freeLessons[0] ?? null;
+
+    const [openLessonId, setOpenLessonId] = useState(null);
     const [buying, setBuying] = useState(false);
-    const navigate = useNavigate();
     const [adding, setAdding] = useState(false);
+    const navigate = useNavigate();
     const basket = useBasket();
     const inBasket = basket?.courses.some((c) => c.id === course?.id);
+
+    useEffect(() => {
+        setOpenLessonId(null);
+    }, [id]);
+
     const add = async () => {
         setAdding(true);
         try {
-            await addToBasket(course.id);
-            toast.success(__('Added to the basket.'));
+            const next = await addToBasket(course.id);
+            if (next?.courses?.some((c) => c.id === course.id)) {
+                toast.success(__('Added to the basket.'));
+            } else {
+                toast.error(__('This course cannot be added to your basket.'));
+            }
         } catch (e) {
             toast.error(humanError(e));
         } finally {
             setAdding(false);
         }
     };
-    // Signed in: the purchase, then the page of Paystack. Otherwise an account first, back here after.
-    // Bought through the basket, where a coupon is typed and the total seen (decided on 16/11).
+
     const buy = async () => {
         setBuying(true);
         try {
-            await addToBasket(course.id);
-            navigate('/formations/panier');
+            const next = await addToBasket(course.id);
+            if (next?.courses?.some((c) => c.id === course.id)) {
+                navigate('/formations/panier');
+            } else {
+                toast.error(__('This course cannot be added to your basket.'));
+                setBuying(false);
+            }
         } catch (e) {
             toast.error(humanError(e));
             setBuying(false);
         }
     };
 
-    let body;
     if (loading && !data) {
-        body = <Loading />;
-    } else if (error?.status === 404) {
-        body = (
-            <EmptyState icon={Store} title={__('This course is not on sale')} action={<Button asChild variant="outline"><Link to="/formations"><ArrowLeft />{__('All the courses')}</Link></Button>}>
-                {__('It may have been withdrawn from the sale.')}
-            </EmptyState>
+        return <Frame><Loading /></Frame>;
+    }
+    if (error?.status === 404) {
+        return (
+            <Frame>
+                <EmptyState
+                    icon={Store}
+                    title={__('This course is not on sale')}
+                    action={<Button asChild variant="outline"><Link to="/formations"><ArrowLeft />{__('All the courses')}</Link></Button>}
+                >
+                    {__('It may have been withdrawn from the sale.')}
+                </EmptyState>
+            </Frame>
         );
-    } else if (error) {
-        body = <LoadError error={error} retry={reload} />;
-    } else if (course) {
-        const seller = (
-            <Card className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3" data-testid="market-seller">
-                <span className="flex min-w-[12rem] flex-1 items-center gap-3">
-                    {course.company.logo_url
-                        ? <img src={course.company.logo_url} alt="" className="h-8 w-auto max-w-24 object-contain" />
-                        : <Building2 className="size-5 shrink-0 text-label-3" aria-hidden />}
-                    <span className="grid min-w-0">
-                        <span className="text-xs text-label-3">{__('Sold by')}</span>
-                        <span className="truncate text-sm font-medium">{course.company.name}</span>
-                    </span>
-                </span>
-                <span className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:gap-4">
-                    <span className="mr-auto text-xl font-semibold tabular-nums sm:mr-0" data-testid="market-price">{price(course.price)}</span>
-                    {course.bought
-                        ? <Button asChild variant="outline"><Link to={`/formations/mes-achats/${course.workspace_id}/${course.course_id}`}>{__('Open the course')}</Link></Button>
-                        : (
-                            <>
-                                {inBasket
-                                    ? <Button asChild variant="outline"><Link to="/formations/panier"><Check />{__('In the basket')}</Link></Button>
-                                    : <Button variant="outline" busy={adding} onClick={add} data-testid="market-add">{__('Add to the basket')}</Button>}
-                                <Button busy={buying} onClick={buy} data-testid="market-buy">{__('Buy now')}</Button>
-                            </>
-                        )}
-                </span>
+    }
+    if (error) {
+        return <Frame><LoadError error={error} retry={reload} /></Frame>;
+    }
+    if (!course) {
+        return <Frame />;
+    }
+
+    // Free preview lesson player view
+    if (openLessonId) {
+        const previewBanner = (
+            <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-testid="market-seller">
+                <div className="flex min-w-0 items-center gap-3">
+                    {course.company.logo_url ? (
+                        <img src={course.company.logo_url} alt="" className="h-7 w-auto max-w-20 rounded-sm border border-hairline bg-white object-contain p-0.5" />
+                    ) : (
+                        <Building2 className="size-4 shrink-0 text-label-3" aria-hidden />
+                    )}
+                    <div className="grid min-w-0">
+                        <span className="text-xs font-medium text-primary">{__('Free preview')}</span>
+                        <span className="truncate text-sm font-medium text-label-1">{course.company.name}</span>
+                    </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-lg font-semibold tabular-nums" data-testid="market-price">{price(course.price)}</span>
+                    <MarketActions course={course} inBasket={inBasket} adding={adding} buying={buying} onAdd={add} onBuy={buy} compact />
+                </div>
             </Card>
         );
-        body = (
-            <>
+
+        return (
+            <Frame>
                 <CourseReader
-                    key={course.id}
+                    key={`${course.id}:preview`}
                     course={course}
                     base={`/api/market/courses/${course.id}`}
-                    banner={seller}
+                    banner={previewBanner}
                     crumb={{ to: '/formations', label: __('All the courses') }}
-                    startLabel={first ? __('Watch the free preview') : __('See the programme')}
-                    onStart={(open) => (first ? open(first.id) : document.getElementById('programme')?.scrollIntoView({ behavior: 'smooth' }))}
+                    initial={openLessonId}
+                    onSelectLesson={setOpenLessonId}
                 />
-                {/* Open to every visitor, signed in or not (palier 7, PR 2): the super-admin alone reads it. */}
-                <div className="mt-8 flex justify-center" data-testid="market-report">
-                    <ReportButton
-                        url={`/api/market/courses/${course.id}/report`}
-                        choices={['offensive', 'misleading', 'rights', 'other']}
-                        label={__('Report this course')}
-                        title={__('Report this course')}
-                        description={__('The team of the platform reads your report and decides. The company is not told who reported it.')}
-                        thanks={__('Thank you: the team of the platform will look at it.')}
-                        doneLabel={__('Course reported')}
-                    />
-                </div>
-            </>
+            </Frame>
         );
     }
 
-    return <Frame>{body}</Frame>;
-}
+    // 2-column course sales overview
+    const categoryTrail = [course.category?.parent_name, course.category?.name].filter(Boolean);
+    const totalSections = course.sections?.length ?? 0;
 
+    return (
+        <Frame>
+            <div className="pb-24 lg:pb-6">
+                {/* Clean breadcrumb at very top */}
+                <nav aria-label={__('You are here')} className="mb-6 flex flex-wrap items-center gap-1.5 text-sm text-label-2">
+                    <Link to="/formations" className={badgeLink}>
+                        <ArrowLeft className="size-3" />{__('All the courses')}
+                    </Link>
+                    {categoryTrail.map((label) => (
+                        <span key={label} className="inline-flex items-center gap-1.5">
+                            <ChevronRight className="size-3.5 text-label-3" aria-hidden />
+                            <span className="text-xs font-medium text-label-2">{label}</span>
+                        </span>
+                    ))}
+                </nav>
+
+                <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                    {/* Left main narrative column */}
+                    <article className="grid min-w-0 gap-8" data-testid="market-course-overview">
+                        <header className="grid gap-4">
+                            {course.category && (
+                                <p className="text-sm font-medium text-primary">{categoryTrail.join(' · ')}</p>
+                            )}
+                            <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
+                                {course.title}
+                            </h1>
+                            {course.subtitle && (
+                                <p className="break-words text-base leading-7 text-label-2 sm:text-lg">
+                                    {course.subtitle}
+                                </p>
+                            )}
+
+                            {/* Metadata badges */}
+                            <div className="flex flex-wrap items-center gap-2.5 text-sm text-label-2">
+                                <Badge>{levels()[course.level] ?? course.level}</Badge>
+                                <span>{contents(course)}</span>
+                                {freeLessons.length > 0 && (
+                                    <Badge variant="outline" className="border-primary/30 text-primary">
+                                        <Eye className="size-3" aria-hidden />
+                                        {freeLessons.length === 1
+                                            ? __('1 free preview lesson')
+                                            : __(':count free preview lessons', { count: freeLessons.length })}
+                                    </Badge>
+                                )}
+                                {course.rating && (
+                                    <a href="#avis" className="hover:text-label-1">
+                                        <RatingLine rating={course.rating} />
+                                    </a>
+                                )}
+                            </div>
+
+                            {/* Publisher strip */}
+                            <div className="flex items-center gap-3 pt-1" data-testid="market-seller">
+                                {course.company.logo_url ? (
+                                    <img
+                                        src={course.company.logo_url}
+                                        alt=""
+                                        className="h-9 w-auto max-w-24 rounded-lg border border-hairline bg-white object-contain p-1"
+                                    />
+                                ) : (
+                                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-hairline bg-surface text-label-3">
+                                        <Building2 className="size-4" aria-hidden />
+                                    </span>
+                                )}
+                                <div className="grid min-w-0">
+                                    <span className="text-xs text-label-3">{__('Created and sold by')}</span>
+                                    <span className="truncate text-sm font-medium text-label-1">{course.company.name}</span>
+                                </div>
+                            </div>
+                        </header>
+
+                        {course.objectives?.length > 0 && (
+                            <section className="rounded-2xl border border-stroke bg-surface p-6">
+                                <h2 className="mb-4 font-sans text-base font-semibold">{__('What you will learn')}</h2>
+                                <ul className="grid gap-3 sm:grid-cols-2">
+                                    {course.objectives.map((line) => (
+                                        <li key={line} className="flex items-start gap-2.5 text-sm leading-6 text-label-1">
+                                            <Check className="mt-1 size-4 shrink-0 text-primary" aria-hidden />
+                                            <span>{line}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        )}
+
+                        {(course.pitch || course.description) && (
+                            <section className="grid gap-3">
+                                <h2 className="font-sans text-base font-semibold">{__('About this course')}</h2>
+                                {course.pitch ? (
+                                    <div
+                                        className="prose-thread max-w-none text-sm"
+                                        // Sanitised Markdown from markdownToHtml.
+                                        // eslint-disable-next-line react/no-danger
+                                        dangerouslySetInnerHTML={{ __html: markdownToHtml(course.pitch) }}
+                                    />
+                                ) : (
+                                    <p className="whitespace-pre-line text-sm leading-6 text-label-2">{course.description}</p>
+                                )}
+                            </section>
+                        )}
+
+                        {course.requirements?.length > 0 && (
+                            <section className="grid gap-2">
+                                <h2 className="font-sans text-base font-semibold">{__('Prerequisites')}</h2>
+                                <ul className="list-disc space-y-1.5 pl-5 text-sm text-label-2">
+                                    {course.requirements.map((line) => <li key={line}>{line}</li>)}
+                                </ul>
+                            </section>
+                        )}
+
+                        <section id="programme" className="grid scroll-mt-20 gap-3">
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <div>
+                                    <h2 className="font-sans text-base font-semibold">{__('Programme')}</h2>
+                                    <p className="text-xs text-label-3">
+                                        {totalSections === 1 ? __('1 section') : __(':count sections', { count: totalSections })}
+                                        {' · '}
+                                        {contents(course)}
+                                    </p>
+                                </div>
+                                {firstFree && (
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setOpenLessonId(firstFree.id)}>
+                                        <Play className="size-3.5" />{__('Watch the free preview')}
+                                    </Button>
+                                )}
+                            </div>
+                            <div className="overflow-hidden rounded-2xl border border-stroke bg-surface">
+                                <Sections course={course} lessons={lessons} current={null} onOpen={setOpenLessonId} progress={{}} />
+                            </div>
+                        </section>
+
+                        <CourseReviews path={`/api/market/courses/${course.id}`} readOnly />
+
+                        <div className="flex justify-start border-t border-hairline pt-4" data-testid="market-report">
+                            <ReportButton
+                                url={`/api/market/courses/${course.id}/report`}
+                                choices={['offensive', 'misleading', 'rights', 'other']}
+                                label={__('Report this course')}
+                                title={__('Report this course')}
+                                description={__('The team of the platform reads your report and decides. The company is not told who reported it.')}
+                                thanks={__('Thank you: the team of the platform will look at it.')}
+                                doneLabel={__('Course reported')}
+                            />
+                        </div>
+                    </article>
+
+                    {/* Right sticky purchase card */}
+                    <aside className="lg:sticky lg:top-20" aria-label={__('Course purchase')}>
+                        <Card className="overflow-hidden rounded-2xl shadow-float" data-testid="market-buy-card">
+                            <div className="relative aspect-video overflow-hidden border-b border-hairline bg-fill-2">
+                                {course.poster_url ? (
+                                    <img src={course.poster_url} alt="" className="size-full object-cover" />
+                                ) : (
+                                    <GraduationCap className="absolute inset-0 m-auto size-10 text-label-3" aria-hidden />
+                                )}
+                                {firstFree && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setOpenLessonId(firstFree.id)}
+                                        data-testid="market-cover-preview"
+                                        className="group absolute inset-0 flex items-center justify-center bg-black/5 transition-colors duration-200 hover:bg-black/20"
+                                    >
+                                        <span className="inline-flex items-center gap-2 rounded-full bg-surface/95 px-4 py-2 text-xs font-semibold text-label-1 shadow-float ring-1 ring-black/10 backdrop-blur-md transition-transform duration-200 group-hover:scale-105">
+                                            <Play className="size-3.5 fill-primary text-primary" aria-hidden />
+                                            {__('Watch the free preview')}
+                                        </span>
+                                    </button>
+                                )}
+                            </div>
+
+                            <div className="grid gap-5 p-5">
+                                <div className="grid gap-0.5">
+                                    <span className="text-3xl font-semibold tracking-tight tabular-nums text-label-1" data-testid="market-price">
+                                        {price(course.price)}
+                                    </span>
+                                    <span className="text-xs text-label-3">
+                                        {__('One-time payment · Lifetime access')}
+                                    </span>
+                                </div>
+
+                                <MarketActions
+                                    course={course}
+                                    inBasket={inBasket}
+                                    adding={adding}
+                                    buying={buying}
+                                    onAdd={add}
+                                    onBuy={buy}
+                                />
+
+                                <div className="grid gap-2.5 border-t border-hairline pt-4">
+                                    <p className="text-xs font-semibold text-label-1">{__('This course includes')}</p>
+                                    <ul className="grid gap-2 text-xs text-label-2">
+                                        <li className="flex items-center gap-2">
+                                            <BookOpen className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                            <span>{contents(course)}</span>
+                                        </li>
+                                        {freeLessons.length > 0 && (
+                                            <li className="flex items-center gap-2">
+                                                <Eye className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                                <span>
+                                                    {freeLessons.length === 1
+                                                        ? __('1 free preview lesson')
+                                                        : __(':count free preview lessons', { count: freeLessons.length })}
+                                                </span>
+                                            </li>
+                                        )}
+                                        <li className="flex items-center gap-2">
+                                            <Award className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                            <span>{__('Verifiable PDF certificate on completion')}</span>
+                                        </li>
+                                        <li className="flex items-center gap-2">
+                                            <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                            <span>{__('Unlimited access at your own pace')}</span>
+                                        </li>
+                                        <li className="flex items-center gap-2">
+                                            <CreditCard className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                            <span>{__('Secure payment by card or mobile money')}</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </Card>
+                    </aside>
+                </div>
+            </div>
+
+            {/* Mobile sticky bottom purchase bar */}
+            <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-stroke bg-surface/95 px-4 py-3 shadow-float backdrop-blur-md lg:hidden">
+                <div className="grid min-w-0">
+                    <span className="text-lg font-semibold tabular-nums text-label-1">{price(course.price)}</span>
+                    {freeLessons.length > 0 && !course.bought && !course.own_company && (
+                        <button type="button" onClick={() => setOpenLessonId(firstFree.id)} className="justify-self-start text-xs font-medium text-primary hover:underline">
+                            {__('Watch the free preview')}
+                        </button>
+                    )}
+                </div>
+                <MarketActions course={course} inBasket={inBasket} adding={adding} buying={buying} onAdd={add} onBuy={buy} compact />
+            </div>
+        </Frame>
+    );
+}
