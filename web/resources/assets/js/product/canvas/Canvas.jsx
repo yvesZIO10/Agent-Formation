@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { BookOpen, Check, ChevronDown, Copy, Download, FileText, Film, History, ListVideo, Loader2, Maximize2, Minimize2, MoreHorizontal, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Copy, Download, FileText, Film, GraduationCap, History, ListVideo, Loader2, Maximize2, Minimize2, MoreHorizontal, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
@@ -214,7 +214,7 @@ export function DocumentEditor({ content, onChange, assist, scenario, autofocus 
  * is read from the scenario and whose gestures are read back at the save.
  * Nothing here validates nor films: those stay the cards of the conversation.
  */
-export function Canvas({ workspace, thread, target, request, live, onSaved, onSwitchTarget, onVideoReady, onClose }) {
+export function Canvas({ workspace, thread, target, request, live, onSaved, onSwitchTarget, onVideoReady, onAddToCourse, onClose }) {
     const base = `/api/workspaces/${workspace.id}/conversations/${thread}`;
     const isVideo = target?.kind === 'video';
     const scenario = target?.kind === 'scenario';
@@ -488,6 +488,16 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                             : <span className={cn('size-1.5 rounded-full', videoBadge.dot)} />}
                         {videoBadge.label}
                     </span>
+                )}
+                {isVideo && request?.id && (videoMeta?.downloadUrl || request?.video?.status === 'ready') && onAddToCourse && (
+                    <button
+                        type="button"
+                        onClick={() => onAddToCourse({ requestId: request.id, title: request.video?.title || title })}
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors duration-150 hover:bg-primary/15 [&_svg]:size-3.5"
+                        data-testid="canvas-add-to-course-btn"
+                    >
+                        <GraduationCap />{__('Add to a course')}
+                    </button>
                 )}
                 {isVideo && videoMeta?.downloadUrl && (
                     <a

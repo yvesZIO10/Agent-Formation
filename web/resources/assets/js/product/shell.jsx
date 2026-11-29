@@ -722,8 +722,8 @@ function useThreads(session) {
         }
     }, [allowed, base, loadingMore, nextOffset]);
 
-    /** A new thread; `draft` is written in its composer, to adapt before sending. */
-    const create = useCallback(async (draft = '') => {
+    /** A new thread; `draft` is written in its composer, and `extraState` passes creationMode / targetLesson. */
+    const create = useCallback(async (draft = '', extraState = null) => {
         if (!allowed || creating) {
             return;
         }
@@ -731,7 +731,12 @@ function useThreads(session) {
         try {
             const thread = await api('POST', base, {});
             await reload();
-            navigate(`/app/chat/${thread.id}`, { state: { draft: typeof draft === 'string' ? draft : '' } });
+            navigate(`/app/chat/${thread.id}`, {
+                state: {
+                    draft: typeof draft === 'string' ? draft : '',
+                    ...(extraState && typeof extraState === 'object' ? extraState : {}),
+                },
+            });
         } catch (e) {
             toast.error(humanError(e));
         } finally {

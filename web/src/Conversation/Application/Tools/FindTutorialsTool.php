@@ -8,13 +8,14 @@ use Agent\Application\TrainingRequests;
 use Conversation\Domain\Entities\ConversationEntity;
 use Learning\Application\Courses;
 use Learning\Application\Library;
+use Learning\Application\Webinars;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /**
- * The library of the company, read: its tutorials with a video ready, and its
- * courses. What build_course and publish_course name comes from here. It
- * changes nothing, so it needs no click.
+ * The library of the company, read: its tutorials with a video ready, its live
+ * agents (onboarding/webinars), and its courses. What build_course,
+ * manage_course_lessons, and publish_course name comes from here.
  */
 final class FindTutorialsTool extends TrainingTool
 {
@@ -25,6 +26,7 @@ final class FindTutorialsTool extends TrainingTool
         WorkspaceMembershipRepositoryInterface $memberships,
         private Library $library,
         private Courses $courses,
+        private Webinars $webinars,
     ) {
         parent::__construct($requests, $memberships);
     }
@@ -38,8 +40,8 @@ final class FindTutorialsTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Cherche dans la bibliothèque de l'entreprise les tutos dont la vidéo est prête, et les formations. "
-                . 'Appelle-le avant build_course pour prendre les identifiants des tutos, et avant publish_course pour celui de la formation. '
+            'description' => "Cherche dans l'entreprise les tutos/vidéos prêts de la bibliothèque, les Agents Live (onboarding guidé / webinaires) intégrables en leçons, et les formations existantes (avec leur nombre de leçons « à produire »). "
+                . 'Appelle-le avant build_course ou manage_course_lessons pour prendre les identifiants exacts, et avant publish_course pour celui de la formation. '
                 . "Sans mots, il rend les plus récents. N'invente jamais un identifiant.",
             'input_schema' => $this->schema([
                 'query' => ['type' => 'string', 'description' => 'Des mots du titre, du logiciel ou de la description : « Word tableau ». Vide : tout.'],
@@ -75,13 +77,32 @@ final class FindTutorialsTool extends TrainingTool
         $courses = [];
         foreach ($this->courses->all() as $c) {
             if ($c['status'] !== 'archived' && $matches($c['title'])) {
-                $courses[] = ['id' => $c['id'], 'title' => $c['title'], 'status' => $c['status'], 'lessons' => $c['lessons_count']];
+                $courses[] = [
+                    'id' => $c['id'],
+                    'title' => $c['title'],
+                    'status' => $c['status'],
+                    'lessons' => $c['lessons_count'],
+                    'planned_count' => (int) ($c['planned_count'] ?? 0),
+                ];
+            }
+        }
+        $liveAgents = [];
+        foreach ($this->webinars->list($conversation->getWorkspace()) as $w) {
+            $mode = (string) ($w['agent_mode'] ?? 'sales');
+            if ($matches("{$w['title']} {$mode} " . ((string) ($w['subtitle'] ?? '')))) {
+                $liveAgents[] = [
+                    'id' => $w['id'],
+                    'title' => $w['title'],
+                    'agent_mode' => $mode,
+                    'status' => $w['status'],
+                ];
             }
         }
 
         return [
             'tutorials' => array_slice($tutorials, 0, self::LIMIT),
             'tutorials_found' => count($tutorials),
+            'webinars' => array_slice($liveAgents, 0, self::LIMIT),
             'courses' => array_slice($courses, 0, self::LIMIT),
         ];
     }

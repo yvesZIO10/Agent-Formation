@@ -37,7 +37,7 @@ final class BuildCourseTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Propose de créer une formation complète, en brouillon, avec tout son programme : sections, tutos/vidéos déjà prêts de la bibliothèque (`find_tutorials`), fiches écrites (`text`), quiz (`quiz`), liens (`link`) ET leçons « à produire » (`planned`) pour les vidéos pas encore tournées ou créées. "
+            'description' => "Propose de créer une formation complète, en brouillon, avec tout son programme : sections, tutos/vidéos déjà prêts de la bibliothèque (`find_tutorials`), Agents Live d'onboarding ou webinaires (`webinar`), fiches écrites (`text`), quiz (`quiz`), liens (`link`) ET leçons « à produire » (`planned`) pour les vidéos pas encore tournées ou créées. "
                 . "Les leçons « à produire » apparaissent clairement dans le programme et bloquent la publication tant qu'elles ne sont pas remplies au fil de l'eau (via `manage_course_lessons`). "
                 . "Une carte apparaît dans le fil : seul le clic du créateur crée la formation, jamais une réponse écrite. La publication reste une décision séparée (`publish_course`).",
             'input_schema' => $this->schema([
@@ -58,13 +58,14 @@ final class BuildCourseTool extends TrainingTool
                             'lessons' => [
                                 'type' => 'array',
                                 'minItems' => 1,
-                                'description' => 'Les leçons de la section dans leur ordre : mix libre de `tutorial`, `text`, `link`, `quiz` et `planned` (leçon « à produire »).',
+                                'description' => 'Les leçons de la section dans leur ordre : mix libre de `tutorial`, `webinar` (Agent Live / Onboarding), `text`, `link`, `quiz` et `planned` (leçon « à produire »).',
                                 'items' => [
                                     'type' => 'object',
                                     'properties' => [
-                                        'type' => ['type' => 'string', 'enum' => ['tutorial', 'text', 'link', 'quiz', 'planned']],
-                                        'title' => ['type' => 'string', 'description' => 'Titre de la leçon (optionnel pour tutorial : reprend le titre du tuto).'],
+                                        'type' => ['type' => 'string', 'enum' => ['tutorial', 'webinar', 'text', 'link', 'quiz', 'planned']],
+                                        'title' => ['type' => 'string', 'description' => 'Titre de la leçon (optionnel pour tutorial/webinar : reprend le titre existant).'],
                                         'request_id' => ['type' => 'string', 'description' => 'Requis si type=tutorial : identifiant du tuto prêt (de find_tutorials).'],
+                                        'webinar_id' => ['type' => 'string', 'description' => 'Requis si type=webinar : identifiant de l’Agent Live / Onboarding / Webinaire (de find_tutorials.webinars).'],
                                         'brief' => ['type' => 'string', 'description' => 'Pour type=planned : ce que cette leçon « à produire » devra montrer (ex. vidéo animée 45 s sur…, tuto filmé dans Excel pour…).'],
                                         'body' => ['type' => 'string', 'description' => 'Pour type=text : contenu Markdown complet de la fiche/leçon écrite.'],
                                         'url' => ['type' => 'string', 'description' => 'Pour type=link : adresse HTTPS.'],

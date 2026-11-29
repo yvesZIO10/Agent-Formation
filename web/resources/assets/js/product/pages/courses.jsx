@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Clock, GraduationCap, Layers } from 'lucide-react';
+import { BookOpen, Clock, GraduationCap, Layers, Sparkles } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, cn, useResource, useSubmit } from '../lib';
@@ -46,6 +46,7 @@ function CreateCourse({ base }) {
 
 export function Courses() {
     const { role, workspace } = useSession();
+    const navigate = useNavigate();
     const [shown, setShown] = useState('all');
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
@@ -63,7 +64,23 @@ export function Courses() {
     return (
         <>
             <PageHeader title={__('Courses')} description={__('Build a complete course: sections, lessons, then publish it.')}>
-                <CreateCourse base={base} />
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => navigate('/app/chat', {
+                            state: {
+                                creationMode: 'course',
+                                draft: __('Build a complete course about: '),
+                            },
+                        })}
+                        data-testid="prepare-course-ai-btn"
+                    >
+                        <Sparkles className="size-4" />
+                        {__('Prepare with AI')}
+                    </Button>
+                    <CreateCourse base={base} />
+                </div>
             </PageHeader>
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}

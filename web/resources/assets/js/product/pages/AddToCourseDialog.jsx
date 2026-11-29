@@ -1,0 +1,374 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Clock, GraduationCap, Loader2, Plus, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
+import { __ } from '../../base/translate';
+import { api, cn, humanError } from '../lib';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent } from '../ui/dialog';
+import { Input, Label } from '../ui/input';
+import { Badge } from '../ui/misc';
+import { Select } from '../ui/select';
+
+const NEW_SECTION = '__new__';
+
+/**
+ * Reusable 1-click bridge from any ready tutorial / 2D video (Library, Chat, Video Canvas)
+ * into either:
+ * - An existing course (filling a « À produire » planned slot OR appending to a section),
+ * - A brand-new course created on the fly with this video as lesson 1,
+ * - Or a pre-seeded AI Chat conversation in `course` mode to build a full programme around it.
+ */
+export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, title = '', onAdded }) {
+    const navigate = useNavigate();
+    const base = `/api/workspaces/${workspaceId}`;
+
+    const [mode, setMode] = useState('existing'); // 'existing' | 'new'
+    const [loadingCourses, setLoadingCourses] = useState(false);
+    const [courses, setCourses] = useState([]);
+    const [courseId, setCourseId] = useState('');
+    const [courseDetail, setCourseDetail] = useState(null);
+    const [loadingDetail, setLoadingDetail] = useState(false);
+
+    // Existing course destination: either `planned:<lessonId>` or `section:<sectionId>` or `section:__new__`
+    const [destination, setDestination] = useState('');
+    const [lessonTitle, setLessonTitle] = useState(title || '');
+    const [newCourseTitle, setNewCourseTitle] = useState(title || '');
+    const [newSectionTitle, setNewSectionTitle] = useState(__('Module 1'));
+    const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        if (!open || !workspaceId) return undefined;
+        let alive = true;
+        setLessonTitle(title || '');
+        setNewCourseTitle(title || '');
+        setNewSectionTitle(__('Module 1'));
+        setLoadingCourses(true);
+
+        api('GET', `${base}/courses`)
+            .then(({ data }) => {
+                if (!alive) return;
+                const active = (data || []).filter((c) => c.status !== 'archived');
+                setCourses(active);
+                if (active.length === 0) {
+                    setMode('new');
+                    setCourseId('');
+                } else {
+                    setMode('existing');
+                    // Prefer a draft course that already has « À produire » slots.
+                    const preferred = active.find((c) => c.planned_count > 0 && c.status === 'draft')
+                        || active.find((c) => c.status === 'draft')
+                        || active[0];
+                    setCourseId(preferred.id);
+                }
+            })
+            .catch((err) => {
+                if (alive) toast.error(humanError(err));
+            })
+            .finally(() => {
+                if (alive) setLoadingCourses(false);
+            });
+
+        return () => { alive = false; };
+    }, [open, workspaceId, base, title]);
+
+    useEffect(() => {
+        if (!open || mode !== 'existing' || !courseId) {
+            setCourseDetail(null);
+            return undefined;
+        }
+        let alive = true;
+        setLoadingDetail(true);
+        api('GET', `${base}/courses/${courseId}`)
+            .then(({ data }) => {
+                if (!alive) return;
+                setCourseDetail(data);
+                const planned = [];
+                for (const sec of data?.sections || []) {
+                    for (const les of sec.lessons || []) {
+                        if (les.type === 'planned') {
+                            planned.push({ ...les, sectionTitle: sec.title });
+                        }
+                    }
+                }
+                if (planned.length > 0) {
+                    setDestination(`planned:${planned[0].id}`);
+                } else if ((data?.sections || []).length > 0) {
+                    setDestination(`section:${data.sections[0].id}`);
+                } else {
+                    setDestination(`section:${NEW_SECTION}`);
+                }
+            })
+            .catch((err) => {
+                if (alive) toast.error(humanError(err));
+            })
+            .finally(() => {
+                if (alive) setLoadingDetail(false);
+            });
+        return () => { alive = false; };
+    }, [open, mode, courseId, base]);
+
+    const plannedLessons = [];
+    for (const sec of courseDetail?.sections || []) {
+        for (const les of sec.lessons || []) {
+            if (les.type === 'planned') {
+                plannedLessons.push({ ...les, sectionTitle: sec.title });
+            }
+        }
+    }
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!requestId || busy) return;
+        setBusy(true);
+        try {
+            if (mode === 'new') {
+                const cleanCourseTitle = newCourseTitle.trim() || title || __('Untitled course');
+                const cleanSecTitle = newSectionTitle.trim() || __('Module 1');
+                const { data: created } = await api('POST', `${base}/courses`, { title: cleanCourseTitle });
+                const { data: withSec } = await api('POST', `${base}/courses/${created.id}/sections`, { title: cleanSecTitle });
+                const sectionId = withSec?.sections?.[0]?.id;
+                if (sectionId) {
+                    await api('POST', `${base}/courses/${created.id}/sections/${sectionId}/lessons`, {
+                        type: 'tutorial',
+                        request_id: requestId,
+                        ...(lessonTitle.trim() ? { title: lessonTitle.trim() } : {}),
+                    });
+                }
+                toast.success(__('Course created with this video!'));
+                onOpenChange(false);
+                onAdded?.(created.id);
+                navigate(`/app/courses/${created.id}`);
+                return;
+            }
+
+            if (!courseId) return;
+            if (destination.startsWith('planned:')) {
+                const lessonId = destination.slice('planned:'.length);
+                await api('PATCH', `${base}/courses/${courseId}/lessons/${lessonId}`, {
+                    type: 'tutorial',
+                    request_id: requestId,
+                });
+                toast.success(__('Planned lesson filled with this video!'));
+            } else {
+                let targetSectionId = destination.startsWith('section:') ? destination.slice('section:'.length) : NEW_SECTION;
+                if (targetSectionId === NEW_SECTION || !targetSectionId) {
+                    const { data: withSec } = await api('POST', `${base}/courses/${courseId}/sections`, {
+                        title: newSectionTitle.trim() || __('Module 1'),
+                    });
+                    const sections = withSec?.sections || [];
+                    targetSectionId = sections[sections.length - 1]?.id;
+                }
+                if (targetSectionId) {
+                    await api('POST', `${base}/courses/${courseId}/sections/${targetSectionId}/lessons`, {
+                        type: 'tutorial',
+                        request_id: requestId,
+                        ...(lessonTitle.trim() ? { title: lessonTitle.trim() } : {}),
+                    });
+                    toast.success(__('Video added to the course!'));
+                }
+            }
+            onOpenChange(false);
+            onAdded?.(courseId);
+            navigate(`/app/courses/${courseId}`);
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const openAiCourseBuilder = () => {
+        onOpenChange(false);
+        navigate('/app/chat', {
+            state: {
+                creationMode: 'course',
+                draft: __('Build a complete course around my ready video ":title" (id: :id): place this video in the right section, add an introduction, written recaps, a quiz, and propose any missing lessons to produce.', {
+                    title: title || __('Tutorial'),
+                    id: requestId,
+                }),
+            },
+        });
+    };
+
+    const destOptions = [
+        ...plannedLessons.map((l) => ({
+            value: `planned:${l.id}`,
+            label: `${__('Fill planned:')} ${l.title} (${l.sectionTitle})`,
+        })),
+        ...(courseDetail?.sections || []).map((s) => ({
+            value: `section:${s.id}`,
+            label: `${__('Add to section:')} ${s.title}`,
+        })),
+        { value: `section:${NEW_SECTION}`, label: `+ ${__('Create a new section')}` },
+    ];
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent
+                title={__('Add to a course')}
+                description={__('Insert this video into an existing course, fill a planned lesson, or start a new course.')}
+                className="max-w-lg"
+            >
+                <form className="grid gap-4" onSubmit={handleSubmit} data-testid="add-to-course-dialog">
+                    <div className="flex items-center gap-1.5 rounded-xl bg-fill-1 p-1" role="tablist">
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={mode === 'existing'}
+                            disabled={courses.length === 0}
+                            onClick={() => setMode('existing')}
+                            data-testid="add-course-tab-existing"
+                            className={cn(
+                                'flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-45',
+                                mode === 'existing' ? 'bg-surface text-label-1 shadow-xs' : 'text-label-2 hover:text-label-1',
+                            )}
+                        >
+                            {__('Existing course')} {courses.length > 0 ? `(${courses.length})` : ''}
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={mode === 'new'}
+                            onClick={() => setMode('new')}
+                            data-testid="add-course-tab-new"
+                            className={cn(
+                                'flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                                mode === 'new' ? 'bg-surface text-label-1 shadow-xs' : 'text-label-2 hover:text-label-1',
+                            )}
+                        >
+                            {__('New course')}
+                        </button>
+                    </div>
+
+                    {loadingCourses ? (
+                        <div className="flex items-center justify-center gap-2 py-6 text-xs text-label-3">
+                            <Loader2 className="size-4 animate-spin" />{__('Loading courses…')}
+                        </div>
+                    ) : mode === 'existing' ? (
+                        <div className="grid gap-3">
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="atc-course">{__('Course')}</Label>
+                                <Select
+                                    id="atc-course"
+                                    value={courseId}
+                                    onValueChange={setCourseId}
+                                    options={courses.map((c) => ({
+                                        value: c.id,
+                                        label: `${c.title}${c.planned_count > 0 ? ` (${__(':n to produce', { n: c.planned_count })})` : ''}`,
+                                    }))}
+                                />
+                            </div>
+
+                            {loadingDetail ? (
+                                <div className="flex items-center gap-2 py-2 text-xs text-label-3">
+                                    <Loader2 className="size-3.5 animate-spin" />{__('Loading programme…')}
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="grid gap-1.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <Label htmlFor="atc-dest">{__('Placement in programme')}</Label>
+                                            {plannedLessons.length > 0 && (
+                                                <Badge variant="warning" className="gap-1 text-[10px]">
+                                                    <Clock className="size-3" />
+                                                    {__(':n planned slot(s)', { n: plannedLessons.length })}
+                                                </Badge>
+                                            )}
+                                        </div>
+                                        <Select
+                                            id="atc-dest"
+                                            value={destination}
+                                            onValueChange={setDestination}
+                                            options={destOptions}
+                                        />
+                                    </div>
+
+                                    {destination === `section:${NEW_SECTION}` && (
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="atc-new-sec">{__('New section title')}</Label>
+                                            <Input
+                                                id="atc-new-sec"
+                                                value={newSectionTitle}
+                                                onChange={(e) => setNewSectionTitle(e.target.value)}
+                                                maxLength={120}
+                                                required
+                                            />
+                                        </div>
+                                    )}
+
+                                    {!destination.startsWith('planned:') && (
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="atc-lesson-title">{__('Lesson title')}</Label>
+                                            <Input
+                                                id="atc-lesson-title"
+                                                value={lessonTitle}
+                                                onChange={(e) => setLessonTitle(e.target.value)}
+                                                maxLength={120}
+                                                placeholder={title}
+                                            />
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="grid gap-3">
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="atc-new-course-title">{__('Course title')}</Label>
+                                <Input
+                                    id="atc-new-course-title"
+                                    value={newCourseTitle}
+                                    onChange={(e) => setNewCourseTitle(e.target.value)}
+                                    maxLength={120}
+                                    required
+                                    autoFocus
+                                    placeholder={__('e.g. Getting started with our ERP')}
+                                    data-testid="add-course-new-title"
+                                />
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="atc-first-sec">{__('First section')}</Label>
+                                <Input
+                                    id="atc-first-sec"
+                                    value={newSectionTitle}
+                                    onChange={(e) => setNewSectionTitle(e.target.value)}
+                                    maxLength={120}
+                                    required
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={openAiCourseBuilder}
+                            data-testid="add-course-build-ai-btn"
+                            className="text-primary"
+                        >
+                            <Sparkles className="size-3.5" />
+                            {__('Build full course with AI')}
+                        </Button>
+                        <Button
+                            type="submit"
+                            size="sm"
+                            busy={busy}
+                            disabled={loadingCourses || (mode === 'existing' && (!courseId || loadingDetail))}
+                            data-testid="add-course-submit-btn"
+                        >
+                            {mode === 'new' ? <Plus className="size-3.5" /> : <GraduationCap className="size-3.5" />}
+                            {mode === 'new'
+                                ? __('Create & open course')
+                                : destination.startsWith('planned:')
+                                    ? __('Fill planned lesson')
+                                    : __('Add to course')}
+                        </Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}

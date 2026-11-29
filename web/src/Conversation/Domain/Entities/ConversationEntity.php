@@ -217,7 +217,7 @@ class ConversationEntity implements WorkspaceScoped
     public function useCreationMode(?string $mode): void
     {
         $clean = is_string($mode) ? strtolower(trim($mode)) : null;
-        $this->creationMode = in_array($clean, ['tutorial', 'capsule', 'webinar'], true) ? $clean : null;
+        $this->creationMode = in_array($clean, ['tutorial', 'capsule', 'webinar', 'course'], true) ? $clean : null;
     }
 
     public function touch(): void

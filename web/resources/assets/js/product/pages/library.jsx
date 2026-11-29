@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
-import { Clock, CornerDownRight, FileVideo, FolderCog, GitCompare, Pencil, Plus, RefreshCw, RotateCcw, Layers, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Clock, CornerDownRight, FileVideo, FolderCog, GitCompare, GraduationCap, Pencil, Plus, RefreshCw, RotateCcw, Layers, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -10,6 +11,7 @@ import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
+import { AddToCourseDialog } from './AddToCourseDialog';
 import { ReplayCompareDialog } from './ReplayCompareDialog';
 
 /** No software: Radix refuses an empty value. */
@@ -249,7 +251,7 @@ function Categories({ base, categories, reload }) {
 }
 
 /** The sheet of one tutorial: its words, its software, chapter-level maintenance, archived or not. */
-function TutorialPanel({ item, base, software, reload, onCompare }) {
+function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse, onBuildAiCourse }) {
     const [chosen, setChosen] = useState(item.software?.id ?? NONE);
     const [replayBusy, setReplayBusy] = useState(false);
     const path = `${base}/library/${item.request_id}`;
@@ -382,12 +384,35 @@ function TutorialPanel({ item, base, software, reload, onCompare }) {
                 <Button type="submit" variant="outline" busy={save.busy} className="justify-self-start">{__('Save')}</Button>
             </form>
 
-            <section className="grid gap-2 border-t border-border pt-4">
+            <section className="grid gap-3 border-t border-border pt-4">
                 <p className="text-sm text-muted-foreground">
                     {item.archived
                         ? __('Archived: it is no longer offered when you build a course.')
                         : __('A tutorial enters a course as a lesson. The course is what you publish.')}
                 </p>
+                {!item.archived && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => onAddToCourse?.(item)}
+                            data-testid="library-add-to-course-btn"
+                        >
+                            <GraduationCap className="size-3.5" aria-hidden />
+                            {__('Add to a course')}
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onBuildAiCourse?.(item)}
+                            data-testid="library-build-ai-course-btn"
+                        >
+                            <Sparkles className="size-3.5" aria-hidden />
+                            {__('Build full course with AI')}
+                        </Button>
+                    </div>
+                )}
                 <Button variant="outline" className="justify-self-start" onClick={() => archive(!item.archived)}>
                     {item.archived ? __('Restore') : __('Archive')}
                 </Button>
@@ -398,7 +423,9 @@ function TutorialPanel({ item, base, software, reload, onCompare }) {
 
 export function Library() {
     const { role, workspace } = useSession();
+    const navigate = useNavigate();
     const [selected, setSelected] = useState(null);
+    const [courseTarget, setCourseTarget] = useState(null);
     const [compareId, setCompareId] = useState(null);
     const [shown, setShown] = useState('active');
     const allowed = canSeeTeams(role);
@@ -545,10 +572,33 @@ export function Library() {
                                 setSelected(null);
                                 setCompareId(rid);
                             }}
+                            onAddToCourse={(tut) => {
+                                setSelected(null);
+                                setCourseTarget(tut);
+                            }}
+                            onBuildAiCourse={(tut) => {
+                                setSelected(null);
+                                navigate('/app/chat', {
+                                    state: {
+                                        creationMode: 'course',
+                                        draft: __('Build a complete course around my ready video ":title" (id: :id): place this video in the right section, add an introduction, written recaps, a quiz, and propose any missing lessons to produce.', {
+                                            title: tut.title,
+                                            id: tut.request_id,
+                                        }),
+                                    },
+                                });
+                            }}
                         />
                     </SheetContent>
                 )}
             </Dialog>
+            <AddToCourseDialog
+                open={Boolean(courseTarget)}
+                onOpenChange={(open) => !open && setCourseTarget(null)}
+                workspaceId={workspace.id}
+                requestId={courseTarget?.request_id}
+                title={courseTarget?.title || ''}
+            />
             <ReplayCompareDialog
                 open={Boolean(compareId)}
                 onOpenChange={(open) => !open && setCompareId(null)}
