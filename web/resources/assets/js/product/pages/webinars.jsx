@@ -85,7 +85,7 @@ function tierBadge(tier, score) {
 }
 
 /** Create live software demo agent modal from the list screen. */
-function CreateDemoAgentDialog({ workspace, onCreated }) {
+function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
     const [open, setOpen] = useState(false);
     const [title, setTitle] = useState('');
     const [agentName, setAgentName] = useState('Aria');
@@ -133,9 +133,21 @@ function CreateDemoAgentDialog({ workspace, onCreated }) {
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                <Button data-testid="new-webinar-btn"><Plus className="size-4" />{__('New demo agent')}</Button>
-            </DialogTrigger>
+            {iconOnly ? (
+                <Button
+                    type="button"
+                    size="icon"
+                    aria-label={__('New demo agent')}
+                    data-testid="new-webinar-btn"
+                    onClick={() => setOpen(true)}
+                >
+                    <Plus className="size-4" />
+                </Button>
+            ) : (
+                <DialogTrigger asChild>
+                    <Button data-testid="new-webinar-btn"><Plus className="size-4" />{__('New demo agent')}</Button>
+                </DialogTrigger>
+            )}
             <DialogContent
                 title={__('New AI demo agent')}
                 description={__('Launch a live interactive product demo agent that runs 24/7, answers from your knowledge base and qualifies every lead.')}
@@ -243,18 +255,27 @@ export function Webinars() {
 
     return (
         <>
-            <PageHeader
-                title={__('Demo agents')}
-                description={__('AI agents that run live product demos on your website 24/7, answer from your knowledge base and deliver scored lead summaries.')}
-            >
-                <Button
-                    variant="outline"
-                    onClick={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare an AI live demo agent for: ') } })}
-                >
-                    <Sparkles className="size-4" />{__('Draft with the agent')}
-                </Button>
-                <CreateDemoAgentDialog workspace={workspace} onCreated={(w) => navigate(`/app/webinars/${w.id}`)} />
-            </PageHeader>
+            <header className="mb-6 grid gap-3">
+                <div className="grid gap-1">
+                    <h1 className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">{__('Demo agents')}</h1>
+                    <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                        {__('AI agents that run live product demos on your website 24/7, answer from your knowledge base and deliver scored lead summaries.')}
+                    </p>
+                </div>
+                <div className="flex items-center gap-2" data-testid="webinars-header-actions">
+                    <CreateDemoAgentDialog workspace={workspace} iconOnly onCreated={(w) => navigate(`/app/webinars/${w.id}`)} />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={__('Draft with the agent')}
+                        data-testid="draft-webinar-agent-btn"
+                        onClick={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare an AI live demo agent for: ') } })}
+                    >
+                        <Sparkles className="size-4" />
+                    </Button>
+                </div>
+            </header>
 
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
