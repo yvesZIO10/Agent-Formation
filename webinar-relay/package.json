@@ -1,0 +1,13 @@
+{
+  "name": "agent-formation-webinar-relay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.51.1",
+    "ws": "^8.18.0"
+  }
+}

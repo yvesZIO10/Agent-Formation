@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    AlertCircle, ArrowLeft, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileText, Flame, Globe, GraduationCap, HelpCircle, Link2, Lock, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, Sparkles, Trash2, TrendingUp, Users,
+    AlertCircle, ArrowLeft, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileText, Flame, Globe, GraduationCap, HelpCircle, Link2, Lock, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, ShieldCheck, Sparkles, Trash2, TrendingUp, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -1651,6 +1651,13 @@ export function WebinarStudio() {
                                     <Radio className="size-3.5" />{__('Test live')}
                                 </Link>
                             </Button>
+                            {isWebinarStudio && isActive && (
+                                <Button variant="outline" size="sm" asChild data-testid="webinar-host-moderate-btn">
+                                    <Link to={`/app/webinars/${webinar.id}/rehearsal?mode=host`}>
+                                        <ShieldCheck className="size-3.5" />{__('Moderate live')}
+                                    </Link>
+                                </Button>
+                            )}
                             {isInternalOnlyStudio ? (
                                 <Badge variant="outline" className="h-8 gap-1.5 px-3 text-xs font-medium">
                                     <Lock className="size-3" />{__('Internal E-learning access')}

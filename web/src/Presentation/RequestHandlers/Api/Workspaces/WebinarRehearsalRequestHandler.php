@@ -54,7 +54,10 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
         $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
-        $ctx = $this->live->resolveDryRunContext($workspace, $user, (string) $request->getAttribute('wid'));
+        $hostLiveMode = ($request->getQueryParams()['mode'] ?? '') === 'host';
+        $ctx = $hostLiveMode
+            ? $this->live->resolveHostLiveContext($workspace, $user, (string) $request->getAttribute('wid'))
+            : $this->live->resolveDryRunContext($workspace, $user, (string) $request->getAttribute('wid'));
         if ($ctx === null) {
             throw new NotFoundException(param: 'wid');
         }
