@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, CheckCircle2, Clock, GraduationCap, Layers, Lock, Play, Radio, Search } from 'lucide-react';
+import { BookOpen, CheckCircle2, Clock, GraduationCap, Layers, Lock, Play, Radio, RotateCcw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading, PageHeader } from '../common';
@@ -84,7 +84,7 @@ export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
     ) : null;
 
     const ctaLabel = locked
-        ? __('Locked')
+        ? __('See prerequisites')
         : course.completed
             ? __('Review the course')
             : begun
@@ -129,8 +129,14 @@ export function Progress({ done, total }) {
 /** The courses of the company one may follow (lot 6, palier 2), for every member. */
 export function Catalogue() {
     const { workspace } = useSession();
-    const [query, setQuery] = useState('');
-    const [filters, setFilters] = useState({ software: ALL, category: ALL, level: ALL, length: ALL });
+    const [params, setParams] = useSearchParams();
+    const query = params.get('q') ?? '';
+    const filters = {
+        software: params.get('software') || ALL,
+        category: params.get('category') || ALL,
+        level: params.get('level') || ALL,
+        length: params.get('length') || ALL,
+    };
     const { data, error, loading, reload } = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue`), workspace.id);
     const listed = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue/paths`), workspace.id);
     const onboardingRes = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue/onboarding-agents`), `onboarding-cat-${workspace.id}`);
@@ -153,6 +159,26 @@ export function Catalogue() {
         }
     };
 
+    const setParam = useCallback((key, value, empty = '') => {
+        setParams((prev) => {
+            const next = new URLSearchParams(prev);
+            if (!value || value === empty) {
+                next.delete(key);
+            } else {
+                next.set(key, value);
+            }
+            return next;
+        }, { replace: true });
+    }, [setParams]);
+
+    const resetFilters = useCallback(() => {
+        setParams((prev) => {
+            const next = new URLSearchParams(prev);
+            ['q', 'software', 'category', 'level', 'length'].forEach((k) => next.delete(k));
+            return next;
+        }, { replace: true });
+    }, [setParams]);
+
     const software = useMemo(() => optionsOf(all, (c) => c.software), [all]);
     const categories = useMemo(() => optionsOf(all, (c) => c.category), [all]);
     const words = folded(query).split(/\s+/).filter(Boolean);
@@ -165,7 +191,8 @@ export function Catalogue() {
             && (filters.level === ALL || c.level === filters.level)
             && (!length || length.fits(c.duration_ms || 0));
     });
-    const set = (key) => (value) => setFilters((now) => ({ ...now, [key]: value }));
+    const set = (key) => (value) => setParam(key, value, ALL);
+    const isFiltered = query.trim() !== '' || filters.software !== ALL || filters.category !== ALL || filters.level !== ALL || filters.length !== ALL;
     // The search box below them is for the courses: the paths, above, stay all shown.
     const paths = listed.data?.data ?? [];
 
@@ -245,10 +272,10 @@ export function Catalogue() {
             )}
             {all.length > 0 && (
                 <>
-                    <div className="mb-5 flex flex-wrap gap-2">
+                    <div className="mb-5 flex flex-wrap items-center gap-2">
                         <div className="relative min-w-56 flex-1">
                             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                            <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={__('Search a course')} aria-label={__('Search a course')} className="pl-9" />
+                            <Input type="search" value={query} onChange={(e) => setParam('q', e.target.value)} placeholder={__('Search a course')} aria-label={__('Search a course')} className="pl-9" />
                         </div>
                         {software.length > 0 && (
                             <Select className="w-full sm:w-44" aria-label={__('Software')} value={filters.software} onValueChange={set('software')} options={[{ value: ALL, label: __('All software') }, ...software]} />
@@ -258,9 +285,23 @@ export function Catalogue() {
                         )}
                         <Select className="w-full sm:w-44" aria-label={__('Level')} value={filters.level} onValueChange={set('level')} options={Object.entries(levelLabels()).map(([value, label]) => ({ value, label }))} />
                         <Select className="w-full sm:w-44" aria-label={__('Duration')} value={filters.length} onValueChange={set('length')} options={[{ value: ALL, label: __('Any duration') }, ...lengths()]} />
+                        {isFiltered && (
+                            <Button type="button" variant="ghost" size="sm" onClick={resetFilters} data-testid="catalogue-reset-filters">
+                                <RotateCcw className="size-3.5" />{__('Reset filters')}
+                            </Button>
+                        )}
                     </div>
                     {courses.length === 0
-                        ? <p className="text-sm text-muted-foreground">{__('No course matches.')}</p>
+                        ? (
+                            <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+                                <p className="text-sm text-muted-foreground">{__('No course matches.')}</p>
+                                {isFiltered && (
+                                    <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+                                        <RotateCcw className="size-3.5" />{__('Reset filters')}
+                                    </Button>
+                                )}
+                            </Card>
+                        )
                         : (
                             <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="catalogue">
                                 {courses.map((course) => <li key={course.id}><CourseCard course={course} /></li>)}
@@ -286,7 +327,20 @@ export function LearnCourse({ workspaceId = null, crumb = null, community = true
     const path = `/api/workspaces/${workspace.id}/catalogue/${id}`;
     const { data, error, loading, reload } = useResource(() => api('GET', path), `${workspace.id}:${id}`);
     const [now, setNow] = useState(null);
-    const [search] = useSearchParams();
+    const [search, setSearch] = useSearchParams();
+    const onSelectLesson = useCallback((lessonId) => {
+        setSearch((prev) => {
+            const next = new URLSearchParams(prev);
+            if (lessonId) {
+                next.set('lesson', lessonId);
+            } else {
+                next.delete('lesson');
+            }
+            next.delete('at');
+            next.delete('question');
+            return next;
+        }, { replace: true });
+    }, [setSearch]);
 
     if (loading && !data) {
         return <Loading />;
@@ -315,5 +369,5 @@ export function LearnCourse({ workspaceId = null, crumb = null, community = true
             toast.error(humanError(e));
         }
     };
-    return <CourseReader key={course.id} course={course} workspace={workspace} split={!workspaceId} crumb={crumb ?? { to: '/app/catalogue', label: __('Catalogue') }} community={community} assistant assistantLink={workspaceId ? boughtLink(workspaceId) : undefined} certificatesTo={workspaceId ? '/formations/mes-achats' : '/app/certificates'} startLabel={course.completed ? __('Review the course') : course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onCourseUpdated={setNow} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} initialAt={search.get('at') === null ? null : Number(search.get('at'))} question={search.get('question')} />;
+    return <CourseReader key={course.id} course={course} workspace={workspace} split={!workspaceId} crumb={crumb ?? { to: '/app/catalogue', label: __('Catalogue') }} community={community} assistant assistantLink={workspaceId ? boughtLink(workspaceId) : undefined} certificatesTo={workspaceId ? '/formations/mes-achats' : '/app/certificates'} startLabel={course.completed ? __('Review the course') : course.enrolled ? __('Resume') : __('Start the course')} onStart={start} onCourseUpdated={setNow} onSelectLesson={onSelectLesson} onRecord={record} quizOf={learnerQuiz(path, setNow)} initial={search.get('lesson')} initialAt={search.get('at') === null ? null : Number(search.get('at'))} question={search.get('question')} />;
 }

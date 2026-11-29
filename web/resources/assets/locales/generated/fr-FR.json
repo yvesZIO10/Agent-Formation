@@ -7171,5 +7171,12 @@
   "Read my existing course \":title\" (id: :id) with read_course and help me complete or enrich its programme (fill planned lessons, add quizzes, recaps, or a live onboarding agent).": "Lis ma formation existante « :title » (id : :id) avec read_course et aide-moi à compléter ou enrichir son programme (remplir les leçons à produire, ajouter des quiz, fiches ou un agent d’onboarding live).",
   "Complete with AI": "Compléter avec l’agent",
   "Build a complete course about: ": "Construis une formation complète sur : ",
-  "Prepare with AI": "Préparer avec l’agent"
+  "Prepare with AI": "Préparer avec l’agent",
+  "See prerequisites": "Voir les prérequis",
+  "Buy this course to join the live sessions.": "Achetez cette formation pour participer aux sessions en direct.",
+  "Side panel": "Panneau latéral",
+  "Lesson tools": "Outils de la leçon",
+  "Setup complete": "Configuration terminée",
+  "Show details": "Afficher les détails",
+  "Start the path": "Commencer le parcours"
 }

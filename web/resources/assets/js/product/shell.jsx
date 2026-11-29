@@ -98,12 +98,20 @@ export function ThemeToggle() {
 
     const toggle = () => {
         const next = mode === 'dark' ? 'light' : 'dark';
+        const root = document.documentElement;
+        root.classList.add('theme-switching');
+        root.dataset.mode = next;
         try {
             localStorage.setItem('mode_preference', next);
         } catch {
             // Remembered for this page only.
         }
         setMode(next);
+        // Force style recalc before restoring transitions on the next paint frame.
+        void root.offsetHeight;
+        window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => root.classList.remove('theme-switching'));
+        });
     };
 
     return (

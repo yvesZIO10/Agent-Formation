@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, CreditCard, Mail, UsersRound } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, CreditCard, Mail, UsersRound } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { Field, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canManage, cn, dateOf, roleLabels, useResource, useSubmit } from '../lib';
@@ -24,6 +25,7 @@ function Step({ done, title, children, to, action, icon: Icon, disabled }) {
 }
 
 function Setup({ workspace, role }) {
+    const [expanded, setExpanded] = useState(false);
     const { data, error, loading, reload } = useResource(() => Promise.all([
         api('GET', `/api/workspaces/${workspace.id}`),
         api('GET', `/api/workspaces/${workspace.id}/teams`),
@@ -39,10 +41,40 @@ function Setup({ workspace, role }) {
     const [company, teams] = data;
     const subscription = company.subscription;
     const people = company.users.length + company.invitations.length;
+    const allDone = Boolean(subscription?.is_entitled && teams.data.length > 0 && people > 0);
+
+    if (allDone && !expanded) {
+        return (
+            <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-testid="setup-complete-bar">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                        <Check className="size-4" aria-hidden />
+                    </span>
+                    <p className="min-w-0 truncate text-sm text-label-2">
+                        <span className="font-medium text-label-1">{__('Setup complete')}</span>
+                        {' · '}
+                        {subscription.plan.title}
+                        {' · '}
+                        {teams.data.length === 1 ? __('1 team created.') : __(':count teams created.', { count: teams.data.length })}
+                    </p>
+                </div>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(true)}>
+                    {__('Show details')}<ChevronDown className="size-3.5" aria-hidden />
+                </Button>
+            </Card>
+        );
+    }
 
     return (
-        <>
-            <h2 className="mb-3 text-lg font-semibold">{__('Getting started')}</h2>
+        <div>
+            <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold">{__('Getting started')}</h2>
+                {allDone && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(false)}>
+                        {__('Hide')}<ChevronUp className="size-3.5" aria-hidden />
+                    </Button>
+                )}
+            </div>
             <Card>
                 <ol className="divide-y divide-border">
                     <Step
@@ -67,7 +99,7 @@ function Setup({ workspace, role }) {
                     </Step>
                 </ol>
             </Card>
-        </>
+        </div>
     );
 }
 

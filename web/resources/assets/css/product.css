@@ -127,6 +127,14 @@
   color-scheme: dark;
 }
 
+/* Freeze color transitions during theme switch so light/dark tokens snap in sync with zero flash. */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 /* In the base layer: a utility of a component (outline-none) still wins. */
 @layer base {
   body {

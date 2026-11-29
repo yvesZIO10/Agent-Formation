@@ -303,7 +303,11 @@ export function PdfViewer({
         loadingTask.promise
             .then(async (pdf) => {
                 if (cancelled) {
-                    pdf.destroy().catch(() => {});
+                    try {
+                        pdf.cleanup?.();
+                    } catch {
+                        // Ignore cleanup errors on aborted loads.
+                    }
                     return;
                 }
                 loadedDoc = pdf;
@@ -329,9 +333,21 @@ export function PdfViewer({
 
         return () => {
             cancelled = true;
-            loadingTask.destroy().catch(() => {});
-            loadedDoc?.destroy().catch(() => {});
-            worker.destroy();
+            try {
+                loadedDoc?.cleanup?.();
+            } catch {
+                // Ignore cleanup errors during unmount.
+            }
+            try {
+                loadingTask.destroy?.()?.catch?.(() => {});
+            } catch {
+                // Ignore already-destroyed loading tasks.
+            }
+            try {
+                worker.destroy?.();
+            } catch {
+                // Ignore already-terminated workers.
+            }
         };
     }, [src]);
 

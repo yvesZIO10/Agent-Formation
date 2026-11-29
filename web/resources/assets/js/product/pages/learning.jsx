@@ -68,7 +68,7 @@ function AssignedCard({ item }) {
                 label: __('Completed: :done of :total', { done, total }),
             } : null}
             stats={stats}
-            ctaLabel={done > 0 ? __('Continue') : __('Start the course')}
+            ctaLabel={done > 0 ? __('Continue') : (course ? __('Start the course') : __('Start the path'))}
         />
     );
 }
