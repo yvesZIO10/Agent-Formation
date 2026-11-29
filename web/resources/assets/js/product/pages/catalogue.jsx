@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, CheckCircle2, Clock, GraduationCap, Layers, Lock, Search } from 'lucide-react';
+import { BookOpen, CheckCircle2, Clock, GraduationCap, Layers, Lock, Play, Radio, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading, PageHeader } from '../common';
 import { api, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
+import { Button } from '../ui/button';
 import { CourseCardPill, CourseCardShell } from '../ui/course-card';
 import { Input } from '../ui/input';
+import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Tooltip } from '../ui/tooltip';
 import { CourseReader } from './course-preview';
@@ -131,7 +133,25 @@ export function Catalogue() {
     const [filters, setFilters] = useState({ software: ALL, category: ALL, level: ALL, length: ALL });
     const { data, error, loading, reload } = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue`), workspace.id);
     const listed = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue/paths`), workspace.id);
+    const onboardingRes = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue/onboarding-agents`), `onboarding-cat-${workspace.id}`);
+    const [launchingId, setLaunchingId] = useState(null);
     const all = data?.data ?? [];
+    const onboardingAgents = onboardingRes.data?.data ?? [];
+
+    const launchOnboarding = async (agent) => {
+        setLaunchingId(agent.id);
+        try {
+            const res = await api('POST', `/api/workspaces/${workspace.id}/catalogue/onboarding-agents/${agent.id}/launch`);
+            const path = res?.data?.live_path;
+            if (path) {
+                window.open(path, '_blank', 'noopener,noreferrer');
+            }
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setLaunchingId(null);
+        }
+    };
 
     const software = useMemo(() => optionsOf(all, (c) => c.software), [all]);
     const categories = useMemo(() => optionsOf(all, (c) => c.category), [all]);
@@ -159,9 +179,66 @@ export function Catalogue() {
                     <PathCards paths={paths} />
                 </section>
             )}
+            {/* Direct internal AI Onboarding Agents (1-click authenticated launch, zero form) */}
+            {onboardingAgents.length > 0 && (
+                <section className="mb-8 grid gap-3" data-testid="catalogue-onboarding-agents">
+                    <div className="grid gap-0.5">
+                        <h2 className="font-sans text-base font-semibold">{__('Guided AI onboarding sessions')}</h2>
+                        <p className="text-xs text-muted-foreground">
+                            {__('Live interactive walkthroughs led by an AI instructor to master your company tools step by step.')}
+                        </p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        {onboardingAgents.map((ag) => (
+                            <Card key={ag.id} className="flex flex-col justify-between gap-4 p-5">
+                                <div className="grid gap-2">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                                            <GraduationCap className="size-4" />
+                                        </span>
+                                        {ag.completed ? (
+                                            <Badge variant="success">{__('Completed')}</Badge>
+                                        ) : ag.attended ? (
+                                            <Badge variant="warning">{__('In progress')}</Badge>
+                                        ) : (
+                                            <Badge variant="outline">{__('Live AI guide')}</Badge>
+                                        )}
+                                    </div>
+                                    <div className="grid gap-1">
+                                        <h3 className="text-base font-semibold text-label-1">{ag.title}</h3>
+                                        {ag.subtitle && <p className="line-clamp-2 text-xs text-muted-foreground">{ag.subtitle}</p>}
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-label-3">
+                                        <span className="inline-flex items-center gap-1">
+                                            <Radio className="size-3.5" />{ag.agent_name}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1">
+                                            <Clock className="size-3.5" />{__(':min min', { min: ag.duration_min })}
+                                        </span>
+                                        {ag.steps_count > 0 && (
+                                            <span>{__(':done/:total steps', { done: ag.steps_done, total: ag.steps_count })}</span>
+                                        )}
+                                    </div>
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    className="w-full"
+                                    busy={launchingId === ag.id}
+                                    onClick={() => launchOnboarding(ag)}
+                                    data-testid={`launch-onboarding-${ag.id}`}
+                                >
+                                    <Play className="size-3.5" />
+                                    {ag.completed ? __('Restart guided session') : (ag.attended ? __('Resume guided session') : __('Start guided session'))}
+                                </Button>
+                            </Card>
+                        ))}
+                    </div>
+                </section>
+            )}
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
-            {data && all.length === 0 && (
+            {data && all.length === 0 && onboardingAgents.length === 0 && (
                 <EmptyState icon={GraduationCap} title={__('No course yet')}>
                     {__('The courses your company publishes appear here.')}
                 </EmptyState>

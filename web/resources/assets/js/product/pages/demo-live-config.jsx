@@ -19,7 +19,8 @@ function uid(prefix = 'item') {
  * Configures the real web application URL, allowed domains, real-time improvisation & guide milestones,
  * AES-256-GCM encrypted sandbox demo credentials, and safety guardrails (forbidden actions).
  */
-export function LiveDemoConfigCard({ meta, setMeta, webinarId }) {
+export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sales' }) {
+    const isOnboarding = agentMode === 'onboarding';
     const cfg = meta.live_demo_config || {
         target_url: meta.product_url || '',
         allowed_domains: [],
@@ -63,7 +64,7 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId }) {
         patchCfg({
             guide_steps: [
                 ...cur,
-                { id: uid('step'), title: '', goal: '', url_hint: '' },
+                { id: uid('step'), title: '', goal: '', url_hint: '', actor: 'agent' },
             ],
         });
     };
@@ -80,10 +81,13 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId }) {
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                        <MonitorPlay className="size-4 text-primary" />{__('Live software piloting')}
+                        <MonitorPlay className="size-4 text-primary" />
+                        {isOnboarding ? __('Guided application walkthrough') : __('Live software piloting')}
                     </h2>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                        {__('The agent opens your web app in an isolated cloud browser, shares its screen in real time, clicks, types and improvises based on prospect questions.')}
+                        {isOnboarding
+                            ? __('The instructor opens your software live, walks the user step by step through key actions and hands back control on user steps.')
+                            : __('The agent opens your web app in an isolated cloud browser, shares its screen in real time, clicks, types and improvises based on prospect questions.')}
                     </p>
                 </div>
                 {webinarId && (
@@ -177,60 +181,108 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId }) {
 
                 <div className="flex items-center justify-between gap-2 pt-1">
                     <div>
-                        <p className="text-sm font-medium text-label-1">{__('Demo milestones (guide path)')}</p>
-                        <p className="text-xs text-muted-foreground">{__('Key screens and workflows the agent aims to showcase during the live tour.')}</p>
+                        <p className="text-sm font-medium text-label-1">
+                            {isOnboarding ? __('Onboarding steps (guided checklist)') : __('Demo milestones (guide path)')}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                            {isOnboarding
+                                ? __('Define the key tasks to complete. Mark a step as "User" when the agent should highlight and wait for the learner.')
+                                : __('Key screens and workflows the agent aims to showcase during the live tour.')}
+                        </p>
                     </div>
                     <Button type="button" variant="outline" size="sm" onClick={addGuideStep} data-testid="add-guide-step-btn">
-                        <Plus className="size-3.5" />{__('Add milestone')}
+                        <Plus className="size-3.5" />{isOnboarding ? __('Add step') : __('Add milestone')}
                     </Button>
                 </div>
 
                 {(cfg.guide_steps || []).length > 0 && (
                     <div className="grid gap-2.5">
-                        {(cfg.guide_steps || []).map((st, idx) => (
-                            <div key={st.id || idx} className="grid gap-2 rounded-xl border border-hairline bg-surface p-3 sm:grid-cols-[24px_minmax(0,1fr)_180px_32px] sm:items-start">
-                                <span className="pt-2 text-xs font-semibold tabular-nums text-label-3">{idx + 1}.</span>
-                                <div className="grid gap-2">
+                        {(cfg.guide_steps || []).map((st, idx) => {
+                            const actor = st.actor === 'user' ? 'user' : 'agent';
+                            return (
+                                <div key={st.id || idx} className="grid gap-2 rounded-xl border border-hairline bg-surface p-3 sm:grid-cols-[24px_minmax(0,1fr)_180px_32px] sm:items-start">
+                                    <span className="pt-2 text-xs font-semibold tabular-nums text-label-3">{idx + 1}.</span>
+                                    <div className="grid gap-2">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <Input
+                                                value={st.title || ''}
+                                                onChange={(e) => {
+                                                    const next = [...(cfg.guide_steps || [])];
+                                                    next[idx] = { ...next[idx], title: e.target.value };
+                                                    patchCfg({ guide_steps: next });
+                                                }}
+                                                placeholder={isOnboarding ? __('e.g. Create your first project') : __('e.g. Create a project and filter by team')}
+                                                className="min-w-0 flex-1"
+                                            />
+                                            {isOnboarding && (
+                                                <div className="inline-flex shrink-0 rounded-lg border border-hairline bg-fill-1/60 p-0.5 text-[11px]" role="radiogroup" aria-label={__('Step owner')}>
+                                                    <button
+                                                        type="button"
+                                                        role="radio"
+                                                        aria-checked={actor === 'agent'}
+                                                        onClick={() => {
+                                                            const next = [...(cfg.guide_steps || [])];
+                                                            next[idx] = { ...next[idx], actor: 'agent' };
+                                                            patchCfg({ guide_steps: next });
+                                                        }}
+                                                        className={cn(
+                                                            'rounded-md px-2 py-1 font-medium transition-colors',
+                                                            actor === 'agent' ? 'bg-surface text-label-1 shadow-xs' : 'text-label-3 hover:text-label-1',
+                                                        )}
+                                                    >
+                                                        {__('Agent shows')}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        role="radio"
+                                                        aria-checked={actor === 'user'}
+                                                        onClick={() => {
+                                                            const next = [...(cfg.guide_steps || [])];
+                                                            next[idx] = { ...next[idx], actor: 'user' };
+                                                            patchCfg({ guide_steps: next });
+                                                        }}
+                                                        className={cn(
+                                                            'rounded-md px-2 py-1 font-medium transition-colors',
+                                                            actor === 'user' ? 'bg-primary text-primary-foreground shadow-xs' : 'text-label-3 hover:text-label-1',
+                                                        )}
+                                                    >
+                                                        {__('User does it')}
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <Input
+                                            value={st.goal || ''}
+                                            onChange={(e) => {
+                                                const next = [...(cfg.guide_steps || [])];
+                                                next[idx] = { ...next[idx], goal: e.target.value };
+                                                patchCfg({ guide_steps: next });
+                                            }}
+                                            placeholder={isOnboarding ? __('What to explain or verify on this screen') : __('What to highlight to the prospect on this screen')}
+                                        />
+                                    </div>
                                     <Input
-                                        value={st.title || ''}
+                                        value={st.url_hint || ''}
                                         onChange={(e) => {
                                             const next = [...(cfg.guide_steps || [])];
-                                            next[idx] = { ...next[idx], title: e.target.value };
+                                            next[idx] = { ...next[idx], url_hint: e.target.value };
                                             patchCfg({ guide_steps: next });
                                         }}
-                                        placeholder={__('e.g. Create a project and filter by team')}
+                                        placeholder="/dashboard"
                                     />
-                                    <Input
-                                        value={st.goal || ''}
-                                        onChange={(e) => {
-                                            const next = [...(cfg.guide_steps || [])];
-                                            next[idx] = { ...next[idx], goal: e.target.value };
-                                            patchCfg({ guide_steps: next });
-                                        }}
-                                        placeholder={__('What to highlight to the prospect on this screen')}
-                                    />
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="text-destructive"
+                                        onClick={() => patchCfg({ guide_steps: (cfg.guide_steps || []).filter((_, j) => j !== idx) })}
+                                        aria-label={__('Delete')}
+                                    >
+                                        <Trash2 className="size-4" />
+                                    </Button>
                                 </div>
-                                <Input
-                                    value={st.url_hint || ''}
-                                    onChange={(e) => {
-                                        const next = [...(cfg.guide_steps || [])];
-                                        next[idx] = { ...next[idx], url_hint: e.target.value };
-                                        patchCfg({ guide_steps: next });
-                                    }}
-                                    placeholder="/dashboard"
-                                />
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="text-destructive"
-                                    onClick={() => patchCfg({ guide_steps: (cfg.guide_steps || []).filter((_, j) => j !== idx) })}
-                                    aria-label={__('Delete')}
-                                >
-                                    <Trash2 className="size-4" />
-                                </Button>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
             </div>

@@ -166,6 +166,8 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
         );
     }
 
+    const isOnboarding = (wb.agent_mode || 'sales') === 'onboarding';
+    const onboardingSteps = Array.isArray(wb.onboarding_steps) ? wb.onboarding_steps : [];
     const canJoinLive = ['scheduled', 'live'].includes(wb.status) || (wb.status === 'ended' && wb.schedule_mode !== 'fixed');
     const replay = wb.has_replay && wb.replay ? wb.replay : null;
     const chapters = replay?.chapters?.length ? replay.chapters : (wb.agenda || []);
@@ -180,7 +182,7 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
             const nextPath = res.data?.live_path;
             if (nextPath) {
                 setLivePath(nextPath);
-                toast.success(__('You are registered for the live webinar.'));
+                toast.success(isOnboarding ? __('Guided session ready.') : __('You are registered for the live webinar.'));
                 window.open(nextPath, '_blank', 'noopener,noreferrer');
             }
         } catch (err) {
@@ -193,7 +195,7 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
     const statusBadge = {
         draft: { label: __('Draft'), variant: 'default' },
         scheduled: { label: __('Scheduled'), variant: 'warning' },
-        live: { label: __('Live'), variant: 'success' },
+        live: { label: isOnboarding ? __('Guided onboarding') : __('Live'), variant: 'success' },
         ended: { label: __('Replay available'), variant: 'outline' },
         archived: { label: __('Archived'), variant: 'default' },
     }[wb.status] ?? { label: wb.status, variant: 'default' };
@@ -216,21 +218,45 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
                         <span className="text-xs text-label-2">{__('On demand')}</span>
                     )}
                     <span className="text-xs text-label-3">· {wb.duration_min} min</span>
-                    {wb.registered && <Badge variant="success">{__('Registered')}</Badge>}
+                    {isOnboarding && wb.agent_name && (
+                        <span className="text-xs text-label-2">· {__('Instructor: :name', { name: wb.agent_name })}</span>
+                    )}
+                    {isOnboarding && wb.auto_complete_lesson && (
+                        <Badge variant="outline">{__('Auto-completed at end of session')}</Badge>
+                    )}
+                    {wb.registered && !isOnboarding && <Badge variant="success">{__('Registered')}</Badge>}
                 </div>
 
                 {wb.subtitle && <p className="text-base font-medium text-label-1">{wb.subtitle}</p>}
                 {wb.description && <p className="whitespace-pre-line text-sm text-label-2">{wb.description}</p>}
 
+                {isOnboarding && onboardingSteps.length > 0 && (
+                    <ol className="grid gap-1.5 rounded-lg border border-hairline bg-fill-1/40 p-3.5 text-sm">
+                        {onboardingSteps.map((st, idx) => (
+                            <li key={st.id || idx} className="flex items-center gap-2 text-label-2">
+                                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-surface text-[11px] font-semibold text-label-2 ring-1 ring-hairline">
+                                    {idx + 1}
+                                </span>
+                                <span className="min-w-0 flex-1 text-label-1">{st.title}</span>
+                                {st.actor === 'user' && (
+                                    <Badge variant="outline" className="text-[10px]">{__('Hands-on')}</Badge>
+                                )}
+                            </li>
+                        ))}
+                    </ol>
+                )}
+
                 {canJoinLive && (
                     <div className="flex flex-wrap items-center gap-3 pt-1">
                         {preview
-                            ? <p className="text-xs text-muted-foreground">{__('In the catalogue, learners click here to register in one click and enter the live AI webinar room.')}</p>
+                            ? <p className="text-xs text-muted-foreground">{isOnboarding ? __('In the catalogue, employees click here to start the live guided onboarding session.') : __('In the catalogue, learners click here to register in one click and enter the live AI webinar room.')}</p>
                             : (
                                 <>
                                     <Button busy={busy} onClick={joinLive} data-testid="lms-webinar-join">
                                         <Radio className="size-4" aria-hidden />
-                                        {wb.registered ? __('Enter the live AI room') : __('Register and enter live room')}
+                                        {isOnboarding
+                                            ? __('Start guided session with :agent', { agent: wb.agent_name || 'Alex' })
+                                            : (wb.registered ? __('Enter the live AI room') : __('Register and enter live room'))}
                                     </Button>
                                     {livePath && (
                                         <a href={livePath} target="_blank" rel="noopener noreferrer" className={badgeLink}>

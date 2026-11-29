@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use Learning\Application\Catalogue;
 use Learning\Application\LessonLocked;
 use Learning\Application\WebinarFunnel;
+use Learning\Application\Webinars;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\LessonEntity;
 use Presentation\AccessControls\Permission;
@@ -29,6 +30,8 @@ use User\Domain\Entities\UserEntity;
  * of another company, is a 404 as a course that does not exist.
  */
 #[Route(path: '/[uuid:id]/catalogue', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/catalogue/onboarding-agents', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/catalogue/onboarding-agents/[uuid:wid]/launch', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/enrollment', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/progress', method: RequestMethod::PUT)]
@@ -40,6 +43,7 @@ class CatalogueRequestHandler extends WorkspaceApi implements
         private WorkspaceAccessControl $ac,
         private Catalogue $catalogue,
         private WebinarFunnel $funnel,
+        private Webinars $webinars,
     ) {
     }
 
@@ -47,6 +51,28 @@ class CatalogueRequestHandler extends WorkspaceApi implements
     {
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
+        $path = $request->getUri()->getPath();
+
+        if (str_ends_with($path, '/catalogue/onboarding-agents')) {
+            $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+
+            return new JsonResponse(
+                ['object' => 'list', 'data' => $this->webinars->catalogueOnboardingAgents($workspace, $user)],
+                headers: ['Cache-Control' => 'no-store'],
+            );
+        }
+
+        if ($request->getAttribute('wid') !== null && $request->getMethod() === RequestMethod::POST->value && str_ends_with($path, '/launch')) {
+            $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+            try {
+                $registration = $this->funnel->registerLmsDirect($workspace, (string) $request->getAttribute('wid'), $user);
+            } catch (InvalidArgumentException $e) {
+                throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_onboarding_launch');
+            }
+
+            return new JsonResponse(['data' => $registration], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
+        }
+
         if ($request->getAttribute('kid') === null) {
             $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
 
@@ -56,10 +82,10 @@ class CatalogueRequestHandler extends WorkspaceApi implements
         $course = $this->catalogue->find($request->getAttribute('kid'), $workspace, $user) ?? throw new NotFoundException(param: 'kid');
         if ($request->getAttribute('lid') !== null) {
             $lesson = $this->lessonFor($course, $request, $user) ?? throw new NotFoundException(param: 'lid');
-            if ($request->getMethod() === RequestMethod::POST->value && str_ends_with($request->getUri()->getPath(), '/webinar/register')) {
+            if ($request->getMethod() === RequestMethod::POST->value && str_ends_with($path, '/webinar/register')) {
                 try {
-                    $slug = $this->catalogue->prepareWebinarLessonRegistration($course, $lesson, $user);
-                    $registration = $this->funnel->register($slug, [], $user, 'lms');
+                    $this->catalogue->prepareWebinarLessonRegistration($course, $lesson, $user);
+                    $registration = $this->funnel->registerLmsDirect($workspace, (string) $lesson->getWebinarId(), $user);
                 } catch (LessonLocked $locked) {
                     throw new HttpException(message: $locked->getMessage(), statusCode: StatusCode::FORBIDDEN, errorCode: 'course_locked');
                 } catch (InvalidArgumentException $e) {

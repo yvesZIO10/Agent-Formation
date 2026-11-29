@@ -16,6 +16,7 @@ use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Email\Attachment;
 use Shared\Infrastructure\Email\EmailService;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 
 /**
@@ -111,6 +112,14 @@ final class WebinarFunnel
                 ? trim($row['language'])
                 : Webinars::DEFAULT_LANGUAGE,
             'demo_mode' => Webinars::MODE_LIVE_DEMO,
+            'agent_mode' => Webinars::cleanAgentMode($row['agent_mode'] ?? Webinars::AGENT_SALES),
+            'stage_type' => Webinars::cleanStageType($row['stage_type'] ?? Webinars::STAGE_LIVE_APP),
+            'visibility' => Webinars::cleanVisibility($row['visibility'] ?? Webinars::VISIBILITY_PUBLIC),
+            'onboarding_steps' => array_values(array_filter(array_map(static fn(mixed $st): ?array => is_array($st) && !empty($st['title']) ? [
+                'id' => (string) ($st['id'] ?? ''),
+                'title' => (string) $st['title'],
+                'actor' => ($st['actor'] ?? 'agent') === 'user' ? 'user' : 'agent',
+            ] : null, $guideSteps))),
             'product_url' => is_string($row['product_url'] ?? null) && trim($row['product_url']) !== ''
                 ? trim($row['product_url'])
                 : null,
@@ -135,11 +144,18 @@ final class WebinarFunnel
         ];
     }
 
-    /** PNG bytes of the host company's logo for a public webinar, or null. */
+    /** PNG bytes of the host company's logo for a public or LMS webinar room, or null. */
     public function publicLogo(string $slug): ?string
     {
-        $row = $this->findPublicRow($slug);
-        if ($row === null) {
+        $clean = strtolower(trim($slug));
+        if ($clean === '' || preg_match('/\A[a-z0-9-]{1,120}\z/', $clean) !== 1) {
+            return null;
+        }
+        $row = $this->db->fetchAssociative(
+            "SELECT workspace_id FROM webinar WHERE slug = ? AND status IN ('scheduled', 'live', 'ended')",
+            [$clean],
+        );
+        if ($row === false) {
             return null;
         }
         $workspace = $this->workspaces->ofId(new Id(Uuid::fromBytes($row['workspace_id'])->toString()));
@@ -630,6 +646,94 @@ final class WebinarFunnel
         );
     }
 
+    /**
+     * Direct zero-form authenticated entry for an internal workspace employee (E-learning lesson or Catalogue).
+     * Works for `visibility = workspace | both | public` without leaking internal onboarding agents publicly.
+     *
+     * @return array{registration_id:string,live_path:string,live_url:string,already_registered:bool}
+     */
+    public function registerLmsDirect(WorkspaceEntity $workspace, string $webinarId, UserEntity $member): array
+    {
+        if (!Uuid::isValid($webinarId)) {
+            throw new InvalidArgumentException('Agent introuvable.');
+        }
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $row = $this->db->fetchAssociative(
+            "SELECT * FROM webinar WHERE id = ? AND workspace_id = ? AND status IN ('scheduled', 'live', 'ended')",
+            [Uuid::fromString($webinarId)->getBytes(), $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($row === false) {
+            throw new InvalidArgumentException('Cette session guidée n’est pas encore activée ou est introuvable.');
+        }
+        if ((string) $row['status'] === Webinars::ENDED && (string) $row['schedule_mode'] === Webinars::SCHEDULE_FIXED) {
+            throw new InvalidArgumentException('Cette session est terminée.');
+        }
+
+        $email = strtolower(trim($member->getEmail()->value));
+        $firstName = trim($member->getFirstName()->value) ?: 'Collaborateur';
+        $lastName = trim($member->getLastName()->value);
+        $companyName = $workspace->getName()->value;
+
+        $existing = $this->db->fetchAssociative(
+            'SELECT id FROM webinar_registration WHERE webinar_id = ? AND email = ?',
+            [$row['id'], $email],
+            [ParameterType::BINARY, ParameterType::STRING],
+        );
+
+        $token = bin2hex(random_bytes(24));
+        $tokenHash = hash('sha256', $token);
+        $now = self::nowSql();
+        $already = $existing !== false;
+
+        if ($already) {
+            $regIdBytes = (string) $existing['id'];
+            $this->db->update('webinar_registration', [
+                'user_id' => $member->getId()->getValue()->getBytes(),
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'company_name' => $companyName,
+                'access_token_hash' => $tokenHash,
+                'source' => 'lms',
+            ], ['id' => $regIdBytes], [
+                'user_id' => ParameterType::BINARY,
+                'id' => ParameterType::BINARY,
+            ]);
+        } else {
+            $regIdBytes = Uuid::uuid7()->getBytes();
+            $this->db->insert('webinar_registration', [
+                'id' => $regIdBytes,
+                'workspace_id' => $row['workspace_id'],
+                'webinar_id' => $row['id'],
+                'user_id' => $member->getId()->getValue()->getBytes(),
+                'email' => $email,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'company_name' => $companyName,
+                'access_token_hash' => $tokenHash,
+                'source' => 'lms',
+                'reminder_mask' => self::MASK_CONFIRM,
+                'registered_at' => $now,
+            ], [
+                'id' => ParameterType::BINARY,
+                'workspace_id' => ParameterType::BINARY,
+                'webinar_id' => ParameterType::BINARY,
+                'user_id' => ParameterType::BINARY,
+            ]);
+        }
+
+        $slugClean = (string) $row['slug'];
+        $livePath = "/w/{$slugClean}/live?token={$token}";
+        $liveUrl = $this->urls->forPath("/w/{$slugClean}/live") . '?token=' . $token;
+
+        return [
+            'registration_id' => Uuid::fromBytes($regIdBytes)->toString(),
+            'live_path' => $livePath,
+            'live_url' => $liveUrl,
+            'already_registered' => $already,
+        ];
+    }
+
     /** @return array<string,mixed>|null */
     private function findPublicRow(string $slug): ?array
     {
@@ -638,7 +742,7 @@ final class WebinarFunnel
             return null;
         }
         $row = $this->db->fetchAssociative(
-            "SELECT * FROM webinar WHERE slug = ? AND status IN ('scheduled', 'live', 'ended')",
+            "SELECT * FROM webinar WHERE slug = ? AND status IN ('scheduled', 'live', 'ended') AND visibility IN ('public', 'both')",
             [$clean],
         );
 

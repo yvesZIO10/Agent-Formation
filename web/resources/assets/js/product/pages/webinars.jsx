@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    ArrowLeft, Check, ChevronDown, ChevronRight, Copy, Download, ExternalLink, Flame, Globe, Link2, Pause, Play, Plus, Radio, RefreshCw, Save, Sparkles, Trash2, TrendingUp, Users,
+    AlertCircle, ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, Flame, Globe, GraduationCap, HelpCircle, Link2, Lock, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, Sparkles, Trash2, TrendingUp, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -26,6 +26,56 @@ const STATUS_META = () => ({
     ended: { label: __('Ended'), variant: 'outline' },
     archived: { label: __('Archived webinar'), variant: 'default' },
 });
+
+const AGENT_MODE_META = () => ({
+    sales: {
+        id: 'sales',
+        label: __('Sales demo'),
+        shortLabel: __('Sales demo'),
+        description: __('Walks prospects through your product live, qualifies leads and syncs with your CRM.'),
+        icon: Radio,
+        defaultAgent: 'Aria',
+        defaultSchedule: 'evergreen',
+        defaultStage: 'live_app',
+        defaultVisibility: 'public',
+        titlePlaceholder: __('e.g. Discover Acme live in under 10 minutes'),
+        urlLabel: __('Application URL to pilot live'),
+        urlPlaceholder: 'https://app.monproduit.com',
+    },
+    onboarding: {
+        id: 'onboarding',
+        label: __('Onboarding'),
+        shortLabel: __('Onboarding'),
+        description: __('Guides employees in E-learning or SaaS sign-ups step by step — instructor tone, zero sales pitch.'),
+        icon: GraduationCap,
+        defaultAgent: 'Alex',
+        defaultSchedule: 'evergreen',
+        defaultStage: 'live_app',
+        defaultVisibility: 'workspace',
+        titlePlaceholder: __('e.g. Getting started with our internal CRM'),
+        urlLabel: __('Software URL to guide users through'),
+        urlPlaceholder: 'https://app.monoutil.com',
+    },
+    webinar: {
+        id: 'webinar',
+        label: __('Webinar'),
+        shortLabel: __('Webinar'),
+        description: __('Presents a PDF deck or web link on a schedule with live Q&A for multiple attendees.'),
+        icon: Presentation,
+        defaultAgent: 'Clara',
+        defaultSchedule: 'fixed',
+        defaultStage: 'pdf_deck',
+        defaultVisibility: 'public',
+        titlePlaceholder: __('e.g. Monthly product walkthrough & live Q&A'),
+        urlLabel: __('Presentation or web link (optional)'),
+        urlPlaceholder: 'https://docs.google.com/presentation/...',
+    },
+});
+
+function modeMetaOf(mode) {
+    const map = AGENT_MODE_META();
+    return map[mode] || map.sales;
+}
 
 const VOICE_OPTIONS = () => [
     { value: 'brise', label: 'Brise' },
@@ -71,29 +121,48 @@ function formatDateTimeInput(ts) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function tierBadge(tier, score) {
+function tierBadge(tier, score, isOnboarding = false) {
     if (score === null || score === undefined) {
         return <Badge variant="outline">{__('Not scored')}</Badge>;
     }
     if (tier === 'hot') {
-        return <Badge variant="success">{__('Hot')} · {score}/100</Badge>;
+        return <Badge variant="success">{isOnboarding ? __('Activated') : __('Hot')} · {score}/100</Badge>;
     }
     if (tier === 'warm') {
-        return <Badge variant="warning">{__('Warm lead')} · {score}/100</Badge>;
+        return <Badge variant="warning">{isOnboarding ? __('In progress') : __('Warm lead')} · {score}/100</Badge>;
     }
-    return <Badge variant="default">{__('Cold')} · {score}/100</Badge>;
+    return <Badge variant="default">{isOnboarding ? __('Needs follow-up') : __('Cold')} · {score}/100</Badge>;
 }
 
-/** Create live software demo agent modal from the list screen. */
+/** Create unified Live Agent modal (Sales Demo / Onboarding / Webinar). */
 function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
     const [open, setOpen] = useState(false);
+    const [agentMode, setAgentMode] = useState('sales');
     const [title, setTitle] = useState('');
     const [agentName, setAgentName] = useState('Aria');
+    const [agentNameTouched, setAgentNameTouched] = useState(false);
     const [language, setLanguage] = useState('fr');
     const [productUrl, setProductUrl] = useState('');
     const [voice, setVoice] = useState('brise');
     const [durationMin, setDurationMin] = useState('15');
     const [busy, setBusy] = useState(false);
+
+    const modes = AGENT_MODE_META();
+    const currentMode = modes[agentMode] || modes.sales;
+
+    const selectMode = (nextMode) => {
+        setAgentMode(nextMode);
+        if (!agentNameTouched) {
+            setAgentName(modes[nextMode]?.defaultAgent || 'Aria');
+        }
+        if (nextMode === 'webinar') {
+            setDurationMin('30');
+        } else if (nextMode === 'onboarding') {
+            setDurationMin('10');
+        } else {
+            setDurationMin('15');
+        }
+    };
 
     const submit = async (e) => {
         e.preventDefault();
@@ -103,12 +172,15 @@ function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
         setBusy(true);
         try {
             const cleanTitle = title.trim();
-            const cleanAgent = agentName.trim() || 'Aria';
+            const cleanAgent = agentName.trim() || currentMode.defaultAgent;
             const cleanUrl = productUrl.trim() || null;
             const res = await api('POST', `/api/workspaces/${workspace.id}/webinars`, {
                 title: cleanTitle,
                 subtitle: '',
-                schedule_mode: 'evergreen',
+                agent_mode: agentMode,
+                stage_type: currentMode.defaultStage,
+                visibility: currentMode.defaultVisibility,
+                schedule_mode: currentMode.defaultSchedule,
                 demo_mode: 'live_demo',
                 duration_min: Number(durationMin) || 15,
                 voice,
@@ -122,7 +194,8 @@ function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
             setOpen(false);
             setTitle('');
             setProductUrl('');
-            toast.success(__('Demo agent created.'));
+            setAgentNameTouched(false);
+            toast.success(__('Live agent created.'));
             onCreated?.(res.data);
         } catch (err) {
             toast.error(humanError(err));
@@ -137,7 +210,7 @@ function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
                 <Button
                     type="button"
                     size="icon"
-                    aria-label={__('New demo agent')}
+                    aria-label={__('New live agent')}
                     data-testid="new-webinar-btn"
                     onClick={() => setOpen(true)}
                 >
@@ -145,21 +218,57 @@ function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
                 </Button>
             ) : (
                 <DialogTrigger asChild>
-                    <Button data-testid="new-webinar-btn"><Plus className="size-4" />{__('New demo agent')}</Button>
+                    <Button data-testid="new-webinar-btn"><Plus className="size-4" />{__('New live agent')}</Button>
                 </DialogTrigger>
             )}
             <DialogContent
-                title={__('New AI demo agent')}
-                description={__('Launch a live interactive product demo agent that runs 24/7, answers from your knowledge base and qualifies every lead.')}
+                title={__('New live AI agent')}
+                description={__('Choose the mode your agent will run. Every mode shares your knowledge base, voice engine and integrations.')}
+                className="sm:max-w-xl"
             >
                 <form className="grid gap-4 py-2" onSubmit={submit}>
+                    {/* 3-card Mode Picker */}
                     <div className="grid gap-2">
-                        <Label htmlFor="da-new-title">{__('Product or demo title')}</Label>
+                        <Label>{__('Agent mode')}</Label>
+                        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={__('Agent mode')} data-testid="create-agent-mode-picker">
+                            {Object.values(modes).map((m) => {
+                                const Icon = m.icon;
+                                const active = agentMode === m.id;
+                                return (
+                                    <button
+                                        key={m.id}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={active}
+                                        onClick={() => selectMode(m.id)}
+                                        data-testid={`create-mode-${m.id}`}
+                                        className={cn(
+                                            'flex flex-col items-start gap-2 rounded-xl border p-3 text-left transition-all',
+                                            active
+                                                ? 'border-primary bg-primary/8 ring-1 ring-primary/25'
+                                                : 'border-hairline bg-surface hover:border-stroke hover:bg-fill-1/40',
+                                        )}
+                                    >
+                                        <span className={cn('grid size-8 place-items-center rounded-lg', active ? 'bg-primary text-primary-foreground' : 'bg-fill-1 text-label-2')}>
+                                            <Icon className="size-4" />
+                                        </span>
+                                        <div className="grid gap-0.5">
+                                            <p className="text-xs font-semibold text-label-1">{m.label}</p>
+                                            <p className="text-[11px] leading-snug text-label-3">{m.description}</p>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="grid gap-2">
+                        <Label htmlFor="da-new-title">{__('Title')}</Label>
                         <Input
                             id="da-new-title"
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
-                            placeholder={__('e.g. Discover Acme live in under 10 minutes')}
+                            placeholder={currentMode.titlePlaceholder}
                             maxLength={160}
                             required
                             autoFocus
@@ -167,12 +276,12 @@ function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
                     </div>
 
                     <div className="grid gap-2">
-                        <Label htmlFor="da-new-url">{__('Application URL to pilot live')}</Label>
+                        <Label htmlFor="da-new-url">{currentMode.urlLabel}</Label>
                         <Input
                             id="da-new-url"
                             value={productUrl}
                             onChange={(e) => setProductUrl(e.target.value)}
-                            placeholder="https://app.monproduit.com"
+                            placeholder={currentMode.urlPlaceholder}
                             maxLength={500}
                         />
                     </div>
@@ -183,8 +292,11 @@ function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
                             <Input
                                 id="da-new-agent"
                                 value={agentName}
-                                onChange={(e) => setAgentName(e.target.value)}
-                                placeholder="Aria"
+                                onChange={(e) => {
+                                    setAgentNameTouched(true);
+                                    setAgentName(e.target.value);
+                                }}
+                                placeholder={currentMode.defaultAgent}
                                 maxLength={80}
                             />
                         </div>
@@ -211,7 +323,7 @@ function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
                     </div>
                     <div className="flex justify-end gap-2 pt-2">
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>{__('Cancel')}</Button>
-                        <Button type="submit" busy={busy}>{__('Create agent')}</Button>
+                        <Button type="submit" busy={busy} data-testid="create-agent-submit-btn">{__('Create agent')}</Button>
                     </div>
                 </form>
             </DialogContent>
@@ -219,21 +331,26 @@ function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
     );
 }
 
-/** Dashboard of company AI Demo Agents (/app/webinars & /app/demos). */
+/** Dashboard of unified company Live Agents (Sales Demo · Onboarding · Webinar). */
 export function Webinars() {
     const { role, workspace } = useSession();
     const navigate = useNavigate();
+    const [modeFilter, setModeFilter] = useState('all');
     const { data, error, loading, reload } = useResource(
         () => api('GET', `/api/workspaces/${workspace.id}/webinars`),
         `webinars-${workspace.id}`,
     );
 
     if (!canSeeTeams(role)) {
-        return <><PageHeader title={__('Demo agents')} /><Forbidden /></>;
+        return <><PageHeader title={__('Live agents')} /><Forbidden /></>;
     }
 
     const list = data?.data ?? [];
     const statuses = STATUS_META();
+    const modes = AGENT_MODE_META();
+    const filteredList = modeFilter === 'all'
+        ? list
+        : list.filter((w) => (w.agent_mode || 'sales') === modeFilter);
 
     const activeCount = list.filter((w) => w.status === 'live' || w.status === 'scheduled').length;
     const totalDemos = list.reduce((s, w) => s + (Number(w.attendees_count) || 0), 0);
@@ -246,7 +363,7 @@ export function Webinars() {
     const duplicate = async (wid) => {
         try {
             const res = await api('POST', `/api/workspaces/${workspace.id}/webinars/${wid}/duplicate`);
-            toast.success(__('Demo agent duplicated.'));
+            toast.success(__('Agent duplicated.'));
             navigate(`/app/webinars/${res.data.id}`);
         } catch (err) {
             toast.error(humanError(err));
@@ -257,9 +374,9 @@ export function Webinars() {
         <>
             <header className="mb-6 flex items-start justify-between gap-4">
                 <div className="grid min-w-0 gap-1">
-                    <h1 className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">{__('Demo agents')}</h1>
+                    <h1 className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">{__('Live agents')}</h1>
                     <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-                        {__('AI agents that run live product demos on your website 24/7, answer from your knowledge base and deliver scored lead summaries.')}
+                        {__('One AI voice & screen engine for live sales demos, guided onboarding (E-learning & SaaS) and automated webinars.')}
                     </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2 pt-0.5" data-testid="webinars-header-actions">
@@ -270,7 +387,7 @@ export function Webinars() {
                         size="icon"
                         aria-label={__('Draft with the agent')}
                         data-testid="draft-webinar-agent-btn"
-                        onClick={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare an AI live demo agent for: ') } })}
+                        onClick={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare a live AI agent for: ') } })}
                     >
                         <Sparkles className="size-4" />
                     </Button>
@@ -285,40 +402,86 @@ export function Webinars() {
                     <Card className="p-4">
                         <p className="text-xs text-label-2">{__('Active agents')}</p>
                         <p className="mt-1 text-2xl font-semibold tabular-nums">{activeCount}</p>
-                        <p className="mt-0.5 text-xs text-label-3">{__('Ready for live demos')}</p>
+                        <p className="mt-0.5 text-xs text-label-3">{__('Ready for live sessions')}</p>
                     </Card>
                     <Card className="p-4">
-                        <p className="text-xs text-label-2">{__('Completed demos')}</p>
+                        <p className="text-xs text-label-2">{__('Sessions run')}</p>
                         <p className="mt-1 text-2xl font-semibold tabular-nums">{totalDemos}</p>
-                        <p className="mt-0.5 text-xs text-label-3">{__('Prospects who joined')}</p>
+                        <p className="mt-0.5 text-xs text-label-3">{__('Participants who joined')}</p>
                     </Card>
                     <Card className="p-4">
-                        <p className="text-xs text-label-2">{__('Hot leads')}</p>
+                        <p className="text-xs text-label-2">{__('Validated / hot')}</p>
                         <p className="mt-1 text-2xl font-semibold tabular-nums">{totalHot}</p>
-                        <p className="mt-0.5 text-xs text-label-3">{__('Above qualification threshold')}</p>
+                        <p className="mt-0.5 text-xs text-label-3">{__('Above target threshold')}</p>
                     </Card>
                     <Card className="p-4">
                         <p className="text-xs text-label-2">{__('Average score')}</p>
                         <p className="mt-1 text-2xl font-semibold tabular-nums">{globalAvgScore !== null ? `${globalAvgScore}/100` : '—'}</p>
-                        <p className="mt-0.5 text-xs text-label-3">{__('Across scored demos')}</p>
+                        <p className="mt-0.5 text-xs text-label-3">{__('Across scored sessions')}</p>
                     </Card>
+                </div>
+            )}
+
+            {data && list.length > 0 && (
+                <div className="mb-4 flex flex-wrap items-center gap-1.5" role="tablist" aria-label={__('Filter by mode')} data-testid="webinars-mode-filter">
+                    {[
+                        { id: 'all', label: __('All'), count: list.length },
+                        ...Object.values(modes).map((m) => ({
+                            id: m.id,
+                            label: m.label,
+                            count: list.filter((w) => (w.agent_mode || 'sales') === m.id).length,
+                        })),
+                    ].map((pill) => (
+                        <button
+                            key={pill.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={modeFilter === pill.id}
+                            onClick={() => setModeFilter(pill.id)}
+                            data-testid={`filter-mode-${pill.id}`}
+                            className={cn(
+                                'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors',
+                                modeFilter === pill.id
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                            )}
+                        >
+                            <span>{pill.label}</span>
+                            <span className={cn('tabular-nums text-[11px]', modeFilter === pill.id ? 'opacity-80' : 'text-label-3')}>
+                                {pill.count}
+                            </span>
+                        </button>
+                    ))}
                 </div>
             )}
 
             {data && list.length === 0 && (
                 <EmptyState
                     icon={Radio}
-                    title={__('No demo agent yet')}
+                    title={__('No live agent yet')}
                     action={<CreateDemoAgentDialog workspace={workspace} onCreated={(w) => navigate(`/app/webinars/${w.id}`)} />}
                 >
-                    {__('Create your first AI demo agent in 4 quick steps: demo plan, knowledge base, qualification questions and website embed script.')}
+                    {__('Create your first live AI agent: sales demo, employee/SaaS onboarding or automated webinar.')}
                 </EmptyState>
             )}
 
-            {data && list.length > 0 && (
+            {data && list.length > 0 && filteredList.length === 0 && (
+                <Card className="p-8 text-center">
+                    <p className="text-sm font-medium text-label-1">{__('No agent in this mode yet')}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                        {__('Click + at the top right to create a new agent in this mode.')}
+                    </p>
+                </Card>
+            )}
+
+            {data && filteredList.length > 0 && (
                 <div className="grid gap-3 md:grid-cols-2" data-testid="webinars-list">
-                    {list.map((w) => {
+                    {filteredList.map((w) => {
                         const st = statuses[w.status] ?? { label: w.status, variant: 'default' };
+                        const mMeta = modeMetaOf(w.agent_mode || 'sales');
+                        const ModeIcon = mMeta.icon;
+                        const isOnboarding = (w.agent_mode || 'sales') === 'onboarding';
+                        const isInternalOnly = w.visibility === 'workspace';
                         const host = (() => {
                             if (!w.product_url) return null;
                             try {
@@ -333,18 +496,21 @@ export function Webinars() {
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="flex min-w-0 flex-1 items-start gap-3">
                                             <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary" aria-hidden>
-                                                <Radio className="size-4" />
+                                                <ModeIcon className="size-4" />
                                             </span>
                                             <div className="min-w-0 flex-1">
                                                 <Link to={`/app/webinars/${w.id}`} className="line-clamp-2 text-base font-semibold text-label-1 hover:underline">
                                                     {w.title}
                                                 </Link>
                                                 <p className="mt-0.5 text-xs text-label-2">
-                                                    {w.agent_name || 'Aria'} · {LANGUAGE_LABELS[w.language] || 'Français'} · {__(':min min', { min: w.duration_min })}
+                                                    {w.agent_name || mMeta.defaultAgent} · {LANGUAGE_LABELS[w.language] || 'Français'} · {__(':min min', { min: w.duration_min })}
                                                 </p>
                                             </div>
                                         </div>
-                                        <Badge className="shrink-0" variant={st.variant}>{st.label}</Badge>
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                            <Badge variant="outline">{mMeta.shortLabel}</Badge>
+                                            <Badge variant={st.variant}>{st.label}</Badge>
+                                        </div>
                                     </div>
                                     {w.subtitle && <p className="line-clamp-2 text-sm text-muted-foreground">{w.subtitle}</p>}
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs text-label-2">
@@ -355,16 +521,27 @@ export function Webinars() {
                                         )}
                                         <span className="inline-flex items-center gap-1">
                                             <Users className="size-3.5 text-label-3" />
-                                            {__(':n lead(s)', { n: w.registrations_count })}
+                                            {isOnboarding
+                                                ? __(':n learner(s)', { n: w.registrations_count })
+                                                : __(':n lead(s)', { n: w.registrations_count })}
                                         </span>
                                         <span className="inline-flex items-center gap-1">
-                                            <Flame className="size-3.5 text-label-3" />
-                                            {__(':n hot', { n: w.hot_leads_count ?? 0 })}
+                                            {isOnboarding ? <CheckCircle2 className="size-3.5 text-label-3" /> : <Flame className="size-3.5 text-label-3" />}
+                                            {isOnboarding
+                                                ? __(':n activated', { n: w.hot_leads_count ?? 0 })
+                                                : __(':n hot', { n: w.hot_leads_count ?? 0 })}
                                         </span>
                                     </div>
                                 </div>
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
-                                    <span className="min-w-0 flex-1 truncate font-mono text-xs text-label-3">{w.public_path}</span>
+                                    <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 truncate font-mono text-xs text-label-3">
+                                        {isInternalOnly ? (
+                                            <>
+                                                <Lock className="size-3 shrink-0" />
+                                                <span className="font-sans">{__('Internal E-learning')}</span>
+                                            </>
+                                        ) : w.public_path}
+                                    </span>
                                     <div className="flex shrink-0 items-center gap-1.5">
                                         <Button variant="ghost" size="sm" asChild>
                                             <Link to={`/app/webinars/${w.id}/rehearsal`}>
@@ -388,12 +565,13 @@ export function Webinars() {
     );
 }
 
-/** Detailed Lead Card modal with AI score, structured summary, qualification answers, links & transcript. */
-function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold }) {
+/** Detailed Lead / Learner Card modal with AI score, structured summary, answers, steps & transcript. */
+function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold, isOnboarding = false }) {
     if (!lead) return null;
     const summary = lead.ai_summary || null;
     const breakdown = summary?.fit_breakdown || null;
     const answers = Object.entries(lead.qualification_answers || {});
+    const completedSteps = Array.isArray(lead.completed_steps) ? lead.completed_steps : [];
     const links = Array.isArray(lead.shared_links) ? lead.shared_links : [];
     const turns = (lead.turns || []).filter((t) => t.kind === 'participant_q' || t.kind === 'presenter_a');
     const fullName = [lead.first_name, lead.last_name].filter(Boolean).join(' ') || lead.email;
@@ -409,25 +587,44 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold }) {
                     {/* Score & Metadata Banner */}
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/60 p-4">
                         <div className="flex flex-wrap items-center gap-2">
-                            {tierBadge(lead.qualification_tier, lead.qualification_score)}
-                            {summary?.urgency && (
+                            {tierBadge(lead.qualification_tier, lead.qualification_score, isOnboarding)}
+                            {!isOnboarding && summary?.urgency && (
                                 <Badge variant="outline">{__('Urgency')}: {summary.urgency}</Badge>
                             )}
-                            {summary?.buying_intent && (
+                            {!isOnboarding && summary?.buying_intent && (
                                 <Badge variant="outline">{__('Intent')}: {summary.buying_intent}</Badge>
                             )}
                         </div>
                         <div className="text-xs text-label-2 tabular-nums">
                             {lead.duration_sec > 0
-                                ? __(':min min demo', { min: Math.max(1, Math.round(lead.duration_sec / 60)) })
-                                : (lead.attended_at ? __('Demo started') : __('Registered only'))}
+                                ? __(':min min session', { min: Math.max(1, Math.round(lead.duration_sec / 60)) })
+                                : (lead.attended_at ? __('Session started') : __('Registered only'))}
                             {lead.registered_at ? ` · ${dateTimeOf(lead.registered_at)}` : ''}
                         </div>
                     </div>
 
+                    {/* Completed Onboarding Steps */}
+                    {isOnboarding && completedSteps.length > 0 && (
+                        <div className="grid gap-2">
+                            <h3 className="text-sm font-semibold text-label-1">{__('Onboarding steps')}</h3>
+                            <div className="flex flex-wrap gap-1.5">
+                                {completedSteps.map((st, idx) => (
+                                    <Badge
+                                        key={`${st.step_id || idx}`}
+                                        variant={st.status === 'completed' ? 'success' : st.status === 'waiting_user' ? 'warning' : 'outline'}
+                                    >
+                                        {st.status === 'completed' ? '✓ ' : ''}{st.title || st.step_id}
+                                    </Badge>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
                     {/* AI Executive Summary */}
                     <div className="grid gap-3">
-                        <h3 className="text-sm font-semibold text-label-1">{__('AI lead summary')}</h3>
+                        <h3 className="text-sm font-semibold text-label-1">
+                            {isOnboarding ? __('AI learner summary') : __('AI lead summary')}
+                        </h3>
                         {summary ? (
                             <div className="grid gap-3 rounded-xl border border-hairline p-4 text-sm">
                                 {summary.overview && (
@@ -435,13 +632,13 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold }) {
                                 )}
                                 {summary.use_case && (
                                     <div className="grid gap-1">
-                                        <p className="text-xs font-medium text-label-3">{__('Use case')}</p>
+                                        <p className="text-xs font-medium text-label-3">{isOnboarding ? __('Goal') : __('Use case')}</p>
                                         <p className="text-label-2">{summary.use_case}</p>
                                     </div>
                                 )}
                                 {summary.pain_points?.length > 0 && (
                                     <div className="grid gap-1">
-                                        <p className="text-xs font-medium text-label-3">{__('Pain points')}</p>
+                                        <p className="text-xs font-medium text-label-3">{isOnboarding ? __('Friction points') : __('Pain points')}</p>
                                         <ul className="list-disc space-y-1 pl-4 text-label-2">
                                             {summary.pain_points.map((p, i) => <li key={i}>{p}</li>)}
                                         </ul>
@@ -449,7 +646,7 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold }) {
                                 )}
                                 {summary.objections?.length > 0 && (
                                     <div className="grid gap-1">
-                                        <p className="text-xs font-medium text-label-3">{__('Objections expressed')}</p>
+                                        <p className="text-xs font-medium text-label-3">{isOnboarding ? __('Open questions') : __('Objections expressed')}</p>
                                         <ul className="list-disc space-y-1 pl-4 text-label-2">
                                             {summary.objections.map((o, i) => <li key={i}>{o}</li>)}
                                         </ul>
@@ -465,12 +662,17 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold }) {
                                 )}
                                 {breakdown && (
                                     <div className="grid gap-2 border-t border-hairline pt-3 sm:grid-cols-2">
-                                        {[
+                                        {(isOnboarding ? [
+                                            ['product_fit', __('Comprehension')],
+                                            ['budget', __('Steps completed')],
+                                            ['urgency', __('Autonomy')],
+                                            ['intent', __('Engagement')],
+                                        ] : [
                                             ['product_fit', __('Product fit')],
                                             ['budget', __('Budget')],
                                             ['urgency', __('Urgency')],
                                             ['intent', __('Buying intent')],
-                                        ].map(([k, lbl]) => {
+                                        ]).map(([k, lbl]) => {
                                             const val = Math.min(25, Math.max(0, Number(breakdown[k]) || 0));
                                             return (
                                                 <div key={k} className="grid gap-1 text-xs">
@@ -571,7 +773,11 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
         `webinar-analytics-${workspace.id}-${webinar.id}-${webinar.updated_at}`,
     );
 
+    const isOnboarding = (webinar?.agent_mode || 'sales') === 'onboarding';
     const report = data?.data ?? null;
+    const topObjections = report?.top_objections ?? [];
+    const topQuestions = report?.top_questions ?? [];
+    const stepDropoff = report?.step_dropoff ?? [];
     const metrics = report?.metrics ?? {
         registrations: webinar.registrations_count ?? 0,
         attendees: webinar.attendees_count ?? 0,
@@ -601,16 +807,24 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
         hot_threshold: webinar.hot_score_threshold ?? 70,
     };
 
-    const funnelSteps = [
-        { key: 'page_visits', label: __('Page visits'), hint: __('Demo page or embed opened'), count: funnel.page_visits },
-        { key: 'form_started', label: __('Form started'), hint: __('Visitor began entering details'), count: funnel.form_started },
-        { key: 'leads_captured', label: __('Leads captured'), hint: __('Form submitted'), count: funnel.leads_captured },
-        { key: 'demos', label: __('Demos'), hint: __('Joined the live AI agent'), count: funnel.demos },
-        { key: 'engaged_demos', label: __('Engaged demos'), hint: __('2+ minutes or active Q&A'), count: funnel.engaged_demos },
-        { key: 'links_shared', label: __('Smart links shared'), hint: __('Sent by the agent during the call'), count: funnel.links_shared },
-        { key: 'links_opened', label: __('Smart links opened'), hint: __('Clicked by the prospect'), count: funnel.links_opened },
-    ];
-    const maxFunnel = Math.max(1, funnelSteps[0].count);
+    const funnelSteps = isOnboarding
+        ? [
+            { key: 'leads_captured', label: __('Learners enrolled'), hint: __('Launched from Catalogue, course or link'), count: funnel.leads_captured },
+            { key: 'demos', label: __('Sessions started'), hint: __('Joined the live onboarding instructor'), count: funnel.demos },
+            { key: 'engaged_demos', label: __('Engaged sessions'), hint: __('2+ minutes or active Q&A'), count: funnel.engaged_demos },
+            { key: 'links_shared', label: __('Resources shared'), hint: __('Sent by the instructor during the session'), count: funnel.links_shared },
+            { key: 'links_opened', label: __('Resources opened'), hint: __('Clicked by the learner'), count: funnel.links_opened },
+        ]
+        : [
+            { key: 'page_visits', label: __('Page visits'), hint: __('Demo page or embed opened'), count: funnel.page_visits },
+            { key: 'form_started', label: __('Form started'), hint: __('Visitor began entering details'), count: funnel.form_started },
+            { key: 'leads_captured', label: __('Leads captured'), hint: __('Form submitted'), count: funnel.leads_captured },
+            { key: 'demos', label: __('Demos'), hint: __('Joined the live AI agent'), count: funnel.demos },
+            { key: 'engaged_demos', label: __('Engaged demos'), hint: __('2+ minutes or active Q&A'), count: funnel.engaged_demos },
+            { key: 'links_shared', label: __('Smart links shared'), hint: __('Sent by the agent during the call'), count: funnel.links_shared },
+            { key: 'links_opened', label: __('Smart links opened'), hint: __('Clicked by the prospect'), count: funnel.links_opened },
+        ];
+    const maxFunnel = Math.max(1, ...funnelSteps.map((s) => s.count));
 
     const registrants = report?.registrants ?? [];
     const filteredLeads = registrants.filter((r) => {
@@ -665,37 +879,147 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
 
             {/* Top 4 Insight KPI Cards */}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Card className="p-4">
-                    <p className="text-xs text-label-2">{__('Visit → Demo')}</p>
-                    <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.visit_to_demo_rate ?? 0}%</p>
-                    <p className="mt-0.5 text-xs text-label-3">{__(':demos demo(s) from :visits visit(s)', { demos: funnel.demos, visits: funnel.page_visits })}</p>
-                </Card>
-                <Card className="p-4">
-                    <p className="text-xs text-label-2">{__('Hot leads')}</p>
-                    <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.hot_leads ?? 0}</p>
-                    <p className="mt-0.5 text-xs text-label-3">{__('Score :n/100 or higher', { n: scoreMix.hot_threshold })}</p>
-                </Card>
-                <Card className="p-4">
-                    <p className="text-xs text-label-2">{__('Engaged demos')}</p>
-                    <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.engaged_demos ?? 0}</p>
-                    <p className="mt-0.5 text-xs text-label-3">{__('Avg. duration: :min min', { min: metrics.avg_duration_min })}</p>
-                </Card>
-                <Card className="p-4">
-                    <p className="text-xs text-label-2">{__('Smart links opened')}</p>
-                    <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.links_opened ?? 0}</p>
-                    <p className="mt-0.5 text-xs text-label-3">{__(':n shared during demos', { n: funnel.links_shared })}</p>
-                </Card>
+                {isOnboarding ? (
+                    <>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Activation rate')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.activation_rate ?? 0}%</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__(':n activated out of :total', { n: metrics.activated_count ?? 0, total: metrics.attendees ?? 0 })}</p>
+                        </Card>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Learners guided')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.attendees ?? 0}</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__('Average score: :score', { score: metrics.avg_score !== null ? `${metrics.avg_score}/100` : '—' })}</p>
+                        </Card>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Engaged sessions')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.engaged_demos ?? 0}</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__('Avg. duration: :min min', { min: metrics.avg_duration_min })}</p>
+                        </Card>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Questions asked')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.questions_count ?? 0}</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__('Answered live from KB')}</p>
+                        </Card>
+                    </>
+                ) : (
+                    <>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Visit → Demo')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.visit_to_demo_rate ?? 0}%</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__(':demos demo(s) from :visits visit(s)', { demos: funnel.demos, visits: funnel.page_visits })}</p>
+                        </Card>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Hot leads')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.hot_leads ?? 0}</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__('Score :n/100 or higher', { n: scoreMix.hot_threshold })}</p>
+                        </Card>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Engaged demos')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.engaged_demos ?? 0}</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__('Avg. duration: :min min', { min: metrics.avg_duration_min })}</p>
+                        </Card>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Smart links opened')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.links_opened ?? 0}</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__(':n shared during demos', { n: funnel.links_shared })}</p>
+                        </Card>
+                    </>
+                )}
             </div>
 
-            {/* Demo Funnel Card */}
+            {/* Onboarding Step Completion & Drop-off Analysis (Hyper-inspired!) */}
+            {isOnboarding && stepDropoff.length > 0 && (
+                <Card className="grid gap-4 p-5 sm:p-6" data-testid="onboarding-dropoff-card">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
+                                <GraduationCap className="size-4 text-primary" />{__('Step completion & drop-off')}
+                            </h2>
+                            <p className="text-xs text-muted-foreground">
+                                {__('Spot exactly where learners complete steps or hesitate during the guided walkthrough.')}
+                            </p>
+                        </div>
+                        <Button variant="outline" size="sm" busy={exportingCsv} onClick={downloadCsv}>
+                            <Download className="size-3.5" aria-hidden />
+                            {__('Export CSV')}
+                        </Button>
+                    </div>
+                    <div className="grid gap-2.5">
+                        {stepDropoff.map((st) => (
+                            <div key={st.id} className="grid items-center gap-2 sm:grid-cols-[220px_1fr_110px]">
+                                <div className="min-w-0">
+                                    <p className="truncate text-sm font-medium text-label-1">{st.position}. {st.title}</p>
+                                    <p className="text-[11px] text-label-3">
+                                        {st.actor === 'user' ? __('User step (hand-over)') : __('Agent step')}
+                                    </p>
+                                </div>
+                                <div className="h-5 overflow-hidden rounded-md bg-fill-1">
+                                    {st.completion_rate > 0 && (
+                                        <div
+                                            className="h-full rounded-md bg-primary/80 transition-[width] duration-300"
+                                            style={{ width: `${Math.max(4, st.completion_rate)}%` }}
+                                        />
+                                    )}
+                                </div>
+                                <div className="flex items-baseline justify-end gap-2 text-xs tabular-nums">
+                                    <span className="font-semibold text-label-1">{st.completion_rate}%</span>
+                                    {st.dropoff_rate > 0 && (
+                                        <span className="text-destructive">−{st.dropoff_rate}%</span>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </Card>
+            )}
+
+            {/* Top Objections & Questions Aggregated Card (Sales & Onboarding!) */}
+            {(topObjections.length > 0 || topQuestions.length > 0) && (
+                <div className="grid gap-4 md:grid-cols-2" data-testid="aggregated-insights-row">
+                    {!isOnboarding && topObjections.length > 0 && (
+                        <Card className="grid gap-3 p-5">
+                            <h3 className="flex items-center gap-2 text-sm font-semibold text-label-1">
+                                <AlertCircle className="size-4 text-primary" />{__('Top objections')}
+                            </h3>
+                            <ul className="grid gap-2">
+                                {topObjections.map((obj, idx) => (
+                                    <li key={idx} className="flex items-center justify-between gap-2 text-xs">
+                                        <span className="truncate text-label-1">{obj.label}</span>
+                                        <span className="shrink-0 tabular-nums font-medium text-label-2">{obj.pct}% ({obj.count})</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    )}
+                    {topQuestions.length > 0 && (
+                        <Card className={cn('grid gap-3 p-5', (isOnboarding || topObjections.length === 0) && 'md:col-span-2')}>
+                            <h3 className="flex items-center gap-2 text-sm font-semibold text-label-1">
+                                <HelpCircle className="size-4 text-primary" />{__('Top questions asked')}
+                            </h3>
+                            <ul className="grid gap-1.5">
+                                {topQuestions.slice(0, 6).map((q, idx) => (
+                                    <li key={idx} className="rounded-lg border border-hairline bg-fill-1/40 px-3 py-2 text-xs text-label-2">
+                                        {q}
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    )}
+                </div>
+            )}
+
+            {/* Demo / Onboarding Funnel Card */}
             <Card className="grid gap-4 p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 className="flex items-center gap-2 text-base font-semibold">
-                            <TrendingUp className="size-4 text-primary" />{__('Demo funnel')}
+                            <TrendingUp className="size-4 text-primary" />{isOnboarding ? __('Onboarding funnel') : __('Demo funnel')}
                         </h2>
                         <p className="text-xs text-muted-foreground">
-                            {__('From first website visit to smart link opened.')}
+                            {isOnboarding
+                                ? __('From session launch to resources opened and mastery validation.')
+                                : __('From first website visit to smart link opened.')}
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -741,19 +1065,19 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                 {/* Score Mix Bar */}
                 <div className="grid gap-2 border-t border-hairline pt-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-label-2">{__('Score mix of demos')}</span>
+                        <span className="font-medium text-label-2">{isOnboarding ? __('Mastery breakdown') : __('Score mix of demos')}</span>
                         <div className="flex flex-wrap items-center gap-3 text-label-2">
                             <span className="inline-flex items-center gap-1.5">
                                 <span className="size-2 rounded-full bg-success" />
-                                {__('Hot')} ({scoreMix.hot})
+                                {isOnboarding ? __('Activated') : __('Hot')} ({scoreMix.hot})
                             </span>
                             <span className="inline-flex items-center gap-1.5">
                                 <span className="size-2 rounded-full bg-warning" />
-                                {__('Warm lead')} ({scoreMix.warm})
+                                {isOnboarding ? __('In progress') : __('Warm lead')} ({scoreMix.warm})
                             </span>
                             <span className="inline-flex items-center gap-1.5">
                                 <span className="size-2 rounded-full bg-fill-4" />
-                                {__('Cold')} ({scoreMix.cold})
+                                {isOnboarding ? __('Needs follow-up') : __('Cold')} ({scoreMix.cold})
                             </span>
                         </div>
                     </div>
@@ -773,13 +1097,15 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
             {report && (
                 <Card className="grid gap-4 p-5 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-base font-semibold">{__('Captured leads')} ({filteredLeads.length})</h3>
+                        <h3 className="text-base font-semibold">
+                            {isOnboarding ? __('Guided learners') : __('Captured leads')} ({filteredLeads.length})
+                        </h3>
                         <div className="flex flex-wrap items-center gap-1">
                             {[
                                 ['all', __('All')],
-                                ['hot', __('Hot')],
-                                ['warm', __('Warm lead')],
-                                ['cold', __('Cold')],
+                                ['hot', isOnboarding ? __('Activated') : __('Hot')],
+                                ['warm', isOnboarding ? __('In progress') : __('Warm lead')],
+                                ['cold', isOnboarding ? __('Needs follow-up') : __('Cold')],
                             ].map(([k, lbl]) => (
                                 <button
                                     key={k}
@@ -799,7 +1125,9 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                     {filteredLeads.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                             {registrants.length === 0
-                                ? __('No lead yet. Activate your agent and install the embed script on your website or share the direct demo link.')
+                                ? (isOnboarding
+                                    ? __('No learner yet. Activate this onboarding agent so employees can launch it from the Catalogue or a course.')
+                                    : __('No lead yet. Activate your agent and install the embed script on your website or share the direct demo link.'))
                                 : __('No lead matches this score filter.')}
                         </p>
                     ) : (
@@ -807,9 +1135,9 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                             <table className="w-full text-left text-sm">
                                 <thead className="border-b border-hairline text-xs text-label-3">
                                     <tr>
-                                        <th className="py-2 pr-3 font-medium">{__('Prospect')}</th>
-                                        <th className="py-2 pr-3 font-medium">{__('Qualification score')}</th>
-                                        <th className="py-2 pr-3 font-medium">{__('Demo')}</th>
+                                        <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Learner') : __('Prospect')}</th>
+                                        <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Mastery score') : __('Qualification score')}</th>
+                                        <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Session') : __('Demo')}</th>
                                         <th className="py-2 pr-3 font-medium">{__('AI summary')}</th>
                                         <th className="py-2 text-right font-medium">{__('Details')}</th>
                                     </tr>
@@ -826,7 +1154,7 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                                                 <p className="text-xs text-label-3">{r.email}{r.company_name ? ` · ${r.company_name}` : ''}</p>
                                             </td>
                                             <td className="py-3 pr-3">
-                                                {tierBadge(r.qualification_tier, r.qualification_score)}
+                                                {tierBadge(r.qualification_tier, r.qualification_score, isOnboarding)}
                                             </td>
                                             <td className="py-3 pr-3 text-xs text-label-2">
                                                 {r.attended_at
@@ -855,6 +1183,7 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                 open={selectedLead !== null}
                 onOpenChange={(next) => !next && setSelectedLead(null)}
                 hotThreshold={scoreMix.hot_threshold}
+                isOnboarding={isOnboarding}
             />
         </div>
     );
@@ -894,13 +1223,17 @@ export function WebinarStudio() {
             subtitle: webinar.subtitle || '',
             description: webinar.description || '',
             status: webinar.status || 'draft',
+            agent_mode: webinar.agent_mode || 'sales',
+            stage_type: webinar.stage_type || 'live_app',
+            visibility: webinar.visibility || (webinar.agent_mode === 'onboarding' ? 'workspace' : 'public'),
+            deck_kb_item_id: webinar.deck_kb_item_id || null,
             schedule_mode: webinar.schedule_mode || 'evergreen',
             starts_at: formatDateTimeInput(webinar.starts_at),
             duration_min: String(webinar.duration_min || 15),
             timezone: webinar.timezone || 'Europe/Paris',
             max_seats: webinar.max_seats ? String(webinar.max_seats) : '',
             voice: webinar.voice || 'brise',
-            agent_name: webinar.agent_name || 'Aria',
+            agent_name: webinar.agent_name || (webinar.agent_mode === 'onboarding' ? 'Alex' : 'Aria'),
             language: webinar.language || 'fr',
             product_url: webinar.product_url || '',
             live_demo_config: {
@@ -916,6 +1249,8 @@ export function WebinarStudio() {
                 guide_steps: Array.isArray(webinar.live_demo_config?.guide_steps) ? webinar.live_demo_config.guide_steps : [],
                 forbidden_actions: Array.isArray(webinar.live_demo_config?.forbidden_actions) ? webinar.live_demo_config.forbidden_actions : [],
                 scoring_criteria: webinar.live_demo_config?.scoring_criteria || '',
+                auto_complete_lesson: webinar.live_demo_config?.auto_complete_lesson !== false,
+                show_in_catalogue: webinar.live_demo_config?.show_in_catalogue !== false,
             },
             live_polls: Array.isArray(webinar.live_polls) ? webinar.live_polls : [],
             demo_plan: webinar.demo_plan || '',
@@ -953,6 +1288,10 @@ export function WebinarStudio() {
                 subtitle: m.subtitle,
                 description: m.description,
                 status: m.status,
+                agent_mode: m.agent_mode || 'sales',
+                stage_type: m.stage_type || 'live_app',
+                visibility: m.visibility || 'public',
+                deck_kb_item_id: m.deck_kb_item_id || null,
                 schedule_mode: m.schedule_mode,
                 starts_at: m.starts_at ? new Date(m.starts_at).toISOString() : null,
                 duration_min: Number(m.duration_min) || 15,
@@ -975,6 +1314,8 @@ export function WebinarStudio() {
                     guide_steps: (m.live_demo_config?.guide_steps || []).filter((st) => st.title?.trim() || st.goal?.trim()),
                     forbidden_actions: (m.live_demo_config?.forbidden_actions || []).filter((r) => String(r).trim()),
                     scoring_criteria: m.live_demo_config?.scoring_criteria || '',
+                    auto_complete_lesson: m.live_demo_config?.auto_complete_lesson !== false,
+                    show_in_catalogue: m.live_demo_config?.show_in_catalogue !== false,
                 },
                 live_polls: (m.live_polls || [])
                     .map((p) => ({ ...p, options: (p.options || []).map((o) => String(o).trim()).filter(Boolean) }))
@@ -1049,17 +1390,47 @@ export function WebinarStudio() {
         || JSON.stringify(meta.smart_links) !== JSON.stringify(savedMeta.smart_links)
     ));
     const isActive = webinar && (webinar.status === 'live' || webinar.status === 'scheduled');
+    const studioMode = meta?.agent_mode || webinar?.agent_mode || 'sales';
+    const studioModeMeta = modeMetaOf(studioMode);
+    const StudioModeIcon = studioModeMeta.icon;
+    const isOnboardingStudio = studioMode === 'onboarding';
+    const isWebinarStudio = studioMode === 'webinar';
+    const isInternalOnlyStudio = (meta?.visibility || webinar?.visibility) === 'workspace';
+    const studioTabs = isOnboardingStudio
+        ? [
+            ['agent', __('1. Instructor & Path')],
+            ['knowledge', __('2. Knowledge')],
+            ['qualification', __('3. Mastery & Validation')],
+            ['embed', __('4. E-learning & Share')],
+            ['insights', webinar?.registrations_count > 0 ? `${__('Activation & Tracking')} (${webinar.registrations_count})` : __('Activation & Tracking')],
+        ]
+        : isWebinarStudio
+            ? [
+                ['agent', __('1. Host & Stage')],
+                ['knowledge', __('2. Knowledge')],
+                ['qualification', __('3. Q&A & Engagement')],
+                ['embed', __('4. Schedule & Share')],
+                ['insights', webinar?.registrations_count > 0 ? `${__('Attendees & Insights')} (${webinar.registrations_count})` : __('Attendees & Insights')],
+            ]
+            : [
+                ['agent', __('1. Agent & Plan')],
+                ['knowledge', __('2. Knowledge')],
+                ['qualification', __('3. Qualification & Scoring')],
+                ['embed', __('4. Embed & CRM')],
+                ['insights', webinar?.registrations_count > 0 ? `${__('Leads & Insights')} (${webinar.registrations_count})` : __('Leads & Insights')],
+            ];
 
     return (
         <>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                     <Link to="/app/webinars" className="inline-flex items-center gap-1.5 text-sm text-label-2 transition-colors hover:text-label-1">
-                        <ArrowLeft className="size-4" />{__('All demo agents')}
+                        <ArrowLeft className="size-4" />{__('All live agents')}
                     </Link>
                     {webinar && (
                         <>
                             <span className="text-label-4" aria-hidden>·</span>
+                            <Badge variant="outline">{studioModeMeta.label}</Badge>
                             <Badge variant={(statuses[webinar.status] ?? { variant: 'default' }).variant}>
                                 {(statuses[webinar.status] ?? { label: webinar.status }).label}
                             </Badge>
@@ -1069,8 +1440,8 @@ export function WebinarStudio() {
                 {webinar && (
                     <ConfirmDialog
                         trigger={<Button variant="ghost" size="sm" className="text-destructive"><Trash2 className="size-3.5" />{__('Delete')}</Button>}
-                        title={__('Delete this demo agent?')}
-                        description={__('Its demo plan, leads, transcripts and analytics will be permanently deleted.')}
+                        title={__('Delete this live agent?')}
+                        description={__('Its configuration, sessions, transcripts and analytics will be permanently deleted.')}
                         confirm={__('Delete')}
                         onConfirm={removeWebinar}
                     />
@@ -1085,12 +1456,12 @@ export function WebinarStudio() {
                     <header className="mb-6 grid gap-4">
                         <div className="flex items-start gap-3.5">
                             <span className="mt-1 grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary" aria-hidden>
-                                <Radio className="size-5" />
+                                <StudioModeIcon className="size-5" />
                             </span>
                             <div className="grid min-w-0 flex-1 gap-1">
                                 <h1 className="max-w-4xl text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">{webinar.title}</h1>
                                 <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-                                    {webinar.agent_name || 'Aria'} · {LANGUAGE_LABELS[webinar.language] || 'Français'} ({__('25+ languages auto')})
+                                    {webinar.agent_name || studioModeMeta.defaultAgent} · {LANGUAGE_LABELS[webinar.language] || 'Français'} ({__('25+ languages auto')})
                                     {webinar.product_url ? ` · ${webinar.product_url}` : ''}
                                 </p>
                             </div>
@@ -1111,39 +1482,41 @@ export function WebinarStudio() {
                                     <Radio className="size-3.5" />{__('Test live')}
                                 </Link>
                             </Button>
-                            {isActive && (
-                                <Button variant="outline" size="sm" asChild>
-                                    <a href={webinar.public_path} target="_blank" rel="noopener noreferrer">
-                                        <ExternalLink className="size-3.5" />{__('Open demo page')}
-                                    </a>
-                                </Button>
+                            {isInternalOnlyStudio ? (
+                                <Badge variant="outline" className="h-8 gap-1.5 px-3 text-xs font-medium">
+                                    <Lock className="size-3" />{__('Internal E-learning access')}
+                                </Badge>
+                            ) : (
+                                <>
+                                    {isActive && (
+                                        <Button variant="outline" size="sm" asChild>
+                                            <a href={webinar.public_path} target="_blank" rel="noopener noreferrer">
+                                                <ExternalLink className="size-3.5" />{isOnboardingStudio ? __('Open onboarding page') : __('Open demo page')}
+                                            </a>
+                                        </Button>
+                                    )}
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                            if (!isActive) {
+                                                toast.warning(__('Link copied — activate this agent before sharing it.'));
+                                            } else {
+                                                toast.success(__('Link copied.'));
+                                            }
+                                            navigator.clipboard?.writeText(webinar.public_url).catch(() => {});
+                                        }}
+                                    >
+                                        <Copy className="size-3.5" />{__('Copy public link')}
+                                    </Button>
+                                </>
                             )}
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                    if (!isActive) {
-                                        toast.warning(__('Link copied — activate this agent before sharing it with prospects.'));
-                                    } else {
-                                        toast.success(__('Demo link copied.'));
-                                    }
-                                    navigator.clipboard?.writeText(webinar.public_url).catch(() => {});
-                                }}
-                            >
-                                <Copy className="size-3.5" />{__('Copy demo link')}
-                            </Button>
                         </div>
                     </header>
 
-                    {/* 4-Step Builder + Leads & Insights Tabs */}
-                    <div className="no-scrollbar mb-5 flex items-center gap-1.5 overflow-x-auto border-b border-hairline pb-3" role="tablist">
-                        {[
-                            ['agent', __('1. Agent & Plan')],
-                            ['knowledge', __('2. Knowledge')],
-                            ['qualification', __('3. Qualification & Scoring')],
-                            ['embed', __('4. Embed & CRM')],
-                            ['insights', webinar.registrations_count > 0 ? `${__('Leads & Insights')} (${webinar.registrations_count})` : __('Leads & Insights')],
-                        ].map(([key, label]) => (
+                    {/* 4-Step Builder + Insights Tabs */}
+                    <div className="mb-5 flex flex-wrap items-center gap-1.5 border-b border-hairline pb-3" role="tablist">
+                        {studioTabs.map(([key, label]) => (
                             <button
                                 key={key}
                                 type="button"
@@ -1151,7 +1524,7 @@ export function WebinarStudio() {
                                 aria-selected={tab === key}
                                 onClick={() => setTab(key)}
                                 className={cn(
-                                    'inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                    'inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                                     tab === key ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
                                 )}
                             >
@@ -1174,7 +1547,9 @@ export function WebinarStudio() {
 
                                 <div className="grid gap-3 sm:grid-cols-2">
                                     <div className="grid gap-2">
-                                        <Label htmlFor="da-title">{__('Demo title')}</Label>
+                                        <Label htmlFor="da-title">
+                                            {isOnboardingStudio ? __('Onboarding title') : isWebinarStudio ? __('Webinar title') : __('Demo title')}
+                                        </Label>
                                         <Input id="da-title" value={meta.title} onChange={(e) => setMeta((m) => ({ ...m, title: e.target.value }))} required maxLength={160} />
                                     </div>
                                     <div className="grid gap-2">
@@ -1265,6 +1640,7 @@ export function WebinarStudio() {
                                 meta={meta}
                                 setMeta={setMeta}
                                 webinarId={webinar.id}
+                                agentMode={studioMode}
                             />
 
                             {/* 3. Interactions (Quick Live Polls), Closing CTA & Smart Links */}

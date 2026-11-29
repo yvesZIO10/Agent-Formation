@@ -258,6 +258,50 @@ class Catalogue
         return (string) $summary['slug'];
     }
 
+    /**
+     * Automatically marks every LMS lesson linked to a live agent/webinar as completed for a signed-in employee
+     * once their live onboarding/webinar session concludes (unlocking progressive lessons, Paths & Certificates).
+     */
+    public function completeWebinarLessonsForUser(WorkspaceEntity $workspace, string $webinarId, string $userId): int
+    {
+        $user = $this->em->getRepository(UserEntity::class)->find($userId);
+        if (!$user instanceof UserEntity) {
+            return 0;
+        }
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $lessonIds = $this->em->getConnection()->fetchFirstColumn(
+            'SELECT l.id FROM lesson l WHERE l.workspace_id = ? AND l.webinar_id = ?',
+            [$wsBytes, strtolower(trim($webinarId))],
+            [ParameterType::BINARY, ParameterType::STRING],
+        );
+        if ($lessonIds === []) {
+            return 0;
+        }
+
+        $completed = 0;
+        foreach ($lessonIds as $rawLid) {
+            $lid = \Ramsey\Uuid\Uuid::fromBytes((string) $rawLid)->toString();
+            $lesson = $this->em->getRepository(LessonEntity::class)->find($lid);
+            if (!$lesson instanceof LessonEntity) {
+                continue;
+            }
+            $course = $lesson->getSection()->getCourse();
+            if ($course->getWorkspace()->getId()->getValue()->toString() !== $workspace->getId()->getValue()->toString()) {
+                continue;
+            }
+            if (!$this->readable($course, $user)) {
+                continue;
+            }
+            if ($this->enrollment($course, $user) === null && $this->waitsFor($course, $user) !== null) {
+                continue;
+            }
+            $this->record($course, $lesson, $user, null, true);
+            $completed++;
+        }
+
+        return $completed;
+    }
+
     /** How long a lesson that plays lasts; null for what is finished by its button, or a length unknown. */
     private function lengthOf(LessonEntity $lesson): ?int
     {
