@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    BookOpen, Check, ChevronDown, ChevronRight, Copy, ExternalLink, Flame, Globe, GraduationCap, Plug, Plus, Radio, RefreshCw, Save, Send, SlidersHorizontal, Trash2,
+    Bell, BookOpen, Calendar, Check, ChevronDown, ChevronRight, Copy, ExternalLink, Flame, Globe, GraduationCap, Plug, Plus, Radio, RefreshCw, Save, Send, SlidersHorizontal, Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -226,19 +226,100 @@ export function DemoEmbedCrmPanel({
 
     const agentMode = webinar?.agent_mode || meta?.agent_mode || 'sales';
     const isOnboarding = agentMode === 'onboarding';
+    const isWebinar = agentMode === 'webinar';
     const isActive = webinar && (webinar.status === 'live' || webinar.status === 'scheduled');
     const hotThreshold = Number(meta.hot_score_threshold ?? webinar?.hot_score_threshold ?? 70);
     const isFloating = meta.embed_config?.floating !== false;
     const visibility = meta.visibility || webinar?.visibility || (isOnboarding ? 'workspace' : 'public');
     const externalEnabled = visibility === 'public' || visibility === 'both';
     const showInCatalogue = meta.live_demo_config?.show_in_catalogue !== false;
-    const defaultBtnLabel = isOnboarding ? __('Guided onboarding') : __('Book a live demo');
+    const defaultBtnLabel = isOnboarding
+        ? __('Guided onboarding')
+        : isWebinar
+            ? __('Register for webinar')
+            : __('Book a live demo');
+    const recurrence = meta.webinar_config?.recurrence || { type: 'none', days: [2, 4], time: '17:00', skip_holidays: false };
+    const webinarScheduleKind = meta.schedule_mode === 'evergreen'
+        ? 'evergreen'
+        : recurrence.type === 'weekly'
+            ? 'weekly'
+            : 'single';
+    const upcomingOccurrences = Array.isArray(webinar?.upcoming_occurrences) ? webinar.upcoming_occurrences : [];
+
+    const setRecurrence = (patch) => {
+        setMeta((m) => ({
+            ...m,
+            webinar_config: {
+                ...(m.webinar_config || { deck_pages: [], qa_duration_min: 5 }),
+                recurrence: {
+                    type: 'none',
+                    days: [2, 4],
+                    time: '17:00',
+                    skip_holidays: false,
+                    ...(m.webinar_config?.recurrence || {}),
+                    ...patch,
+                },
+            },
+        }));
+    };
+
+    const setWebinarScheduleKind = (kind) => {
+        if (kind === 'evergreen') {
+            setMeta((m) => ({
+                ...m,
+                schedule_mode: 'evergreen',
+                webinar_config: {
+                    ...(m.webinar_config || { deck_pages: [], qa_duration_min: 5 }),
+                    recurrence: {
+                        ...(m.webinar_config?.recurrence || { days: [2, 4], time: '17:00', skip_holidays: false }),
+                        type: 'none',
+                    },
+                },
+            }));
+        } else if (kind === 'weekly') {
+            setMeta((m) => ({
+                ...m,
+                schedule_mode: 'fixed',
+                webinar_config: {
+                    ...(m.webinar_config || { deck_pages: [], qa_duration_min: 5 }),
+                    recurrence: {
+                        days: [2, 4],
+                        time: '17:00',
+                        skip_holidays: false,
+                        ...(m.webinar_config?.recurrence || {}),
+                        type: 'weekly',
+                    },
+                },
+            }));
+        } else {
+            setMeta((m) => ({
+                ...m,
+                schedule_mode: 'fixed',
+                webinar_config: {
+                    ...(m.webinar_config || { deck_pages: [], qa_duration_min: 5 }),
+                    recurrence: {
+                        ...(m.webinar_config?.recurrence || { days: [2, 4], time: '17:00', skip_holidays: false }),
+                        type: 'none',
+                    },
+                },
+            }));
+        }
+    };
+
+    const toggleWeekDay = (isoDay) => {
+        const current = Array.isArray(recurrence.days) ? recurrence.days : [2, 4];
+        const exists = current.includes(isoDay);
+        const next = exists ? current.filter((d) => d !== isoDay) : [...current, isoDay].sort((a, b) => a - b);
+        if (next.length === 0) return;
+        setRecurrence({ days: next });
+    };
 
     const embedScriptTag = `<script src="${webinar.embed_script_url || `${window.location.origin}/embed/demo.js`}" data-demo="${webinar.slug}" data-label="${(meta.embed_config?.button_label || defaultBtnLabel).replace(/"/g, '&quot;')}"${!isFloating ? ' data-floating="false"' : ''}${meta.embed_config?.position === 'bottom-left' ? ' data-position="bottom-left"' : ''} async></script>`;
     const triggerButtonSnippet = `<button data-demo-trigger="${webinar.slug}">${meta?.embed_config?.button_label || defaultBtnLabel}</button>`;
 
     const embedDirty = Boolean(savedMeta && (
         JSON.stringify(meta.embed_config || {}) !== JSON.stringify(savedMeta.embed_config || {})
+        || JSON.stringify(meta.webinar_config?.recurrence || {}) !== JSON.stringify(savedMeta.webinar_config?.recurrence || {})
         || meta.visibility !== savedMeta.visibility
         || Boolean(meta.live_demo_config?.show_in_catalogue !== false) !== Boolean(savedMeta.live_demo_config?.show_in_catalogue !== false)
         || meta.schedule_mode !== savedMeta.schedule_mode
@@ -460,13 +541,182 @@ export function DemoEmbedCrmPanel({
                 </Card>
             )}
 
+            {/* WEBINAR SCHEDULING CARD (PROMINENT IN WEBINAR MODE) */}
+            {isWebinar && (
+                <Card className="grid gap-4 p-5 sm:p-6" data-testid="webinar-schedule-card">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
+                                <Calendar className="size-4 text-primary" />
+                                {__('Webinar schedule & reminders')}
+                            </h2>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                {__('Schedule a single date, weekly recurring sessions or make the webinar available on demand.')}
+                            </p>
+                        </div>
+                        <div className="inline-flex rounded-xl border border-hairline bg-fill-1/60 p-1" role="radiogroup" aria-label={__('Schedule cadence')}>
+                            {[
+                                ['single', __('Single date')],
+                                ['weekly', __('Weekly recurring')],
+                                ['evergreen', __('On demand')],
+                            ].map(([id, label]) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={webinarScheduleKind === id}
+                                    data-testid={`webinar-cadence-${id}`}
+                                    onClick={() => setWebinarScheduleKind(id)}
+                                    className={cn(
+                                        'rounded-lg px-2.5 py-1 text-xs font-medium transition-all',
+                                        webinarScheduleKind === id
+                                            ? 'bg-surface text-label-1 shadow-xs'
+                                            : 'text-label-2 hover:text-label-1',
+                                    )}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {webinarScheduleKind === 'single' && (
+                        <div className="grid gap-3 sm:grid-cols-3">
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="wb-start">{__('Start date & time')}</Label>
+                                <DateTimePicker id="wb-start" value={meta.starts_at} onChange={(starts_at) => setMeta((m) => ({ ...m, starts_at }))} />
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="wb-tz">{__('Time zone')}</Label>
+                                <Select id="wb-tz" value={meta.timezone} onValueChange={(timezone) => setMeta((m) => ({ ...m, timezone }))} options={timezoneOptions({ current: meta.timezone })} />
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="wb-seats">{__('Max seats')}</Label>
+                                <NumberInput
+                                    id="wb-seats"
+                                    min={1}
+                                    max={100000}
+                                    value={meta.max_seats}
+                                    onChange={(e) => setMeta((m) => ({ ...m, max_seats: e.target.value }))}
+                                    placeholder={__('Unlimited')}
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {webinarScheduleKind === 'weekly' && (
+                        <div className="grid gap-4">
+                            <div className="grid gap-2">
+                                <Label>{__('Days of the week')}</Label>
+                                <div className="flex flex-wrap items-center gap-1.5" data-testid="webinar-weekly-days">
+                                    {[
+                                        [1, __('Mon')],
+                                        [2, __('Tue')],
+                                        [3, __('Wed')],
+                                        [4, __('Thu')],
+                                        [5, __('Fri')],
+                                        [6, __('Sat')],
+                                        [7, __('Sun')],
+                                    ].map(([isoDay, dayLabel]) => {
+                                        const selected = (recurrence.days || []).includes(isoDay);
+                                        return (
+                                            <button
+                                                key={isoDay}
+                                                type="button"
+                                                aria-pressed={selected}
+                                                data-testid={`webinar-day-${isoDay}`}
+                                                onClick={() => toggleWeekDay(isoDay)}
+                                                className={cn(
+                                                    'inline-flex h-8 min-w-[2.75rem] items-center justify-center rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                                                    selected
+                                                        ? 'border-primary bg-primary text-primary-foreground'
+                                                        : 'border-hairline bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                                )}
+                                            >
+                                                {dayLabel}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-3">
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-rec-time">{__('Session time')}</Label>
+                                    <Input
+                                        id="wb-rec-time"
+                                        type="time"
+                                        value={recurrence.time || '17:00'}
+                                        onChange={(e) => setRecurrence({ time: e.target.value || '17:00' })}
+                                    />
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-rec-tz">{__('Time zone')}</Label>
+                                    <Select id="wb-rec-tz" value={meta.timezone} onValueChange={(timezone) => setMeta((m) => ({ ...m, timezone }))} options={timezoneOptions({ current: meta.timezone })} />
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="wb-rec-seats">{__('Max seats')}</Label>
+                                    <NumberInput
+                                        id="wb-rec-seats"
+                                        min={1}
+                                        max={100000}
+                                        value={meta.max_seats}
+                                        onChange={(e) => setMeta((m) => ({ ...m, max_seats: e.target.value }))}
+                                        placeholder={__('Unlimited')}
+                                    />
+                                </div>
+                            </div>
+                            <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                                <div>
+                                    <p className="text-xs font-medium text-label-1">{__('Skip public holidays')}</p>
+                                    <p className="text-[11px] text-muted-foreground">{__('Automatically skips French statutory public holidays when computing upcoming dates.')}</p>
+                                </div>
+                                <Switch
+                                    checked={Boolean(recurrence.skip_holidays)}
+                                    onCheckedChange={(skip_holidays) => setRecurrence({ skip_holidays })}
+                                    aria-label={__('Skip public holidays')}
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {upcomingOccurrences.length > 0 && webinarScheduleKind !== 'evergreen' && (
+                        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-hairline bg-fill-1/35 px-3.5 py-2.5 text-xs">
+                            <span className="font-medium text-label-2">{__('Upcoming sessions:')}</span>
+                            {upcomingOccurrences.slice(0, 3).map((occ) => (
+                                <Badge key={occ.starts_at} variant="outline">{occ.local_label}</Badge>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3 text-[11px] text-label-2">
+                        <span className="inline-flex items-center gap-1 font-medium text-label-1">
+                            <Bell className="size-3.5 text-primary" />{__('Automated emails:')}
+                        </span>
+                        <Badge variant="outline">{__('Confirmation + .ics')}</Badge>
+                        {webinarScheduleKind !== 'evergreen' && (
+                            <>
+                                <Badge variant="outline">{__('24h before')}</Badge>
+                                <Badge variant="outline">{__('1h before')}</Badge>
+                                <Badge variant="outline">{__('10 min before')}</Badge>
+                                <Badge variant="outline">{__('At start')}</Badge>
+                            </>
+                        )}
+                        <Badge variant="outline">{__('Replay & Q&A')}</Badge>
+                    </div>
+                </Card>
+            )}
+
             {/* CARD 1: SHARE OR EMBED (TABBED — ZERO VISUAL CLUTTER) */}
             {(!isOnboarding || externalEnabled) && (
             <Card className="grid gap-4 p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
                         <Globe className="size-4 text-primary" />
-                        {isOnboarding ? __('External SaaS link & embed') : __('Share your demo')}
+                        {isOnboarding
+                            ? __('External SaaS link & embed')
+                            : isWebinar
+                                ? __('Share your webinar')
+                                : __('Share your demo')}
                     </h2>
 
                     <div
@@ -702,8 +952,8 @@ export function DemoEmbedCrmPanel({
                     </div>
                 )}
 
-                {/* Subtle optional scheduling disclosure */}
-                {!isOnboarding && (
+                {/* Subtle optional scheduling disclosure (Sales mode only — Webinar has its dedicated card above) */}
+                {!isOnboarding && !isWebinar && (
                 <div className="border-t border-hairline pt-3">
                     <button
                         type="button"

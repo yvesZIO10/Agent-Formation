@@ -8,12 +8,14 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
+use Laminas\Diactoros\Stream;
 use Learning\Application\WebinarLiveSessions;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Response\JsonResponse;
+use Presentation\Response\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -25,6 +27,7 @@ use User\Domain\Entities\UserEntity;
  * before opening registrations (Lot 10, PR 3). Restricted to `Permission::TRAINING_REQUEST`.
  */
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/state', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/deck.pdf', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/session', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/tools', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/rehearsal/turns', method: RequestMethod::POST)]
@@ -55,6 +58,24 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
         $body = is_array($decoded) ? $decoded : [];
 
         try {
+            if ($method === RequestMethod::GET->value && str_ends_with($path, '/rehearsal/deck.pdf')) {
+                $pdf = $this->live->readDeckPdf($ctx);
+                if ($pdf === null) {
+                    throw new NotFoundException(param: 'wid');
+                }
+                $stream = new Stream('php://temp', 'wb+');
+                $stream->write($pdf['bytes']);
+                $stream->rewind();
+                $safeName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $pdf['name']) ?: 'presentation.pdf';
+
+                return new Response($stream, StatusCode::OK, [
+                    'Content-Type' => 'application/pdf',
+                    'Content-Disposition' => 'inline; filename="' . $safeName . '"',
+                    'Cache-Control' => 'private, max-age=300',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
+            }
+
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/session')) {
                 $rawSdp = is_string($body['sdp'] ?? null) ? $body['sdp'] : '';
                 if (trim($rawSdp) === '' || strlen($rawSdp) > 65536) {

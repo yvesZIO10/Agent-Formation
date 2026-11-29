@@ -9,6 +9,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Laminas\Diactoros\Stream;
+use Learning\Application\WebinarDeckService;
 use Learning\Application\Webinars;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -32,6 +33,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/slides', method: RequestMethod::PUT)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/deck/prepare', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/duplicate', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/replay', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/analytics', method: RequestMethod::GET)]
@@ -41,6 +43,7 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
     public function __construct(
         private WorkspaceAccessControl $ac,
         private Webinars $webinars,
+        private WebinarDeckService $deckService,
     ) {
     }
 
@@ -67,6 +70,23 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
             }
 
             return new JsonResponse(['data' => $this->webinars->list($workspace)], headers: ['Cache-Control' => 'no-store']);
+        }
+
+        if ($method === RequestMethod::POST->value && str_ends_with($path, '/deck/prepare')) {
+            $body = self::body($request);
+            $kbItemId = is_string($body['kb_item_id'] ?? null) ? trim($body['kb_item_id']) : '';
+            $generateScripts = !array_key_exists('generate_scripts', $body) || (bool) $body['generate_scripts'];
+            try {
+                $prepared = $this->deckService->prepareDeckFromKbItem($workspace, (string) $wid, $kbItemId, $generateScripts);
+            } catch (InvalidArgumentException|\RuntimeException $e) {
+                throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_webinar_deck');
+            }
+            $updated = $this->webinars->find($workspace, (string) $wid);
+
+            return new JsonResponse([
+                'data' => $updated,
+                'deck' => $prepared,
+            ], headers: ['Cache-Control' => 'no-store']);
         }
 
         if ($method === RequestMethod::POST->value && str_ends_with($path, '/duplicate')) {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    AlertCircle, ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, Flame, Globe, GraduationCap, HelpCircle, Link2, Lock, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, Sparkles, Trash2, TrendingUp, Users,
+    AlertCircle, ArrowLeft, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileText, Flame, Globe, GraduationCap, HelpCircle, Link2, Lock, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, Sparkles, Trash2, TrendingUp, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -18,6 +18,7 @@ import { DemoEmbedCrmPanel } from './demo-embed-crm-panel';
 import { DemoKnowledgePanel } from './demo-knowledge-panel';
 import { LiveDemoConfigCard, LiveInteractionsCard } from './demo-live-config';
 import { DemoQualificationPanel } from './demo-qualification-panel';
+import { WebinarDeckConfigPanel } from './webinar-deck-config';
 
 const STATUS_META = () => ({
     draft: { label: __('Draft'), variant: 'default' },
@@ -514,6 +515,18 @@ export function Webinars() {
                                     </div>
                                     {w.subtitle && <p className="line-clamp-2 text-sm text-muted-foreground">{w.subtitle}</p>}
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs text-label-2">
+                                        {(w.agent_mode || 'sales') === 'webinar' && w.deck_page_count > 0 && (
+                                            <span className="inline-flex items-center gap-1 text-label-2">
+                                                <FileText className="size-3.5 text-label-3" />
+                                                {__('PDF deck · :n slides', { n: w.deck_page_count })}
+                                            </span>
+                                        )}
+                                        {(w.agent_mode || 'sales') === 'webinar' && w.next_starts_at && (
+                                            <span className="inline-flex items-center gap-1 text-label-2">
+                                                <Calendar className="size-3.5 text-label-3" />
+                                                {dateTimeOf(w.next_starts_at)}
+                                            </span>
+                                        )}
                                         {host && (
                                             <span className="inline-flex items-center gap-1 font-mono text-label-2">
                                                 <Globe className="size-3.5 text-label-3" />{host}
@@ -523,7 +536,9 @@ export function Webinars() {
                                             <Users className="size-3.5 text-label-3" />
                                             {isOnboarding
                                                 ? __(':n learner(s)', { n: w.registrations_count })
-                                                : __(':n lead(s)', { n: w.registrations_count })}
+                                                : (w.agent_mode || 'sales') === 'webinar'
+                                                    ? __(':n registrant(s)', { n: w.registrations_count })
+                                                    : __(':n lead(s)', { n: w.registrations_count })}
                                         </span>
                                         <span className="inline-flex items-center gap-1">
                                             {isOnboarding ? <CheckCircle2 className="size-3.5 text-label-3" /> : <Flame className="size-3.5 text-label-3" />}
@@ -1224,16 +1239,21 @@ export function WebinarStudio() {
             description: webinar.description || '',
             status: webinar.status || 'draft',
             agent_mode: webinar.agent_mode || 'sales',
-            stage_type: webinar.stage_type || 'live_app',
+            stage_type: webinar.stage_type || (webinar.agent_mode === 'webinar' ? 'pdf_deck' : 'live_app'),
             visibility: webinar.visibility || (webinar.agent_mode === 'onboarding' ? 'workspace' : 'public'),
             deck_kb_item_id: webinar.deck_kb_item_id || null,
-            schedule_mode: webinar.schedule_mode || 'evergreen',
+            webinar_config: webinar.webinar_config || {
+                deck_pages: [],
+                qa_duration_min: 5,
+                recurrence: { type: 'none', days: [2, 4], time: '17:00', skip_holidays: false },
+            },
+            schedule_mode: webinar.schedule_mode || (webinar.agent_mode === 'webinar' ? 'fixed' : 'evergreen'),
             starts_at: formatDateTimeInput(webinar.starts_at),
             duration_min: String(webinar.duration_min || 15),
             timezone: webinar.timezone || 'Europe/Paris',
             max_seats: webinar.max_seats ? String(webinar.max_seats) : '',
             voice: webinar.voice || 'brise',
-            agent_name: webinar.agent_name || (webinar.agent_mode === 'onboarding' ? 'Alex' : 'Aria'),
+            agent_name: webinar.agent_name || (webinar.agent_mode === 'onboarding' ? 'Alex' : webinar.agent_mode === 'webinar' ? 'Clara' : 'Aria'),
             language: webinar.language || 'fr',
             product_url: webinar.product_url || '',
             live_demo_config: {
@@ -1292,6 +1312,11 @@ export function WebinarStudio() {
                 stage_type: m.stage_type || 'live_app',
                 visibility: m.visibility || 'public',
                 deck_kb_item_id: m.deck_kb_item_id || null,
+                webinar_config: m.webinar_config || {
+                    deck_pages: [],
+                    qa_duration_min: 5,
+                    recurrence: { type: 'none', days: [2, 4], time: '17:00', skip_holidays: false },
+                },
                 schedule_mode: m.schedule_mode,
                 starts_at: m.starts_at ? new Date(m.starts_at).toISOString() : null,
                 duration_min: Number(m.duration_min) || 15,
@@ -1348,13 +1373,21 @@ export function WebinarStudio() {
         const isActive = webinar.status === 'live' || webinar.status === 'scheduled';
         setTogglingLive(true);
         try {
-            const nextStatus = isActive ? 'draft' : 'live';
+            const hasFixedSchedule = meta.schedule_mode === 'fixed'
+                && (Boolean(meta.starts_at) || meta.webinar_config?.recurrence?.type === 'weekly');
+            const nextStatus = isActive ? 'draft' : (hasFixedSchedule ? 'scheduled' : 'live');
             await api('PATCH', `/api/workspaces/${workspace.id}/webinars/${id}`, {
                 status: nextStatus,
-                ...(nextStatus === 'live' && meta.schedule_mode === 'fixed' && !meta.starts_at ? { schedule_mode: 'evergreen' } : {}),
+                ...(nextStatus === 'live' && meta.schedule_mode === 'fixed' && !hasFixedSchedule ? { schedule_mode: 'evergreen' } : {}),
             });
             await reload();
-            toast.success(nextStatus === 'live' ? __('Demo agent is now live and ready for visitors.') : __('Demo agent paused (draft).'));
+            toast.success(
+                nextStatus === 'draft'
+                    ? __('Demo agent paused (draft).')
+                    : nextStatus === 'scheduled'
+                        ? __('Webinar scheduled and open for registrations.')
+                        : __('Demo agent is now live and ready for visitors.'),
+            );
         } catch (err) {
             toast.error(humanError(err));
         } finally {
@@ -1385,6 +1418,9 @@ export function WebinarStudio() {
         || meta.presenter_instructions !== savedMeta.presenter_instructions
         || meta.cta_label !== savedMeta.cta_label
         || meta.cta_url !== savedMeta.cta_url
+        || meta.stage_type !== savedMeta.stage_type
+        || meta.deck_kb_item_id !== savedMeta.deck_kb_item_id
+        || JSON.stringify(meta.webinar_config) !== JSON.stringify(savedMeta.webinar_config)
         || JSON.stringify(meta.live_demo_config) !== JSON.stringify(savedMeta.live_demo_config)
         || JSON.stringify(meta.live_polls) !== JSON.stringify(savedMeta.live_polls)
         || JSON.stringify(meta.smart_links) !== JSON.stringify(savedMeta.smart_links)
@@ -1491,7 +1527,12 @@ export function WebinarStudio() {
                                     {isActive && (
                                         <Button variant="outline" size="sm" asChild>
                                             <a href={webinar.public_path} target="_blank" rel="noopener noreferrer">
-                                                <ExternalLink className="size-3.5" />{isOnboardingStudio ? __('Open onboarding page') : __('Open demo page')}
+                                                <ExternalLink className="size-3.5" />
+                                                {isOnboardingStudio
+                                                    ? __('Open onboarding page')
+                                                    : isWebinarStudio
+                                                        ? __('Open webinar page')
+                                                        : __('Open demo page')}
                                             </a>
                                         </Button>
                                     )}
@@ -1635,13 +1676,25 @@ export function WebinarStudio() {
                                 </div>
                             </Card>
 
-                            {/* 2. Live Software Piloting */}
-                            <LiveDemoConfigCard
-                                meta={meta}
-                                setMeta={setMeta}
-                                webinarId={webinar.id}
-                                agentMode={studioMode}
-                            />
+                            {/* 2. Webinar Deck Stage OR Live Software Piloting */}
+                            {isWebinarStudio && (
+                                <WebinarDeckConfigPanel
+                                    workspace={workspace}
+                                    webinar={webinar}
+                                    meta={meta}
+                                    setMeta={setMeta}
+                                    onReload={reload}
+                                />
+                            )}
+
+                            {(!isWebinarStudio || meta.stage_type !== 'pdf_deck') && (
+                                <LiveDemoConfigCard
+                                    meta={meta}
+                                    setMeta={setMeta}
+                                    webinarId={webinar.id}
+                                    agentMode={studioMode}
+                                />
+                            )}
 
                             {/* 3. Interactions (Quick Live Polls), Closing CTA & Smart Links */}
                             <LiveInteractionsCard meta={meta} setMeta={setMeta} />

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-    ArrowLeft, Check, CheckCircle2, Clock, ExternalLink, Globe, GraduationCap, Hand, Link2, Loader2, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Radio, RefreshCw, Sparkles, Users, X,
+    ArrowLeft, Calendar, Check, CheckCircle2, Clock, Download, ExternalLink, FileText, Globe, GraduationCap, Hand, Link2, Loader2, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Presentation, Radio, RefreshCw, Sparkles, Users, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -17,6 +17,128 @@ import { Badge, Card } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';
 import { LivePollOverlay } from './demo-live-config';
 import { VoiceBars } from './VoiceMode.jsx';
+
+const LazyPdfViewer = lazy(() => import('../media/PdfViewer').then((m) => ({ default: m.PdfViewer })));
+
+function formatCountdown(totalSec) {
+    const s = Math.max(0, Math.floor(totalSec));
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const hms = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    return d > 0 ? `${d}j ${hms}` : hms;
+}
+
+/**
+ * Branded Waiting Room shown when an attendee opens a scheduled Webinar room before its start time.
+ * Automatically transitions into the live session when the server-anchored countdown reaches 0.
+ */
+function WebinarWaitingRoom({ room, agentName, waitingUntil, onReady, isEmbed, onCloseEmbed }) {
+    const [leftSec, setLeftSec] = useState(() => Math.max(0, Math.floor(waitingUntil - Date.now() / 1000)));
+    const readyTriggered = useRef(false);
+
+    useEffect(() => {
+        const tick = () => {
+            const next = Math.max(0, Math.floor(waitingUntil - Date.now() / 1000));
+            setLeftSec(next);
+            if (next <= 0 && !readyTriggered.current) {
+                readyTriggered.current = true;
+                onReady?.();
+            }
+        };
+        tick();
+        const timer = setInterval(tick, 1000);
+        return () => clearInterval(timer);
+    }, [waitingUntil, onReady]);
+
+    const startsFormatted = (() => {
+        try {
+            return new Date(waitingUntil * 1000).toLocaleString('fr-FR', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                hour: '2-digit',
+                minute: '2-digit',
+                ...(room?.webinar?.timezone ? { timeZone: room.webinar.timezone } : {}),
+            });
+        } catch {
+            return '';
+        }
+    })();
+
+    const agenda = Array.isArray(room?.webinar?.deck_pages) && room.webinar.deck_pages.length > 0
+        ? room.webinar.deck_pages.slice(0, 6).map((p) => p.title)
+        : [];
+
+    return (
+        <div
+            className="relative flex min-h-dvh flex-col items-center justify-center bg-ground px-5 py-10 text-label-1"
+            data-testid="webinar-waiting-room"
+        >
+            {isEmbed && (
+                <IconButton label={__('Close')} onClick={onCloseEmbed} className="absolute top-4 right-4 rounded-full bg-fill-1">
+                    <X />
+                </IconButton>
+            )}
+            <Card className="grid w-full max-w-lg justify-items-center gap-6 p-7 text-center shadow-float sm:p-9">
+                <div className="flex items-center gap-2.5">
+                    {room?.company?.logo_url ? (
+                        <img src={room.company.logo_url} alt={room.company.name} className="h-7 w-auto max-w-36 rounded bg-white object-contain p-0.5" />
+                    ) : (
+                        <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                            <Presentation className="size-4" />
+                        </span>
+                    )}
+                    {room?.company?.name && <span className="text-sm font-semibold text-label-1">{room.company.name}</span>}
+                </div>
+
+                <div className="grid gap-1.5">
+                    <Badge variant="outline" className="mx-auto">
+                        <Calendar className="mr-1.5 size-3 text-primary" />
+                        {__('Waiting room')}
+                    </Badge>
+                    <h1 className="text-2xl font-semibold tracking-tight text-label-1">{room?.webinar?.title}</h1>
+                    <p className="text-sm text-muted-foreground">
+                        {__('Hosted live by :agent · starts :date', { agent: agentName, date: startsFormatted })}
+                    </p>
+                </div>
+
+                <div className="grid w-full gap-1.5 rounded-2xl border border-hairline bg-fill-1/50 px-6 py-5">
+                    <span className="text-xs font-medium text-label-3">{__('Starts in')}</span>
+                    <span className="font-mono text-4xl font-semibold tracking-tight tabular-nums text-primary" data-testid="waiting-room-countdown">
+                        {formatCountdown(leftSec)}
+                    </span>
+                    <span className="text-xs text-label-2">{__('The live webinar room opens automatically at start time.')}</span>
+                </div>
+
+                {agenda.length > 0 && (
+                    <div className="grid w-full gap-2 border-t border-hairline pt-4 text-left">
+                        <p className="text-xs font-medium text-label-3">{__('On the agenda')}</p>
+                        <ul className="grid gap-1.5">
+                            {agenda.map((t, i) => (
+                                <li key={i} className="flex items-start gap-2 text-xs text-label-2">
+                                    <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
+                                        {i + 1}
+                                    </span>
+                                    <span className="min-w-0 flex-1">{t}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+
+                {room?.webinar?.ics_path && (
+                    <Button variant="outline" size="sm" asChild>
+                        <a href={room.webinar.ics_path} download>
+                            <Download className="size-3.5" />{__('Add to calendar (.ics)')}
+                        </a>
+                    </Button>
+                )}
+            </Card>
+        </div>
+    );
+}
 
 const FILLER_NOISE = /^(mhm+|hm+|hmm+|euh+|ah+|oh+)[.!?…,\s]*$/i;
 
@@ -68,11 +190,13 @@ function formatTime(ts) {
  * Native Agent-Formation preparing checklist shown while resources, content and live AI voice connect.
  */
 function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onContinueText, isEmbed, onCloseEmbed, dryRun }) {
-    const isOnboarding = (room?.webinar?.agent_mode || 'sales') === 'onboarding';
+    const mode = room?.webinar?.agent_mode || 'sales';
+    const isOnboarding = mode === 'onboarding';
+    const isWebinar = mode === 'webinar';
     const steps = [
         { key: 'resources', label: __('Loading resources') },
-        { key: 'content', label: __('Preparing content') },
-        { key: 'agent', label: isOnboarding ? __('Connecting to instructor') : __('Connecting to agent') },
+        { key: 'content', label: isWebinar ? __('Loading presentation deck') : __('Preparing content') },
+        { key: 'agent', label: isOnboarding ? __('Connecting to instructor') : isWebinar ? __('Connecting to host') : __('Connecting to agent') },
         { key: 'ready', label: __('Ready') },
     ];
 
@@ -102,12 +226,18 @@ function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onC
                         <p className="text-xs font-medium text-label-3">{room.company.name}</p>
                     )}
                     <h1 className="text-xl font-semibold tracking-tight text-label-1">
-                        {isOnboarding ? __('Preparing your guided session') : __('Preparing your demo')}
+                        {isOnboarding
+                            ? __('Preparing your guided session')
+                            : isWebinar
+                                ? __('Preparing the webinar room')
+                                : __('Preparing your demo')}
                     </h1>
                     <p className="text-sm text-label-2">
                         {isOnboarding
                             ? __('Guided onboarding with :agent', { agent: agentName })
-                            : __('Live demo with :agent', { agent: agentName })}
+                            : isWebinar
+                                ? __('Live webinar with :agent', { agent: agentName })
+                                : __('Live demo with :agent', { agent: agentName })}
                     </p>
                 </div>
 
@@ -192,10 +322,15 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // Preparing flow: 0=loading resources, 1=preparing content, 2=connecting agent, 3+=ready
-    const [phase, setPhase] = useState('preparing'); // preparing | room
+    // Preparing flow: waiting (scheduled webinar before start) | preparing | room
+    const [phase, setPhase] = useState('preparing');
     const [prepStep, setPrepStep] = useState(0);
     const [prepError, setPrepError] = useState(null);
+
+    // Unified Stage state (PDF deck vs Live App / Hybrid)
+    const [activeStage, setActiveStage] = useState('live_app'); // pdf_deck | live_app
+    const [currentDeckPage, setCurrentDeckPage] = useState(1);
+    const [deckHighlightNote, setDeckHighlightNote] = useState('');
 
     // Split-pane UI state — Conversation tab is active by default for a genuine chat-first experience
     const [railTab, setRailTab] = useState('chat'); // chat | resources
@@ -266,6 +401,12 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 setSharedLinks(d.participant?.shared_links || []);
                 setCompletedSteps(d.participant?.completed_steps || []);
                 setRemainingSec((Number(d.webinar?.duration_min) || 15) * 60);
+                setActiveStage(d.webinar?.active_stage || (d.webinar?.stage_type === 'pdf_deck' ? 'pdf_deck' : 'live_app'));
+                setCurrentDeckPage(1);
+                setDeckHighlightNote('');
+                if (!dryRun && d.webinar?.waiting_until && d.webinar.waiting_until > Math.floor(Date.now() / 1000) + 15) {
+                    setPhase('waiting');
+                }
                 setPrepStep(1);
                 setError(null);
             })
@@ -389,15 +530,15 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }).catch(() => {});
     }, [apiPrefix, dryRun, token]);
 
-    // Auto-start isolated live browser once entering the room.
+    // Auto-start isolated live browser once entering the room AND when stage is live_app.
     useEffect(() => {
-        if (phase !== 'room' || !room || browserStartedRef.current) return;
+        if (phase !== 'room' || !room || activeStage !== 'live_app' || browserStartedRef.current) return;
         const hasTarget = Boolean(room.webinar?.product_url || room.webinar?.live_demo_config?.target_url);
         if (hasTarget && room.live_browser_available) {
             browserStartedRef.current = true;
             startBrowser();
         }
-    }, [phase, room, startBrowser]);
+    }, [phase, room, activeStage, startBrowser]);
 
     // Subscribe to real-time SSE cursor, highlight & URL updates from `demo-browser`.
     useEffect(() => {
@@ -475,6 +616,17 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 title: cmd.browser.observation?.title || cur.title,
                 status: 'ready',
             }));
+            setCtaOverlay(false);
+        } else if (cmd.action === 'go_to_page') {
+            if (typeof cmd.page === 'number' && cmd.page >= 1) {
+                setCurrentDeckPage(cmd.page);
+            }
+            setDeckHighlightNote(cmd.highlight_note || '');
+            setActiveStage('pdf_deck');
+            setCtaOverlay(false);
+        } else if (cmd.action === 'switch_stage_mode') {
+            const nextMode = cmd.mode === 'live_app' ? 'live_app' : 'pdf_deck';
+            setActiveStage(nextMode);
             setCtaOverlay(false);
         } else if (cmd.action === 'switch_stage') {
             if (cmd.url) {
@@ -796,9 +948,13 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 ? (attempt > 0
                                     ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la session d'onboarding guidé.`
                                     : `[Début] L'apprenant vient de rejoindre la session d'onboarding guidé. Accueille-le chaleureusement par son prénom en tant qu'instructeur produit (2 phrases maximum, aucun pitch commercial) et lance la première étape du parcours.`)
-                                : (attempt > 0
-                                    ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la démo logiciel en direct.`
-                                    : `[Début] Le prospect vient de rejoindre l'appel. Salue-le brièvement par son prénom (2 phrases maximum), présente-toi et pose-lui une question simple sur son contexte avant de piloter le logiciel en direct.`),
+                                : roomAgentMode === 'webinar'
+                                    ? (attempt > 0
+                                        ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la présentation du webinaire.`
+                                        : `[Début] Le webinaire démarre. Souhaite la bienvenue chaleureusement aux participants, annonce le thème de la présentation et lance la slide 1 avec go_to_page si un PDF est attaché.`)
+                                    : (attempt > 0
+                                        ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la démo logiciel en direct.`
+                                        : `[Début] Le prospect vient de rejoindre l'appel. Salue-le brièvement par son prénom (2 phrases maximum), présente-toi et pose-lui une question simple sur son contexte avant de piloter le logiciel en direct.`),
                         });
                         break;
                     case 'session.input_transcript.delta':
@@ -878,15 +1034,15 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }
     }, [apiPrefix, applyStageCommand, dryRun, persistTurn, room?.voice_available, roomAgentMode, sendDc, stopLive, token]);
 
-    // Automatically run preparing sequence once room state is loaded.
+    // Automatically run preparing sequence once room state is loaded (unless waiting for scheduled start).
     useEffect(() => {
-        if (!room || autoStartedRef.current) return undefined;
+        if (!room || phase === 'waiting' || autoStartedRef.current) return undefined;
         autoStartedRef.current = true;
         const timer = setTimeout(() => {
             startLive(0);
         }, 450);
         return () => clearTimeout(timer);
-    }, [room, startLive]);
+    }, [room, phase, startLive]);
 
     const sendWrittenQuestion = async (e) => {
         e?.preventDefault();
@@ -1050,6 +1206,22 @@ export function WebinarLiveRoom({ dryRun = false }) {
         );
     }
 
+    if (phase === 'waiting' && room.webinar?.waiting_until) {
+        return (
+            <>
+                {!dryRun && room.company?.accent && <style>{accentStyle(room.company.accent)}</style>}
+                <WebinarWaitingRoom
+                    room={room}
+                    agentName={agentName}
+                    waitingUntil={room.webinar.waiting_until}
+                    isEmbed={isEmbed}
+                    onCloseEmbed={closeEmbed}
+                    onReady={() => setPhase('preparing')}
+                />
+            </>
+        );
+    }
+
     if (phase === 'preparing') {
         return (
             <>
@@ -1074,6 +1246,11 @@ export function WebinarLiveRoom({ dryRun = false }) {
     }
 
     const isOnboarding = (room.webinar?.agent_mode || 'sales') === 'onboarding';
+    const isWebinar = (room.webinar?.agent_mode || 'sales') === 'webinar';
+    const stageType = room.webinar?.stage_type || 'live_app';
+    const isHybridStage = stageType === 'hybrid';
+    const deckPages = Array.isArray(room.webinar?.deck_pages) ? room.webinar.deck_pages : [];
+    const currentSlideMeta = deckPages.find((p) => Number(p.page) === Number(currentDeckPage)) || null;
     const onboardingSteps = Array.isArray(room.webinar?.onboarding_steps) ? room.webinar.onboarding_steps : [];
     const stepStatusMap = new Map(completedSteps.map((s) => [s.step_id, s.status]));
     const doneStepsCount = onboardingSteps.filter((st) => stepStatusMap.get(st.id) === 'completed').length;
@@ -1198,7 +1375,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             />
                         ) : (
                             <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                                {isOnboarding ? <GraduationCap className="size-4" /> : <Radio className="size-4" />}
+                                {isOnboarding ? <GraduationCap className="size-4" /> : isWebinar ? <Presentation className="size-4" /> : <Radio className="size-4" />}
                             </span>
                         )}
                         <div className="min-w-0">
@@ -1206,7 +1383,13 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 <h1 className="truncate text-sm font-semibold text-label-1">{room.webinar.title}</h1>
                                 <Badge variant={dryRun ? 'warning' : 'success'} className="shrink-0">
                                     <span className={cn('mr-1 size-1.5 rounded-full', dryRun ? 'bg-warning' : 'bg-success animate-pulse')} />
-                                    {dryRun ? __('Test mode') : (isOnboarding ? __('Guided onboarding') : __('Live'))}
+                                    {dryRun
+                                        ? __('Test mode')
+                                        : isOnboarding
+                                            ? __('Guided onboarding')
+                                            : isWebinar
+                                                ? __('Live webinar')
+                                                : __('Live')}
                                 </Badge>
                             </div>
                         </div>
@@ -1246,17 +1429,59 @@ export function WebinarLiveRoom({ dryRun = false }) {
                     data-testid="webinar-stage"
                 >
                     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stroke bg-surface shadow-float">
-                        {/* Stage Chrome Bar: Live Browser URL & Action Pill */}
+                        {/* Stage Chrome Bar: PDF Deck Title OR Live Browser URL + Hybrid Switcher */}
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-fill-1/50 px-4 py-2">
                             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-label-2">
-                                <span className={cn('size-2 shrink-0 rounded-full', browserSession ? 'bg-success animate-pulse' : 'bg-label-4')} />
-                                <Globe className="size-3.5 shrink-0 text-label-3" />
-                                <span className="truncate font-mono text-label-1" data-testid="live-browser-url">
-                                    {browserOverlay.url || room.webinar.product_url || productHost}
-                                </span>
+                                {activeStage === 'pdf_deck' ? (
+                                    <>
+                                        <span className={cn('size-2 shrink-0 rounded-full', room.webinar.deck_pdf_url ? 'bg-success' : 'bg-label-4')} />
+                                        <FileText className="size-3.5 shrink-0 text-primary" />
+                                        <span className="truncate font-medium text-label-1" data-testid="live-deck-title">
+                                            {currentSlideMeta?.title
+                                                ? `${__('Slide :current / :total', { current: currentDeckPage, total: Math.max(1, deckPages.length) })} · ${currentSlideMeta.title}`
+                                                : room.webinar.title}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className={cn('size-2 shrink-0 rounded-full', browserSession ? 'bg-success animate-pulse' : 'bg-label-4')} />
+                                        <Globe className="size-3.5 shrink-0 text-label-3" />
+                                        <span className="truncate font-mono text-label-1" data-testid="live-browser-url">
+                                            {browserOverlay.url || room.webinar.product_url || productHost}
+                                        </span>
+                                    </>
+                                )}
                             </div>
                             <div className="flex shrink-0 items-center gap-2 text-xs text-label-3">
-                                {browserOverlay.action_label && (
+                                {isHybridStage && (
+                                    <div className="inline-flex rounded-lg border border-hairline bg-surface p-0.5" role="tablist" data-testid="hybrid-stage-switcher">
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={activeStage === 'pdf_deck'}
+                                            onClick={() => setActiveStage('pdf_deck')}
+                                            className={cn(
+                                                'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors',
+                                                activeStage === 'pdf_deck' ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:text-label-1',
+                                            )}
+                                        >
+                                            {__('PDF Slides')}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={activeStage === 'live_app'}
+                                            onClick={() => setActiveStage('live_app')}
+                                            className={cn(
+                                                'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors',
+                                                activeStage === 'live_app' ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:text-label-1',
+                                            )}
+                                        >
+                                            {__('Live app')}
+                                        </button>
+                                    </div>
+                                )}
+                                {activeStage === 'live_app' && browserOverlay.action_label && (
                                     <Badge variant="outline" className="gap-1.5 border-primary/30 bg-primary/8 text-primary" data-testid="live-browser-action-pill">
                                         <MousePointer2 className="size-3" />
                                         <span className="max-w-64 truncate sm:max-w-80">{browserOverlay.action_label}</span>
@@ -1323,8 +1548,12 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
                         {/* Stage Canvas Interior */}
                         <div className={cn(
-                            'subtle-scroll relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto overscroll-contain',
-                            browserSession?.stream_url && !concluded ? 'bg-fill-1/40 p-2 sm:p-3' : 'p-4 sm:p-6',
+                            'subtle-scroll relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden',
+                            activeStage === 'pdf_deck' && !concluded
+                                ? 'bg-fill-1/30 p-0'
+                                : browserSession?.stream_url && !concluded
+                                    ? 'bg-fill-1/40 p-2 sm:p-3'
+                                    : 'overflow-y-auto overscroll-contain p-4 sm:p-6',
                         )}>
                             {concluded ? (
                                 <div className="mx-auto grid max-w-md justify-items-center gap-4 text-center" data-testid="demo-concluded-card">
@@ -1332,7 +1561,11 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                         <CheckCircle2 className="size-7" />
                                     </span>
                                     <h2 className="text-2xl font-semibold tracking-tight text-label-1">
-                                        {isOnboarding ? __('Onboarding session completed!') : __('Thank you for joining!')}
+                                        {isOnboarding
+                                            ? __('Onboarding session completed!')
+                                            : isWebinar
+                                                ? __('Webinar completed!')
+                                                : __('Thank you for joining!')}
                                     </h2>
                                     {concluded.lmsLessonCompleted && (
                                         <Badge variant="success" className="gap-1.5" data-testid="lms-lesson-completed-badge">
@@ -1348,6 +1581,35 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                                     <ExternalLink className="size-3.5" />{lk.label}
                                                 </Button>
                                             ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ) : activeStage === 'pdf_deck' ? (
+                                /* PDF PRESENTATION DECK STAGE */
+                                <div className="relative flex h-full min-h-0 w-full flex-col" data-testid="live-pdf-stage">
+                                    {room.webinar.deck_pdf_url ? (
+                                        <Suspense fallback={<div className="grid size-full place-items-center"><Loading rows={4} /></div>}>
+                                            <LazyPdfViewer
+                                                mode="presentation"
+                                                src={room.webinar.deck_pdf_url}
+                                                title={room.webinar.title}
+                                                page={currentDeckPage}
+                                                onPageChange={setCurrentDeckPage}
+                                                highlightNote={deckHighlightNote}
+                                                allowUserNavigation
+                                            />
+                                        </Suspense>
+                                    ) : (
+                                        <div className="grid size-full place-items-center p-6 text-center">
+                                            <div className="grid max-w-sm justify-items-center gap-3">
+                                                <span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+                                                    <FileText className="size-6" />
+                                                </span>
+                                                <p className="text-sm font-medium text-label-1">{__('No PDF deck attached yet')}</p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    {__('Upload or pick a PDF presentation in Step 1 of the Webinar Studio so your AI host can present it slide by slide.')}
+                                                </p>
+                                            </div>
                                         </div>
                                     )}
                                 </div>
