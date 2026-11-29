@@ -800,7 +800,7 @@ export function LearnerChat({
                     >
                         <ChatStarterList
                             compact
-                            title={lesson ? __('Ask about this lesson') : __('Ask about this course')}
+                            title={headerLeft ? (lesson ? __('Ask about this lesson') : __('Ask about this course')) : null}
                             subtitle={__('The assistant answers from your company courses only and takes you straight to the right moment.')}
                             items={starters}
                             onPick={sendText}

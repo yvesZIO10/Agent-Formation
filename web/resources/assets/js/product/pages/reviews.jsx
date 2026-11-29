@@ -152,7 +152,7 @@ function MyReview({ mine, path, onSaved }) {
                 <StarPicker value={rating} onChange={setRating} />
             </div>
             <div className="grid gap-2">
-                <Label htmlFor="review-body">{__('Your review')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
+                <Label htmlFor="review-body">{__('Your review')} <span className="font-normal text-label-3">{`(${__('optional')})`}</span></Label>
                 <Textarea id="review-body" value={body} rows={3} maxLength={2000} placeholder={__('What helped you, what was missing.')} onChange={(e) => setBody(e.target.value)} />
                 <p className="text-xs text-label-3">{__('Signed with your first name and initial, for your colleagues.')}</p>
             </div>

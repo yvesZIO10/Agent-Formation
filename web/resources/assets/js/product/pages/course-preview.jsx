@@ -153,7 +153,7 @@ const plays = (lesson) => ['tutorial', 'video', 'audio'].includes(lesson.type) &
 const levelLabels = () => ({ all: __('All levels'), beginner: __('Beginner'), intermediate: __('Intermediate'), advanced: __('Advanced') });
 
 /** Live webinar & chaptered replay view inside an E-Learning lesson (Lot 10, PR 4). */
-function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = false }) {
+function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = false, onSale = false }) {
     const wb = lesson.webinar;
     const [busy, setBusy] = useState(false);
     const [livePath, setLivePath] = useState(null);
@@ -173,6 +173,9 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
     const chapters = replay?.chapters?.length ? replay.chapters : (wb.agenda || []);
 
     const joinLive = async () => {
+        if (onSale) {
+            return;
+        }
         setBusy(true);
         try {
             const res = await api('POST', `${base}/catalogue/${courseId}/lessons/${lesson.id}/webinar/register`);
@@ -248,23 +251,25 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
 
                 {canJoinLive && (
                     <div className="flex flex-wrap items-center gap-3 pt-1">
-                        {preview
-                            ? <p className="text-xs text-muted-foreground">{isOnboarding ? __('In the catalogue, employees click here to start the live guided onboarding session.') : __('In the catalogue, learners click here to register in one click and enter the live AI webinar room.')}</p>
-                            : (
-                                <>
-                                    <Button busy={busy} onClick={joinLive} data-testid="lms-webinar-join">
-                                        <Radio className="size-4" aria-hidden />
-                                        {isOnboarding
-                                            ? __('Start guided session with :agent', { agent: wb.agent_name || 'Alex' })
-                                            : (wb.registered ? __('Enter the live AI room') : __('Register and enter live room'))}
-                                    </Button>
-                                    {livePath && (
-                                        <a href={livePath} target="_blank" rel="noopener noreferrer" className={badgeLink}>
-                                            <ExternalLink className="size-3" aria-hidden />{__('Open live room')}
-                                        </a>
-                                    )}
-                                </>
-                            )}
+                        {onSale
+                            ? <p className="text-xs text-muted-foreground">{__('Buy this course to join the live sessions.')}</p>
+                            : preview
+                                ? <p className="text-xs text-muted-foreground">{isOnboarding ? __('In the catalogue, employees click here to start the live guided onboarding session.') : __('In the catalogue, learners click here to register in one click and enter the live AI webinar room.')}</p>
+                                : (
+                                    <>
+                                        <Button busy={busy} onClick={joinLive} data-testid="lms-webinar-join">
+                                            <Radio className="size-4" aria-hidden />
+                                            {isOnboarding
+                                                ? __('Start guided session with :agent', { agent: wb.agent_name || 'Alex' })
+                                                : (wb.registered ? __('Enter the live AI room') : __('Register and enter live room'))}
+                                        </Button>
+                                        {livePath && (
+                                            <a href={livePath} target="_blank" rel="noopener noreferrer" className={badgeLink}>
+                                                <ExternalLink className="size-3" aria-hidden />{__('Open live room')}
+                                            </a>
+                                        )}
+                                    </>
+                                )}
                     </div>
                 )}
             </section>
@@ -364,7 +369,7 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
 }
 
 /** What a lesson shows, as the learner will see it. */
-function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime, quizOf, onCourseUpdated, preview = false, onMediaState = null, onOpenSteps = null }) {
+function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime, quizOf, onCourseUpdated, preview = false, onSale = false, onMediaState = null, onOpenSteps = null }) {
     const fileUrl = lesson.file ? `${base}/course-files/${lesson.file.id}/content` : null;
     switch (lesson.type) {
         case 'tutorial':
@@ -425,7 +430,7 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
         case 'quiz':
             return <QuizPlayer quizOf={quizOf} lessonId={lesson.id} />;
         case 'webinar':
-            return <WebinarLessonView lesson={lesson} courseId={courseId} base={base} onCourseUpdated={onCourseUpdated} preview={preview} />;
+            return <WebinarLessonView lesson={lesson} courseId={courseId} base={base} onCourseUpdated={onCourseUpdated} preview={preview} onSale={onSale} />;
         case 'planned':
             return (
                 <div className="grid gap-2 rounded-xl border border-warning/30 bg-warning/10 p-6 text-sm">
@@ -679,10 +684,19 @@ function Finished({ to }) {
     );
 }
 
-export function CourseReader({ course, workspace, split = false, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, assistantLink = undefined, banner = null, crumb = null, certificatesTo = '/app/certificates', startLabel, onStart, onCourseUpdated = null, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
+export function CourseReader({ course, workspace, split = false, base = `/api/workspaces/${workspace?.id}`, community = true, assistant = false, assistantLink = undefined, banner = null, crumb = null, certificatesTo = '/app/certificates', startLabel, onStart, onCourseUpdated = null, onSelectLesson = null, initial = null, initialAt = null, question = null, onRecord, quizOf }) {
     const [current, setCurrent] = useState(initial);
     // A moment asked by a note or a question: the lesson opens there, its player started again.
     const [seek, setSeek] = useState(initial && initialAt !== null ? { lesson: initial, at: initialAt, n: 0 } : null);
+    // Keep active lesson synchronized when deep-link query params change on the same course.
+    useEffect(() => {
+        if (initial !== undefined) {
+            setCurrent(initial);
+            if (initial && initialAt !== null) {
+                setSeek((s) => ({ lesson: initial, at: initialAt, n: (s?.n ?? 0) + 1 }));
+            }
+        }
+    }, [initial, initialAt]);
     // Unified Lesson Hub tab: keeps steps, written guide, questions, notes and resources in one stable frame.
     const [pane, setPane] = useState(question ? 'questions' : null);
     const [visitedPanes, setVisitedPanes] = useState(() => new Set(question ? ['questions'] : []));
@@ -710,14 +724,18 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     const lessons = course.sections.flatMap((s) => s.lessons);
     const index = lessons.findIndex((l) => l.id === current);
     const lesson = index >= 0 ? lessons[index] : null;
-    const go = (to) => setCurrent(lessons[to]?.id ?? null);
-    const start = () => (onStart ? onStart(setCurrent) : go(0));
+    const openLesson = useCallback((id) => {
+        setCurrent(id ?? null);
+        onSelectLesson?.(id ?? null);
+    }, [onSelectLesson]);
+    const go = (to) => openLesson(lessons[to]?.id ?? null);
+    const start = () => (onStart ? onStart(openLesson) : go(0));
     const jump = (id, ms = 0) => {
         if (!id) {
             return;
         }
         setSeek((s) => ({ lesson: id, at: ms, n: (s?.n ?? 0) + 1 }));
-        setCurrent(id);
+        openLesson(id);
     };
     const handleMediaState = useCallback((next) => setMediaState(next), []);
     const openStepsTab = useCallback(() => {
@@ -739,11 +757,11 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     useEffect(() => {
         told.current = 0;
         at.current = 0;
-        // A lesson still closed is not opened: the platform would refuse it.
-        if (current && !lessons.find((l) => l.id === current)?.locked) {
-            onRecord?.(current, {});
+        // Only record progress when the lesson actually belongs to this course and is unlocked.
+        if (lesson && !lesson.locked) {
+            onRecord?.(lesson.id, {});
         }
-    }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [lesson?.id, lesson?.locked]); // eslint-disable-line react-hooks/exhaustive-deps
     const progress = onRecord ? course.progress ?? {} : null;
     // Finished while reading, not already finished on opening: the moment is told.
     const wasDone = useRef(Boolean(course.completed));
@@ -778,7 +796,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     // The page of the course, before the first lesson (with Assistant docked right beside it).
     if (!lesson) {
         const overviewBody = (
-            <div ref={top} className={cn('scroll-mt-6', split && 'mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 lg:py-7')}>
+            <div ref={top} className={cn('@container scroll-mt-6', split && 'mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 lg:py-7')}>
                 {split && <UnfoldSidebar className="-mt-2 mb-3" />}
                 {banner}
                 {finished && <div className="mb-4">{finished}</div>}
@@ -801,11 +819,11 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     )}
                 </div>
                 <article className="grid min-w-0 gap-8" data-testid="course-preview">
-                    <header className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
-                        <div className="grid content-start gap-3">
+                    <header className="grid items-center gap-6 @[46rem]:grid-cols-[minmax(0,1fr)_18rem]">
+                        <div className="grid min-w-0 content-start gap-3">
                             {course.category && <p className="text-sm font-medium text-primary">{course.category.name}</p>}
-                            <h1 className="text-3xl font-semibold tracking-tight">{course.title}</h1>
-                            {course.subtitle && <p className="text-lg text-label-2">{course.subtitle}</p>}
+                            <h1 className="break-words text-3xl font-semibold tracking-tight">{course.title}</h1>
+                            {course.subtitle && <p className="break-words text-lg text-label-2">{course.subtitle}</p>}
                             <p className="flex flex-wrap items-center gap-2 text-sm text-label-2">
                                 <Badge>{levelLabels()[course.level] ?? course.level}</Badge>
                                 {onRecord && course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
@@ -823,7 +841,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                                 )}
                             </div>
                         </div>
-                        <div className="relative aspect-video overflow-hidden rounded-xl bg-fill-2">
+                        <div className="relative aspect-video min-w-0 overflow-hidden rounded-xl border border-hairline bg-fill-2">
                             {course.poster_url
                                 ? <img src={course.poster_url} alt="" className="size-full object-cover" />
                                 : <GraduationCap className="absolute inset-0 m-auto size-10 text-label-3" aria-hidden />}
@@ -858,7 +876,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                         <h2 className="mb-1 font-sans text-base font-semibold">{__('Programme')}</h2>
                         <p className="mb-3 text-sm text-label-3">{sectionLine(lessons)}</p>
                         <div className="overflow-hidden rounded-xl border border-stroke">
-                            <Sections course={course} lessons={lessons} current={null} onOpen={setCurrent} progress={progress ?? {}} />
+                            <Sections course={course} lessons={lessons} current={null} onOpen={openLesson} progress={progress ?? {}} />
                         </div>
                     </section>
                     {/* On the market place, the reviews of the buyers, read by anyone. */}
@@ -959,7 +977,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     });
 
     const railTabs = (
-        <div role="tablist" aria-label={__('Beside the lesson')} className="inline-flex items-center gap-0.5 rounded-lg bg-fill-1 p-0.5">
+        <div role="tablist" aria-label={__('Side panel')} className="inline-flex items-center gap-0.5 rounded-lg bg-fill-1 p-0.5">
             <button
                 type="button"
                 role="tab"
@@ -1005,7 +1023,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                             <ChevronRight className="size-3.5 shrink-0 text-label-3" aria-hidden />
                         </>
                     )}
-                    <button type="button" onClick={() => setCurrent(null)} className="truncate hover:text-label-1">{course.title}</button>
+                    <button type="button" onClick={() => openLesson(null)} className="truncate hover:text-label-1">{course.title}</button>
                 </nav>
                 {showDockedAssistant && !railOpen && (
                     <div className="flex items-center gap-1.5">
@@ -1048,7 +1066,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                         {index > 0 && !course.waiting_for && !course.on_sale && <Button variant="outline" onClick={() => go(index - 1)}><ChevronLeft />{__('Back to the lesson before')}</Button>}
                     </div>
                 )
-                : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} courseId={course.id} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} onCourseUpdated={onCourseUpdated} preview={!onRecord} onMediaState={handleMediaState} onOpenSteps={openStepsTab} />}
+                : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} courseId={course.id} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} onCourseUpdated={onCourseUpdated} preview={!onRecord} onSale={Boolean(course.on_sale)} onMediaState={handleMediaState} onOpenSteps={openStepsTab} />}
             {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && (
                 mine?.completed
                     ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
@@ -1056,7 +1074,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
             )}
             {hubTabs.length > 0 && (
                 <section className="overflow-hidden rounded-xl border border-stroke bg-surface" data-testid="lesson-hub">
-                    <div role="tablist" aria-label={__('Beside the lesson')} className="no-scrollbar flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-hairline px-3 pt-1.5">
+                    <div role="tablist" aria-label={__('Lesson tools')} className="no-scrollbar flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-hairline px-3 pt-1.5">
                         {hubTabs.map(({ key, label, icon: TabIcon, count }) => {
                             const selected = activePane === key;
                             return (
@@ -1166,7 +1184,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     ? <Button variant="ghost" onClick={() => go(index - 1)}><ChevronLeft />{__('Previous lesson')}</Button>
                     : <span />}
                 {last
-                    ? <Button variant="outline" onClick={() => setCurrent(null)}>{__('Back to the course page')}</Button>
+                    ? <Button variant="outline" onClick={() => openLesson(null)}>{__('Back to the course page')}</Button>
                     : (
                         <Tooltip label={lessons[index + 1].locked ? closedTitle(course) : null} side="top" wrapperClassName="max-w-[60%]">
                             <button
@@ -1220,7 +1238,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                 <div className={cn('flex min-h-0 flex-1 flex-col', railTab !== 'programme' && 'hidden')}>
                     <ChatHeader left={railTabs} right={railHeaderActions} bordered compact />
                     <div className="chat-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
-                        <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} embedded />
+                        <Programme course={course} lessons={lessons} current={lesson.id} onOpen={openLesson} progress={progress} embedded />
                         {onRecord && community && (
                             <div className="border-t border-hairline p-4">
                                 <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />
@@ -1232,7 +1250,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
         )
     ) : (
         <aside className={cn('grid min-w-0 content-start gap-6', split && 'subtle-scroll w-full shrink-0 border-t border-hairline p-4 lg:h-full lg:w-[22rem] lg:overflow-y-auto lg:border-t-0 lg:border-l')}>
-            <Programme course={course} lessons={lessons} current={lesson.id} onOpen={setCurrent} progress={progress} embedded={split} />
+            <Programme course={course} lessons={lessons} current={lesson.id} onOpen={openLesson} progress={progress} embedded={split} />
             {onRecord && community && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />}
         </aside>
     );
