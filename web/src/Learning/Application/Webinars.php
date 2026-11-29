@@ -241,6 +241,7 @@ final class Webinars
             ? $this->resolveWorkspaceKbItemIds($workspace, $input['kb_item_ids'])
             : null;
         $deckKbItemIdBytes = $this->resolveWorkspaceKbItemId($workspace, $input['deck_kb_item_id'] ?? null);
+        $webinarConfig = WebinarSchedule::cleanConfig($input['webinar_config'] ?? null);
         $embedConfig = self::cleanEmbedConfig($input['embed_config'] ?? null);
 
         $id = Uuid::uuid7();
@@ -270,6 +271,7 @@ final class Webinars
             'visibility' => $visibility,
             'product_url' => $productUrl,
             'live_demo_config_json' => json_encode($liveDemoConfig, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'webinar_config_json' => json_encode($webinarConfig, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'live_polls_json' => json_encode($livePolls, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'demo_plan' => $demoPlan,
             'qualification_questions_json' => json_encode($qualificationQuestions, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -436,6 +438,10 @@ final class Webinars
             $updates['deck_kb_item_id'] = $this->resolveWorkspaceKbItemId($workspace, $changes['deck_kb_item_id']);
             $types['deck_kb_item_id'] = ParameterType::BINARY;
         }
+        if (array_key_exists('webinar_config', $changes)) {
+            $wc = WebinarSchedule::cleanConfig($changes['webinar_config']);
+            $updates['webinar_config_json'] = json_encode($wc, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
         if (array_key_exists('embed_config', $changes)) {
             $ec = self::cleanEmbedConfig($changes['embed_config']);
             $updates['embed_config_json'] = $ec === [] ? null : json_encode($ec, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -463,7 +469,11 @@ final class Webinars
             $effectiveDemoPlan = array_key_exists('demo_plan', $updates) ? $updates['demo_plan'] : ($current['demo_plan'] ?? null);
             $effectiveProductUrl = array_key_exists('product_url', $updates) ? $updates['product_url'] : ($current['product_url'] ?? null);
             $effectiveDeckId = array_key_exists('deck_kb_item_id', $updates) ? $updates['deck_kb_item_id'] : ($current['deck_kb_item_id'] ?? null);
+            $effectiveWebinarCfg = array_key_exists('webinar_config_json', $updates)
+                ? WebinarSchedule::cleanConfig($updates['webinar_config_json'])
+                : WebinarSchedule::cleanConfig($current['webinar_config'] ?? null);
             $hasContent = count($current['slides']) > 0
+                || count($effectiveWebinarCfg['deck_pages']) > 0
                 || (is_string($effectiveDemoPlan) && trim($effectiveDemoPlan) !== '')
                 || (is_string($effectiveProductUrl) && trim($effectiveProductUrl) !== '')
                 || ($effectiveDeckId !== null && $effectiveDeckId !== '');
@@ -472,8 +482,10 @@ final class Webinars
             }
             $effectiveMode = $updates['schedule_mode'] ?? $current['schedule_mode'];
             $effectiveStart = array_key_exists('starts_at', $updates) ? $updates['starts_at'] : ($current['starts_at'] ? gmdate('Y-m-d H:i:s', (int) $current['starts_at']) : null);
-            if ($status === self::SCHEDULED && $effectiveMode === self::SCHEDULE_FIXED && $effectiveStart === null) {
-                throw new InvalidArgumentException('Définissez une date de début pour un webinaire programmé à heure fixe, ou passez en mode Evergreen.');
+            $isWeeklyRecurring = ($effectiveWebinarCfg['recurrence']['type'] ?? 'none') === 'weekly'
+                && ($effectiveWebinarCfg['recurrence']['days'] ?? []) !== [];
+            if ($status === self::SCHEDULED && $effectiveMode === self::SCHEDULE_FIXED && $effectiveStart === null && !$isWeeklyRecurring) {
+                throw new InvalidArgumentException('Définissez une date de début ou une récurrence hebdomadaire pour un webinaire programmé, ou passez en mode Evergreen.');
             }
             $updates['status'] = $status;
         }
@@ -565,6 +577,7 @@ final class Webinars
             'stage_type' => $source['stage_type'] ?? self::STAGE_LIVE_APP,
             'visibility' => $source['visibility'] ?? self::VISIBILITY_PUBLIC,
             'deck_kb_item_id' => $source['deck_kb_item_id'] ?? null,
+            'webinar_config' => $source['webinar_config'] ?? null,
             'product_url' => $source['product_url'],
             'live_demo_config' => $source['live_demo_config'] ?? null,
             'live_polls' => $source['live_polls'] ?? [],
@@ -1521,6 +1534,8 @@ final class Webinars
     private function summaryView(array $row): array
     {
         $slug = (string) $row['slug'];
+        $webinarCfg = WebinarSchedule::cleanConfig($row['webinar_config_json'] ?? null);
+        $nextStartsAt = WebinarSchedule::effectiveStartsAt($row);
 
         return [
             'id' => Uuid::fromBytes($row['id'])->toString(),
@@ -1532,6 +1547,9 @@ final class Webinars
             'status' => (string) $row['status'],
             'schedule_mode' => (string) $row['schedule_mode'],
             'starts_at' => self::ts($row['starts_at']),
+            'next_starts_at' => $nextStartsAt,
+            'recurrence' => $webinarCfg['recurrence'],
+            'deck_page_count' => count($webinarCfg['deck_pages']),
             'duration_min' => (int) $row['duration_min'],
             'timezone' => (string) $row['timezone'],
             'max_seats' => $row['max_seats'] === null ? null : (int) $row['max_seats'],
@@ -1639,10 +1657,32 @@ final class Webinars
         $defaultQuestions = $agentMode === self::AGENT_ONBOARDING
             ? self::DEFAULT_ONBOARDING_QUESTIONS
             : ($agentMode === self::AGENT_WEBINAR ? [] : self::DEFAULT_QUALIFICATION_QUESTIONS);
+        $webinarConfig = WebinarSchedule::cleanConfig($row['webinar_config_json'] ?? null);
+        $deckInfo = null;
+        if (is_string($row['deck_kb_item_id'] ?? null) && $row['deck_kb_item_id'] !== '') {
+            $kbRow = $this->db->fetchAssociative(
+                'SELECT id, title, original_name, mime_type, size_bytes FROM kb_item WHERE id = ? AND workspace_id = ?',
+                [$row['deck_kb_item_id'], $row['workspace_id']],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            if ($kbRow !== false) {
+                $deckInfo = [
+                    'id' => Uuid::fromBytes($kbRow['id'])->toString(),
+                    'title' => (string) $kbRow['title'],
+                    'original_name' => is_string($kbRow['original_name']) ? $kbRow['original_name'] : '',
+                    'mime_type' => is_string($kbRow['mime_type']) ? $kbRow['mime_type'] : 'application/pdf',
+                    'size_bytes' => (int) ($kbRow['size_bytes'] ?? 0),
+                    'page_count' => count($webinarConfig['deck_pages']),
+                ];
+            }
+        }
 
         return $this->summaryView($row) + [
             'description' => is_string($row['description']) ? $row['description'] : '',
             'demo_plan' => is_string($row['demo_plan'] ?? null) ? $row['demo_plan'] : '',
+            'webinar_config' => $webinarConfig,
+            'deck_info' => $deckInfo,
+            'upcoming_occurrences' => WebinarSchedule::upcomingOccurrences($row, 4),
             'live_demo_config' => self::publicLiveDemoConfig(
                 is_array($rawLiveDemoConfig) ? $rawLiveDemoConfig : null,
                 is_string($row['product_url'] ?? null) ? $row['product_url'] : null,

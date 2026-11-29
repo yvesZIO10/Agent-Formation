@@ -162,22 +162,123 @@ function PdfPage({ doc, pageNumber, baseWidth, zoom, defaultAspect, onVisible })
 }
 
 /**
- * Native in-page PDF reader for course lessons: no dark browser iframe chrome,
- * no double scrollbars, pages fit 100% of the reading width by default with
- * crisp Retina rendering, selectable text, zoom, fullscreen and optional download.
+ * Single fit-to-stage PDF slide canvas for live Webinar presentation mode.
+ * Automatically scales to fit BOTH width and height of its container at Retina DPI,
+ * with zero scrollbars and selectable TextLayer.
  */
-export function PdfViewer({ src, title, downloadUrl = null }) {
+function PdfPresentationSlide({ doc, pageNumber, containerW, containerH }) {
+    const canvasRef = useRef(null);
+    const textRef = useRef(null);
+    const [rendered, setRendered] = useState(false);
+
+    useEffect(() => {
+        if (!doc || !pageNumber || containerW < 120 || containerH < 120) {
+            return undefined;
+        }
+        let cancelled = false;
+        let renderTask = null;
+        let textLayer = null;
+        setRendered(false);
+
+        (async () => {
+            const safePage = Math.max(1, Math.min(doc.numPages, pageNumber));
+            const page = await doc.getPage(safePage);
+            if (cancelled) return;
+            const natural = page.getViewport({ scale: 1 });
+            const scaleW = Math.max(120, containerW - 16) / natural.width;
+            const scaleH = Math.max(120, containerH - 16) / natural.height;
+            const scale = Math.max(0.2, Math.min(scaleW, scaleH));
+            const viewport = page.getViewport({ scale });
+
+            const canvas = canvasRef.current;
+            const textEl = textRef.current;
+            if (!canvas || !textEl) return;
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+            const cssW = Math.floor(viewport.width);
+            const cssH = Math.floor(viewport.height);
+            canvas.width = Math.floor(viewport.width * dpr);
+            canvas.height = Math.floor(viewport.height * dpr);
+            canvas.style.width = `${cssW}px`;
+            canvas.style.height = `${cssH}px`;
+
+            renderTask = page.render({
+                canvas,
+                viewport,
+                transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+            });
+            await renderTask.promise;
+            if (cancelled) return;
+            setRendered(true);
+
+            textEl.replaceChildren();
+            textEl.style.setProperty('--total-scale-factor', String(viewport.scale));
+            setLayerDimensions(textEl, viewport);
+            const textContent = await page.getTextContent();
+            if (cancelled) return;
+            textLayer = new TextLayer({
+                textContentSource: textContent,
+                container: textEl,
+                viewport,
+            });
+            await textLayer.render();
+        })().catch(() => {});
+
+        return () => {
+            cancelled = true;
+            try { renderTask?.cancel(); } catch { /* ignore */ }
+            try { textLayer?.cancel(); } catch { /* ignore */ }
+        };
+    }, [doc, pageNumber, containerW, containerH]);
+
+    return (
+        <div className="relative overflow-hidden rounded-xl border border-hairline bg-white shadow-float">
+            <canvas ref={canvasRef} className={cn('block transition-opacity duration-200', !rendered && 'opacity-0')} />
+            <div ref={textRef} className="pdf-text-layer textLayer" />
+            {!rendered && (
+                <div className="pointer-events-none absolute inset-0 min-h-[240px] min-w-[320px] animate-pulse bg-fill-1/40" aria-hidden />
+            )}
+        </div>
+    );
+}
+
+/**
+ * Native in-page PDF reader for course lessons & live Webinar presentation decks:
+ * - `mode="scroll"` (default): continuous reading sheets for course lessons.
+ * - `mode="presentation"`: single fit-to-stage slide view controlled by AI or user arrows.
+ */
+export function PdfViewer({
+    src,
+    title,
+    downloadUrl = null,
+    mode = 'scroll',
+    page = null,
+    onPageChange = null,
+    highlightNote = '',
+    allowUserNavigation = true,
+    onLoadedMeta = null,
+}) {
+    const isPresentation = mode === 'presentation';
     const stageRef = useRef(null);
     const pagesRef = useRef(null);
     const [doc, setDoc] = useState(null);
     const [numPages, setNumPages] = useState(0);
-    const [defaultAspect, setDefaultAspect] = useState(210 / 297);
-    const [currentPage, setCurrentPage] = useState(1);
+    const [defaultAspect, setDefaultAspect] = useState(16 / 9);
+    const [internalPage, setInternalPage] = useState(1);
     const [zoom, setZoom] = useState(1);
     const [fullscreen, setFullscreen] = useState(false);
     const [containerWidth, setContainerWidth] = useState(0);
+    const [containerHeight, setContainerHeight] = useState(0);
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(true);
+
+    const currentPage = isPresentation && typeof page === 'number' && page >= 1
+        ? (numPages > 0 ? Math.min(numPages, page) : page)
+        : internalPage;
+    const setCurrentPage = useCallback((next) => {
+        setInternalPage(next);
+        onPageChange?.(next);
+    }, [onPageChange]);
 
     // Load PDF document via dedicated Web Worker bundled by Vite.
     useEffect(() => {
@@ -216,6 +317,7 @@ export function PdfViewer({ src, title, downloadUrl = null }) {
                 }
                 setDoc(pdf);
                 setNumPages(pdf.numPages);
+                onLoadedMeta?.({ numPages: pdf.numPages });
                 setLoading(false);
             })
             .catch((err) => {
@@ -242,15 +344,19 @@ export function PdfViewer({ src, title, downloadUrl = null }) {
         const measure = () => {
             // Subtract 2px for the subtle 1px border on each side of the sheet.
             const w = Math.floor(el.clientWidth) - 2;
+            const h = Math.floor(el.clientHeight) - 2;
             if (w > 120) {
                 setContainerWidth((prev) => (Math.abs(prev - w) >= 2 ? w : prev));
+            }
+            if (h > 120) {
+                setContainerHeight((prev) => (Math.abs(prev - h) >= 2 ? h : prev));
             }
         };
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(el);
         return () => observer.disconnect();
-    }, [fullscreen]);
+    }, [fullscreen, isPresentation, loading]);
 
     // Close fullscreen overlay on Escape.
     useEffect(() => {
@@ -267,11 +373,13 @@ export function PdfViewer({ src, title, downloadUrl = null }) {
     }, [fullscreen]);
 
     const jumpToPage = useCallback((nextPage) => {
-        const clamped = Math.max(1, Math.min(numPages, nextPage));
+        const clamped = Math.max(1, Math.min(Math.max(1, numPages), nextPage));
         setCurrentPage(clamped);
-        const node = pagesRef.current?.querySelector(`[data-pdf-page="${clamped}"]`);
-        node?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, [numPages]);
+        if (!isPresentation) {
+            const node = pagesRef.current?.querySelector(`[data-pdf-page="${clamped}"]`);
+            node?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }, [isPresentation, numPages, setCurrentPage]);
 
     const zoomOut = () => setZoom((z) => Math.max(ZOOM_MIN, Math.round((z - ZOOM_STEP) * 100) / 100));
     const zoomIn = () => setZoom((z) => Math.min(ZOOM_MAX, Math.round((z + ZOOM_STEP) * 100) / 100));
@@ -300,6 +408,100 @@ export function PdfViewer({ src, title, downloadUrl = null }) {
                 )}
             </div>
         );
+    }
+
+    if (isPresentation) {
+        const presBody = (
+            <div
+                className={cn(
+                    'flex h-full min-h-0 w-full flex-col justify-between gap-2 overflow-hidden',
+                    fullscreen && 'mx-auto max-w-6xl',
+                )}
+                data-testid="pdf-presentation-viewer"
+                aria-label={title || __('Presentation deck')}
+            >
+                <div
+                    ref={stageRef}
+                    className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2"
+                >
+                    {loading ? (
+                        <div className="grid size-full place-items-center rounded-xl border border-hairline bg-surface">
+                            <Loading rows={4} />
+                        </div>
+                    ) : (
+                        <PdfPresentationSlide
+                            doc={doc}
+                            pageNumber={currentPage}
+                            containerW={containerWidth}
+                            containerH={containerHeight}
+                        />
+                    )}
+                    {highlightNote && (
+                        <div
+                            className="pointer-events-none absolute bottom-4 left-1/2 max-w-[85%] -translate-x-1/2 rounded-full border border-primary/25 bg-surface/95 px-4 py-1.5 text-center text-xs font-medium text-label-1 shadow-float backdrop-blur-md"
+                            data-testid="pdf-highlight-note"
+                        >
+                            {highlightNote}
+                        </div>
+                    )}
+                </div>
+
+                <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline bg-surface/90 px-3 py-1.5">
+                    <div className="flex items-center gap-1 text-xs text-label-2">
+                        {allowUserNavigation && numPages > 1 && (
+                            <IconButton
+                                size="sm"
+                                label={__('Previous slide')}
+                                disabled={currentPage <= 1}
+                                onClick={() => jumpToPage(currentPage - 1)}
+                                data-testid="pdf-prev-slide"
+                            >
+                                <ChevronLeft />
+                            </IconButton>
+                        )}
+                        <span className="px-1.5 font-medium tabular-nums text-label-1" data-testid="pdf-page-indicator">
+                            {numPages > 0
+                                ? __('Slide :current / :total', { current: currentPage, total: numPages })
+                                : __('Loading…')}
+                        </span>
+                        {allowUserNavigation && numPages > 1 && (
+                            <IconButton
+                                size="sm"
+                                label={__('Next slide')}
+                                disabled={currentPage >= numPages}
+                                onClick={() => jumpToPage(currentPage + 1)}
+                                data-testid="pdf-next-slide"
+                            >
+                                <ChevronRight />
+                            </IconButton>
+                        )}
+                    </div>
+                    <IconButton
+                        size="sm"
+                        label={fullscreen ? __('Exit fullscreen') : __('Fullscreen')}
+                        onClick={() => setFullscreen((f) => !f)}
+                        data-testid="pdf-fullscreen-toggle"
+                    >
+                        {fullscreen ? <Minimize2 /> : <Maximize2 />}
+                    </IconButton>
+                </div>
+            </div>
+        );
+
+        if (fullscreen) {
+            return (
+                <div
+                    className="fixed inset-0 z-50 flex flex-col bg-ground p-4 sm:p-6"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={title || __('Presentation deck')}
+                >
+                    {presBody}
+                </div>
+            );
+        }
+
+        return presBody;
     }
 
     const body = (

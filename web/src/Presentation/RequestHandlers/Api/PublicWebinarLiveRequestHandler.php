@@ -10,12 +10,15 @@ use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Path;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
+use Laminas\Diactoros\Stream;
 use Learning\Application\WebinarLiveSessions;
 use Presentation\Exceptions\HttpException;
+use Presentation\Exceptions\NotFoundException;
 use Presentation\Exceptions\UnauthorizedException;
 use Presentation\Middlewares\ClientIpMiddleware;
 use Presentation\RequestHandlers\AbstractRequestHandler;
 use Presentation\Response\JsonResponse;
+use Presentation\Response\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -29,6 +32,7 @@ use Shared\Infrastructure\Security\PersistentRateLimiter;
 #[Path('/api/public/webinars')]
 #[Middleware(ClientIpMiddleware::class)]
 #[Route(path: '/[:slug]/live/state', method: RequestMethod::GET)]
+#[Route(path: '/[:slug]/live/deck.pdf', method: RequestMethod::GET)]
 #[Route(path: '/[:slug]/live/session', method: RequestMethod::POST)]
 #[Route(path: '/[:slug]/live/tools', method: RequestMethod::POST)]
 #[Route(path: '/[:slug]/live/turns', method: RequestMethod::POST)]
@@ -68,6 +72,24 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
         try {
             if ($method === RequestMethod::GET->value && str_ends_with($path, '/live/state')) {
                 return new JsonResponse(['data' => $this->live->roomState($ctx)], headers: ['Cache-Control' => 'no-store']);
+            }
+
+            if ($method === RequestMethod::GET->value && str_ends_with($path, '/live/deck.pdf')) {
+                $pdf = $this->live->readDeckPdf($ctx);
+                if ($pdf === null) {
+                    throw new NotFoundException(param: 'slug');
+                }
+                $stream = new Stream('php://temp', 'wb+');
+                $stream->write($pdf['bytes']);
+                $stream->rewind();
+                $safeName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $pdf['name']) ?: 'presentation.pdf';
+
+                return new Response($stream, StatusCode::OK, [
+                    'Content-Type' => 'application/pdf',
+                    'Content-Disposition' => 'inline; filename="' . $safeName . '"',
+                    'Cache-Control' => 'private, max-age=300',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/session')) {

@@ -33,6 +33,7 @@ final class WebinarFunnel
     public const MASK_HOUR_BEFORE = 4;
     public const MASK_START = 8;
     public const MASK_REPLAY = 16;
+    public const MASK_TEN_MIN = 32;
 
     public function __construct(
         private Connection $db,
@@ -79,19 +80,31 @@ final class WebinarFunnel
             ? json_decode($row['live_demo_config_json'], true)
             : [];
         $guideSteps = is_array($rawLiveCfg['guide_steps'] ?? null) ? array_values($rawLiveCfg['guide_steps']) : [];
-        $agenda = $slides !== []
-            ? array_map(static fn(array $s): array => [
-                'position' => (int) $s['position'],
-                'kind' => (string) $s['kind'],
-                'title' => (string) $s['title'],
-                'duration_sec' => (int) $s['duration_sec'],
-            ], $slides)
-            : array_values(array_filter(array_map(static fn(int $i, mixed $st): ?array => is_array($st) && !empty($st['title']) ? [
-                'position' => $i + 1,
-                'kind' => 'guide_step',
-                'title' => (string) $st['title'],
-                'duration_sec' => 120,
-            ] : null, array_keys($guideSteps), $guideSteps)));
+        $webinarCfg = WebinarSchedule::cleanConfig($row['webinar_config_json'] ?? null);
+        $deckPages = $webinarCfg['deck_pages'];
+        $upcoming = WebinarSchedule::upcomingOccurrences($row, 4);
+        $nextStartsAt = WebinarSchedule::effectiveStartsAt($row);
+
+        $agenda = $deckPages !== []
+            ? array_map(static fn(array $p): array => [
+                'position' => (int) $p['page'],
+                'kind' => 'deck_page',
+                'title' => (string) $p['title'],
+                'duration_sec' => (int) $p['duration_sec'],
+            ], $deckPages)
+            : ($slides !== []
+                ? array_map(static fn(array $s): array => [
+                    'position' => (int) $s['position'],
+                    'kind' => (string) $s['kind'],
+                    'title' => (string) $s['title'],
+                    'duration_sec' => (int) $s['duration_sec'],
+                ], $slides)
+                : array_values(array_filter(array_map(static fn(int $i, mixed $st): ?array => is_array($st) && !empty($st['title']) ? [
+                    'position' => $i + 1,
+                    'kind' => 'guide_step',
+                    'title' => (string) $st['title'],
+                    'duration_sec' => 120,
+                ] : null, array_keys($guideSteps), $guideSteps))));
 
         return [
             'id' => Uuid::fromBytes($row['id'])->toString(),
@@ -102,6 +115,12 @@ final class WebinarFunnel
             'status' => (string) $row['status'],
             'schedule_mode' => (string) $row['schedule_mode'],
             'starts_at' => self::ts($row['starts_at']),
+            'next_starts_at' => $nextStartsAt,
+            'upcoming_occurrences' => $upcoming,
+            'recurrence' => $webinarCfg['recurrence'],
+            'qa_duration_min' => $webinarCfg['qa_duration_min'],
+            'has_deck' => is_string($row['deck_kb_item_id'] ?? null) && $row['deck_kb_item_id'] !== '',
+            'deck_page_count' => count($deckPages),
             'duration_min' => (int) $row['duration_min'],
             'timezone' => (string) $row['timezone'],
             'voice' => (string) $row['voice'],
@@ -352,11 +371,18 @@ final class WebinarFunnel
             );
         }
 
+        $nextStartsAt = WebinarSchedule::effectiveStartsAt($row);
+        $isWaiting = (string) $row['schedule_mode'] === Webinars::SCHEDULE_FIXED
+            && $nextStartsAt !== null
+            && $nextStartsAt > (time() + 90);
+
         return [
             'registration_id' => Uuid::fromBytes($regIdBytes)->toString(),
             'live_path' => $livePath,
             'live_url' => $liveUrl,
             'ics_path' => $icsPath,
+            'starts_at' => $nextStartsAt,
+            'is_waiting' => $isWaiting,
             'already_registered' => $already,
             'email_resent' => false,
         ];
@@ -553,11 +579,11 @@ final class WebinarFunnel
     public function sendDueReminders(?DateTimeImmutable $now = null): array
     {
         $now ??= new DateTimeImmutable('now', new DateTimeZone('UTC'));
-        $stats = ['day_before' => 0, 'hour_before' => 0, 'starting' => 0, 'replay' => 0];
+        $stats = ['day_before' => 0, 'hour_before' => 0, 'ten_min' => 0, 'starting' => 0, 'replay' => 0];
 
         $rows = $this->db->fetchAllAssociative(
             "SELECT r.id AS reg_id, r.email, r.first_name, r.reminder_mask,
-                    w.slug, w.title, w.status, w.starts_at, w.replay_json
+                    w.slug, w.title, w.status, w.schedule_mode, w.starts_at, w.timezone, w.duration_min, w.webinar_config_json, w.replay_json
              FROM webinar_registration r
              JOIN webinar w ON w.id = r.webinar_id
              WHERE r.source <> 'dry_run' AND w.status IN ('scheduled', 'live', 'ended')
@@ -583,13 +609,13 @@ final class WebinarFunnel
                 continue;
             }
 
-            if (!is_string($row['starts_at']) || $row['starts_at'] === '') {
+            $effectiveStartTs = WebinarSchedule::effectiveStartsAt($row, $now);
+            if ($effectiveStartTs === null) {
                 continue;
             }
-            $startsAt = new DateTimeImmutable($row['starts_at'], new DateTimeZone('UTC'));
-            $deltaSec = $startsAt->getTimestamp() - $now->getTimestamp();
+            $deltaSec = $effectiveStartTs - $now->getTimestamp();
 
-            if ($deltaSec <= 600 && $deltaSec >= -900 && ($mask & self::MASK_START) === 0) {
+            if ($deltaSec <= 120 && $deltaSec >= -900 && ($mask & self::MASK_START) === 0) {
                 $freshToken = bin2hex(random_bytes(24));
                 $this->db->update(
                     'webinar_registration',
@@ -608,6 +634,25 @@ final class WebinarFunnel
                 ]);
                 $this->setMask((string) $row['reg_id'], $mask | self::MASK_START);
                 $stats['starting']++;
+            } elseif ($deltaSec <= 600 && $deltaSec > 120 && ($mask & self::MASK_TEN_MIN) === 0) {
+                $freshToken = bin2hex(random_bytes(24));
+                $this->db->update(
+                    'webinar_registration',
+                    ['access_token_hash' => hash('sha256', $freshToken)],
+                    ['id' => (string) $row['reg_id']],
+                    ['id' => ParameterType::BINARY],
+                );
+                $directLiveUrl = $this->urls->forPath('/w/' . (string) $row['slug'] . '/live') . '?token=' . $freshToken;
+                $this->emails->sendTemplate((string) $row['email'], 'webinar.twig', [
+                    'locale' => 'fr-FR',
+                    'subject' => 'Dans 10 minutes : ' . $row['title'],
+                    'heading' => 'Votre webinaire commence dans 10 minutes',
+                    'body' => sprintf("Bonjour %s,\n\nLa salle d'attente de « %s » est ouverte. Rejoignez dès maintenant pour ne rien manquer.", (string) $row['first_name'], (string) $row['title']),
+                    'cta_label' => 'Rejoindre la salle d’attente',
+                    'url' => $directLiveUrl,
+                ]);
+                $this->setMask((string) $row['reg_id'], $mask | self::MASK_TEN_MIN);
+                $stats['ten_min']++;
             } elseif ($deltaSec <= 3600 && $deltaSec > 600 && ($mask & self::MASK_HOUR_BEFORE) === 0) {
                 $this->emails->sendTemplate((string) $row['email'], 'webinar.twig', [
                     'locale' => 'fr-FR',
@@ -752,8 +797,9 @@ final class WebinarFunnel
     /** @param array<string,mixed> $row @return array{filename:string,content:string} */
     private function buildIcs(array $row, string $url): array
     {
-        $start = is_string($row['starts_at']) && $row['starts_at'] !== ''
-            ? new DateTimeImmutable($row['starts_at'], new DateTimeZone('UTC'))
+        $effectiveTs = WebinarSchedule::effectiveStartsAt($row);
+        $start = $effectiveTs !== null
+            ? (new DateTimeImmutable('@' . $effectiveTs))->setTimezone(new DateTimeZone('UTC'))
             : (new DateTimeImmutable('now', new DateTimeZone('UTC')))->modify('+5 minutes');
         $end = $start->modify('+' . max(5, (int) $row['duration_min']) . ' minutes');
         $uid = Uuid::fromBytes($row['id'])->toString() . '@agent-formation';

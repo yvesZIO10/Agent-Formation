@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-    ArrowRight, Check, Clock, Download, ExternalLink, Globe, Lock, Mail, MessageSquare, Mic, Radio, X,
+    ArrowRight, Calendar, Check, CheckCircle2, Clock, Download, ExternalLink, FileText, Globe, Lock, Mail, MessageSquare, Mic, Presentation, Radio, Users, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -99,19 +99,26 @@ export function PublicWebinarPage() {
     }
 
     const isOnboarding = (webinar.agent_mode || 'sales') === 'onboarding';
-    const agentName = webinar.agent_name || (isOnboarding ? 'Alex' : 'Aria');
+    const isWebinar = (webinar.agent_mode || 'sales') === 'webinar';
+    const agentName = webinar.agent_name || (isOnboarding ? 'Alex' : isWebinar ? 'Clara' : 'Aria');
     const full = webinar.seats_left !== null && webinar.seats_left <= 0;
     const endedFixed = webinar.status === 'ended' && webinar.schedule_mode === 'fixed';
     const replay = webinar.has_replay && webinar.replay ? webinar.replay : null;
     const productHost = hostFromUrl(webinar.product_url, webinar.company?.name || webinar.slug);
+    const upcomingOccurrences = Array.isArray(webinar.upcoming_occurrences) ? webinar.upcoming_occurrences : [];
+    const nextOccurrence = upcomingOccurrences[0] || null;
+    const isScheduledWebinar = isWebinar && webinar.schedule_mode === 'fixed' && Boolean(nextOccurrence || webinar.next_starts_at);
     const planSteps = (webinar.demo_plan || '')
         .split('\n')
         .map((l) => l.trim())
         .filter(Boolean)
         .slice(0, 5);
-    const agendaItems = planSteps.length > 0
-        ? planSteps
-        : (webinar.agenda || []).filter((s) => s.kind !== 'cta').slice(0, 5).map((s) => s.title);
+    const deckAgenda = (webinar.agenda || []).filter((s) => s.kind !== 'cta').slice(0, 6).map((s) => s.title);
+    const agendaItems = isWebinar && deckAgenda.length > 0
+        ? deckAgenda
+        : planSteps.length > 0
+            ? planSteps
+            : deckAgenda;
 
     const register = async (e) => {
         e.preventDefault();
@@ -124,7 +131,7 @@ export function PublicWebinarPage() {
                 company_name: companyName.trim(),
             });
             const payload = res.data;
-            if (payload?.live_path) {
+            if (payload?.live_path && !payload?.is_waiting) {
                 const target = isEmbed
                     ? `${payload.live_path}${payload.live_path.includes('?') ? '&' : '?'}embed=1`
                     : payload.live_path;
@@ -132,7 +139,11 @@ export function PublicWebinarPage() {
                 return;
             }
             setConfirmation(payload);
-            toast.success(__('Personal access link sent by e-mail.'));
+            toast.success(
+                payload?.is_waiting
+                    ? __('Your seat is reserved! Calendar invite sent by e-mail.')
+                    : __('Personal access link sent by e-mail.'),
+            );
         } catch (err) {
             toast.error(humanError(err));
         } finally {
@@ -229,11 +240,13 @@ export function PublicWebinarPage() {
                             <span className="mr-1.5 size-1.5 rounded-full bg-success animate-pulse" />
                             {isOnboarding
                                 ? __('Guided onboarding with :agent', { agent: agentName })
-                                : __('Demo with :agent', { agent: agentName })}
+                                : isWebinar
+                                    ? __('Webinar with :agent', { agent: agentName })
+                                    : __('Demo with :agent', { agent: agentName })}
                         </Badge>
                     </div>
 
-                    {/* Clean Product Window Preview Card */}
+                    {/* Clean Product / Deck Preview Card */}
                     <div className="overflow-hidden rounded-2xl border border-stroke bg-surface shadow-float">
                         <div className="flex items-center justify-between border-b border-hairline bg-fill-1/60 px-4 py-2.5">
                             <div className="flex items-center gap-1.5">
@@ -242,8 +255,17 @@ export function PublicWebinarPage() {
                                 <span className="size-2.5 rounded-full bg-fill-3" />
                             </div>
                             <span className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-0.5 font-mono text-[11px] text-label-2 ring-1 ring-hairline">
-                                <Globe className="size-3 text-label-3" />
-                                {productHost}
+                                {isWebinar && webinar.has_deck ? (
+                                    <>
+                                        <FileText className="size-3 text-primary" />
+                                        <span className="font-sans">{__('PDF deck · :n slides', { n: webinar.deck_page_count || 1 })}</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Globe className="size-3 text-label-3" />
+                                        {productHost}
+                                    </>
+                                )}
                             </span>
                             <span className="w-8" aria-hidden />
                         </div>
@@ -251,20 +273,50 @@ export function PublicWebinarPage() {
                         <div className="grid gap-4 p-5 sm:p-6">
                             <div className="flex items-center gap-3">
                                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                                    <Mic className="size-5" />
+                                    {isWebinar ? <Presentation className="size-5" /> : <Mic className="size-5" />}
                                 </span>
                                 <div className="min-w-0">
                                     <p className="text-xs font-medium text-label-3">
-                                        {isOnboarding ? __('Interactive guided walkthrough of') : __('Live interactive demo of')}
+                                        {isOnboarding
+                                            ? __('Interactive guided walkthrough of')
+                                            : isWebinar
+                                                ? __('Interactive live webinar hosted by :agent', { agent: agentName })
+                                                : __('Live interactive demo of')}
                                     </p>
-                                    <p className="truncate text-sm font-semibold text-label-1">{productHost}</p>
+                                    <p className="truncate text-sm font-semibold text-label-1">
+                                        {isWebinar ? webinar.title : productHost}
+                                    </p>
                                 </div>
                             </div>
+
+                            {isScheduledWebinar && upcomingOccurrences.length > 0 && (
+                                <div className="grid gap-2 rounded-xl border border-primary/20 bg-primary/[0.04] p-3.5" data-testid="webinar-public-schedule">
+                                    <div className="flex items-center justify-between gap-2 text-xs">
+                                        <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+                                            <Calendar className="size-3.5" />
+                                            {upcomingOccurrences.length > 1 ? __('Next live sessions') : __('Scheduled session')}
+                                        </span>
+                                        {webinar.seats_left !== null && (
+                                            <span className="inline-flex items-center gap-1 text-label-2">
+                                                <Users className="size-3" />
+                                                {__(':n seat(s) left', { n: webinar.seats_left })}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {upcomingOccurrences.slice(0, 3).map((occ, idx) => (
+                                            <Badge key={occ.starts_at} variant={idx === 0 ? 'success' : 'outline'}>
+                                                {occ.local_label}
+                                            </Badge>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
 
                             {agendaItems.length > 0 && (
                                 <div className="grid gap-2 border-t border-hairline pt-4">
                                     <p className="text-xs font-medium text-label-3">
-                                        {isOnboarding ? __('Onboarding steps') : __('Demo walkthrough')}
+                                        {isOnboarding ? __('Onboarding steps') : isWebinar ? __('Webinar agenda') : __('Demo walkthrough')}
                                     </p>
                                     <ul className="grid gap-2">
                                         {agendaItems.map((line, i) => (
@@ -303,17 +355,21 @@ export function PublicWebinarPage() {
                         {confirmation ? (
                             <div className="grid gap-4" data-testid="webinar-registration-confirmed">
                                 <div className="flex items-center gap-2 text-primary">
-                                    <Mail className="size-5" />
-                                    <h1 className="text-xl font-semibold text-label-1">{__('Access link sent by e-mail')}</h1>
+                                    {confirmation.is_waiting ? <CheckCircle2 className="size-5" /> : <Mail className="size-5" />}
+                                    <h1 className="text-xl font-semibold text-label-1">
+                                        {confirmation.is_waiting ? __('Your seat is reserved!') : __('Access link sent by e-mail')}
+                                    </h1>
                                 </div>
                                 <p className="text-sm leading-relaxed text-muted-foreground">
-                                    {__('You are already registered with this e-mail address. For your security, a fresh personal link to the live demo has been sent to your inbox.')}
+                                    {confirmation.is_waiting
+                                        ? __('We sent your confirmation and calendar invite by e-mail. You will also receive automatic reminders before the webinar starts.')
+                                        : __('You are already registered with this e-mail address. For your security, a fresh personal link to the live demo has been sent to your inbox.')}
                                 </p>
                                 <div className="grid gap-2">
                                     {confirmation.live_path && (
-                                        <Button asChild className="w-full">
+                                        <Button asChild className="w-full" data-testid="open-waiting-room-btn">
                                             <Link to={isEmbed ? `${confirmation.live_path}&embed=1` : confirmation.live_path}>
-                                                {__('Join Call')} <ArrowRight className="size-4" />
+                                                {confirmation.is_waiting ? __('Open waiting room') : __('Join Call')} <ArrowRight className="size-4" />
                                             </Link>
                                         </Button>
                                     )}
@@ -377,7 +433,14 @@ export function PublicWebinarPage() {
                                 <Button type="submit" busy={submitting} disabled={full} className="mt-1 h-11 w-full text-sm font-semibold">
                                     {full
                                         ? __('Session full')
-                                        : <>{isOnboarding ? __('Start onboarding') : __('Join Call')} <ArrowRight className="size-4" /></>}
+                                        : <>
+                                            {isOnboarding
+                                                ? __('Start onboarding')
+                                                : isScheduledWebinar
+                                                    ? __('Reserve my seat')
+                                                    : __('Join Call')}
+                                            <ArrowRight className="size-4" />
+                                        </>}
                                 </Button>
 
                                 <p className="border-t border-hairline pt-4 text-xs text-label-3">
