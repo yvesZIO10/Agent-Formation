@@ -255,14 +255,14 @@ export function Webinars() {
 
     return (
         <>
-            <header className="mb-6 grid gap-3">
-                <div className="grid gap-1">
+            <header className="mb-6 flex items-start justify-between gap-4">
+                <div className="grid min-w-0 gap-1">
                     <h1 className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">{__('Demo agents')}</h1>
                     <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
                         {__('AI agents that run live product demos on your website 24/7, answer from your knowledge base and deliver scored lead summaries.')}
                     </p>
                 </div>
-                <div className="flex items-center gap-2" data-testid="webinars-header-actions">
+                <div className="flex shrink-0 items-center gap-2 pt-0.5" data-testid="webinars-header-actions">
                     <CreateDemoAgentDialog workspace={workspace} iconOnly onCreated={(w) => navigate(`/app/webinars/${w.id}`)} />
                     <Button
                         type="button"
