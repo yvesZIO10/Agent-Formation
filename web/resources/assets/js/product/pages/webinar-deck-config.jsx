@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import {
-    ChevronDown, ChevronRight, FileText, Globe, Layers, Loader2, Sparkles, Upload,
+    ChevronDown, ChevronRight, FileText, Globe, Layers, Loader2, Sparkles, Upload, Volume2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -42,6 +42,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
     const fileInputRef = useRef(null);
     const [uploading, setUploading] = useState(false);
     const [preparing, setPreparing] = useState(false);
+    const [renderingAudio, setRenderingAudio] = useState(false);
     const [expandedExtracted, setExpandedExtracted] = useState({});
 
     const { data: kbData, reload: reloadKb } = useResource(
@@ -58,8 +59,32 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
     const needsPdf = stageType === 'pdf_deck' || stageType === 'hybrid';
     const webinarCfg = meta.webinar_config || { deck_pages: [], qa_duration_min: 5, recurrence: { type: 'none', days: [2, 4], time: '17:00', skip_holidays: false } };
     const deckPages = Array.isArray(webinarCfg.deck_pages) ? webinarCfg.deck_pages : [];
+    const renderedAudioCount = deckPages.filter((p) => Boolean(p.audio_key)).length;
     const totalScriptSec = deckPages.reduce((sum, p) => sum + (Number(p.duration_sec) || 35), 0);
     const totalScriptMin = deckPages.length > 0 ? Math.max(1, Math.round(totalScriptSec / 60)) : 0;
+
+    const renderSlideAudio = async () => {
+        if (deckPages.length === 0) return;
+        setRenderingAudio(true);
+        try {
+            const res = await api('POST', `/api/workspaces/${workspace.id}/webinars/${webinar.id}/audio/render`, {});
+            if (res?.audio?.webinar_config) {
+                setMeta((m) => ({
+                    ...m,
+                    webinar_config: res.audio.webinar_config,
+                }));
+            }
+            await onReload?.();
+            toast.success(__('Synchronized host voice generated for :n/:total slides.', {
+                n: res?.audio?.rendered ?? deckPages.length,
+                total: res?.audio?.total ?? deckPages.length,
+            }));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setRenderingAudio(false);
+        }
+    };
 
     const updateWebinarConfig = (patch) => {
         setMeta((m) => ({
@@ -256,10 +281,30 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                     {webinar.deck_info.original_name || webinar.deck_info.title}
                                 </span>
                                 <Badge variant="outline">{__(':n slide(s)', { n: deckPages.length || webinar.deck_info.page_count })}</Badge>
+                                {renderedAudioCount > 0 && (
+                                    <Badge variant="success" className="gap-1" data-testid="webinar-audio-ready-badge">
+                                        <Volume2 className="size-3" />
+                                        {__(':n/:total audio ready', { n: renderedAudioCount, total: deckPages.length })}
+                                    </Badge>
+                                )}
                                 {totalScriptMin > 0 && (
                                     <span className="text-label-3">
                                         · {__('~ :min min spoken + :qa min Q&A', { min: totalScriptMin, qa: webinarCfg.qa_duration_min ?? 5 })}
                                     </span>
+                                )}
+                                {deckPages.length > 0 && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="ml-auto h-7 text-xs"
+                                        busy={renderingAudio}
+                                        onClick={renderSlideAudio}
+                                        data-testid="webinar-render-audio-btn"
+                                    >
+                                        <Volume2 className="size-3.5" />
+                                        {renderedAudioCount > 0 ? __('Re-synthesize voice') : __('Synthesize AI voice (1-to-N)')}
+                                    </Button>
                                 )}
                             </div>
                         )}

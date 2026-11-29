@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-    ArrowLeft, Calendar, Check, CheckCircle2, Clock, Download, ExternalLink, FileText, Globe, GraduationCap, Hand, Link2, Loader2, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Presentation, Radio, RefreshCw, Sparkles, Users, X,
+    ArrowLeft, Calendar, Check, CheckCircle2, Clock, Download, ExternalLink, FileText, Globe, GraduationCap, Hand, HelpCircle, Link2, Loader2, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Presentation, Radio, RefreshCw, Send, Sparkles, ThumbsUp, Users, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -13,6 +13,7 @@ import {
     ChatAssistantTurn, ChatComposer, ChatHeader, ChatMessageActions, ChatStreamingDots, ChatThreadViewport, ChatUserBubble,
 } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
+import { Input } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';
 import { LivePollOverlay } from './demo-live-config';
@@ -332,6 +333,25 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [currentDeckPage, setCurrentDeckPage] = useState(1);
     const [deckHighlightNote, setDeckHighlightNote] = useState('');
 
+    // Multi-attendee synchronized broadcast & Live Upvoted Q&A state (Lot 3)
+    const [onlineCount, setOnlineCount] = useState(1);
+    const [broadcastPhase, setBroadcastPhase] = useState('presenting');
+    const [syncAudioEnabled, setSyncAudioEnabled] = useState(true);
+    const [qaQuestions, setQaQuestions] = useState([]);
+    const [qaDraft, setQaDraft] = useState('');
+    const [submittingQa, setSubmittingQa] = useState(false);
+    const [answeringQa, setAnsweringQa] = useState(false);
+    const [playingAudioUrl, setPlayingAudioUrl] = useState(null);
+    const broadcastAudioRef = useRef(null);
+    const currentDeckPageRef = useRef(1);
+    currentDeckPageRef.current = currentDeckPage;
+    const broadcastPhaseRef = useRef('presenting');
+    broadcastPhaseRef.current = broadcastPhase;
+    const syncAudioEnabledRef = useRef(true);
+    syncAudioEnabledRef.current = syncAudioEnabled;
+    const lastSlideAudioRef = useRef('');
+    const playedAnswersRef = useRef(new Set());
+
     // Split-pane UI state — Conversation tab is active by default for a genuine chat-first experience
     const [railTab, setRailTab] = useState('chat'); // chat | resources
     const [polls, setPolls] = useState({});
@@ -404,6 +424,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 setActiveStage(d.webinar?.active_stage || (d.webinar?.stage_type === 'pdf_deck' ? 'pdf_deck' : 'live_app'));
                 setCurrentDeckPage(1);
                 setDeckHighlightNote('');
+                if ((d.webinar?.agent_mode || 'sales') === 'webinar') {
+                    setRailTab('qa');
+                }
                 if (!dryRun && d.webinar?.waiting_until && d.webinar.waiting_until > Math.floor(Date.now() / 1000) + 15) {
                     setPhase('waiting');
                 }
@@ -595,6 +618,169 @@ export function WebinarLiveRoom({ dryRun = false }) {
             t.enabled = !(muted || paused);
         });
     }, [muted, paused, liveState]);
+
+    // Synchronized 1-to-N Webinar Broadcast Heartbeat & Live Q&A Sync (Lot 3)
+    const playBroadcastAudio = useCallback((url, offsetSec = 0) => {
+        if (!url || !syncAudioEnabledRef.current) return;
+        const el = broadcastAudioRef.current;
+        if (!el) return;
+        try {
+            if (el.getAttribute('data-src') !== url) {
+                el.setAttribute('data-src', url);
+                el.src = url;
+                if (offsetSec > 1) {
+                    el.onloadedmetadata = () => {
+                        try {
+                            if (el.duration && offsetSec < el.duration - 1) {
+                                el.currentTime = offsetSec;
+                            }
+                        } catch { /* ignore */ }
+                    };
+                }
+            }
+            setPlayingAudioUrl(url);
+            el.play().catch(() => {});
+        } catch { /* ignore autoplay restriction */ }
+    }, []);
+
+    useEffect(() => {
+        if (broadcastAudioRef.current) {
+            broadcastAudioRef.current.muted = !syncAudioEnabled;
+        }
+    }, [syncAudioEnabled]);
+
+    useEffect(() => {
+        if (phase !== 'room' || !room || roomAgentMode !== 'webinar' || concluded) {
+            return undefined;
+        }
+        let alive = true;
+        let firstTick = true;
+
+        const runSync = async () => {
+            try {
+                const res = await api('POST', `${apiPrefix}/sync`, {
+                    ...(dryRun ? {} : { token }),
+                    watched_delta_sec: firstTick ? 0 : 3,
+                    current_slide: currentDeckPageRef.current,
+                    phase: broadcastPhaseRef.current,
+                });
+                firstTick = false;
+                if (!alive || !res?.data) return;
+                const s = res.data;
+                if (typeof s.online_attendees === 'number') {
+                    setOnlineCount(s.online_attendees);
+                }
+                if (s.phase) {
+                    setBroadcastPhase(s.phase);
+                }
+                if (Array.isArray(s.questions)) {
+                    setQaQuestions(s.questions);
+                    // Play newly answered spoken Q&A audio once across all connected attendees.
+                    const freshAnswered = s.questions.find(
+                        (q) => q.status === 'answered' && q.answer_audio_url && !playedAnswersRef.current.has(q.id),
+                    );
+                    if (freshAnswered) {
+                        playedAnswersRef.current.add(freshAnswered.id);
+                        if (!firstTick) {
+                            playBroadcastAudio(freshAnswered.answer_audio_url, 0);
+                        }
+                    }
+                }
+                if (!dryRun && s.has_synthesized_audio && s.phase === 'presenting') {
+                    if (typeof s.current_page === 'number' && s.current_page >= 1) {
+                        setCurrentDeckPage(s.current_page);
+                    }
+                    if (s.slide_audio_url && lastSlideAudioRef.current !== s.slide_audio_url) {
+                        lastSlideAudioRef.current = s.slide_audio_url;
+                        playBroadcastAudio(s.slide_audio_url, Number(s.slide_offset_sec) || 0);
+                    }
+                }
+                if (s.shared_browser?.stream_url && !browserSessionRef.current) {
+                    setBrowserSession((cur) => cur || s.shared_browser);
+                }
+            } catch {
+                // Silent heartbeat retry on next tick.
+            }
+        };
+
+        runSync();
+        const timer = setInterval(runSync, 3000);
+        return () => {
+            alive = false;
+            clearInterval(timer);
+        };
+    }, [apiPrefix, concluded, dryRun, phase, playBroadcastAudio, room, roomAgentMode, token]);
+
+    const submitQaQuestion = async (e) => {
+        e?.preventDefault();
+        const q = qaDraft.trim();
+        if (q.length < 4 || submittingQa) return;
+        setSubmittingQa(true);
+        try {
+            const res = await api('POST', `${apiPrefix}/questions`, {
+                ...(dryRun ? {} : { token }),
+                question: q,
+            });
+            const d = res?.data;
+            if (Array.isArray(d?.questions)) {
+                setQaQuestions(d.questions);
+            }
+            if (d?.accepted === false) {
+                toast.warning(__('Your message was filtered by anti-spam moderation.'));
+            } else if (d?.merged) {
+                setQaDraft('');
+                toast.success(__('Similar question already asked — your upvote (+1) was added!'));
+            } else {
+                setQaDraft('');
+                toast.success(__('Question added to live Q&A.'));
+            }
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setSubmittingQa(false);
+        }
+    };
+
+    const upvoteQaQuestion = async (qid) => {
+        try {
+            const res = await api('POST', `${apiPrefix}/questions/${encodeURIComponent(qid)}/upvote`, {
+                ...(dryRun ? {} : { token }),
+            });
+            if (Array.isArray(res?.data?.questions)) {
+                setQaQuestions(res.data.questions);
+            }
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
+
+    const answerTopQaQuestion = async (qid = null) => {
+        if (answeringQa) return;
+        setAnsweringQa(true);
+        try {
+            const res = await api('POST', `${apiPrefix}/questions/answer-next`, {
+                ...(dryRun ? {} : { token }),
+                ...(qid ? { question_id: qid } : {}),
+            });
+            if (Array.isArray(res?.data?.questions)) {
+                setQaQuestions(res.data.questions);
+            }
+            const answered = res?.data?.answered;
+            if (answered) {
+                playedAnswersRef.current.add(answered.id);
+                if (answered.answer_audio_url) {
+                    playBroadcastAudio(answered.answer_audio_url, 0);
+                }
+                toast.success(__(':agent answered :name live!', { agent: agentName, name: answered.author_name }));
+            } else {
+                toast.info(__('No pending question left to answer.'));
+            }
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setAnsweringQa(false);
+        }
+    };
 
     // Live countdown timer while in room & not concluded/paused.
     useEffect(() => {
@@ -1300,8 +1486,31 @@ export function WebinarLiveRoom({ dryRun = false }) {
                     ? 'from-amber-400 via-primary to-sky-400'
                     : 'from-emerald-400/80 via-primary/70 to-teal-400/80';
 
+    const pendingQaCount = qaQuestions.filter((q) => q.status === 'pending').length;
+
     const railTabs = (
         <div className="flex items-center gap-1" role="tablist">
+            {isWebinar && (
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={railTab === 'qa'}
+                    onClick={() => setRailTab('qa')}
+                    data-testid="dock-tab-qa"
+                    className={cn(
+                        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
+                        railTab === 'qa' ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                    )}
+                >
+                    <HelpCircle className="size-3.5" />
+                    {__('Q&A')}
+                    {qaQuestions.length > 0 && (
+                        <span className="rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold tabular-nums text-primary">
+                            {qaQuestions.length}
+                        </span>
+                    )}
+                </button>
+            )}
             <button
                 type="button"
                 role="tab"
@@ -1397,6 +1606,24 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 )}
                 right={(
                     <div className="flex items-center gap-2">
+                        {isWebinar && (
+                            <>
+                                <Badge variant="outline" className="h-7 gap-1.5 px-2.5 text-xs font-medium tabular-nums" data-testid="webinar-online-count">
+                                    <Users className="size-3 text-primary" />
+                                    {__(':n online', { n: onlineCount })}
+                                </Badge>
+                                <Tooltip label={syncAudioEnabled ? __('Mute broadcast audio') : __('Unmute broadcast audio')} side="bottom">
+                                    <IconButton
+                                        size="sm"
+                                        label={syncAudioEnabled ? __('Mute broadcast audio') : __('Unmute broadcast audio')}
+                                        onClick={() => setSyncAudioEnabled((v) => !v)}
+                                        data-testid="webinar-audio-toggle"
+                                    >
+                                        {syncAudioEnabled ? <Volume2 /> : <VolumeX />}
+                                    </IconButton>
+                                </Tooltip>
+                            </>
+                        )}
                         <span className="hidden items-center gap-1 rounded-full border border-hairline bg-fill-1/60 px-2.5 py-1 text-xs text-label-2 tabular-nums sm:inline-flex">
                             <Clock className="size-3.5 text-label-3" />
                             {__(':time left', { time: formatMmSs(remainingSec) })}
@@ -1798,6 +2025,141 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             </p>
                         )}
                     </div>
+
+                    {/* Hidden synchronized audio element for TTS slide & Q&A broadcast */}
+                    <audio
+                        ref={broadcastAudioRef}
+                        className="hidden"
+                        onEnded={() => setPlayingAudioUrl(null)}
+                    />
+
+                    {/* TAB 0 (WEBINAR MODE): LIVE UPVOTED Q&A WITH SPOKEN ANSWERS BY NAME */}
+                    {isWebinar && railTab === 'qa' && (
+                        <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="webinar-qa-panel">
+                            {pendingQaCount > 0 && (
+                                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline bg-primary/[0.04] px-3.5 py-2">
+                                    <span className="text-xs font-medium text-label-2">
+                                        {__(':n question(s) waiting', { n: pendingQaCount })}
+                                    </span>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        className="h-7 text-xs"
+                                        busy={answeringQa}
+                                        onClick={() => answerTopQaQuestion()}
+                                        data-testid="qa-answer-next-btn"
+                                    >
+                                        <Sparkles className="size-3" />
+                                        {__('Answer top question')}
+                                    </Button>
+                                </div>
+                            )}
+
+                            <div className="subtle-scroll flex-1 overflow-y-auto p-3.5">
+                                {qaQuestions.length === 0 ? (
+                                    <div className="my-8 grid justify-items-center gap-2 text-center">
+                                        <span className="grid size-10 place-items-center rounded-full bg-fill-1 text-label-3">
+                                            <HelpCircle className="size-4" />
+                                        </span>
+                                        <p className="max-w-[260px] text-xs leading-relaxed text-label-3">
+                                            {__('Ask your question below or upvote others. :agent answers the most popular questions out loud by name.', { agent: agentName })}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className="grid gap-2.5">
+                                        {qaQuestions.map((q) => {
+                                            const isAnswered = q.status === 'answered';
+                                            return (
+                                                <div
+                                                    key={q.id}
+                                                    className={cn(
+                                                        'grid gap-2 rounded-xl border p-3 text-xs transition-colors',
+                                                        isAnswered ? 'border-primary/25 bg-primary/[0.03]' : 'border-hairline bg-surface',
+                                                    )}
+                                                    data-testid="qa-question-card"
+                                                >
+                                                    <div className="flex items-start gap-2.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => upvoteQaQuestion(q.id)}
+                                                            aria-pressed={Boolean(q.my_vote)}
+                                                            data-testid="qa-upvote-btn"
+                                                            className={cn(
+                                                                'flex shrink-0 flex-col items-center justify-center rounded-lg border px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors',
+                                                                q.my_vote
+                                                                    ? 'border-primary bg-primary text-primary-foreground'
+                                                                    : 'border-hairline bg-fill-1/60 text-label-2 hover:border-stroke hover:text-label-1',
+                                                            )}
+                                                        >
+                                                            <ThumbsUp className="mb-0.5 size-3" />
+                                                            {q.upvotes}
+                                                        </button>
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                                <span className="font-semibold text-label-1">{q.author_name}</span>
+                                                                {isAnswered && <Badge variant="success" className="h-4 px-1.5 text-[10px]">{__('Answered')}</Badge>}
+                                                                {q.merged_count > 0 && (
+                                                                    <span className="text-[10px] text-label-3">
+                                                                        · {__('+:n similar', { n: q.merged_count })}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <p className="mt-1 leading-relaxed text-label-1">{q.question}</p>
+                                                        </div>
+                                                    </div>
+
+                                                    {q.answer_text && (
+                                                        <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-label-2" data-testid="qa-answer-box">
+                                                            <div className="mb-1 flex items-center justify-between gap-2">
+                                                                <span className="font-semibold text-primary">{agentName}</span>
+                                                                {q.answer_audio_url && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => playBroadcastAudio(q.answer_audio_url, 0)}
+                                                                        className="inline-flex items-center gap-1 rounded-full border border-hairline bg-fill-1 px-2 py-0.5 text-[10px] font-medium text-label-1 hover:bg-fill-2"
+                                                                        data-testid="qa-play-audio-btn"
+                                                                    >
+                                                                        <Volume2 className="size-3 text-primary" />
+                                                                        {playingAudioUrl === q.answer_audio_url ? __('Playing…') : __('Listen')}
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                            <p className="leading-relaxed">{q.answer_text}</p>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+
+                            <form onSubmit={submitQaQuestion} className="shrink-0 border-t border-hairline bg-surface p-3">
+                                <div className="flex items-center gap-2">
+                                    <Input
+                                        type="text"
+                                        value={qaDraft}
+                                        onChange={(e) => setQaDraft(e.target.value)}
+                                        placeholder={__('Ask a question to :agent…', { agent: agentName })}
+                                        maxLength={500}
+                                        disabled={Boolean(concluded) || submittingQa}
+                                        data-testid="qa-question-input"
+                                        className="h-9 min-w-0 flex-1 text-xs"
+                                    />
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        className="h-9 shrink-0 rounded-xl px-3"
+                                        busy={submittingQa}
+                                        disabled={qaDraft.trim().length < 4 || Boolean(concluded)}
+                                        data-testid="qa-submit-btn"
+                                    >
+                                        <Send className="size-3.5" />
+                                    </Button>
+                                </div>
+                            </form>
+                        </div>
+                    )}
 
                     {/* TAB 1: NATIVE CONVERSATION THREAD (ChatThreadViewport + ChatUserBubble + ChatAssistantTurn + ChatComposer) */}
                     {railTab === 'chat' && (

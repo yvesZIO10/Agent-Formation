@@ -9,6 +9,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Laminas\Diactoros\Stream;
+use Learning\Application\WebinarBroadcastService;
 use Learning\Application\WebinarDeckService;
 use Learning\Application\Webinars;
 use Presentation\AccessControls\Permission;
@@ -34,6 +35,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/slides', method: RequestMethod::PUT)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/deck/prepare', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/audio/render', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/duplicate', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/replay', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/analytics', method: RequestMethod::GET)]
@@ -44,6 +46,7 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
         private WorkspaceAccessControl $ac,
         private Webinars $webinars,
         private WebinarDeckService $deckService,
+        private WebinarBroadcastService $broadcast,
     ) {
     }
 
@@ -86,6 +89,20 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
             return new JsonResponse([
                 'data' => $updated,
                 'deck' => $prepared,
+            ], headers: ['Cache-Control' => 'no-store']);
+        }
+
+        if ($method === RequestMethod::POST->value && str_ends_with($path, '/audio/render')) {
+            try {
+                $rendered = $this->broadcast->renderSlideAudio($workspace, (string) $wid);
+            } catch (InvalidArgumentException|\RuntimeException $e) {
+                throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'webinar_audio_render_failed');
+            }
+            $updated = $this->webinars->find($workspace, (string) $wid);
+
+            return new JsonResponse([
+                'data' => $updated,
+                'audio' => $rendered,
             ], headers: ['Cache-Control' => 'no-store']);
         }
 

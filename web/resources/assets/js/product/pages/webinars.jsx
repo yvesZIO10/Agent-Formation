@@ -789,10 +789,13 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
     );
 
     const isOnboarding = (webinar?.agent_mode || 'sales') === 'onboarding';
+    const isWebinar = (webinar?.agent_mode || 'sales') === 'webinar';
     const report = data?.data ?? null;
     const topObjections = report?.top_objections ?? [];
     const topQuestions = report?.top_questions ?? [];
     const stepDropoff = report?.step_dropoff ?? [];
+    const slideRetention = report?.slide_retention ?? [];
+    const webinarQuestions = report?.webinar_questions ?? [];
     const metrics = report?.metrics ?? {
         registrations: webinar.registrations_count ?? 0,
         attendees: webinar.attendees_count ?? 0,
@@ -830,15 +833,23 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
             { key: 'links_shared', label: __('Resources shared'), hint: __('Sent by the instructor during the session'), count: funnel.links_shared },
             { key: 'links_opened', label: __('Resources opened'), hint: __('Clicked by the learner'), count: funnel.links_opened },
         ]
-        : [
-            { key: 'page_visits', label: __('Page visits'), hint: __('Demo page or embed opened'), count: funnel.page_visits },
-            { key: 'form_started', label: __('Form started'), hint: __('Visitor began entering details'), count: funnel.form_started },
-            { key: 'leads_captured', label: __('Leads captured'), hint: __('Form submitted'), count: funnel.leads_captured },
-            { key: 'demos', label: __('Demos'), hint: __('Joined the live AI agent'), count: funnel.demos },
-            { key: 'engaged_demos', label: __('Engaged demos'), hint: __('2+ minutes or active Q&A'), count: funnel.engaged_demos },
-            { key: 'links_shared', label: __('Smart links shared'), hint: __('Sent by the agent during the call'), count: funnel.links_shared },
-            { key: 'links_opened', label: __('Smart links opened'), hint: __('Clicked by the prospect'), count: funnel.links_opened },
-        ];
+        : isWebinar
+            ? [
+                { key: 'page_visits', label: __('Page visits'), hint: __('Webinar registration page viewed'), count: funnel.page_visits },
+                { key: 'leads_captured', label: __('Registrants'), hint: __('Seat reserved'), count: funnel.leads_captured },
+                { key: 'demos', label: __('Attendees'), hint: __('Joined the live webinar room'), count: funnel.demos },
+                { key: 'stayed_for_qa', label: __('Stayed for Q&A'), hint: __('Present during the live Q&A block'), count: funnel.stayed_for_qa ?? metrics.stayed_for_qa ?? 0 },
+                { key: 'links_opened', label: __('CTA & links clicked'), hint: __('Clicked final CTA or shared link'), count: funnel.links_opened },
+            ]
+            : [
+                { key: 'page_visits', label: __('Page visits'), hint: __('Demo page or embed opened'), count: funnel.page_visits },
+                { key: 'form_started', label: __('Form started'), hint: __('Visitor began entering details'), count: funnel.form_started },
+                { key: 'leads_captured', label: __('Leads captured'), hint: __('Form submitted'), count: funnel.leads_captured },
+                { key: 'demos', label: __('Demos'), hint: __('Joined the live AI agent'), count: funnel.demos },
+                { key: 'engaged_demos', label: __('Engaged demos'), hint: __('2+ minutes or active Q&A'), count: funnel.engaged_demos },
+                { key: 'links_shared', label: __('Smart links shared'), hint: __('Sent by the agent during the call'), count: funnel.links_shared },
+                { key: 'links_opened', label: __('Smart links opened'), hint: __('Clicked by the prospect'), count: funnel.links_opened },
+            ];
     const maxFunnel = Math.max(1, ...funnelSteps.map((s) => s.count));
 
     const registrants = report?.registrants ?? [];
@@ -915,6 +926,29 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                             <p className="text-xs text-label-2">{__('Questions asked')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.questions_count ?? 0}</p>
                             <p className="mt-0.5 text-xs text-label-3">{__('Answered live from KB')}</p>
+                        </Card>
+                    </>
+                ) : isWebinar ? (
+                    <>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Registrants')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.registrations ?? 0}</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__(':n attended (:rate%)', { n: metrics.attendees ?? 0, rate: metrics.show_up_rate ?? 0 })}</p>
+                        </Card>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Stayed for Q&A')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.stayed_for_qa ?? 0}</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__(':rate% of live attendees', { rate: metrics.qa_retention_rate ?? 0 })}</p>
+                        </Card>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('Live Q&A questions')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.questions_count ?? 0}</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__('Avg. watch time: :min min', { min: metrics.avg_duration_min })}</p>
+                        </Card>
+                        <Card className="p-4">
+                            <p className="text-xs text-label-2">{__('CTA clicks')}</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.cta_clicks ?? 0}</p>
+                            <p className="mt-0.5 text-xs text-label-3">{__(':rate% conversion rate', { rate: metrics.cta_rate ?? 0 })}</p>
                         </Card>
                     </>
                 ) : (
@@ -1024,17 +1058,90 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                 </div>
             )}
 
-            {/* Demo / Onboarding Funnel Card */}
+            {/* Webinar Per-Slide Retention Curve (Lot 3) */}
+            {isWebinar && slideRetention.length > 0 && (
+                <Card className="grid gap-4 p-5 sm:p-6" data-testid="webinar-retention-card">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
+                                <Presentation className="size-4 text-primary" />{__('Retention by slide')}
+                            </h2>
+                            <p className="text-xs text-muted-foreground">
+                                {__('Track audience retention slide by slide and spot exactly where attendees drop off.')}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="grid gap-2.5">
+                        {slideRetention.map((sr) => (
+                            <div key={sr.page} className="grid items-center gap-2 sm:grid-cols-[220px_1fr_110px]">
+                                <div className="min-w-0">
+                                    <p className="truncate text-sm font-medium text-label-1">#{sr.page} · {sr.title}</p>
+                                    <p className="text-[11px] text-label-3">{__(':n attendee(s)', { n: sr.viewers })}</p>
+                                </div>
+                                <div className="h-5 overflow-hidden rounded-md bg-fill-1">
+                                    {sr.pct > 0 && (
+                                        <div
+                                            className="h-full rounded-md bg-primary/80 transition-[width] duration-300"
+                                            style={{ width: `${Math.max(4, sr.pct)}%` }}
+                                        />
+                                    )}
+                                </div>
+                                <div className="flex items-baseline justify-end gap-2 text-xs tabular-nums">
+                                    <span className="font-semibold text-label-1">{sr.pct}%</span>
+                                    {sr.dropoff_pct > 0 && (
+                                        <span className="text-destructive">−{sr.dropoff_pct}%</span>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </Card>
+            )}
+
+            {/* Webinar Live Q&A Ledger (Lot 3) */}
+            {isWebinar && webinarQuestions.length > 0 && (
+                <Card className="grid gap-3 p-5 sm:p-6" data-testid="webinar-qa-insights-card">
+                    <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
+                        <HelpCircle className="size-4 text-primary" />{__('Live Q&A questions')} ({webinarQuestions.length})
+                    </h2>
+                    <div className="grid gap-2.5">
+                        {webinarQuestions.map((wq) => (
+                            <div key={wq.id} className="grid gap-1.5 rounded-xl border border-hairline bg-fill-1/35 p-3.5 text-xs">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                        <Badge variant="outline">+{wq.upvotes}</Badge>
+                                        <span className="font-semibold text-label-1">{wq.author_name}</span>
+                                    </div>
+                                    <Badge variant={wq.status === 'answered' ? 'success' : 'default'}>
+                                        {wq.status === 'answered' ? __('Answered') : __('Pending')}
+                                    </Badge>
+                                </div>
+                                <p className="text-sm font-medium text-label-1">{wq.question}</p>
+                                {wq.answer_text && (
+                                    <p className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs leading-relaxed text-label-2">
+                                        {wq.answer_text}
+                                    </p>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </Card>
+            )}
+
+            {/* Demo / Onboarding / Webinar Funnel Card */}
             <Card className="grid gap-4 p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 className="flex items-center gap-2 text-base font-semibold">
-                            <TrendingUp className="size-4 text-primary" />{isOnboarding ? __('Onboarding funnel') : __('Demo funnel')}
+                            <TrendingUp className="size-4 text-primary" />
+                            {isOnboarding ? __('Onboarding funnel') : isWebinar ? __('Webinar funnel') : __('Demo funnel')}
                         </h2>
                         <p className="text-xs text-muted-foreground">
                             {isOnboarding
                                 ? __('From session launch to resources opened and mastery validation.')
-                                : __('From first website visit to smart link opened.')}
+                                : isWebinar
+                                    ? __('From registration page visit to live attendance, Q&A and CTA clicks.')
+                                    : __('From first website visit to smart link opened.')}
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1077,7 +1184,8 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                     })}
                 </div>
 
-                {/* Score Mix Bar */}
+                {/* Score Mix Bar (hidden in pure Webinar mode when no scoring is used) */}
+                {!isWebinar && (
                 <div className="grid gap-2 border-t border-hairline pt-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-medium text-label-2">{isOnboarding ? __('Mastery breakdown') : __('Score mix of demos')}</span>
@@ -1106,15 +1214,17 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                         )}
                     </div>
                 </div>
+                )}
             </Card>
 
-            {/* Lead List */}
+            {/* Lead / Learner / Attendee List */}
             {report && (
                 <Card className="grid gap-4 p-5 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-base font-semibold">
-                            {isOnboarding ? __('Guided learners') : __('Captured leads')} ({filteredLeads.length})
+                            {isOnboarding ? __('Guided learners') : isWebinar ? __('Webinar attendees') : __('Captured leads')} ({filteredLeads.length})
                         </h3>
+                        {!isWebinar && (
                         <div className="flex flex-wrap items-center gap-1">
                             {[
                                 ['all', __('All')],
@@ -1135,6 +1245,7 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                                 </button>
                             ))}
                         </div>
+                        )}
                     </div>
 
                     {filteredLeads.length === 0 ? (
@@ -1142,7 +1253,9 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                             {registrants.length === 0
                                 ? (isOnboarding
                                     ? __('No learner yet. Activate this onboarding agent so employees can launch it from the Catalogue or a course.')
-                                    : __('No lead yet. Activate your agent and install the embed script on your website or share the direct demo link.'))
+                                    : isWebinar
+                                        ? __('No registrant yet. Activate and share your webinar registration link.')
+                                        : __('No lead yet. Activate your agent and install the embed script on your website or share the direct demo link.'))
                                 : __('No lead matches this score filter.')}
                         </p>
                     ) : (
@@ -1150,9 +1263,9 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                             <table className="w-full text-left text-sm">
                                 <thead className="border-b border-hairline text-xs text-label-3">
                                     <tr>
-                                        <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Learner') : __('Prospect')}</th>
-                                        <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Mastery score') : __('Qualification score')}</th>
-                                        <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Session') : __('Demo')}</th>
+                                        <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Learner') : isWebinar ? __('Attendee') : __('Prospect')}</th>
+                                        <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Mastery score') : isWebinar ? __('Watch progress') : __('Qualification score')}</th>
+                                        <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Session') : isWebinar ? __('Q&A / CTA') : __('Demo')}</th>
                                         <th className="py-2 pr-3 font-medium">{__('AI summary')}</th>
                                         <th className="py-2 text-right font-medium">{__('Details')}</th>
                                     </tr>
@@ -1169,12 +1282,32 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                                                 <p className="text-xs text-label-3">{r.email}{r.company_name ? ` · ${r.company_name}` : ''}</p>
                                             </td>
                                             <td className="py-3 pr-3">
-                                                {tierBadge(r.qualification_tier, r.qualification_score, isOnboarding)}
+                                                {isWebinar ? (
+                                                    <div className="text-xs">
+                                                        {r.attended_at ? (
+                                                            <>
+                                                                <span className="font-semibold text-label-1 tabular-nums">{r.watch_pct ?? 0}%</span>
+                                                                <span className="text-label-3">
+                                                                    {r.watch_seconds > 0 ? ` · ${Math.max(1, Math.round(r.watch_seconds / 60))} min` : ''}
+                                                                    {r.max_slide_seen > 0 ? ` · #${r.max_slide_seen}` : ''}
+                                                                </span>
+                                                            </>
+                                                        ) : (
+                                                            <Badge variant="outline">{__('Registered')}</Badge>
+                                                        )}
+                                                    </div>
+                                                ) : tierBadge(r.qualification_tier, r.qualification_score, isOnboarding)}
                                             </td>
                                             <td className="py-3 pr-3 text-xs text-label-2">
-                                                {r.attended_at
+                                                {isWebinar ? (
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {r.stayed_for_qa && <Badge variant="outline">{__('Q&A')}</Badge>}
+                                                        {r.cta_clicked_at && <Badge variant="success">{__('CTA')}</Badge>}
+                                                        {!r.stayed_for_qa && !r.cta_clicked_at && <span className="text-label-3">—</span>}
+                                                    </div>
+                                                ) : (r.attended_at
                                                     ? (r.duration_sec > 0 ? `${Math.max(1, Math.round(r.duration_sec / 60))} min` : __('Attended'))
-                                                    : <span className="text-label-3">—</span>}
+                                                    : <span className="text-label-3">—</span>)}
                                             </td>
                                             <td className="max-w-xs py-3 pr-3 text-xs text-label-2">
                                                 <p className="line-clamp-2">{r.ai_summary?.overview || __('Waiting for call completion…')}</p>

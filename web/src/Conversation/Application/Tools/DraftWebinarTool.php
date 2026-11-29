@@ -30,20 +30,37 @@ final class DraftWebinarTool implements ConversationTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Prépare ou met à jour un webinaire live complet avec son conducteur (diapositives éditoriales, démos vidéo de la bibliothèque, sondages interactifs, carte CTA), "
-                . "les notes de l'animateur IA GPT-Live, la planification et la page d'inscription publique (/w/slug). "
-                . "Utilise cet outil dès que le créateur demande de préparer un webinaire, une démo produit live ou un webinar funnel.",
+            'description' => "Prépare ou met à jour un Agent Live complet dans l'un des 3 modes unifiés : "
+                . "(1) `sales` : agent de démo commerciale produit en direct 24/7 ; "
+                . "(2) `onboarding` : instructeur produit IA pour l'onboarding employés E-learning ou SaaS (étapes guidées avec passage de relais, validation automatique de leçon, zéro pitch commercial) ; "
+                . "(3) `webinar` : webinaire automatisé sur support PDF / lien web / hybride avec programmation fixe ou récurrente et Q&A live. "
+                . "Utilise cet outil dès que le créateur demande de préparer une démo live, un agent d'onboarding guidé ou un webinaire.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
-                    'webinar_id' => ['type' => 'string', 'description' => 'UUID optionnel d’un webinaire existant à mettre à jour (sinon crée un nouveau brouillon).'],
-                    'title' => ['type' => 'string', 'description' => 'Titre accrocheur du webinaire (max 160 caractères).'],
-                    'subtitle' => ['type' => 'string', 'description' => 'Promesse en une phrase pour la page d’inscription.'],
+                    'webinar_id' => ['type' => 'string', 'description' => 'UUID optionnel d’un agent existant à mettre à jour (sinon crée un nouveau brouillon).'],
+                    'agent_mode' => ['type' => 'string', 'enum' => Webinars::AGENT_MODES, 'description' => 'Mode de l’agent Live : sales (démo commerciale), onboarding (instructeur E-learning/SaaS) ou webinar (webinaire deck/lien).'],
+                    'stage_type' => ['type' => 'string', 'enum' => Webinars::STAGE_TYPES, 'description' => 'Scène affichée : live_app (logiciel/lien web), pdf_deck (document PDF) ou hybrid (PDF + logiciel).'],
+                    'visibility' => ['type' => 'string', 'enum' => Webinars::VISIBILITIES, 'description' => 'public (lien ouvert), workspace (E-learning interne uniquement, défaut pour onboarding) ou both (E-learning + lien SaaS externe).'],
+                    'title' => ['type' => 'string', 'description' => 'Titre accrocheur de la session (max 160 caractères).'],
+                    'subtitle' => ['type' => 'string', 'description' => 'Promesse en une phrase pour la page d’accueil.'],
                     'description' => ['type' => 'string', 'description' => 'Description complète affichée sur la page d’inscription.'],
-                    'schedule_mode' => ['type' => 'string', 'enum' => Webinars::SCHEDULE_MODES, 'description' => 'fixed (heure fixe), evergreen (à la demande) ou both.'],
+                    'product_url' => ['type' => 'string', 'description' => 'URL HTTPS de l’application ou du support web à piloter en direct (optionnelle pour un webinaire PDF).'],
+                    'agent_name' => ['type' => 'string', 'description' => 'Prénom de l’agent IA (ex. Aria en commercial, Alex en onboarding, Clara en webinaire).'],
+                    'language' => ['type' => 'string', 'description' => 'Langue principale (fr, en, es, de, it, pt, nl).'],
+                    'schedule_mode' => ['type' => 'string', 'enum' => Webinars::SCHEDULE_MODES, 'description' => 'fixed (date unique ou récurrente), evergreen (à la demande) ou both.'],
                     'starts_at' => ['type' => 'string', 'description' => 'Date/heure ISO-8601 optionnelle (ex. 2026-12-03T14:00:00+01:00).'],
-                    'duration_min' => ['type' => 'integer', 'enum' => Webinars::DURATION_PRESETS, 'description' => 'Durée en minutes parmi les paliers supportés par la session live (10, 15, 20, 30, 45 ou 60, défaut 30).'],
-                    'voice' => ['type' => 'string', 'enum' => ['brise', 'sillage', 'marin', 'cedar'], 'description' => 'Voix GPT-Live de l’animateur IA.'],
+                    'duration_min' => ['type' => 'integer', 'enum' => Webinars::DURATION_PRESETS, 'description' => 'Durée en minutes (10, 15, 20, 30, 45 ou 60).'],
+                    'voice' => ['type' => 'string', 'enum' => ['brise', 'sillage', 'marin', 'cedar'], 'description' => 'Voix GPT-Live de l’agent IA.'],
+                    'demo_plan' => ['type' => 'string', 'description' => 'Plan oral synthétique suivi par l’agent.'],
+                    'live_demo_config' => [
+                        'type' => 'object',
+                        'description' => 'Configuration du pilotage live / étapes d’onboarding (`guide_steps` avec `actor`: `agent` ou `user`, `forbidden_actions`, `auto_complete_lesson`, `show_in_catalogue`).',
+                    ],
+                    'webinar_config' => [
+                        'type' => 'object',
+                        'description' => 'Configuration webinaire (`qa_duration_min`, `recurrence`: `{type: none|weekly, days: [1..7], time: HH:MM, skip_holidays: bool}`).',
+                    ],
                     'presenter_instructions' => ['type' => 'string', 'description' => 'Consignes de ton, public cible et règles de réponse aux interruptions pendant le direct.'],
                     'cta' => [
                         'type' => 'object',
