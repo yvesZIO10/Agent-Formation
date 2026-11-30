@@ -41,7 +41,7 @@ class SendAlerts
 
     private static function subject(int $count): string
     {
-        $site = trim((string) env('SITE_DOMAIN')) ?: 'Agent-Formation';
+        $site = trim((string) env('SITE_DOMAIN')) ?: 'DemoBox';
 
         return $count === 1 ? "{$site} : 1 erreur grave" : "{$site} : {$count} erreurs graves";
     }

@@ -49,7 +49,7 @@ class DemoEmbedScriptRequestHandler extends AbstractRequestHandler implements Re
 
   var defaultSlug = script ? (script.getAttribute('data-demo') || '').trim() : '';
   var buttonLabel = script ? (script.getAttribute('data-label') || 'Demander une démo').trim() : 'Demander une démo';
-  var accent = script ? (script.getAttribute('data-accent') || '#1d4b3e').trim() : '#1d4b3e';
+  var accent = script ? (script.getAttribute('data-accent') || '#fa5d19').trim() : '#fa5d19';
   var showFloating = !script || script.getAttribute('data-floating') !== 'false';
   var position = script ? (script.getAttribute('data-position') || 'bottom-right').trim() : 'bottom-right';
 
@@ -88,7 +88,7 @@ class DemoEmbedScriptRequestHandler extends AbstractRequestHandler implements Re
     shell.style.cssText = [
       'position:relative', 'width:min(1200px, 96vw)', 'height:min(780px, 92vh)',
       'border-radius:16px', 'overflow:hidden',
-      'background:#fbfaf9', 'box-shadow:0 28px 90px rgba(0,0,0,0.38)',
+      'background:#f8f7f4', 'box-shadow:0 28px 90px rgba(0,0,0,0.38)',
       'border:1px solid rgba(0,0,0,0.12)'
     ].join(';');
 

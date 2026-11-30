@@ -7,9 +7,9 @@
 		{{ __('Hello,') }}
 
 		{% if invited_by is defined and invited_by %}
-			<p>{{ __('%s invites you to join %s on %s.', invited_by, workspace.name, option.site.name|default('Agent-Formation', true)) }}</p>
+			<p>{{ __('%s invites you to join %s on %s.', invited_by, workspace.name, option.site.name|default('DemoBox', true)) }}</p>
 		{% else %}
-			<p>{{ __('You are invited to join %s on %s.', workspace.name, option.site.name|default('Agent-Formation', true)) }}</p>
+			<p>{{ __('You are invited to join %s on %s.', workspace.name, option.site.name|default('DemoBox', true)) }}</p>
 		{% endif %}
 
 		<p>{{ learner is defined and learner ? __('You will follow the courses of your company: videos of its own software, quizzes and certificates.') : __('You will create the courses of your company and follow them: the platform films its software for you.') }}</p>
@@ -24,7 +24,7 @@
 			{{ __('Warm regards,') }}
 			<br/>
 
-			<strong>{{ __('The %s team', option.site.name|default('Agent-Formation', true)) }}</strong>
+			<strong>{{ __('The %s team', option.site.name|default('DemoBox', true)) }}</strong>
 		</p>
 	</div>
 {% endblock %}

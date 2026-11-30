@@ -213,9 +213,9 @@ export function VoiceBars({ getLevels, state, muted, compact = false }) {
         : muted
             ? { ring: 'from-neutral-400/20 to-neutral-500/20', core: 'from-neutral-500 to-neutral-700', bar: 'bg-white/75' }
             : state === 'working'
-                ? { ring: 'from-amber-400/30 via-primary/30 to-indigo-500/30', core: 'from-amber-500 via-primary to-indigo-600', bar: 'bg-white' }
+                ? { ring: 'from-amber-400/30 via-primary/30 to-orange-500/30', core: 'from-amber-500 via-primary to-orange-600', bar: 'bg-white' }
                 : state === 'speaking'
-                    ? { ring: 'from-sky-400/35 via-primary/35 to-violet-500/35', core: 'from-sky-500 via-primary to-indigo-600', bar: 'bg-white' }
+                    ? { ring: 'from-primary/35 via-orange-400/35 to-amber-400/35', core: 'from-primary via-orange-500 to-amber-500', bar: 'bg-white' }
                     : state === 'reconnecting' || state === 'connecting'
                         ? { ring: 'from-indigo-400/25 to-sky-400/25', core: 'from-indigo-500 to-sky-500', bar: 'bg-white/90' }
                         : { ring: 'from-emerald-400/30 via-teal-400/25 to-sky-400/30', core: 'from-emerald-500 via-teal-500 to-sky-600', bar: 'bg-white' };

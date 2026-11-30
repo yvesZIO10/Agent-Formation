@@ -167,7 +167,7 @@ final class GuidePdf
         $items[] = ['text', self::LEFT, $y, 'F1', 13, self::GREY, $steps . ($steps > 1 ? ' étapes' : ' étape')];
         $items[] = ['rule', self::LEFT, self::BOTTOM + 40.0, $width];
         $items[] = ['text', self::LEFT, self::BOTTOM + 20.0, 'F2', 11, self::INK, $company];
-        $right = $date . '  ·  Agent-Formation';
+        $right = $date . '  ·  DemoBox';
         $items[] = ['text', self::W - self::RIGHT - $this->measure($right, 10, 'F1'), self::BOTTOM + 20.0, 'F1', 10, self::GREY, $right];
 
         return $items;
@@ -273,7 +273,7 @@ final class GuidePdf
         $objects[2] = sprintf('<< /Type /Pages /Kids [%s] /Count %d >>', implode(' ', array_map(static fn(int $id): string => "{$id} 0 R", $pageIds)), count($pageIds));
         $objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
         $objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-        $objects[$infoId] = sprintf('<< /Title (%s) /Producer (Agent-Formation) >>', $this->escape($title));
+        $objects[$infoId] = sprintf('<< /Title (%s) /Producer (DemoBox) >>', $this->escape($title));
         ksort($objects);
 
         $pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";

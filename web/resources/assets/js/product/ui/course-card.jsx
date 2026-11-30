@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, GraduationCap, Star } from 'lucide-react';
+import { ArrowUpRight, GraduationCap, Star } from 'lucide-react';
 import { cn } from '../lib';
 import { Tooltip } from './tooltip';
 
@@ -9,14 +9,13 @@ const formatRating = (n) => new Intl.NumberFormat(
 ).format(n);
 
 /**
- * Unified, animated card primitive for courses, paths, assignments, and marketplace listings.
- *
- * Structure:
- *  - Crisp neutral surface (`rounded-[20px] bg-surface ring-1 ring-stroke`) that elevates
- *    gently on hover with a soft neutral shadow and zero colour wash (`docs/DESIGN.md`).
- *  - 16:9 cover with hairline border, smooth zoom on hover, and floating glass rating / status pills.
- *  - Title, subtitle, optional progress bar, and hairline-divided horizontal metadata strip.
- *  - Bottom CTA pill that deepens neutrally on hover with a gliding arrow indicator.
+ * Unified architectural card primitive for courses, paths, assignments, and marketplace listings.
+ * Aligned to the Firecrawl / Hyper / Converse visual DNA:
+ *  - Crisp 1px hairline border (`rounded-2xl border-stroke bg-surface`) with surgical Flame Orange
+ *    corner brackets revealing on hover.
+ *  - Full-bleed 16:9 cover separated by a clean 1px horizontal rail (no double-nested boxes).
+ *  - Monospace uppercase telemetry tags (`CourseCardPill`) and hairline-divided metadata strip.
+ *  - Edge-to-edge architectural footer bar with tabular price & crisp Flame Orange hover CTA.
  */
 export function CourseCardShell({
     to,
@@ -32,7 +31,7 @@ export function CourseCardShell({
     stats = [],
     ctaLabel,
     ctaMeta = null,
-    ctaIcon: CtaIcon = ArrowRight,
+    ctaIcon: CtaIcon = ArrowUpRight,
     muted = false,
     className,
     ...props
@@ -46,191 +45,195 @@ export function CourseCardShell({
         <Link
             to={to}
             className={cn(
-                'course-card group/card relative flex h-full flex-col overflow-hidden rounded-[20px] bg-surface text-left ring-1 ring-stroke',
-                'shadow-[0_2px_10px_-4px_rgb(0_0_0/0.05)] transition-[transform,box-shadow,ring-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                'hover:-translate-y-1 hover:ring-separator hover:shadow-[0_14px_30px_-14px_rgb(0_0_0/0.12),0_4px_12px_-6px_rgb(0_0_0/0.06)]',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-label-1 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                'course-card group/card relative flex h-full flex-col overflow-hidden rounded-2xl border border-stroke bg-surface text-left',
+                'transition-[transform,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                'hover:-translate-y-0.5 hover:border-label-1/30 hover:shadow-[0_18px_40px_-22px_rgba(17,17,17,0.22)] dark:hover:border-white/25 dark:hover:shadow-[0_18px_40px_-22px_rgba(0,0,0,0.75)]',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                 muted && 'opacity-90',
                 className,
             )}
             {...props}
         >
-            {/* Upper content area */}
-            <div className="flex flex-1 flex-col p-3 pb-3">
-                {/* 16:9 cover image with subtle hairline frame + smooth zoom */}
-                <div className="relative aspect-video overflow-hidden rounded-[14px] border border-hairline bg-gradient-to-br from-fill-1 to-fill-2">
-                    {posterUrl ? (
-                        <img
-                            src={posterUrl}
-                            alt=""
-                            loading="lazy"
-                            className="size-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.04]"
-                        />
-                    ) : (
-                        <div className="grid size-full place-items-center">
-                            <span className="grid size-12 place-items-center rounded-2xl bg-surface/90 text-label-3 shadow-xs ring-1 ring-hairline transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-105 group-hover/card:text-label-1">
-                                <FallbackIcon className="size-6" aria-hidden />
-                            </span>
-                        </div>
-                    )}
+            {/* Subtle Converse/Firecrawl top accent filament revealing on hover */}
+            <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px] bg-gradient-to-r from-transparent via-primary to-transparent opacity-0 transition-opacity duration-200 group-hover/card:opacity-100"
+            />
 
-                    {/* Subtle sheen on hover */}
-                    <span
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/8 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover/card:opacity-100"
+            {/* Full-bleed 16:9 architectural cover separated by a crisp 1px rail */}
+            <div className="relative aspect-video w-full overflow-hidden border-b border-hairline bg-ground">
+                {posterUrl ? (
+                    <img
+                        src={posterUrl}
+                        alt=""
+                        loading="lazy"
+                        className="size-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.03]"
                     />
+                ) : (
+                    <div className="landing-hatch grid size-full place-items-center bg-ground">
+                        <span className="relative grid size-12 place-items-center border border-stroke bg-surface text-primary transition-transform duration-300 group-hover/card:scale-105">
+                            <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 size-1.5 border-l border-t border-primary" />
+                            <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 size-1.5 border-r border-t border-primary" />
+                            <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 size-1.5 border-b border-l border-primary" />
+                            <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 size-1.5 border-b border-r border-primary" />
+                            <FallbackIcon className="size-5" aria-hidden />
+                        </span>
+                    </div>
+                )}
 
-                    {/* Floating top-left pill (rating ★ 4,9 or primary status badge) */}
-                    {(rating || topLeft) && (
-                        <div className="pointer-events-none absolute left-2.5 top-2.5 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center gap-1.5">
-                            {rating && (
-                                <span
-                                    data-testid="rating"
-                                    className="inline-flex items-center gap-1 rounded-full bg-surface/95 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-label-1 shadow-xs ring-1 ring-black/8 backdrop-blur-md dark:ring-white/12"
-                                >
-                                    <Star className="size-3 fill-warning text-warning" aria-hidden />
-                                    <span>{formatRating(rating.average)}</span>
-                                    {rating.count > 0 && <span className="font-normal text-label-3">({rating.count})</span>}
-                                </span>
-                            )}
-                            {topLeft}
-                        </div>
-                    )}
+                {/* Subtle contrast hairline polish over bottom edge of cover */}
+                <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/[0.04] to-transparent dark:from-black/15"
+                />
 
-                    {/* Floating top-right pill (secondary status / category / price tag) */}
-                    {topRight && (
-                        <div className="pointer-events-none absolute right-2.5 top-2.5 flex items-center gap-1.5">
-                            {topRight}
-                        </div>
-                    )}
-                </div>
+                {/* Top-left architectural telemetry tags */}
+                {(rating || topLeft) && (
+                    <div className="pointer-events-none absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1.5">
+                        {rating && (
+                            <span
+                                data-testid="rating"
+                                className="inline-flex items-center gap-1 rounded-[4px] border border-stroke bg-surface/95 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-label-1 backdrop-blur-md"
+                            >
+                                <Star className="size-3 fill-primary text-primary" aria-hidden />
+                                <span>{formatRating(rating.average)}</span>
+                                {rating.count > 0 && <span className="font-normal text-label-3">({rating.count})</span>}
+                            </span>
+                        )}
+                        {topLeft}
+                    </div>
+                )}
 
-                {/* Title + description + optional notices */}
-                <div className="mt-3.5 flex flex-1 flex-col gap-1.5 px-0.5">
-                    <h3 className="line-clamp-2 font-sans text-[15px] font-semibold leading-[1.35] tracking-[-0.01em] text-label-1">
+                {/* Top-right architectural tag */}
+                {topRight && (
+                    <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-1.5">
+                        {topRight}
+                    </div>
+                )}
+            </div>
+
+            {/* Card body: crisp typography, company attribution, progress & monospace telemetry */}
+            <div className="flex flex-1 flex-col gap-2.5 p-5">
+                <div className="space-y-1.5">
+                    <h3 className="line-clamp-2 font-sans text-base font-semibold leading-snug tracking-[-0.02em] text-label-1 transition-colors duration-150 group-hover/card:text-primary">
                         {title}
                     </h3>
 
                     {subtitle && (
-                        <p className="line-clamp-2 text-xs leading-[18px] text-label-2">
+                        <p className="line-clamp-2 text-xs leading-5 text-label-2">
                             {subtitle}
                         </p>
                     )}
-
-                    {notice && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            {notice}
-                        </div>
-                    )}
-
-                    {/* Optional progress bar for in-progress courses / paths */}
-                    {progress && (
-                        <div className="grid gap-1.5 pt-1.5">
-                            <div className="h-1.5 overflow-hidden rounded-full bg-fill-2">
-                                <span
-                                    className="block h-full rounded-full bg-primary transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                                    style={{ width: `${pct}%` }}
-                                />
-                            </div>
-                            <div className="flex items-center justify-between gap-2 text-[11.5px] text-label-3">
-                                <span className="truncate">{progress.label}</span>
-                                <span className="shrink-0 font-medium tabular-nums text-label-2">{pct}%</span>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Hairline-divided horizontal metadata strip anchored to the bottom of the card body */}
-                    {visibleStats.length > 0 && (
-                        <div className="mt-auto pt-3">
-                            <div className="flex items-center divide-x divide-hairline border-t border-hairline pt-2.5 text-[11.5px] font-medium text-label-2">
-                                {visibleStats.map((stat, idx) => {
-                                    const Icon = stat.icon;
-                                    const cell = (
-                                        <span
-                                            className={cn(
-                                                'flex min-w-0 items-center gap-1.5',
-                                                idx === 0 ? 'pr-2.5' : idx === visibleStats.length - 1 ? 'pl-2.5' : 'px-2.5',
-                                                stat.grow && 'flex-1',
-                                            )}
-                                        >
-                                            {Icon && (
-                                                <Icon
-                                                    className="size-3.5 shrink-0 text-label-3 transition-colors duration-200 group-hover/card:text-label-2"
-                                                    aria-hidden
-                                                />
-                                            )}
-                                            <span className="truncate tabular-nums">{stat.label}</span>
-                                        </span>
-                                    );
-                                    return stat.tooltip ? (
-                                        <Tooltip key={stat.key || idx} label={stat.tooltip} side="top">
-                                            {cell}
-                                        </Tooltip>
-                                    ) : (
-                                        <span key={stat.key || idx} className="contents">
-                                            {cell}
-                                        </span>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
                 </div>
+
+                {notice && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {notice}
+                    </div>
+                )}
+
+                {progress && (
+                    <div className="grid gap-1.5 pt-1">
+                        <div className="h-1 overflow-hidden bg-fill-2">
+                            <span
+                                className="block h-full bg-primary transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                                style={{ width: `${pct}%` }}
+                            />
+                        </div>
+                        <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] uppercase tracking-[0.04em] text-label-3">
+                            <span className="truncate">{progress.label}</span>
+                            <span className="shrink-0 font-semibold tabular-nums text-label-1">{pct}%</span>
+                        </div>
+                    </div>
+                )}
+
+                {/* Hairline-divided monospace metadata strip */}
+                {visibleStats.length > 0 && (
+                    <div className="mt-auto pt-3">
+                        <div className="flex items-center divide-x divide-hairline border-t border-hairline pt-3 font-mono text-[11px] text-label-2">
+                            {visibleStats.map((stat, idx) => {
+                                const Icon = stat.icon;
+                                const cell = (
+                                    <span
+                                        className={cn(
+                                            'flex min-w-0 items-center gap-1.5',
+                                            idx === 0 ? 'pr-2.5' : idx === visibleStats.length - 1 ? 'pl-2.5' : 'px-2.5',
+                                            stat.grow && 'flex-1',
+                                        )}
+                                    >
+                                        {Icon && (
+                                            <Icon
+                                                className="size-3.5 shrink-0 text-label-3 transition-colors duration-150 group-hover/card:text-primary"
+                                                aria-hidden
+                                            />
+                                        )}
+                                        <span className="truncate tabular-nums">{stat.label}</span>
+                                    </span>
+                                );
+                                return stat.tooltip ? (
+                                    <Tooltip key={stat.key || idx} label={stat.tooltip} side="top">
+                                        {cell}
+                                    </Tooltip>
+                                ) : (
+                                    <span key={stat.key || idx} className="contents">
+                                        {cell}
+                                    </span>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
             </div>
 
-            {/* Bottom CTA pill: neutral monochrome hover fill with gliding arrow */}
-            <div className="px-3 pb-3">
-                <div
+            {/* Edge-to-edge architectural footer bar */}
+            <div className="flex items-center justify-between gap-3 border-t border-hairline bg-ground/70 px-5 py-3.5 transition-colors duration-200 group-hover/card:bg-ground">
+                <div className="min-w-0">
+                    {ctaMeta ? (
+                        <span className="block truncate font-mono text-sm font-semibold tabular-nums tracking-tight text-label-1">
+                            {ctaMeta}
+                        </span>
+                    ) : (
+                        <span className="block truncate font-mono text-[11px] uppercase tracking-[0.08em] text-label-2">
+                            {ctaLabel}
+                        </span>
+                    )}
+                </div>
+
+                <span
                     className={cn(
-                        'flex items-center justify-between gap-2 rounded-xl border border-hairline bg-fill-1/70 px-3.5 py-2 text-xs font-semibold text-label-1',
-                        'transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                        'group-hover/card:border-stroke group-hover/card:bg-fill-2',
-                        'group-focus-visible/card:border-stroke group-focus-visible/card:bg-fill-2',
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-label-1/15 bg-surface px-3 py-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-label-1',
+                        'transition-colors duration-200',
+                        'group-hover/card:border-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground',
+                        'group-focus-visible/card:border-primary group-focus-visible/card:bg-primary group-focus-visible/card:text-primary-foreground',
+                        'dark:border-white/15 dark:bg-white/[0.05] dark:text-white',
                     )}
                 >
-                    <span className="flex min-w-0 items-center gap-2">
-                        {ctaMeta && (
-                            <span className="shrink-0 text-[13px] font-bold tabular-nums tracking-tight">
-                                {ctaMeta}
-                            </span>
-                        )}
-                        <span className="truncate">{ctaLabel}</span>
-                    </span>
-                    <span
-                        className={cn(
-                            'grid size-6 shrink-0 place-items-center rounded-full bg-surface text-label-2 ring-1 ring-hairline',
-                            'transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                            'group-hover/card:translate-x-0.5 group-hover/card:bg-label-1 group-hover/card:text-surface group-hover/card:ring-transparent',
-                            'group-focus-visible/card:translate-x-0.5 group-focus-visible/card:bg-label-1 group-focus-visible/card:text-surface group-focus-visible/card:ring-transparent',
-                        )}
-                        aria-hidden
-                    >
-                        <CtaIcon className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:translate-x-0.5" />
-                    </span>
-                </div>
+                    {ctaMeta && <span>{ctaLabel}</span>}
+                    <CtaIcon className="size-3.5 transition-transform duration-200 group-hover/card:-translate-y-0.5 group-hover/card:translate-x-0.5" aria-hidden />
+                </span>
             </div>
         </Link>
     );
 }
 
 /**
- * Floating glass status pill designed for the top-left / top-right corners of CourseCardShell covers.
- * Uses our semantic tones while remaining crisp over both light and dark thumbnails.
+ * Architectural monospace tag for the top corners of CourseCardShell covers.
+ * Crisp chamfered geometry matching Firecrawl / Hyper / Converse badges.
  */
 export function CourseCardPill({ tone = 'neutral', icon: Icon = null, children, className }) {
     const tones = {
-        neutral: 'bg-surface/95 text-label-1 ring-black/8 dark:ring-white/12',
-        success: 'bg-surface/95 text-success ring-success/25 dark:ring-success/30',
-        primary: 'bg-surface/95 text-primary ring-primary/25 dark:ring-primary/30',
-        warning: 'bg-surface/95 text-warning ring-warning/30',
-        destructive: 'bg-surface/95 text-destructive ring-destructive/30',
-        muted: 'bg-surface/92 text-label-2 ring-black/8 dark:ring-white/12',
+        neutral: 'border-stroke bg-surface/92 text-label-1 dark:border-white/15 dark:bg-[#121214]/90 dark:text-white',
+        primary: 'border-[#111111] bg-[#111111]/92 text-white [&>svg]:text-[#FA5D19] dark:border-[#FA5D19]/40 dark:bg-[#111111]/92',
+        success: 'border-success/35 bg-surface/95 text-success dark:bg-[#121214]/92',
+        warning: 'border-warning/35 bg-surface/95 text-warning dark:bg-[#121214]/92',
+        destructive: 'border-destructive/35 bg-surface/95 text-destructive dark:bg-[#121214]/92',
+        muted: 'border-stroke bg-surface/90 text-label-2 dark:border-white/15 dark:bg-[#121214]/88',
     };
 
     return (
         <span
             className={cn(
-                'inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shadow-xs ring-1 backdrop-blur-md',
+                'inline-flex max-w-full items-center gap-1.5 rounded-[4px] border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.07em] backdrop-blur-md',
                 tones[tone] || tones.neutral,
                 className,
             )}

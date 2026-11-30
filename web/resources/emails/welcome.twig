@@ -1,12 +1,12 @@
 {% extends "@emails/layout.twig" %}
 
-{% block subject %}{{ __('Welcome to %s', option.site.name|default('Agent-Formation', true)) }}{% endblock %}
+{% block subject %}{{ __('Welcome to %s', option.site.name|default('DemoBox', true)) }}{% endblock %}
 
 {% block content %}
 	<div>
 		{{ __('Hello %s,', user.first_name) }}
 
-		<p>{{ __('Your account on %s is ready.', option.site.name|default('Agent-Formation', true)) }}</p>
+		<p>{{ __('Your account on %s is ready.', option.site.name|default('DemoBox', true)) }}</p>
 
 		<p>{{ __('Your next steps:') }}</p>
 		<ul class="steps">
@@ -24,7 +24,7 @@
 			{{ __('Warm regards,') }}
 			<br/>
 
-			<strong>{{ __('The %s team', option.site.name|default('Agent-Formation', true)) }}</strong>
+			<strong>{{ __('The %s team', option.site.name|default('DemoBox', true)) }}</strong>
 		</p>
 	</div>
 {% endblock %}

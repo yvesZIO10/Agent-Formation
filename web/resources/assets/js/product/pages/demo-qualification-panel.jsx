@@ -238,7 +238,7 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                             <div
                                 style={{ width: `${hotPct}%` }}
                                 className={cn(
-                                    'rounded-r-full bg-gradient-to-r from-primary to-emerald-600 transition-[width] duration-150 ease-out',
+                                    'rounded-r-full bg-gradient-to-r from-primary to-[#d9460b] transition-[width] duration-150 ease-out',
                                     coldPct === 0 && warmPct === 0 ? 'rounded-l-full' : 'rounded-l-sm',
                                 )}
                             />

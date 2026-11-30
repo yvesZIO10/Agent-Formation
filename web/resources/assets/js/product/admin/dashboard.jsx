@@ -31,7 +31,7 @@ function Setup() {
 
     return (
         <Card className="mb-6 p-5 sm:p-6">
-            <h2 className="mb-4 font-semibold">{__('Configure Agent-Formation')}</h2>
+            <h2 className="mb-4 font-semibold">{__('Configure DemoBox')}</h2>
             <ul className="grid gap-4">
                 {steps.map(({ key, icon: Icon, title, text, href, action }) => (
                     <li key={key} className="flex flex-wrap items-center gap-3 sm:flex-nowrap">

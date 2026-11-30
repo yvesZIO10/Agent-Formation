@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, Menu, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Radio, Route as RouteIcon, Search, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound,
+    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, Equal, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Radio, Route as RouteIcon, Search, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -59,8 +59,12 @@ export const logout = async () => {
 
 export function Logo({ className }) {
     return (
-        <span className={cn('inline-flex items-center gap-2 font-serif text-lg font-semibold tracking-tight', className)}>
-            <img src="/assets/favicon.svg" alt="" className="size-6 shrink-0" />
+        <span className={cn('inline-flex items-center gap-1.5 font-serif text-lg font-semibold tracking-tight text-foreground', className)}>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 3 56 59" fill="none" className="size-6 shrink-0" aria-hidden="true">
+                <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" fill="#fa5d19" />
+                <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" stroke="currentColor" strokeWidth="4.6" strokeLinejoin="round" />
+                <path d="M8.5 9.5 17.5 17.2 56.5 14.5M17.5 17.2V58.6" stroke="currentColor" strokeWidth="4.2" strokeLinejoin="round" strokeLinecap="round" />
+            </svg>
             <span className="truncate">{boot.site_name}</span>
         </span>
     );
@@ -849,7 +853,7 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
                 <div className={cn('flex min-w-0 flex-1 flex-col lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
                     <div className="flex h-14 shrink-0 items-center gap-2 px-2 lg:hidden">
                         <Dialog open={menu} onOpenChange={setMenu}>
-                            <IconButton label={__('Open the menu')} onClick={() => setMenu(true)}><Menu /></IconButton>
+                            <IconButton label={__('Open the menu')} onClick={() => setMenu(true)}><Equal /></IconButton>
                             <SheetContent title={__('Main menu')} className="w-72 max-w-[85vw] bg-ground">
                                 {sidebar({ onNavigate: () => setMenu(false) })}
                             </SheetContent>

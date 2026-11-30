@@ -285,12 +285,12 @@ class MediaJobs
     private static function brand(MediaAssetEntity $asset): array
     {
         $a = $asset->getWorkspace()->getAppearance();
-        $accent = is_string($a['accent'] ?? null) && preg_match('/\A#[0-9a-f]{6}\z/i', $a['accent']) === 1 ? $a['accent'] : '#1D4B3E';
+        $accent = is_string($a['accent'] ?? null) && preg_match('/\A#[0-9a-f]{6}\z/i', $a['accent']) === 1 ? $a['accent'] : '#FA5D19';
 
         return [
             'accent' => $accent,
-            'background' => '#F7F6F2',
-            'text' => '#1D1D1F',
+            'background' => '#F8F7F4',
+            'text' => '#111111',
         ];
     }
 

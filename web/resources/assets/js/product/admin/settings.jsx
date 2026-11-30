@@ -469,7 +469,7 @@ const PAGES = () => ({
             {
                 title: __('Website'),
                 fields: [
-                    txt('site.name', __('Name'), { placeholder: 'Agent-Formation' }),
+                    txt('site.name', __('Name'), { placeholder: 'DemoBox' }),
                     txt('site.domain', __('Site domain'), { placeholder: 'subdomain.example.com:8080', hint: __('The domain, a subdomain if any and the port if it is not 80 or 443. No protocol, no path.') }),
                     sw('site.is_secure', __('SSL enabled'), __('Only with a certificate installed on the server. Sign-in with Google and payments need it.')),
                     sw('site.is_landing_page_enabled', __('Landing page'), __('Off, visitors go straight to the sign-in page.'), { default: true }),
@@ -489,7 +489,7 @@ const PAGES = () => ({
             {
                 title: 'SEO',
                 fields: [
-                    txt('site.keywords', __('Keywords'), { placeholder: 'Agent-Formation' }),
+                    txt('site.keywords', __('Keywords'), { placeholder: 'DemoBox' }),
                     { key: 'site.description', type: 'textarea', label: __('Description'), wide: true },
                 ],
             },
@@ -1198,7 +1198,7 @@ function Pwa({ data, reload }) {
                     </div>
                     <Switch checked={on} onCheckedChange={setOn} aria-label={__('Installable application')} />
                 </div>
-                <p className="text-sm text-muted-foreground">{__('Agent-Formation identity, manifest fields and PWA icons are managed by the release process.')}</p>
+                <p className="text-sm text-muted-foreground">{__('DemoBox identity, manifest fields and PWA icons are managed by the release process.')}</p>
                 <dl className="grid gap-4 sm:grid-cols-2">
                     {[[__('Name'), m.name], [__('Short name'), m.short_name], [__('Display'), m.display], [__('Theme colour'), m.theme_color], [__('Background colour'), m.background_color], [__('Description'), m.description]].map(([label, value]) => (
                         <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-sm font-medium">{value || '—'}</dd></div>

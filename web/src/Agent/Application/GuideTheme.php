@@ -27,7 +27,7 @@ final class GuideTheme
     ];
     public const CORNERS = ['sharp' => 0, 'curved' => 14, 'round' => 28];
     public const SHADOWS = ['none', 'soft', 'strong'];
-    private const DEFAULT = ['background' => 'auto', 'color' => '#1d4b3e', 'corners' => 'curved', 'shadow' => 'soft', 'accent' => null];
+    private const DEFAULT = ['background' => 'auto', 'color' => '#fa5d19', 'corners' => 'curved', 'shadow' => 'soft', 'accent' => null];
 
     /**
      * What the company chose, completed by the defaults.
@@ -81,7 +81,7 @@ final class GuideTheme
     public static function css(array $theme, ?array $logo): array
     {
         [$a, $b] = match (true) {
-            $theme['background'] === 'auto' => $logo ?? self::GRADIENTS['foret'],
+            $theme['background'] === 'auto' => $logo ?? ['#111111', '#fa5d19'],
             $theme['background'] === 'solid' => [$theme['color'], $theme['color']],
             default => self::GRADIENTS[$theme['background']],
         };
@@ -94,7 +94,7 @@ final class GuideTheme
                 'strong' => '0 40px 80px -20px rgba(0,0,0,.55), 0 12px 24px -8px rgba(0,0,0,.35)',
                 default => '0 30px 60px -24px rgba(0,0,0,.40), 0 8px 18px -6px rgba(0,0,0,.20)',
             },
-            'accent' => $theme['accent'] ?? ($logo[0] ?? '#1d4b3e'),
+            'accent' => $theme['accent'] ?? ($logo[0] ?? '#fa5d19'),
         ];
     }
 
