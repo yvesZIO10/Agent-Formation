@@ -17,14 +17,19 @@ function safeRedirect(path) {
 function Page({ title, description, children, footer, audience = __('For companies and their teams.') }) {
     return (
         <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(26rem,32rem)]">
-            <aside className="hidden flex-col justify-between bg-[#1d4b3e] p-12 text-[#f7f5f0] lg:flex">
-                <Logo className="text-xl" />
-                <div className="max-w-md">
-                    <p className="font-serif text-3xl leading-snug">
+            <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-white/[0.08] bg-[#111111] p-12 text-[#F8F7F4] lg:flex">
+                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#FA5D19]/70 to-transparent" />
+                <Logo className="text-xl text-white" />
+                <div className="grid max-w-md gap-5">
+                    <span className="inline-flex w-fit items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#FA5D19]">
+                        <span className="size-1.5 bg-[#FA5D19]" aria-hidden="true" />
+                        AGENT-FORMATION
+                    </span>
+                    <p className="text-3xl font-semibold leading-snug tracking-[-0.03em] text-white">
                         {__('Train your teams on your own software, with tutorials that stay up to date.')}
                     </p>
                 </div>
-                <p className="text-sm opacity-70">{audience}</p>
+                <p className="font-mono text-xs uppercase tracking-[0.08em] text-white/55">{audience}</p>
             </aside>
             <main className="flex flex-col px-4 py-6 sm:px-10">
                 <div className="flex items-center justify-between">

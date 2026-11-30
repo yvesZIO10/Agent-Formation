@@ -6,8 +6,8 @@ import { Popover, PopoverContent, PopoverTrigger } from './popover';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** The colours offered at once: the green of the brand, and calm tones that print well. */
-const PRESETS = ['#1d4b3e', '#2563eb', '#7c3aed', '#db2777', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#0f766e', '#334155', '#111827', '#ffffff'];
+/** The colours offered at once: the flame orange & ink of the brand, and calm tones that print well. */
+const PRESETS = ['#fa5d19', '#111111', '#2563eb', '#7c3aed', '#db2777', '#dc2626', '#ca8a04', '#16a34a', '#0f766e', '#334155', '#57554f', '#ffffff'];
 
 function hexToHsv(hex) {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -71,7 +71,7 @@ export function ColorPicker({ value, onChange, placeholder, clearable = false, c
                 <span className={cn('font-mono uppercase', !valid && 'normal-case font-sans text-label-4')}>{valid ? value : (placeholder ?? __('Choose a colour'))}</span>
             </PopoverTrigger>
             <PopoverContent className="w-64">
-                <Palette value={valid ? value : (HEX.test(placeholder || '') ? placeholder : '#1d4b3e')} onChange={onChange} onClear={clearable && valid ? () => onChange('') : null} />
+                <Palette value={valid ? value : (HEX.test(placeholder || '') ? placeholder : '#fa5d19')} onChange={onChange} onClear={clearable && valid ? () => onChange('') : null} />
             </PopoverContent>
         </Popover>
     );

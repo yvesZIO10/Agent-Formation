@@ -95,7 +95,7 @@ class GuideThemeRequestHandler extends WorkspaceApi implements RequestHandlerInt
         . '<rect width="1600" height="900" fill="#f3f3f3"/><rect width="1600" height="54" fill="#ffffff"/>'
         . '<circle cx="30" cy="27" r="7" fill="#ff5f57"/><circle cx="54" cy="27" r="7" fill="#febc2e"/><circle cx="78" cy="27" r="7" fill="#28c840"/>'
         . '<rect y="54" width="1600" height="96" fill="#fafafa"/><rect x="40" y="80" width="90" height="44" rx="8" fill="#e6e6e6"/>'
-        . '<rect x="150" y="80" width="90" height="44" rx="8" fill="#e6e6e6"/><rect x="900" y="80" width="200" height="44" rx="10" fill="#1d4b3e"/>'
+        . '<rect x="150" y="80" width="90" height="44" rx="8" fill="#e6e6e6"/><rect x="900" y="80" width="200" height="44" rx="10" fill="#fa5d19"/>'
         . '<rect x="420" y="190" width="760" height="680" fill="#ffffff"/><rect x="500" y="260" width="420" height="26" rx="6" fill="#d9d9d9"/>'
         . '<rect x="500" y="310" width="600" height="14" rx="6" fill="#ececec"/><rect x="500" y="340" width="560" height="14" rx="6" fill="#ececec"/>'
         . '<rect x="500" y="370" width="580" height="14" rx="6" fill="#ececec"/></svg>';

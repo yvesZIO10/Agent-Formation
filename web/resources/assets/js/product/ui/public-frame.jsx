@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Award, BookOpen, House, LayoutGrid, LogOut, Menu, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { Award, BookOpen, Equal, House, LayoutGrid, LogOut, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, boot, cn } from '../lib';
 import { Logo, ThemeToggle } from '../shell';
@@ -13,10 +13,14 @@ const signOutPublic = async (redirect = '/formations') => {
     window.location.href = redirect;
 };
 
-const navPill = (active) => cn(
-    'inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm transition-colors duration-150',
-    active ? 'bg-fill-2 font-medium text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+const navLink = (active) => cn(
+    'inline-flex h-9 items-center gap-1.5 text-[13.5px] font-medium transition-colors duration-150',
+    active
+        ? 'text-[#111111] dark:text-[#F5F5F4]'
+        : 'text-[#57554F] hover:text-[#111111] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F4]',
 );
+
+const firecrawlPill = 'inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#111111]/[0.06] px-3.5 text-[13px] font-medium text-[#111111] transition-colors duration-150 hover:bg-[#111111]/[0.11] dark:bg-white/[0.09] dark:text-[#F5F5F4] dark:hover:bg-white/[0.15] [&_svg]:size-3.5 [&_svg]:shrink-0';
 
 const mobileRow = (active) => cn(
     'flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors duration-150 [&_svg]:size-4 [&_svg]:shrink-0',
@@ -25,8 +29,8 @@ const mobileRow = (active) => cn(
 
 /**
  * Shared public frame for the Landing Page (`/`) and the Open E-learning (`/formations*`):
- * sticky translucent header (mobile drawer so the brand name is never truncated),
- * consistent navigation, optional basket badge, and unified footer.
+ * Firecrawl-inspired architectural header with continuous hairline rails, top announcement pill,
+ * centered 3-column navigation, soft-stone CTA pill, and unified footer.
  */
 export function PublicFrame({
     children,
@@ -40,24 +44,46 @@ export function PublicFrame({
 
     return (
         <div className="flex min-h-dvh flex-col bg-background text-label-1">
-            <header className="sticky top-0 z-30 border-b border-hairline bg-background/90 backdrop-blur-md">
-                <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-                    <div className="flex min-w-0 items-center gap-6">
+            {fullBleed && (
+                <div className="border-b border-[#E5E4DF] bg-[#F8F7F4] dark:border-white/[0.08] dark:bg-[#0A0A0B]">
+                    <div className="mx-auto max-w-6xl border-x border-[#E5E4DF] px-3 py-2 sm:px-6 dark:border-white/[0.08]">
+                        <Link
+                            to="/formations"
+                            className="block w-full rounded-lg bg-[#FA5D19] px-4 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-[#E54E0D]"
+                        >
+                            <span>{__('New: AI tutorial studio & 24/7 live voice rooms in DemoBox.')}</span>{' '}
+                            <span className="underline underline-offset-2">{__('Explore open courses')} &rarr;</span>
+                        </Link>
+                    </div>
+                </div>
+            )}
+
+            <header className="sticky top-0 z-30 border-b border-[#E5E4DF] bg-[#F8F7F4]/92 backdrop-blur-md dark:border-white/[0.08] dark:bg-[#0A0A0B]/90">
+                <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-3 border-x border-[#E5E4DF] px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] dark:border-white/[0.08]">
+                    {/* Left: Brand logo */}
+                    <div className="flex min-w-0 items-center justify-self-start">
                         <Link to="/" aria-label={__('Home')} className="flex shrink-0 items-center">
                             <Logo className="whitespace-nowrap" />
                         </Link>
-                        <nav className="hidden items-center gap-1 md:flex" aria-label={__('Main menu')}>
-                            <NavLink to="/formations" end className={({ isActive }) => navPill(isActive)}>
-                                {__('Courses')}
-                            </NavLink>
-                            <a href="/verifier" className={navPill(false)}>
-                                {__('Verify a certificate')}
-                            </a>
-                        </nav>
                     </div>
 
-                    {/* Desktop actions */}
-                    <div className="hidden shrink-0 items-center gap-1.5 md:flex">
+                    {/* Center: Clean Firecrawl-style navigation links */}
+                    <nav className="hidden items-center justify-center gap-7 md:flex" aria-label={__('Main menu')}>
+                        <NavLink to="/formations" end className={({ isActive }) => navLink(isActive)}>
+                            {__('Courses')}
+                        </NavLink>
+                        <a href="/verifier" className={navLink(false)}>
+                            {__('Verify a certificate')}
+                        </a>
+                        {boot.signed_in && (
+                            <NavLink to="/formations/mes-achats" className={({ isActive }) => navLink(isActive)}>
+                                {__('My purchases')}
+                            </NavLink>
+                        )}
+                    </nav>
+
+                    {/* Right: Utility icons + Firecrawl soft-stone CTA pill */}
+                    <div className="hidden shrink-0 items-center justify-end gap-2 md:flex">
                         <ThemeToggle />
                         {(showBasket || basketCount > 0) && (
                             <Button asChild variant="ghost" size="sm">
@@ -73,17 +99,11 @@ export function PublicFrame({
                         )}
                         {boot.signed_in ? (
                             <>
-                                <Button asChild variant="ghost" size="sm">
-                                    <Link to="/formations/mes-achats" aria-label={__('My purchases')}>
-                                        <ShoppingBag />{__('My purchases')}
-                                    </Link>
-                                </Button>
                                 {!boot.buyer_only && (
-                                    <Button asChild variant="outline" size="sm">
-                                        <a href="/app">
-                                            <LayoutGrid />{__('My space')}
-                                        </a>
-                                    </Button>
+                                    <a href="/app" className={firecrawlPill}>
+                                        <LayoutGrid aria-hidden />
+                                        <span>{__('My space')}</span>
+                                    </a>
                                 )}
                                 <IconButton size="sm" label={__('Sign out')} onClick={() => signOutPublic(signOutRedirect)}>
                                     <LogOut />
@@ -91,13 +111,13 @@ export function PublicFrame({
                             </>
                         ) : (
                             <>
-                                <Button asChild variant="ghost" size="sm">
-                                    <a href={loginHref}>{__('Sign in')}</a>
-                                </Button>
+                                <a href={loginHref} className={navLink(false)}>
+                                    {__('Sign in')}
+                                </a>
                                 {boot.signup && (
-                                    <Button asChild size="sm">
-                                        <a href="/signup">{__('Register your company')}</a>
-                                    </Button>
+                                    <a href="/signup" className={firecrawlPill}>
+                                        {__('Sign up')}
+                                    </a>
                                 )}
                             </>
                         )}
@@ -120,7 +140,7 @@ export function PublicFrame({
                         <ThemeToggle />
                         <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
                             <IconButton label={__('Open the menu')} onClick={() => setMenuOpen(true)}>
-                                <Menu />
+                                <Equal />
                             </IconButton>
                             <SheetContent title={__('Main menu')} className="w-72 max-w-[85vw] bg-ground">
                                 <div className="flex h-full flex-col gap-4 p-4">

@@ -155,7 +155,7 @@ class ExceptionMiddleware implements MiddlewareInterface
     private function unexpectedErrorPage(string $correlationId): string
     {
         $id = htmlspecialchars($correlationId, ENT_QUOTES, 'UTF-8');
-        $title = $this->translate('Agent-Formation — Something went wrong');
+        $title = $this->translate('DemoBox — Something went wrong');
         $heading = $this->translate('Something went wrong on our side');
         $body = $this->translate('It’s not related to anything you did. Your data is safe. Try again in a moment; if it happens again, the team is notified.');
         $home = $this->translate('Back to home');

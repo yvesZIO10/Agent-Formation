@@ -1634,12 +1634,12 @@ export function WebinarLiveRoom({ dryRun = false }) {
         : (!isSharedWebinar && (muted || paused)) || !isVoiceConnected
             ? 'from-fill-3 via-fill-3 to-fill-3'
             : activeSpeaker
-                ? 'from-amber-400 via-emerald-400 to-primary'
+                ? 'from-amber-400 via-orange-400 to-primary'
                 : effectiveLiveState === 'speaking'
-                    ? 'from-primary via-emerald-400 to-sky-400'
+                    ? 'from-primary via-orange-400 to-amber-400'
                     : effectiveLiveState === 'working'
-                        ? 'from-amber-400 via-primary to-sky-400'
-                        : 'from-emerald-400/80 via-primary/70 to-teal-400/80';
+                        ? 'from-amber-400 via-primary to-orange-500'
+                        : 'from-primary/80 via-orange-400/70 to-amber-400/75';
 
     const pendingQaCount = qaQuestions.filter((q) => q.status === 'pending').length;
 
@@ -2134,7 +2134,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                                         <span className="absolute -top-3 -left-3 size-7 animate-ping rounded-full bg-primary/50" />
                                                     )}
                                                     <svg width="22" height="22" viewBox="0 0 24 24" className="-translate-x-0.5 -translate-y-0.5 drop-shadow-md">
-                                                        <path d="M4 3l7.2 18 2.6-6.8L21 11.4 4 3z" fill="var(--primary, #1d4b3e)" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
+                                                        <path d="M4 3l7.2 18 2.6-6.8L21 11.4 4 3z" fill="var(--primary, #fa5d19)" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
                                                     </svg>
                                                     <span className="ml-4 -mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow">
                                                         {agentName}{browserOverlay.cursor.label && !browserOverlay.highlight?.label ? ` · ${browserOverlay.cursor.label}` : ''}

@@ -5,6 +5,9 @@
 /* Inter Variable: all weights (100–900), optical size (14–32), and italic variants self-hosted. */
 @import "@fontsource-variable/inter/standard.css";
 @import "@fontsource-variable/inter/standard-italic.css";
+/* Instrument Serif: tall high-contrast editorial display serif for the landing Hero (Rare Gallery style). */
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
 
 @custom-variant dark (&:is([data-mode="dark"] *));
 
@@ -12,6 +15,7 @@
   --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-serif: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-display: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-editorial: "Instrument Serif", Georgia, "Times New Roman", serif;
 
   /* Semantic names, as shadcn uses them. */
   --color-background: var(--ground);
@@ -74,56 +78,56 @@
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* One ink at four strengths, fills that darken on hover, and the green of Agent-Formation as the only colour. */
+/* One stark editorial ink at four strengths, warm stone paper & crisp 1px rails, and Flame Orange as the surgical brand accent. */
 :root {
-  --ground: #fbfaf9;
+  --ground: #f8f7f4;
   --surface: #ffffff;
-  --surface-2: #f5f5f5;
-  --surface-hover: #f7f7f7;
-  --label-1: rgb(0 0 0 / 0.9);
-  --label-2: rgb(0 0 0 / 0.6);
-  --label-3: rgb(0 0 0 / 0.45);
-  --label-4: rgb(0 0 0 / 0.3);
-  --fill-1: rgb(0 0 0 / 0.03);
-  --fill-1-hover: rgb(0 0 0 / 0.06);
-  --fill-2: rgb(0 0 0 / 0.05);
-  --fill-2-hover: rgb(0 0 0 / 0.08);
-  --fill-3: rgb(0 0 0 / 0.15);
-  --fill-4: rgb(0 0 0 / 0.25);
-  --hairline: rgb(0 0 0 / 0.05);
-  --stroke: rgb(0 0 0 / 0.09);
-  --separator: rgb(0 0 0 / 0.13);
-  --accent: #1d4b3e;
+  --surface-2: #f1f0eb;
+  --surface-hover: #f4f3ee;
+  --label-1: #111111;
+  --label-2: #57554f;
+  --label-3: #78756e;
+  --label-4: #a3a098;
+  --fill-1: rgb(17 17 17 / 0.035);
+  --fill-1-hover: rgb(17 17 17 / 0.065);
+  --fill-2: rgb(17 17 17 / 0.06);
+  --fill-2-hover: rgb(17 17 17 / 0.095);
+  --fill-3: rgb(17 17 17 / 0.16);
+  --fill-4: rgb(17 17 17 / 0.26);
+  --hairline: #e8e7e2;
+  --stroke: #e2e0da;
+  --separator: #d5d3cc;
+  --accent: #fa5d19;
   --on-accent: #ffffff;
-  --danger: #c0392b;
+  --danger: #dc2626;
   --success: #16a34a;
-  --warning: #b45309;
+  --warning: #d97706;
   color-scheme: light;
 }
 
 [data-mode="dark"] {
-  --ground: #181817;
-  --surface: #121212;
-  --surface-2: #1f1f1f;
-  --surface-hover: #1a1a1a;
-  --label-1: rgb(255 255 255 / 0.84);
-  --label-2: rgb(255 255 255 / 0.56);
-  --label-3: rgb(255 255 255 / 0.42);
-  --label-4: rgb(255 255 255 / 0.26);
-  --fill-1: rgb(255 255 255 / 0.05);
+  --ground: #0a0a0b;
+  --surface: #121214;
+  --surface-2: #18181b;
+  --surface-hover: #1d1d21;
+  --label-1: #f5f5f4;
+  --label-2: #a1a1aa;
+  --label-3: #71717a;
+  --label-4: #52525b;
+  --fill-1: rgb(255 255 255 / 0.045);
   --fill-1-hover: rgb(255 255 255 / 0.08);
-  --fill-2: rgb(255 255 255 / 0.1);
-  --fill-2-hover: rgb(255 255 255 / 0.13);
-  --fill-3: rgb(255 255 255 / 0.18);
-  --fill-4: rgb(255 255 255 / 0.25);
+  --fill-2: rgb(255 255 255 / 0.085);
+  --fill-2-hover: rgb(255 255 255 / 0.125);
+  --fill-3: rgb(255 255 255 / 0.16);
+  --fill-4: rgb(255 255 255 / 0.26);
   --hairline: rgb(255 255 255 / 0.08);
-  --stroke: rgb(255 255 255 / 0.12);
+  --stroke: rgb(255 255 255 / 0.11);
   --separator: rgb(255 255 255 / 0.16);
-  --accent: #9fd0b9;
-  --on-accent: #10231b;
-  --danger: #ec8a78;
-  --success: #86cfa9;
-  --warning: #e0b35a;
+  --accent: #fa5d19;
+  --on-accent: #ffffff;
+  --danger: #f87171;
+  --success: #4ade80;
+  --warning: #fbbf24;
   color-scheme: dark;
 }
 
@@ -532,4 +536,20 @@ html.theme-switching *::after {
 }
 .pdf-text-layer br::selection {
   background: transparent;
+}
+
+/* Firecrawl / Hyper 45-degree architectural hatch separator. */
+.landing-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 7px,
+    rgba(17, 17, 17, 0.06) 7px 8px
+  );
+}
+[data-mode="dark"] .landing-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 7px,
+    rgba(255, 255, 255, 0.075) 7px 8px
+  );
 }

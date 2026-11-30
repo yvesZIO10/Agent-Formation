@@ -543,7 +543,7 @@ JS;
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{$title}</title>
 <style>
-  :root { --bg:#f8f7f4; --card:#ffffff; --fg:#18181b; --muted:#52525b; --border:#e4e4e7; --accent:#1d4b3e; --accent-fg:#ffffff; }
+  :root { --bg:#f8f7f4; --card:#ffffff; --fg:#111111; --muted:#57554f; --border:#e5e4df; --accent:#fa5d19; --accent-fg:#ffffff; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-optical-sizing:auto; background:var(--bg); color:var(--fg); line-height:1.5; }
   .layout { display:grid; grid-template-columns:280px 1fr; min-height:100vh; }

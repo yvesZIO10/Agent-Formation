@@ -13,44 +13,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Vérifier une attestation — Agent-Formation</title>
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<title>Vérifier une attestation — DemoBox</title>
+<link rel="icon" href="/assets/favicon.svg?v=6" type="image/svg+xml">
 <style>
     *, *::before, *::after { box-sizing: border-box; }
     :root {
         color-scheme: light dark;
-        --bg: #fbfaf9;
+        --bg: #f8f7f4;
         --card: #ffffff;
-        --fill: rgba(0, 0, 0, 0.03);
-        --text: rgba(0, 0, 0, 0.9);
-        --muted: rgba(0, 0, 0, 0.6);
-        --subtle: rgba(0, 0, 0, 0.45);
-        --hairline: rgba(0, 0, 0, 0.06);
-        --line: rgba(0, 0, 0, 0.1);
-        --accent: #1d4b3e;
+        --fill: rgba(17, 17, 17, 0.035);
+        --text: #111111;
+        --muted: #57554f;
+        --subtle: #78756e;
+        --hairline: #e8e7e2;
+        --line: #e2e0da;
+        --accent: #fa5d19;
         --on-accent: #ffffff;
         --ok: #16a34a;
         --ok-bg: rgba(22, 163, 74, 0.1);
-        --no: #c0392b;
-        --no-bg: rgba(192, 57, 43, 0.1);
-        --shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.03), 0 5px 16px -4px rgba(0, 0, 0, 0.07);
+        --no: #dc2626;
+        --no-bg: rgba(220, 38, 38, 0.1);
+        --shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.03), 0 5px 16px -4px rgba(0, 0, 0, 0.06);
     }
     @media (prefers-color-scheme: dark) {
         :root {
-            --bg: #181817;
-            --card: #121212;
+            --bg: #0a0a0b;
+            --card: #121214;
             --fill: rgba(255, 255, 255, 0.05);
-            --text: rgba(255, 255, 255, 0.86);
-            --muted: rgba(255, 255, 255, 0.56);
-            --subtle: rgba(255, 255, 255, 0.42);
+            --text: #f5f5f4;
+            --muted: #a1a1aa;
+            --subtle: #71717a;
             --hairline: rgba(255, 255, 255, 0.08);
-            --line: rgba(255, 255, 255, 0.13);
-            --accent: #9fd0b9;
-            --on-accent: #10231b;
-            --ok: #86cfa9;
-            --ok-bg: rgba(134, 207, 169, 0.14);
-            --no: #ec8a78;
-            --no-bg: rgba(236, 138, 120, 0.14);
+            --line: rgba(255, 255, 255, 0.12);
+            --accent: #fa5d19;
+            --on-accent: #ffffff;
+            --ok: #4ade80;
+            --ok-bg: rgba(74, 222, 128, 0.14);
+            --no: #f87171;
+            --no-bg: rgba(248, 113, 113, 0.14);
         }
     }
     body {
@@ -81,7 +81,7 @@
     .brand {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 5px;
         color: inherit;
         text-decoration: none;
         font-size: 16px;
@@ -201,8 +201,12 @@
 <header>
     <div class="bar">
         <a class="brand" href="/">
-            <img src="/assets/favicon.svg" alt="">
-            <span>Agent-Formation</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 3 56 59" width="24" height="24" fill="none" aria-hidden="true">
+                <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" fill="#fa5d19"/>
+                <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round"/>
+                <path d="M8.5 9.5 17.5 17.2 56.5 14.5M17.5 17.2V58.6" stroke="currentColor" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>
+            </svg>
+            <span>DemoBox</span>
         </a>
         <nav class="nav" aria-label="Navigation">
             <a href="/formations">Formations</a>
@@ -242,7 +246,7 @@
     </main>
 </div>
 <footer>
-    <a href="/">Agent-Formation</a> · <a href="/formations">Catalogue des formations</a>
+    <a href="/">DemoBox</a> · <a href="/formations">Catalogue des formations</a>
 </footer>
 </body>
 </html>

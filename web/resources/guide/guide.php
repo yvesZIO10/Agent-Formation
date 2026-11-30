@@ -69,7 +69,7 @@ $count = count($doc['steps']);
     <?php if ($last !== null && $last['image'] !== null): $s = $last; $s['layout'] = ['kind' => 'full']; $empty = false; ?>
         <div class="hero"><div class="tilt"><?php include __DIR__ . '/scene.php'; ?></div></div>
     <?php endif; ?>
-    <div class="foot"><strong><?= $e($doc['company']) ?></strong><span><?= $e($doc['date']) ?> · Agent-Formation</span></div>
+    <div class="foot"><strong><?= $e($doc['company']) ?></strong><span><?= $e($doc['date']) ?> · DemoBox</span></div>
 </section>
 
 <?php if ($count > 1): ?>

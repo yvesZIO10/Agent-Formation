@@ -271,7 +271,7 @@ function GuideStyle({ company }) {
     const swatch = (a, b) => ({ background: `linear-gradient(135deg, ${b}, ${a})` });
     const logo = data.logo_colors;
     const backgrounds = [
-        ['auto', __('Logo colours'), logo ? swatch(logo[0], logo[1]) : swatch('#1d4b3e', '#3e9a78')],
+        ['auto', __('Logo colours'), logo ? swatch(logo[0], logo[1]) : swatch('#111111', '#fa5d19')],
         ['solid', __('Solid'), { background: theme.color }],
         ...Object.entries(data.gradients).map(([key, [a, b]]) => [key, GRADIENT_LABELS()[key] || key, swatch(a, b)]),
     ];
@@ -325,7 +325,7 @@ function GuideStyle({ company }) {
                     <div className="grid gap-2">
                         <Label>{__('Accent')}</Label>
                         <div className="flex items-center gap-3">
-                            <Segmented label={__('Accent')} value={theme.accent ? 'own' : 'logo'} onChange={(v) => set({ accent: v === 'own' ? (theme.accent || '#1d4b3e') : null })} options={[['logo', __('From the logo')], ['own', __('Chosen')]]} />
+                            <Segmented label={__('Accent')} value={theme.accent ? 'own' : 'logo'} onChange={(v) => set({ accent: v === 'own' ? (theme.accent || '#fa5d19') : null })} options={[['logo', __('From the logo')], ['own', __('Chosen')]]} />
                             {theme.accent && <ColorPicker value={theme.accent} onChange={(accent) => set({ accent })} aria-label={__('Accent colour')} />}
                         </div>
                     </div>

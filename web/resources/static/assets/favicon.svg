@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1d4b3e"/><path d="M32 13 50 51H41L32 31 23 51H14Z" fill="#f7f5f0"/><rect x="24" y="38" width="16" height="6" fill="#d9a441"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    .edge { stroke: #111111; }
+    @media (prefers-color-scheme: dark) {
+      .edge { stroke: #f5f5f4; }
+    }
+  </style>
+  <!-- Exact Notion-perspective 3D box silhouette with all 3 faces in #FA5D19 -->
+  <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" fill="#fa5d19"/>
+  <!-- Bold rounded Notion-style edges (black in Light Mode, white in Dark Mode) -->
+  <path class="edge" d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" stroke-width="4.6" stroke-linejoin="round"/>
+  <path class="edge" d="M8.5 9.5 17.5 17.2 56.5 14.5M17.5 17.2V58.6" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,5 +1,5 @@
 <!doctype html>
-{% set site_name = option.site.name is defined and option.site.name ? option.site.name : 'Agent-Formation' %}
+{% set site_name = option.site.name is defined and option.site.name ? option.site.name : 'DemoBox' %}
 <html lang="{{ locale.code|default('fr-FR') }}" dir="{{ locale.dir|default('ltr') }}">
 
 <head>
@@ -9,7 +9,7 @@
   <meta name="csrf-cookie" content="{{ config.security.csrf_cookie_name|default('csrf')|e('html_attr') }}">
   <title>{{ site_name }}</title>
   <base href="/">
-  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon.svg?v=6" type="image/svg+xml">
   {# External, not inline: the password reset page forbids inline scripts. #}
   <script src="/theme.js"></script>
   {% if env.HMR is defined and env.HMR %}
