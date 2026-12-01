@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Learning\Application;
 
+use Ai\Application\LlmGateway;
 use Assistant\Application\WorkspaceKnowledge;
 use Assistant\Infrastructure\FileTexts;
 use DateTimeImmutable;
@@ -45,6 +46,8 @@ final class WebinarDeckService
         private ?string $apiKey = null,
         private string $baseUrl = 'https://api.openai.com',
         private string $pdfinfo = '/usr/bin/pdfinfo',
+        #[Inject(LlmGateway::class)]
+        private ?LlmGateway $llm = null,
     ) {
     }
 
@@ -128,8 +131,11 @@ final class WebinarDeckService
 
         $aiGenerated = false;
         $aiScriptsByPage = [];
-        if ($generateScripts && trim((string) $this->apiKey) !== '') {
+        $canUseAi = ($this->llm !== null && $this->llm->isConfiguredFor($workspace, LlmGateway::ROLE_FAST))
+            || trim((string) $this->apiKey) !== '';
+        if ($generateScripts && $canUseAi) {
             $aiScriptsByPage = $this->draftScriptsWithAi(
+                $workspace,
                 (string) $row['title'],
                 (string) ($row['agent_name'] ?: 'Clara'),
                 (string) ($row['language'] ?: 'fr'),
@@ -243,20 +249,21 @@ final class WebinarDeckService
     }
 
     /**
-     * Calls OpenAI Chat Completions JSON mode to generate natural, spoken slide-by-slide webinar narration.
+     * Generates natural, spoken slide-by-slide webinar narration via unified `LlmGateway::ROLE_FAST`
+     * (Anthropic direct + OpenRouter), falling back to OpenAI Chat Completions JSON mode if configured.
      *
      * @param list<array{page:int,title:string,extracted_text:string}> $pages
      * @return array<int,array{title:string,speaker_script:string,duration_sec:int}>
      */
     private function draftScriptsWithAi(
+        WorkspaceEntity $workspace,
         string $webinarTitle,
         string $agentName,
         string $language,
         string $instructions,
         array $pages,
     ): array {
-        $key = trim((string) $this->apiKey);
-        if ($key === '' || $pages === []) {
+        if ($pages === []) {
             return [];
         }
 
@@ -285,58 +292,102 @@ Return STRICT JSON matching:
 {"slides":[{"page":1,"title":"Short crisp slide title","speaker_script":"Natural spoken commentary (2 to 4 lively sentences, easy to read aloud, smooth transition to next slide, zero markdown bullets or stage directions)","duration_sec":40}]}
 Cover EVERY slide number provided. Respect these extra presenter instructions if any: {$instructions}
 SYS;
+        $userContent = "Voici le contenu extrait des " . count($pages) . " slides du PDF :\n\n" . implode("\n\n---\n\n", $slideSummaries);
 
-        $payload = [
-            'model' => 'gpt-4o-mini',
-            'temperature' => 0.5,
-            'response_format' => ['type' => 'json_object'],
-            'messages' => [
-                ['role' => 'system', 'content' => $system],
-                ['role' => 'user', 'content' => "Voici le contenu extrait des " . count($pages) . " slides du PDF :\n\n" . implode("\n\n---\n\n", $slideSummaries)],
-            ],
-        ];
+        $parsed = null;
+        if ($this->llm !== null && $this->llm->isConfiguredFor($workspace, LlmGateway::ROLE_FAST)) {
+            try {
+                $deckSchema = [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'properties' => [
+                        'slides' => [
+                            'type' => 'array',
+                            'items' => [
+                                'type' => 'object',
+                                'additionalProperties' => false,
+                                'properties' => [
+                                    'page' => ['type' => 'integer'],
+                                    'title' => ['type' => 'string'],
+                                    'speaker_script' => ['type' => 'string'],
+                                    'duration_sec' => ['type' => 'integer'],
+                                ],
+                                'required' => ['page', 'title', 'speaker_script', 'duration_sec'],
+                            ],
+                        ],
+                    ],
+                    'required' => ['slides'],
+                ];
+                $parsed = $this->llm->completeJson(
+                    [['role' => 'user', 'content' => $userContent]],
+                    $deckSchema,
+                    [
+                        'workspace' => $workspace,
+                        'role' => LlmGateway::ROLE_FAST,
+                        'system' => $system,
+                        'max_tokens' => 4096,
+                        'thinking' => ['type' => 'disabled'],
+                    ],
+                );
+            } catch (Throwable) {
+                $parsed = null;
+            }
+        }
 
-        try {
-            $req = $this->requests->createRequest('POST', rtrim($this->baseUrl, '/') . '/v1/chat/completions')
-                ->withHeader('Authorization', 'Bearer ' . $key)
-                ->withHeader('Content-Type', 'application/json')
-                ->withBody($this->streams->createStream(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)));
-            $res = $this->http->withHttpsOnly()->withMaxDuration(45)->sendRequest($req);
-            if ($res->getStatusCode() !== 200) {
+        if (!is_array($parsed) || !is_array($parsed['slides'] ?? null)) {
+            $key = trim((string) $this->apiKey);
+            if ($key === '') {
                 return [];
             }
-            $data = json_decode((string) $res->getBody(), true);
-            $content = $data['choices'][0]['message']['content'] ?? null;
-            if (!is_string($content)) {
-                return [];
-            }
-            $parsed = json_decode($content, true);
-            if (!is_array($parsed) || !is_array($parsed['slides'] ?? null)) {
-                return [];
-            }
-            $out = [];
-            foreach ($parsed['slides'] as $s) {
-                if (!is_array($s) || !isset($s['page']) || !is_numeric($s['page'])) {
-                    continue;
+            $payload = [
+                'model' => 'gpt-4o-mini',
+                'temperature' => 0.5,
+                'response_format' => ['type' => 'json_object'],
+                'messages' => [
+                    ['role' => 'system', 'content' => $system],
+                    ['role' => 'user', 'content' => $userContent],
+                ],
+            ];
+            try {
+                $req = $this->requests->createRequest('POST', rtrim($this->baseUrl, '/') . '/v1/chat/completions')
+                    ->withHeader('Authorization', 'Bearer ' . $key)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)));
+                $res = $this->http->withHttpsOnly()->withMaxDuration(45)->sendRequest($req);
+                if ($res->getStatusCode() !== 200) {
+                    return [];
                 }
-                $pageNum = (int) $s['page'];
-                $script = trim((string) ($s['speaker_script'] ?? ''));
-                $title = trim((string) ($s['title'] ?? ''));
-                if ($pageNum > 0 && $script !== '') {
-                    $out[$pageNum] = [
-                        'title' => $title,
-                        'speaker_script' => $script,
-                        'duration_sec' => isset($s['duration_sec']) && is_numeric($s['duration_sec'])
-                            ? (int) $s['duration_sec']
-                            : WebinarSchedule::estimateDurationSec($script),
-                    ];
-                }
+                $data = json_decode((string) $res->getBody(), true);
+                $content = $data['choices'][0]['message']['content'] ?? null;
+                $parsed = is_string($content) ? json_decode($content, true) : null;
+            } catch (Throwable) {
+                return [];
             }
+        }
 
-            return $out;
-        } catch (Throwable) {
+        if (!is_array($parsed) || !is_array($parsed['slides'] ?? null)) {
             return [];
         }
+        $out = [];
+        foreach ($parsed['slides'] as $s) {
+            if (!is_array($s) || !isset($s['page']) || !is_numeric($s['page'])) {
+                continue;
+            }
+            $pageNum = (int) $s['page'];
+            $script = trim((string) ($s['speaker_script'] ?? ''));
+            $title = trim((string) ($s['title'] ?? ''));
+            if ($pageNum > 0 && $script !== '') {
+                $out[$pageNum] = [
+                    'title' => $title,
+                    'speaker_script' => $script,
+                    'duration_sec' => isset($s['duration_sec']) && is_numeric($s['duration_sec'])
+                        ? (int) $s['duration_sec']
+                        : WebinarSchedule::estimateDurationSec($script),
+                ];
+            }
+        }
+
+        return $out;
     }
 
     private static function inferSlideTitle(string $text, int $page, string $docTitle): string

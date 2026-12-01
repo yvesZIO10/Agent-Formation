@@ -6,6 +6,7 @@ namespace Learning\Application;
 
 use Agent\Application\CompanyLogos;
 use Agent\Infrastructure\MediaStore;
+use Ai\Application\LlmGateway;
 use Assistant\Application\KnowledgeIndex;
 use Assistant\Application\WorkspaceKnowledge;
 use Conversation\Infrastructure\LiveSessions;
@@ -70,6 +71,8 @@ final class WebinarLiveSessions
         private ?WebinarDeckService $deckService = null,
         #[Inject(WebinarRelayClient::class)]
         private ?WebinarRelayClient $relay = null,
+        #[Inject(LlmGateway::class)]
+        private ?LlmGateway $llm = null,
     ) {
     }
 
@@ -212,14 +215,19 @@ final class WebinarLiveSessions
      *
      * @return array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:null,actor_user_id:null,is_dry_run:bool,is_shared_broadcast:bool,room_key:string,participant_name:string}|null
      */
-    public function resolveInternalRelayContext(string $webinarId, bool $isDryRun, string $roomKey): ?array
-    {
+    public function resolveInternalRelayContext(
+        string $webinarId,
+        bool $isDryRun,
+        string $roomKey,
+        ?string $participantId = null,
+    ): ?array {
         if (!Uuid::isValid($webinarId)) {
             return null;
         }
+        $webinarBytes = Uuid::fromString($webinarId)->getBytes();
         $webinar = $this->db->fetchAssociative(
             'SELECT * FROM webinar WHERE id = ?',
-            [Uuid::fromString($webinarId)->getBytes()],
+            [$webinarBytes],
             [ParameterType::BINARY],
         );
         if ($webinar === false) {
@@ -227,15 +235,32 @@ final class WebinarLiveSessions
         }
         $workspace = $this->workspaces->ofId(new Id(Uuid::fromBytes($webinar['workspace_id'])->toString()));
 
+        $registration = null;
+        $participantName = 'les participants';
+        if (!$isDryRun && $participantId !== null && Uuid::isValid($participantId)) {
+            $regRow = $this->db->fetchAssociative(
+                "SELECT * FROM webinar_registration WHERE id = ? AND webinar_id = ? AND source <> 'dry_run'",
+                [Uuid::fromString($participantId)->getBytes(), $webinarBytes],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            if (is_array($regRow)) {
+                $registration = $regRow;
+                $full = trim(((string) ($regRow['first_name'] ?? '')) . ' ' . ((string) ($regRow['last_name'] ?? '')));
+                if ($full !== '') {
+                    $participantName = $full;
+                }
+            }
+        }
+
         return [
             'webinar' => $webinar,
             'workspace' => $workspace,
-            'registration' => null,
+            'registration' => $registration,
             'actor_user_id' => null,
             'is_dry_run' => $isDryRun,
             'is_shared_broadcast' => true,
             'room_key' => $roomKey,
-            'participant_name' => 'les participants',
+            'participant_name' => $participantName,
         ];
     }
 
@@ -638,6 +663,7 @@ final class WebinarLiveSessions
             'browser_type' => $this->toolBrowserAction($ctx, 'type', $args),
             'browser_scroll' => $this->toolBrowserAction($ctx, 'scroll', $args),
             'browser_highlight' => $this->toolBrowserAction($ctx, 'highlight', $args),
+            'browser_press_key' => $this->toolBrowserAction($ctx, 'press_key', $args),
             'browser_back' => $this->toolBrowserAction($ctx, 'back', $args),
             default => throw new InvalidArgumentException("Outil live inconnu : {$name}."),
         };
@@ -1372,7 +1398,7 @@ final class WebinarLiveSessions
         }
 
         $payload = ['action' => $action];
-        foreach (['url', 'element_id', 'target_text', 'label', 'text', 'clear', 'submit', 'direction', 'amount', 'key', 'x', 'y'] as $k) {
+        foreach (['url', 'element_id', 'target_text', 'label', 'text', 'clear', 'submit', 'direction', 'amount', 'key', 'x', 'y', 'include_screenshot'] as $k) {
             if (array_key_exists($k, $args)) {
                 $payload[$k] = $args[$k];
             }
@@ -1409,6 +1435,7 @@ final class WebinarLiveSessions
             'type' => 'Saisie en direct dans ' . (string) ($res['typed_into'] ?? $args['label'] ?? 'champ'),
             'highlight' => 'Mise en avant : ' . (string) ($res['highlighted'] ?? $args['label'] ?? 'zone'),
             'scroll' => 'Défilement de la page (' . (string) ($args['direction'] ?? 'down') . ')',
+            'press_key' => 'Touche clavier : ' . (string) ($args['key'] ?? 'Enter'),
             'back' => 'Retour à la page précédente',
             default => 'Observation de l’écran produit',
         };
@@ -2025,8 +2052,9 @@ final class WebinarLiveSessions
         $completedSteps = is_array($completedSteps) ? array_values($completedSteps) : [];
         $doneStepsCount = count(array_filter($completedSteps, static fn(mixed $st): bool => is_array($st) && (($st['status'] ?? 'completed') === 'completed')));
 
+        $canUseLlm = $this->llm !== null && $this->llm->isConfiguredFor($ctx['workspace'], LlmGateway::ROLE_FAST);
         $key = trim((string) $this->apiKey);
-        if ($key !== '' && ($transcriptLines !== [] || $answers !== [] || $doneStepsCount > 0)) {
+        if (($canUseLlm || $key !== '') && ($transcriptLines !== [] || $answers !== [] || $doneStepsCount > 0)) {
             try {
                 $brain = trim((string) $this->brain) ?: LiveSessions::DEFAULT_BRAIN;
                 $prospectDesc = trim(((string) $reg['first_name']) . ' ' . ((string) $reg['last_name']));
@@ -2071,43 +2099,93 @@ final class WebinarLiveSessions
                 $promptLines[] = "Transcription :\n" . mb_substr(implode("\n", $transcriptLines), 0, 8000);
                 $prompt = implode("\n", $promptLines);
 
-                $resp = $this->http->withHttpsOnly()->withMaxBytes(512 * 1024)->withMaxDuration(12.0)->sendRequest(
-                    $this->requests->createRequest('POST', rtrim($this->baseUrl, '/') . '/v1/responses')
-                        ->withHeader('Authorization', 'Bearer ' . $key)
-                        ->withHeader('Content-Type', 'application/json')
-                        ->withBody($this->streams->createStream(json_encode([
-                            'model' => $brain,
-                            'input' => $prompt,
-                        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))),
-                );
-
-                if ($resp->getStatusCode() >= 200 && $resp->getStatusCode() < 300) {
-                    $payload = json_decode((string) $resp->getBody(), true);
-                    $rawText = self::extractResponseText($payload);
-                    if ($rawText !== '') {
-                        $rawText = preg_replace('/\A```(?:json)?\s*|\s*```\z/m', '', trim($rawText)) ?? $rawText;
-                        $parsed = json_decode($rawText, true);
-                        if (is_array($parsed) && isset($parsed['score']) && is_numeric($parsed['score'])) {
-                            $score = max(0, min(100, (int) round((float) $parsed['score'])));
-                            $tier = Webinars::tierForScore($score, $hotThreshold);
-
-                            return [
-                                'score' => $score,
-                                'tier' => $tier,
-                                'summary' => [
-                                    'overview' => mb_substr(trim((string) ($parsed['overview'] ?? $fallbackSummary)), 0, 1000),
-                                    'use_case' => mb_substr(trim((string) ($parsed['use_case'] ?? '')), 0, 400),
-                                    'pain_points' => self::cleanStringList($parsed['pain_points'] ?? []),
-                                    'objections' => self::cleanStringList($parsed['objections'] ?? []),
-                                    'next_steps' => self::cleanStringList($parsed['next_steps'] ?? []),
-                                    'urgency' => in_array($parsed['urgency'] ?? '', ['haute', 'moyenne', 'faible'], true) ? $parsed['urgency'] : 'moyenne',
-                                    'buying_intent' => in_array($parsed['buying_intent'] ?? '', ['forte', 'moyenne', 'exploratoire'], true) ? $parsed['buying_intent'] : 'moyenne',
-                                    'fit_breakdown' => is_array($parsed['fit_breakdown'] ?? null) ? $parsed['fit_breakdown'] : null,
-                                    'generated_by' => 'ai',
+                $parsed = null;
+                if ($canUseLlm && $this->llm !== null) {
+                    try {
+                        $scoreSchema = [
+                            'type' => 'object',
+                            'additionalProperties' => false,
+                            'properties' => [
+                                'score' => ['type' => 'integer'],
+                                'overview' => ['type' => 'string'],
+                                'use_case' => ['type' => 'string'],
+                                'pain_points' => ['type' => 'array', 'items' => ['type' => 'string']],
+                                'objections' => ['type' => 'array', 'items' => ['type' => 'string']],
+                                'next_steps' => ['type' => 'array', 'items' => ['type' => 'string']],
+                                'urgency' => ['type' => 'string', 'enum' => ['haute', 'moyenne', 'faible']],
+                                'buying_intent' => ['type' => 'string', 'enum' => ['forte', 'moyenne', 'exploratoire']],
+                                'fit_breakdown' => [
+                                    'type' => 'object',
+                                    'additionalProperties' => false,
+                                    'properties' => [
+                                        'product_fit' => ['type' => 'integer'],
+                                        'budget' => ['type' => 'integer'],
+                                        'urgency' => ['type' => 'integer'],
+                                        'intent' => ['type' => 'integer'],
+                                    ],
+                                    'required' => ['product_fit', 'budget', 'urgency', 'intent'],
                                 ],
-                            ];
+                            ],
+                            'required' => ['score', 'overview', 'use_case', 'pain_points', 'objections', 'next_steps', 'urgency', 'buying_intent', 'fit_breakdown'],
+                        ];
+                        $parsed = $this->llm->completeJson(
+                            [['role' => 'user', 'content' => $prompt]],
+                            $scoreSchema,
+                            [
+                                'workspace' => $ctx['workspace'],
+                                'role' => LlmGateway::ROLE_FAST,
+                                'max_tokens' => 1000,
+                                'thinking' => ['type' => 'disabled'],
+                            ],
+                        );
+                    } catch (Throwable) {
+                        $parsed = null;
+                    }
+                }
+
+                if (!is_array($parsed) && $key !== '') {
+                    $resp = $this->http->withHttpsOnly()->withMaxBytes(512 * 1024)->withMaxDuration(12.0)->sendRequest(
+                        $this->requests->createRequest('POST', rtrim($this->baseUrl, '/') . '/v1/responses')
+                            ->withHeader('Authorization', 'Bearer ' . $key)
+                            ->withHeader('Content-Type', 'application/json')
+                            ->withBody($this->streams->createStream(json_encode([
+                                'model' => $brain,
+                                'input' => $prompt,
+                            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))),
+                    );
+
+                    if ($resp->getStatusCode() >= 200 && $resp->getStatusCode() < 300) {
+                        $payload = json_decode((string) $resp->getBody(), true);
+                        $rawText = self::extractResponseText($payload);
+                        if ($rawText !== '') {
+                            $rawText = preg_replace('/\A```(?:json)?\s*|\s*```\z/m', '', trim($rawText)) ?? $rawText;
+                            $decoded = json_decode($rawText, true);
+                            if (is_array($decoded)) {
+                                $parsed = $decoded;
+                            }
                         }
                     }
+                }
+
+                if (is_array($parsed) && isset($parsed['score']) && is_numeric($parsed['score'])) {
+                    $score = max(0, min(100, (int) round((float) $parsed['score'])));
+                    $tier = Webinars::tierForScore($score, $hotThreshold);
+
+                    return [
+                        'score' => $score,
+                        'tier' => $tier,
+                        'summary' => [
+                            'overview' => mb_substr(trim((string) ($parsed['overview'] ?? $fallbackSummary)), 0, 1000),
+                            'use_case' => mb_substr(trim((string) ($parsed['use_case'] ?? '')), 0, 400),
+                            'pain_points' => self::cleanStringList($parsed['pain_points'] ?? []),
+                            'objections' => self::cleanStringList($parsed['objections'] ?? []),
+                            'next_steps' => self::cleanStringList($parsed['next_steps'] ?? []),
+                            'urgency' => in_array($parsed['urgency'] ?? '', ['haute', 'moyenne', 'faible'], true) ? $parsed['urgency'] : 'moyenne',
+                            'buying_intent' => in_array($parsed['buying_intent'] ?? '', ['forte', 'moyenne', 'exploratoire'], true) ? $parsed['buying_intent'] : 'moyenne',
+                            'fit_breakdown' => is_array($parsed['fit_breakdown'] ?? null) ? $parsed['fit_breakdown'] : null,
+                            'generated_by' => 'ai',
+                        ],
+                    ];
                 }
             } catch (Throwable) {
                 // Fall back to deterministic scoring below.
@@ -2461,6 +2539,9 @@ final class WebinarLiveSessions
                 $params[] = $ctx['actor_user_id'];
                 $types[] = ParameterType::BINARY;
             }
+        } elseif (!empty($ctx['is_shared_broadcast'])) {
+            // Shared 1-to-N webinar broadcast browser session (owned by the live room, even when a speaker's registration is bound).
+            $sql .= ' AND is_dry_run = 0 AND registration_id IS NULL';
         } elseif ($ctx['registration'] !== null) {
             $sql .= ' AND registration_id = ?';
             $params[] = $ctx['registration']['id'];
@@ -2892,8 +2973,13 @@ TXT;
             $tools[] = [
                 'type' => 'function',
                 'name' => 'browser_observe',
-                'description' => 'Lit l’écran actuel de l’application pilotée en direct et retourne la liste numérotée des boutons, liens et champs visibles.',
-                'parameters' => ['type' => 'object', 'properties' => new \stdClass()],
+                'description' => 'Lit l’écran actuel de l’application pilotée en direct et retourne la liste numérotée des boutons, liens et champs visibles (avec capture JPEG facultative via `include_screenshot`).',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'include_screenshot' => ['type' => 'boolean', 'description' => 'true pour inclure la capture visuelle JPEG actuelle de l’écran.'],
+                    ],
+                ],
             ];
             $tools[] = [
                 'type' => 'function',
@@ -2959,6 +3045,22 @@ TXT;
                         'target_text' => ['type' => 'string'],
                         'label' => ['type' => 'string'],
                     ],
+                ],
+            ];
+            $tools[] = [
+                'type' => 'function',
+                'name' => 'browser_press_key',
+                'description' => 'Envoie une touche clavier sûre à l’application pilotée en direct (ex. Enter pour valider, Escape pour fermer une modale, Tab, ArrowDown, ArrowUp).',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'key' => [
+                            'type' => 'string',
+                            'enum' => ['Enter', 'Escape', 'Tab', 'Backspace', 'Delete', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'],
+                            'description' => 'Nom exact de la touche clavier à presser.',
+                        ],
+                    ],
+                    'required' => ['key'],
                 ],
             ];
             $tools[] = [
@@ -3103,6 +3205,122 @@ TXT;
         }
 
         return $tools;
+    }
+
+    /**
+     * Scheduled sweep (Chantier 6): scores & summarizes real attendees who joined a live demo,
+     * onboarding session, or 1-to-N webinar and disconnected without triggering `conclude_webinar`.
+     *
+     * @return int Number of abandoned registrations scored in this sweep.
+     */
+    public function scoreAbandonedSessions(int $idleMinutes = 15, int $limit = 20): int
+    {
+        $cutoff = (new DateTimeImmutable('now', new DateTimeZone('UTC')))
+            ->modify(sprintf('-%d minutes', max(1, $idleMinutes)))
+            ->format('Y-m-d H:i:s');
+
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT r.*, w.workspace_id AS wb_workspace_id
+             FROM webinar_registration r
+             INNER JOIN webinar w ON w.id = r.webinar_id
+             WHERE r.source <> 'dry_run'
+               AND r.attended_at IS NOT NULL
+               AND r.qualification_score IS NULL
+               AND COALESCE(r.last_seen_at, r.attended_at) <= ?
+             ORDER BY COALESCE(r.last_seen_at, r.attended_at) ASC
+             LIMIT " . max(1, min(50, $limit)),
+            [$cutoff],
+            [ParameterType::STRING],
+        );
+
+        $scored = 0;
+        $nowSql = self::nowSql();
+
+        foreach ($rows as $reg) {
+            try {
+                $webinar = $this->db->fetchAssociative(
+                    'SELECT * FROM webinar WHERE id = ?',
+                    [$reg['webinar_id']],
+                    [ParameterType::BINARY],
+                );
+                if (!is_array($webinar)) {
+                    continue;
+                }
+                $wsId = Uuid::fromBytes((string) $webinar['workspace_id'])->toString();
+                $workspace = $this->workspaces->ofId(new Id($wsId));
+                $ctx = [
+                    'webinar' => $webinar,
+                    'workspace' => $workspace,
+                    'registration' => $reg,
+                    'actor_user_id' => null,
+                    'is_dry_run' => false,
+                    'participant_name' => trim(((string) ($reg['first_name'] ?? '')) . ' ' . ((string) ($reg['last_name'] ?? ''))) ?: 'Participant',
+                ];
+
+                $turnRows = $this->db->fetchAllAssociative(
+                    "SELECT kind, author_name, content FROM webinar_live_turn
+                     WHERE webinar_id = ? AND registration_id = ? AND is_dry_run = 0
+                       AND kind IN ('participant_q', 'presenter_a', 'qualification', 'onboarding_step')
+                     ORDER BY created_at ASC, id ASC
+                     LIMIT 120",
+                    [$webinar['id'], $reg['id']],
+                    [ParameterType::BINARY, ParameterType::BINARY],
+                );
+
+                // Also pull written Q&A questions from 1-to-N broadcasts if the attendee asked via Q&A.
+                $qaRows = $this->db->fetchAllAssociative(
+                    'SELECT author_name, question, answer_text FROM webinar_question WHERE webinar_id = ? AND registration_id = ? ORDER BY created_at ASC LIMIT 30',
+                    [$webinar['id'], $reg['id']],
+                    [ParameterType::BINARY, ParameterType::BINARY],
+                );
+                foreach ($qaRows as $qa) {
+                    $turnRows[] = [
+                        'kind' => 'participant_q',
+                        'author_name' => (string) ($qa['author_name'] ?? $ctx['participant_name']),
+                        'content' => (string) ($qa['question'] ?? ''),
+                    ];
+                    if (is_string($qa['answer_text'] ?? null) && trim($qa['answer_text']) !== '') {
+                        $turnRows[] = [
+                            'kind' => 'presenter_a',
+                            'author_name' => (string) ($webinar['agent_name'] ?: 'Agent'),
+                            'content' => (string) $qa['answer_text'],
+                        ];
+                    }
+                }
+
+                $answers = is_string($reg['qualification_answers_json'] ?? null)
+                    ? json_decode($reg['qualification_answers_json'], true)
+                    : [];
+                $answers = is_array($answers) ? $answers : [];
+
+                $durationSec = max(0, (int) ($reg['watch_seconds'] ?? 0));
+                if ($durationSec === 0 && is_string($reg['attended_at'] ?? null)) {
+                    $startTs = (new DateTimeImmutable($reg['attended_at'], new DateTimeZone('UTC')))->getTimestamp();
+                    $endTs = is_string($reg['last_seen_at'] ?? null)
+                        ? (new DateTimeImmutable($reg['last_seen_at'], new DateTimeZone('UTC')))->getTimestamp()
+                        : time();
+                    $durationSec = max(60, $endTs - $startTs);
+                }
+
+                $evaluation = $this->scoreAndSummarizeLead($ctx, $reg, $answers, $turnRows, $durationSec, 'Session terminée (évaluation automatique après départ).');
+                $this->db->update(
+                    'webinar_registration',
+                    [
+                        'left_at' => $reg['left_at'] ?: $nowSql,
+                        'qualification_score' => $evaluation['score'],
+                        'qualification_tier' => $evaluation['tier'],
+                        'ai_summary_json' => json_encode($evaluation['summary'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ],
+                    ['id' => $reg['id']],
+                    ['id' => ParameterType::BINARY],
+                );
+                $scored++;
+            } catch (Throwable) {
+                // Continue scoring other registrations even if one fails.
+            }
+        }
+
+        return $scored;
     }
 
     private static function nowSql(): string

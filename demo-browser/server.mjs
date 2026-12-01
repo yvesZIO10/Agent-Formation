@@ -596,7 +596,10 @@ async function executeAction(session, body) {
                 await captureFallbackFrame(session);
                 session.status = 'ready';
                 session.actionLabel = '';
-                return { ok: true, action, observation: await observePage(session) };
+                const extra = body.include_screenshot && session.lastFrame
+                    ? { screenshot_jpeg_base64: session.lastFrame.toString('base64') }
+                    : {};
+                return { ok: true, action, observation: await observePage(session), ...extra };
             }
 
             if (action === 'navigate') {
@@ -712,7 +715,10 @@ async function executeAction(session, body) {
                 await captureFallbackFrame(session);
                 session.status = 'ready';
                 session.actionLabel = '';
-                return { ok: true, action, observation: await observePage(session) };
+                const extra = body.include_screenshot && session.lastFrame
+                    ? { screenshot_jpeg_base64: session.lastFrame.toString('base64') }
+                    : {};
+                return { ok: true, action, observation: await observePage(session), ...extra };
             }
 
             if (action === 'highlight') {

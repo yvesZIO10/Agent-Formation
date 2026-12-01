@@ -420,10 +420,12 @@ async function runHostToolCalls(room, calls) {
         for (const call of calls) {
             let outputStr;
             try {
+                const speakerMeta = room.activeSpeaker || room.lastSpeakerMeta;
                 const res = await callPlatform('POST', '/api/internal/webinar-relay/tools', {
                     webinar_id: room.webinarId,
                     room_key: room.roomKey,
                     is_dry_run: room.isDryRun,
+                    participant_id: speakerMeta?.participantId || null,
                     name: call.name,
                     arguments: call.arguments || '{}',
                 }, 25_000);

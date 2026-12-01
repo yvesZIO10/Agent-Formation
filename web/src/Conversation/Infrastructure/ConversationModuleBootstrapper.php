@@ -54,6 +54,7 @@ use Conversation\Application\Tools\Render2dVideoTool;
 use Conversation\Application\Tools\RetouchInOpenScreenTool;
 use Conversation\Application\Tools\SearchKnowledgeBaseTool;
 use Conversation\Application\Tools\SearchStyleReferencesTool;
+use Conversation\Application\Tools\SynthesizeWebinarInsightsTool;
 use Conversation\Application\Tools\UpdateProgressTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
 use Conversation\Application\Tools\UseKnowledgeAssetTool;
@@ -126,6 +127,8 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         // Bidirectional product visual capture & workspace media importer (Chantier 3).
         CaptureProductVisualTool::class,
         ImportMediaToProjectTool::class,
+        // Closed-loop Live Agent & Webinar insights synthesizer (Chantier 6).
+        SynthesizeWebinarInsightsTool::class,
     ];
 
     public function __construct(

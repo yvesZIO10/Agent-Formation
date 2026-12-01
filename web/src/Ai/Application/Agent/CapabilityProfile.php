@@ -138,6 +138,7 @@ final readonly class CapabilityProfile
             allowAnthropicServerTools: false,
             allowedTools: [
                 'draft_webinar',
+                'synthesize_webinar_insights',
                 'search_knowledge_base',
                 'use_knowledge_asset',
                 'find_tutorials',
