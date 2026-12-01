@@ -1,17 +1,18 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { BookOpen, Check, ChevronDown, Copy, Download, FileText, Film, GraduationCap, History, ListVideo, Loader2, Maximize2, Minimize2, MoreHorizontal, Pencil, Play, Redo2, Undo2, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Copy, Download, FileText, Film, GraduationCap, History, Image as ImageIcon, ListChecks, ListVideo, Loader2, Maximize2, MessageSquare, Minimize2, Minus, MoreHorizontal, Pencil, Play, Redo2, Sparkles, Table as TableIcon, Trash2, Type, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
 import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
+import { Dialog, DialogContent } from '../ui/dialog';
 import { IconButton } from '../ui/icon-button';
 import { Tooltip } from '../ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { markdown, wordExtensions } from './extensions.js';
-import { BlockHandle, BubbleBar, SlashCommand } from './menus.jsx';
+import { BLOCKS, BlockHandle, BubbleBar, RoleMention, SlashCommand } from './menus.jsx';
 import { fromMarkdown, sameGestures, ScenarioError, toMarkdown } from './scenario-doc.js';
 import { VideoCanvas } from './VideoCanvas.jsx';
 
@@ -156,20 +157,47 @@ function useAssist(workspace, thread) {
 }
 
 /** The block editor on a Markdown document, as « Modify » opens it in Avatawork's canvas. */
-export function DocumentEditor({ content, onChange, assist, scenario, autofocus = 'start', placeholder }) {
+export function DocumentEditor({
+    content,
+    onChange,
+    assist,
+    scenario,
+    autofocus = 'start',
+    placeholder,
+    pageClassName = '',
+    pageStyle = undefined,
+    pageHeader = null,
+    pageFooter = null,
+    mention = null,
+    slashItems = null,
+    onComment = null,
+    hideTopBar = false,
+    dock = null,
+}) {
     const change = useRef(onChange);
     change.current = onChange;
+    const mentionRef = useRef(mention);
+    mentionRef.current = mention;
+    const slashItemsRef = useRef(slashItems);
+    slashItemsRef.current = slashItems;
     const editor = useEditor({
         extensions: [
             ...wordExtensions(),
             Placeholder.configure({ placeholder: placeholder ?? __('Write, or type / for a block…') }),
-            SlashCommand.configure({ scenario }),
+            SlashCommand.configure({
+                scenario,
+                getExtraItems: () => slashItemsRef.current || [],
+            }),
+            ...(mention ? [RoleMention.configure({
+                getItems: () => mentionRef.current?.getItems?.() || [],
+                onCreateRole: (name) => mentionRef.current?.onCreateRole?.(name),
+            })] : []),
         ],
         // The same page as when reading, screenshots included: they are left out when the scenario is read back.
         content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
         immediatelyRender: true,
         autofocus,
-        editorProps: { attributes: { class: 'prose-thread canvas-doc min-h-full px-8 py-6 outline-none', 'data-testid': 'canvas-editor' } },
+        editorProps: { attributes: { class: cn('prose-thread canvas-doc px-8 py-6 outline-none', pageFooter ? 'min-h-[84px]' : 'min-h-full', dock && 'pb-24'), 'data-testid': 'canvas-editor' } },
         onUpdate: ({ editor: e }) => change.current(md.serialize(e.getJSON())),
     });
     const history = useEditorState({
@@ -182,26 +210,198 @@ export function DocumentEditor({ content, onChange, assist, scenario, autofocus 
     }
     return (
         <>
-            <div className="flex h-10 shrink-0 items-center gap-1 border-b border-hairline px-4">
-                <IconButton size="sm" label={__('Undo')} disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></IconButton>
-                <IconButton size="sm" label={__('Redo')} disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()}><Redo2 /></IconButton>
-                <span className="ml-2 min-w-0 truncate text-xs text-label-3">{assist ? __('Type / for a block, select text to ask the AI.') : __('Type / for a block, select text to format it.')}</span>
-            </div>
+            {!hideTopBar && (
+                <div className="shrink-0 border-b border-hairline">
+                    <div className={cn('flex h-10 items-center gap-1 px-4', pageClassName && cn(pageClassName, 'px-8'))}>
+                        <IconButton size="sm" label={__('Undo')} disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></IconButton>
+                        <IconButton size="sm" label={__('Redo')} disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()}><Redo2 /></IconButton>
+                        <span className="ml-2 min-w-0 truncate text-xs text-label-3">{assist ? __('Type / for a block, select text to ask the AI.') : __('Type / for a block, select text to format it.')}</span>
+                    </div>
+                </div>
+            )}
             {/* A click anywhere on the page writes in it, not only on its first line. */}
             <div
-                className="relative min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden"
+                className="chat-scroll relative min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden"
                 onMouseDown={(e) => {
-                    // Only what is inside the page counts: the editor sits in a dialog (a lesson), and that dialog is no reason to ignore the click.
-                    const own = e.target.closest('.ProseMirror, button, input, [role=menu], [role=dialog]');
-                    if (!own || !e.currentTarget.contains(own)) {
+                    // Ignore events bubbling through React portals (Radix DropdownMenu / Dialog in document.body).
+                    if (!e.currentTarget.contains(e.target)) {
+                        return;
+                    }
+                    const own = e.target.closest('.ProseMirror, button, input, textarea, select, a, [role=menu], [role=dialog], [data-page-header], [data-sop-starter], [data-sop-dock]');
+                    if (!own) {
                         e.preventDefault();
                         editor.commands.focus('end');
                     }
                 }}
             >
-                <BubbleBar editor={editor} assist={assist} />
-                <BlockHandle editor={editor} />
-                <EditorContent editor={editor} />
+                <div className={cn('relative min-h-full', pageClassName)} style={pageStyle}>
+                    {pageHeader}
+                    <BubbleBar editor={editor} assist={assist} onComment={onComment} />
+                    <BlockHandle editor={editor} />
+                    <EditorContent editor={editor} />
+                    {pageFooter}
+                </div>
+
+                {/* Claude-Docs-style centered floating bottom dock (exact 7-item cadence: TT · Table · Image · Checklist · More · Comment · Ask AI) */}
+                {dock && (
+                    <div
+                        className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pb-1"
+                        data-sop-dock
+                    >
+                        <div
+                            className="pointer-events-auto inline-flex items-center gap-0.5 rounded-xl border border-stroke bg-surface/95 p-1 shadow-float backdrop-blur-md"
+                            role="toolbar"
+                            aria-label={__('Document tools')}
+                            data-testid="sop-bottom-dock"
+                        >
+                            {/* 1. Text / Block style picker (TT) */}
+                            <DropdownMenu modal={false}>
+                                <Tooltip label={__('Text style')} side="top">
+                                    <DropdownMenuTrigger
+                                        aria-label={__('Text style')}
+                                        data-testid="dock-text-style"
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
+                                    >
+                                        <Type className="size-4" />
+                                    </DropdownMenuTrigger>
+                                </Tooltip>
+                                <DropdownMenuContent side="top" align="start" sideOffset={10} className="w-52">
+                                    {BLOCKS().map((b) => (
+                                        <DropdownMenuItem
+                                            key={b.key}
+                                            className="whitespace-nowrap"
+                                            onSelect={() => b.apply(editor.chain().focus()).run()}
+                                        >
+                                            <b.icon /><span>{b.label}</span>
+                                        </DropdownMenuItem>
+                                    ))}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+
+                            {/* 2. Insert Table */}
+                            <Tooltip label={__('Table')} side="top">
+                                <button
+                                    type="button"
+                                    aria-label={__('Table')}
+                                    data-testid="dock-insert-table"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+                                    className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                >
+                                    <TableIcon className="size-4" />
+                                </button>
+                            </Tooltip>
+
+                            {/* 3. Insert Image / Screenshot */}
+                            {dock.onInsertImage && (
+                                <Tooltip label={__('Insert screenshot')} side="top">
+                                    <button
+                                        type="button"
+                                        aria-label={__('Insert screenshot')}
+                                        data-testid="dock-insert-image"
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={dock.onInsertImage}
+                                        className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                    >
+                                        <ImageIcon className="size-4" />
+                                    </button>
+                                </Tooltip>
+                            )}
+
+                            {/* 4. Insert Checklist */}
+                            <Tooltip label={__('Checklist')} side="top">
+                                <button
+                                    type="button"
+                                    aria-label={__('Checklist')}
+                                    data-testid="dock-insert-checklist"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => editor.chain().focus().toggleTaskList().run()}
+                                    className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                >
+                                    <ListChecks className="size-4" />
+                                </button>
+                            </Tooltip>
+
+                            {/* 5. More actions (...) — Undo, Redo, Divider + optional extra menu items */}
+                            <DropdownMenu modal={false}>
+                                <Tooltip label={__('More actions')} side="top">
+                                    <DropdownMenuTrigger
+                                        aria-label={__('More actions')}
+                                        data-testid="dock-more"
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
+                                    >
+                                        <MoreHorizontal className="size-4" />
+                                    </DropdownMenuTrigger>
+                                </Tooltip>
+                                <DropdownMenuContent side="top" align="center" sideOffset={10} className="w-auto min-w-[220px]">
+                                    <DropdownMenuItem
+                                        className="whitespace-nowrap"
+                                        disabled={!history.undo}
+                                        onSelect={() => editor.chain().focus().undo().run()}
+                                    >
+                                        <Undo2 /><span>{__('Undo')}</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        className="whitespace-nowrap"
+                                        disabled={!history.redo}
+                                        onSelect={() => editor.chain().focus().redo().run()}
+                                    >
+                                        <Redo2 /><span>{__('Redo')}</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        className="whitespace-nowrap"
+                                        onSelect={() => editor.chain().focus().setHorizontalRule().run()}
+                                    >
+                                        <Minus /><span>{__('Divider')}</span>
+                                    </DropdownMenuItem>
+                                    {dock.moreItems}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+
+                            {/* 6. Comments bubble */}
+                            {dock.onOpenComments && (
+                                <Tooltip label={__('Comments')} side="top">
+                                    <button
+                                        type="button"
+                                        aria-label={__('Comments')}
+                                        data-testid="dock-comments"
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={dock.onOpenComments}
+                                        className={cn(
+                                            'inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
+                                            dock.commentsOpen && 'bg-primary/12 text-primary',
+                                        )}
+                                    >
+                                        <MessageSquare className="size-4" />
+                                        {dock.commentsCount > 0 && (
+                                            <span className="text-[11px] font-semibold tabular-nums">{dock.commentsCount}</span>
+                                        )}
+                                    </button>
+                                </Tooltip>
+                            )}
+
+                            {/* 7. Ask AI pill button */}
+                            {dock.onToggleAi && (
+                                <button
+                                    type="button"
+                                    data-testid="dock-ask-ai"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={dock.onToggleAi}
+                                    className={cn(
+                                        'ml-0.5 inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors',
+                                        dock.aiOpen
+                                            ? 'bg-primary text-white hover:bg-primary/90'
+                                            : 'bg-fill-2 text-label-1 hover:bg-fill-3',
+                                    )}
+                                >
+                                    <span>{__('Ask the AI')}</span>
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                )}
             </div>
         </>
     );
@@ -224,6 +424,8 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
     const [mode, setMode] = useState('read');
     const [draft, setDraft] = useState(null);
     const [saving, setSaving] = useState(false);
+    const [deleteDocOpen, setDeleteDocOpen] = useState(false);
+    const [deletingDoc, setDeletingDoc] = useState(false);
     const [zoom, setZoom] = useState(null);
     const [wide, setWide] = useState(false);
     const [width, setWidth] = useState(() => {
@@ -530,7 +732,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                     </DropdownMenu>
                 )}
                 {editing && (
-                    <Button size="sm" className="rounded-full" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
+                    <Button size="sm" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
                         {gesturesChanged ? <><Play />{__('Save and rehearse')}</> : <><Check />{__('Save')}</>}
                     </Button>
                 )}
@@ -554,6 +756,18 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                             <DropdownMenuItem onSelect={() => setWide((w) => !w)} className="hidden md:flex">
                                 {wide ? <Minimize2 /> : <Maximize2 />}{wide ? __('Narrow the canvas') : __('Widen the canvas')}
                             </DropdownMenuItem>
+                            {!scenario && target?.id && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                        className="text-destructive focus:text-destructive"
+                                        onSelect={() => setDeleteDocOpen(true)}
+                                        data-testid="canvas-delete-doc"
+                                    >
+                                        <Trash2 />{__('Delete document')}
+                                    </DropdownMenuItem>
+                                </>
+                            )}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}
@@ -661,7 +875,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-fill-1/60 px-3.5 py-2.5 text-sm text-label-2">
                                     <History className="size-4 shrink-0 text-label-3" />
                                     <span className="flex-1">{__('You are reading version :n, an earlier one: it cannot be changed.', { n: view.number })}</span>
-                                    <Button size="sm" variant="outline" className="rounded-full" disabled={saving || (scenario && !(request && CORRECTABLE.includes(request.status)))} onClick={() => save(view.content)}>
+                                    <Button size="sm" variant="outline" disabled={saving || (scenario && !(request && CORRECTABLE.includes(request.status)))} onClick={() => save(view.content)}>
                                         {__('Start again from this version')}
                                     </Button>
                                 </div>
@@ -679,6 +893,43 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                     <img src={zoom} alt="" className="max-h-full max-w-full rounded-lg" />
                 </button>
             )}
+
+            <Dialog open={deleteDocOpen} onOpenChange={(v) => !v && setDeleteDocOpen(false)}>
+                <DialogContent
+                    title={__('Delete « :name »?', { name: view?.title || __('Document') })}
+                    description={__('This document and all of its versions will be permanently deleted from this conversation.')}
+                    className="max-w-md"
+                >
+                    <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+                        <Button type="button" variant="outline" disabled={deletingDoc} onClick={() => setDeleteDocOpen(false)}>
+                            {__('Cancel')}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            busy={deletingDoc}
+                            data-testid="canvas-delete-doc-confirm"
+                            onClick={async () => {
+                                if (!target?.id || deletingDoc) return;
+                                setDeletingDoc(true);
+                                try {
+                                    await api('DELETE', `${base}/documents/${target.id}`);
+                                    toast.success(__('Document deleted.'));
+                                    setDeleteDocOpen(false);
+                                    onClose?.();
+                                } catch (err) {
+                                    toast.error(humanError(err));
+                                } finally {
+                                    setDeletingDoc(false);
+                                }
+                            }}
+                        >
+                            {!deletingDoc && <Trash2 />}
+                            {__('Delete')}
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </aside>
     );
 }

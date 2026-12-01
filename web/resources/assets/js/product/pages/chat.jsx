@@ -763,8 +763,7 @@ function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPl
                     {targetLesson && onPlaceInTarget && (
                         <Button
                             type="button"
-                            size="sm"
-                            className="h-7 text-xs"
+                            size="xs"
                             busy={placingTarget}
                             onClick={() => onPlaceInTarget(requestId)}
                             data-testid="video-place-in-target-btn"
@@ -776,9 +775,8 @@ function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPl
                     {onAddToCourse && (
                         <Button
                             type="button"
-                            size="sm"
+                            size="xs"
                             variant="outline"
-                            className="h-7 text-xs"
                             onClick={() => onAddToCourse({ requestId, title: video.title || __('Tutorial') })}
                             data-testid="video-add-to-course-btn"
                         >
@@ -2025,8 +2023,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 {request?.id && request?.video?.status === 'ready' && (
                     <Button
                         type="button"
-                        size="sm"
-                        className="h-6 px-2.5 text-[11px]"
+                        size="xs"
                         busy={placingTarget}
                         onClick={() => placeVideoInTargetLesson(request.id)}
                         data-testid="chat-place-in-target-btn"

@@ -13,6 +13,7 @@ use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Resources\Api\WorkstationResource;
+use Presentation\Response\EmptyResponse;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -37,15 +38,25 @@ class WorkstationRequestHandler extends WorkspaceApi implements
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
 
-        $this->ac->denyUnlessGranted(
+        $workspace = $this->ac->getGrantedWorkspace(
             Permission::WORKSPACE_MANAGE,
             $user,
             $request->getAttribute('id')
         );
 
         $workstation = $this->em->find(WorkstationEntity::class, new Id($request->getAttribute('sid')));
-        if (!$workstation instanceof WorkstationEntity) {
+        if (
+            !$workstation instanceof WorkstationEntity
+            || !$workstation->getWorkspace()->getId()->equals($workspace->getId())
+        ) {
             throw new NotFoundException(param: 'sid');
+        }
+
+        if (!$workstation->isActive()) {
+            $this->em->remove($workstation);
+            $this->em->flush();
+
+            return new EmptyResponse();
         }
 
         $this->revocation->revoke($workstation, 'user', (string) $user->getId());

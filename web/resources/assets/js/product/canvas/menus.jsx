@@ -4,8 +4,8 @@ import { ReactRenderer } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import DragHandle from '@tiptap/extension-drag-handle-react';
 import Suggestion from '@tiptap/suggestion';
-import { TextSelection } from '@tiptap/pm/state';
-import { ArrowDown, ArrowUp, Bold, Check, ChevronDown, ChevronRight, Code, Copy, CornerDownRight, Feather, GripVertical, Languages, Loader2, RotateCcw, Sparkles, TextQuote, X, Heading1, Heading2, Heading3, Highlighter, Italic, Link, List, ListChecks, ListOrdered, MousePointerClick, Minus, Quote, Strikethrough, Trash2, Type, Underline, SquareCode, Repeat, Table } from 'lucide-react';
+import { PluginKey, TextSelection } from '@tiptap/pm/state';
+import { ArrowDown, ArrowUp, AtSign, Bold, Check, ChevronDown, ChevronRight, Code, Copy, CornerDownRight, Feather, GripVertical, Languages, Loader2, MessageSquarePlus, Plus, RotateCcw, Sparkles, TextQuote, UsersRound, X, Heading1, Heading2, Heading3, Highlighter, Italic, Link, List, ListChecks, ListOrdered, MousePointerClick, Minus, Quote, Strikethrough, Trash2, Type, Underline, SquareCode, Repeat, Table } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { cn } from '../lib';
@@ -45,17 +45,25 @@ const INSERTS = () => [
     { key: 'table', icon: Table, label: __('Table'), run: (editor, range) => editor.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
 ];
 
-function slashItems(query, scenario) {
+function slashItems(query, scenario, extraItems = []) {
     const q = query.trim().toLowerCase();
-    const items = [
-        ...BLOCKS().map((b) => ({ ...b, run: (editor, range) => b.apply(editor.chain().focus().deleteRange(range)).run() })),
-        ...INSERTS().filter((i) => scenario || i.key !== 'etape'),
+    const extras = (extraItems || []).filter(Boolean);
+    const hasGroups = extras.some((it) => Boolean(it.group));
+    const blockGroup = hasGroups ? __('Blocks') : null;
+    const baseItems = [
+        ...BLOCKS().map((b) => ({ ...b, group: blockGroup, run: (editor, range) => b.apply(editor.chain().focus().deleteRange(range)).run() })),
+        ...INSERTS().filter((i) => scenario || i.key !== 'etape').map((i) => ({ ...i, group: blockGroup })),
     ];
-    return q ? items.filter((i) => i.label.toLowerCase().includes(q)) : items;
+    const items = [...extras, ...baseItems];
+    if (!q) return items;
+    return items.filter((i) => {
+        const hay = `${i.label || ''} ${i.description || ''} ${i.keywords || ''} ${i.group || ''}`.toLowerCase();
+        return hay.includes(q);
+    });
 }
 
 /** The list under a "/": arrows to move, Enter to choose, Escape to leave the text as it is. */
-const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 320, origin = 'top left' }, ref) {
+const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 360, origin = 'top left' }, ref) {
     const [active, setActive] = useState(0);
     const listRef = useRef(null);
     useEffect(() => setActive(0), [items]);
@@ -87,34 +95,100 @@ const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 32
     if (!items.length) {
         return null;
     }
+    const rich = items.some((it) => Boolean(it.description || it.group || it.badge));
     return (
         <div
             ref={listRef}
-            className="motion-menu chat-scroll scroll-rounded w-60 overflow-y-auto rounded-xl bg-surface p-1 shadow-float ring-1 ring-stroke"
+            className={cn(
+                'motion-menu chat-scroll scroll-rounded overflow-y-auto rounded-xl bg-surface p-1.5 shadow-float ring-1 ring-stroke',
+                rich ? 'w-72' : 'w-60',
+            )}
             style={{ maxHeight, transformOrigin: origin }}
             data-state="open"
             role="listbox"
             data-testid="slash-menu"
         >
-            {items.map((item, index) => (
-                <button
-                    key={item.key}
-                    type="button"
-                    role="option"
-                    data-slash-idx={index}
-                    aria-selected={index === active}
-                    onMouseEnter={() => setActive(index)}
-                    onMouseDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        command(item);
-                    }}
-                    className={cn('flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 transition-colors', index === active && 'bg-fill-1')}
-                >
-                    <item.icon className="size-4 shrink-0 text-label-2" />
-                    <span className="truncate">{item.label}</span>
-                </button>
-            ))}
+            {items.map((item, index) => {
+                const prev = index > 0 ? items[index - 1] : null;
+                const showGroup = item.group && item.group !== prev?.group;
+                const Icon = item.icon;
+                return (
+                    <div key={item.key}>
+                        {showGroup && (
+                            <div
+                                className={cn(
+                                    'px-2 pb-1 text-[11px] font-medium text-label-3',
+                                    index > 0 ? 'mt-1.5 border-t border-hairline pt-2' : 'pt-0.5',
+                                )}
+                            >
+                                {item.group}
+                            </div>
+                        )}
+                        <div className="group/item relative flex items-center">
+                            <button
+                                type="button"
+                                role="option"
+                                data-slash-idx={index}
+                                data-testid={item.testId}
+                                aria-selected={index === active}
+                                onMouseEnter={() => setActive(index)}
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    command(item);
+                                }}
+                                className={cn(
+                                    'flex w-full items-center gap-2.5 rounded-lg px-2 text-left transition-colors',
+                                    item.description ? 'py-1.5' : 'h-9',
+                                    item.onDelete && 'pr-8',
+                                    index === active && 'bg-fill-1',
+                                )}
+                            >
+                                <span
+                                    className={cn(
+                                        'grid shrink-0 place-items-center rounded-md',
+                                        item.description ? 'size-7' : 'size-5',
+                                        item.accent
+                                            ? 'bg-primary/10 text-primary'
+                                            : item.description
+                                                ? 'bg-fill-1 text-label-2'
+                                                : 'text-label-2',
+                                    )}
+                                >
+                                    <Icon className="size-4" aria-hidden />
+                                </span>
+                                <span className="grid min-w-0 flex-1">
+                                    <span className="flex min-w-0 items-center gap-1.5">
+                                        <span className="truncate text-sm font-medium text-label-1">{item.label}</span>
+                                        {item.badge && (
+                                            <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                                {item.badge}
+                                            </span>
+                                        )}
+                                    </span>
+                                    {item.description && (
+                                        <span className="truncate text-[11.5px] text-label-3">{item.description}</span>
+                                    )}
+                                </span>
+                            </button>
+                            {item.onDelete && (
+                                <button
+                                    type="button"
+                                    aria-label={__('Delete template')}
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        item.onDelete(e);
+                                    }}
+                                    className="absolute right-1.5 grid size-6 place-items-center rounded-md text-label-3 opacity-0 transition-opacity hover:bg-fill-2 hover:text-destructive group-hover/item:opacity-100"
+                                >
+                                    <Trash2 className="size-3.5" />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                );
+            })}
         </div>
     );
 });
@@ -125,14 +199,14 @@ export const SlashCommand = Extension.create({
 
     addOptions() {
         // In the scenario, « Step » writes a step heading the platform reads back.
-        return { scenario: false };
+        return { scenario: false, getExtraItems: null };
     },
 
     addProseMirrorPlugins() {
         return [Suggestion({
             editor: this.editor,
             char: '/',
-            items: ({ query }) => slashItems(query, this.options.scenario),
+            items: ({ query }) => slashItems(query, this.options.scenario, this.options.getExtraItems?.() || []),
             command: ({ editor, range, props }) => props.run(editor, range),
             render: () => {
                 let renderer = null;
@@ -151,11 +225,10 @@ export const SlashCommand = Extension.create({
                         return;
                     }
                     const menu = renderer.element.firstElementChild;
-                    const width = menu?.offsetWidth || 240;
-                    // Measure the natural desired height (each item is 36px + 8px padding) capped at 320px.
-                    const estimated = Math.min(320, Math.max(44, (lastProps.items?.length || 1) * 36 + 8));
-                    const height = menu ? Math.min(320, menu.scrollHeight || estimated) : estimated;
-                    const pos = computePopdownPlacement(box, { width, height, maxHeight: 320, preferredSide: 'bottom' });
+                    const width = menu?.offsetWidth || 288;
+                    const estimated = Math.min(360, Math.max(48, (lastProps.items?.length || 1) * 42 + 12));
+                    const height = menu ? Math.min(360, menu.scrollHeight || estimated) : estimated;
+                    const pos = computePopdownPlacement(box, { width, height, maxHeight: 360, preferredSide: 'bottom' });
                     renderer.updateProps({ ...lastProps, maxHeight: pos.maxHeight, origin: pos.origin });
                     Object.assign(renderer.element.style, {
                         position: 'fixed',
@@ -351,7 +424,7 @@ function AiPanel({ editor, ai, setAi, assist }) {
 }
 
 /** On a selection: « Ask the AI », the marks and « Turn into », as Avatawork's bubble toolbar. */
-export function BubbleBar({ editor, assist }) {
+export function BubbleBar({ editor, assist, onComment = null }) {
     const [ai, setAi] = useState(null);
     const [turning, setTurning] = useState(false);
     const [turnPlace, setTurnPlace] = useState({ above: false, maxHeight: 320 });
@@ -439,6 +512,8 @@ export function BubbleBar({ editor, assist }) {
     return (
         <BubbleMenu
             editor={editor}
+            className="z-30"
+            options={{ placement: 'top', offset: 8, flip: true, shift: { padding: 16 } }}
             shouldShow={({ editor: e, state, view }) => open.current
                 || (e.isEditable && view.hasFocus() && state.selection instanceof TextSelection && !state.selection.empty && !e.isActive('codeBlock'))}
             data-testid="bubble-bar"
@@ -465,6 +540,36 @@ export function BubbleBar({ editor, assist }) {
                         >
                             {__('Turn into')}<ChevronDown className="size-3.5" />
                         </button>
+                        {onComment && (
+                            <>
+                                <span className="mx-0.5 h-5 w-px bg-hairline" />
+                                <Tooltip label={__('Comment')} side="top">
+                                    <button
+                                        type="button"
+                                        aria-label={__('Comment')}
+                                        data-testid="bubble-comment"
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            const { from, to } = editor.state.selection;
+                                            const quote = editor.state.doc.textBetween(from, to, ' ').trim();
+                                            let top = null;
+                                            try {
+                                                const coords = editor.view.coordsAtPos(from);
+                                                top = coords?.top ?? null;
+                                            } catch {
+                                                top = null;
+                                            }
+                                            editor.commands.setTextSelection(to);
+                                            editor.commands.blur();
+                                            onComment({ quote, top });
+                                        }}
+                                        className="grid size-8 place-items-center rounded-md text-label-2 hover:bg-fill-1 hover:text-label-1"
+                                    >
+                                        <MessageSquarePlus className="size-4" />
+                                    </button>
+                                </Tooltip>
+                            </>
+                        )}
                     </div>
                     {/* Adaptive above/below popdown inside the bar so the editor keeps focus. */}
                     {turning && (
@@ -526,16 +631,40 @@ function move(editor, pos, direction) {
 /** Left of each block: drag it, or open what can be done with it. */
 export function BlockHandle({ editor }) {
     const [target, setTarget] = useState(null);
+    const openRef = useRef(false);
+    const lockedRef = useRef(null);
 
-    const run = (fn) => () => target && fn(target);
+    const run = (fn) => () => {
+        const active = lockedRef.current || target;
+        if (active) {
+            fn(active);
+        }
+    };
     const turnInto = (block) => run(({ pos }) => block.apply(editor.chain().focus().setTextSelection(pos + 1)).run());
-    const isText = Boolean(target?.node?.isTextblock);
+    const activeTarget = lockedRef.current || target;
+    const isText = Boolean(activeTarget?.node?.isTextblock);
 
     return (
-        <DragHandle editor={editor} onNodeChange={({ node, pos }) => setTarget(node ? { node, pos } : null)}>
+        <DragHandle
+            editor={editor}
+            onNodeChange={({ node, pos }) => {
+                if (openRef.current) {
+                    return;
+                }
+                setTarget(node ? { node, pos } : null);
+            }}
+        >
             <DropdownMenu
                 modal={false}
-                onOpenChange={(opened) => editor.view.dispatch(editor.state.tr.setMeta('lockDragHandle', opened))}
+                onOpenChange={(opened) => {
+                    openRef.current = opened;
+                    if (opened) {
+                        lockedRef.current = target;
+                    } else {
+                        lockedRef.current = null;
+                    }
+                    editor.view.dispatch(editor.state.tr.setMeta('lockDragHandle', opened));
+                }}
             >
                 <DropdownMenuTrigger
                     className="mr-1 grid h-7 w-5 cursor-grab place-items-center rounded text-label-3 hover:bg-fill-1 hover:text-label-1"
@@ -544,7 +673,7 @@ export function BlockHandle({ editor }) {
                 >
                     <GripVertical className="size-4" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" side="bottom" sideOffset={4}>
+                <DropdownMenuContent align="start" side="bottom" sideOffset={4} onCloseAutoFocus={(e) => e.preventDefault()}>
                     {isText && (
                         <DropdownMenuSub>
                             <DropdownMenuSubTrigger><Repeat />{__('Turn into')}</DropdownMenuSubTrigger>
@@ -569,3 +698,216 @@ export function BlockHandle({ editor }) {
         </DragHandle>
     );
 }
+
+const MENTION_DOT = {
+    orange: 'bg-orange-500',
+    blue: 'bg-blue-500',
+    emerald: 'bg-emerald-500',
+    violet: 'bg-violet-500',
+    amber: 'bg-amber-500',
+    rose: 'bg-rose-500',
+    slate: 'bg-slate-500',
+};
+
+const MentionList = forwardRef(function MentionList({ items, command, maxHeight = 280, origin = 'top left' }, ref) {
+    const [active, setActive] = useState(0);
+    const boxRef = useRef(null);
+
+    useEffect(() => {
+        setActive(0);
+    }, [items]);
+
+    useEffect(() => {
+        boxRef.current?.querySelector(`[data-mention-idx="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+    }, [active]);
+
+    useImperativeHandle(ref, () => ({
+        onKeyDown: ({ event }) => {
+            if (!items.length) {
+                return false;
+            }
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setActive((i) => (i + 1) % items.length);
+                return true;
+            }
+            if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setActive((i) => (i - 1 + items.length) % items.length);
+                return true;
+            }
+            if (event.key === 'Enter' || event.key === 'Tab') {
+                event.preventDefault();
+                command(items[active]);
+                return true;
+            }
+            return false;
+        },
+    }), [items, active, command]);
+
+    if (!items.length) {
+        return null;
+    }
+
+    return (
+        <div
+            ref={boxRef}
+            className="motion-menu chat-scroll w-64 overflow-y-auto overscroll-contain rounded-xl border border-stroke bg-surface p-1 shadow-float"
+            style={{ maxHeight, transformOrigin: origin }}
+            data-state="open"
+            role="listbox"
+            data-testid="role-mention-menu"
+        >
+            {items.map((item, index) => (
+                <button
+                    key={item.key}
+                    type="button"
+                    role="option"
+                    data-mention-idx={index}
+                    aria-selected={index === active}
+                    onMouseEnter={() => setActive(index)}
+                    onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        command(item);
+                    }}
+                    className={cn(
+                        'flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 transition-colors',
+                        index === active && 'bg-fill-1',
+                    )}
+                >
+                    {item.kind === 'create' ? (
+                        <Plus className="size-4 shrink-0 text-primary" />
+                    ) : item.kind === 'team' ? (
+                        <UsersRound className="size-4 shrink-0 text-label-2" />
+                    ) : (
+                        <span className={cn('size-2.5 shrink-0 rounded-full', MENTION_DOT[item.color] || 'bg-orange-500')} />
+                    )}
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                        {item.kind === 'create' ? __('Create role @:name', { name: item.name }) : `@${item.name}`}
+                    </span>
+                    {item.subtitle && (
+                        <span className="shrink-0 text-[11px] text-label-3">{item.subtitle}</span>
+                    )}
+                </button>
+            ))}
+        </div>
+    );
+});
+
+const ROLE_MENTION_KEY = new PluginKey('roleMention');
+
+/** "@" opens business roles & teams autocomplete in the SOP editor, with 1-click inline role creation. */
+export const RoleMention = Extension.create({
+    name: 'roleMention',
+
+    addOptions() {
+        return {
+            getItems: () => [],
+            onCreateRole: null,
+        };
+    },
+
+    addProseMirrorPlugins() {
+        const opts = this.options;
+        return [Suggestion({
+            pluginKey: ROLE_MENTION_KEY,
+            editor: this.editor,
+            char: '@',
+            allowSpaces: false,
+            items: ({ query }) => {
+                const raw = (query || '').trim();
+                const q = raw.toLowerCase();
+                const all = (typeof opts.getItems === 'function' ? opts.getItems() : []) || [];
+                const matched = q
+                    ? all.filter((it) => it.name.toLowerCase().includes(q) || (it.slug || '').includes(q))
+                    : all;
+                const list = matched.slice(0, 12);
+                const exact = raw !== '' && all.some((it) => it.name.toLowerCase() === q);
+                if (raw !== '' && !exact && typeof opts.onCreateRole === 'function') {
+                    list.push({ key: `create-${raw}`, kind: 'create', name: raw });
+                }
+                return list;
+            },
+            command: ({ editor, range, props: item }) => {
+                if (!item) return;
+                if (item.kind === 'create' && typeof opts.onCreateRole === 'function') {
+                    editor.chain().focus().deleteRange(range).insertContent([
+                        { type: 'text', marks: [{ type: 'bold' }], text: `@${item.name}` },
+                        { type: 'text', text: ' ' },
+                    ]).run();
+                    opts.onCreateRole(item.name);
+                    return;
+                }
+                editor.chain().focus().deleteRange(range).insertContent([
+                    { type: 'text', marks: [{ type: 'bold' }], text: `@${item.name}` },
+                    { type: 'text', text: ' ' },
+                ]).run();
+            },
+            render: () => {
+                let renderer = null;
+                let lastProps = null;
+                let raf = 0;
+
+                const place = (props) => {
+                    if (props) lastProps = props;
+                    if (!renderer || !lastProps) return;
+                    const box = lastProps.clientRect?.();
+                    if (!box) return;
+                    const menu = renderer.element.firstElementChild;
+                    const width = menu?.offsetWidth || 256;
+                    const estimated = Math.min(280, Math.max(44, (lastProps.items?.length || 1) * 36 + 8));
+                    const height = menu ? Math.min(280, menu.scrollHeight || estimated) : estimated;
+                    const pos = computePopdownPlacement(box, { width, height, maxHeight: 280, preferredSide: 'bottom' });
+                    renderer.updateProps({ ...lastProps, maxHeight: pos.maxHeight, origin: pos.origin });
+                    Object.assign(renderer.element.style, {
+                        position: 'fixed',
+                        left: `${pos.left}px`,
+                        top: `${pos.top}px`,
+                        zIndex: '70',
+                        pointerEvents: 'auto',
+                    });
+                };
+
+                const schedulePlace = (props) => {
+                    if (props) lastProps = props;
+                    cancelAnimationFrame(raf);
+                    raf = requestAnimationFrame(() => place());
+                };
+
+                const onViewport = () => schedulePlace();
+
+                return {
+                    onStart: (props) => {
+                        renderer = new ReactRenderer(MentionList, { props, editor: props.editor });
+                        document.body.appendChild(renderer.element);
+                        place(props);
+                        window.addEventListener('resize', onViewport);
+                        window.addEventListener('scroll', onViewport, true);
+                    },
+                    onUpdate: (props) => {
+                        renderer?.updateProps(props);
+                        schedulePlace(props);
+                    },
+                    onKeyDown: (props) => {
+                        if (props.event.key === 'Escape') {
+                            renderer?.destroy();
+                            renderer = null;
+                            return true;
+                        }
+                        return renderer?.ref?.onKeyDown(props) ?? false;
+                    },
+                    onExit: () => {
+                        cancelAnimationFrame(raf);
+                        window.removeEventListener('resize', onViewport);
+                        window.removeEventListener('scroll', onViewport, true);
+                        renderer?.element.remove();
+                        renderer?.destroy();
+                        renderer = null;
+                        lastProps = null;
+                    },
+                };
+            },
+        })];
+    },
+});

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, BookOpen, Clock, GraduationCap, Play, Route as PathIcon } from 'lucide-react';
+import { ArrowRight, BookOpen, CircleCheck, Clock, GraduationCap, Play, Route as PathIcon } from 'lucide-react';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading, PageHeader } from '../common';
+import { EmptyState, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
 import { api, cn, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -172,42 +172,41 @@ export function MyCourses() {
     const [search] = useSearchParams();
     const [tab, setTab] = useState(['todo', 'done'].includes(search.get('tab')) ? search.get('tab') : 'going');
     const tabs = [
-        { key: 'going', label: __('In progress'), courses: going, empty: __('No course in progress. Start one from the catalogue.') },
-        { key: 'todo', label: __('To do'), courses: todo, empty: __('Nothing to do for now. The courses assigned to you will appear here.'), assigned: true },
-        { key: 'done', label: __('Completed courses'), courses: done, empty: __('No course completed yet.') },
+        { key: 'going', icon: Play, label: __('In progress'), courses: going, empty: __('No course in progress. Start one from the catalogue.') },
+        { key: 'todo', icon: Clock, label: __('To do'), courses: todo, tone: todo.length > 0 ? 'accent' : 'neutral', empty: __('Nothing to do for now. The courses assigned to you will appear here.'), assigned: true },
+        { key: 'done', icon: CircleCheck, label: __('Completed courses'), courses: done, empty: __('No course completed yet.') },
     ];
     const shown = tabs.find((t) => t.key === tab);
 
     return (
         <>
-            <PageHeader title={__('My courses')} description={__('The courses you have begun, and those you have finished.')} />
+            <PageHeader title={__('My courses')} />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && (
-                <>
-                    <div role="tablist" aria-label={__('My courses')} className="mb-5 flex gap-1 border-b border-hairline">
-                        {tabs.map((t) => (
-                            <button
-                                key={t.key}
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === t.key}
-                                onClick={() => setTab(t.key)}
-                                className={cn(
-                                    '-mb-px border-b-2 px-3 py-2 text-sm transition-colors duration-150',
-                                    tab === t.key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1',
-                                )}
-                            >
-                                {t.label} <span className="tabular-nums text-label-3">{t.courses.length}</span>
-                            </button>
-                        ))}
-                    </div>
+                <SideSubMenuLayout
+                    value={tab}
+                    onChange={setTab}
+                    ariaLabel={__('My courses')}
+                    sections={[
+                        {
+                            label: __('My courses'),
+                            items: tabs.map((t) => ({
+                                key: t.key,
+                                icon: t.icon,
+                                label: t.label,
+                                count: t.courses.length,
+                                tone: t.tone,
+                            })),
+                        },
+                    ]}
+                >
                     <div role="tabpanel" data-testid={`my-courses-${tab}`}>
                         {shown.courses.length === 0
                             ? <p className="text-sm text-muted-foreground">{shown.empty}</p>
                             : shown.assigned ? <Assigned items={shown.courses} /> : <Grid courses={shown.courses} resume={tab !== 'done'} />}
                     </div>
-                </>
+                </SideSubMenuLayout>
             )}
         </>
     );

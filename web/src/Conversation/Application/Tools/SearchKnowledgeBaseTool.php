@@ -29,19 +29,19 @@ final class SearchKnowledgeBaseTool implements ConversationTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Recherche sémantique (RAG hybride) dans la Base de connaissances et les assets de l'entreprise : procédures internes, PDF, DOCX, pages web synchronisées, chartes, notes texte, ainsi que logos, captures et photos produits. "
-                . "Utilise cet outil avant de créer une formation, un quiz, un webinaire, un scénario ou une vidéo dès que le sujet porte sur les produits, la marque ou les procédures de l'entreprise.",
+            'description' => "Recherche sémantique (RAG hybride) dans la Base de connaissances, les Process SOP et les assets de l'entreprise : procédures internes (SOP), PDF, DOCX, pages web synchronisées, chartes, notes texte, ainsi que logos, captures et photos produits. "
+                . "Utilise cet outil avant de répondre à une question métier ou de créer une formation, un quiz, un webinaire, un scénario, un tuto filmé ou une vidéo directe dès que le sujet porte sur les produits, la marque ou les procédures de l'entreprise.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
                     'query' => [
                         'type' => 'string',
-                        'description' => 'Question, mots-clés ou nom d\'asset à rechercher (ex. "charte graphique logo", "procédure validation facture", "tarifs offre entreprise").',
+                        'description' => 'Question, mots-clés ou nom d\'asset à rechercher (ex. "charte graphique logo", "procédure validation facture", "SOP onboarding client").',
                     ],
                     'kind' => [
                         'type' => 'string',
-                        'enum' => ['all', 'knowledge', 'assets', 'document', 'text', 'url', 'image', 'audio', 'video'],
-                        'description' => 'Filtre optionnel par type (défaut : all).',
+                        'enum' => ['all', 'knowledge', 'sop', 'assets', 'document', 'text', 'url', 'image', 'audio', 'video'],
+                        'description' => 'Filtre optionnel par type (défaut : all ; utilise "sop" pour cibler uniquement les process SOP publiés).',
                     ],
                     'folder_id' => [
                         'type' => 'string',

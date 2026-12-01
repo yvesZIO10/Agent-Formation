@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-    AlignLeft, AudioLines, BookOpen, Check, ChevronDown, Clapperboard, Download, FileText, HelpCircle, History, ListChecks, PlayCircle, Plus, Sparkles,
+    AlignLeft, AudioLines, BookOpen, Check, ChevronDown, Clapperboard, ClipboardList, Download, FileText, HelpCircle, History, ListChecks, PlayCircle, Plus, Sparkles,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
@@ -87,15 +87,25 @@ async function ask(workspaceId, body, onText, signal) {
     }
 }
 
-/** Where a source leads: the lesson at its moment, in its course. */
-const sourceLink = (s) => `/app/learn/${s.course}?lesson=${s.lesson ?? ''}${s.start_ms !== null && s.start_ms !== undefined ? `&at=${s.start_ms}` : ''}`;
+/** Where a source leads: a shared SOP process or the lesson at its moment in its course. */
+const sourceLink = (s) => (
+    s.kind === 'sop' && s.sop_id
+        ? `/app/sops/${s.sop_id}`
+        : `/app/learn/${s.course}?lesson=${s.lesson ?? ''}${s.start_ms !== null && s.start_ms !== undefined ? `&at=${s.start_ms}` : ''}`
+);
 
 /** The last two parts of « Course › Lesson › Step »: what the source card names. */
 const shortLabel = (label) => String(label || '').split(' › ').slice(-2).join(' › ');
 
 /** Clickable source card below an assistant answer: opens the exact video timestamp in-place or via Link. */
 function SourceCard({ n, source, here, linkOf }) {
-    const Icon = ['step', 'transcript'].includes(source.kind) ? Clapperboard : source.kind === 'course' ? BookOpen : FileText;
+    const Icon = source.kind === 'sop'
+        ? ClipboardList
+        : ['step', 'transcript'].includes(source.kind)
+            ? Clapperboard
+            : source.kind === 'course'
+                ? BookOpen
+                : FileText;
     const body = (
         <>
             <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 text-[11px] font-semibold tabular-nums text-primary">{n}</span>
@@ -295,7 +305,7 @@ export function LearnerChat({
     className,
 }) {
     const compact = mode === 'docked';
-    const { pathname } = useLocation();
+    const { pathname, state: navState } = useLocation();
     const voiceSession = useVoice();
     const { data, error, loading, reload } = useResource(
         () => api('GET', `/api/workspaces/${workspace.id}/assistant/questions`),
@@ -304,7 +314,7 @@ export function LearnerChat({
     const [selectedCourseId, setSelectedCourseId] = useState(course?.id ?? '');
     const [asked, setAsked] = useState([]);
     const [queued, setQueued] = useState([]);
-    const [draft, setDraft] = useState('');
+    const [draft, setDraft] = useState(() => (typeof navState?.prefill === 'string' ? navState.prefill : ''));
     const [busy, setBusy] = useState(false);
     const [editingKey, setEditingKey] = useState(null);
     const [feedbackMap, setFeedbackMap] = useState(readFeedbackMap);
@@ -587,13 +597,13 @@ export function LearnerChat({
                 aria-label={__('Filter by course')}
             >
                 <BookOpen className="size-3.5 shrink-0 text-label-3" />
-                <span className="truncate">{activeCourse ? activeCourse.title : __('All my courses')}</span>
+                <span className="truncate">{activeCourse ? activeCourse.title : __('Courses & SOPs')}</span>
                 <ChevronDown className="size-3.5 shrink-0 text-label-3" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-72 w-64">
                 <DropdownMenuLabel>{__('Search scope')}</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => setSelectedCourseId('')}>
-                    <span className="flex-1 truncate">{__('All my courses')}</span>
+                    <span className="flex-1 truncate">{__('Courses & SOPs')}</span>
                     {!selectedCourseId && <Check className="text-primary" />}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -732,7 +742,7 @@ export function LearnerChat({
 
     const footerHint = left === 0
         ? quotaText
-        : [quotaText, __('Answers come from your company courses only.')].filter(Boolean).join(' · ');
+        : [quotaText, __('Answers come from your company courses and internal SOPs.')].filter(Boolean).join(' · ');
 
     const defaultHeaderLeft = compact ? (
         <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-label-1">

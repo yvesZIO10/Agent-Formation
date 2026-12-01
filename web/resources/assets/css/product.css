@@ -5,17 +5,17 @@
 /* Inter Variable: all weights (100–900), optical size (14–32), and italic variants self-hosted. */
 @import "@fontsource-variable/inter/standard.css";
 @import "@fontsource-variable/inter/standard-italic.css";
-/* Instrument Serif: tall high-contrast editorial display serif for the landing Hero (Rare Gallery style). */
-@import "@fontsource/instrument-serif/400.css";
-@import "@fontsource/instrument-serif/400-italic.css";
+/* Source Serif 4 Variable: warm editorial serif with optical sizing (Claude Voice / Editorial typography). */
+@import "@fontsource-variable/source-serif-4/standard.css";
+@import "@fontsource-variable/source-serif-4/standard-italic.css";
 
 @custom-variant dark (&:is([data-mode="dark"] *));
 
 @theme inline {
   --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-serif: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-display: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-editorial: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
+  --font-display: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
+  --font-editorial: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
 
   /* Semantic names, as shadcn uses them. */
   --color-background: var(--ground);
@@ -61,7 +61,7 @@
   --color-separator: var(--separator);
 
   --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-2xl: 24px;
@@ -147,9 +147,21 @@ html.theme-switching *::after {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  h1, h2, h3 {
+  h1 {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    font-optical-sizing: auto;
+  }
+
+  h2, h3 {
     @apply font-semibold tracking-tight;
     font-optical-sizing: auto;
+  }
+
+  /* Calibrated modern thin-medium stroke weight across all Lucide icons (Claude iconography grammar). */
+  svg.lucide {
+    stroke-width: 1.65;
   }
 
   /* Tailwind 4 gives buttons the arrow: everything that reacts to a click shows the hand. */

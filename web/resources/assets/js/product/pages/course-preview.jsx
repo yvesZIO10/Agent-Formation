@@ -832,7 +832,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                                 {course.rating && <a href="#avis" className="hover:text-label-1"><RatingLine rating={course.rating} /></a>}
                             </p>
                             <div className="grid justify-items-start gap-2 pt-2">
-                                <Button className="h-10 px-6" disabled={lessons.length === 0 || Boolean(course.waiting_for)} onClick={start}>{startLabel ?? __('Start the course')}</Button>
+                                <Button size="lg" disabled={lessons.length === 0 || Boolean(course.waiting_for)} onClick={start}>{startLabel ?? __('Start the course')}</Button>
                                 {course.waiting_for && (
                                     <p className="flex items-center gap-2 text-sm text-label-2" data-testid="course-waiting">
                                         <Lock className="size-4 shrink-0" aria-hidden />

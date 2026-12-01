@@ -1,9 +1,9 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Paperclip, Pencil, Plus, Radio, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Banknote, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, Globe, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Megaphone, Paperclip, Pencil, Plus, Radio, RefreshCw, Sparkles, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading } from '../common';
+import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, SideSubMenuLayout } from '../common';
 import { CourseAnnouncementsEditor } from './announcements';
 import { CourseReviewsEditor } from './reviews';
 import { CourseSale } from './sale';
@@ -648,7 +648,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                             <Paperclip className="size-4 shrink-0 text-label-2" aria-hidden />
                                             <span className="min-w-0 flex-1 truncate">{resource.file.name}</span>
                                             <span className="text-xs text-label-2">{fileSize(resource.file.size)}</span>
-                                            <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={__('Remove :name', { name: resource.file.name })} onClick={() => unjoin(resource)}><Trash2 /></Button>
+                                            <Button type="button" variant="ghost" size="icon-sm" aria-label={__('Remove :name', { name: resource.file.name })} onClick={() => unjoin(resource)}><Trash2 /></Button>
                                         </li>
                                     ))}
                                 </ul>
@@ -786,11 +786,11 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                             : (
                                 <>
                                     <h2 className="min-w-0 flex-1 truncate font-sans text-sm font-semibold">{section.title}</h2>
-                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name up', { name: section.title })} disabled={index === 0} onClick={() => stepSection(index, -1)}><ArrowUp /></Button>
-                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name down', { name: section.title })} disabled={index === last} onClick={() => stepSection(index, 1)}><ArrowDown /></Button>
-                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Rename :name', { name: section.title })} onClick={() => setRenaming(section.id)}><Pencil /></Button>
+                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: section.title })} disabled={index === 0} onClick={() => stepSection(index, -1)}><ArrowUp /></Button>
+                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: section.title })} disabled={index === last} onClick={() => stepSection(index, 1)}><ArrowDown /></Button>
+                                    <Button variant="ghost" size="icon-sm" aria-label={__('Rename :name', { name: section.title })} onClick={() => setRenaming(section.id)}><Pencil /></Button>
                                     <ConfirmDialog
-                                        trigger={<Button variant="ghost" size="icon" className="size-8" aria-label={__('Delete :name', { name: section.title })}><Trash2 /></Button>}
+                                        trigger={<Button variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: section.title })}><Trash2 /></Button>}
                                         title={__('Delete :name?', { name: section.title })}
                                         description={section.lessons.length ? __('Its lessons are deleted with it.') : __('This section is empty.')}
                                         confirm={__('Delete')}
@@ -827,9 +827,9 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                             <Badge variant="warning">{__('À produire')}</Badge>
                                             <Button
                                                 type="button"
-                                                size="sm"
+                                                size="xs"
                                                 variant="outline"
-                                                className="h-7 shrink-0 gap-1 px-2.5 text-xs text-primary"
+                                                className="shrink-0 gap-1 text-primary"
                                                 onClick={() => navigate('/app/chat', { state: buildPlannedLessonState(course, section.title, lesson) })}
                                                 data-testid="produce-planned-lesson-btn"
                                             >
@@ -842,11 +842,11 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     <VideoState file={lesson.type === 'video' ? lesson.file : null} />
                                     {lesson.resources?.length > 0 && <span className="flex items-center gap-0.5 text-xs text-label-3"><Paperclip className="size-3" aria-hidden />{lesson.resources.length}</span>}
                                     {lesson.duration_ms ? <span className="text-xs text-label-3">{duration(lesson.duration_ms)}</span> : null}
-                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp /></Button>
-                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name down', { name: lesson.title })} disabled={index === last && place === section.lessons.length - 1} onClick={() => step(section, place, 1)}><ArrowDown /></Button>
-                                    <Button variant="ghost" size="icon" className="size-8" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson, section: section.id, sectionTitle: section.title })}><Pencil /></Button>
+                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp /></Button>
+                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: lesson.title })} disabled={index === last && place === section.lessons.length - 1} onClick={() => step(section, place, 1)}><ArrowDown /></Button>
+                                    <Button variant="ghost" size="icon-sm" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson, section: section.id, sectionTitle: section.title })}><Pencil /></Button>
                                     <ConfirmDialog
-                                        trigger={<Button variant="ghost" size="icon" className="size-8" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 /></Button>}
+                                        trigger={<Button variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 /></Button>}
                                         title={__('Delete :name?', { name: lesson.title })}
                                         description={lesson.type === 'tutorial' ? __('The tutorial stays in your library.') : __('What this lesson holds is lost, its files too.')}
                                         confirm={__('Delete')}
@@ -998,7 +998,7 @@ function Publication({ course, coursePath, onSaved }) {
                                 onConfirm={() => move('published', __('Course published.'))}
                             />
                             {course.status === 'archived' && <Button variant="outline" onClick={() => move('draft', __('The course is a draft again.'))}>{__('Back to draft')}</Button>}
-                            {course.status === 'draft' && (
+                            {(course.status === 'draft' || course.status === 'archived') && (
                                 <ConfirmDialog
                                     trigger={<Button variant="outline" className="text-destructive">{__('Delete the course')}</Button>}
                                     title={__('Delete :name?', { name: course.title })}
@@ -1148,7 +1148,24 @@ export function Course() {
 
     // What the last change answered is the course: no second read.
     const course = saved ?? data.course;
-    const tabs = [['programme', __('Programme')], ['sheet', __('Sheet')], ['publication', __('Publication')], ['announcements', __('Announcements')], ['reviews', __('Reviews')], ['sale', __('Sale')]];
+    const sections = [
+        {
+            label: __('Content'),
+            items: [
+                { key: 'programme', icon: ListChecks, label: __('Programme') },
+                { key: 'sheet', icon: FileText, label: __('Sheet') },
+            ],
+        },
+        {
+            label: __('Publication'),
+            items: [
+                { key: 'publication', icon: Globe, label: __('Publication') },
+                { key: 'announcements', icon: Megaphone, label: __('Announcements') },
+                { key: 'reviews', icon: Star, label: __('Reviews') },
+                { key: 'sale', icon: Banknote, label: __('Sale') },
+            ],
+        },
+    ];
 
     return (
         <>
@@ -1161,7 +1178,6 @@ export function Course() {
                     </div>
                     <Button
                         type="button"
-                        size="sm"
                         variant="outline"
                         onClick={() => navigate('/app/chat', {
                             state: {
@@ -1178,27 +1194,20 @@ export function Course() {
                         {__('Complete with AI')}
                     </Button>
                 </div>
-                <div className="flex flex-wrap gap-1.5" role="tablist">
-                    {tabs.map(([value, label]) => (
-                        <button
-                            key={value}
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === value}
-                            onClick={() => setTab(value)}
-                            className={cn('h-8 rounded-full px-3 text-sm transition-colors duration-150', tab === value ? 'bg-fill-3 text-label-1' : 'text-label-2 hover:bg-fill-1')}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                </div>
             </header>
-            {tab === 'programme' && <Programme course={course} base={base} coursePath={coursePath} tutorials={data.tutorials} webinars={data.webinars} onSaved={setSaved} />}
-            {tab === 'sheet' && <Sheet key={course.updated_at} course={course} base={base} software={data.software} categories={data.categories} onSaved={setSaved} />}
-            {tab === 'publication' && <Publication course={course} coursePath={coursePath} onSaved={setSaved} />}
-            {tab === 'announcements' && <CourseAnnouncementsEditor coursePath={coursePath} published={course.status === 'published'} />}
-            {tab === 'reviews' && <CourseReviewsEditor coursePath={coursePath} />}
-            {tab === 'sale' && <CourseSale coursePath={coursePath} course={course} />}
+            <SideSubMenuLayout
+                sections={sections}
+                value={tab}
+                onChange={setTab}
+                ariaLabel={__('Course sections')}
+            >
+                {tab === 'programme' && <Programme course={course} base={base} coursePath={coursePath} tutorials={data.tutorials} webinars={data.webinars} onSaved={setSaved} />}
+                {tab === 'sheet' && <Sheet key={course.updated_at} course={course} base={base} software={data.software} categories={data.categories} onSaved={setSaved} />}
+                {tab === 'publication' && <Publication course={course} coursePath={coursePath} onSaved={setSaved} />}
+                {tab === 'announcements' && <CourseAnnouncementsEditor coursePath={coursePath} published={course.status === 'published'} />}
+                {tab === 'reviews' && <CourseReviewsEditor coursePath={coursePath} />}
+                {tab === 'sale' && <CourseSale coursePath={coursePath} course={course} />}
+            </SideSubMenuLayout>
         </>
     );
 }

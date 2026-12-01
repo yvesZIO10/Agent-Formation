@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Loader2, MessageCircleQuestion, MessagesSquare, Plus, Search, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2, MessageCircleQuestion, MessagesSquare, Plus, Search, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
-import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, cn, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -115,6 +115,17 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
             toast.error(humanError(e));
         }
     };
+    const deleteQuestion = async () => {
+        await api('DELETE', url);
+        toast.success(__('Question deleted.'));
+        onChanged?.();
+        onBack?.();
+    };
+    const deleteAnswer = async (answerId) => {
+        setFresh((await api('DELETE', `${url}/answers/${answerId}`)).data);
+        toast.success(__('Answer deleted.'));
+        onChanged?.();
+    };
     return (
         <div className="motion-fade grid gap-4" data-testid="question-thread">
             {onBack && (
@@ -128,7 +139,22 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
                 </span>
                 {question.hidden && <HiddenNote />}
                 {question.body && <Markdown text={question.body} />}
-                {!question.mine && <span className="justify-self-start"><ReportButton path={path} kind="question" id={question.id} /></span>}
+                <div className="flex flex-wrap items-center gap-1">
+                    {!question.mine && <ReportButton path={path} kind="question" id={question.id} />}
+                    {question.can_delete && (
+                        <ConfirmDialog
+                            trigger={(
+                                <Button variant="ghost" size="sm" className="text-destructive" data-testid="question-delete-btn">
+                                    <Trash2 />{__('Delete')}
+                                </Button>
+                            )}
+                            title={__('Delete this question?')}
+                            description={__('The question and all of its answers will be permanently deleted.')}
+                            confirm={__('Delete')}
+                            onConfirm={deleteQuestion}
+                        />
+                    )}
+                </div>
             </div>
             <div className="grid gap-1">
                 <h4 className="text-sm font-semibold">
@@ -152,6 +178,19 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
                                     </Button>
                                 )}
                                 {!a.mine && <ReportButton path={path} kind="answer" id={a.id} />}
+                                {a.can_delete && (
+                                    <ConfirmDialog
+                                        trigger={(
+                                            <Button variant="ghost" size="sm" className="text-destructive" data-testid={`answer-delete-${a.id}`}>
+                                                <Trash2 />{__('Delete')}
+                                            </Button>
+                                        )}
+                                        title={__('Delete this answer?')}
+                                        description={__('This answer will be permanently deleted.')}
+                                        confirm={__('Delete')}
+                                        onConfirm={() => deleteAnswer(a.id)}
+                                    />
+                                )}
                             </span>
                         </li>
                     ))}

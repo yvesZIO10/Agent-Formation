@@ -1,40 +1,16 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Database, FileText, FileVideo, Globe, Lightbulb, MessageCircleQuestion, Presentation, Sheet, Sparkles } from 'lucide-react';
+import { Database, FileText, FileVideo, Globe, LayoutTemplate, Lightbulb, MessageCircleQuestion, Presentation, Sheet, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading, PageHeader } from '../common';
-import { api, cn, dateOf, dateTimeOf, humanError, useResource } from '../lib';
+import { EmptyState, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
+import { api, dateOf, dateTimeOf, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { useConversations, useSession } from '../shell';
 import { examples, templates } from '../templates';
 import { InspirationMasonry } from './StyleGallery';
 
 const icons = { FileText, Sheet, Presentation, Database, Globe };
-
-/** A tab of the page, in the pills of the reference design. */
-function Tabs({ value, onChange, tabs }) {
-    return (
-        <div className="mb-6 flex flex-wrap gap-2" role="tablist">
-            {tabs.map((tab) => (
-                <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={value === tab.id}
-                    onClick={() => onChange(tab.id)}
-                    data-testid={`inspiration-tab-${tab.id}`}
-                    className={cn(
-                        'h-9 rounded-full border px-4 text-sm transition-colors duration-150',
-                        value === tab.id ? 'border-transparent bg-fill-2 font-medium text-label-1' : 'border-stroke text-label-2 hover:bg-fill-1',
-                    )}
-                >
-                    {tab.label}
-                </button>
-            ))}
-        </div>
-    );
-}
 
 function Tile({ icon: Icon, title, meta, text, onClick, action }) {
     return (
@@ -237,44 +213,51 @@ export function Inspiration() {
 
     return (
         <>
-            <PageHeader title={__('Inspiration')} description="Directions artistiques vidéo prêtes à injecter dans vos sujets, modèles logiciels et idées de vos équipes." />
-            <Tabs
+            <PageHeader title={__('Inspiration')} />
+            <SideSubMenuLayout
                 value={tab}
                 onChange={setTab}
-                tabs={[
-                    { id: 'styles', label: 'Directions vidéo' },
-                    { id: 'templates', label: __('Templates') },
-                    { id: 'made', label: __('Your tutorials') },
-                    { id: 'examples', label: __('Examples') },
-                    // What the employees asked the assistant, left unanswered (lot 7, PR 3).
-                    { id: 'asked', label: __('Asked by your employees') },
+                ariaLabel={__('Inspiration')}
+                sections={[
+                    {
+                        label: __('Inspiration'),
+                        items: [
+                            { key: 'styles', icon: Sparkles, label: 'Directions vidéo', testId: 'inspiration-tab-styles' },
+                            { key: 'templates', icon: LayoutTemplate, label: __('Templates'), testId: 'inspiration-tab-templates' },
+                            { key: 'made', icon: FileVideo, label: __('Your tutorials'), testId: 'inspiration-tab-made' },
+                            { key: 'examples', icon: Lightbulb, label: __('Examples'), testId: 'inspiration-tab-examples' },
+                            // What the employees asked the assistant, left unanswered (lot 7, PR 3).
+                            { key: 'asked', icon: MessageCircleQuestion, label: __('Asked by your employees'), testId: 'inspiration-tab-asked' },
+                        ],
+                    },
                 ]}
-            />
-            {tab === 'styles' && <StyleDnaGallery workspace={workspace} create={create} />}
-            {tab === 'templates' && (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {templates().map((t) => (
-                        <Tile
-                            key={t.title}
-                            icon={icons[t.icon]}
-                            meta={t.software}
-                            title={t.title}
-                            text={t.prompt}
-                            action={__('Use this template')}
-                            onClick={() => create(t.prompt)}
-                        />
-                    ))}
-                </div>
-            )}
-            {tab === 'made' && <Made workspace={workspace} onUse={(prompt) => create(prompt)} />}
-            {tab === 'asked' && <Asked workspace={workspace} create={create} />}
-            {tab === 'examples' && (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {examples().map((e) => (
-                        <Tile key={e.title} icon={Lightbulb} meta={__('Example')} title={e.title} text={e.text} />
-                    ))}
-                </div>
-            )}
+            >
+                {tab === 'styles' && <StyleDnaGallery workspace={workspace} create={create} />}
+                {tab === 'templates' && (
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {templates().map((t) => (
+                            <Tile
+                                key={t.title}
+                                icon={icons[t.icon]}
+                                meta={t.software}
+                                title={t.title}
+                                text={t.prompt}
+                                action={__('Use this template')}
+                                onClick={() => create(t.prompt)}
+                            />
+                        ))}
+                    </div>
+                )}
+                {tab === 'made' && <Made workspace={workspace} onUse={(prompt) => create(prompt)} />}
+                {tab === 'asked' && <Asked workspace={workspace} create={create} />}
+                {tab === 'examples' && (
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {examples().map((e) => (
+                            <Tile key={e.title} icon={Lightbulb} meta={__('Example')} title={e.title} text={e.text} />
+                        ))}
+                    </div>
+                )}
+            </SideSubMenuLayout>
         </>
     );
 }

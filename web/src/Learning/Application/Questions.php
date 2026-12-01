@@ -102,6 +102,7 @@ class Questions
             'author' => Reviews::signature((string) $a['first_name'], (string) $a['last_name']),
             'staff' => self::staff($a),
             'mine' => $a['user_id'] === $me,
+            'can_delete' => $builds || $a['user_id'] === $me,
             'hidden' => $a['hidden_at'] !== null,
             'accepted' => $a['id'] === $row['accepted_answer_id'],
             'created_at' => (int) $a['created_at'],
@@ -119,6 +120,7 @@ class Questions
             'body' => $row['body'],
             'answers' => $answers,
             'can_accept' => $builds || $question['mine'],
+            'can_delete' => $builds || $question['mine'],
         ]);
     }
 
@@ -231,6 +233,91 @@ class Questions
                 $this->events->dispatch(new AnswerAcceptedEvent((string) $author['email'], (string) $author['first_name'], (string) $author['language'], $course->getTitle(), $question['title'], $href));
             }
         }
+    }
+
+    /**
+     * Permanently deletes a question and its answers (allowed for its author or training team/admins).
+     *
+     * @throws QuestionRefused when the person is neither the author nor builds the courses
+     */
+    public function deleteQuestion(CourseEntity $course, string $id, UserEntity $user, bool $builds): void
+    {
+        $row = Uuid::isValid($id) ? $this->db->fetchAssociative(
+            'SELECT id, user_id FROM course_question WHERE course_id = ? AND id = ?',
+            [self::bytes($course), Uuid::fromString($id)->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        ) : false;
+        if ($row === false) {
+            throw new InvalidArgumentException('This question does not exist.');
+        }
+        $me = $user->getId()->getValue()->getBytes();
+        if (!$builds && $row['user_id'] !== $me) {
+            throw new QuestionRefused('Only the author or the training team can delete this question.');
+        }
+        $answerIds = $this->db->fetchFirstColumn(
+            'SELECT id FROM course_answer WHERE question_id = ?',
+            [$row['id']],
+            [ParameterType::BINARY],
+        );
+        foreach ($answerIds as $ansBytes) {
+            $this->db->executeStatement(
+                "DELETE FROM content_report WHERE kind = 'answer' AND item_id = ?",
+                [$ansBytes],
+                [ParameterType::BINARY],
+            );
+        }
+        $this->db->executeStatement(
+            "DELETE FROM content_report WHERE kind = 'question' AND item_id = ?",
+            [$row['id']],
+            [ParameterType::BINARY],
+        );
+        $this->db->executeStatement(
+            'DELETE FROM course_question WHERE id = ? AND course_id = ?',
+            [$row['id'], self::bytes($course)],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+    }
+
+    /**
+     * Permanently deletes a single answer (allowed for its author or training team/admins).
+     *
+     * @throws QuestionRefused when the person is neither the author nor builds the courses
+     */
+    public function deleteAnswer(CourseEntity $course, string $questionId, string $answerId, UserEntity $user, bool $builds): void
+    {
+        if (!Uuid::isValid($questionId) || !Uuid::isValid($answerId)) {
+            throw new InvalidArgumentException('This answer does not exist.');
+        }
+        $qBytes = Uuid::fromString($questionId)->getBytes();
+        $aBytes = Uuid::fromString($answerId)->getBytes();
+        $row = $this->db->fetchAssociative(
+            'SELECT a.id, a.user_id, q.accepted_answer_id
+             FROM course_answer a
+             JOIN course_question q ON q.id = a.question_id
+             WHERE q.course_id = ? AND q.id = ? AND a.id = ?',
+            [self::bytes($course), $qBytes, $aBytes],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($row === false) {
+            throw new InvalidArgumentException('This answer does not exist.');
+        }
+        $me = $user->getId()->getValue()->getBytes();
+        if (!$builds && $row['user_id'] !== $me) {
+            throw new QuestionRefused('Only the author or the training team can delete this answer.');
+        }
+        if ($row['accepted_answer_id'] === $aBytes) {
+            $this->db->update('course_question', ['accepted_answer_id' => null], ['id' => $qBytes], ['id' => ParameterType::BINARY]);
+        }
+        $this->db->executeStatement(
+            "DELETE FROM content_report WHERE kind = 'answer' AND item_id = ?",
+            [$aBytes],
+            [ParameterType::BINARY],
+        );
+        $this->db->executeStatement(
+            'DELETE FROM course_answer WHERE id = ? AND question_id = ?',
+            [$aBytes, $qBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
     }
 
     /**
