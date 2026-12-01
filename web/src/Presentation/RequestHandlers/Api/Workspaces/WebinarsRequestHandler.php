@@ -82,7 +82,7 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
             $generateScripts = !array_key_exists('generate_scripts', $body) || (bool) $body['generate_scripts'];
             try {
                 $prepared = $this->deckService->prepareDeckFromKbItem($workspace, (string) $wid, $kbItemId, $generateScripts);
-            } catch (InvalidArgumentException|\RuntimeException $e) {
+            } catch (InvalidArgumentException | \RuntimeException $e) {
                 throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_webinar_deck');
             }
             $updated = $this->webinars->find($workspace, (string) $wid);
@@ -96,7 +96,7 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
         if ($method === RequestMethod::POST->value && str_ends_with($path, '/audio/render')) {
             try {
                 $rendered = $this->broadcast->renderSlideAudio($workspace, (string) $wid);
-            } catch (InvalidArgumentException|\RuntimeException $e) {
+            } catch (InvalidArgumentException | \RuntimeException $e) {
                 throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'webinar_audio_render_failed');
             }
             $updated = $this->webinars->find($workspace, (string) $wid);

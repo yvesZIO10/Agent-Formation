@@ -336,9 +336,6 @@ final class WorkstationSupervision
     private function notifyCompanyOwner(WorkspaceEntity $company, WorkstationEntity $ws, string $title, string $body): void
     {
         $owner = $company->getOwner();
-        if ($owner === null) {
-            return;
-        }
         $wsId = (string) $company->getId();
         $userId = (string) $owner->getId();
         // Deduplicate bell notifications for the same alert title within 6 hours.

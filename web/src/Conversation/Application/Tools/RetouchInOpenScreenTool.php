@@ -154,6 +154,7 @@ final class RetouchInOpenScreenTool extends TrainingTool
 
             return (float) $v;
         };
+        $blurStyle = ($op['style'] ?? 'blur') === 'mosaic' ? 'mosaic' : 'blur';
 
         return match ($kind) {
             'text' => (static function () use ($op, $step, $words): array {
@@ -165,7 +166,7 @@ final class RetouchInOpenScreenTool extends TrainingTool
                 return ['kind' => 'text', 'step' => $step(), 'text' => $words('text'), 'place' => $place] + ($place === 'near' ? ['target' => $words('target')] : []);
             })(),
             'arrow' => ['kind' => 'arrow', 'step' => $step(), 'target' => $words('target')] + (isset($op['color']) ? ['color' => self::color($op['color'])] : []),
-            'blur' => ['kind' => 'blur', 'step' => $step(true), 'target' => $words('target'), 'style' => ($op['style'] ?? 'blur') === 'mosaic' ? 'mosaic' : 'blur'],
+            'blur' => ['kind' => 'blur', 'step' => $step(true), 'target' => $words('target'), 'style' => $blurStyle],
             'zoom' => is_int($op['depth'] ?? null) && $op['depth'] >= 0 && $op['depth'] <= 6
                 ? ['kind' => 'zoom', 'step' => $step(), 'depth' => $op['depth']]
                 : throw new RuntimeException('depth va de 0 (aucun zoom) à 6.'),

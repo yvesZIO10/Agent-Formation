@@ -232,7 +232,7 @@ final class ScormExporter
             $guideSteps[] = [
                 'step' => $stepNum,
                 'title' => (string) $c['title'],
-                'comment' => (string) ($c['comment'] ?? ''),
+                'comment' => (string) $c['comment'],
                 'image_src' => $imgHref,
             ];
         }

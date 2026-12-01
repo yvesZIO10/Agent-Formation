@@ -6,7 +6,6 @@ namespace Conversation\Application;
 
 use Conversation\Domain\Entities\ConversationEntity;
 use Learning\Domain\Entities\CourseEntity;
-use Learning\Domain\Entities\CourseStatus;
 use Learning\Domain\Entities\LearningPathEntity;
 
 /**
@@ -284,7 +283,7 @@ final class AppApiPolicy
                 return true;
             }
             // Modifying a course that is already published (or unknown) requires a click.
-            if ($course === null || $course->getStatus() === CourseStatus::PUBLISHED) {
+            if ($course === null || $course->getStatus() === CourseEntity::PUBLISHED) {
                 return true;
             }
 
@@ -302,7 +301,7 @@ final class AppApiPolicy
             if (isset($body['status']) && is_string($body['status']) && in_array(strtolower($body['status']), ['published', 'archived'], true)) {
                 return true;
             }
-            if ($learningPath === null || $learningPath->getStatus() === CourseStatus::PUBLISHED) {
+            if ($learningPath === null || $learningPath->getStatus() === LearningPathEntity::PUBLISHED) {
                 return true;
             }
 

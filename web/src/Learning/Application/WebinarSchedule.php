@@ -333,8 +333,8 @@ final class WebinarSchedule
             1 => 'janv.', 2 => 'févr.', 3 => 'mars', 4 => 'avr.', 5 => 'mai', 6 => 'juin',
             7 => 'juil.', 8 => 'août', 9 => 'sept.', 10 => 'oct.', 11 => 'nov.', 12 => 'déc.',
         ];
-        $dow = $days[(int) $dt->format('N')] ?? '';
-        $mon = $months[(int) $dt->format('n')] ?? '';
+        $dow = $days[(int) $dt->format('N')];
+        $mon = $months[(int) $dt->format('n')];
 
         return sprintf('%s %d %s · %s', $dow, (int) $dt->format('j'), $mon, $dt->format('H\hi'));
     }

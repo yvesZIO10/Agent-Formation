@@ -247,7 +247,7 @@ final class XapiConnector
             } else {
                 $error = sprintf('Le LRS a répondu HTTP %d.', $httpStatus);
             }
-        } catch (ClientExceptionInterface|Throwable $e) {
+        } catch (ClientExceptionInterface | Throwable $e) {
             $error = mb_substr($e->getMessage(), 0, 500);
         }
 
@@ -535,7 +535,7 @@ final class XapiConnector
                 } else {
                     $error = sprintf('HTTP %d : %s', $httpStatus, mb_substr(trim((string) $resp->getBody()), 0, 300));
                 }
-            } catch (ClientExceptionInterface|Throwable $e) {
+            } catch (ClientExceptionInterface | Throwable $e) {
                 $error = mb_substr($e->getMessage(), 0, 500);
             }
 

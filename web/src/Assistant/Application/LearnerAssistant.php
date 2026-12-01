@@ -322,9 +322,9 @@ final class LearnerAssistant
         $a = trim($answer);
         $id = Uuid::uuid7();
         $cleanSources = array_values(array_map(static fn(array $s): array => [
-            'course' => (string) ($s['course'] ?? ''),
+            'course' => (string) $s['course'],
             'lesson' => isset($s['lesson']) && is_string($s['lesson']) ? $s['lesson'] : null,
-            'label' => (string) ($s['label'] ?? ''),
+            'label' => (string) $s['label'],
             'kind' => (string) ($s['kind'] ?? 'step'),
             'start_ms' => isset($s['start_ms']) && is_numeric($s['start_ms']) ? (int) $s['start_ms'] : null,
         ], array_filter($sources, static fn(mixed $s): bool => is_array($s) && !empty($s['course']) && !empty($s['label']))));
@@ -464,7 +464,7 @@ final class LearnerAssistant
     }
 
     /** Human-readable course/lesson context sentence for Claude when the learner asks beside a course. */
-    private function readingContext(WorkspaceEntity $workspace, string $courseId, ?string $lessonId): ?string
+    private function readingContext(WorkspaceEntity $workspace, string $courseId, ?string $lessonId): string
     {
         $wsBytes = $workspace->getId()->getValue()->getBytes();
         $courseTitle = $this->db->fetchOne(
