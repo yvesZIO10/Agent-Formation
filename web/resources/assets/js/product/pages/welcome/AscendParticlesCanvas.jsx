@@ -477,7 +477,16 @@ export function AscendParticlesCanvas({ typingPulse = 0, focused = false, dark =
 
             const isDark = dark || document.documentElement.dataset.mode === 'dark';
 
-            if (isDark) {
+            // The night sky takes the ground of the dark theme, read again only when the theme changes.
+            const mode = document.documentElement.dataset.mode;
+            if (mode !== st.mode) {
+                st.mode = mode;
+                const hex = /^#([0-9a-f]{6})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue('--ground').trim());
+                st.ground = hex ? [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16) / 255) : null;
+            }
+            if (isDark && !dark && st.ground) {
+                gl.clearColor(st.ground[0], st.ground[1], st.ground[2], 1.0);
+            } else if (isDark) {
                 gl.clearColor(0.0392, 0.0392, 0.0431, 1.0); // #0A0A0B
             } else {
                 gl.clearColor(0.9725, 0.9686, 0.9569, 1.0); // #F8F7F4

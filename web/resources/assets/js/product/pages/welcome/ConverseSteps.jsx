@@ -8,7 +8,7 @@ import { AgentWindow, Bar, Chip, Wave, ink, paper } from './ProductionVignettes'
 function AskDrawing() {
     return (
         <div className="grid gap-3">
-            <p className="w-fit max-w-full rounded-2xl rounded-br-md bg-[#F1F0EB] px-4 py-3 text-[15px] font-medium leading-snug text-[#111111] dark:bg-white/[0.07] dark:text-[#F5F5F4]">
+            <p className="w-fit max-w-full rounded-2xl rounded-br-md bg-[#F1F0EB] px-4 py-3 text-[15px] font-medium leading-snug text-[#111111] dark:bg-white/[0.07] dark:text-label-1">
                 {__('Film how to enter a supplier invoice.')}
             </p>
             <div className="mini-in flex flex-wrap gap-1.5" style={{ animationDelay: '500ms' }}><Chip icon={Paperclip}>{__('Or drop a procedure')}</Chip></div>
@@ -35,7 +35,7 @@ function ScenarioDrawing() {
 function EditDrawing() {
     const track = (label, children) => (
         <div className="flex items-center gap-3">
-            <span className="w-20 shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] text-[#66645E] dark:text-[#A1A1AA]">{label}</span>
+            <span className="w-20 shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] text-[#66645E] dark:text-label-2">{label}</span>
             <div className="flex min-w-0 flex-1 items-center gap-1">{children}</div>
         </div>
     );
@@ -81,11 +81,11 @@ function Stage({ Drawing, shown }) {
         <div
             aria-hidden="true"
             className={cn(
-                'landing-dots select-none rounded-xl border border-[#E5E4DF] bg-[#F8F7F4] p-4 transition-transform duration-500 ease-out hover:-translate-y-1 sm:p-8 dark:border-white/[0.08] dark:bg-[#0B0B0C]',
+                'landing-dots select-none rounded-xl border border-[#E5E4DF] bg-[#F8F7F4] p-4 transition-transform duration-500 ease-out hover:-translate-y-1 sm:p-8 dark:border-white/[0.08] dark:bg-black/20',
                 !shown && 'mini-wait',
             )}
         >
-            <div className="relative mx-auto max-w-md border border-[#E5E4DF] bg-white p-5 sm:p-7 dark:border-white/[0.1] dark:bg-[#121214]">
+            <div className="relative mx-auto max-w-md border border-[#E5E4DF] bg-white p-5 sm:p-7 dark:border-white/[0.1] dark:bg-surface">
                 <CornerBrackets accent={shown} />
                 <Drawing />
             </div>
@@ -136,18 +136,18 @@ export function ConverseSteps() {
     const enter = 'transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none';
 
     return (
-        <section className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]" id="comment-ca-marche" data-testid="landing-steps">
+        <section className="bg-[#F8F7F4] text-[#111111] dark:bg-ground dark:text-label-1" id="comment-ca-marche" data-testid="landing-steps">
             <div className="mx-auto max-w-6xl border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
                 <div className="mb-16 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('How it works')}</BracketBadge>
-                        <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#111111] sm:text-5xl dark:text-[#F5F5F4]">
+                        <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#111111] sm:text-5xl dark:text-label-1">
                             {__('You decide in the chat.')}{' '}
                             <span className="text-[#FA5D19]">{__('The agent does the rest.')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
-                        <p className="text-sm leading-7 text-[#66645E] sm:text-base dark:text-[#A1A1AA]">
+                        <p className="text-sm leading-7 text-[#66645E] sm:text-base dark:text-label-2">
                             {__('Nobody redoes the task in front of a recorder. You write what you want, you validate the scenario, and the agent replays exactly what was validated.')}
                         </p>
                     </div>
@@ -177,15 +177,15 @@ export function ConverseSteps() {
                                         aria-hidden="true"
                                         className={cn(
                                             'absolute left-0 top-3 size-[11px] rotate-45 border transition-colors duration-500 lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2',
-                                            on ? 'border-[#FA5D19] bg-[#FA5D19]' : 'border-[#D5D3CC] bg-[#F8F7F4] dark:border-white/25 dark:bg-[#0A0A0B]',
+                                            on ? 'border-[#FA5D19] bg-[#FA5D19]' : 'border-[#D5D3CC] bg-[#F8F7F4] dark:border-white/25 dark:bg-ground',
                                         )}
                                     />
                                     <div className={cn('grid gap-3', enter, flip && 'lg:order-2', on ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0')}>
                                         <span className={cn('font-editorial text-6xl italic leading-none transition-colors duration-700 sm:text-7xl', on ? 'text-[#FA5D19]' : 'text-[#111111]/15 dark:text-white/15')}>
                                             0{i + 1}
                                         </span>
-                                        <h3 className="text-2xl font-semibold tracking-tight text-[#111111] sm:text-3xl dark:text-[#F5F5F4]">{title}</h3>
-                                        <p className="max-w-md text-sm leading-7 text-[#66645E] sm:text-base dark:text-[#A1A1AA]">{text}</p>
+                                        <h3 className="text-2xl font-semibold tracking-tight text-[#111111] sm:text-3xl dark:text-label-1">{title}</h3>
+                                        <p className="max-w-md text-sm leading-7 text-[#66645E] sm:text-base dark:text-label-2">{text}</p>
                                     </div>
                                     <div className={cn(enter, 'delay-150', on ? 'translate-x-0 opacity-100' : cn('opacity-0', flip ? 'lg:-translate-x-10' : 'lg:translate-x-10'))}>
                                         <Stage Drawing={Drawing} shown={on} />

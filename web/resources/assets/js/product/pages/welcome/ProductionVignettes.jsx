@@ -8,7 +8,7 @@ import { CornerBrackets } from './ConversePrimitives';
  * not the screens of the app (the founder, 01/12/2026): a few shapes, a few words, one idea per card.
  */
 
-export const paper = 'border-[#E5E4DF] bg-[#F8F7F4] dark:border-white/[0.1] dark:bg-[#0B0B0C]';
+export const paper = 'border-[#E5E4DF] bg-[#F8F7F4] dark:border-white/[0.1] dark:bg-black/20';
 export const ink = 'bg-[#111111]/12 dark:bg-white/15';
 
 /** A line of text, drawn as a bar. */
@@ -30,11 +30,11 @@ export function Wave({ bars = 24, className }) {
 function Card({ step, label, d, children }) {
     return (
         <div
-            className="mini-in relative flex flex-col lg:min-h-[230px] gap-4 border border-[#E5E4DF] bg-white p-4 sm:p-5 dark:border-white/[0.1] dark:bg-[#121214]"
+            className="mini-in relative flex flex-col lg:min-h-[230px] gap-4 border border-[#E5E4DF] bg-white p-4 sm:p-5 dark:border-white/[0.1] dark:bg-surface"
             style={{ animationDelay: `${d}ms` }}
         >
             <CornerBrackets />
-            <span className="inline-flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[#66645E] dark:text-[#A1A1AA]">
+            <span className="inline-flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[#66645E] dark:text-label-2">
                 <span className="text-[#FA5D19]">0{step}</span>
                 {label}
             </span>
@@ -51,7 +51,7 @@ function Flow({ ask, work, workLabel, get }) {
     return (
         <div aria-hidden="true" className="grid select-none items-center gap-3 lg:grid-cols-[minmax(0,0.8fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
             <Card step={1} label={__('You ask')} d={0}>
-                <p className="rounded-2xl rounded-br-md bg-[#F1F0EB] px-4 py-3 text-[15px] font-medium leading-snug text-[#111111] dark:bg-white/[0.07] dark:text-[#F5F5F4]">{ask}</p>
+                <p className="rounded-2xl rounded-br-md bg-[#F1F0EB] px-4 py-3 text-[15px] font-medium leading-snug text-[#111111] dark:bg-white/[0.07] dark:text-label-1">{ask}</p>
             </Card>
             {arrow(350)}
             <Card step={2} label={workLabel} d={500}>{work}</Card>
@@ -64,7 +64,7 @@ function Flow({ ask, work, workLabel, get }) {
 /** A rendered video: a dark frame, a play button, and its progress. */
 function Video({ children }) {
     return (
-        <div className="overflow-hidden rounded-lg border border-transparent bg-[#111111] dark:border-white/[0.1] dark:bg-[#0B0B0C]">
+        <div className="overflow-hidden rounded-lg border border-transparent bg-[#111111] dark:border-white/[0.1] dark:bg-black/20">
             <div className="relative flex aspect-video items-center justify-center">{children}</div>
             <div className="h-1 bg-white/15"><span className="mini-progress block h-full bg-[#FA5D19]" /></div>
         </div>
@@ -132,7 +132,7 @@ export function CapsuleVignette() {
                         {[0, 1, 2].map((i) => (
                             <div key={i} className={cn('relative flex aspect-video items-center justify-center rounded-md border', paper)}>
                                 <span className={cn('mini-turn3 absolute inset-0 rounded-md border-2 border-[#FA5D19] bg-[#FA5D19]/10', i === 0 && 'mini-turn-first')} style={{ animationDelay: `${i * 2}s` }} />
-                                <span className="font-mono text-[10px] text-[#66645E] dark:text-[#A1A1AA]">0{i + 1}</span>
+                                <span className="font-mono text-[10px] text-[#66645E] dark:text-label-2">0{i + 1}</span>
                             </div>
                         ))}
                     </div>
@@ -145,7 +145,7 @@ export function CapsuleVignette() {
             get={(
                 <>
                     <Video><span className="text-2xl font-bold uppercase tracking-tight text-white">{__('Day 1')}</span></Video>
-                    <div className="grid gap-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#66645E] dark:text-[#A1A1AA]">
+                    <div className="grid gap-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#66645E] dark:text-label-2">
                         <span className="flex items-center gap-3"><span className="w-14">{__('Voice')}</span><Wave bars={22} className="h-4" /></span>
                         <span className="flex items-center gap-3"><span className="w-14">{__('Music')}</span><Wave bars={22} className="h-4 opacity-50" /></span>
                     </div>
@@ -199,7 +199,7 @@ export function CourseVignette() {
                 <div className="grid gap-2">
                     {rows.map(([Icon, w], i) => (
                         <div key={w} className={cn('mini-in flex h-9 items-center gap-3 rounded-md border px-3', paper)} style={{ animationDelay: `${900 + i * 350}ms` }}>
-                            <Icon className={cn('size-3.5', i === 3 ? 'text-[#FA5D19]' : 'text-[#66645E] dark:text-[#A1A1AA]')} />
+                            <Icon className={cn('size-3.5', i === 3 ? 'text-[#FA5D19]' : 'text-[#66645E] dark:text-label-2')} />
                             <Bar w={w} />
                         </div>
                     ))}
@@ -208,7 +208,7 @@ export function CourseVignette() {
             get={(
                 <div className={cn('flex flex-col items-center gap-3 rounded-lg border px-4 py-6 text-center', paper)}>
                     <Award className="size-9 text-[#FA5D19]" />
-                    <span className="font-editorial text-xl leading-none text-[#111111] dark:text-[#F5F5F4]">{__('Certificate')}</span>
+                    <span className="font-editorial text-xl leading-none text-[#111111] dark:text-label-1">{__('Certificate')}</span>
                     <Bar w="60%" />
                     <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#FA5D19]">{__('Verified')} ✓</span>
                 </div>
