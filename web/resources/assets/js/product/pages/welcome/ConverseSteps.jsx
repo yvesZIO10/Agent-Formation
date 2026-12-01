@@ -5,8 +5,6 @@ import { cn } from '../../lib';
 import { BracketBadge, CornerBrackets } from './ConversePrimitives';
 import { AgentWindow, Bar, Chip, Wave, ink, paper } from './ProductionVignettes';
 
-const HEADER = 56;
-
 function AskDrawing() {
     return (
         <div className="grid gap-3">
@@ -77,11 +75,18 @@ const steps = () => [
     { title: __('Publish and assign'), text: __('Put the video in a course, add the quiz, choose the teams and the due date.'), Drawing: PublishDrawing },
 ];
 
-function Stage({ Drawing }) {
+/** The drawing of a step, on its dotted stage. Its pieces wait, then enter once the thread has reached the step. */
+function Stage({ Drawing, shown }) {
     return (
-        <div aria-hidden="true" className="landing-dots select-none rounded-xl border border-[#E5E4DF] bg-[#F8F7F4] p-4 sm:p-8 dark:border-white/[0.08] dark:bg-[#0B0B0C]">
-            <div className="mini-in relative mx-auto max-w-md border border-[#E5E4DF] bg-white p-5 sm:p-7 dark:border-white/[0.1] dark:bg-[#121214]">
-                <CornerBrackets />
+        <div
+            aria-hidden="true"
+            className={cn(
+                'landing-dots select-none rounded-xl border border-[#E5E4DF] bg-[#F8F7F4] p-4 transition-transform duration-500 ease-out hover:-translate-y-1 sm:p-8 dark:border-white/[0.08] dark:bg-[#0B0B0C]',
+                !shown && 'mini-wait',
+            )}
+        >
+            <div className="relative mx-auto max-w-md border border-[#E5E4DF] bg-white p-5 sm:p-7 dark:border-white/[0.1] dark:bg-[#121214]">
+                <CornerBrackets accent={shown} />
                 <Drawing />
             </div>
         </div>
@@ -89,33 +94,31 @@ function Stage({ Drawing }) {
 }
 
 /**
- * Section 4 — How it works. On a wide page the section is pinned: the scroll walks through the five steps, the
- * drawing on the right follows. On a narrow one, the five steps simply follow each other.
+ * Section 4 — How it works: a thread runs down the page and draws itself with the scroll. Each step it reaches
+ * lights up and brings its drawing in, from one side then the other. Nothing is pinned: the page scrolls as usual.
  */
 export function ConverseSteps() {
     const items = steps();
-    const track = useRef(null);
-    const [wide, setWide] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? false);
-    const [index, setIndex] = useState(0);
+    const thread = useRef(null);
+    const nodes = useRef([]);
+    const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const [reached, setReached] = useState(() => (still() ? items.length : 0));
 
     useEffect(() => {
-        const media = window.matchMedia('(min-width: 1024px)');
-        const onChange = () => setWide(media.matches);
-        media.addEventListener('change', onChange);
-        return () => media.removeEventListener('change', onChange);
-    }, []);
-
-    useEffect(() => {
-        if (!wide) {
+        const el = thread.current;
+        if (!el || still()) {
             return undefined;
         }
         let frame = 0;
         const place = () => {
             frame = 0;
-            const box = track.current.getBoundingClientRect();
-            const run = box.height - (window.innerHeight - HEADER);
-            const progress = run > 0 ? Math.max(0, Math.min(0.999, (HEADER - box.top) / run)) : 0;
-            setIndex(Math.floor(progress * items.length));
+            const box = el.getBoundingClientRect();
+            // The tip of the thread sits at 62 % of the window: what is above it has been reached.
+            const tip = Math.max(0, Math.min(box.height, window.innerHeight * 0.62 - box.top));
+            el.style.setProperty('--tip', `${tip}px`);
+            const count = nodes.current.filter((node) => node && node.getBoundingClientRect().top - box.top <= tip).length;
+            // A step once reached stays: going back up does not undo the page.
+            setReached((before) => Math.max(before, count));
         };
         const onScroll = () => {
             frame = frame || window.requestAnimationFrame(place);
@@ -128,74 +131,71 @@ export function ConverseSteps() {
             window.removeEventListener('resize', onScroll);
             window.cancelAnimationFrame(frame);
         };
-    }, [wide, items.length]);
+    }, []);
 
-    /** A click on a step scrolls to the part of the section that shows it. */
-    const go = (i) => {
-        const box = track.current.getBoundingClientRect();
-        const run = box.height - (window.innerHeight - HEADER);
-        window.scrollTo({ top: window.scrollY + box.top - HEADER + (run * (i + 0.5)) / items.length, behavior: 'smooth' });
-    };
-
-    const head = (
-        <div className="flex flex-col gap-5">
-            <BracketBadge>{__('How it works')}</BracketBadge>
-            <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#111111] sm:text-5xl dark:text-[#F5F5F4]">
-                {__('You decide in the chat.')}{' '}
-                <span className="text-[#FA5D19]">{__('The agent does the rest.')}</span>
-            </h2>
-            <p className="max-w-xl text-sm leading-7 text-[#66645E] sm:text-base dark:text-[#A1A1AA]">
-                {__('Nobody redoes the task in front of a recorder. You write what you want, you validate the scenario, and the agent replays exactly what was validated.')}
-            </p>
-        </div>
-    );
-
-    const number = (i) => <span className="font-mono text-[11px] text-[#FA5D19]">0{i + 1}</span>;
+    const enter = 'transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none';
 
     return (
         <section className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]" data-testid="landing-steps">
-            {wide ? (
-                <div ref={track} className="mx-auto max-w-6xl border-x border-[#E5E4DF] dark:border-white/[0.08]" style={{ height: `${items.length * 70 + 100}svh` }}>
-                    <div className="sticky grid grid-cols-2 items-center gap-12 px-8" style={{ top: HEADER, height: `calc(100svh - ${HEADER}px)` }}>
-                        <div className="flex flex-col gap-8">
-                            {head}
-                            <ol className="grid">
-                                {items.map(({ title, text }, i) => {
-                                    const on = i === index;
-                                    return (
-                                        <li key={title} className={cn('border-l-2 transition-colors duration-300', on ? 'border-[#FA5D19]' : 'border-[#E5E4DF] dark:border-white/[0.1]')}>
-                                            <button type="button" onClick={() => go(i)} aria-current={on ? 'step' : undefined} className="grid w-full gap-1 whitespace-normal py-2.5 pl-5 text-left">
-                                                <span className={cn('flex items-baseline gap-3 text-base font-semibold tracking-tight transition-colors duration-300', !on && 'text-[#66645E] dark:text-[#A1A1AA]')}>
-                                                    {number(i)}{title}
-                                                </span>
-                                                <span className={cn('grid transition-[grid-template-rows,opacity] duration-300', on ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
-                                                    <span className="overflow-hidden pl-8 text-sm leading-6 text-[#66645E] dark:text-[#A1A1AA]">{text}</span>
-                                                </span>
-                                            </button>
-                                        </li>
-                                    );
-                                })}
-                            </ol>
-                        </div>
-                        <Stage key={index} Drawing={items[index].Drawing} />
+            <div className="mx-auto max-w-6xl border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
+                <div className="mb-16 grid gap-8 lg:grid-cols-12 lg:items-end">
+                    <div className="flex flex-col gap-5 lg:col-span-7">
+                        <BracketBadge>{__('How it works')}</BracketBadge>
+                        <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#111111] sm:text-5xl dark:text-[#F5F5F4]">
+                            {__('You decide in the chat.')}{' '}
+                            <span className="text-[#FA5D19]">{__('The agent does the rest.')}</span>
+                        </h2>
+                    </div>
+                    <div className="lg:col-span-5 lg:text-right">
+                        <p className="text-sm leading-7 text-[#66645E] sm:text-base dark:text-[#A1A1AA]">
+                            {__('Nobody redoes the task in front of a recorder. You write what you want, you validate the scenario, and the agent replays exactly what was validated.')}
+                        </p>
                     </div>
                 </div>
-            ) : (
-                <div className="mx-auto grid max-w-6xl gap-10 border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
-                    {head}
-                    <ol className="grid gap-10">
-                        {items.map(({ title, text, Drawing }, i) => (
-                            <li key={title} className="grid gap-4">
-                                <div className="grid gap-1">
-                                    <span className="flex items-baseline gap-3 text-lg font-semibold tracking-tight">{number(i)}{title}</span>
-                                    <span className="text-sm leading-6 text-[#66645E] dark:text-[#A1A1AA]">{text}</span>
-                                </div>
-                                <Stage Drawing={Drawing} />
-                            </li>
-                        ))}
+
+                <div ref={thread} className="relative">
+                    {/* The thread: a rail, the part already drawn, and its glowing tip. */}
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[5px] w-px bg-[#E5E4DF] lg:left-1/2 dark:bg-white/[0.1]">
+                        <span className="absolute inset-x-0 top-0 bg-[#FA5D19]" style={{ height: 'var(--tip, 0px)' }} />
+                        <span className="absolute left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#FA5D19] shadow-[0_0_16px_4px_rgba(250,93,25,0.55)]" style={{ top: 'var(--tip, 0px)' }}>
+                            <span className="mini-ring absolute inset-0 rounded-full border border-[#FA5D19]" />
+                        </span>
+                    </div>
+
+                    <ol className="grid gap-16 lg:gap-24">
+                        {items.map(({ title, text, Drawing }, i) => {
+                            const on = i < reached;
+                            const flip = i % 2 === 1;
+                            return (
+                                <li
+                                    key={title}
+                                    aria-current={on && i === reached - 1 ? 'step' : undefined}
+                                    className="relative grid items-center gap-6 pl-8 lg:grid-cols-2 lg:gap-24 lg:pl-0"
+                                >
+                                    <span
+                                        ref={(el) => { nodes.current[i] = el; }}
+                                        aria-hidden="true"
+                                        className={cn(
+                                            'absolute left-0 top-3 size-[11px] rotate-45 border transition-colors duration-500 lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2',
+                                            on ? 'border-[#FA5D19] bg-[#FA5D19]' : 'border-[#D5D3CC] bg-[#F8F7F4] dark:border-white/25 dark:bg-[#0A0A0B]',
+                                        )}
+                                    />
+                                    <div className={cn('grid gap-3', enter, flip && 'lg:order-2', on ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0')}>
+                                        <span className={cn('font-editorial text-6xl italic leading-none transition-colors duration-700 sm:text-7xl', on ? 'text-[#FA5D19]' : 'text-[#111111]/15 dark:text-white/15')}>
+                                            0{i + 1}
+                                        </span>
+                                        <h3 className="text-2xl font-semibold tracking-tight text-[#111111] sm:text-3xl dark:text-[#F5F5F4]">{title}</h3>
+                                        <p className="max-w-md text-sm leading-7 text-[#66645E] sm:text-base dark:text-[#A1A1AA]">{text}</p>
+                                    </div>
+                                    <div className={cn(enter, 'delay-150', on ? 'translate-x-0 opacity-100' : cn('opacity-0', flip ? 'lg:-translate-x-10' : 'lg:translate-x-10'))}>
+                                        <Stage Drawing={Drawing} shown={on} />
+                                    </div>
+                                </li>
+                            );
+                        })}
                     </ol>
                 </div>
-            )}
+            </div>
         </section>
     );
 }
