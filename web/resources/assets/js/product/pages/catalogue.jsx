@@ -1,15 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, CheckCircle2, Clock, GraduationCap, Layers, Lock, Play, Radio, RotateCcw, Search } from 'lucide-react';
+import { GraduationCap, Lock, Play, Radio, RotateCcw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading, PageHeader } from '../common';
+import { EmptyState, LoadError, Loading } from '../common';
 import { api, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
+import { ArtifactCard } from '../ui/artifact-card';
 import { Button } from '../ui/button';
-import { CourseCardPill, CourseCardShell } from '../ui/course-card';
 import { Input } from '../ui/input';
-import { Badge, Card } from '../ui/misc';
+import { Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Tooltip } from '../ui/tooltip';
 import { CourseReader } from './course-preview';
@@ -51,65 +51,56 @@ export function lessonsLabel(count) {
     return count === 1 ? __('1 lesson') : __(':count lessons', { count });
 }
 
-/** A course as a card: layered frame, cover + floating status/rating pills, stats strip, and smooth brand CTA. */
+/** A course as a Claude Artifacts–style card: clean 16:10 frame, subtle pill, 3px progress bar when begun, 2-line footer. */
 export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
     const begun = course.enrolled && !course.completed;
     const locked = Boolean(course.waiting_for);
-    const statusPill = course.completed
-        ? <CourseCardPill tone="success" icon={CheckCircle2}>{__('Course completed')}</CourseCardPill>
-        : locked
-            ? <CourseCardPill tone="muted" icon={Lock}>{__('Locked')}</CourseCardPill>
-            : begun
-                ? <CourseCardPill tone="primary">{__('Started')}</CourseCardPill>
-                : null;
+    const pct = course.lessons_count > 0 ? Math.min(100, Math.round((100 * (course.done || 0)) / course.lessons_count)) : 0;
+    const pill = [
+        course.lessons_count > 0 ? lessonsLabel(course.lessons_count) : null,
+        course.duration_ms > 0 ? duration(course.duration_ms) : null,
+    ].filter(Boolean).join(' · ');
+    const contextLabel = course.software?.name || course.category?.name || null;
 
-    const stats = [
-        course.duration_ms > 0 && { key: 'duration', icon: Clock, label: duration(course.duration_ms) },
-        { key: 'lessons', icon: BookOpen, label: lessonsLabel(course.lessons_count) },
-        (course.software?.name || course.category?.name) && {
-            key: 'meta',
-            icon: Layers,
-            label: course.software?.name || course.category?.name,
-            tooltip: course.software?.name || course.category?.name,
-        },
-    ];
+    const metaParts = begun
+        ? [
+            __('Completed: :done of :total', { done: course.done, total: course.lessons_count }),
+            `${pct}%`,
+            contextLabel,
+        ]
+        : course.completed
+            ? [__('Course completed'), contextLabel]
+            : [lessonsLabel(course.lessons_count), course.duration_ms > 0 ? duration(course.duration_ms) : null, contextLabel];
 
     const notice = locked ? (
         <Tooltip label={__('After :course', { course: course.waiting_for })} side="top">
-            <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-hairline bg-fill-1 px-2 py-1 text-[11.5px] font-medium text-label-2">
-                <Lock className="size-3 shrink-0 text-label-3" aria-hidden />
+            <span className="inline-flex max-w-full items-center gap-1 text-[11.5px] text-label-3">
+                <Lock className="size-3 shrink-0" aria-hidden />
                 <span className="truncate">{__('After :course', { course: course.waiting_for })}</span>
             </span>
         </Tooltip>
     ) : null;
 
-    const ctaLabel = locked
-        ? __('See prerequisites')
-        : course.completed
-            ? __('Review the course')
-            : begun
-                ? __('Continue')
-                : __('Start the course');
-
     return (
-        <CourseCardShell
+        <ArtifactCard
+            variant={begun ? 'progress' : 'course'}
             to={to}
             title={course.title}
-            subtitle={course.subtitle}
             posterUrl={course.poster_url}
-            rating={course.rating}
-            topLeft={!course.rating ? statusPill : null}
-            topRight={course.rating ? statusPill : null}
+            fallbackSubtitle={course.subtitle}
+            bottomRightPill={pill || null}
+            topLeftBadge={locked ? (
+                <span className="inline-flex items-center gap-1 rounded-md bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-label-2 shadow-xs backdrop-blur-sm">
+                    <Lock className="size-3" aria-hidden />{__('Locked')}
+                </span>
+            ) : null}
+            hoverBadge={begun ? (<><Play className="size-3 fill-current" aria-hidden />{__('Continue')}</>) : null}
+            progress={begun ? { done: course.done, total: course.lessons_count } : null}
+            statusDot={course.completed ? 'success' : begun ? 'primary' : null}
+            metaParts={metaParts}
             notice={notice}
-            progress={begun ? {
-                done: course.done,
-                total: course.lessons_count,
-                label: __('Completed: :done of :total', { done: course.done, total: course.lessons_count }),
-            } : null}
-            stats={stats}
-            ctaLabel={ctaLabel}
-            ctaIcon={locked ? Lock : undefined}
             muted={locked}
+            titleClamp={2}
         />
     );
 }
@@ -197,72 +188,62 @@ export function Catalogue() {
     const paths = listed.data?.data ?? [];
 
     return (
-        <>
-            <PageHeader title={__('Catalogue')} />
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-8 pb-10">
+            <h1
+                style={{ fontFamily: 'var(--font-editorial)' }}
+                className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+            >
+                {__('Catalogue')}
+            </h1>
+
             {/* The paths first: courses in an order, the way the company advises. */}
             {paths.length > 0 && (
-                <section className="mb-8 grid gap-3">
-                    <h2 className="font-sans text-base font-semibold">{__('Paths')}</h2>
+                <section className="grid gap-3.5">
+                    <h2 className="text-xs font-medium uppercase tracking-[0.06em] text-label-3">{__('Paths')}</h2>
                     <PathCards paths={paths} />
                 </section>
             )}
+
             {/* Direct internal AI Onboarding Agents (1-click authenticated launch, zero form) */}
             {onboardingAgents.length > 0 && (
-                <section className="mb-8 grid gap-3" data-testid="catalogue-onboarding-agents">
+                <section className="grid gap-3.5" data-testid="catalogue-onboarding-agents">
                     <div className="grid gap-0.5">
-                        <h2 className="font-sans text-base font-semibold">{__('Guided AI onboarding sessions')}</h2>
-                        <p className="text-xs text-muted-foreground">
+                        <h2 className="text-xs font-medium uppercase tracking-[0.06em] text-label-3">{__('Guided AI onboarding sessions')}</h2>
+                        <p className="text-xs text-label-3">
                             {__('Live interactive walkthroughs led by an AI instructor to master your company tools step by step.')}
                         </p>
                     </div>
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
                         {onboardingAgents.map((ag) => (
-                            <Card key={ag.id} className="flex flex-col justify-between gap-4 p-5">
-                                <div className="grid gap-2">
-                                    <div className="flex items-start justify-between gap-2">
-                                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                                            <GraduationCap className="size-4" />
-                                        </span>
-                                        {ag.completed ? (
-                                            <Badge variant="success">{__('Completed')}</Badge>
-                                        ) : ag.attended ? (
-                                            <Badge variant="warning">{__('In progress')}</Badge>
-                                        ) : (
-                                            <Badge variant="outline">{__('Live AI guide')}</Badge>
-                                        )}
-                                    </div>
-                                    <div className="grid gap-1">
-                                        <h3 className="text-base font-semibold text-label-1">{ag.title}</h3>
-                                        {ag.subtitle && <p className="line-clamp-2 text-xs text-muted-foreground">{ag.subtitle}</p>}
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-label-3">
-                                        <span className="inline-flex items-center gap-1">
-                                            <Radio className="size-3.5" />{ag.agent_name}
-                                        </span>
-                                        <span className="inline-flex items-center gap-1">
-                                            <Clock className="size-3.5" />{__(':min min', { min: ag.duration_min })}
-                                        </span>
-                                        {ag.steps_count > 0 && (
-                                            <span>{__(':done/:total steps', { done: ag.steps_done, total: ag.steps_count })}</span>
-                                        )}
-                                    </div>
-                                </div>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    className="w-full"
-                                    busy={launchingId === ag.id}
-                                    onClick={() => launchOnboarding(ag)}
-                                    data-testid={`launch-onboarding-${ag.id}`}
-                                >
-                                    <Play className="size-3.5" />
-                                    {ag.completed ? __('Restart guided session') : (ag.attended ? __('Resume guided session') : __('Start guided session'))}
-                                </Button>
-                            </Card>
+                            <ArtifactCard
+                                key={ag.id}
+                                variant="live"
+                                title={ag.title}
+                                fallbackIcon={GraduationCap}
+                                fallbackSubtitle={ag.subtitle || ag.agent_name}
+                                onClick={() => launchOnboarding(ag)}
+                                bottomRightPill={__(':min min', { min: ag.duration_min })}
+                                hoverBadge={(
+                                    <>
+                                        <Play className="size-3 fill-current" aria-hidden />
+                                        {ag.completed ? __('Restart guided session') : (ag.attended ? __('Resume guided session') : __('Start guided session'))}
+                                    </>
+                                )}
+                                progress={ag.attended && !ag.completed && ag.steps_count > 0 ? { done: ag.steps_done, total: ag.steps_count } : null}
+                                statusDot={ag.completed ? 'success' : ag.attended ? 'warning' : 'primary'}
+                                metaParts={[
+                                    ag.agent_name,
+                                    ag.completed ? __('Completed') : (ag.attended ? __('In progress') : __('Live AI guide')),
+                                    ag.steps_count > 0 ? __(':done/:total steps', { done: ag.steps_done, total: ag.steps_count }) : null,
+                                ]}
+                                testId={`launch-onboarding-${ag.id}`}
+                                muted={launchingId === ag.id}
+                            />
                         ))}
                     </div>
                 </section>
             )}
+
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && all.length === 0 && onboardingAgents.length === 0 && (
@@ -271,8 +252,8 @@ export function Catalogue() {
                 </EmptyState>
             )}
             {all.length > 0 && (
-                <>
-                    <div className="mb-5 flex flex-wrap items-center gap-2">
+                <section className="grid gap-4">
+                    <div className="flex flex-wrap items-center gap-2">
                         <div className="relative min-w-56 flex-1">
                             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
                             <Input type="search" value={query} onChange={(e) => setParam('q', e.target.value)} placeholder={__('Search a course')} aria-label={__('Search a course')} className="pl-9" />
@@ -303,13 +284,13 @@ export function Catalogue() {
                             </Card>
                         )
                         : (
-                            <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="catalogue">
+                            <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="catalogue">
                                 {courses.map((course) => <li key={course.id}><CourseCard course={course} /></li>)}
                             </ul>
                         )}
-                </>
+                </section>
             )}
-        </>
+        </div>
     );
 }
 

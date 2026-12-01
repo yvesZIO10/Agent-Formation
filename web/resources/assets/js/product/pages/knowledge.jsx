@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    ArrowUpDown, BookOpenText, Check, ChevronRight, ClipboardList, Database, Download, ExternalLink, FileText, FileUp, Film, Folder, FolderOpen, FolderPlus, Globe, Image as ImageIcon, LayoutGrid, List, Loader2, MoreHorizontal, Music, Pencil, Pin, Plus, RefreshCw, Search, Sparkles, Tag, Trash2, Type, Upload, UserRound, X,
+    ArrowUpDown, BookOpenText, Check, ChevronRight, ClipboardList, Database, Download, ExternalLink, Eye, EyeOff, FileText, FileUp, Film, Folder, FolderOpen, FolderPlus, Globe, Image as ImageIcon, LayoutGrid, List, Loader2, MoreHorizontal, Music, Pencil, Pin, Plus, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag, Trash2, Type, Upload, UserRound, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ActionMenuButton, ConfirmDialog, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, Forbidden, LoadError, Loading } from '../common';
 import { api, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
 import { useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -55,24 +55,102 @@ const STATUS_BADGE = {
 
 const ACCEPT_FILES = '.pdf,.docx,.txt,.md,.markdown,.csv,.json,.html,.xml,.png,.jpg,.jpeg,.webp,.gif,.svg,.mp3,.wav,.m4a,.ogg,.mp4,.webm,.mov';
 
-/** Compact top-of-page action card matching the clean Knowledge Base workbench layout. */
-function ActionTile({ icon: Icon, label, sublabel, onClick, busy = false, disabled = false, testId }) {
+function decodeHtmlEntities(str) {
+    if (!str || !String(str).includes('&')) return str || '';
+    return String(str)
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#0?39;|&apos;/g, "'")
+        .replace(/&nbsp;/g, ' ');
+}
+
+function kbCoverWash(item) {
+    if (item.kind === 'sop') {
+        return item.published_version > 0
+            ? 'bg-sky-100/75 dark:bg-sky-950/35'
+            : 'bg-orange-100/60 dark:bg-orange-950/25';
+    }
+    if (item.kind === 'document') return 'bg-sky-100/65 dark:bg-sky-950/30';
+    if (item.kind === 'url') return 'bg-emerald-100/60 dark:bg-emerald-950/25';
+    if (item.kind === 'text') return 'bg-violet-100/60 dark:bg-violet-950/25';
+    if (item.kind === 'audio') return 'bg-rose-100/60 dark:bg-rose-950/25';
+    if (item.kind === 'video') return 'bg-teal-100/60 dark:bg-teal-950/25';
+    return 'bg-fill-1/90 dark:bg-fill-2/45';
+}
+
+function urlDomain(sourceUrl) {
+    if (!sourceUrl) return '';
+    try {
+        return new URL(sourceUrl).hostname.replace(/^www\./, '');
+    } catch {
+        return sourceUrl;
+    }
+}
+
+/** Two-sheet stacked paper miniature echoing Claude Artifacts & /app/sops cards. */
+function KbPaperMiniature({ item }) {
+    const lines = Array.isArray(item.preview_lines) ? item.preview_lines : [];
+    const meta = KIND_META[item.kind] || KIND_META.document;
+    const Icon = meta.icon;
+    const host = item.kind === 'url' ? urlDomain(item.source_url) : '';
+
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            disabled={busy || disabled}
-            data-testid={testId}
-            className="group flex min-w-0 w-full flex-col items-start gap-2 rounded-2xl border border-stroke bg-surface p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-fill-1/50 hover:shadow-float focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-60"
-        >
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2 transition-colors duration-200 group-hover:bg-primary/12 group-hover:text-primary">
-                <Icon className={cn('size-[18px]', busy && 'animate-spin')} aria-hidden />
-            </span>
-            <span className="grid min-w-0 w-full gap-0.5">
-                <span className="break-words text-sm font-medium leading-snug text-label-1">{label}</span>
-                {sublabel && <span className="break-words text-[11.5px] leading-4 text-label-3">{sublabel}</span>}
-            </span>
-        </button>
+        <div className="relative h-full w-full overflow-hidden">
+            {/* Back tilted ghost sheet for subtle depth */}
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-7 top-4 bottom-[-14px] origin-bottom-left rotate-[-2deg] rounded-t-xl border border-black/[0.05] bg-surface/65 shadow-2xs dark:border-white/[0.06] dark:bg-surface/40"
+            />
+            {/* Front live document miniature sheet */}
+            <div className="relative mx-5 mt-4 flex h-[calc(100%-8px)] flex-col overflow-hidden rounded-t-xl border border-black/[0.07] bg-surface px-4 pt-3.5 pb-4 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.18)] transition-transform duration-200 group-hover:-translate-y-0.5 dark:border-white/[0.08]">
+                <p
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                    className="mb-1.5 line-clamp-1 text-[12.5px] font-semibold leading-snug text-label-1"
+                >
+                    {decodeHtmlEntities(item.title)}
+                </p>
+
+                {lines.length > 0 ? (
+                    <div className="grid gap-1 overflow-hidden">
+                        {lines.slice(0, 5).map((ln, idx) => (
+                            ln.type === 'h' ? (
+                                <p key={idx} className="mt-0.5 truncate text-[10px] font-semibold leading-[1.35] text-label-1/90">
+                                    {decodeHtmlEntities(ln.text)}
+                                </p>
+                            ) : ln.type === 'li' ? (
+                                <p key={idx} className="flex items-start gap-1.5 truncate text-[9.5px] leading-[1.4] text-label-2">
+                                    <span className="mt-[4px] size-1 shrink-0 rounded-full bg-label-3/70" aria-hidden />
+                                    <span className="truncate">{decodeHtmlEntities(ln.text)}</span>
+                                </p>
+                            ) : (
+                                <p key={idx} className="truncate text-[9.5px] leading-[1.4] text-label-2/90">
+                                    {decodeHtmlEntities(ln.text)}
+                                </p>
+                            )
+                        ))}
+                    </div>
+                ) : (
+                    <div className="mt-1 grid gap-1.5">
+                        <div className="flex items-center gap-1.5 text-[10px] font-medium text-label-2">
+                            <Icon className="size-3 shrink-0 text-label-3" aria-hidden />
+                            <span className="truncate">
+                                {host || item.original_name || meta.label}
+                            </span>
+                        </div>
+                        <span className="h-1.5 w-4/5 rounded-full bg-fill-2" />
+                        <span className="h-1.5 w-3/5 rounded-full bg-fill-2/70" />
+                    </div>
+                )}
+
+                {/* Soft bottom paper fade */}
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-surface via-surface/85 to-transparent"
+                />
+            </div>
+        </div>
     );
 }
 
@@ -924,7 +1002,9 @@ export function KnowledgeBase() {
     const [tagFilter, setTagFilter] = useState('');
     const [sort, setSort] = useState('recent');
     const [folderId, setFolderId] = useState(null);
-    const [viewMode, setViewMode] = useState('list');
+    const [viewMode, setViewMode] = useState('grid');
+    const [searchOpen, setSearchOpen] = useState(false);
+    const searchInputRef = useRef(null);
 
     const [creatingSop, setCreatingSop] = useState(false);
     const [urlOpen, setUrlOpen] = useState(false);
@@ -935,6 +1015,12 @@ export function KnowledgeBase() {
     const [inspectId, setInspectId] = useState(null);
     const [syncing, setSyncing] = useState(false);
     const [pageDrag, setPageDrag] = useState(false);
+
+    useEffect(() => {
+        if (searchOpen) {
+            searchInputRef.current?.focus();
+        }
+    }, [searchOpen]);
 
     useEffect(() => {
         const t = setTimeout(() => setDebouncedQ(query.trim()), 220);
@@ -1075,8 +1161,28 @@ export function KnowledgeBase() {
         return <Forbidden />;
     }
 
+    const handleCreateSop = async () => {
+        if (creatingSop) return;
+        setCreatingSop(true);
+        try {
+            const created = await createBlankSop(base, { folderId });
+            if (created?.id) navigate(`/app/knowledge/sop/${created.id}`, { state: { openInterview: true } });
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setCreatingSop(false);
+        }
+    };
+
     const usedPct = Math.min(100, Math.round((100 * stats.used_bytes) / Math.max(1, stats.quota_bytes)));
     const hasFilters = Boolean(debouncedQ || kind || creatorId || statusFilter || tagFilter);
+    const hasPopoverFilter = Boolean(
+        (kind && !['', 'knowledge', 'sop', 'assets'].includes(kind))
+        || creatorId
+        || statusFilter
+        || tagFilter
+        || sort !== 'recent',
+    );
 
     const sortLabels = { recent: __('Most recent'), title: __('Title'), size: __('Size'), kind: __('Type') };
     const kindLabels = {
@@ -1092,9 +1198,111 @@ export function KnowledgeBase() {
         video: __('Video'),
     };
 
+    const creationTiles = [
+        {
+            id: 'files',
+            label: __('Add Files'),
+            icon: FileUp,
+            tileBg: 'bg-sky-100/90 text-sky-700 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/20',
+            onClick: () => setFilesOpen(true),
+            busy: false,
+            testId: 'kb-tile-files',
+        },
+        {
+            id: 'sop',
+            label: __('Process SOP'),
+            icon: ClipboardList,
+            tileBg: 'bg-orange-100/85 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/20',
+            onClick: handleCreateSop,
+            busy: creatingSop,
+            testId: 'kb-tile-sop',
+        },
+        {
+            id: 'url',
+            label: __('Add URL'),
+            icon: Globe,
+            tileBg: 'bg-emerald-100/80 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
+            onClick: () => setUrlOpen(true),
+            busy: false,
+            testId: 'kb-tile-url',
+        },
+        {
+            id: 'text',
+            label: __('Create Text'),
+            icon: Type,
+            tileBg: 'bg-violet-100/80 text-violet-700 hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/20',
+            onClick: () => setTextOpen(true),
+            busy: false,
+            testId: 'kb-tile-text',
+        },
+        {
+            id: 'folder',
+            label: __('Create Folder'),
+            icon: FolderPlus,
+            tileBg: 'bg-rose-100/80 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/20',
+            onClick: () => setFolderDialog({ editing: null }),
+            busy: false,
+            testId: 'kb-tile-folder',
+        },
+    ];
+
+    const renderItemMenu = (item, triggerClassName = '') => (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <IconButton
+                    size="xs"
+                    label={__('Actions')}
+                    data-testid={`kb-item-actions-${item.id}`}
+                    className={triggerClassName}
+                >
+                    <MoreHorizontal />
+                </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
+                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => openItem(item)}>
+                    <Pencil /><span>{__('Inspect & edit')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => useInChat(item)}>
+                    <Sparkles /><span>{__('Use in a creation')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => toggleItemFlag(item, 'active')}>
+                    {item.active ? <EyeOff /> : <Eye />}
+                    <span>{item.active ? __('Exclude from AI') : __('Activate for AI')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => toggleItemFlag(item, 'pinned')}>
+                    <Pin /><span>{item.pinned ? __('Unpin') : __('Pin')}</span>
+                </DropdownMenuItem>
+                {item.kind === 'sop' && (
+                    <DropdownMenuItem asChild className="whitespace-nowrap">
+                        <a href={`${base}/sop/${item.id}/pdf`}>
+                            <Download /><span>{__('Export SOP as PDF')}</span>
+                        </a>
+                    </DropdownMenuItem>
+                )}
+                {item.has_file && item.file_url && (
+                    <DropdownMenuItem asChild className="whitespace-nowrap">
+                        <a href={`${item.file_url}?download=1`} download={item.original_name || true}>
+                            <Download /><span>{__('Download')}</span>
+                        </a>
+                    </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    className="whitespace-nowrap text-destructive focus:text-destructive"
+                    onSelect={() => deleteItemQuick(item)}
+                    data-testid={`kb-item-delete-${item.id}`}
+                >
+                    <Trash2 /><span>{__('Delete')}</span>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+
+    const activeTab = ['', 'knowledge', 'sop', 'assets'].includes(kind) ? kind : '';
+
     return (
         <div
-            className="relative grid min-w-0 gap-5"
+            className="relative mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10"
             onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); setPageDrag(true); } }}
             onDragLeave={(e) => { if (e.currentTarget === e.target) setPageDrag(false); }}
             onDrop={handleDirectDrop}
@@ -1117,287 +1325,304 @@ export function KnowledgeBase() {
                 </div>
             )}
 
-            {/* Serene Claude-style header: calm serif title + quiet storage badge + single "Add ▾" grouped menu */}
-            <PageHeader title={__('Knowledge Base')}>
-                <Tooltip
-                    label={`${stats.indexed_chunks} fragment(s) vectorisés · ${stats.assets_count} asset(s) médias · ${usedPct}% du quota`}
-                    side="bottom"
-                >
-                    <div
-                        className="inline-flex h-9 max-w-full items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-xs text-label-2"
-                        data-testid="kb-rag-storage"
+            {/* Header + Claude Artifacts sticky sub-toolbar */}
+            <div className="grid gap-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h1
+                        style={{ fontFamily: 'var(--font-editorial)' }}
+                        className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
                     >
-                        <span
-                            className={cn(
-                                'size-1.5 shrink-0 rounded-full',
-                                stats.vector_reachable ? 'bg-success' : 'bg-warning',
-                            )}
-                            aria-hidden
-                        />
-                        <span className="font-medium tabular-nums text-label-1">{formatBytes(stats.used_bytes)}</span>
-                        <span className="tabular-nums text-label-3">/ {formatBytes(stats.quota_bytes)}</span>
-                    </div>
-                </Tooltip>
-
-                <ActionMenuButton
-                    label={__('Add')}
-                    testId="kb-add-menu"
-                    items={[
-                        {
-                            key: 'sop',
-                            icon: ClipboardList,
-                            label: __('Add Process (SOP)'),
-                            disabled: creatingSop,
-                            testId: 'kb-action-sop',
-                            onSelect: async () => {
-                                if (creatingSop) return;
-                                setCreatingSop(true);
-                                try {
-                                    const created = await createBlankSop(base, { folderId });
-                                    if (created?.id) navigate(`/app/knowledge/sop/${created.id}`, { state: { openInterview: true } });
-                                } catch (err) {
-                                    toast.error(humanError(err));
-                                } finally {
-                                    setCreatingSop(false);
-                                }
-                            },
-                        },
-                        {
-                            key: 'files',
-                            icon: FileUp,
-                            label: __('Add Files'),
-                            testId: 'kb-action-files',
-                            onSelect: () => setFilesOpen(true),
-                        },
-                        {
-                            key: 'url',
-                            icon: Globe,
-                            label: __('Add URL'),
-                            testId: 'kb-action-url',
-                            onSelect: () => setUrlOpen(true),
-                        },
-                        {
-                            key: 'text',
-                            icon: Type,
-                            label: __('Create Text'),
-                            testId: 'kb-action-text',
-                            onSelect: () => setTextOpen(true),
-                        },
-                        { type: 'separator' },
-                        {
-                            key: 'folder',
-                            icon: FolderPlus,
-                            label: __('Create Folder'),
-                            testId: 'kb-action-folder',
-                            onSelect: () => setFolderDialog({ editing: null }),
-                        },
-                        {
-                            key: 'sync',
-                            icon: RefreshCw,
-                            label: __('Sync Documents'),
-                            disabled: syncing,
-                            testId: 'kb-action-sync',
-                            onSelect: handleSync,
-                        },
-                        {
-                            key: 'rag',
-                            icon: Sparkles,
-                            label: __('Test AI search'),
-                            testId: 'kb-test-rag',
-                            onSelect: () => setRagOpen(true),
-                        },
-                    ]}
-                />
-            </PageHeader>
-
-            {/* Search bar + Sort + View switcher */}
-            <div className="grid min-w-0 gap-2.5">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <div className="relative min-w-[min(100%,15rem)] flex-1">
-                        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                        <Input
-                            type="search"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            placeholder={__('Search Knowledge Base…')}
-                            aria-label={__('Search Knowledge Base…')}
-                            className="rounded-xl bg-surface pl-10 pr-9"
-                        />
-                        {query && (
-                            <button
-                                type="button"
-                                onClick={() => setQuery('')}
-                                aria-label={__('Clear')}
-                                className="absolute right-2.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-label-3 hover:bg-fill-1 hover:text-label-1"
-                            >
-                                <X className="size-3.5" />
-                            </button>
-                        )}
-                    </div>
-
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button type="button" variant="outline" className="px-3.5 text-xs font-medium text-label-2">
-                                <ArrowUpDown className="size-3.5" />
-                                <span>{sortLabels[sort]}</span>
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>{__('Sort by')}</DropdownMenuLabel>
-                            {Object.entries(sortLabels).map(([key, label]) => (
-                                <DropdownMenuItem key={key} onSelect={() => setSort(key)}>
-                                    <Check className={cn('size-3.5', sort === key ? 'opacity-100 text-primary' : 'opacity-0')} />
-                                    {label}
-                                </DropdownMenuItem>
-                            ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-
-                    <div className="inline-flex h-9 items-center rounded-xl border border-stroke bg-surface p-0.5" role="group" aria-label={__('View mode')}>
-                        <Tooltip label={__('List view')} side="bottom">
-                            <button
-                                type="button"
-                                onClick={() => setViewMode('list')}
-                                aria-pressed={viewMode === 'list'}
-                                className={cn('grid size-8 place-items-center rounded-lg transition-colors', viewMode === 'list' ? 'bg-fill-2 text-label-1' : 'text-label-3 hover:text-label-1')}
-                            >
-                                <List className="size-4" />
-                            </button>
-                        </Tooltip>
-                        <Tooltip label={__('Asset gallery')} side="bottom">
-                            <button
-                                type="button"
-                                onClick={() => setViewMode('grid')}
-                                aria-pressed={viewMode === 'grid'}
-                                className={cn('grid size-8 place-items-center rounded-lg transition-colors', viewMode === 'grid' ? 'bg-fill-2 text-label-1' : 'text-label-3 hover:text-label-1')}
-                            >
-                                <LayoutGrid className="size-4" />
-                            </button>
-                        </Tooltip>
-                    </div>
+                        {__('Knowledge Base')}
+                    </h1>
+                    <Tooltip
+                        label={`${stats.indexed_chunks} fragment(s) vectorisés · ${stats.assets_count} asset(s) médias · ${usedPct}% du quota`}
+                        side="bottom"
+                    >
+                        <div
+                            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs text-label-3"
+                            data-testid="kb-rag-storage"
+                        >
+                            <span
+                                className={cn(
+                                    'size-1.5 shrink-0 rounded-full',
+                                    stats.vector_reachable ? 'bg-success' : 'bg-warning',
+                                )}
+                                aria-hidden
+                            />
+                            <span className="font-medium tabular-nums text-label-2">{formatBytes(stats.used_bytes)}</span>
+                            <span className="tabular-nums text-label-3">/ {formatBytes(stats.quota_bytes)}</span>
+                        </div>
+                    </Tooltip>
                 </div>
 
-                {/* Filter pill row (+ Type, + Creator, + RAG Status, + Tag) */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <button
-                                type="button"
-                                className={cn(
-                                    'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors',
-                                    kind ? 'border-primary/40 bg-primary/10 text-primary' : 'border-stroke bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
-                                )}
-                            >
-                                <Plus className="size-3" />
-                                {kind ? kindLabels[kind] : __('Type')}
-                            </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start">
-                            {Object.entries(kindLabels).map(([key, label]) => (
-                                <DropdownMenuItem key={key || 'all'} onSelect={() => setKind(key)}>
-                                    <Check className={cn('size-3.5', kind === key ? 'opacity-100 text-primary' : 'opacity-0')} />
-                                    {label}
-                                </DropdownMenuItem>
-                            ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-
-                    {creators.length > 0 && (
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
+                {/* Sticky compact tab + utility icon bar */}
+                <div className="sticky top-0 z-10 -mx-1 flex h-11 items-center justify-between gap-2 border-b border-hairline bg-surface/95 px-1 backdrop-blur-sm">
+                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label={__('Knowledge Base')}>
+                        {[
+                            { id: '', label: __('All') },
+                            { id: 'knowledge', label: __('Documents') },
+                            { id: 'sop', label: __('Process SOP') },
+                            { id: 'assets', label: __('Media') },
+                        ].map((t) => {
+                            const active = activeTab === t.id && kind === t.id;
+                            return (
                                 <button
+                                    key={t.id || 'all'}
                                     type="button"
+                                    role="tab"
+                                    aria-selected={active}
+                                    onClick={() => setKind(t.id)}
+                                    data-testid={`kb-tab-${t.id || 'all'}`}
                                     className={cn(
-                                        'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors',
-                                        creatorId ? 'border-primary/40 bg-primary/10 text-primary' : 'border-stroke bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                        'h-8 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors',
+                                        active
+                                            ? 'bg-fill-2 text-label-1'
+                                            : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
                                     )}
                                 >
-                                    <UserRound className="size-3" />
-                                    {creatorId ? (creators.find((c) => c.id === creatorId)?.name || __('Creator')) : __('Creator')}
+                                    {t.label}
                                 </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start">
-                                <DropdownMenuItem onSelect={() => setCreatorId('')}>
-                                    <Check className={cn('size-3.5', !creatorId ? 'opacity-100 text-primary' : 'opacity-0')} />
-                                    {__('Everyone')}
-                                </DropdownMenuItem>
-                                {creators.map((c) => (
-                                    <DropdownMenuItem key={c.id} onSelect={() => setCreatorId(c.id)}>
-                                        <Check className={cn('size-3.5', creatorId === c.id ? 'opacity-100 text-primary' : 'opacity-0')} />
-                                        {c.name}
-                                    </DropdownMenuItem>
-                                ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    )}
+                            );
+                        })}
+                    </div>
 
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <button
-                                type="button"
-                                className={cn(
-                                    'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors',
-                                    statusFilter ? 'border-primary/40 bg-primary/10 text-primary' : 'border-stroke bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
-                                )}
+                    <div className="flex shrink-0 items-center gap-1">
+                        {/* Expandable inline Search */}
+                        {searchOpen ? (
+                            <div className="relative flex items-center">
+                                <Search className="pointer-events-none absolute left-2.5 size-3.5 text-label-3" aria-hidden />
+                                <input
+                                    ref={searchInputRef}
+                                    type="search"
+                                    value={query}
+                                    onChange={(e) => setQuery(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Escape') {
+                                            setQuery('');
+                                            setSearchOpen(false);
+                                        }
+                                    }}
+                                    placeholder={__('Search Knowledge Base…')}
+                                    aria-label={__('Search Knowledge Base…')}
+                                    data-testid="kb-search-input"
+                                    className="h-7 w-44 rounded-lg border border-stroke bg-surface pl-8 pr-7 text-xs text-label-1 placeholder:text-label-3 focus:border-primary focus:outline-none sm:w-56"
+                                />
+                                <IconButton
+                                    size="xs"
+                                    label={__('Clear')}
+                                    className="absolute right-0.5"
+                                    onClick={() => {
+                                        if (query) {
+                                            setQuery('');
+                                            searchInputRef.current?.focus();
+                                        } else {
+                                            setSearchOpen(false);
+                                        }
+                                    }}
+                                >
+                                    <X />
+                                </IconButton>
+                            </div>
+                        ) : (
+                            <IconButton
+                                size="xs"
+                                label={__('Search')}
+                                tooltip="bottom"
+                                onClick={() => setSearchOpen(true)}
+                                data-testid="kb-search-trigger"
                             >
-                                <Database className="size-3" />
-                                {statusFilter ? STATUS_BADGE[statusFilter]?.label : __('RAG status')}
-                            </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start">
-                            <DropdownMenuItem onSelect={() => setStatusFilter('')}>
-                                <Check className={cn('size-3.5', !statusFilter ? 'opacity-100 text-primary' : 'opacity-0')} />
-                                {__('All statuses')}
-                            </DropdownMenuItem>
-                            {Object.entries(STATUS_BADGE).map(([key, meta]) => (
-                                <DropdownMenuItem key={key} onSelect={() => setStatusFilter(key)}>
-                                    <Check className={cn('size-3.5', statusFilter === key ? 'opacity-100 text-primary' : 'opacity-0')} />
-                                    {meta.label}
-                                </DropdownMenuItem>
-                            ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                                <Search />
+                            </IconButton>
+                        )}
 
-                    {tags.length > 0 && (
+                        {/* Filter & Sort popover */}
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <button
-                                    type="button"
-                                    className={cn(
-                                        'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors',
-                                        tagFilter ? 'border-primary/40 bg-primary/10 text-primary' : 'border-stroke bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
-                                    )}
+                                <IconButton
+                                    size="xs"
+                                    label={__('Filter and sort')}
+                                    tooltip="bottom"
+                                    data-testid="kb-filter-trigger"
+                                    className={cn(hasPopoverFilter && 'bg-fill-2 text-primary')}
                                 >
-                                    <Tag className="size-3" />
-                                    {tagFilter || __('Tags')}
-                                </button>
+                                    <SlidersHorizontal />
+                                </IconButton>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start">
-                                <DropdownMenuItem onSelect={() => setTagFilter('')}>
-                                    <Check className={cn('size-3.5', !tagFilter ? 'opacity-100 text-primary' : 'opacity-0')} />
-                                    {__('All tags')}
-                                </DropdownMenuItem>
-                                {tags.slice(0, 20).map((t) => (
-                                    <DropdownMenuItem key={t} onSelect={() => setTagFilter(t)}>
-                                        <Check className={cn('size-3.5', tagFilter === t ? 'opacity-100 text-primary' : 'opacity-0')} />
-                                        {t}
+                            <DropdownMenuContent align="end" className="w-56 max-h-[70vh] overflow-y-auto">
+                                <DropdownMenuLabel>{__('Sort by')}</DropdownMenuLabel>
+                                {Object.entries(sortLabels).map(([key, label]) => (
+                                    <DropdownMenuItem key={key} onSelect={() => setSort(key)}>
+                                        <Check className={cn('size-3.5', sort === key ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                        <span>{label}</span>
                                     </DropdownMenuItem>
                                 ))}
+                                <DropdownMenuSeparator />
+                                <DropdownMenuLabel>{__('Type')}</DropdownMenuLabel>
+                                {Object.entries(kindLabels).map(([key, label]) => (
+                                    <DropdownMenuItem key={key || 'all'} onSelect={() => setKind(key)}>
+                                        <Check className={cn('size-3.5', kind === key ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                        <span>{label}</span>
+                                    </DropdownMenuItem>
+                                ))}
+                                <DropdownMenuSeparator />
+                                <DropdownMenuLabel>{__('RAG status')}</DropdownMenuLabel>
+                                <DropdownMenuItem onSelect={() => setStatusFilter('')}>
+                                    <Check className={cn('size-3.5', !statusFilter ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                    <span>{__('All statuses')}</span>
+                                </DropdownMenuItem>
+                                {Object.entries(STATUS_BADGE).map(([key, meta]) => (
+                                    <DropdownMenuItem key={key} onSelect={() => setStatusFilter(key)}>
+                                        <Check className={cn('size-3.5', statusFilter === key ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                        <span>{meta.label}</span>
+                                    </DropdownMenuItem>
+                                ))}
+                                {creators.length > 0 && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuLabel>{__('Creator')}</DropdownMenuLabel>
+                                        <DropdownMenuItem onSelect={() => setCreatorId('')}>
+                                            <Check className={cn('size-3.5', !creatorId ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                            <span>{__('Everyone')}</span>
+                                        </DropdownMenuItem>
+                                        {creators.map((c) => (
+                                            <DropdownMenuItem key={c.id} onSelect={() => setCreatorId(c.id)}>
+                                                <Check className={cn('size-3.5', creatorId === c.id ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                                <span className="truncate">{c.name}</span>
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </>
+                                )}
+                                {tags.length > 0 && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuLabel>{__('Tags')}</DropdownMenuLabel>
+                                        <DropdownMenuItem onSelect={() => setTagFilter('')}>
+                                            <Check className={cn('size-3.5', !tagFilter ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                            <span>{__('All tags')}</span>
+                                        </DropdownMenuItem>
+                                        {tags.slice(0, 15).map((t) => (
+                                            <DropdownMenuItem key={t} onSelect={() => setTagFilter(t)}>
+                                                <Check className={cn('size-3.5', tagFilter === t ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                                <span className="truncate">{t}</span>
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </>
+                                )}
+                                {hasFilters && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                            onSelect={() => {
+                                                setQuery('');
+                                                setKind('');
+                                                setCreatorId('');
+                                                setStatusFilter('');
+                                                setTagFilter('');
+                                                setSort('recent');
+                                            }}
+                                        >
+                                            <X className="size-3.5" />
+                                            <span>{__('Reset')}</span>
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
                             </DropdownMenuContent>
                         </DropdownMenu>
-                    )}
 
-                    {hasFilters && (
-                        <button
-                            type="button"
-                            onClick={() => { setQuery(''); setKind(''); setCreatorId(''); setStatusFilter(''); setTagFilter(''); }}
-                            className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-label-3 transition-colors hover:bg-fill-1 hover:text-label-1"
+                        {/* Grid / List toggle */}
+                        <IconButton
+                            size="xs"
+                            label={viewMode === 'grid' ? __('List view') : __('Grid view')}
+                            tooltip="bottom"
+                            onClick={() => setViewMode((v) => (v === 'grid' ? 'list' : 'grid'))}
+                            data-testid="kb-view-toggle"
                         >
-                            <X className="size-3" />{__('Reset')}
-                        </button>
-                    )}
+                            {viewMode === 'grid' ? <List /> : <LayoutGrid />}
+                        </IconButton>
+
+                        {/* Primary compact `+` add dropdown */}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <IconButton
+                                    size="xs"
+                                    label={__('Add')}
+                                    tooltip="bottom"
+                                    data-testid="kb-add-menu"
+                                    className="ml-0.5 bg-label-1 text-surface hover:bg-label-1/90 hover:text-surface"
+                                >
+                                    {creatingSop ? <Loader2 className="animate-spin" /> : <Plus />}
+                                </IconButton>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-auto min-w-[14rem]">
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={handleCreateSop} disabled={creatingSop} data-testid="kb-action-sop">
+                                    <ClipboardList /><span>{__('Add Process (SOP)')}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setFilesOpen(true)} data-testid="kb-action-files">
+                                    <FileUp /><span>{__('Add Files')}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setUrlOpen(true)} data-testid="kb-action-url">
+                                    <Globe /><span>{__('Add URL')}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setTextOpen(true)} data-testid="kb-action-text">
+                                    <Type /><span>{__('Create Text')}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setFolderDialog({ editing: null })} data-testid="kb-action-folder">
+                                    <FolderPlus /><span>{__('Create Folder')}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={handleSync} disabled={syncing} data-testid="kb-action-sync">
+                                    <RefreshCw className={cn(syncing && 'animate-spin')} /><span>{__('Sync Documents')}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setRagOpen(true)} data-testid="kb-test-rag">
+                                    <Sparkles /><span>{__('Test AI search')}</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
+
+            {/* Claude Artifacts Pastel Creation Strip */}
+            <section className="grid gap-2.5" aria-label={__('Add to Knowledge Base')}>
+                <p className="text-xs font-medium text-label-3">{__('Add to Knowledge Base')}</p>
+                <div className="no-scrollbar flex items-start gap-2.5 overflow-x-auto pb-1">
+                    {creationTiles.map((t) => {
+                        const Icon = t.icon;
+                        return (
+                            <button
+                                key={t.id}
+                                type="button"
+                                disabled={t.busy}
+                                onClick={t.onClick}
+                                data-testid={t.testId}
+                                className="group flex w-[158px] shrink-0 flex-col gap-1.5 text-left focus-visible:outline-none disabled:opacity-60"
+                            >
+                                <span
+                                    className={cn(
+                                        'relative grid h-[84px] w-full place-items-center overflow-hidden rounded-xl transition-all duration-150 group-hover:scale-[1.015] group-active:scale-[0.98] group-focus-visible:ring-2 group-focus-visible:ring-primary',
+                                        t.tileBg,
+                                    )}
+                                >
+                                    <span
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute inset-0 opacity-[0.09]"
+                                        style={{
+                                            backgroundImage: 'radial-gradient(circle at 22% 28%, currentColor 1px, transparent 1px), radial-gradient(circle at 78% 74%, currentColor 1px, transparent 1px)',
+                                            backgroundSize: '18px 18px',
+                                        }}
+                                    />
+                                    {t.busy
+                                        ? <Loader2 className="relative size-6 animate-spin" />
+                                        : <Icon className="relative size-6 stroke-[1.75]" aria-hidden />}
+                                </span>
+                                <span className="px-0.5 text-[13px] font-medium leading-snug text-label-1">
+                                    {t.label}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </section>
 
             {/* Folder Breadcrumb Trail */}
             {breadcrumbs.length > 0 && (
@@ -1420,42 +1645,42 @@ export function KnowledgeBase() {
                 </nav>
             )}
 
-            {/* Folders Grid (for current directory level) */}
+            {/* Folders Strip (for current directory level) */}
             {visibleFolders.length > 0 && (
                 <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                     {visibleFolders.map((folder) => (
                         <div
                             key={folder.id}
-                            className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-stroke bg-surface px-3.5 py-3 transition-colors hover:border-primary/40 hover:bg-fill-1/50"
+                            className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-hairline bg-surface px-3.5 py-2.5 transition-colors hover:border-stroke hover:bg-fill-1/50"
                         >
                             <button
                                 type="button"
                                 onClick={() => setFolderId(folder.id)}
                                 className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden text-left"
                             >
-                                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                                    <Folder className="size-[18px]" aria-hidden />
+                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2 group-hover:text-label-1">
+                                    <Folder className="size-4" aria-hidden />
                                 </span>
                                 <span className="grid min-w-0 flex-1 overflow-hidden">
-                                    <span title={folder.name} className="truncate text-sm font-medium text-label-1">{folder.name}</span>
-                                    <span className="truncate text-xs text-label-3">
+                                    <span title={folder.name} className="truncate text-[13.5px] font-medium text-label-1">{folder.name}</span>
+                                    <span className="truncate text-[11.5px] text-label-3">
                                         {folder.items_count === 1 ? '1 élément' : `${folder.items_count} éléments`}
                                     </span>
                                 </span>
                             </button>
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                    <IconButton size="sm" label={__('Folder actions')} className="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100">
+                                    <IconButton size="xs" label={__('Folder actions')} className="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100">
                                         <MoreHorizontal />
                                     </IconButton>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuItem onSelect={() => setFolderDialog({ editing: folder })}>
-                                        <Pencil />{__('Rename')}
+                                <DropdownMenuContent align="end" className="w-auto min-w-[11rem]">
+                                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setFolderDialog({ editing: folder })}>
+                                        <Pencil /><span>{__('Rename')}</span>
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
-                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => deleteFolderQuick(folder)}>
-                                        <Trash2 />{__('Delete')}
+                                    <DropdownMenuItem className="whitespace-nowrap text-destructive focus:text-destructive" onSelect={() => deleteFolderQuick(folder)}>
+                                        <Trash2 /><span>{__('Delete')}</span>
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -1464,20 +1689,18 @@ export function KnowledgeBase() {
                 </div>
             )}
 
-            {/* Main Content: Loading / Error / Empty / List or Asset Gallery */}
+            {/* Main Content: Loading / Error / Empty / Claude Artifacts Grid or Compact List */}
             {loading && !data && <Loading rows={4} />}
             {error && <LoadError error={error} retry={reload} />}
 
             {data && items.length === 0 && visibleFolders.length === 0 && (
                 <div
-                    className="grid place-items-center gap-3 rounded-2xl border border-stroke bg-surface px-6 py-16 text-center"
+                    className="grid place-items-center gap-3 rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center"
                     data-testid="kb-empty"
                 >
-                    <span className="grid size-12 place-items-center rounded-2xl border border-hairline bg-fill-1 text-label-2">
-                        <FolderOpen className="size-5" aria-hidden />
-                    </span>
+                    <FolderOpen className="size-7 text-label-3" aria-hidden />
                     <div className="grid gap-1">
-                        <h2 className="text-sm font-semibold text-label-1">
+                        <h2 className="text-sm font-medium text-label-1">
                             {hasFilters ? __('No document matches your filters') : __('No documents found')}
                         </h2>
                         <p className="max-w-md text-xs leading-5 text-label-3">
@@ -1486,18 +1709,99 @@ export function KnowledgeBase() {
                                 : __('Upload PDFs, Word docs, web pages, notes, or your company logos & visuals to power every AI creation.')}
                         </p>
                     </div>
-                    {!hasFilters && (
-                        <div className="flex flex-wrap justify-center gap-2 pt-1">
-                            <Button type="button" size="sm" onClick={() => setFilesOpen(true)}><FileUp />{__('Add Files')}</Button>
-                            <Button type="button" size="sm" variant="outline" onClick={() => setTextOpen(true)}><Type />{__('Create Text')}</Button>
-                            <Button type="button" size="sm" variant="outline" onClick={() => setUrlOpen(true)}><Globe />{__('Add URL')}</Button>
-                        </div>
-                    )}
+                </div>
+            )}
+
+            {data && items.length > 0 && viewMode === 'grid' && (
+                <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="kb-grid">
+                    {items.map((item) => {
+                        const meta = KIND_META[item.kind] || KIND_META.document;
+                        const st = STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
+                        const subtitleParts = [
+                            item.kind === 'sop'
+                                ? (item.published_version > 0 ? `SOP v${item.published_version}` : __('Draft'))
+                                : meta.label,
+                            item.active ? st.label : __('Inactive'),
+                            item.folder_name || formatDate(item.updated_at),
+                        ].filter(Boolean);
+
+                        return (
+                            <article
+                                key={item.id}
+                                className={cn('group flex min-w-0 flex-col gap-2.5', !item.active && 'opacity-65')}
+                                data-testid={`kb-card-${item.id}`}
+                            >
+                                {/* Soft pastel cover frame with two-sheet miniature (or image) + hover-only ⋯ */}
+                                <div className="relative">
+                                    <button
+                                        type="button"
+                                        onClick={() => openItem(item)}
+                                        className={cn(
+                                            'block aspect-[16/10] w-full overflow-hidden rounded-2xl border border-black/[0.04] text-left transition-all duration-200 hover:shadow-[0_10px_28px_-14px_rgba(15,23,42,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:border-white/[0.06]',
+                                            kbCoverWash(item),
+                                        )}
+                                        style={item.kind === 'image' ? {
+                                            backgroundImage: 'repeating-conic-gradient(var(--fill-1) 0% 25%, transparent 0% 50%)',
+                                            backgroundSize: '14px 14px',
+                                        } : undefined}
+                                    >
+                                        {item.kind === 'image' && item.file_url ? (
+                                            <span className="grid h-full w-full place-items-center p-3">
+                                                <img
+                                                    src={item.file_url}
+                                                    alt={item.title}
+                                                    loading="lazy"
+                                                    className="max-h-full max-w-full rounded-lg object-contain shadow-xs transition-transform duration-300 group-hover:scale-[1.03]"
+                                                />
+                                            </span>
+                                        ) : (
+                                            <KbPaperMiniature item={item} />
+                                        )}
+                                    </button>
+
+                                    {item.pinned && (
+                                        <span
+                                            aria-label={__('Pinned')}
+                                            className="pointer-events-none absolute left-2.5 top-2.5 grid size-6 place-items-center rounded-lg bg-surface/90 text-primary shadow-xs backdrop-blur-sm"
+                                        >
+                                            <Pin className="size-3" />
+                                        </span>
+                                    )}
+
+                                    <div className="absolute right-2.5 top-2.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [&:has([data-state=open])]:opacity-100">
+                                        {renderItemMenu(item, 'bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface')}
+                                    </div>
+                                </div>
+
+                                {/* Crisp 2-line footer */}
+                                <div className="flex min-w-0 items-start justify-between gap-2 px-0.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => openItem(item)}
+                                        className="grid min-w-0 flex-1 gap-0.5 text-left focus-visible:outline-none"
+                                    >
+                                        <span
+                                            title={item.title}
+                                            className="truncate text-[14px] font-medium leading-snug text-label-1 transition-colors group-hover:text-primary"
+                                        >
+                                            {decodeHtmlEntities(item.title)}
+                                        </span>
+                                        <span className="flex items-center gap-1.5 truncate text-[12px] text-label-3">
+                                            {item.active && item.rag_status === 'indexed' && (
+                                                <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden />
+                                            )}
+                                            <span className="truncate">{subtitleParts.join(' · ')}</span>
+                                        </span>
+                                    </button>
+                                </div>
+                            </article>
+                        );
+                    })}
                 </div>
             )}
 
             {data && items.length > 0 && viewMode === 'list' && (
-                <div className="min-w-0 overflow-hidden rounded-2xl border border-stroke bg-surface" data-testid="kb-list">
+                <div className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface" data-testid="kb-list">
                     <ul className="divide-y divide-hairline">
                         {items.map((item) => {
                             const meta = KIND_META[item.kind] || KIND_META.document;
@@ -1507,7 +1811,7 @@ export function KnowledgeBase() {
                                 <li
                                     key={item.id}
                                     className={cn(
-                                        'group flex min-w-0 flex-col gap-2.5 px-4 py-3 transition-colors hover:bg-fill-1/60 sm:flex-row sm:items-center sm:gap-3',
+                                        'group flex min-h-[54px] min-w-0 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-fill-1/60',
                                         !item.active && 'opacity-60',
                                     )}
                                 >
@@ -1518,17 +1822,17 @@ export function KnowledgeBase() {
                                     >
                                         {item.kind === 'image' && item.file_url ? (
                                             <span
-                                                className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-hairline"
+                                                className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-hairline"
                                                 style={{
                                                     backgroundImage: 'repeating-conic-gradient(var(--fill-1) 0% 25%, transparent 0% 50%)',
-                                                    backgroundSize: '10px 10px',
+                                                    backgroundSize: '8px 8px',
                                                 }}
                                             >
                                                 <img src={item.file_url} alt="" loading="lazy" className="size-full object-cover" />
                                             </span>
                                         ) : (
-                                            <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', meta.tone)}>
-                                                <Icon className="size-[18px]" aria-hidden />
+                                            <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', meta.tone)}>
+                                                <Icon className="size-4" aria-hidden />
                                             </span>
                                         )}
 
@@ -1537,28 +1841,26 @@ export function KnowledgeBase() {
                                                 {item.pinned && <Pin className="size-3 shrink-0 text-primary" aria-hidden />}
                                                 <span
                                                     title={item.title}
-                                                    className="min-w-0 truncate text-sm font-medium text-label-1 group-hover:text-primary"
+                                                    className="min-w-0 truncate text-[13.5px] font-medium text-label-1 group-hover:text-primary"
                                                 >
-                                                    {item.title}
+                                                    {decodeHtmlEntities(item.title)}
                                                 </span>
-                                                {item.kind === 'sop' && (
-                                                    <Badge variant={item.published_version > 0 ? 'success' : 'warning'} className="shrink-0 whitespace-nowrap">
-                                                        {item.published_version > 0 ? `v${item.published_version}` : __('Draft')}
-                                                    </Badge>
-                                                )}
                                             </span>
-                                            <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-label-3">
-                                                <span className="shrink-0">{meta.label}</span>
+                                            <span className="flex min-w-0 items-center gap-1.5 truncate text-[12px] text-label-3">
+                                                <span className="shrink-0">
+                                                    {item.kind === 'sop'
+                                                        ? (item.published_version > 0 ? `SOP v${item.published_version}` : __('Draft'))
+                                                        : meta.label}
+                                                </span>
+                                                <span className="shrink-0">· {st.label}</span>
                                                 {item.folder_name && <span className="max-w-[14rem] truncate">· {item.folder_name}</span>}
-                                                {item.creator_name && <span className="hidden max-w-[12rem] truncate md:inline">· {item.creator_name}</span>}
-                                                <span className="hidden shrink-0 lg:inline">· {formatDate(item.updated_at)}</span>
+                                                <span className="hidden shrink-0 sm:inline">· {formatDate(item.updated_at)}</span>
                                             </span>
                                         </span>
                                     </button>
 
-                                    <div className="flex shrink-0 items-center justify-end gap-2.5 sm:ml-auto">
+                                    <div className="flex shrink-0 items-center gap-2.5">
                                         <span className="hidden whitespace-nowrap text-xs tabular-nums text-label-3 md:inline">{formatBytes(item.size_bytes)}</span>
-                                        <Badge variant={st.variant} className="shrink-0 whitespace-nowrap">{st.label}</Badge>
                                         <Tooltip label={item.active ? __('Active in AI creations') : __('Excluded from AI creations')} side="top">
                                             <span>
                                                 <Switch
@@ -1568,109 +1870,12 @@ export function KnowledgeBase() {
                                                 />
                                             </span>
                                         </Tooltip>
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <IconButton size="sm" label={__('Actions')}>
-                                                    <MoreHorizontal />
-                                                </IconButton>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onSelect={() => openItem(item)}>
-                                                    <Pencil />{__('Inspect & edit')}
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem onSelect={() => useInChat(item)}>
-                                                    <Sparkles />{__('Use in a creation')}
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem onSelect={() => toggleItemFlag(item, 'pinned')}>
-                                                    <Pin />{item.pinned ? __('Unpin') : __('Pin')}
-                                                </DropdownMenuItem>
-                                                {item.has_file && item.file_url && (
-                                                    <DropdownMenuItem asChild>
-                                                        <a href={`${item.file_url}?download=1`} download={item.original_name || true}>
-                                                            <Download />{__('Download')}
-                                                        </a>
-                                                    </DropdownMenuItem>
-                                                )}
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => deleteItemQuick(item)}>
-                                                    <Trash2 />{__('Delete')}
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                        {renderItemMenu(item)}
                                     </div>
                                 </li>
                             );
                         })}
                     </ul>
-                </div>
-            )}
-
-            {data && items.length > 0 && viewMode === 'grid' && (
-                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="kb-grid">
-                    {items.map((item) => {
-                        const meta = KIND_META[item.kind] || KIND_META.document;
-                        const Icon = meta.icon;
-                        const st = STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
-                        return (
-                            <div
-                                key={item.id}
-                                className={cn(
-                                    'group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-stroke bg-surface transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-float',
-                                    !item.active && 'opacity-60',
-                                )}
-                            >
-                                <button
-                                    type="button"
-                                    onClick={() => openItem(item)}
-                                    className="relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden border-b border-hairline bg-fill-1/40"
-                                    style={item.kind === 'image' ? {
-                                        backgroundImage: 'repeating-conic-gradient(var(--fill-1) 0% 25%, transparent 0% 50%)',
-                                        backgroundSize: '14px 14px',
-                                    } : undefined}
-                                >
-                                    {item.kind === 'image' && item.file_url ? (
-                                        <img src={item.file_url} alt={item.title} loading="lazy" className="max-h-full max-w-full object-contain p-2 transition-transform duration-300 group-hover:scale-[1.03]" />
-                                    ) : (
-                                        <span className={cn('grid size-12 place-items-center rounded-2xl', meta.tone)}>
-                                            <Icon className="size-6" aria-hidden />
-                                        </span>
-                                    )}
-                                    <span className="absolute left-2.5 top-2.5 flex items-center gap-1">
-                                        <Badge variant={st.variant} className="whitespace-nowrap bg-surface/95 shadow-2xs backdrop-blur-sm">{st.label}</Badge>
-                                    </span>
-                                    {item.pinned && (
-                                        <span className="absolute right-2.5 top-2.5 grid size-6 place-items-center rounded-full bg-surface/95 text-primary shadow-2xs">
-                                            <Pin className="size-3" />
-                                        </span>
-                                    )}
-                                </button>
-                                <div className="flex min-w-0 flex-1 flex-col gap-2 p-3.5">
-                                    <button type="button" onClick={() => openItem(item)} className="grid min-w-0 gap-1 overflow-hidden text-left">
-                                        <span title={item.title} className="truncate text-sm font-semibold text-label-1 group-hover:text-primary">{item.title}</span>
-                                    </button>
-                                    <div className="mt-auto flex min-w-0 items-center justify-between gap-2 border-t border-hairline pt-2.5 text-xs text-label-3">
-                                        <span className="min-w-0 truncate tabular-nums">
-                                            {[meta.label, item.width && item.height ? `${item.width}×${item.height}` : formatBytes(item.size_bytes)].join(' · ')}
-                                        </span>
-                                        <div className="flex shrink-0 items-center gap-1">
-                                            <IconButton size="sm" tooltip="top" label={__('Use in a creation')} onClick={() => useInChat(item)}>
-                                                <Sparkles className="text-primary" />
-                                            </IconButton>
-                                            <Tooltip label={item.active ? __('Active in AI creations') : __('Excluded from AI creations')} side="top">
-                                                <span>
-                                                    <Switch
-                                                        checked={item.active}
-                                                        onCheckedChange={() => toggleItemFlag(item, 'active')}
-                                                        aria-label={__('Active in AI creations')}
-                                                    />
-                                                </span>
-                                            </Tooltip>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        );
-                    })}
                 </div>
             )}
 

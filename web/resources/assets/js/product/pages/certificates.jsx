@@ -1,12 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Award, Copy, ExternalLink, FileDown, GraduationCap, Hash, RotateCcw, Route, Search, ShieldCheck, ShieldX, User } from 'lucide-react';
+import { Award, Copy, ExternalLink, FileDown, GraduationCap, Hash, MoreHorizontal, RotateCcw, Route, Search, ShieldCheck, ShieldX, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
 import { api, canManage, cn, dateOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
+import { ArtifactCard } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { IconButton } from '../ui/icon-button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, badgeLink, Card } from '../ui/misc';
 import { compactText, foldText, queryTokens, scoreMatch } from '../ui/search-helpers';
@@ -257,8 +260,19 @@ export function MyCertificates() {
     const filtered = useMemo(() => rows.filter((c) => matchesCertificate(c, query)), [rows, query]);
 
     return (
-        <>
-            <PageHeader title={__('My certificates')} description={__('One for each course you finish and each path you complete. Anyone can check one with its code.')} />
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
+            <div className="grid gap-1">
+                <h1
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                >
+                    {__('My certificates')}
+                </h1>
+                <p className="text-xs text-label-3">
+                    {__('One for each course you finish and each path you complete. Anyone can check one with its code.')}
+                </p>
+            </div>
+
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && rows.length === 0 && (
@@ -267,7 +281,7 @@ export function MyCertificates() {
                 </EmptyState>
             )}
             {rows.length > 0 && (
-                <div className="grid gap-4">
+                <div className="grid gap-5">
                     {rows.length > 1 && (
                         <SearchWithSuggestions
                             className="max-w-lg"
@@ -291,38 +305,74 @@ export function MyCertificates() {
                             </Button>
                         </Card>
                     ) : (
-                        <ul className="grid gap-4 xl:grid-cols-2" data-testid="my-certificates">
-                            {filtered.map((c) => (
-                                <li key={c.id}>
-                                    <Card className={cn('grid h-full gap-4 p-5', c.revoked && 'opacity-80')}>
-                                        <div className="flex items-start gap-3">
-                                            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Award className="size-5" /></span>
-                                            <div className="min-w-0 flex-1">
-                                                <p className="text-xs text-label-3">{c.kind === 'path' ? __('Path') : __('Course')}</p>
-                                                <h2 className="break-words font-semibold">{c.title}</h2>
-                                                <p className="mt-0.5 text-sm text-label-2">{finishedOn(c)}</p>
-                                            </div>
-                                            <State certificate={c} />
-                                        </div>
-                                        {c.revoked
-                                            ? <p className="text-sm text-label-2">{__('This certificate was revoked by your company. Ask it why.')}</p>
-                                            : (
-                                                <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
-                                                    <span className="mr-auto font-mono text-sm tracking-wide text-label-1">{c.code}</span>
-                                                    <PdfLink certificate={c} base={base} />
-                                                    <button type="button" className={badgeLink} onClick={() => copy(c.verify_url)}>
-                                                        <Copy className="size-3.5" />{__('Copy the check link')}
-                                                    </button>
+                        <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="my-certificates">
+                            {filtered.map((c) => {
+                                const pdfReady = !c.revoked && c.pdf !== 'pending' && c.pdf !== 'failed';
+                                const pdfHref = `${base}/certificates/${c.id}/pdf`;
+                                return (
+                                    <li key={c.id}>
+                                        <ArtifactCard
+                                            variant="certificate"
+                                            href={pdfReady ? pdfHref : null}
+                                            onClick={!pdfReady ? () => copy(c.verify_url) : null}
+                                            title={c.title}
+                                            muted={c.revoked}
+                                            statusDot={c.revoked ? 'destructive' : 'success'}
+                                            metaParts={[
+                                                c.revoked ? __('Revoked certificate') : __('Valid certificate'),
+                                                finishedOn(c),
+                                            ]}
+                                            bottomRightPill={!c.revoked && pdfReady ? 'PDF' : null}
+                                            titleClamp={2}
+                                            artwork={(
+                                                <div className="relative flex size-full items-center justify-center overflow-hidden bg-amber-100/60 p-4 dark:bg-amber-950/30">
+                                                    <div className="relative flex size-full flex-col items-center justify-between rounded-xl border border-amber-900/15 bg-surface px-4 py-3 text-center shadow-[0_6px_18px_-10px_rgba(120,53,15,0.28)] transition-transform duration-200 group-hover:-translate-y-0.5 dark:border-amber-200/15">
+                                                        <span className="inline-flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
+                                                            <Award className="size-3" aria-hidden />
+                                                            {c.kind === 'path' ? __('Path') : __('Course')}
+                                                        </span>
+                                                        <p
+                                                            style={{ fontFamily: 'var(--font-editorial)' }}
+                                                            className="line-clamp-2 text-[13px] font-semibold leading-snug text-label-1"
+                                                        >
+                                                            {c.title}
+                                                        </p>
+                                                        <span className="font-mono text-[10px] tracking-wider text-label-3">
+                                                            {c.code}
+                                                        </span>
+                                                    </div>
                                                 </div>
                                             )}
-                                    </Card>
-                                </li>
-                            ))}
+                                            actions={!c.revoked ? (
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <IconButton size="xs" label={__('Actions')} className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface">
+                                                            <MoreHorizontal />
+                                                        </IconButton>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
+                                                        {pdfReady && (
+                                                            <DropdownMenuItem asChild className="whitespace-nowrap">
+                                                                <a href={pdfHref} target="_blank" rel="noreferrer">
+                                                                    <FileDown /><span>{__('Open the PDF')}</span>
+                                                                </a>
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        <DropdownMenuItem className="whitespace-nowrap" onSelect={() => copy(c.verify_url)}>
+                                                            <Copy /><span>{__('Copy the check link')}</span>
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            ) : null}
+                                        />
+                                    </li>
+                                );
+                            })}
                         </ul>
                     )}
                 </div>
             )}
-        </>
+        </div>
     );
 }
 

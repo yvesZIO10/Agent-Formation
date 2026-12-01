@@ -160,6 +160,7 @@ function useAssist(workspace, thread) {
 export function DocumentEditor({
     content,
     onChange,
+    onSave = null,
     assist,
     scenario,
     autofocus = 'start',
@@ -176,6 +177,10 @@ export function DocumentEditor({
 }) {
     const change = useRef(onChange);
     change.current = onChange;
+    const saveRef = useRef(onSave);
+    saveRef.current = onSave;
+    const commentRef = useRef(onComment);
+    commentRef.current = onComment;
     const mentionRef = useRef(mention);
     mentionRef.current = mention;
     const slashItemsRef = useRef(slashItems);
@@ -197,7 +202,32 @@ export function DocumentEditor({
         content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
         immediatelyRender: true,
         autofocus,
-        editorProps: { attributes: { class: cn('prose-thread canvas-doc px-8 py-6 outline-none', pageFooter ? 'min-h-[84px]' : 'min-h-full', dock && 'pb-24'), 'data-testid': 'canvas-editor' } },
+        editorProps: {
+            attributes: { class: cn('prose-thread canvas-doc px-8 py-6 outline-none', pageFooter ? 'min-h-[84px]' : 'min-h-full', dock && 'pb-24'), 'data-testid': 'canvas-editor' },
+            handleKeyDown: (view, event) => {
+                const mod = event.ctrlKey || event.metaKey;
+                const key = event.key.toLowerCase();
+                if (mod && !event.shiftKey && !event.altKey && key === 's') {
+                    event.preventDefault();
+                    saveRef.current?.();
+                    return true;
+                }
+                if (mod && event.altKey && key === 'm' && commentRef.current) {
+                    const { from, to } = view.state.selection;
+                    const quote = view.state.doc.textBetween(from, to, ' ').trim();
+                    if (quote) {
+                        event.preventDefault();
+                        const coords = view.coordsAtPos(from);
+                        commentRef.current({ quote, rect: { top: coords.top, bottom: coords.bottom } });
+                        return true;
+                    }
+                }
+                return false;
+            },
+        },
+        onCreate: ({ editor: e }) => {
+            e.storage.parseMarkdown = (raw) => md.parse((raw || '').replace(OUTSIDE_IMAGE, ''));
+        },
         onUpdate: ({ editor: e }) => change.current(md.serialize(e.getJSON())),
     });
     const history = useEditorState({
@@ -342,6 +372,7 @@ export function DocumentEditor({
                                         onSelect={() => editor.chain().focus().undo().run()}
                                     >
                                         <Undo2 /><span>{__('Undo')}</span>
+                                        <span className="ml-auto pl-4 text-[11px] text-label-3">Ctrl+Z</span>
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                         className="whitespace-nowrap"
@@ -349,6 +380,7 @@ export function DocumentEditor({
                                         onSelect={() => editor.chain().focus().redo().run()}
                                     >
                                         <Redo2 /><span>{__('Redo')}</span>
+                                        <span className="ml-auto pl-4 text-[11px] text-label-3">Ctrl+Y</span>
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                         className="whitespace-nowrap"

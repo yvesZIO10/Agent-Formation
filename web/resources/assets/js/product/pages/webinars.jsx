@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    AlertCircle, ArrowLeft, BookOpen, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, Flame, Globe, GraduationCap, HelpCircle, Layers, Link2, Lock, MessageCircle, MoreHorizontal, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, TrendingUp, Users,
+    AlertCircle, ArrowLeft, BookOpen, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, Flame, Globe, GraduationCap, HelpCircle, Layers, LayoutGrid, Link2, List, Lock, MessageCircle, MoreHorizontal, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, TrendingUp, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ActionMenuButton, ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
 import { api, canSeeTeams, cn, dateTimeOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
+import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
@@ -332,6 +333,7 @@ export function Webinars() {
     const navigate = useNavigate();
     const [modeFilter, setModeFilter] = useState('all');
     const [createOpen, setCreateOpen] = useState(false);
+    const [viewMode, setViewMode] = useState('grid');
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
     const { data, error, loading, reload } = useResource(
@@ -383,32 +385,143 @@ export function Webinars() {
         }
     };
 
+    const modeTabs = [
+        { key: 'all', label: __('All'), count: list.length, testId: 'filter-mode-all' },
+        ...Object.values(modes).map((m) => ({
+            key: m.id,
+            label: m.label,
+            count: list.filter((w) => (w.agent_mode || 'sales') === m.id).length,
+            testId: `filter-mode-${m.id}`,
+        })),
+    ];
+
+    const renderAgentMenu = (w, triggerClassName = '') => {
+        const isOnboarding = (w.agent_mode || 'sales') === 'onboarding';
+        const isWebinarMode = (w.agent_mode || 'sales') === 'webinar';
+        const isInternalOnly = w.visibility === 'workspace';
+        const isLive = w.status === 'live' || w.status === 'scheduled';
+        return (
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <IconButton size="xs" label={__('Actions')} className={triggerClassName}>
+                        <MoreHorizontal />
+                    </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
+                    <DropdownMenuItem asChild className="whitespace-nowrap">
+                        <Link to={`/app/webinars/${w.id}/rehearsal`}>
+                            <Play /><span>{__('Test live')}</span>
+                        </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="whitespace-nowrap">
+                        <Link to={`/app/webinars/${w.id}`}>
+                            <Settings /><span>{__('Configure')}</span>
+                        </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => duplicate(w.id)}>
+                        <Copy /><span>{__('Duplicate')}</span>
+                    </DropdownMenuItem>
+                    {!isInternalOnly && w.public_url && (
+                        <DropdownMenuItem
+                            className="whitespace-nowrap"
+                            onSelect={() => {
+                                if (!isLive) {
+                                    toast.warning(__('Link copied — activate this agent before sharing it.'));
+                                } else {
+                                    toast.success(__('Link copied.'));
+                                }
+                                navigator.clipboard?.writeText(w.public_url).catch(() => {});
+                            }}
+                        >
+                            <Link2 /><span>{__('Copy public link')}</span>
+                        </DropdownMenuItem>
+                    )}
+                    {!isInternalOnly && isLive && w.public_path && (
+                        <DropdownMenuItem asChild className="whitespace-nowrap">
+                            <a href={w.public_path} target="_blank" rel="noopener noreferrer">
+                                <ExternalLink />
+                                <span>
+                                    {isOnboarding
+                                        ? __('Open onboarding page')
+                                        : isWebinarMode
+                                            ? __('Open webinar page')
+                                            : __('Open demo page')}
+                                </span>
+                            </a>
+                        </DropdownMenuItem>
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        className="whitespace-nowrap text-destructive focus:text-destructive"
+                        onSelect={() => setDeleteTarget(w)}
+                        data-testid={`webinar-list-delete-${w.id}`}
+                    >
+                        <Trash2 /><span>{__('Delete')}</span>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        );
+    };
+
     return (
-        <>
-            <PageHeader title={__('Live agents')}>
-                <div className="flex flex-wrap items-center gap-2" data-testid="webinars-header-actions">
-                    <ActionMenuButton
-                        label={__('New live agent')}
-                        testId="webinars-new-menu"
-                        items={[
-                            {
-                                key: 'ai',
-                                icon: MessageCircle,
-                                label: __('Create with AI'),
-                                testId: 'draft-webinar-agent-btn',
-                                onSelect: () => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare a live AI agent for: ') } }),
-                            },
-                            {
-                                key: 'manual',
-                                icon: Settings,
-                                label: __('Set up manually'),
-                                testId: 'new-webinar-btn',
-                                onSelect: () => setCreateOpen(true),
-                            },
-                        ]}
-                    />
-                </div>
-            </PageHeader>
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
+            <div className="grid gap-3">
+                <h1
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                >
+                    {__('Live agents')}
+                </h1>
+
+                <ArtifactSubToolbar
+                    tabs={modeTabs}
+                    value={modeFilter}
+                    onChange={setModeFilter}
+                    ariaLabel={__('Filter by mode')}
+                    right={(
+                        <div className="flex items-center gap-1" data-testid="webinars-header-actions">
+                            <IconButton
+                                size="xs"
+                                label={viewMode === 'grid' ? __('List view') : __('Grid view')}
+                                tooltip="bottom"
+                                onClick={() => setViewMode((v) => (v === 'grid' ? 'list' : 'grid'))}
+                                data-testid="webinars-view-toggle"
+                            >
+                                {viewMode === 'grid' ? <List /> : <LayoutGrid />}
+                            </IconButton>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <IconButton
+                                        size="xs"
+                                        label={__('New live agent')}
+                                        tooltip="bottom"
+                                        data-testid="webinars-new-menu"
+                                        className="ml-0.5 bg-label-1 text-surface hover:bg-label-1/90 hover:text-surface"
+                                    >
+                                        <Plus />
+                                    </IconButton>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
+                                    <DropdownMenuItem
+                                        className="whitespace-nowrap"
+                                        data-testid="draft-webinar-agent-btn"
+                                        onSelect={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare a live AI agent for: ') } })}
+                                    >
+                                        <MessageCircle /><span>{__('Create with AI')}</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        className="whitespace-nowrap"
+                                        data-testid="new-webinar-btn"
+                                        onSelect={() => setCreateOpen(true)}
+                                    >
+                                        <Settings /><span>{__('Set up manually')}</span>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    )}
+                />
+            </div>
 
             <CreateDemoAgentDialog
                 workspace={workspace}
@@ -432,69 +545,113 @@ export function Webinars() {
             )}
 
             {data && list.length > 0 && (
-                <SideSubMenuLayout
-                    value={modeFilter}
-                    onChange={setModeFilter}
-                    ariaLabel={__('Filter by mode')}
-                    testId="webinars-mode-filter"
-                    sections={[
-                        {
-                            label: __('Modes'),
-                            items: [
-                                {
-                                    key: 'all',
-                                    icon: Layers,
-                                    label: __('All'),
-                                    count: list.length,
-                                    testId: 'filter-mode-all',
-                                },
-                                ...Object.values(modes).map((m) => ({
-                                    key: m.id,
-                                    icon: m.icon,
-                                    label: m.label,
-                                    count: list.filter((w) => (w.agent_mode || 'sales') === m.id).length,
-                                    testId: `filter-mode-${m.id}`,
-                                })),
-                            ],
-                        },
-                    ]}
-                    contentClassName="grid min-w-0 gap-4"
-                >
+                <div className="grid min-w-0 gap-5" data-testid="webinars-mode-filter">
                     {/* Compact unified 4-column KPI bar */}
-                    <div className="grid min-w-0 grid-cols-2 divide-y divide-hairline overflow-hidden rounded-xl border border-stroke bg-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-                        <div className="min-w-0 px-4 py-3.5">
-                            <p className="truncate text-xs text-label-2">{__('Active agents')}</p>
-                            <p className="mt-1 text-xl font-semibold tabular-nums text-label-1">{activeCount}</p>
-                            <p className="mt-0.5 truncate text-[11.5px] text-label-3">{__('Ready for live sessions')}</p>
+                    <div className="grid min-w-0 grid-cols-2 divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                        <div className="min-w-0 px-4 py-3">
+                            <p className="truncate text-xs text-label-3">{__('Active agents')}</p>
+                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-label-1">{activeCount}</p>
                         </div>
-                        <div className="min-w-0 px-4 py-3.5">
-                            <p className="truncate text-xs text-label-2">{__('Sessions run')}</p>
-                            <p className="mt-1 text-xl font-semibold tabular-nums text-label-1">{totalDemos}</p>
-                            <p className="mt-0.5 truncate text-[11.5px] text-label-3">{__('Participants who joined')}</p>
+                        <div className="min-w-0 px-4 py-3">
+                            <p className="truncate text-xs text-label-3">{__('Sessions run')}</p>
+                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-label-1">{totalDemos}</p>
                         </div>
-                        <div className="min-w-0 px-4 py-3.5">
-                            <p className="truncate text-xs text-label-2">{__('Validated / hot')}</p>
-                            <p className="mt-1 text-xl font-semibold tabular-nums text-label-1">{totalHot}</p>
-                            <p className="mt-0.5 truncate text-[11.5px] text-label-3">{__('Above target threshold')}</p>
+                        <div className="min-w-0 px-4 py-3">
+                            <p className="truncate text-xs text-label-3">{__('Validated / hot')}</p>
+                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-label-1">{totalHot}</p>
                         </div>
-                        <div className="min-w-0 px-4 py-3.5">
-                            <p className="truncate text-xs text-label-2">{__('Average score')}</p>
-                            <p className="mt-1 text-xl font-semibold tabular-nums text-label-1">{globalAvgScore !== null ? `${globalAvgScore}/100` : '—'}</p>
-                            <p className="mt-0.5 truncate text-[11.5px] text-label-3">{__('Across scored sessions')}</p>
+                        <div className="min-w-0 px-4 py-3">
+                            <p className="truncate text-xs text-label-3">{__('Average score')}</p>
+                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-label-1">{globalAvgScore !== null ? `${globalAvgScore}/100` : '—'}</p>
                         </div>
                     </div>
 
                     {filteredList.length === 0 && (
-                        <Card className="p-8 text-center">
+                        <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center">
                             <p className="text-sm font-medium text-label-1">{__('No agent in this mode yet')}</p>
-                            <p className="mt-1 text-xs text-muted-foreground">
+                            <p className="mt-1 text-xs text-label-3">
                                 {__('Create your first live AI agent: sales demo, employee/SaaS onboarding or automated webinar.')}
                             </p>
-                        </Card>
+                        </div>
                     )}
 
-                    {filteredList.length > 0 && (
-                        <div className="min-w-0 overflow-hidden rounded-xl border border-stroke bg-surface" data-testid="webinars-list">
+                    {filteredList.length > 0 && viewMode === 'grid' && (
+                        <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="webinars-grid">
+                            {filteredList.map((w) => {
+                                const st = statuses[w.status] ?? { label: w.status, variant: 'default' };
+                                const mMeta = modeMetaOf(w.agent_mode || 'sales');
+                                const ModeIcon = mMeta.icon;
+                                const isOnboarding = (w.agent_mode || 'sales') === 'onboarding';
+                                const isWebinarMode = (w.agent_mode || 'sales') === 'webinar';
+                                const isLive = w.status === 'live' || w.status === 'scheduled';
+                                const wash = isOnboarding
+                                    ? 'bg-emerald-100/65 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'
+                                    : isWebinarMode
+                                        ? 'bg-violet-100/65 text-violet-800 dark:bg-violet-950/30 dark:text-violet-200'
+                                        : 'bg-orange-100/65 text-orange-800 dark:bg-orange-950/30 dark:text-orange-200';
+                                const countPill = isOnboarding
+                                    ? __(':n learner(s)', { n: w.registrations_count })
+                                    : isWebinarMode
+                                        ? __(':n registrant(s)', { n: w.registrations_count })
+                                        : __(':n lead(s)', { n: w.registrations_count });
+
+                                return (
+                                    <li key={w.id}>
+                                        <ArtifactCard
+                                            variant="live"
+                                            to={`/app/webinars/${w.id}`}
+                                            title={w.title}
+                                            bottomRightPill={countPill}
+                                            statusDot={isLive ? 'success' : 'muted'}
+                                            statusDotPulse={isLive}
+                                            metaParts={[
+                                                mMeta.shortLabel,
+                                                st.label,
+                                                w.agent_name || mMeta.defaultAgent,
+                                                __(':min min', { min: w.duration_min }),
+                                            ]}
+                                            titleClamp={2}
+                                            artwork={(
+                                                <div className={cn('relative flex size-full flex-col items-center justify-center gap-2.5 overflow-hidden p-5 text-center', wash)}>
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="pointer-events-none absolute inset-0 opacity-[0.08]"
+                                                        style={{
+                                                            backgroundImage: 'radial-gradient(circle at 22% 28%, currentColor 1px, transparent 1px), radial-gradient(circle at 78% 74%, currentColor 1px, transparent 1px)',
+                                                            backgroundSize: '18px 18px',
+                                                        }}
+                                                    />
+                                                    {/* Minimalist voice waveform / slide miniature */}
+                                                    <div className="relative flex items-center gap-2 rounded-xl border border-black/[0.06] bg-surface/90 px-3.5 py-2 shadow-2xs backdrop-blur-sm dark:border-white/[0.08]">
+                                                        <ModeIcon className="size-4 shrink-0" aria-hidden />
+                                                        <span className="text-xs font-medium text-label-1">{w.agent_name || mMeta.defaultAgent}</span>
+                                                        <span className="flex items-end gap-[2px] pl-1" aria-hidden>
+                                                            {[8, 14, 10, 16, 7].map((h, idx) => (
+                                                                <span
+                                                                    key={idx}
+                                                                    className="w-[2px] rounded-full bg-current opacity-65"
+                                                                    style={{ height: `${h}px` }}
+                                                                />
+                                                            ))}
+                                                        </span>
+                                                    </div>
+                                                    {w.subtitle && (
+                                                        <p className="relative line-clamp-1 max-w-[85%] text-[11.5px] text-label-2">
+                                                            {w.subtitle}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
+                                            actions={renderAgentMenu(w, 'bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface')}
+                                        />
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+
+                    {filteredList.length > 0 && viewMode === 'list' && (
+                        <div className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface" data-testid="webinars-list">
                             <ul className="divide-y divide-hairline">
                                 {filteredList.map((w) => {
                                     const st = statuses[w.status] ?? { label: w.status, variant: 'default' };
@@ -502,151 +659,45 @@ export function Webinars() {
                                     const ModeIcon = mMeta.icon;
                                     const isOnboarding = (w.agent_mode || 'sales') === 'onboarding';
                                     const isWebinarMode = (w.agent_mode || 'sales') === 'webinar';
-                                    const isInternalOnly = w.visibility === 'workspace';
                                     const isLive = w.status === 'live' || w.status === 'scheduled';
-                                    const host = (() => {
-                                        if (!w.product_url) return null;
-                                        try {
-                                            return new URL(w.product_url).host;
-                                        } catch {
-                                            return w.product_url;
-                                        }
-                                    })();
                                     return (
                                         <li
                                             key={w.id}
-                                            className="group flex min-w-0 flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-fill-1/50 sm:flex-row sm:items-center sm:gap-4"
+                                            className="group flex min-h-[54px] min-w-0 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-fill-1/60"
                                         >
-                                            <div className="flex min-w-0 flex-1 items-start gap-3.5 overflow-hidden">
-                                                <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2" aria-hidden>
-                                                    <ModeIcon className="size-[17px]" />
+                                            <Link to={`/app/webinars/${w.id}`} className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
+                                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2" aria-hidden>
+                                                    <ModeIcon className="size-4" />
                                                 </span>
-                                                <div className="grid min-w-0 flex-1 gap-1 overflow-hidden">
-                                                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                                                        <Link
-                                                            to={`/app/webinars/${w.id}`}
-                                                            title={w.title}
-                                                            className="min-w-0 truncate text-sm font-semibold text-label-1 transition-colors hover:text-primary"
-                                                        >
-                                                            {w.title}
-                                                        </Link>
-                                                        <Badge variant="outline" className="shrink-0 whitespace-nowrap">{mMeta.shortLabel}</Badge>
-                                                        <Badge variant={st.variant} className="shrink-0 whitespace-nowrap">{st.label}</Badge>
-                                                    </div>
-
-                                                    {w.subtitle && (
-                                                        <p className="truncate text-xs text-muted-foreground">{w.subtitle}</p>
-                                                    )}
-
-                                                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-label-2">
-                                                        <span className="shrink-0 text-label-3">
-                                                            {w.agent_name || mMeta.defaultAgent} · {LANGUAGE_LABELS[w.language] || 'Français'} · {__(':min min', { min: w.duration_min })}
+                                                <span className="grid min-w-0 flex-1 gap-0.5 overflow-hidden">
+                                                    <span title={w.title} className="truncate text-[13.5px] font-medium text-label-1 group-hover:text-primary">
+                                                        {w.title}
+                                                    </span>
+                                                    <span className="flex items-center gap-1.5 truncate text-[12px] text-label-3">
+                                                        <span className={cn('size-1.5 shrink-0 rounded-full', isLive ? 'bg-success' : 'bg-label-3/50')} aria-hidden />
+                                                        <span className="truncate">
+                                                            {[
+                                                                mMeta.shortLabel,
+                                                                st.label,
+                                                                w.agent_name || mMeta.defaultAgent,
+                                                                isOnboarding
+                                                                    ? __(':n learner(s)', { n: w.registrations_count })
+                                                                    : isWebinarMode
+                                                                        ? __(':n registrant(s)', { n: w.registrations_count })
+                                                                        : __(':n lead(s)', { n: w.registrations_count }),
+                                                            ].join(' · ')}
                                                         </span>
-                                                        {isWebinarMode && w.deck_page_count > 0 && (
-                                                            <span className="inline-flex shrink-0 items-center gap-1">
-                                                                <FileText className="size-3.5 text-label-3" aria-hidden />
-                                                                {__('PDF deck · :n slides', { n: w.deck_page_count })}
-                                                            </span>
-                                                        )}
-                                                        {isWebinarMode && w.next_starts_at && (
-                                                            <span className="inline-flex shrink-0 items-center gap-1">
-                                                                <Calendar className="size-3.5 text-label-3" aria-hidden />
-                                                                {dateTimeOf(w.next_starts_at)}
-                                                            </span>
-                                                        )}
-                                                        {host && (
-                                                            <span className="inline-flex max-w-[14rem] items-center gap-1 truncate font-mono text-[11.5px] text-label-3">
-                                                                <Globe className="size-3.5 shrink-0" aria-hidden />
-                                                                <span className="truncate">{host}</span>
-                                                            </span>
-                                                        )}
-                                                        <span className="inline-flex shrink-0 items-center gap-1">
-                                                            <Users className="size-3.5 text-label-3" aria-hidden />
-                                                            {isOnboarding
-                                                                ? __(':n learner(s)', { n: w.registrations_count })
-                                                                : isWebinarMode
-                                                                    ? __(':n registrant(s)', { n: w.registrations_count })
-                                                                    : __(':n lead(s)', { n: w.registrations_count })}
-                                                        </span>
-                                                        <span className="inline-flex shrink-0 items-center gap-1">
-                                                            {isOnboarding
-                                                                ? <CheckCircle2 className="size-3.5 text-label-3" aria-hidden />
-                                                                : <Flame className="size-3.5 text-label-3" aria-hidden />}
-                                                            {isOnboarding
-                                                                ? __(':n activated', { n: w.hot_leads_count ?? 0 })
-                                                                : __(':n hot', { n: w.hot_leads_count ?? 0 })}
-                                                        </span>
-                                                        {isInternalOnly ? (
-                                                            <span className="inline-flex shrink-0 items-center gap-1 text-label-3">
-                                                                <Lock className="size-3 shrink-0" aria-hidden />
-                                                                {__('Internal E-learning')}
-                                                            </span>
-                                                        ) : w.public_path ? (
-                                                            <span className="hidden max-w-[13rem] truncate font-mono text-[11.5px] text-label-3 xl:inline">
-                                                                {w.public_path}
-                                                            </span>
-                                                        ) : null}
-                                                    </div>
-                                                </div>
-                                            </div>
+                                                    </span>
+                                                </span>
+                                            </Link>
 
-                                            <div className="flex shrink-0 items-center justify-end gap-1 sm:ml-auto">
+                                            <div className="flex shrink-0 items-center gap-1.5">
                                                 <Button variant="ghost" size="sm" asChild>
                                                     <Link to={`/app/webinars/${w.id}/rehearsal`}>
                                                         <Play className="size-3.5" />{__('Test live')}
                                                     </Link>
                                                 </Button>
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <IconButton size="sm" label={__('Actions')}>
-                                                            <MoreHorizontal />
-                                                        </IconButton>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem asChild>
-                                                            <Link to={`/app/webinars/${w.id}`}>
-                                                                <Settings />{__('Configure')}
-                                                            </Link>
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem onSelect={() => duplicate(w.id)}>
-                                                            <Copy />{__('Duplicate')}
-                                                        </DropdownMenuItem>
-                                                        {!isInternalOnly && w.public_url && (
-                                                            <DropdownMenuItem
-                                                                onSelect={() => {
-                                                                    if (!isLive) {
-                                                                        toast.warning(__('Link copied — activate this agent before sharing it.'));
-                                                                    } else {
-                                                                        toast.success(__('Link copied.'));
-                                                                    }
-                                                                    navigator.clipboard?.writeText(w.public_url).catch(() => {});
-                                                                }}
-                                                            >
-                                                                <Link2 />{__('Copy public link')}
-                                                            </DropdownMenuItem>
-                                                        )}
-                                                        {!isInternalOnly && isLive && w.public_path && (
-                                                            <DropdownMenuItem asChild>
-                                                                <a href={w.public_path} target="_blank" rel="noopener noreferrer">
-                                                                    <ExternalLink />
-                                                                    {isOnboarding
-                                                                        ? __('Open onboarding page')
-                                                                        : isWebinarMode
-                                                                            ? __('Open webinar page')
-                                                                            : __('Open demo page')}
-                                                                </a>
-                                                            </DropdownMenuItem>
-                                                        )}
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            className="text-destructive focus:text-destructive"
-                                                            onSelect={() => setDeleteTarget(w)}
-                                                            data-testid={`webinar-list-delete-${w.id}`}
-                                                        >
-                                                            <Trash2 />{__('Delete')}
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
+                                                {renderAgentMenu(w)}
                                             </div>
                                         </li>
                                     );
@@ -654,7 +705,7 @@ export function Webinars() {
                             </ul>
                         </div>
                     )}
-                </SideSubMenuLayout>
+                </div>
             )}
             <Dialog open={Boolean(deleteTarget)} onOpenChange={(v) => !v && setDeleteTarget(null)}>
                 <DialogContent
@@ -673,7 +724,7 @@ export function Webinars() {
                     </div>
                 </DialogContent>
             </Dialog>
-        </>
+        </div>
     );
 }
 

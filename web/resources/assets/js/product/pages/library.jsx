@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Archive, Clock, CornerDownRight, FileVideo, FolderCog, GitCompare, GraduationCap, Pencil, Plus, RefreshCw, RotateCcw, Layers, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
+import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
+import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
@@ -491,23 +492,40 @@ export function Library() {
     const validatedReplays = (data?.replays ?? []).filter((r) => r.status === 'validated').slice(0, 10);
 
     const tabs = [
-        { key: 'active', icon: FileVideo, label: __('Tutorials'), count: activeItems.length },
-        { key: 'updates', icon: RefreshCw, label: __('Updates'), count: updateItems.length, tone: updateItems.length > 0 ? 'accent' : 'neutral' },
-        { key: 'archived', icon: Archive, label: __('Archived tutorials'), count: archivedItems.length },
+        { key: 'active', label: __('Tutorials'), count: activeItems.length },
+        { key: 'updates', label: __('Updates'), count: updateItems.length, tone: updateItems.length > 0 ? 'accent' : 'neutral' },
+        { key: 'archived', label: __('Archived tutorials'), count: archivedItems.length },
     ];
     const items = shown === 'archived' ? archivedItems : shown === 'updates' ? updateItems : activeItems;
     const labels = kindLabels();
 
     return (
-        <>
-            <PageHeader title={__('Library')}>
-                {data && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        <SoftwareVersionsDialog base={base} software={data.software} reload={reload} />
-                        <Categories base={base} categories={data.categories} reload={reload} />
-                    </div>
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
+            <div className="grid gap-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h1
+                        style={{ fontFamily: 'var(--font-editorial)' }}
+                        className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                    >
+                        {__('Library')}
+                    </h1>
+                    {data && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            <SoftwareVersionsDialog base={base} software={data.software} reload={reload} />
+                            <Categories base={base} categories={data.categories} reload={reload} />
+                        </div>
+                    )}
+                </div>
+                {data && data.items.length > 0 && (
+                    <ArtifactSubToolbar
+                        tabs={tabs}
+                        value={shown}
+                        onChange={setShown}
+                        ariaLabel={__('State')}
+                    />
                 )}
-            </PageHeader>
+            </div>
+
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && data.items.length === 0 && (
@@ -516,48 +534,64 @@ export function Library() {
                 </EmptyState>
             )}
             {data && data.items.length > 0 && (
-                <SideSubMenuLayout
-                    value={shown}
-                    onChange={setShown}
-                    ariaLabel={__('State')}
-                    sections={[{ label: __('State'), items: tabs }]}
-                >
-                    {items.length === 0
-                        ? <p className="text-sm text-muted-foreground">{shown === 'updates' ? __('All tutorials are up to date.') : __('No tutorial in this state.')}</p>
-                        : (
-                            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="library">
-                                {items.map((one) => (
-                                    <li key={one.request_id} className="grid gap-1">
-                                        <button
-                                            type="button"
+                <>
+                    {items.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
+                            {shown === 'updates' ? __('All tutorials are up to date.') : __('No tutorial in this state.')}
+                        </div>
+                    ) : (
+                        <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="library">
+                            {items.map((one) => {
+                                const badge = freshnessBadge(one.freshness);
+                                const statusDot = one.freshness === 'outdated' || one.freshness === 'diff_ready'
+                                    ? 'warning'
+                                    : one.freshness === 'updating'
+                                        ? 'primary'
+                                        : one.freshness === 'pending_validation'
+                                            ? 'success'
+                                            : null;
+
+                                return (
+                                    <li key={one.request_id}>
+                                        <ArtifactCard
+                                            variant="media"
+                                            title={one.title}
+                                            posterUrl={one.poster_url}
+                                            fallbackIcon={FileVideo}
                                             onClick={() => setSelected(one.request_id)}
-                                            className="group grid w-full gap-2 rounded-lg p-2 text-left transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        >
-                                            <Poster item={one} />
-                                            <span className="line-clamp-2 text-sm font-medium text-label-1">{one.title}</span>
-                                            <span className="flex items-center justify-between gap-2 text-xs text-label-2">
-                                                <span className="truncate">{one.software?.name ?? labels[one.software_kind]}</span>
-                                                {one.software_version && <span className="shrink-0 text-label-3">v{one.software_version}</span>}
-                                            </span>
-                                        </button>
-                                        {one.active_replay?.status === 'ready_for_validation' && (
-                                            <Button
-                                                size="sm"
-                                                className="mx-2 justify-self-start"
-                                                onClick={() => setCompareId(one.active_replay.id)}
-                                            >
-                                                <GitCompare className="size-3.5" aria-hidden />
-                                                {__('Compare and validate')}
-                                            </Button>
-                                        )}
+                                            showPlayOnHover
+                                            bottomRightPill={duration(one.duration_ms)}
+                                            topLeftBadge={badge ? (
+                                                <span className={cn('rounded-full border px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm', badge.className)}>
+                                                    {badge.label}
+                                                </span>
+                                            ) : null}
+                                            statusDot={statusDot}
+                                            metaParts={[
+                                                one.software?.name ?? labels[one.software_kind],
+                                                one.software_version ? `v${one.software_version}` : null,
+                                                badge?.label,
+                                            ]}
+                                            notice={one.active_replay?.status === 'ready_for_validation' ? (
+                                                <Button
+                                                    size="sm"
+                                                    onClick={() => setCompareId(one.active_replay.id)}
+                                                >
+                                                    <GitCompare className="size-3.5" aria-hidden />
+                                                    {__('Compare and validate')}
+                                                </Button>
+                                            ) : null}
+                                            titleClamp={2}
+                                        />
                                     </li>
-                                ))}
-                            </ul>
-                        )}
+                                );
+                            })}
+                        </ul>
+                    )}
                     {shown === 'updates' && validatedReplays.length > 0 && (
-                        <section className="mt-8 grid gap-3 border-t border-border pt-6">
+                        <section className="mt-4 grid gap-3 border-t border-hairline pt-6">
                             <h2 className="text-sm font-medium text-label-1">{__('Recently validated updates')}</h2>
-                            <ul className="divide-y divide-border rounded-lg border border-border">
+                            <ul className="divide-y divide-hairline rounded-xl border border-hairline bg-surface">
                                 {validatedReplays.map((r) => (
                                     <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm">
                                         <div className="min-w-0">
@@ -576,7 +610,7 @@ export function Library() {
                             </ul>
                         </section>
                     )}
-                </SideSubMenuLayout>
+                </>
             )}
             <Dialog open={Boolean(item)} onOpenChange={(open) => !open && setSelected(null)}>
                 {item && (
@@ -627,6 +661,6 @@ export function Library() {
                 base={base}
                 onDone={reload}
             />
-        </>
+        </div>
     );
 }

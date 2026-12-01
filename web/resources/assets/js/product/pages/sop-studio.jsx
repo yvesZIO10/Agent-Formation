@@ -24,8 +24,10 @@ import {
     GraduationCap,
     History,
     Image as ImageIcon,
+    LayoutGrid,
     LayoutTemplate,
     Link2,
+    List,
     Loader2,
     Lock,
     MessageSquare,
@@ -36,6 +38,7 @@ import {
     Plus,
     Radio,
     RotateCcw,
+    Search,
     SlidersHorizontal,
     Sparkles,
     Target,
@@ -253,13 +256,13 @@ function computeLineDiff(beforeText, afterText) {
 }
 
 /**
- * Immediately creates a blank SOP draft (free creation by default) so clicking
- * `+ Ajouter un process` lands straight on the Studio canvas without any modal friction.
+ * Immediately creates a SOP draft (blank by default or from a chosen starter template)
+ * so clicking a creation tile or `+` lands straight on the Studio canvas without modal friction.
  */
-export async function createBlankSop(base, { folderId = null } = {}) {
+export async function createBlankSop(base, { folderId = null, template = 'blank' } = {}) {
     const res = await api('POST', `${base}/sop`, {
         title: 'Nouveau process SOP',
-        template: 'blank',
+        template: template || 'blank',
         folder_id: folderId || null,
     });
     return res.data;
@@ -1019,6 +1022,7 @@ export function SopStudioPage() {
     const [deleting, setDeleting] = useState(false);
 
     const saveTimerRef = useRef(null);
+    const savingInFlightRef = useRef(false);
     const noteTimerRef = useRef(null);
     const viewportRef = useRef(null);
     const imageInputRef = useRef(null);
@@ -1236,17 +1240,28 @@ export function SopStudioPage() {
         if (!sopId || !sop) return undefined;
         let cancelled = false;
         const poll = async () => {
-            if (cancelled || document.visibilityState === 'hidden') return;
+            if (cancelled || document.visibilityState === 'hidden' || savingInFlightRef.current || saveTimerRef.current) return;
+            const sentRev = draftRevRef.current;
             try {
                 const res = await api(
                     'GET',
-                    `${base}/sop/${sopId}/sync?since_rev=${draftRevRef.current}&mode=${docMode}`,
+                    `${base}/sop/${sopId}/sync?since_rev=${sentRev}&mode=${docMode}`,
                 );
                 if (cancelled || !res.data) return;
                 if (Array.isArray(res.data.presence)) {
                     setPresence(res.data.presence);
                 }
                 if (res.data.changed && res.data.sop) {
+                    // Never remount the TipTap editor (which would wipe the Ctrl+Z undo stack)
+                    // when the server revision is our own save or matches our current local draft.
+                    const serverRev = Number(res.data.sop.draft_rev || 0);
+                    const serverMd = String(res.data.sop.draft_markdown || '');
+                    if (savingInFlightRef.current || serverRev <= draftRevRef.current || serverMd === String(draftMdRef.current || '')) {
+                        if (serverRev > draftRevRef.current) {
+                            draftRevRef.current = serverRev;
+                        }
+                        return;
+                    }
                     const recentlyTyped = Date.now() - lastLocalEditAtRef.current < 2500;
                     if (docMode === 'read' || !recentlyTyped) {
                         syncSopState(res.data.sop, { bumpEditor: true });
@@ -1276,6 +1291,7 @@ export function SopStudioPage() {
 
     const persistDraft = useCallback(async (patch, { force = false } = {}) => {
         if (!sopId) return;
+        savingInFlightRef.current = true;
         setSaveState('saving');
         try {
             const payload = force ? { ...patch, force: true } : { ...patch, base_rev: draftRevRef.current };
@@ -1297,6 +1313,8 @@ export function SopStudioPage() {
             }
             setSaveState('dirty');
             toast.error(humanError(err));
+        } finally {
+            savingInFlightRef.current = false;
         }
     }, [base, sopId]);
 
@@ -1312,6 +1330,7 @@ export function SopStudioPage() {
         setSaveState('dirty');
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = setTimeout(() => {
+            saveTimerRef.current = null;
             persistDraft({ draft_markdown: fullMd });
         }, 1000);
     }, [persistDraft]);
@@ -2213,13 +2232,18 @@ export function SopStudioPage() {
                             testId: `sop-slash-tpl-${tpl.id}`,
                             onDelete: tpl.is_custom ? (e) => handleDeleteTemplate(e, tpl) : null,
                             run: (editor, range) => {
-                                editor.chain().focus().deleteRange(range).run();
-                                const remaining = editor.getText().trim();
-                                if (!remaining) {
-                                    applyTemplate(tpl);
+                                const parsed = editor.storage?.parseMarkdown?.(tpl.markdown || '');
+                                if (parsed) {
+                                    editor.chain().focus().deleteRange(range).insertContent(parsed).run();
                                 } else {
-                                    const appended = `${draftMdRef.current.trimEnd()}\n\n${tpl.markdown.trimStart()}`;
-                                    applyTemplate({ ...tpl, markdown: appended });
+                                    editor.chain().focus().deleteRange(range).run();
+                                    const remaining = editor.getText().trim();
+                                    if (!remaining) {
+                                        applyTemplate(tpl);
+                                    } else {
+                                        const appended = `${draftMdRef.current.trimEnd()}\n\n${tpl.markdown.trimStart()}`;
+                                        applyTemplate({ ...tpl, markdown: appended });
+                                    }
                                 }
                             },
                         })),
@@ -2600,6 +2624,14 @@ export function SopStudioPage() {
                                         key={`${sopId}-${editorRevision}`}
                                         content={draftDocMd}
                                         onChange={handleEditorChange}
+                                        onSave={() => {
+                                            clearTimeout(saveTimerRef.current);
+                                            saveTimerRef.current = null;
+                                            persistDraft({
+                                                title: title.trim() || 'Nouveau process SOP',
+                                                draft_markdown: draftMdRef.current,
+                                            });
+                                        }}
                                         assist={sopAssist}
                                         onComment={handleOpenCommentWithQuote}
                                         hideTopBar
@@ -3088,16 +3120,100 @@ export function SopStudioPage() {
     );
 }
 
+function formatRelativeTime(sqlDate) {
+    if (!sqlDate) return '';
+    const d = new Date(String(sqlDate).replace(' ', 'T') + 'Z');
+    if (Number.isNaN(d.getTime())) return '';
+    const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+    if (diffSec < 60) return __('just now');
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return __(':n min ago', { n: diffMin });
+    const diffH = Math.floor(diffMin / 60);
+    if (diffH < 24) return __(':n h ago', { n: diffH });
+    const diffD = Math.floor(diffH / 24);
+    if (diffD === 1) return __('yesterday');
+    if (diffD < 7) return __(':n d ago', { n: diffD });
+    return d.toLocaleDateString(document.documentElement.lang || 'fr-FR', {
+        day: 'numeric',
+        month: 'short',
+    });
+}
+
+function formatShortDate(sqlDate) {
+    if (!sqlDate) return '';
+    const d = new Date(String(sqlDate).replace(' ', 'T') + 'Z');
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString(document.documentElement.lang || 'fr-FR', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+}
+
+const ARTIFACT_CREATION_TILES = () => [
+    {
+        id: 'blank',
+        label: __('Blank document'),
+        icon: FileText,
+        tileBg: 'bg-sky-100/90 text-sky-700 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/20',
+    },
+    {
+        id: 'operational',
+        label: __('Operational SOP'),
+        icon: Target,
+        tileBg: 'bg-orange-100/85 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/20',
+    },
+    {
+        id: 'it_tool',
+        label: __('IT procedure'),
+        icon: Monitor,
+        tileBg: 'bg-emerald-100/80 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
+    },
+    {
+        id: 'onboarding',
+        label: __('Role onboarding'),
+        icon: UserPlus,
+        tileBg: 'bg-violet-100/80 text-violet-700 hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/20',
+    },
+    {
+        id: 'sales_support',
+        label: __('Sales / Support'),
+        icon: MessageSquare,
+        tileBg: 'bg-rose-100/80 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/20',
+    },
+];
+
+function sopCoverWash(sop) {
+    if (sop.published_version > 0) {
+        return 'bg-sky-100/75 dark:bg-sky-950/35';
+    }
+    const tpl = sop.sop_meta?.template;
+    if (tpl === 'operational') return 'bg-orange-100/55 dark:bg-orange-950/25';
+    if (tpl === 'it_tool') return 'bg-emerald-100/55 dark:bg-emerald-950/25';
+    if (tpl === 'onboarding') return 'bg-violet-100/55 dark:bg-violet-950/25';
+    if (tpl === 'sales_support') return 'bg-rose-100/55 dark:bg-rose-950/25';
+    return 'bg-fill-1/90 dark:bg-fill-2/45';
+}
+
 /**
- * Unified SOP catalog (`/app/sops`): shows published procedures, shared SOPs (`@role`, team,
- * member, org), and own drafts. Clicking `+ Ajouter un process` opens a blank Studio page immediately.
+ * Claude Artifacts–inspired SOP catalog (`/app/sops`):
+ * - Calm serif H1 + sticky compact tab/toolbar bar (`Tous` / `Les vôtres` / `Partagés avec vous` + Search, Filter/Sort, Grid/List, `+`).
+ * - Pastel creation tile strip ("Créer quelque chose de nouveau") launching blank or templated SOPs in one click.
+ * - 3-column artifact cards featuring a two-sheet stacked paper live miniature preview + crisp 2-line footer + hover-only `⋯` actions.
  */
 export function LearnerSopsPage() {
     const navigate = useNavigate();
-    const { workspace, user } = useSession();
-    const [creating, setCreating] = useState(false);
+    const { workspace } = useSession();
+    const [creatingId, setCreatingId] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const [tab, setTab] = useState('all'); // 'all' | 'mine' | 'shared'
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'published' | 'draft'
+    const [sortBy, setSortBy] = useState('recent'); // 'recent' | 'title'
+    const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+    const searchInputRef = useRef(null);
     const base = `/api/workspaces/${workspace.id}/knowledge`;
 
     const { data: list, error: listErr, reload } = useResource(
@@ -3105,18 +3221,33 @@ export function LearnerSopsPage() {
         `learner-sops-${workspace.id}`,
     );
 
-    const handleCreateProcess = async () => {
-        if (creating) return;
-        setCreating(true);
+    const { data: templatesData } = useResource(
+        () => api('GET', `${base}/sop/templates`).then((r) => r.data || []).catch(() => []),
+        `sop-templates-${workspace.id}`,
+    );
+    const customTemplates = useMemo(
+        () => (templatesData || []).filter((t) => t.is_custom),
+        [templatesData],
+    );
+
+    useEffect(() => {
+        if (searchOpen) {
+            searchInputRef.current?.focus();
+        }
+    }, [searchOpen]);
+
+    const handleCreateProcess = async (templateId = 'blank') => {
+        if (creatingId) return;
+        setCreatingId(templateId);
         try {
-            const created = await createBlankSop(base);
+            const created = await createBlankSop(base, { template: templateId });
             if (created?.id) {
-                navigate(`/app/knowledge/sop/${created.id}`, { state: { openInterview: true, from: '/app/sops' } });
+                navigate(`/app/knowledge/sop/${created.id}`, { state: { openInterview: templateId === 'blank', from: '/app/sops' } });
             }
         } catch (err) {
             toast.error(humanError(err));
         } finally {
-            setCreating(false);
+            setCreatingId(null);
         }
     };
 
@@ -3135,100 +3266,493 @@ export function LearnerSopsPage() {
         }
     };
 
+    const copyLink = (sopId) => {
+        const url = `${window.location.origin}/app/knowledge/sop/${sopId}`;
+        navigator.clipboard?.writeText(url).then(() => toast.success(__('Link copied.'))).catch(() => {});
+    };
+
+    const filtered = useMemo(() => {
+        if (!Array.isArray(list)) return [];
+        const q = query.trim().toLowerCase();
+        return list
+            .filter((s) => {
+                if (tab === 'mine' && !s.is_mine) return false;
+                if (tab === 'shared' && s.is_mine && !s.learner_visible) return false;
+                if (statusFilter === 'published' && !(s.published_version > 0)) return false;
+                if (statusFilter === 'draft' && s.published_version > 0) return false;
+                if (q) {
+                    const hay = `${s.title || ''} ${s.folder_name || ''} ${(s.preview_lines || []).map((l) => l.text).join(' ')}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            })
+            .sort((a, b) => {
+                if (sortBy === 'title') {
+                    return String(a.title || '').localeCompare(String(b.title || ''), document.documentElement.lang || 'fr');
+                }
+                return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+            });
+    }, [list, tab, statusFilter, query, sortBy]);
+
     if (listErr) return <LoadError error={listErr} retry={reload} />;
     if (!list) return <Loading />;
 
-    return (
-        <div className="grid" data-testid="learner-sops-list">
-            <PageHeader title={__('Internal processes (SOP)')}>
-                <Button
-                    type="button"
-                    busy={creating}
-                    onClick={handleCreateProcess}
-                    data-testid="sops-create-btn"
-                >
-                    {!creating && <Plus />}
-                    {__('Add a process')}
-                </Button>
-            </PageHeader>
+    const tiles = ARTIFACT_CREATION_TILES();
+    const hasActiveFilter = statusFilter !== 'all' || sortBy !== 'recent';
 
-            {list.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-stroke bg-surface p-10 text-center">
-                    <ClipboardList className="mx-auto mb-3 size-8 text-label-3" />
-                    <p className="text-sm font-medium text-label-1">{__('No shared SOP processes yet')}</p>
-                    <p className="mt-1 text-xs text-label-3">{__('Create your first process or wait for procedures shared with your team or @role.')}</p>
-                    <Button
-                        type="button"
-                        className="mt-4"
-                        busy={creating}
-                        onClick={handleCreateProcess}
-                    >
-                        {!creating && <Plus />}
-                        {__('Add a process')}
-                    </Button>
+    const renderCardMenu = (s, triggerClassName = '') => (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <IconButton
+                    size="xs"
+                    label={__('Actions')}
+                    data-testid={`sop-card-actions-${s.id}`}
+                    className={triggerClassName}
+                >
+                    <MoreHorizontal />
+                </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
+                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => navigate(`/app/knowledge/sop/${s.id}`, { state: { from: '/app/sops' } })}>
+                    <Pencil /><span>{__('Open')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => copyLink(s.id)}>
+                    <Link2 /><span>{__('Copy link')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="whitespace-nowrap">
+                    <a href={`${base}/sop/${s.id}/pdf`}>
+                        <Download /><span>{__('Export SOP as PDF')}</span>
+                    </a>
+                </DropdownMenuItem>
+                {s.my_access === 'manage' && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            className="whitespace-nowrap text-destructive focus:text-destructive"
+                            onSelect={() => setDeleteTarget(s)}
+                            data-testid={`sop-card-delete-${s.id}`}
+                        >
+                            <Trash2 /><span>{__('Delete')}</span>
+                        </DropdownMenuItem>
+                    </>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+
+    return (
+        <div className="mx-auto grid w-full max-w-[1000px] gap-6 pb-10" data-testid="learner-sops-list">
+            {/* Header + Claude Artifacts sticky sub-toolbar */}
+            <div className="grid gap-3">
+                <h1
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                >
+                    {__('Internal processes (SOP)')}
+                </h1>
+
+                <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 bg-surface/95 px-1 py-1.5 backdrop-blur-sm">
+                    {/* Left: compact tab pills (`Tous` · `Les vôtres` · `Partagés avec vous`) */}
+                    <div role="tablist" aria-label={__('Filter SOPs')} className="flex items-center gap-1">
+                        {[
+                            { id: 'all', label: __('All') },
+                            { id: 'mine', label: __('Yours') },
+                            { id: 'shared', label: __('Shared with you') },
+                        ].map((t) => {
+                            const active = tab === t.id;
+                            return (
+                                <button
+                                    key={t.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={active}
+                                    data-testid={`sops-tab-${t.id}`}
+                                    onClick={() => setTab(t.id)}
+                                    className={cn(
+                                        'inline-flex h-7 items-center rounded-md px-2.5 text-[13px] font-medium transition-colors',
+                                        active
+                                            ? 'bg-fill-2 text-label-1'
+                                            : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                    )}
+                                >
+                                    {t.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* Right: Claude Artifacts 4 ghost icon tools (Search, Filter/Sort, View toggle, + Create) */}
+                    <div className="flex items-center gap-1">
+                        {searchOpen && (
+                            <div className="relative flex items-center">
+                                <Input
+                                    ref={searchInputRef}
+                                    value={query}
+                                    onChange={(e) => setQuery(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Escape') {
+                                            setQuery('');
+                                            setSearchOpen(false);
+                                        }
+                                    }}
+                                    placeholder={__('Search processes…')}
+                                    aria-label={__('Search processes…')}
+                                    data-testid="sops-search-input"
+                                    className="h-7 w-48 pr-7 text-xs sm:w-64"
+                                />
+                                {query && (
+                                    <button
+                                        type="button"
+                                        aria-label={__('Clear')}
+                                        onClick={() => setQuery('')}
+                                        className="absolute right-1.5 grid size-5 place-items-center rounded text-label-3 hover:text-label-1"
+                                    >
+                                        <X className="size-3.5" />
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
+                        <IconButton
+                            size="xs"
+                            label={__('Search')}
+                            tooltip="bottom"
+                            data-testid="sops-search-toggle"
+                            className={cn(searchOpen && 'bg-fill-2 text-label-1')}
+                            onClick={() => {
+                                if (searchOpen) {
+                                    setQuery('');
+                                    setSearchOpen(false);
+                                } else {
+                                    setSearchOpen(true);
+                                }
+                            }}
+                        >
+                            <Search />
+                        </IconButton>
+
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <IconButton
+                                    size="xs"
+                                    label={__('Filter and sort')}
+                                    tooltip="bottom"
+                                    data-testid="sops-filter-btn"
+                                    className={cn('relative', hasActiveFilter && 'bg-fill-2 text-label-1')}
+                                >
+                                    <SlidersHorizontal />
+                                    {hasActiveFilter && (
+                                        <span className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" />
+                                    )}
+                                </IconButton>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-52">
+                                <DropdownMenuLabel>{__('Sort by')}</DropdownMenuLabel>
+                                <DropdownMenuItem onSelect={() => setSortBy('recent')}>
+                                    <span>{__('Most recent')}</span>
+                                    {sortBy === 'recent' && <Check className="ml-auto text-primary" />}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setSortBy('title')}>
+                                    <span>{__('Title (A–Z)')}</span>
+                                    {sortBy === 'title' && <Check className="ml-auto text-primary" />}
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuLabel>{__('Status')}</DropdownMenuLabel>
+                                {[
+                                    { id: 'all', label: __('All') },
+                                    { id: 'published', label: __('Published') },
+                                    { id: 'draft', label: __('Drafts') },
+                                ].map((st) => (
+                                    <DropdownMenuItem key={st.id} onSelect={() => setStatusFilter(st.id)}>
+                                        <span>{st.label}</span>
+                                        {statusFilter === st.id && <Check className="ml-auto text-primary" />}
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        <IconButton
+                            size="xs"
+                            label={viewMode === 'grid' ? __('List view') : __('Grid view')}
+                            tooltip="bottom"
+                            data-testid="sops-view-toggle"
+                            onClick={() => setViewMode((v) => (v === 'grid' ? 'list' : 'grid'))}
+                        >
+                            {viewMode === 'grid' ? <List /> : <LayoutGrid />}
+                        </IconButton>
+
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <IconButton
+                                    size="xs"
+                                    label={__('Add a process')}
+                                    tooltip="bottom"
+                                    disabled={Boolean(creatingId)}
+                                    data-testid="sops-create-btn"
+                                >
+                                    {creatingId ? <Loader2 className="animate-spin" /> : <Plus />}
+                                </IconButton>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                                {tiles.map((t) => {
+                                    const Icon = t.icon;
+                                    return (
+                                        <DropdownMenuItem key={t.id} onSelect={() => handleCreateProcess(t.id)}>
+                                            <Icon /><span>{t.label}</span>
+                                        </DropdownMenuItem>
+                                    );
+                                })}
+                                {customTemplates.length > 0 && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuLabel>{__('Team templates')}</DropdownMenuLabel>
+                                        {customTemplates.map((tpl) => (
+                                            <DropdownMenuItem key={tpl.id} onSelect={() => handleCreateProcess(tpl.id)}>
+                                                <LayoutTemplate />
+                                                <span className="truncate">{tpl.name}</span>
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                </div>
+            </div>
+
+            {/* Claude Artifacts Pastel Creation Strip ("Créer quelque chose de nouveau") */}
+            <section className="grid gap-2.5" aria-label={__('Create something new')}>
+                <p className="text-xs font-medium text-label-3">{__('Create something new')}</p>
+                <div className="no-scrollbar flex items-start gap-2.5 overflow-x-auto pb-1">
+                    {tiles.map((t) => {
+                        const Icon = t.icon;
+                        const busy = creatingId === t.id;
+                        return (
+                            <button
+                                key={t.id}
+                                type="button"
+                                disabled={Boolean(creatingId)}
+                                onClick={() => handleCreateProcess(t.id)}
+                                data-testid={`sops-tile-${t.id}`}
+                                className="group flex w-[158px] shrink-0 flex-col gap-1.5 text-left focus-visible:outline-none disabled:opacity-60"
+                            >
+                                <span
+                                    className={cn(
+                                        'relative grid h-[84px] w-full place-items-center overflow-hidden rounded-xl transition-all duration-150 group-hover:scale-[1.015] group-active:scale-[0.98] group-focus-visible:ring-2 group-focus-visible:ring-primary',
+                                        t.tileBg,
+                                    )}
+                                >
+                                    {/* Subtle diagonal watermark texture echoing Claude Artifacts tiles */}
+                                    <span
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute inset-0 opacity-[0.09]"
+                                        style={{
+                                            backgroundImage: 'radial-gradient(circle at 22% 28%, currentColor 1px, transparent 1px), radial-gradient(circle at 78% 74%, currentColor 1px, transparent 1px)',
+                                            backgroundSize: '18px 18px',
+                                        }}
+                                    />
+                                    {busy
+                                        ? <Loader2 className="relative size-6 animate-spin" />
+                                        : <Icon className="relative size-6 stroke-[1.75]" aria-hidden />}
+                                </span>
+                                <span className="px-0.5 text-[13px] font-medium leading-snug text-label-1">
+                                    {t.label}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </section>
+
+            {/* Artifacts Grid or Compact List */}
+            {filtered.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-stroke bg-surface p-12 text-center">
+                    <ClipboardList className="mx-auto mb-3 size-7 text-label-3" />
+                    <p className="text-sm font-medium text-label-1">
+                        {query || hasActiveFilter || tab !== 'all'
+                            ? __('No process matches your filters')
+                            : __('No shared SOP processes yet')}
+                    </p>
+                    <p className="mt-1 text-xs text-label-3">
+                        {query || hasActiveFilter || tab !== 'all'
+                            ? __('Try clearing your search or switching tabs.')
+                            : __('Pick a card above to create your first process, or wait for procedures shared with your team.')}
+                    </p>
+                    {(query || hasActiveFilter || tab !== 'all') ? (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="mt-4"
+                            onClick={() => {
+                                setQuery('');
+                                setStatusFilter('all');
+                                setSortBy('recent');
+                                setTab('all');
+                            }}
+                        >
+                            {__('Reset filters')}
+                        </Button>
+                    ) : (
+                        <Button
+                            type="button"
+                            className="mt-4"
+                            busy={Boolean(creatingId)}
+                            onClick={() => handleCreateProcess('blank')}
+                        >
+                            {!creatingId && <Plus />}
+                            {__('Add a process')}
+                        </Button>
+                    )}
+                </div>
+            ) : viewMode === 'list' ? (
+                <div className="overflow-hidden rounded-xl border border-stroke bg-surface" data-testid="sops-list-view">
+                    <ul className="divide-y divide-hairline">
+                        {filtered.map((s) => (
+                            <li
+                                key={s.id}
+                                data-testid={`sop-card-${s.id}`}
+                                className="group relative flex h-[54px] items-center justify-between gap-3 px-4 transition-colors hover:bg-fill-1/60"
+                            >
+                                <div className="flex min-w-0 flex-1 items-center gap-3">
+                                    <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', sopCoverWash(s))}>
+                                        <FileText className="size-4 text-label-2" aria-hidden />
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                        <Link
+                                            to={`/app/knowledge/sop/${s.id}`}
+                                            state={{ from: '/app/sops' }}
+                                            className="block truncate text-[13.5px] font-medium text-label-1 after:absolute after:inset-0 focus-visible:outline-none"
+                                        >
+                                            {s.title}
+                                        </Link>
+                                        <div className="flex items-center gap-1.5 text-xs text-label-3">
+                                            <span>{s.published_version > 0 ? `SOP v${s.published_version}` : __('Draft')}</span>
+                                            {s.updated_at && (
+                                                <>
+                                                    <span className="size-[3px] rounded-full bg-label-3/60" />
+                                                    <span>{formatRelativeTime(s.updated_at)}</span>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="relative z-10 flex shrink-0 items-center gap-1.5">
+                                    {s.learner_visible && (
+                                        <Tooltip label={__('Shared with organization')} side="top">
+                                            <Globe className="size-3.5 text-label-3" aria-label={__('Shared with organization')} />
+                                        </Tooltip>
+                                    )}
+                                    {renderCardMenu(s, 'text-label-3 opacity-60 transition-opacity hover:text-label-1 group-hover:opacity-100 data-[state=open]:opacity-100')}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {list.map((s) => (
-                        <div
-                            key={s.id}
-                            data-testid={`sop-card-${s.id}`}
-                            className="group relative grid gap-2 rounded-2xl border border-stroke bg-surface p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-float"
-                        >
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
-                                    <ClipboardList className="size-3.5" />
-                                    {s.published_version > 0 ? `SOP v${s.published_version}` : __('Draft')}
-                                </span>
-                                <div className="relative z-10 flex items-center gap-1">
-                                    {s.my_access && s.my_access !== 'read' && (
-                                        <span className="rounded-full bg-fill-1 px-2 py-0.5 text-[11px] font-medium text-label-2">
-                                            {s.my_access === 'manage' ? __('Manage') : __('Editing')}
-                                        </span>
-                                    )}
-                                    {s.folder_name && <span className="text-[11px] text-label-3">{s.folder_name}</span>}
-                                    {s.my_access === 'manage' && (
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <IconButton
-                                                    size="xs"
-                                                    label={__('Actions')}
-                                                    data-testid={`sop-card-actions-${s.id}`}
-                                                    className="-mr-1 text-label-3 opacity-60 transition-opacity hover:text-label-1 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
-                                                >
-                                                    <MoreHorizontal />
-                                                </IconButton>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem
-                                                    onSelect={() => navigate(`/app/knowledge/sop/${s.id}`, { state: { from: '/app/sops' } })}
-                                                >
-                                                    <Pencil /><span>{__('Open')}</span>
-                                                </DropdownMenuItem>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem
-                                                    className="text-destructive focus:text-destructive"
-                                                    onSelect={() => setDeleteTarget(s)}
-                                                    data-testid={`sop-card-delete-${s.id}`}
-                                                >
-                                                    <Trash2 /><span>{__('Delete')}</span>
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    )}
+                <div
+                    role="list"
+                    aria-label={__('Internal processes (SOP)')}
+                    className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+                    data-testid="sops-grid-view"
+                >
+                    {filtered.map((s) => {
+                        const previewLines = Array.isArray(s.preview_lines) ? s.preview_lines : [];
+                        const displayTitle = s.title && s.title !== 'Nouveau process SOP'
+                            ? s.title
+                            : (previewLines.length > 0 ? s.title : __('Untitled'));
+                        return (
+                            <article
+                                key={s.id}
+                                role="listitem"
+                                data-testid={`sop-card-${s.id}`}
+                                className="group relative flex flex-col overflow-hidden rounded-xl border border-stroke/90 bg-surface transition-all duration-150 hover:border-label-1/20 hover:shadow-[0_4px_20px_-8px_rgba(0,0,0,0.12)] active:scale-[0.99] dark:hover:border-white/20"
+                            >
+                                {/* Top Preview: Claude Artifacts two-sheet stacked paper miniature */}
+                                <div className={cn('relative aspect-[2/1] w-full overflow-hidden', sopCoverWash(s))}>
+                                    {/* Rotated back sheet */}
+                                    <div
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute left-[13.5%] top-[12%] h-[96%] w-[75%] rotate-[2.2deg] rounded-lg border border-black/[0.06] bg-white/75 dark:border-white/[0.06] dark:bg-surface/75"
+                                    />
+                                    {/* Front editorial miniature document sheet */}
+                                    <div
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute left-[11%] top-[19%] h-[92%] w-[78%] overflow-hidden rounded-t-lg border border-black/[0.08] bg-white px-3.5 pt-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-transform duration-200 group-hover:-translate-y-0.5 dark:border-white/[0.09] dark:bg-surface"
+                                    >
+                                        <p
+                                            style={{ fontFamily: 'var(--font-editorial)' }}
+                                            className="line-clamp-2 text-[12px] font-normal leading-[1.25] tracking-[-0.01em] text-label-1"
+                                        >
+                                            {displayTitle}
+                                        </p>
+                                        {previewLines.length > 0 && (
+                                            <>
+                                                <p className="mt-1 text-[8px] text-label-3">
+                                                    {s.published_version > 0 ? `v${s.published_version} · ` : ''}{formatShortDate(s.updated_at)}
+                                                </p>
+                                                <div className="mt-1.5 grid gap-1">
+                                                    {previewLines.slice(0, 3).map((line, idx) => (
+                                                        <p
+                                                            key={idx}
+                                                            className={cn(
+                                                                'line-clamp-1 text-[9px] leading-[1.35]',
+                                                                line.heading ? 'font-semibold text-label-1' : 'text-label-2',
+                                                            )}
+                                                        >
+                                                            {decodeHtmlEntities(line.text)}
+                                                        </p>
+                                                    ))}
+                                                </div>
+                                            </>
+                                        )}
+                                    </div>
+
+                                    {/* Floating hover-only `⋯` action button (Claude Artifacts top-right pattern) */}
+                                    <div className="absolute right-2.5 top-2.5 z-10">
+                                        {renderCardMenu(
+                                            s,
+                                            'border border-stroke/80 bg-surface/95 text-label-2 opacity-0 shadow-xs backdrop-blur-sm transition-opacity hover:bg-surface hover:text-label-1 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                            <h2 className="truncate text-sm font-semibold text-label-1 group-hover:text-primary">
-                                <Link
-                                    to={`/app/knowledge/sop/${s.id}`}
-                                    state={{ from: '/app/sops' }}
-                                    className="after:absolute after:inset-0 focus-visible:outline-none"
-                                >
-                                    {s.title}
-                                </Link>
-                            </h2>
-                        </div>
-                    ))}
+
+                                {/* Bottom Footer: crisp 2-line Claude Artifact metadata */}
+                                <div className="flex flex-col gap-0.5 border-t border-hairline bg-surface px-3.5 py-2.5">
+                                    <h2 className="truncate text-[13.5px] font-medium leading-5 text-label-1">
+                                        <Link
+                                            to={`/app/knowledge/sop/${s.id}`}
+                                            state={{ from: '/app/sops' }}
+                                            className="after:absolute after:inset-0 focus-visible:outline-none"
+                                        >
+                                            {s.title}
+                                        </Link>
+                                    </h2>
+                                    <div className="flex items-center gap-1.5 text-xs text-label-3">
+                                        <span className="truncate">
+                                            {s.published_version > 0 ? `SOP v${s.published_version}` : __('Draft')}
+                                        </span>
+                                        {s.updated_at && (
+                                            <>
+                                                <span className="size-[3px] shrink-0 rounded-full bg-label-3/60" aria-hidden />
+                                                <span className="shrink-0">{formatRelativeTime(s.updated_at)}</span>
+                                            </>
+                                        )}
+                                        {s.has_flowchart && (
+                                            <Tooltip label={__('Flowchart')} side="top">
+                                                <Workflow className="ml-0.5 size-3 shrink-0 text-label-3" aria-label={__('Flowchart')} />
+                                            </Tooltip>
+                                        )}
+                                        {s.learner_visible && (
+                                            <Tooltip label={__('Shared with organization')} side="top">
+                                                <Globe className="ml-auto size-3.5 shrink-0 text-label-3" aria-label={__('Shared with organization')} />
+                                            </Tooltip>
+                                        )}
+                                    </div>
+                                </div>
+                            </article>
+                        );
+                    })}
                 </div>
             )}
 

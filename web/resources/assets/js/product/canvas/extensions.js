@@ -1,3 +1,4 @@
+import { Extension } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import Highlight from '@tiptap/extension-highlight';
@@ -6,12 +7,53 @@ import Image from '@tiptap/extension-image';
 import { MarkdownManager } from '@tiptap/markdown';
 
 /**
+ * Standard document editor keyboard shortcuts (Notion / Google Docs / Claude Docs parity):
+ * Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z (undo/redo), Ctrl+K (link), Ctrl+Shift+X (strike),
+ * Ctrl+Shift+H (highlight), Ctrl+Shift+7/8/9 (ordered/bullet/task lists),
+ * Ctrl+Shift+B (blockquote), Ctrl+Alt+C (code block), Ctrl+Alt+0 (paragraph), Ctrl+\ (clear formatting).
+ */
+const DocumentShortcuts = Extension.create({
+    name: 'documentShortcuts',
+    addKeyboardShortcuts() {
+        return {
+            'Mod-z': () => this.editor.commands.undo(),
+            'Shift-Mod-z': () => this.editor.commands.redo(),
+            'Mod-y': () => this.editor.commands.redo(),
+            'Mod-Shift-x': () => this.editor.commands.toggleStrike(),
+            'Mod-Shift-h': () => this.editor.commands.toggleHighlight(),
+            'Mod-Shift-7': () => this.editor.commands.toggleOrderedList(),
+            'Mod-Shift-8': () => this.editor.commands.toggleBulletList(),
+            'Mod-Shift-9': () => this.editor.commands.toggleTaskList(),
+            'Mod-Shift-b': () => this.editor.commands.toggleBlockquote(),
+            'Mod-Alt-c': () => this.editor.commands.toggleCodeBlock(),
+            'Mod-Alt-0': () => this.editor.commands.setParagraph(),
+            'Mod-\\': () => this.editor.chain().focus().unsetAllMarks().clearNodes().run(),
+            'Mod-k': () => {
+                const prev = this.editor.getAttributes('link').href || '';
+                const url = window.prompt('URL du lien (laisser vide pour retirer) :', prev);
+                if (url === null) return true;
+                const trimmed = url.trim();
+                if (!trimmed) {
+                    return this.editor.chain().focus().extendMarkRange('link').unsetLink().run();
+                }
+                const safe = /^https?:\/\/|^mailto:|^\/|^#/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+                return this.editor.chain().focus().extendMarkRange('link').setLink({ href: safe }).run();
+            },
+        };
+    },
+});
+
+/**
  * The blocks of the canvas, the ones of Avatawork's block editor: headings
  * 1 to 3, lists, checklists, quote, code, divider, link, highlight and tables.
  */
 export function wordExtensions() {
     return [
-        StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: true } }),
+        StarterKit.configure({
+            heading: { levels: [1, 2, 3] },
+            link: { openOnClick: false, autolink: true },
+            undoRedo: { depth: 200, newGroupDelay: 350 },
+        }),
         TaskList,
         TaskItem.configure({ nested: true }),
         Highlight,
@@ -19,6 +61,7 @@ export function wordExtensions() {
         TableKit.configure({ table: { resizable: false } }),
         // The screenshots of the scenario; the page keeps only those of this site.
         Image.configure({ allowBase64: false }),
+        DocumentShortcuts,
     ];
 }
 

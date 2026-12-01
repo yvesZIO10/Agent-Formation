@@ -132,6 +132,7 @@ class WorkspaceKnowledge
             . ' i.rag_status, i.rag_error, i.chunk_count, i.published_version, i.active, i.pinned, i.learner_visible,'
             . ' i.synced_at, i.created_at, i.updated_at,'
             . ' COALESCE(LENGTH(i.extracted_text), 0) AS text_length,'
+            . " LEFT(COALESCE(NULLIF(i.draft_text, ''), i.extracted_text, ''), 900) AS preview_source,"
             . " CASE WHEN i.kind = 'sop' AND i.draft_text IS NOT NULL AND i.draft_text != COALESCE(i.extracted_text, '') THEN 1 ELSE 0 END AS has_unpublished_changes,"
             . ' u.first_name AS creator_first, u.last_name AS creator_last'
             . ' FROM kb_item i LEFT JOIN user u ON u.id = i.created_by'
@@ -1670,7 +1671,70 @@ class WorkspaceKnowledge
             'synced_at' => $row['synced_at'] === null ? null : (string) $row['synced_at'],
             'created_at' => (string) $row['created_at'],
             'updated_at' => (string) $row['updated_at'],
+            'preview_lines' => self::extractPreviewLines(
+                (string) ($row['preview_source'] ?? ''),
+                (string) ($row['description'] ?? ''),
+            ),
         ];
+    }
+
+    /**
+     * Extract up to 6 clean, entity-decoded preview lines from Markdown/extracted text
+     * for the Claude Artifacts–style two-sheet paper miniature on Knowledge Base cards.
+     *
+     * @return list<array{type: string, text: string}>
+     */
+    private static function extractPreviewLines(string $source, string $fallbackDescription = ''): array
+    {
+        $raw = trim($source) !== '' ? $source : $fallbackDescription;
+        if (trim($raw) === '') {
+            return [];
+        }
+
+        $out = [];
+        $inFence = false;
+        foreach (preg_split('/\r\n|\r|\n/', $raw) ?: [] as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '') {
+                continue;
+            }
+            if (str_starts_with($trimmed, '```')) {
+                $inFence = !$inFence;
+                continue;
+            }
+            if ($inFence || preg_match('/^[-*_]{3,}$/', $trimmed) === 1 || str_starts_with($trimmed, '![') || str_starts_with($trimmed, '|')) {
+                continue;
+            }
+
+            $type = 'p';
+            if (preg_match('/^#{1,4}\s+(.+)$/', $trimmed, $m) === 1) {
+                $type = 'h';
+                $trimmed = $m[1];
+            } elseif (preg_match('/^(?:[-*+]\s+\[[ xX]\]|[-*+]|\d+\.)\s+(.+)$/', $trimmed, $m) === 1) {
+                $type = 'li';
+                $trimmed = $m[1];
+            } elseif (str_starts_with($trimmed, '>')) {
+                $trimmed = ltrim(substr($trimmed, 1));
+            }
+
+            $clean = preg_replace('/\[([^\]]+)\]\([^)]+\)/', '$1', $trimmed) ?? $trimmed;
+            $clean = preg_replace('/[*_`~]+/', '', $clean) ?? $clean;
+            $clean = html_entity_decode($clean, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $clean = trim(preg_replace('/\s+/', ' ', $clean) ?? $clean);
+            if ($clean === '' || mb_strlen($clean) < 2) {
+                continue;
+            }
+
+            $out[] = [
+                'type' => $type,
+                'text' => mb_strlen($clean) > 84 ? mb_substr($clean, 0, 81) . '…' : $clean,
+            ];
+            if (count($out) >= 6) {
+                break;
+            }
+        }
+
+        return $out;
     }
 
     /**
