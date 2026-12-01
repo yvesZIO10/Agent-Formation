@@ -80,25 +80,25 @@
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* One stark editorial ink at four strengths, warm stone paper & crisp 1px rails, and Flame Orange as the surgical brand accent. */
+/* Claude warm alabaster & parchment light mode tokens (#F5F4ED ground, #FAF9F5 surface, #F0EEE6 secondary, #141413 warm ink). */
 :root {
-  --ground: #f8f7f4;
-  --surface: #ffffff;
-  --surface-2: #f1f0eb;
-  --surface-hover: #f4f3ee;
-  --label-1: #111111;
-  --label-2: #57554f;
-  --label-3: #78756e;
-  --label-4: #a3a098;
-  --fill-1: rgb(17 17 17 / 0.035);
-  --fill-1-hover: rgb(17 17 17 / 0.065);
-  --fill-2: rgb(17 17 17 / 0.06);
-  --fill-2-hover: rgb(17 17 17 / 0.095);
-  --fill-3: rgb(17 17 17 / 0.16);
-  --fill-4: rgb(17 17 17 / 0.26);
-  --hairline: #e8e7e2;
-  --stroke: #e2e0da;
-  --separator: #d5d3cc;
+  --ground: #f5f4ed;
+  --surface: #faf9f5;
+  --surface-2: #f0eee6;
+  --surface-hover: #eceae1;
+  --label-1: #141413;
+  --label-2: #5e5d59;
+  --label-3: #73726c;
+  --label-4: #9c9a92;
+  --fill-1: rgb(20 20 19 / 0.04);
+  --fill-1-hover: rgb(20 20 19 / 0.07);
+  --fill-2: rgb(20 20 19 / 0.065);
+  --fill-2-hover: rgb(20 20 19 / 0.10);
+  --fill-3: rgb(20 20 19 / 0.16);
+  --fill-4: rgb(20 20 19 / 0.26);
+  --hairline: rgb(31 30 29 / 0.09);
+  --stroke: rgb(31 30 29 / 0.14);
+  --separator: rgb(31 30 29 / 0.22);
   --accent: #fa5d19;
   --on-accent: #ffffff;
   --danger: #dc2626;
