@@ -36,6 +36,15 @@
 .mini-pulse { animation: mini-pulse 1.6s ease-in-out infinite; }
 .mini-ring { animation: mini-ring 2.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
 
+/* The update by chapter: a line scans the chapters, and each verdict shows once the line has passed. */
+@keyframes mini-scan { 0% { top: 0; opacity: 1; } 50% { top: 100%; opacity: 1; } 56%, 100% { top: 100%; opacity: 0; } }
+@keyframes mini-late { 0% { opacity: 0; } 4%, 92% { opacity: 1; } 100% { opacity: 0; } }
+.mini-scan { top: 0; animation: mini-scan 8s linear infinite; }
+.mini-late { animation: mini-late 8s linear infinite backwards; }
+
+/* Before the thread reaches a step, the pieces of its drawing wait at their start. */
+.mini-wait .mini-in { animation-play-state: paused; }
+
 /* Off screen, nothing runs. */
 .mini-paused, .mini-paused * { animation-play-state: paused !important; }
 
@@ -69,8 +78,8 @@
 .landing-marquee-row { transform: translate3d(var(--shift, 0px), 0, 0); will-change: transform; }
 
 @media (prefers-reduced-motion: reduce) {
-  .mini-in, .mini-turn3, .mini-cursor, .mini-click, .mini-type, .mini-progress, .mini-wave, .mini-pulse, .mini-ring, .landing-tab-timer { animation: none; }
+  .mini-in, .mini-turn3, .mini-cursor, .mini-click, .mini-type, .mini-progress, .mini-wave, .mini-pulse, .mini-ring, .mini-scan, .mini-late, .landing-tab-timer { animation: none; }
   .mini-turn-first { opacity: 1; }
-  .mini-click, .mini-ring { opacity: 0; }
+  .mini-click, .mini-ring, .mini-scan { opacity: 0; }
   .landing-marquee-row { transform: none; }
 }
