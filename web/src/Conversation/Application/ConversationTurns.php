@@ -755,61 +755,78 @@ class ConversationTurns
                 if (!is_array($decoded) || !is_array($decoded['preview_keys'] ?? null)) {
                     continue;
                 }
-                $keys = $decoded['preview_keys'];
-                unset($decoded['preview_keys']);
-                $cleanJson = json_encode($decoded, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                 if ([$i, $j] !== $latestPos || $this->mediaStore === null) {
-                    $history[$i]['content'][$j]['content'] = $cleanJson;
+                    unset($decoded['preview_keys']);
+                    $history[$i]['content'][$j]['content'] = json_encode($decoded, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                     continue;
                 }
-                $parts = [['type' => 'text', 'text' => $cleanJson]];
-                $frames = [];
-                foreach (array_slice($keys, 0, 24) as $frame) {
-                    if (!is_array($frame) || !is_string($frame['key'] ?? null)) {
-                        continue;
-                    }
-                    $raw = $this->mediaStore->read($frame['key']);
-                    if ($raw === '') {
-                        continue;
-                    }
-                    $frames[] = ['scene' => (int) ($frame['scene'] ?? (count($frames) + 1)), 'raw' => $raw];
-                }
-                if (count($frames) <= 6) {
-                    foreach ($frames as $frame) {
-                        [$imgBytes, $mime] = self::optimizeVisionFrame($frame['raw']);
-                        if ($imgBytes === null) {
-                            continue;
-                        }
-                        $parts[] = ['type' => 'text', 'text' => "Capture réelle rendue — Instant/Scène {$frame['scene']} :"];
-                        $parts[] = ['type' => 'image', 'source' => [
-                            'type' => 'base64',
-                            'media_type' => $mime,
-                            'data' => base64_encode($imgBytes),
-                        ]];
-                    }
-                } else {
-                    // Pack 7..16 frames into 2x2 sheets (<=4 images) or 17..24 frames into 2 crisp 4x3 aspect-preserving sheets.
-                    $perSheet = count($frames) > 16 ? 12 : 4;
-                    foreach (array_chunk($frames, $perSheet) as $chunk) {
-                        [$sheetBytes, $mime] = self::buildContactSheet($chunk);
-                        if ($sheetBytes === null) {
-                            continue;
-                        }
-                        $first = $chunk[0]['scene'];
-                        $last = $chunk[array_key_last($chunk)]['scene'];
-                        $parts[] = ['type' => 'text', 'text' => "Planche contact réelle (instants #{$first} à #{$last}, gauche→droite, haut→bas) :"];
-                        $parts[] = ['type' => 'image', 'source' => [
-                            'type' => 'base64',
-                            'media_type' => $mime,
-                            'data' => base64_encode($sheetBytes),
-                        ]];
-                    }
-                }
-                $history[$i]['content'][$j]['content'] = count($parts) > 1 ? $parts : $cleanJson;
+                $history[$i]['content'][$j]['content'] = self::buildVisionParts($this->mediaStore, $decoded);
             }
         }
 
         return $history;
+    }
+
+    /**
+     * Converts a tool result payload containing `preview_keys` into multimodal Vision blocks
+     * (individual JPEG frames up to 6, or labeled aspect-preserving contact sheets up to 24).
+     * Shared identically between Creator Chat (`ConversationTurns`) and `AgentRuntime`.
+     *
+     * @param array<string,mixed> $decoded
+     * @return string|list<array<string,mixed>>
+     */
+    public static function buildVisionParts(MediaStore $store, array $decoded): string|array
+    {
+        $keys = is_array($decoded['preview_keys'] ?? null) ? $decoded['preview_keys'] : [];
+        unset($decoded['preview_keys']);
+        $cleanJson = json_encode($decoded, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        if ($keys === []) {
+            return $cleanJson;
+        }
+        $parts = [['type' => 'text', 'text' => $cleanJson]];
+        $frames = [];
+        foreach (array_slice($keys, 0, 24) as $frame) {
+            if (!is_array($frame) || !is_string($frame['key'] ?? null)) {
+                continue;
+            }
+            $raw = $store->read($frame['key']);
+            if ($raw === '') {
+                continue;
+            }
+            $frames[] = ['scene' => (int) ($frame['scene'] ?? (count($frames) + 1)), 'raw' => $raw];
+        }
+        if (count($frames) <= 6) {
+            foreach ($frames as $frame) {
+                [$imgBytes, $mime] = self::optimizeVisionFrame($frame['raw']);
+                if ($imgBytes === null) {
+                    continue;
+                }
+                $parts[] = ['type' => 'text', 'text' => "Capture réelle rendue — Instant/Scène {$frame['scene']} :"];
+                $parts[] = ['type' => 'image', 'source' => [
+                    'type' => 'base64',
+                    'media_type' => $mime,
+                    'data' => base64_encode($imgBytes),
+                ]];
+            }
+        } else {
+            $perSheet = count($frames) > 16 ? 12 : 4;
+            foreach (array_chunk($frames, $perSheet) as $chunk) {
+                [$sheetBytes, $mime] = self::buildContactSheet($chunk);
+                if ($sheetBytes === null) {
+                    continue;
+                }
+                $first = $chunk[0]['scene'];
+                $last = $chunk[array_key_last($chunk)]['scene'];
+                $parts[] = ['type' => 'text', 'text' => "Planche contact réelle (instants #{$first} à #{$last}, gauche→droite, haut→bas) :"];
+                $parts[] = ['type' => 'image', 'source' => [
+                    'type' => 'base64',
+                    'media_type' => $mime,
+                    'data' => base64_encode($sheetBytes),
+                ]];
+            }
+        }
+
+        return count($parts) > 1 ? $parts : $cleanJson;
     }
 
     /** @return array{0:?string,1:string} */
@@ -1072,7 +1089,8 @@ class ConversationTurns
             'fetch_stock_media' => 'Sélection de photos réelles…',
             'ask_questions' => 'Préparation de quelques questions…',
             'search_style_references' => 'Exploration de directions artistiques…',
-            'edit_video' => 'Ajustement de la voix off et des sous-titres…',
+            'inspect_recorded_video' => 'Inspection visuelle de la vidéo enregistrée…',
+            'edit_video' => 'Retouche de la vidéo et des effets visuels…',
             'retouch_in_openscreen' => 'Envoi des retouches au poste de montage…',
             'create_training_request' => 'Création de la demande de tutoriel…',
             'get_job_status' => 'Vérification de l\'avancement…',
@@ -1293,6 +1311,49 @@ class ConversationTurns
         $this->events->append($conversation, 'note', ['message_id' => (string) $message->getId(), 'text' => $text]);
 
         return $message;
+    }
+
+    /**
+     * Queues a server-generated autonomous proposal (e.g. PostProductionDirector's
+     * `mount_video` card after desktop capture) with a pending Criterion 14 confirmation
+     * button. The creator sees the explanation + live annotated preview card and decides
+     * with 1 click (or ignores it by typing in the thread).
+     *
+     * @param array<string,mixed> $input
+     */
+    public function queueProposedToolCall(
+        ConversationEntity $conversation,
+        string $text,
+        string $toolName,
+        array $input,
+        string $model,
+    ): ConversationToolCallEntity {
+        $toolUseId = 'auto_' . bin2hex(random_bytes(10));
+        $blocks = [];
+        if (trim($text) !== '') {
+            $blocks[] = ['type' => 'text', 'text' => trim($text)];
+        }
+        $blocks[] = [
+            'type' => 'tool_use',
+            'id' => $toolUseId,
+            'name' => $toolName,
+            'input' => $input === [] ? new \stdClass() : $input,
+        ];
+
+        $message = $this->message($conversation, MessageRole::ASSISTANT, $blocks, MessageStatus::WAITING);
+        $message->finish($blocks, MessageStatus::WAITING, $model, 0, 0);
+
+        $call = new ConversationToolCallEntity($message, $toolUseId, $toolName, $input, true);
+        $this->em->persist($call);
+        $conversation->touch();
+        $this->em->flush();
+
+        if (trim($text) !== '') {
+            $this->events->append($conversation, 'note', ['message_id' => (string) $message->getId(), 'text' => trim($text)]);
+        }
+        $this->events->append($conversation, 'confirmation', $this->callView($call));
+
+        return $call;
     }
 
     /** @param list<array<string,mixed>> $content */

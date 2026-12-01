@@ -30,6 +30,8 @@ const DRAFT_LABELS = {
     draft_2d_scene: 'Mise en scène et aperçu de la séquence…',
     draft_2d_video: 'Composition des scènes, rendu des aperçus clés et audit visuel…',
     render_2d_video: 'Lancement du rendu vidéo final…',
+    inspect_recorded_video: 'Inspection des captures de la vidéo…',
+    edit_video: 'Préparation des retouches et effets visuels…',
     mount_video: 'Lancement du montage vidéo…',
 };
 

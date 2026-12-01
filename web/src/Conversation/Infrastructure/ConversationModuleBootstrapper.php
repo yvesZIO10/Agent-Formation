@@ -18,6 +18,7 @@ use Conversation\Application\Tools\CheckSoftwareUpdatesTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\FindTutorialsTool;
 use Conversation\Application\Tools\GetReplayDiffTool;
+use Conversation\Application\Tools\InspectRecordedVideoTool;
 use Conversation\Application\Tools\ListAppEndpointsTool;
 use Conversation\Application\Tools\PublishCourseTool;
 use Conversation\Application\Tools\ReadCourseTool;
@@ -70,6 +71,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         StartRecordingTool::class,
         WriteDocumentTool::class,
         ReadDocumentTool::class,
+        InspectRecordedVideoTool::class,
         EditVideoTool::class,
         MountVideoTool::class,
         RetouchInOpenScreenTool::class,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Application\Agent;
 
+use Agent\Infrastructure\MediaStore;
 use Ai\Application\LlmGateway;
 use Closure;
 use Conversation\Application\ConversationTurns;
@@ -34,6 +35,7 @@ class AgentRuntime
         private LlmGateway $llm,
         private CapabilityRegistry $registry,
         private SecurityAuditTrail $audit,
+        private ?MediaStore $mediaStore = null,
     ) {
     }
 
@@ -270,9 +272,16 @@ class AgentRuntime
                     'result' => $result,
                 ]);
 
-                $content = $toolName === 'memory' && is_string($result['output'] ?? null)
-                    ? $result['output']
-                    : json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                if ($toolName === 'memory' && is_string($result['output'] ?? null)) {
+                    $content = $result['output'];
+                } elseif (!$failed && is_array($result['preview_keys'] ?? null) && $this->mediaStore !== null) {
+                    $content = ConversationTurns::buildVisionParts($this->mediaStore, $result);
+                } else {
+                    if (isset($result['preview_keys'])) {
+                        unset($result['preview_keys']);
+                    }
+                    $content = json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                }
 
                 $toolResults[] = [
                     'type' => 'tool_result',

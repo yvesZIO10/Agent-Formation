@@ -236,7 +236,14 @@ class MediaAssets
             return [];
         }
         $awaited = [];
-        foreach ($asset->getSteps() ?? [] as $step) {
+        foreach ($asset->getSteps() ?? [] as $stepKey => $step) {
+            if ($stepKey === '_telemetry' && is_string($step['file'] ?? null)) {
+                $name = $step['file'];
+                if ($this->store->size($asset->prefix() . 'hls/' . $name) === null) {
+                    $awaited[] = ['name' => $name, 'url' => $this->store->putUrl($asset->prefix() . 'hls/' . $name, self::PART_URL_SECONDS, public: true)];
+                }
+                continue;
+            }
             foreach (['before', 'after'] as $side) {
                 $name = $step[$side] ?? null;
                 if (is_string($name) && $this->store->size($asset->prefix() . 'hls/' . $name) === null) {
@@ -288,6 +295,10 @@ class MediaAssets
             if ($step !== []) {
                 $kept[(string) $c['step']] = $step;
             }
+        }
+
+        if (in_array('telemetry.json', $names, true)) {
+            $kept['_telemetry'] = ['file' => 'telemetry.json'];
         }
 
         return $kept;

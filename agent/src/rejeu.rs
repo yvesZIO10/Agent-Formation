@@ -324,7 +324,7 @@ pub fn sur_regle(debuts: &[(usize, f64, Option<f64>)], decalage: f64, duree: f64
 
 /// Raccourcit les attentes du regard. Le premier clic cale notre horloge sur celle de la vidéo ;
 /// sans clic, `startedAt` d'OpenScreen sert de repère. Rend le temps retiré et les chapitres de la vidéo montée.
-fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapitre>, u64, Vec<Plage>), String> {
+fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapitre>, u64, Vec<Plage>, Value), String> {
     let (plages, premier_clic) = (&mesures.plages, mesures.premier_clic);
     let decalage = match (premier_clic_video(&prise.video_path), premier_clic) {
         (Some(video), Some(nous)) => video - nous,
@@ -346,7 +346,28 @@ fn monter(mcp: &Mcp, prise: &Prise, mesures: &Mesures) -> Result<(f64, Vec<Chapi
     }
     let duree_ms = sur_export(prise.duration_sec, &trims, &vitesses).round() as u64;
     let regle = sur_regle(&mesures.debuts, decalage, prise.duration_sec);
-    Ok((attentes.iter().map(|(a, b)| b - a).sum(), chapitres, duree_ms, regle))
+    let events: Vec<Value> = mesures
+        .telemetrie
+        .iter()
+        .map(|ev| {
+            let t_ms = (sur_export((ev.t_s + decalage).max(0.0), &trims, &vitesses).round() as u64).min(duree_ms);
+            let mut obj = json!({"step": ev.step, "kind": ev.kind, "t_ms": t_ms});
+            if let (Some(x), Some(y)) = (ev.x, ev.y) {
+                obj["x"] = json!((x * 10000.0).round() / 10000.0);
+                obj["y"] = json!((y * 10000.0).round() / 10000.0);
+            }
+            if let (Some(x2), Some(y2)) = (ev.x2, ev.y2) {
+                obj["x2"] = json!((x2 * 10000.0).round() / 10000.0);
+                obj["y2"] = json!((y2 * 10000.0).round() / 10000.0);
+            }
+            if let Some(k) = &ev.key {
+                obj["key"] = json!(k);
+            }
+            obj
+        })
+        .collect();
+    let telemetry = json!({"version": 1, "duration_ms": duree_ms, "events": events});
+    Ok((attentes.iter().map(|(a, b)| b - a).sum(), chapitres, duree_ms, regle, telemetry))
 }
 
 #[derive(Serialize)]
@@ -426,6 +447,20 @@ pub struct Essai<'a> {
     pub prises: usize,
 }
 
+/// Un événement d'interaction sanitisé pour la post-production autonome (Chantier 2).
+/// Ne stocke JAMAIS les saisies clavier (`Action::Type`) afin d'éviter toute fuite de secret/mot de passe.
+#[derive(Clone, Debug)]
+struct TelemetrieBrute {
+    step: usize,
+    kind: &'static str,
+    t_s: f64,
+    x: Option<f64>,
+    y: Option<f64>,
+    x2: Option<f64>,
+    y2: Option<f64>,
+    key: Option<String>,
+}
+
 #[derive(Default)]
 struct Mesures {
     usage: Usage,
@@ -438,6 +473,8 @@ struct Mesures {
     vols: usize,
     /// Pour le guide, au film seulement : les captures et le point de chaque étape jouée.
     cliches: Vec<(usize, Cliche)>,
+    /// Télémétrie sanitisée des gestes (clics, glissers, raccourcis clavier uniquement — jamais de texte saisi).
+    telemetrie: Vec<TelemetrieBrute>,
 }
 
 fn tourner(
@@ -458,11 +495,12 @@ fn tourner(
     let debut = Instant::now();
     let mut journal = File::create(e.dossier.join("journal.jsonl")).map_err(banc)?;
     let mut regards = 0;
-    let Mesures { usage, regard, secondes, plages, debuts, premier_clic, vols, cliches } = mesures;
+    let Mesures { usage, regard, secondes, plages, debuts, premier_clic, vols, cliches, telemetrie } = mesures;
     let vus = Cell::new(0);
     // Le dernier regard, l'écran juste avant le geste suivant ; et celui d'avant le dernier geste, pour l'écart.
     let (vu, avant) = (RefCell::new(None::<Image>), RefCell::new(None::<Image>));
     let cliches = RefCell::new(cliches);
+    let telemetrie = RefCell::new(telemetrie);
     let phase = if e.openscreen.is_some() { "recording" } else { "repetition" };
     let numero = Cell::new(0);
 
@@ -559,6 +597,21 @@ fn tourner(
             let nom = format!("avant_{rang}.jpg");
             fs::write(e.dossier.join(&nom), jpeg(&image, QUALITE_JPEG)).map_err(banc)?;
             let point = clic.map(|_| [fraction(vue.x, image.w), fraction(vue.y, image.h)]);
+            let end_point = matches!(etape.action, Action::LeftClickDrag)
+                .then(|| [fraction(vue.x2, image.w), fraction(vue.y2, image.h)]);
+            let key = matches!(etape.action, Action::Key)
+                .then(|| etape.valeur.trim().chars().take(24).collect::<String>())
+                .filter(|k| !k.is_empty());
+            telemetrie.borrow_mut().push(TelemetrieBrute {
+                step: rang,
+                kind: etape.action.nom(),
+                t_s: clic.unwrap_or(debut_geste),
+                x: point.map(|p| p[0]),
+                y: point.map(|p| p[1]),
+                x2: end_point.map(|p| p[0]),
+                y2: end_point.map(|p| p[1]),
+                key,
+            });
             let mut cliches = cliches.borrow_mut();
             cliches.retain(|(step, _)| *step != rang); // un geste refait remplace le premier
             cliches.push((rang, Cliche { point, avant: Some(nom), ..Cliche::default() }));
@@ -578,10 +631,11 @@ fn tourner(
 fn exporter(mcp: &Mcp, prise: &Prise, mesures: &Mesures, sortie: &Path) -> Export {
     let debut = Instant::now();
     let (mut coupe, mut chapitres, mut duree_ms, mut openscreen) = (0.0, Vec::new(), 0, None);
-    let resultat = monter(mcp, prise, mesures).and_then(|(c, ch, d, steps)| {
+    let resultat = monter(mcp, prise, mesures).and_then(|(c, ch, d, steps, telemetry)| {
         (coupe, chapitres, duree_ms) = (c, ch, d);
         let (project_id, video_path) = (prise.project_id.clone(), prise.video_path.clone());
         openscreen = Some(Projet { project_id, video_path, steps, annotations: vec![] });
+        let _ = fs::write(sortie.with_file_name("telemetry.json"), telemetry.to_string());
         mcp.exporter(&prise.project_id, sortie)
     });
     let octets = fs::metadata(sortie).map(|m| m.len()).unwrap_or(0);

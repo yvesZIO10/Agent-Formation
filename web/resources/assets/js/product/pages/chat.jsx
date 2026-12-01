@@ -25,7 +25,7 @@ import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
 const VIDEO_READY = 'La vidéo est prête';
 /** Video production tools whose draft, preview, and final playback live in the Canvas panel. */
-const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'fetch_stock_media', 'generate_scene_images', 'generate_scene_videos', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'mount_video'];
+const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'fetch_stock_media', 'generate_scene_images', 'generate_scene_videos', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'inspect_recorded_video', 'edit_video', 'mount_video'];
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tooltip } from '../ui/tooltip';
 
@@ -61,6 +61,7 @@ const toolLabels = () => ({
     send_to_learners: __('Send to the employees'),
     post_announcement: __('Publish the announcement'),
     open_questions: __('Questions waiting'),
+    inspect_recorded_video: 'Vidéo enregistrée inspectée',
     edit_video: __('Video retouched'),
     mount_video: __('Mount the video'),
     retouch_in_openscreen: __('Retouch in OpenScreen'),
@@ -502,7 +503,11 @@ function MountOfCard({ call, video, workspace, onOpen }) {
     const frames = Array.isArray(retouch?.frames) ? retouch.frames : [];
     const images = is2d && frames.length > 0
         ? frames.map((url, i) => [url, __('Frame :n', { n: i + 1 })])
-        : [retouch?.title_url && [retouch.title_url, __('Title screen')], retouch?.caption_url && [retouch.caption_url, __('Subtitles')]].filter(Boolean);
+        : [
+            ...frames.map((url, i) => [url, __('Frame :n', { n: i + 1 })]),
+            retouch?.title_url && [retouch.title_url, __('Title screen')],
+            retouch?.caption_url && [retouch.caption_url, __('Subtitles')],
+        ].filter(Boolean);
     const previewStrip = images.slice(0, 4);
     const note = call.input?.summary || call.input?.changes;
     const openCanvas = () => onOpen?.({ kind: 'video', mediaId: video?.id });

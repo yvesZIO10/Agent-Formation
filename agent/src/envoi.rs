@@ -77,8 +77,11 @@ pub fn envoyer(liaison: &Liaison, envoi: &Envoi, mettre: Mettre) -> Issue {
         Ok(e) => e,
         Err(e) => return Issue::PlusTard(e),
     };
-    // Les captures du guide, nommées par les chapitres, sont dans le dossier de la vidéo.
-    let captures: Vec<&String> = envoi.chapitres.iter().flat_map(|c| c.cliche.fichiers()).collect();
+    // Les captures du guide (et la télémétrie sanitisée éventuelle) sont dans le dossier de la vidéo.
+    let mut captures: Vec<String> = envoi.chapitres.iter().flat_map(|c| c.cliche.fichiers().cloned()).collect();
+    if envoi.fichier.with_file_name("telemetry.json").is_file() {
+        captures.push("telemetry.json".into());
+    }
     let annonce = json!({"size": taille, "sha256": empreinte, "duration_ms": envoi.duree_ms, "chapters": envoi.chapitres,
         "captures": captures});
     let mut etat = match liaison.video(&envoi.execution, "annoncer", Some(annonce)) {

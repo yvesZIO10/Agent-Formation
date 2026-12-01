@@ -25,6 +25,7 @@ COPY assets/qa-audit.mjs /opt/hyperframes/qa-audit.mjs
 COPY assets/render-audio.mjs /opt/hyperframes/render-audio.mjs
 COPY assets/render-cinema.mjs /opt/hyperframes/render-cinema.mjs
 COPY assets/mix-audio.mjs /opt/hyperframes/mix-audio.mjs
+COPY assets/render-overlay.mjs /opt/hyperframes/render-overlay.mjs
 COPY assets/build-sfx.mjs /opt/hyperframes/build-sfx.mjs
 RUN node /opt/hyperframes/build-sfx.mjs /opt/hyperframes/sfx
 

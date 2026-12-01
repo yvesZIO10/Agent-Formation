@@ -8,24 +8,33 @@ use Agent\Application\Captions;
 use Agent\Application\MediaPlayback;
 use Agent\Application\Narrations;
 use Agent\Application\TrainingRequests;
+use Agent\Application\VisualEffects;
 use Agent\Domain\Entities\MediaAssetEntity;
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentToolInterface;
 use Ai\Application\Voice\Voices;
 use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Domain\Entities\TutorialEntity;
 use RuntimeException;
+use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 /**
  * A retouch of the filmed video in plain words, without filming again (lot 5,
- * E; retouches of 23/11): the title of its title screen, what the voice says,
- * the voice, its pace, a pause after a step, a step taken out, and how the
- * subtitles look. Nothing is mounted here: a change of title or subtitles
- * makes a preview in seconds, then mount_video, on a click, makes the montage.
+ * E; retouches of 23/11; Chantier 2 server-side visual effects): the title of
+ * its title screen, what the voice says, the voice, its pace, a pause after a
+ * step, a step taken out, how the subtitles look, AND declarative kinetic
+ * visual effects (arrows, callouts, spotlights, click ripples, smooth zooms,
+ * privacy blurs, keystroke HUDs, motion inserts, synced UI SFX).
+ * Nothing is mounted here: visual/title/subtitle edits generate a preview in
+ * seconds, then mount_video (1-click confirmation) performs the montage.
  */
-final class EditVideoTool extends TrainingTool
+final class EditVideoTool extends TrainingTool implements AgentToolInterface
 {
     public const MAX_TEXT = 1000;
     public const MAX_PAUSE_SECONDS = 10;
@@ -34,13 +43,13 @@ final class EditVideoTool extends TrainingTool
 
     public function __construct(
         TrainingRequests $requests,
-        WorkspaceMembershipRepositoryInterface $memberships,
+        private WorkspaceMembershipRepositoryInterface $workspaceMemberships,
         private MediaPlayback $playback,
         private Narrations $narrations,
         private Voices $voices,
         private EntityManagerInterface $em,
     ) {
-        parent::__construct($requests, $memberships);
+        parent::__construct($requests, $workspaceMemberships);
     }
 
     public function name(): string
@@ -53,11 +62,14 @@ final class EditVideoTool extends TrainingTool
         return [
             'name' => $this->name(),
             'description' => 'Retouche la vidéo filmée sans la refaire : le titre de son écran de titre, ce que la voix dit (introduction, une étape, conclusion), '
-                . "la voix, son rythme, une pause après une étape, une étape retirée ou remise, et l'allure des sous-titres (taille, couleur, fond, "
-                . "position, incrustés dans l'image ou dessinés par le lecteur, affichés ou masqués à l'ouverture). Rien n'est monté ici. "
-                . "Lis d'abord l'état avec get_job_status (partie voice_over). Après un changement de titre ou de sous-titres, un aperçu se prépare en quelques "
-                . 'secondes ; propose ensuite mount_video, dont la carte montre cet aperçu : seul le clic du créateur lance le montage.',
+                . "la voix, son rythme, une pause après une étape, une étape retirée ou remise, l'allure des sous-titres, ET des effets visuels animés "
+                . "rendus côté serveur (flèches courbes `arrow`, encarts `callout`, projecteurs `spotlight`, ondes de clic `ripple`, zooms fluides `zoom`, "
+                . "flous de confidentialité `blur`, badges raccourcis `keystroke`, cartes d'insertion `motion_insert`, ondes de clic automatiques `auto_click_ripples` "
+                . "et bruitages UI `sfx_enabled`). Rien n'est monté ici. "
+                . "Inspecte d'abord la vidéo avec inspect_recorded_video (ou get_job_status). Après un changement de titre, de sous-titres ou d'effets visuels, "
+                . 'un aperçu annoté se prépare en quelques secondes ; propose ensuite mount_video : seul le clic du créateur lance le montage.',
             'input_schema' => $this->schema([
+                'asset_id' => ['type' => 'string', 'description' => "Optionnel : UUID d'un MediaAsset précis de l'espace (sinon la vidéo du fil)."],
                 'title' => ['type' => 'string', 'description' => "Le titre de l'écran de titre et du tuto, " . self::TITLE_MAX . ' caractères au plus.'],
                 'texts' => [
                     'type' => 'array',
@@ -100,27 +112,102 @@ final class EditVideoTool extends TrainingTool
                         'shown' => ['type' => 'boolean', 'description' => "Pour le lecteur : affichés ou masqués à l'ouverture."],
                     ],
                 ],
+                'visual_effects' => [
+                    'type' => 'array',
+                    'maxItems' => VisualEffects::MAX_EFFECTS,
+                    'description' => 'Effets visuels animés à incruster au montage (coordonnées normalisées 0..1 ; privilégie `step` pour suivre automatiquement le timing des chapitres).',
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'kind' => ['type' => 'string', 'enum' => VisualEffects::KINDS],
+                            'step' => ['type' => 'integer', 'description' => "Numéro d'étape ciblée (recommandé pour caler automatiquement start_ms/end_ms sur le chapitre)."],
+                            'start_ms' => ['type' => 'integer', 'description' => 'Début explicite en ms (si pas de step).'],
+                            'end_ms' => ['type' => 'integer', 'description' => 'Fin explicite en ms.'],
+                            'at_ms' => ['type' => 'integer', 'description' => 'Instant précis en ms (pour ripple).'],
+                            'offset_ms' => ['type' => 'integer', 'description' => "Décalage en ms depuis le début de l'étape."],
+                            'duration_ms' => ['type' => 'integer', 'description' => "Durée de l'effet en ms."],
+                            'color' => ['type' => 'string', 'description' => 'Couleur d’accent optionnelle #RRGGBB (défaut : marque de l’espace).'],
+                            'from' => ['type' => 'array', 'items' => ['type' => 'number'], 'description' => 'Pour arrow : point de départ [x, y] (0..1).'],
+                            'to' => ['type' => 'array', 'items' => ['type' => 'number'], 'description' => 'Pour arrow : pointe cible [x, y] (0..1).'],
+                            'curved' => ['type' => 'boolean', 'description' => 'Pour arrow : flèche courbe élégante (défaut true).'],
+                            'label' => ['type' => 'string', 'description' => 'Courte étiquette optionnelle sur arrow ou spotlight.'],
+                            'x' => ['type' => 'number', 'description' => 'Coordonnée X (0..1) pour callout, ripple ou zoom.'],
+                            'y' => ['type' => 'number', 'description' => 'Coordonnée Y (0..1) pour callout, ripple ou zoom.'],
+                            'title' => ['type' => 'string', 'description' => 'Pour callout : titre court (max 90 car.).'],
+                            'body' => ['type' => 'string', 'description' => 'Pour callout : explication concise (max 180 car.).'],
+                            'badge' => ['type' => 'string', 'description' => 'Badge court optionnel pour callout ou motion_insert (ex. "Astuce", "Étape 2").'],
+                            'anchor' => ['type' => 'string', 'enum' => VisualEffects::ANCHORS, 'description' => 'Position de la carte callout autour du point.'],
+                            'box' => ['type' => 'array', 'items' => ['type' => 'number'], 'description' => 'Pour spotlight ou blur : rectangle [x, y, width, height] (0..1).'],
+                            'dim' => ['type' => 'number', 'description' => 'Pour spotlight : obscurcissement du fond (0.15..0.78).'],
+                            'radius' => ['type' => 'integer', 'description' => 'Pour spotlight : rayon des coins en px.'],
+                            'rings' => ['type' => 'integer', 'description' => 'Pour ripple : 1 à 3 anneaux concentriques.'],
+                            'scale' => ['type' => 'number', 'description' => 'Pour zoom : facteur de grossissement (1.1..2.4).'],
+                            'style' => ['type' => 'string', 'enum' => VisualEffects::BLUR_STYLES, 'description' => 'Pour blur : "blur" ou "mosaic".'],
+                            'keys' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Pour keystroke : 1 à 4 touches (ex. ["Ctrl", "S"]).'],
+                            'position' => ['type' => 'string', 'enum' => VisualEffects::KEY_POSITIONS, 'description' => 'Position du badge keystroke.'],
+                            'headline' => ['type' => 'string', 'description' => 'Pour motion_insert : titre principal.'],
+                            'subtitle' => ['type' => 'string', 'description' => 'Pour motion_insert : sous-titre optionnel.'],
+                        ],
+                        'required' => ['kind'],
+                    ],
+                ],
+                'append_visual_effects' => ['type' => 'boolean', 'description' => 'true : ajoute visual_effects aux effets déjà configurés ; false (défaut) : remplace la liste.'],
+                'clear_visual_effects' => ['type' => 'boolean', 'description' => 'true : supprime tous les effets visuels personnalisés.'],
+                'auto_click_ripples' => ['type' => 'boolean', 'description' => 'true : ajoute automatiquement une onde de clic discrète sur chaque clic filmé.'],
+                'sfx_enabled' => ['type' => 'boolean', 'description' => 'true : ajoute des bruitages UI subtils synchronisés aux clics et apparitions (normalisés -14 LUFS).'],
             ]),
         ];
     }
 
+    public function execute(AgentContext $context, array $input): array
+    {
+        if ($context->user === null) {
+            throw new RuntimeException('Seul un créateur authentifié peut retoucher une vidéo.');
+        }
+        if (!isset($input['asset_id']) && is_string($context->metadata['asset_id'] ?? null)) {
+            $input['asset_id'] = $context->metadata['asset_id'];
+        }
+
+        return $this->applyEdits($context->workspace, $context->user, $context->conversation, $input);
+    }
+
     protected function run(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
-        $request = $this->request($conversation);
-        $asset = $this->playback->ofRequest($request);
-        if ($asset === null || $asset->getStatus() !== MediaAssetEntity::READY) {
+        return $this->applyEdits($conversation->getWorkspace(), $user, $conversation, $input);
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private function applyEdits(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        ?ConversationEntity $conversation,
+        array $input,
+    ): array {
+        $role = $this->workspaceMemberships->roleOf($workspace, $user);
+        if ($role === null || $role === WorkspaceMembershipRole::LEARNER) {
+            throw new RuntimeException('Seul un créateur de cet espace peut retoucher une vidéo.');
+        }
+
+        $asset = $this->resolveAsset($workspace, $conversation, $input);
+        $request = $asset->getTrainingRequest();
+        if ($asset->getStatus() !== MediaAssetEntity::READY) {
             throw new RuntimeException("Il n'y a pas encore de vidéo prête pour cette demande.");
         }
+
+        $needsVoice = isset($input['texts']) || isset($input['voice']) || isset($input['tempo']);
         $provider = $this->voices->current();
-        if (!$provider->isConfigured()) {
-            throw new RuntimeException("Aucune voix off n'est réglée dans l'administration : la vidéo ne peut pas être remontée.");
+        if ($needsVoice && !$provider->isConfigured()) {
+            throw new RuntimeException("Aucune voix off n'est réglée dans l'administration : la voix ne peut pas être modifiée.");
         }
         if ($asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING && $asset->getAttempts() > 0) {
             throw new RuntimeException('Un montage est déjà en cours : attends le message qui dira qu’il est prêt, puis retouche.');
         }
 
         // The filmed steps: a montage, and a retouch, always start from them.
-        $steps = array_column($asset->getNarration()['filmed'] ?? $asset->getChapters(), 'step');
+        $steps = array_values(array_map('intval', array_column($asset->getNarration()['filmed'] ?? $asset->getChapters(), 'step')));
         $step = static function (mixed $n) use ($steps): int {
             if (!is_int($n) || !in_array($n, $steps, true)) {
                 throw new RuntimeException("La vidéo n'a pas d'étape " . (is_scalar($n) ? (string) $n : '?') . ' : ses étapes sont ' . implode(', ', $steps) . '.');
@@ -195,7 +282,7 @@ final class EditVideoTool extends TrainingTool
             $changed[] = "restore:{$n}";
         }
         $removed = array_values(array_unique($removed));
-        if (count($removed) >= count($steps)) {
+        if ($steps !== [] && count($removed) >= count($steps)) {
             throw new RuntimeException('Une vidéo garde au moins une étape.');
         }
         $edits['removed'] = $removed;
@@ -208,8 +295,37 @@ final class EditVideoTool extends TrainingTool
             $changed[] = 'captions';
             $preview = true;
         }
+        if (($input['clear_visual_effects'] ?? false) === true) {
+            $edits['visual_effects'] = [];
+            $changed[] = 'clear_visual_effects';
+            $preview = true;
+        }
+        if (isset($input['visual_effects'])) {
+            try {
+                $parsed = VisualEffects::read($input['visual_effects'], $steps);
+            } catch (InvalidArgumentException $e) {
+                throw new RuntimeException($e->getMessage(), previous: $e);
+            }
+            $existing = ($input['append_visual_effects'] ?? false) === true && is_array($edits['visual_effects'] ?? null)
+                ? $edits['visual_effects']
+                : [];
+            $merged = array_slice([...$existing, ...$parsed], 0, VisualEffects::MAX_EFFECTS);
+            $edits['visual_effects'] = $merged;
+            $changed[] = 'visual_effects:' . count($merged);
+            $preview = true;
+        }
+        if (isset($input['auto_click_ripples']) && is_bool($input['auto_click_ripples'])) {
+            $edits['auto_click_ripples'] = $input['auto_click_ripples'];
+            $changed[] = 'auto_click_ripples';
+            $preview = true;
+        }
+        if (isset($input['sfx_enabled']) && is_bool($input['sfx_enabled'])) {
+            $edits['sfx_enabled'] = $input['sfx_enabled'];
+            $changed[] = 'sfx_enabled';
+        }
+
         if ($changed === []) {
-            throw new RuntimeException('Rien à retoucher : donne un titre, un texte, une voix, un rythme, une pause, une étape ou un style de sous-titres.');
+            throw new RuntimeException('Rien à retoucher : donne un titre, un texte, une voix, un rythme, une pause, une étape, un style de sous-titres ou des effets visuels.');
         }
 
         $asset->narrate(['edits' => $edits] + $narration);
@@ -219,11 +335,42 @@ final class EditVideoTool extends TrainingTool
         $this->em->flush();
 
         return [
+            'asset_id' => (string) $asset->getId(),
             'changed' => $changed,
-            'next' => ($preview ? 'Un aperçu se prépare en quelques secondes (écran de titre, sous-titres). ' : '')
-                . 'Rien n’est encore monté : propose mount_video pour que le créateur voie la carte et lance le montage d’un clic, '
+            'preview_queued' => $preview,
+            'visual_effects' => VisualEffects::of($asset),
+            'next' => ($preview ? 'Un aperçu annoté se prépare en quelques secondes (écran de titre, sous-titres, effets visuels). ' : '')
+                . 'Rien n’est encore monté : propose mount_video pour que le créateur voie la carte avec l’aperçu et lance le montage d’un clic, '
                 . 'ou continue de retoucher avant.',
             'voice_over' => $this->narrations->summary($asset),
         ];
+    }
+
+    /** @param array<string,mixed> $input */
+    private function resolveAsset(WorkspaceEntity $workspace, ?ConversationEntity $conversation, array $input): MediaAssetEntity
+    {
+        $assetId = is_string($input['asset_id'] ?? null) ? trim($input['asset_id']) : '';
+        if ($assetId !== '' && preg_match('/\A[0-9a-f-]{36}\z/i', $assetId) === 1) {
+            $asset = $this->em->find(MediaAssetEntity::class, new Id($assetId));
+            if ($asset instanceof MediaAssetEntity && $asset->getWorkspace()->getId()->equals($workspace->getId())) {
+                // Attach the tutorial's request to the conversation if the thread didn't have one yet,
+                // so MountOfCard and VideoCanvas immediately display its preview frames!
+                if ($conversation !== null && $conversation->getTrainingRequest() === null) {
+                    $conversation->attach($asset->getTrainingRequest());
+                }
+
+                return $asset;
+            }
+            throw new RuntimeException('Vidéo introuvable dans cet espace.');
+        }
+        if ($conversation === null) {
+            throw new RuntimeException("Précise l'asset_id de la vidéo à retoucher.");
+        }
+        $asset = $this->playback->ofRequest($this->request($conversation));
+        if ($asset === null) {
+            throw new RuntimeException("Il n'y a pas encore de vidéo prête pour cette demande.");
+        }
+
+        return $asset;
     }
 }
