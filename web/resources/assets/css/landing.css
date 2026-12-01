@@ -1,0 +1,76 @@
+/* The landing page (pages/welcome): the motion of its illustrations and bands. Colours come from the tokens of product.css. */
+
+/* A piece enters once; its resting state is the visible one, so reduced motion shows the finished drawing. */
+@keyframes mini-in { from { opacity: 0; transform: translateY(8px); } }
+.mini-in { animation: mini-in 480ms cubic-bezier(0, 0, 0.2, 1) both; }
+
+/* One of three pieces lit in turn. */
+@keyframes mini-turn3 { 0%, 30% { opacity: 1; } 33.3%, 100% { opacity: 0; } }
+.mini-turn3 { opacity: 0; animation: mini-turn3 6s linear infinite; }
+
+/* The agent's pointer: to the field, a click, to the button, a click. */
+@keyframes mini-cursor {
+  0%, 8% { transform: translate(190px, 118px); }
+  30%, 46% { transform: translate(128px, 62px); }
+  68%, 86% { transform: translate(44px, 104px); }
+  100% { transform: translate(190px, 118px); }
+}
+@keyframes mini-click {
+  0%, 31% { opacity: 0; transform: scale(0.4); }
+  34% { opacity: 0.9; transform: scale(1); }
+  42%, 69% { opacity: 0; transform: scale(1.9); }
+  72% { opacity: 0.9; transform: scale(1); }
+  80%, 100% { opacity: 0; transform: scale(1.9); }
+}
+@keyframes mini-type { 0%, 36% { width: 0; } 50%, 100% { width: 100%; } }
+@keyframes mini-progress { from { width: 0; } to { width: 100%; } }
+@keyframes mini-wave { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@keyframes mini-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes mini-ring { from { opacity: 0.55; transform: scale(1); } to { opacity: 0; transform: scale(2.1); } }
+
+.mini-cursor { animation: mini-cursor 7s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+.mini-click { animation: mini-click 7s linear infinite; }
+.mini-type { animation: mini-type 7s linear infinite; }
+.mini-progress { animation: mini-progress 7s linear infinite; }
+.mini-wave { animation: mini-wave 900ms ease-in-out infinite; transform-origin: center; }
+.mini-pulse { animation: mini-pulse 1.6s ease-in-out infinite; }
+.mini-ring { animation: mini-ring 2.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+/* Off screen, nothing runs. */
+.mini-paused, .mini-paused * { animation-play-state: paused !important; }
+
+/* The time left before the next production shows by itself. */
+.landing-tab-timer { animation: mini-progress linear both; }
+
+/* A 1px ring that follows the pointer around the stage. */
+.landing-spot { position: relative; }
+.landing-spot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: radial-gradient(260px circle at var(--spot-x, 50%) var(--spot-y, -40%), var(--accent), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  transition: opacity 300ms;
+  z-index: 2;
+}
+.landing-spot:hover::before { opacity: 1; }
+
+/* The stage of the illustrations: a faint grid of points. */
+.landing-dots { background-image: radial-gradient(rgb(17 17 17 / 0.09) 1px, transparent 1px); background-size: 18px 18px; }
+[data-mode="dark"] .landing-dots { background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px); }
+
+/* The two rows of the software band drift with the scroll, in opposite directions. */
+.landing-marquee-row { transform: translate3d(var(--shift, 0px), 0, 0); will-change: transform; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mini-in, .mini-turn3, .mini-cursor, .mini-click, .mini-type, .mini-progress, .mini-wave, .mini-pulse, .mini-ring, .landing-tab-timer { animation: none; }
+  .mini-turn-first { opacity: 1; }
+  .mini-click, .mini-ring { opacity: 0; }
+  .landing-marquee-row { transform: none; }
+}

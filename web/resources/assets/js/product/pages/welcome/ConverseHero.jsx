@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUp, Clapperboard, GraduationCap, Radio } from 'lucide-react';
+import { ArrowUp, Clapperboard, Film, GraduationCap, Radio } from 'lucide-react';
 import { __ } from '../../../base/translate';
 import { boot, cn } from '../../lib';
 import { AscendParticlesCanvas } from './AscendParticlesCanvas';
@@ -19,6 +19,13 @@ const promptModes = () => [
         label: __('Filmed tutorial'),
         placeholder: __('Record a 2-minute tutorial showing how to create a credit note in Odoo with voice-over...'),
         defaultDraft: __('Turn a 2-minute software tutorial into a structured 3-module course with quiz and verifiable certificate.'),
+    },
+    {
+        id: 'capsule',
+        icon: Film,
+        label: __('Video capsule'),
+        placeholder: __('Make a 45-second animated capsule on warehouse safety for new hires, with voice-over and music...'),
+        defaultDraft: __('Create a 45-second animated capsule that welcomes new hires and gives the three safety reflexes of the warehouse.'),
     },
     {
         id: 'webinar',

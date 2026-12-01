@@ -8,6 +8,8 @@ import { useBasket } from './basket';
 import { MarketCourseCard } from './market';
 import { ConverseHero } from './welcome/ConverseHero';
 import { ConverseFeatures } from './welcome/ConverseFeatures';
+import { ConverseProductions } from './welcome/ConverseProductions';
+import { SoftwareMarquee } from './welcome/SoftwareMarquee';
 import { ConverseComparison } from './welcome/ConverseComparison';
 import { BracketBadge, HatchDivider } from './welcome/ConversePrimitives';
 
@@ -38,6 +40,16 @@ export function Welcome() {
         >
             {/* 1. Interactive Saffron Field WebGL Hero + Short Hook + Centered Chat Bar */}
             <ConverseHero />
+
+            <HatchDivider />
+
+            {/* The kinds of software the agent works in, drifting with the scroll */}
+            <SoftwareMarquee />
+
+            <HatchDivider />
+
+            {/* One prompt, four productions: the modes of the chat, each told in three drawings */}
+            <ConverseProductions />
 
             <HatchDivider />
 

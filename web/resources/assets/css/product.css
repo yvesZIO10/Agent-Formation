@@ -2,6 +2,8 @@
  * The meaning of every token is in docs/DESIGN.md. */
 @import "tailwindcss" source("../js/product");
 @plugin "@tailwindcss/typography";
+/* The motion of the landing page (pages/welcome). */
+@import "./landing.css";
 /* Inter Variable: all weights (100–900), optical size (14–32), and italic variants self-hosted. */
 @import "@fontsource-variable/inter/standard.css";
 @import "@fontsource-variable/inter/standard-italic.css";
