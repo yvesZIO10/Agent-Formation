@@ -96,20 +96,20 @@ export function ConverseProductions() {
     return (
         <section
             ref={section}
-            className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]"
+            className="bg-[#F8F7F4] text-[#111111] dark:bg-ground dark:text-label-1"
             id="productions" data-testid="landing-productions"
         >
             <div className="mx-auto max-w-6xl border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
                 <div className="mb-12 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('One prompt, four productions')}</BracketBadge>
-                        <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#111111] sm:text-5xl dark:text-[#F5F5F4]">
+                        <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#111111] sm:text-5xl dark:text-label-1">
                             {__('Say what you need,')}{' '}
                             <span className="text-[#FA5D19]">{__('it gets produced.')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
-                        <p className="text-sm leading-7 text-[#66645E] sm:text-base dark:text-[#A1A1AA]">
+                        <p className="text-sm leading-7 text-[#66645E] sm:text-base dark:text-label-2">
                             {__('The same chat makes a filmed tutorial, an animated capsule, a live webinar or a whole course. Pick a mode, describe, validate.')}
                         </p>
                     </div>
@@ -133,15 +133,15 @@ export function ConverseProductions() {
                                 className={cn(
                                     'relative grid content-start gap-2 whitespace-normal p-4 text-left transition-colors duration-150 sm:p-5',
                                     selected
-                                        ? 'bg-white dark:bg-[#121214]'
-                                        : 'bg-[#F8F7F4] hover:bg-white dark:bg-[#0A0A0B] dark:hover:bg-[#121214]',
+                                        ? 'bg-white dark:bg-surface'
+                                        : 'bg-[#F8F7F4] hover:bg-white dark:bg-ground dark:hover:bg-[#121214]',
                                 )}
                             >
-                                <span className={cn('inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em]', selected ? 'text-[#111111] dark:text-white' : 'text-[#66645E] dark:text-[#A1A1AA]')}>
+                                <span className={cn('inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em]', selected ? 'text-[#111111] dark:text-white' : 'text-[#66645E] dark:text-label-2')}>
                                     <Icon className={cn('size-4', selected && 'text-[#FA5D19]')} aria-hidden />
                                     {label}
                                 </span>
-                                <span className="hidden text-sm leading-6 text-[#66645E] sm:block dark:text-[#A1A1AA]">{text}</span>
+                                <span className="hidden text-sm leading-6 text-[#66645E] sm:block dark:text-label-2">{text}</span>
                                 <span className="absolute inset-x-0 bottom-0 h-0.5" aria-hidden="true">
                                     {selected && (
                                         <span
@@ -161,15 +161,15 @@ export function ConverseProductions() {
                     id="production-panel"
                     aria-labelledby={`production-tab-${current.id}`}
                     onPointerMove={onPointerMove}
-                    className="landing-spot rounded-b-2xl border border-[#E5E4DF] bg-white p-2 sm:p-3 dark:border-white/[0.1] dark:bg-[#121214]"
+                    className="landing-spot rounded-b-2xl border border-[#E5E4DF] bg-white p-2 sm:p-3 dark:border-white/[0.1] dark:bg-surface"
                 >
                     <p className="sr-only">{current.text}</p>
-                    <p className="px-2 pb-3 pt-1 text-sm leading-6 text-[#66645E] sm:hidden dark:text-[#A1A1AA]">{current.text}</p>
-                    <div key={current.id} className={cn('landing-dots rounded-xl border border-[#E5E4DF] bg-[#F8F7F4] p-3 sm:p-6 dark:border-white/[0.08] dark:bg-[#0B0B0C]', !seen && 'mini-paused')}>
+                    <p className="px-2 pb-3 pt-1 text-sm leading-6 text-[#66645E] sm:hidden dark:text-label-2">{current.text}</p>
+                    <div key={current.id} className={cn('landing-dots rounded-xl border border-[#E5E4DF] bg-[#F8F7F4] p-3 sm:p-6 dark:border-white/[0.08] dark:bg-black/20', !seen && 'mini-paused')}>
                         <Screen />
                     </div>
                     <ul className="flex flex-wrap items-center gap-2 px-2 pb-1 pt-3 sm:px-3">
-                        <li className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#66645E] dark:text-[#A1A1AA]">{__('You get')}</li>
+                        <li className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#66645E] dark:text-label-2">{__('You get')}</li>
                         {current.gives.map((give) => (
                             <li key={give} className="inline-flex items-center gap-1.5 border border-[#E5E4DF] bg-[#F8F7F4] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[#111111] dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-white/90">
                                 <span className="size-1.5 bg-[#FA5D19]" aria-hidden="true" />

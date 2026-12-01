@@ -95,17 +95,17 @@ export function Welcome() {
                 <>
                     <HatchDivider />
                     <section
-                        className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]"
+                        className="bg-[#F8F7F4] text-[#111111] dark:bg-ground dark:text-label-1"
                         data-testid="landing-featured-courses"
                     >
                         <div className="mx-auto grid max-w-6xl gap-8 border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-20 dark:border-white/[0.08]">
                             <div className="flex flex-wrap items-end justify-between gap-4">
                                 <div className="grid max-w-2xl gap-3">
                                     <BracketBadge>{__('Open e-learning')}</BracketBadge>
-                                    <h2 className="text-2xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-3xl dark:text-[#F5F5F4]">
+                                    <h2 className="text-2xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-3xl dark:text-label-1">
                                         {__('Discover courses published on the open storefront')}
                                     </h2>
-                                    <p className="text-sm text-[#66645E] dark:text-[#A1A1AA]">
+                                    <p className="text-sm text-[#66645E] dark:text-label-2">
                                         {__('Try free preview lessons right now and earn a verifiable certificate on completion.')}
                                     </p>
                                 </div>

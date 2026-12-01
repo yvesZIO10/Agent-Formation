@@ -87,7 +87,7 @@ export function BracketAction({ children, to, href, onClick, dark = false, class
 /** 45-degree diagonal architectural hatch separator from gethyper.ai. */
 export function HatchDivider() {
     return (
-        <div className="border-y border-[#E5E4DF] bg-[#F8F7F4] dark:border-white/[0.08] dark:bg-[#0A0A0B]" aria-hidden="true">
+        <div className="border-y border-[#E5E4DF] bg-[#F8F7F4] dark:border-white/[0.08] dark:bg-ground" aria-hidden="true">
             <div className="landing-hatch mx-auto h-7 max-w-6xl border-x border-[#E5E4DF] dark:border-white/[0.08]" />
         </div>
     );

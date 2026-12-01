@@ -36,17 +36,17 @@ export function ConverseFaq() {
     const [open, setOpen] = useState(0);
 
     return (
-        <section className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]" id="questions" data-testid="landing-faq">
+        <section className="bg-[#F8F7F4] text-[#111111] dark:bg-ground dark:text-label-1" id="questions" data-testid="landing-faq">
             <div className="mx-auto grid max-w-6xl gap-10 border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-12 lg:gap-12 dark:border-white/[0.08]">
                 <div className="flex flex-col gap-5 lg:col-span-5">
                     <BracketBadge>{__('Questions')}</BracketBadge>
-                    <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#111111] sm:text-5xl dark:text-[#F5F5F4]">
+                    <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#111111] sm:text-5xl dark:text-label-1">
                         {__('What people ask us')}{' '}
                         <span className="text-[#FA5D19]">{__('before they start.')}</span>
                     </h2>
                 </div>
 
-                <div className="overflow-hidden rounded-2xl border border-[#E5E4DF] bg-white lg:col-span-7 dark:border-white/[0.1] dark:bg-[#121214]">
+                <div className="overflow-hidden rounded-2xl border border-[#E5E4DF] bg-white lg:col-span-7 dark:border-white/[0.1] dark:bg-surface">
                     {questions().map(({ q, a }, i) => {
                         const on = open === i;
                         return (
@@ -61,7 +61,7 @@ export function ConverseFaq() {
                                         className="flex w-full items-center justify-between gap-4 whitespace-normal px-5 py-4 text-left text-base font-semibold tracking-tight transition-colors duration-150 hover:bg-[#F8F7F4] sm:px-6 dark:hover:bg-white/[0.03]"
                                     >
                                         <span>{q}</span>
-                                        <Plus className={cn('size-4 shrink-0 transition-transform duration-300', on ? 'rotate-45 text-[#FA5D19]' : 'text-[#66645E] dark:text-[#A1A1AA]')} aria-hidden />
+                                        <Plus className={cn('size-4 shrink-0 transition-transform duration-300', on ? 'rotate-45 text-[#FA5D19]' : 'text-[#66645E] dark:text-label-2')} aria-hidden />
                                     </button>
                                 </h3>
                                 <div
@@ -71,7 +71,7 @@ export function ConverseFaq() {
                                     className={cn('grid transition-[grid-template-rows] duration-300 ease-out', on ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}
                                 >
                                     <div className={cn('overflow-hidden', !on && 'invisible')}>
-                                        <p className="px-5 pb-5 text-sm leading-7 text-[#66645E] sm:px-6 dark:text-[#A1A1AA]">{a}</p>
+                                        <p className="px-5 pb-5 text-sm leading-7 text-[#66645E] sm:px-6 dark:text-label-2">{a}</p>
                                     </div>
                                 </div>
                             </div>

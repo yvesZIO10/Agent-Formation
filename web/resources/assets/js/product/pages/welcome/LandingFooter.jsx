@@ -3,7 +3,7 @@ import { __ } from '../../../base/translate';
 import { boot } from '../../lib';
 import { Logo } from '../../shell';
 
-const link = 'w-fit text-sm text-[#66645E] transition-colors duration-150 hover:text-[#111111] dark:text-[#A1A1AA] dark:hover:text-white';
+const link = 'w-fit text-sm text-[#66645E] transition-colors duration-150 hover:text-[#111111] dark:text-label-2 dark:hover:text-white';
 
 /** A link of the footer: inside the single-page app when `to`, a plain address otherwise. */
 function Item({ to, href, children }) {
@@ -28,14 +28,14 @@ function Column({ title, children }) {
  */
 export function LandingFooter() {
     return (
-        <footer className="mt-auto border-t border-[#E5E4DF] bg-[#F8F7F4] text-[#111111] dark:border-white/[0.08] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]" data-testid="landing-footer">
+        <footer className="mt-auto border-t border-[#E5E4DF] bg-[#F8F7F4] text-[#111111] dark:border-white/[0.08] dark:bg-ground dark:text-label-1" data-testid="landing-footer">
             <div className="mx-auto max-w-6xl overflow-hidden border-x border-[#E5E4DF] dark:border-white/[0.08]">
                 <div className="landing-dotband h-7 border-b border-[#E5E4DF] dark:border-white/[0.08]" aria-hidden="true" />
 
                 <div className="grid gap-10 px-4 py-14 sm:px-8 lg:grid-cols-12">
                     <div className="grid content-start gap-3 lg:col-span-5">
                         <Link to="/" className="justify-self-start"><Logo className="text-xl" /></Link>
-                        <p className="max-w-xs text-sm leading-6 text-[#66645E] dark:text-[#A1A1AA]">
+                        <p className="max-w-xs text-sm leading-6 text-[#66645E] dark:text-label-2">
                             {__('AI tutorial studio, interactive e-learning and live agents for companies.')}
                         </p>
                     </div>

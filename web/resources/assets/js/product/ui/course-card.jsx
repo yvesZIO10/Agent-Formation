@@ -231,12 +231,12 @@ export function CourseCardShell({
  */
 export function CourseCardPill({ tone = 'neutral', icon: Icon = null, children, className }) {
     const tones = {
-        neutral: 'border-stroke bg-surface/92 text-label-1 dark:border-white/15 dark:bg-[#121214]/90 dark:text-white',
+        neutral: 'border-stroke bg-surface/92 text-label-1 dark:border-white/15 dark:bg-surface/90 dark:text-white',
         primary: 'border-[#111111] bg-[#111111]/92 text-white [&>svg]:text-[#FA5D19] dark:border-[#FA5D19]/40 dark:bg-[#111111]/92',
-        success: 'border-success/35 bg-surface/95 text-success dark:bg-[#121214]/92',
-        warning: 'border-warning/35 bg-surface/95 text-warning dark:bg-[#121214]/92',
-        destructive: 'border-destructive/35 bg-surface/95 text-destructive dark:bg-[#121214]/92',
-        muted: 'border-stroke bg-surface/90 text-label-2 dark:border-white/15 dark:bg-[#121214]/88',
+        success: 'border-success/35 bg-surface/95 text-success dark:bg-surface/92',
+        warning: 'border-warning/35 bg-surface/95 text-warning dark:bg-surface/92',
+        destructive: 'border-destructive/35 bg-surface/95 text-destructive dark:bg-surface/92',
+        muted: 'border-stroke bg-surface/90 text-label-2 dark:border-white/15 dark:bg-surface/88',
     };
 
     return (

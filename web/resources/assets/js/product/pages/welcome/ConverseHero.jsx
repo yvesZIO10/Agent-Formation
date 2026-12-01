@@ -80,7 +80,7 @@ export function ConverseHero() {
 
     return (
         <section
-            className="relative flex min-h-[calc(100svh-3.5rem)] w-full items-center justify-center overflow-hidden bg-[#F8F7F4] pb-20 pt-10 text-[#111111] sm:pb-24 sm:pt-12 dark:bg-[#0A0A0B] dark:text-[#F8F7F4]"
+            className="relative flex min-h-[calc(100svh-3.5rem)] w-full items-center justify-center overflow-hidden bg-[#F8F7F4] pb-20 pt-10 text-[#111111] sm:pb-24 sm:pt-12 dark:bg-ground dark:text-label-1"
             data-testid="landing-hero"
         >
             {/* Pure procedural 22,000-particle 3D Ascend ribbed crystal & amber coil with scroll parallax */}
@@ -89,12 +89,12 @@ export function ConverseHero() {
             {/* Seamless ease-out dissolve at bottom into exact #F8F7F4 / #0A0A0B before HatchDivider */}
             <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-20 bg-[linear-gradient(to_bottom,rgba(248,247,244,0)_0%,rgba(248,247,244,0.28)_40%,rgba(248,247,244,0.82)_76%,#F8F7F4_94%,#F8F7F4_100%)] sm:h-24 dark:bg-[linear-gradient(to_bottom,rgba(10,10,11,0)_0%,rgba(10,10,11,0.32)_40%,rgba(10,10,11,0.84)_76%,#0A0A0B_94%,#0A0A0B_100%)]"
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-20 bg-[linear-gradient(to_bottom,rgba(248,247,244,0)_0%,rgba(248,247,244,0.28)_40%,rgba(248,247,244,0.82)_76%,#F8F7F4_94%,#F8F7F4_100%)] sm:h-24 dark:bg-linear-to-b dark:from-transparent dark:via-ground/85 dark:to-ground"
             />
 
             {/* Centered Hero Focal Stage: ONLY short Rare Gallery editorial hook + floating glass chat bar */}
             <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center gap-6 px-4 text-center sm:gap-7 sm:px-6">
-                <h1 className="max-w-3xl font-editorial text-4xl font-normal tracking-[-0.015em] leading-[1.04] text-[#111111] sm:text-5xl lg:text-[62px] dark:text-[#F8F7F4]">
+                <h1 className="max-w-3xl font-editorial text-4xl font-normal tracking-[-0.015em] leading-[1.04] text-[#111111] sm:text-5xl lg:text-[62px] dark:text-label-1">
                     <span className="block">{__('Train your teams')}</span>
                     <span className="block italic text-[#111111] dark:text-[#FCE5CC]">
                         {__('in one prompt.')}
@@ -105,7 +105,7 @@ export function ConverseHero() {
                     onSubmit={handleSubmit}
                     data-testid="landing-prompt-composer"
                     className={cn(
-                        'relative w-full max-w-2xl overflow-hidden rounded-2xl border bg-white/85 p-3.5 text-left backdrop-blur-2xl transition-[border-color,box-shadow] duration-200 sm:p-4 dark:bg-[#111010]/82',
+                        'relative w-full max-w-2xl overflow-hidden rounded-2xl border bg-white/85 p-3.5 text-left backdrop-blur-2xl transition-[border-color,box-shadow] duration-200 sm:p-4 dark:bg-surface/80',
                         focused
                             ? 'border-[#FA5D19]/60 shadow-[0_24px_70px_-16px_rgba(17,17,17,0.22),0_0_0_3px_rgba(250,93,25,0.12)] dark:shadow-[0_28px_80px_-14px_rgba(0,0,0,0.85),0_0_40px_-12px_rgba(250,93,25,0.38)]'
                             : 'border-[#111111]/12 shadow-[0_22px_60px_-18px_rgba(17,17,17,0.16)] dark:border-white/15 dark:shadow-[0_28px_80px_-14px_rgba(0,0,0,0.85)]',
@@ -131,7 +131,7 @@ export function ConverseHero() {
                         }}
                         aria-label={__('Describe a course to create')}
                         placeholder={activeMode.placeholder}
-                        className="subtle-scroll w-full resize-none border-0 bg-transparent px-1.5 py-1 text-[15px] leading-relaxed text-[#111111] placeholder:text-[#66645E] focus:outline-none focus:ring-0 sm:text-base dark:text-[#F8F7F4] dark:placeholder:text-white/45"
+                        className="subtle-scroll w-full resize-none border-0 bg-transparent px-1.5 py-1 text-[15px] leading-relaxed text-[#111111] placeholder:text-[#66645E] focus:outline-none focus:ring-0 sm:text-base dark:text-label-1 dark:placeholder:text-white/45"
                     />
 
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
