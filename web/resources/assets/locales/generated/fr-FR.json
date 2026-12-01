@@ -7784,5 +7784,12 @@
   "Exclude from AI": "Exclure de l'IA",
   "Activate for AI": "Activer pour l'IA",
   "Add to Knowledge Base": "Ajouter à la base",
-  "Pinned": "Épinglé"
+  "Pinned": "Épinglé",
+  "Agentic engine model roles": "Rôles du moteur agentique",
+  "Primary model": "Modèle principal",
+  "Powers Creator Chat, SOP Studio, Post-Production and Live Agent preparation (Anthropic or OpenRouter).": "Pilote le Chat créateur, SOP Studio, la post-production et la préparation des Agents Live (Anthropic ou OpenRouter).",
+  "Fast model": "Modèle rapide",
+  "Powers short titles, slide scripts, clustering, context compaction and fast helper tasks.": "Pilote les titres courts, scripts de slides, regroupements, compaction de contexte et tâches rapides.",
+  "Complex reasoning model": "Modèle complexe",
+  "Used when an AI surface escalates multi-source or deep synthesis tasks.": "Utilisé lorsqu'un module IA escalade une synthèse complexe ou multi-sources."
 }

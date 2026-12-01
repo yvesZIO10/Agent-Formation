@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api;
 
+use Ai\Application\AiModels;
 use Billing\Infrastructure\Currency\RateProviderCollectionInterface;
 use Billing\Infrastructure\Tax\TaxEngineInterface;
 use Easy\Container\Attributes\Inject;
@@ -43,6 +44,7 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
         private LocaleAssetHelper $localeAssets,
         #[Inject('config.dirs.webroot')]
         private string $webroot,
+        private ?AiModels $aiModels = null,
     ) {
     }
 
@@ -80,6 +82,7 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
             'languages' => $this->languages(),
             'language_default' => $this->localeSettings->default(),
             'language_source' => LocaleSettings::SOURCE,
+            'ai_models' => $this->aiModelsList(),
             // The texts provided, shown in the default templates of the companies until the super-admin writes its own.
             'templates' => ['certificate' => Certificates::PROVIDED, 'reminders' => array_intersect_key(Reminders::provided(), Reminders::TEXTS)],
         ]);
@@ -105,5 +108,27 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
             ];
         }
         return $languages;
+    }
+
+    /** @return list<array{value:string,label:string,provider:string}> */
+    private function aiModelsList(): array
+    {
+        if ($this->aiModels === null) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->aiModels->all() as $model) {
+            if ($model->isEnabled() && $model->canConverse()) {
+                $out[] = [
+                    'value' => $model->getModelKey(),
+                    'label' => $model->getProvider() === 'openrouter'
+                        ? $model->getLabel() . ' (OpenRouter)'
+                        : $model->getLabel(),
+                    'provider' => $model->getProvider(),
+                ];
+            }
+        }
+
+        return $out;
     }
 }

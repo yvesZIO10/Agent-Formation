@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Conversation\Infrastructure;
 
+use Ai\Application\Agent\AgentToolInterface;
+use Ai\Application\Agent\CapabilityRegistry;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\Tools\AskQuestionsTool;
 use Conversation\Application\Tools\AssignCourseTool;
@@ -121,8 +123,15 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
     public function bootstrap(): void
     {
         $toolbox = $this->container->get(ConversationToolbox::class);
+        $registry = $this->container->get(CapabilityRegistry::class);
         foreach (self::TOOLS as $tool) {
-            $toolbox->register($this->container->get($tool));
+            $instance = $this->container->get($tool);
+            $toolbox->register($instance);
+            if ($instance instanceof AgentToolInterface) {
+                $registry->register($instance);
+            } else {
+                $registry->registerConversationTool($instance);
+            }
         }
     }
 }

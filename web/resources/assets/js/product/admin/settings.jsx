@@ -379,6 +379,7 @@ const CLAUDE_MODELS = [
     { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
     { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
 ];
+const aiModelOptions = ({ catalog }) => (catalog?.ai_models?.length ? catalog.ai_models : CLAUDE_MODELS);
 const sw = (key, label, hint, extra) => ({ key, type: 'switch', label, hint, ...extra });
 const txt = (key, label, extra) => ({ key, type: 'text', label, ...extra });
 const secret = (key, label, extra) => ({ key, type: 'secret', label, ...extra });
@@ -774,11 +775,19 @@ const PAGES = () => ({
         sections: [
             { fields: [secret('anthropic.api_key', __('Anthropic API key'), { hint: __('The desktop agents reach Claude through the platform: this key stays here and never reaches them.') })] },
             {
+                title: __('Agentic engine model roles'),
+                fields: [
+                    { key: 'ai.model_primary', type: 'select', label: __('Primary model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('Powers Creator Chat, SOP Studio, Post-Production and Live Agent preparation (Anthropic or OpenRouter).') },
+                    { key: 'ai.model_fast', type: 'select', label: __('Fast model'), default: 'claude-haiku-5-5', options: aiModelOptions, hint: __('Powers short titles, slide scripts, clustering, context compaction and fast helper tasks.') },
+                    { key: 'ai.model_complex', type: 'select', label: __('Complex reasoning model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('Used when an AI surface escalates multi-source or deep synthesis tasks.') },
+                ],
+            },
+            {
                 // Lot 7, PR 2: the assistant of the learners.
                 title: __('Assistant of the learners'),
                 fields: [
-                    { key: 'assistant.model', type: 'select', label: __('Model'), default: 'claude-haiku-5-5', options: CLAUDE_MODELS, hint: __('Answers the questions, from the extracts of the courses.') },
-                    { key: 'assistant.model_complex', type: 'select', label: __('Model for the questions that mix several courses'), default: 'claude-sonnet-5-5', options: CLAUDE_MODELS, hint: __('When the extracts found come from three courses or more.') },
+                    { key: 'assistant.model', type: 'select', label: __('Model'), default: 'claude-haiku-5-5', options: aiModelOptions, hint: __('Answers the questions, from the extracts of the courses.') },
+                    { key: 'assistant.model_complex', type: 'select', label: __('Model for the questions that mix several courses'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('When the extracts found come from three courses or more.') },
                     { key: 'assistant.daily_limit', type: 'number', min: 1, max: 500, required: true, default: '30', label: __('Questions a day per person'), hint: __('The counter starts again at midnight.') },
                 ],
             },

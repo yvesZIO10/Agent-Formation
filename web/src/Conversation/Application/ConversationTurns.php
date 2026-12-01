@@ -6,7 +6,9 @@ namespace Conversation\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
 use Agent\Infrastructure\MediaStore;
+use Ai\Application\Agent\AgentRuntime;
 use Ai\Application\AiModels;
+use Ai\Application\LlmGateway;
 use Ai\Domain\Entities\AiModelEntity;
 use Assistant\Application\WorkspaceKnowledge;
 use Conversation\Application\Tools\MemoryTool;
@@ -93,6 +95,10 @@ class ConversationTurns
         private ?MemoryTool $memoryTool = null,
         #[Inject(WorkspaceKnowledge::class)]
         private ?WorkspaceKnowledge $workspaceKnowledge = null,
+        #[Inject(LlmGateway::class)]
+        private ?LlmGateway $llm = null,
+        #[Inject(AgentRuntime::class)]
+        private ?AgentRuntime $runtime = null,
     ) {
     }
 
@@ -514,16 +520,33 @@ class ConversationTurns
         $this->lastThinkingDelta = microtime(true);
     }
 
+    /**
+     * Full enriched creator system prompt shared identically between text chat
+     * (`ConversationTurns`) and voice mode (`LiveSessions::open`).
+     */
+    public function systemPromptFor(ConversationEntity $conversation): string
+    {
+        $memorySummary = $this->memoryTool?->promptSummary($conversation->getWorkspace()) ?? '';
+        $knowledgeSummary = $this->workspaceKnowledge?->promptSummary($conversation->getWorkspace()) ?? '';
+        $modeNote = self::creationModeNote($conversation->getCreationMode());
+
+        return (string) file_get_contents($this->root . '/resources/prompts/createur.md')
+            . self::today()
+            . $modeNote
+            . $memorySummary
+            . $knowledgeSummary;
+    }
+
     /** @return array<string,mixed> */
     private function body(ConversationEntity $conversation): array
     {
         $model = $this->model($conversation);
         $openRouter = $model->getProvider() === 'openrouter';
-        $memorySummary = $this->memoryTool?->promptSummary($conversation->getWorkspace()) ?? '';
-        $knowledgeSummary = $this->workspaceKnowledge?->promptSummary($conversation->getWorkspace()) ?? '';
-        $modeNote = self::creationModeNote($conversation->getCreationMode());
-        $systemText = (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today() . $modeNote . $memorySummary . $knowledgeSummary;
+        $systemText = $this->systemPromptFor($conversation);
         $history = $this->history($conversation, $openRouter);
+        if ($openRouter && $this->runtime !== null) {
+            [$history] = $this->runtime->compactHistoryIfNeeded($history, $conversation->getWorkspace());
+        }
 
         // Prompt caching on Anthropic direct: caches system prompt + full toolbox + recent conversation prefix (~85% cost & latency cut).
         if (!$openRouter && $history !== []) {
@@ -1387,12 +1410,20 @@ class ConversationTurns
     }
 
     /**
-     * The model of the thread if the plan still offers it, else the default
-     * of the platform, else the first the plan offers.
+     * The model of the thread if the plan still offers it, else the platform primary role
+     * via `LlmGateway`, else the first model the plan offers.
      */
     private function model(ConversationEntity $conversation): AiModelEntity
     {
         $workspace = $conversation->getWorkspace();
+        if ($this->llm !== null) {
+            return $this->llm->resolveModel(
+                $workspace,
+                LlmGateway::ROLE_PRIMARY,
+                trim((string) $conversation->getModel()) !== '' ? (string) $conversation->getModel() : null,
+                enforcePlan: true,
+            );
+        }
         $default = trim((string) $this->model) !== '' ? (string) $this->model : self::DEFAULT_MODEL;
         foreach ([(string) $conversation->getModel(), $default] as $key) {
             if ($key !== '' && ($model = $this->models->forConversation($workspace, $key)) !== null) {

@@ -52,9 +52,9 @@ class ClaudeRelay
      * @param list<string> $betas
      * @throws ClientExceptionInterface
      */
-    public function send(string $body, array $betas = []): ResponseInterface
+    public function send(string $body, array $betas = [], bool $openRouter = false): ResponseInterface
     {
-        return $this->client()->sendRequest($this->request($body, false, $betas));
+        return $this->client($openRouter)->sendRequest($this->request($body, $openRouter, $betas));
     }
 
     /**

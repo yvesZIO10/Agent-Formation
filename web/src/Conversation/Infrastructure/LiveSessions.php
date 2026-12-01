@@ -278,8 +278,7 @@ class LiveSessions
                     'type' => 'responses',
                     'responses' => [
                         'model' => trim((string) $this->brain) ?: self::DEFAULT_BRAIN,
-                        'instructions' => (string) file_get_contents($this->root . '/resources/prompts/createur.md')
-                            . ConversationTurns::today() . "\n" . self::ORAL,
+                        'instructions' => $this->turns->systemPromptFor($conversation) . "\n" . self::ORAL,
                         'tools' => array_map(static fn(array $tool): array => [
                             'type' => 'function',
                             'name' => $tool['name'],
