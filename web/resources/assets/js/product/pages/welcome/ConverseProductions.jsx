@@ -97,7 +97,7 @@ export function ConverseProductions() {
         <section
             ref={section}
             className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]"
-            data-testid="landing-productions"
+            id="productions" data-testid="landing-productions"
         >
             <div className="mx-auto max-w-6xl border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
                 <div className="mb-12 grid gap-8 lg:grid-cols-12 lg:items-end">

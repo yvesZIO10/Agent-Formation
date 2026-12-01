@@ -32,7 +32,7 @@ const guarantees = () => [
 /** Section 8 — Security: what keeps an agent that drives your software under control, in four guarantees. */
 export function ConverseSecurity() {
     return (
-        <section className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]" data-testid="landing-security">
+        <section className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]" id="securite" data-testid="landing-security">
             <div className="mx-auto max-w-6xl border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
                 <div className="mb-14 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">

@@ -77,7 +77,23 @@
 /* The two rows of the software band drift with the scroll, in opposite directions. */
 .landing-marquee-row { transform: translate3d(var(--shift, 0px), 0, 0); will-change: transform; }
 
+/* The sections the footer points to stop under the sticky header, and the page glides to them. */
+#productions, #comment-ca-marche, #securite, #tarifs, #questions { scroll-margin-top: 72px; }
+html:has([data-testid="landing-footer"]) { scroll-behavior: smooth; }
+
+/* The band of points at the top of the footer, drifting slowly. */
+@keyframes landing-dotband { to { background-position: 36px 0; } }
+.landing-dotband {
+  background-image: radial-gradient(rgb(17 17 17 / 0.28) 1px, transparent 1.5px);
+  background-size: 12px 12px;
+  background-position: 0 0;
+  animation: landing-dotband 6s linear infinite;
+}
+[data-mode="dark"] .landing-dotband { background-image: radial-gradient(rgb(255 255 255 / 0.3) 1px, transparent 1.5px); }
+
 @media (prefers-reduced-motion: reduce) {
+  html:has([data-testid="landing-footer"]) { scroll-behavior: auto; }
+  .landing-dotband { animation: none; }
   .mini-in, .mini-turn3, .mini-cursor, .mini-click, .mini-type, .mini-progress, .mini-wave, .mini-pulse, .mini-ring, .mini-scan, .mini-late, .landing-tab-timer { animation: none; }
   .mini-turn-first { opacity: 1; }
   .mini-click, .mini-ring, .mini-scan { opacity: 0; }

@@ -328,7 +328,8 @@ function buildGalaxyStars(coreCount, armCount, deepCount) {
  * - Reacts in real time to cursor gravitational swirl, click cosmic shockwaves, and chat typing energy
  * - Adapts natively to both Light Mode (#F8F7F4) and Dark Mode (#0A0A0B)
  */
-export function AscendParticlesCanvas({ typingPulse = 0, focused = false }) {
+/** `dark` draws the night sky whatever the theme: for a band that is always dark. */
+export function AscendParticlesCanvas({ typingPulse = 0, focused = false, dark = false }) {
     const canvasRef = useRef(null);
     const stateRef = useRef({
         tx: 0,
@@ -474,7 +475,7 @@ export function AscendParticlesCanvas({ typingPulse = 0, focused = false }) {
             st.tEnergy = Math.max(st.focused ? 0.32 : 0, st.tEnergy - dt * 0.55);
             st.energy += (st.tEnergy - st.energy) * (1 - Math.exp(-dt * 6.0));
 
-            const isDark = document.documentElement.dataset.mode === 'dark';
+            const isDark = dark || document.documentElement.dataset.mode === 'dark';
 
             if (isDark) {
                 gl.clearColor(0.0392, 0.0392, 0.0431, 1.0); // #0A0A0B

@@ -36,7 +36,7 @@ export function ConverseFaq() {
     const [open, setOpen] = useState(0);
 
     return (
-        <section className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]" data-testid="landing-faq">
+        <section className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]" id="questions" data-testid="landing-faq">
             <div className="mx-auto grid max-w-6xl gap-10 border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-12 lg:gap-12 dark:border-white/[0.08]">
                 <div className="flex flex-col gap-5 lg:col-span-5">
                     <BracketBadge>{__('Questions')}</BracketBadge>
