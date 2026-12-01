@@ -30,7 +30,7 @@ export function BracketBadge({ children, dark = false, className }) {
                 'relative inline-flex w-fit max-w-full items-center gap-2 border px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] sm:px-3.5 sm:text-[11px] sm:tracking-[0.12em]',
                 dark
                     ? 'border-white/15 bg-white/[0.04] text-white/85'
-                    : 'border-[#E5E4DF] bg-white text-[#111111] dark:border-white/15 dark:bg-white/[0.04] dark:text-white/90',
+                    : 'border-hairline bg-surface text-label-1 dark:border-white/15 dark:bg-white/[0.04] dark:text-white/90',
                 className,
             )}
         >
@@ -49,7 +49,7 @@ export function BracketIcon({ children, dark = false }) {
                 'relative flex size-11 items-center justify-center border',
                 dark
                     ? 'border-white/15 bg-white/[0.05] text-[#FA5D19]'
-                    : 'border-[#E5E4DF] bg-[#F8F7F4] text-[#FA5D19] dark:border-white/15 dark:bg-white/[0.05]',
+                    : 'border-hairline bg-ground text-[#FA5D19] dark:border-white/15 dark:bg-white/[0.05]',
             )}
         >
             <CornerBrackets dark={dark} />
@@ -64,7 +64,7 @@ export function BracketAction({ children, to, href, onClick, dark = false, class
         'group relative inline-flex items-center gap-2 border px-4 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.08em] transition-colors duration-150',
         dark
             ? 'border-white/20 bg-white/[0.06] text-white hover:border-[#FA5D19] hover:bg-[#FA5D19] hover:text-white'
-            : 'border-[#111111]/15 bg-[#F8F7F4] text-[#111111] hover:border-[#111111] hover:bg-[#111111] hover:text-white dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:border-[#FA5D19] dark:hover:bg-[#FA5D19]',
+            : 'border-[#111111]/15 bg-ground text-label-1 hover:border-[#111111] hover:bg-[#111111] hover:text-white dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:border-[#FA5D19] dark:hover:bg-[#FA5D19]',
         className,
     );
 
@@ -87,8 +87,8 @@ export function BracketAction({ children, to, href, onClick, dark = false, class
 /** 45-degree diagonal architectural hatch separator from gethyper.ai. */
 export function HatchDivider() {
     return (
-        <div className="border-y border-[#E5E4DF] bg-[#F8F7F4] dark:border-white/[0.08] dark:bg-ground" aria-hidden="true">
-            <div className="landing-hatch mx-auto h-7 max-w-6xl border-x border-[#E5E4DF] dark:border-white/[0.08]" />
+        <div className="border-y border-hairline bg-ground dark:border-white/[0.08] dark:bg-ground" aria-hidden="true">
+            <div className="landing-hatch mx-auto h-7 max-w-6xl border-x border-hairline dark:border-white/[0.08]" />
         </div>
     );
 }

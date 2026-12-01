@@ -10,21 +10,21 @@ import { BracketAction, BracketBadge, BracketIcon } from './ConversePrimitives';
 export function ConverseFeatures({ primaryCta }) {
     return (
         <section
-            className="bg-[#F8F7F4] text-[#111111] dark:bg-ground dark:text-label-1"
+            className="bg-ground text-label-1 dark:bg-ground dark:text-label-1"
             data-testid="landing-features"
         >
-            <div className="mx-auto max-w-6xl border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
+            <div className="mx-auto max-w-6xl border-x border-hairline px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
                 {/* Exact Converse 2-column split header */}
                 <div className="mb-14 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('Our capabilities')}</BracketBadge>
-                        <h2 className="text-3xl font-semibold tracking-[-0.035em] leading-[1.08] text-[#111111] sm:text-5xl dark:text-label-1">
+                        <h2 className="text-3xl font-semibold tracking-[-0.035em] leading-[1.08] text-label-1 sm:text-5xl dark:text-label-1">
                             {__('Everything you need to film, train and')}{' '}
                             <span className="text-[#FA5D19]">{__('certify')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
-                        <p className="text-sm leading-7 text-[#66645E] sm:text-base dark:text-label-2">
+                        <p className="text-sm leading-7 text-label-2 sm:text-base dark:text-label-2">
                             {__('From autonomous desktop capture to 24/7 shared live voice rooms and public verification, every step lives inside one unified space.')}
                         </p>
                     </div>
@@ -33,16 +33,16 @@ export function ConverseFeatures({ primaryCta }) {
                 {/* Asymmetric Converse Bento Grid: Row 1 (2+1) & Row 2 (1+2) */}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
                     {/* Card 1 (span 2): Autonomous software capture + crisp live ERP module preview */}
-                    <article className="flex flex-col justify-between gap-8 rounded-2xl border border-[#E5E4DF] bg-white p-6 sm:p-8 lg:col-span-2 lg:flex-row lg:items-center dark:border-white/[0.1] dark:bg-surface">
+                    <article className="flex flex-col justify-between gap-8 rounded-2xl border border-hairline bg-surface p-6 sm:p-8 lg:col-span-2 lg:flex-row lg:items-center dark:border-white/[0.1] dark:bg-surface">
                         <div className="flex flex-1 flex-col items-start gap-5">
                             <BracketIcon>
                                 <Clapperboard className="size-5" aria-hidden />
                             </BracketIcon>
                             <div className="space-y-2.5">
-                                <h3 className="text-xl font-semibold tracking-tight text-[#111111] sm:text-2xl dark:text-label-1">
+                                <h3 className="text-xl font-semibold tracking-tight text-label-1 sm:text-2xl dark:text-label-1">
                                     {__('Autonomous capture on your real software.')}
                                 </h3>
-                                <p className="text-sm leading-6 text-[#66645E] dark:text-label-2">
+                                <p className="text-sm leading-6 text-label-2 dark:text-label-2">
                                     {__('Describe a procedure in the chat. The desktop agent opens your real ERP, CRM, or SaaS, records every click, syncs studio voice-over, writes the PDF guide, and builds the validation quiz automatically.')}
                                 </p>
                             </div>
@@ -56,8 +56,8 @@ export function ConverseFeatures({ primaryCta }) {
                         </div>
 
                         {/* Crisp vector ERP output card (zero overlaps) */}
-                        <div className="w-full shrink-0 rounded-xl border border-[#E5E4DF] bg-[#F8F7F4] p-4 lg:w-[270px] dark:border-white/[0.1] dark:bg-black/20">
-                            <div className="mb-3 flex items-center justify-between border-b border-[#E5E4DF] pb-2.5 font-mono text-[10px] text-[#66645E] dark:border-white/[0.08] dark:text-label-2">
+                        <div className="w-full shrink-0 rounded-xl border border-hairline bg-ground p-4 lg:w-[270px] dark:border-white/[0.1] dark:bg-black/20">
+                            <div className="mb-3 flex items-center justify-between border-b border-hairline pb-2.5 font-mono text-[10px] text-label-2 dark:border-white/[0.08] dark:text-label-2">
                                 <span className="inline-flex items-center gap-1.5">
                                     <span className="size-1.5 rounded-full bg-[#FA5D19]" aria-hidden="true" />
                                     ERP · #FAC-2048
@@ -65,15 +65,15 @@ export function ConverseFeatures({ primaryCta }) {
                                 <span>02:14 HD</span>
                             </div>
                             <div className="grid gap-2 text-xs">
-                                <div className="flex items-center justify-between rounded-lg border border-[#E5E4DF] bg-white px-3 py-2 font-medium text-[#111111] dark:border-white/[0.08] dark:bg-surface-2 dark:text-white">
+                                <div className="flex items-center justify-between rounded-lg border border-hairline bg-surface px-3 py-2 font-medium text-label-1 dark:border-white/[0.08] dark:bg-surface-2 dark:text-white">
                                     <span className="truncate">1. {__('Enter & validate an invoice')}</span>
                                     <span className="ml-2 shrink-0 font-mono text-[10px] text-[#FA5D19]">✓</span>
                                 </div>
-                                <div className="flex items-center justify-between rounded-lg border border-[#E5E4DF] bg-white px-3 py-2 font-medium text-[#111111] dark:border-white/[0.08] dark:bg-surface-2 dark:text-white">
+                                <div className="flex items-center justify-between rounded-lg border border-hairline bg-surface px-3 py-2 font-medium text-label-1 dark:border-white/[0.08] dark:bg-surface-2 dark:text-white">
                                     <span className="truncate">2. {__('VAT verification checklist')}</span>
-                                    <span className="ml-2 shrink-0 font-mono text-[10px] text-[#66645E] dark:text-label-2">PDF</span>
+                                    <span className="ml-2 shrink-0 font-mono text-[10px] text-label-2 dark:text-label-2">PDF</span>
                                 </div>
-                                <div className="flex items-center justify-between rounded-lg border border-[#E5E4DF] bg-white px-3 py-2 font-medium text-[#111111] dark:border-white/[0.08] dark:bg-surface-2 dark:text-white">
+                                <div className="flex items-center justify-between rounded-lg border border-hairline bg-surface px-3 py-2 font-medium text-label-1 dark:border-white/[0.08] dark:bg-surface-2 dark:text-white">
                                     <span className="truncate">3. {__('Final validation quiz')}</span>
                                     <span className="ml-2 shrink-0 font-mono text-[10px] text-[#FA5D19]">Quiz IA</span>
                                 </div>
@@ -118,24 +118,24 @@ export function ConverseFeatures({ primaryCta }) {
                     </article>
 
                     {/* Card 3 (span 1): Verifiable certificates */}
-                    <article className="flex flex-col justify-between gap-6 rounded-2xl border border-[#E5E4DF] bg-white p-6 sm:p-8 dark:border-white/[0.1] dark:bg-surface">
+                    <article className="flex flex-col justify-between gap-6 rounded-2xl border border-hairline bg-surface p-6 sm:p-8 dark:border-white/[0.1] dark:bg-surface">
                         <div className="flex flex-col items-start gap-5">
                             <BracketIcon>
                                 <Award className="size-5" aria-hidden />
                             </BracketIcon>
                             <div className="space-y-2.5">
-                                <h3 className="text-xl font-semibold tracking-tight text-[#111111] sm:text-2xl dark:text-label-1">
+                                <h3 className="text-xl font-semibold tracking-tight text-label-1 sm:text-2xl dark:text-label-1">
                                     {__('Publicly verifiable certificates.')}
                                 </h3>
-                                <p className="text-sm leading-6 text-[#66645E] dark:text-label-2">
+                                <p className="text-sm leading-6 text-label-2 dark:text-label-2">
                                     {__('Every completion generates a verifiable certificate that anyone can validate immediately on /verifier.')}
                                 </p>
                             </div>
                         </div>
 
                         <div className="space-y-4">
-                            <div className="flex items-center justify-between rounded-lg border border-[#E5E4DF] bg-[#F8F7F4] px-3 py-2 font-mono text-[11px] dark:border-white/[0.08] dark:bg-black/20">
-                                <span className="text-[#111111] dark:text-white">#AF-9482</span>
+                            <div className="flex items-center justify-between rounded-lg border border-hairline bg-ground px-3 py-2 font-mono text-[11px] dark:border-white/[0.08] dark:bg-black/20">
+                                <span className="text-label-1 dark:text-white">#AF-9482</span>
                                 <span className="text-[#FA5D19]">{__('Verified')} ✓</span>
                             </div>
                             <BracketAction href="/verifier">
@@ -146,38 +146,38 @@ export function ConverseFeatures({ primaryCta }) {
                     </article>
 
                     {/* Card 4 (span 2): Internal Academy + Open /formations Catalog + Hyper Telemetry Strip */}
-                    <article className="flex flex-col justify-between gap-8 rounded-2xl border border-[#E5E4DF] bg-white p-6 sm:p-8 lg:col-span-2 dark:border-white/[0.1] dark:bg-surface">
+                    <article className="flex flex-col justify-between gap-8 rounded-2xl border border-hairline bg-surface p-6 sm:p-8 lg:col-span-2 dark:border-white/[0.1] dark:bg-surface">
                         <div className="flex flex-col items-start gap-5">
                             <BracketIcon>
                                 <Layers className="size-5" aria-hidden />
                             </BracketIcon>
                             <div className="max-w-xl space-y-2.5">
-                                <h3 className="text-xl font-semibold tracking-tight text-[#111111] sm:text-2xl dark:text-label-1">
+                                <h3 className="text-xl font-semibold tracking-tight text-label-1 sm:text-2xl dark:text-label-1">
                                     {__('Internal academy & public /formations catalog.')}
                                 </h3>
-                                <p className="text-sm leading-6 text-[#66645E] dark:text-label-2">
+                                <p className="text-sm leading-6 text-label-2 dark:text-label-2">
                                     {__('Assign mandatory paths by team inside your workspace or publish directly on the open storefront with free previews, built-in checkout, and completion tracking.')}
                                 </p>
                             </div>
                         </div>
 
                         {/* Hyper-inspired stark architectural metric strip */}
-                        <div className="grid grid-cols-3 gap-4 border-y border-[#E5E4DF] py-5 dark:border-white/[0.08]">
+                        <div className="grid grid-cols-3 gap-4 border-y border-hairline py-5 dark:border-white/[0.08]">
                             <div>
-                                <div className="text-2xl font-semibold tracking-tight text-[#111111] sm:text-3xl dark:text-white">&lt; 5 min</div>
-                                <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#66645E] dark:text-label-2">
+                                <div className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl dark:text-white">&lt; 5 min</div>
+                                <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-label-2 dark:text-label-2">
                                     {__('First filmed course')}
                                 </div>
                             </div>
                             <div>
                                 <div className="text-2xl font-semibold tracking-tight text-[#FA5D19] sm:text-3xl">0 min</div>
-                                <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#66645E] dark:text-label-2">
+                                <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-label-2 dark:text-label-2">
                                     {__('Manual video editing')}
                                 </div>
                             </div>
                             <div>
-                                <div className="text-2xl font-semibold tracking-tight text-[#111111] sm:text-3xl dark:text-white">24/7</div>
-                                <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#66645E] dark:text-label-2">
+                                <div className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl dark:text-white">24/7</div>
+                                <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-label-2 dark:text-label-2">
                                     {__('Live voice guidance')}
                                 </div>
                             </div>

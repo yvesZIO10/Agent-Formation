@@ -16,11 +16,11 @@ const signOutPublic = async (redirect = '/formations') => {
 const navLink = (active) => cn(
     'inline-flex h-9 items-center gap-1.5 text-[13.5px] font-medium transition-colors duration-150',
     active
-        ? 'text-[#111111] dark:text-label-1'
-        : 'text-[#57554F] hover:text-[#111111] dark:text-label-2 dark:hover:text-[#F5F5F4]',
+        ? 'text-label-1 dark:text-label-1'
+        : 'text-label-2 hover:text-label-1 dark:text-label-2 dark:hover:text-[#F5F5F4]',
 );
 
-const firecrawlPill = 'inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#111111]/[0.06] px-3.5 text-[13px] font-medium text-[#111111] transition-colors duration-150 hover:bg-[#111111]/[0.11] dark:bg-white/[0.09] dark:text-label-1 dark:hover:bg-white/[0.15] [&_svg]:size-3.5 [&_svg]:shrink-0';
+const firecrawlPill = 'inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#111111]/[0.06] px-3.5 text-[13px] font-medium text-label-1 transition-colors duration-150 hover:bg-[#111111]/[0.11] dark:bg-white/[0.09] dark:text-label-1 dark:hover:bg-white/[0.15] [&_svg]:size-3.5 [&_svg]:shrink-0';
 
 const mobileRow = (active) => cn(
     'flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors duration-150 [&_svg]:size-4 [&_svg]:shrink-0',
@@ -46,8 +46,8 @@ export function PublicFrame({
     return (
         <div className="flex min-h-dvh flex-col bg-background text-label-1">
             {fullBleed && (
-                <div className="border-b border-[#E5E4DF] bg-[#F8F7F4] dark:border-white/[0.08] dark:bg-ground">
-                    <div className="mx-auto max-w-6xl border-x border-[#E5E4DF] px-3 py-2 sm:px-6 dark:border-white/[0.08]">
+                <div className="border-b border-hairline bg-ground dark:border-white/[0.08] dark:bg-ground">
+                    <div className="mx-auto max-w-6xl border-x border-hairline px-3 py-2 sm:px-6 dark:border-white/[0.08]">
                         <Link
                             to="/formations"
                             className="block w-full rounded-lg bg-[#FA5D19] px-4 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-[#E54E0D]"
@@ -59,8 +59,8 @@ export function PublicFrame({
                 </div>
             )}
 
-            <header className="sticky top-0 z-30 border-b border-[#E5E4DF] bg-[#F8F7F4]/92 backdrop-blur-md dark:border-white/[0.08] dark:bg-ground/90">
-                <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-3 border-x border-[#E5E4DF] px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] dark:border-white/[0.08]">
+            <header className="sticky top-0 z-30 border-b border-hairline bg-ground/92 backdrop-blur-md dark:border-white/[0.08] dark:bg-ground/90">
+                <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-3 border-x border-hairline px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] dark:border-white/[0.08]">
                     {/* Left: Brand logo */}
                     <div className="flex min-w-0 items-center justify-self-start">
                         <Link to="/" aria-label={__('Home')} className="flex shrink-0 items-center">
