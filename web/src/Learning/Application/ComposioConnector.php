@@ -27,7 +27,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  *
  * - Strictly isolates each company under Composio `user_id = "ws_{workspaceId}"`.
  * - Manages OAuth Connect Links (`connected_accounts`) without storing raw OAuth tokens locally.
- * - Executes MCP JSON-RPC calls (`tools/list`, `tools/call`) through Composio Tool Router sessions
+ * - Lists and executes tools through the Composio REST API (`GET /tools`, `POST /tools/execute/{slug}`)
  *   with mandatory HTTPS/SSRF guard (`GuardedClientInterface::withHttpsOnly()`).
  * - Enforces an explicit per-webinar tool whitelist on public live calls (prompt-injection defense).
  */
@@ -132,7 +132,7 @@ final class ComposioConnector
                 'http_status' => $status,
                 'error' => $msg,
             ];
-        } catch (ClientExceptionInterface|Throwable $e) {
+        } catch (ClientExceptionInterface | Throwable $e) {
             return [
                 'ok' => false,
                 'configured' => true,
@@ -618,7 +618,7 @@ final class ComposioConnector
      * active toolkit connection, and strict live whitelist against prompt injection.
      *
      * @param array<string,mixed> $arguments
-     * @param list<array{toolkit:string,tool:string}>|null $allowedLiveTools
+     * @param list<array<string,mixed>>|null $allowedLiveTools Decoded `mcp_policy_json`, checked entry by entry.
      * @return array<string,mixed>
      */
     public function executeTool(
@@ -749,34 +749,6 @@ final class ComposioConnector
     }
 
     /**
-     * @param list<string> $toolkits
-     * @return array{0:string,1:array<string,string>}
-     */
-    private function openToolRouterSession(WorkspaceEntity $workspace, array $toolkits): array
-    {
-        $payload = $this->apiJson('POST', '/tool_router/session', [
-            'user_id' => self::userIdFor($workspace),
-            'toolkits' => ['enable' => array_values($toolkits)],
-        ]);
-        $mcpUrl = is_string($payload['mcp']['url'] ?? null)
-            ? $payload['mcp']['url']
-            : (is_string($payload['mcp_url'] ?? null) ? $payload['mcp_url'] : '');
-        if ($mcpUrl === '') {
-            throw new RuntimeException('La session Composio Tool Router n’a pas retourné d’URL MCP.');
-        }
-        $headers = ['x-api-key' => $this->apiKey];
-        if (is_array($payload['mcp']['headers'] ?? null)) {
-            foreach ($payload['mcp']['headers'] as $k => $v) {
-                if (is_string($k) && is_string($v)) {
-                    $headers[$k] = $v;
-                }
-            }
-        }
-
-        return [$mcpUrl, $headers];
-    }
-
-    /**
      * @param array<string,mixed>|null $body
      * @return array<string,mixed>
      */
@@ -807,55 +779,6 @@ final class ComposioConnector
             $err = str_replace($this->apiKey, '***', $err);
             throw new RuntimeException("Composio a répondu : {$err}");
         }
-
-        return is_array($decoded) ? $decoded : [];
-    }
-
-    /**
-     * Sends a standard MCP Streamable HTTP JSON-RPC 2.0 request to the session MCP endpoint.
-     *
-     * @param array<string,string> $headers
-     * @return array<string,mixed>
-     */
-    private function mcpJsonRpc(string $mcpUrl, array $headers, string $method, mixed $params): array
-    {
-        $rpc = [
-            'jsonrpc' => '2.0',
-            'id' => 1,
-            'method' => $method,
-            'params' => $params,
-        ];
-        $req = $this->requests->createRequest('POST', $mcpUrl)
-            ->withHeader('Content-Type', 'application/json')
-            ->withHeader('Accept', 'application/json, text/event-stream')
-            ->withBody($this->streams->createStream(json_encode($rpc, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)));
-        foreach ($headers as $k => $v) {
-            $req = $req->withHeader($k, $v);
-        }
-
-        try {
-            $resp = $this->guardedClient()->sendRequest($req);
-        } catch (ClientExceptionInterface $e) {
-            throw new RuntimeException('Erreur d’appel MCP Composio : ' . $e->getMessage(), 0, $e);
-        }
-
-        $status = $resp->getStatusCode();
-        $raw = trim((string) $resp->getBody());
-        if ($status < 200 || $status >= 300) {
-            throw new RuntimeException("Le serveur MCP Composio a répondu HTTP {$status}.");
-        }
-        // Streamable HTTP MCP may answer either plain JSON or SSE `data: {...}`.
-        if (str_starts_with($raw, 'event:') || str_starts_with($raw, 'data:')) {
-            foreach (explode("\n", $raw) as $line) {
-                if (str_starts_with(trim($line), 'data:')) {
-                    $candidate = json_decode(trim(substr(trim($line), 5)), true);
-                    if (is_array($candidate)) {
-                        return $candidate;
-                    }
-                }
-            }
-        }
-        $decoded = json_decode($raw, true);
 
         return is_array($decoded) ? $decoded : [];
     }

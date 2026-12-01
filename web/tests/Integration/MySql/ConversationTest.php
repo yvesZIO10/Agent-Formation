@@ -110,7 +110,7 @@ final class ConversationTest extends HttpTestCase
 
         self::assertSame(202, $sent->getStatusCode());
         $events = $this->events($id);
-        self::assertSame(['user-message', 'message', 'text-delta', 'title', 'finish'], array_values(array_unique(array_column($events, 'type'))));
+        self::assertSame(['user-message', 'message', 'text-delta', 'message-meta', 'title', 'finish'], array_values(array_unique(array_column($events, 'type'))));
         self::assertSame('Bonjour, je peux vous aider à créer un tuto.', $this->streamedText($events));
         self::assertSame('complete', end($events)['data']['status']);
 
@@ -125,7 +125,8 @@ final class ConversationTest extends HttpTestCase
         $body = json_decode($asked['body'], true);
         self::assertTrue($body['stream']);
         self::assertSame('claude-sonnet-5-5', $body['model']);
-        self::assertStringContainsString('Agent-Formation', $body['system']);
+        // The consigne travels as blocks (prompt caching): its text is read whatever its shape.
+        self::assertStringContainsString('DemoBox', (string) json_encode($body['system'], JSON_UNESCAPED_UNICODE));
     }
 
     public function testATabThatComesBackReadsOnWithoutLossOrRepeat(): void

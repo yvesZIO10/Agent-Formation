@@ -42,6 +42,9 @@
 .mini-scan { top: 0; animation: mini-scan 8s linear infinite; }
 .mini-late { animation: mini-late 8s linear infinite backwards; }
 
+/* Before the thread reaches a step, the pieces of its drawing wait at their start. */
+.mini-wait .mini-in { animation-play-state: paused; }
+
 /* Off screen, nothing runs. */
 .mini-paused, .mini-paused * { animation-play-state: paused !important; }
 

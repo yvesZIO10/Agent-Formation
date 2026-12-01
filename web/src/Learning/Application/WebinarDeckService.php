@@ -144,18 +144,18 @@ final class WebinarDeckService
             $n = $rp['page'];
             $ai = $aiScriptsByPage[$n] ?? null;
             $prev = $existingByPage[$n] ?? null;
-            $title = is_array($ai) && trim((string) ($ai['title'] ?? '')) !== ''
-                ? mb_substr(trim((string) $ai['title']), 0, 180)
+            $title = is_array($ai) && trim($ai['title']) !== ''
+                ? mb_substr(trim($ai['title']), 0, 180)
                 : ($prev && !$generateScripts && trim((string) $prev['title']) !== '' ? (string) $prev['title'] : $rp['title']);
 
-            $script = is_array($ai) && trim((string) ($ai['speaker_script'] ?? '')) !== ''
-                ? mb_substr(trim((string) $ai['speaker_script']), 0, 3500)
+            $script = is_array($ai) && trim($ai['speaker_script']) !== ''
+                ? mb_substr(trim($ai['speaker_script']), 0, 3500)
                 : ($prev && !$generateScripts && trim((string) $prev['speaker_script']) !== ''
                     ? (string) $prev['speaker_script']
                     : self::fallbackScript($title, $rp['extracted_text'], $n, $totalPages, (string) ($row['language'] ?: 'fr')));
 
-            $dur = is_array($ai) && isset($ai['duration_sec']) && is_numeric($ai['duration_sec'])
-                ? max(15, min(300, (int) $ai['duration_sec']))
+            $dur = is_array($ai)
+                ? max(15, min(300, $ai['duration_sec']))
                 : WebinarSchedule::estimateDurationSec($script);
 
             $finalPages[] = [

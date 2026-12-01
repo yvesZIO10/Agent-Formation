@@ -33,7 +33,7 @@ class Preferences implements JsonSerializable
      */
     private readonly array $defined;
 
-    /** @param array{marketing?: bool, theme?: ?string, default_creation_mode?: ?string}|null $data */
+    /** @param array<string,mixed>|null $data Stored JSON or request input: every key is checked below. */
     public function __construct(?array $data = null)
     {
         $data = $data ?? [];
