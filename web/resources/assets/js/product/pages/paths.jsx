@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clock, GraduationCap, ListOrdered, Lock, MoreHorizontal, Pencil, Plus, Route as PathIcon, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, GraduationCap, Lock, MoreHorizontal, Pencil, Play, Plus, Route as PathIcon, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
+import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
-import { CourseCardPill, CourseCardShell } from '../ui/course-card';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
@@ -36,7 +36,15 @@ function CreatePath({ base }) {
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <Button onClick={() => setOpen(true)}>{__('New path')}</Button>
+            <IconButton
+                size="xs"
+                label={__('New path')}
+                tooltip="bottom"
+                onClick={() => setOpen(true)}
+                className="bg-label-1 text-surface hover:bg-label-1/90 hover:text-surface"
+            >
+                <Plus />
+            </IconButton>
             <DialogContent title={__('New path')} description={__('Give it a title. You then choose its courses, in their order.')}>
                 <form className="grid gap-4" onSubmit={submission.submit}>
                     <FormError submission={submission} fields={['title']} />
@@ -52,6 +60,7 @@ function CreatePath({ base }) {
 export function Paths() {
     const { role, workspace } = useSession();
     const navigate = useNavigate();
+    const [shown, setShown] = useState('all');
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
     const allowed = canSeeTeams(role);
@@ -76,74 +85,108 @@ export function Paths() {
     if (!allowed) {
         return <><PageHeader title={__('Paths')} /><Forbidden /></>;
     }
-    const paths = data?.data ?? [];
+    const allPaths = data?.data ?? [];
     const labels = pathStatusLabels();
+    const tabs = [
+        { key: 'all', label: __('All'), count: allPaths.length },
+        { key: 'draft', label: __('Drafts'), count: allPaths.filter((p) => p.status === 'draft').length },
+        { key: 'published', label: __('Published'), count: allPaths.filter((p) => p.status === 'published').length },
+        { key: 'archived', label: __('Archived'), count: allPaths.filter((p) => p.status === 'archived').length },
+    ];
+    const paths = allPaths.filter((p) => shown === 'all' || p.status === shown);
 
     return (
-        <>
-            <PageHeader title={__('Paths')}>
-                <CreatePath base={base} />
-            </PageHeader>
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
+            <div className="grid gap-3">
+                <h1
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                >
+                    {__('Paths')}
+                </h1>
+                <ArtifactSubToolbar
+                    tabs={tabs}
+                    value={shown}
+                    onChange={setShown}
+                    ariaLabel={__('Paths')}
+                    right={<CreatePath base={base} />}
+                />
+            </div>
+
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
-            {data && paths.length === 0 && (
+            {data && allPaths.length === 0 && (
                 <EmptyState icon={PathIcon} title={__('No path yet')}>
                     {__('A path puts published courses in an order: the first steps of a newcomer, a whole software.')}
                 </EmptyState>
             )}
-            {paths.length > 0 && (
-                <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="paths">
-                    {paths.map((path) => {
-                        const statusTone = path.status === 'published' ? 'success' : path.status === 'archived' ? 'muted' : 'neutral';
-                        const countLabel = path.courses_count === 1 ? __('1 course') : __(':count courses', { count: path.courses_count });
-                        return (
-                            <li key={path.id}>
-                                <CourseCardShell
-                                    to={`/app/paths/${path.id}`}
-                                    title={path.title}
-                                    subtitle={path.description}
-                                    posterUrl={path.poster_url}
-                                    fallbackIcon={PathIcon}
-                                    topLeft={<CourseCardPill tone={statusTone}>{labels[path.status]}</CourseCardPill>}
-                                    stats={[
-                                        path.duration_ms > 0 && { key: 'duration', icon: Clock, label: duration(path.duration_ms) },
-                                        { key: 'courses', icon: PathIcon, label: countLabel },
-                                        path.ordered && { key: 'ordered', icon: ListOrdered, label: __('In order') },
-                                    ]}
-                                    ctaLabel={__('Edit')}
-                                    muted={path.status === 'archived'}
-                                    actions={path.status !== 'published' ? (
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <IconButton
-                                                    size="xs"
-                                                    label={__('Actions')}
-                                                    data-testid={`path-card-actions-${path.id}`}
-                                                    className="text-label-3 hover:text-label-1"
-                                                >
-                                                    <MoreHorizontal />
-                                                </IconButton>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onSelect={() => navigate(`/app/paths/${path.id}`)}>
-                                                    <Pencil />{__('Edit')}
-                                                </DropdownMenuItem>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem
-                                                    className="text-destructive focus:text-destructive"
-                                                    onSelect={() => setDeleteTarget(path)}
-                                                    data-testid={`path-card-delete-${path.id}`}
-                                                >
-                                                    <Trash2 />{__('Delete')}
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    ) : null}
-                                />
-                            </li>
-                        );
-                    })}
-                </ul>
+            {allPaths.length > 0 && (
+                paths.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
+                        {__('No path yet')}
+                    </div>
+                ) : (
+                    <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="paths">
+                        {paths.map((path) => {
+                            const statusDot = path.status === 'published' ? 'success' : path.status === 'archived' ? 'muted' : 'warning';
+                            const countLabel = path.courses_count === 1 ? __('1 course') : __(':count courses', { count: path.courses_count });
+                            const pill = [countLabel, path.duration_ms > 0 ? duration(path.duration_ms) : null].filter(Boolean).join(' · ');
+
+                            return (
+                                <li key={path.id}>
+                                    <ArtifactCard
+                                        variant="path"
+                                        stacked
+                                        to={`/app/paths/${path.id}`}
+                                        title={path.title}
+                                        posterUrl={path.poster_url}
+                                        fallbackIcon={PathIcon}
+                                        fallbackSubtitle={path.description}
+                                        bottomRightPill={pill}
+                                        statusDot={statusDot}
+                                        metaParts={[
+                                            labels[path.status],
+                                            path.ordered ? __('In order') : null,
+                                        ]}
+                                        muted={path.status === 'archived'}
+                                        titleClamp={2}
+                                        actions={(
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <IconButton
+                                                        size="xs"
+                                                        label={__('Actions')}
+                                                        data-testid={`path-card-actions-${path.id}`}
+                                                        className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface"
+                                                    >
+                                                        <MoreHorizontal />
+                                                    </IconButton>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end" className="w-auto min-w-[11rem]">
+                                                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => navigate(`/app/paths/${path.id}`)}>
+                                                        <Pencil /><span>{__('Edit')}</span>
+                                                    </DropdownMenuItem>
+                                                    {path.status !== 'published' && (
+                                                        <>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem
+                                                                className="whitespace-nowrap text-destructive focus:text-destructive"
+                                                                onSelect={() => setDeleteTarget(path)}
+                                                                data-testid={`path-card-delete-${path.id}`}
+                                                            >
+                                                                <Trash2 /><span>{__('Delete')}</span>
+                                                            </DropdownMenuItem>
+                                                        </>
+                                                    )}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        )}
+                                    />
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )
             )}
             <Dialog open={Boolean(deleteTarget)} onOpenChange={(v) => !v && setDeleteTarget(null)}>
                 <DialogContent
@@ -162,7 +205,7 @@ export function Paths() {
                     </div>
                 </DialogContent>
             </Dialog>
-        </>
+        </div>
     );
 }
 
@@ -324,33 +367,34 @@ export function PathBuilder() {
     );
 }
 
-/** The published paths, as cards of the catalogue. */
+/** The published paths, as stacked Claude Artifacts cards of the catalogue. */
 export function PathCards({ paths }) {
     return (
-        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="catalogue-paths">
+        <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="catalogue-paths">
             {paths.map((path) => {
                 const countLabel = path.courses_count === 1 ? __('1 course') : __(':count courses', { count: path.courses_count });
+                const pill = [countLabel, path.duration_ms > 0 ? duration(path.duration_ms) : null].filter(Boolean).join(' · ');
+                const inProgress = path.started && !path.completed;
+                const pct = path.courses_count > 0 ? Math.min(100, Math.round((100 * (path.courses_done || 0)) / path.courses_count)) : 0;
+
                 return (
                     <li key={path.id}>
-                        <CourseCardShell
+                        <ArtifactCard
+                            variant="path"
+                            stacked
                             to={`/app/learn/paths/${path.id}`}
                             title={path.title}
-                            subtitle={path.description}
                             posterUrl={path.poster_url}
                             fallbackIcon={PathIcon}
-                            topLeft={<CourseCardPill tone="neutral" icon={PathIcon}>{__('Path')}</CourseCardPill>}
-                            topRight={path.completed ? <CourseCardPill tone="success" icon={CheckCircle2}>{__('Finished')}</CourseCardPill> : null}
-                            progress={path.started && !path.completed ? {
-                                done: path.courses_done,
-                                total: path.courses_count,
-                                label: __(':done of :count finished', { done: path.courses_done, count: path.courses_count }),
-                            } : null}
-                            stats={[
-                                path.duration_ms > 0 && { key: 'duration', icon: Clock, label: duration(path.duration_ms) },
-                                { key: 'courses', icon: PathIcon, label: countLabel },
-                                path.ordered && { key: 'ordered', icon: ListOrdered, label: __('In order') },
-                            ]}
-                            ctaLabel={path.completed ? __('Read again') : path.started ? __('Continue') : __('Open')}
+                            fallbackSubtitle={path.description}
+                            bottomRightPill={pill}
+                            hoverBadge={inProgress ? (<><Play className="size-3 fill-current" aria-hidden />{__('Continue')}</>) : null}
+                            progress={inProgress ? { done: path.courses_done, total: path.courses_count } : null}
+                            statusDot={path.completed ? 'success' : inProgress ? 'primary' : null}
+                            metaParts={inProgress
+                                ? [__(':done of :count finished', { done: path.courses_done, count: path.courses_count }), `${pct}%`]
+                                : [path.completed ? __('Finished') : __('Path'), countLabel, path.ordered ? __('In order') : null]}
+                            titleClamp={2}
                         />
                     </li>
                 );

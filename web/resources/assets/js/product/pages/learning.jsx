@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, BookOpen, CircleCheck, Clock, GraduationCap, Play, Route as PathIcon } from 'lucide-react';
+import { ArrowRight, GraduationCap, Play, Route as PathIcon } from 'lucide-react';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
-import { api, cn, useResource } from '../lib';
+import { EmptyState, LoadError, Loading } from '../common';
+import { api, useResource } from '../lib';
 import { useSession } from '../shell';
+import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
-import { CourseCardPill, CourseCardShell } from '../ui/course-card';
 import { badgeLink } from '../ui/misc';
 import { DueBadges } from './assignments';
 import { CourseCard, Progress, lessonsLabel, resumeTo } from './catalogue';
@@ -34,48 +34,44 @@ function useMine() {
     };
 }
 
-/** A course or a path given to follow: its image, its title, mandatory or advised, by when, how far. */
+/** A course or a path given to follow: Claude Artifacts card with stacked-deck for paths and 3px progress bar. */
 function AssignedCard({ item }) {
     const course = item.kind === 'course' ? item.course : null;
     const to = course ? resumeTo(course) : `/app/learn/paths/${item.id}`;
     const done = course ? course.done : item.path.courses_done;
     const total = course ? course.lessons_count : item.path.courses_count;
     const durationMs = course ? course.duration_ms : item.path?.duration_ms;
-
-    const stats = [
-        durationMs > 0 && { key: 'duration', icon: Clock, label: duration(durationMs) },
-        course
-            ? { key: 'lessons', icon: BookOpen, label: lessonsLabel(course.lessons_count) }
-            : {
-                key: 'courses',
-                icon: PathIcon,
-                label: total === 1 ? __('1 course') : __(':count courses', { count: total }),
-            },
-    ];
+    const countLabel = course
+        ? lessonsLabel(course.lessons_count)
+        : (total === 1 ? __('1 course') : __(':count courses', { count: total }));
+    const pill = [countLabel, durationMs > 0 ? duration(durationMs) : null].filter(Boolean).join(' · ');
+    const pct = total > 0 ? Math.min(100, Math.round((100 * done) / total)) : 0;
 
     return (
-        <CourseCardShell
+        <ArtifactCard
+            variant={course ? 'progress' : 'path'}
+            stacked={!course}
             to={to}
             title={item.title}
-            subtitle={course?.subtitle}
             posterUrl={item.poster_url}
             fallbackIcon={course ? GraduationCap : PathIcon}
-            topLeft={!course ? <CourseCardPill tone="neutral" icon={PathIcon}>{__('Path')}</CourseCardPill> : null}
+            fallbackSubtitle={course?.subtitle}
+            bottomRightPill={pill || null}
+            hoverBadge={done > 0 ? (<><Play className="size-3 fill-current" aria-hidden />{__('Continue')}</>) : null}
+            progress={done > 0 ? { done, total } : null}
+            statusDot={item.overdue ? 'destructive' : done > 0 ? 'primary' : null}
+            metaParts={done > 0
+                ? [__('Completed: :done of :total', { done, total }), `${pct}%`]
+                : [!course ? __('Path') : null, countLabel, durationMs > 0 ? duration(durationMs) : null]}
             notice={<DueBadges mandatory={item.mandatory} due={item.due_on} overdue={item.overdue} completed={item.completed} />}
-            progress={done > 0 ? {
-                done,
-                total,
-                label: __('Completed: :done of :total', { done, total }),
-            } : null}
-            stats={stats}
-            ctaLabel={done > 0 ? __('Continue') : (course ? __('Start the course') : __('Start the path'))}
+            titleClamp={2}
         />
     );
 }
 
 function Assigned({ items }) {
     return (
-        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="assigned">
+        <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="assigned">
             {items.map((item) => <li key={`${item.kind}:${item.id}`}><AssignedCard item={item} /></li>)}
         </ul>
     );
@@ -83,7 +79,7 @@ function Assigned({ items }) {
 
 function Grid({ courses, resume = false }) {
     return (
-        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             {courses.map((course) => <li key={course.id}><CourseCard course={course} to={resume ? resumeTo(course) : undefined} /></li>)}
         </ul>
     );
@@ -172,42 +168,43 @@ export function MyCourses() {
     const [search] = useSearchParams();
     const [tab, setTab] = useState(['todo', 'done'].includes(search.get('tab')) ? search.get('tab') : 'going');
     const tabs = [
-        { key: 'going', icon: Play, label: __('In progress'), courses: going, empty: __('No course in progress. Start one from the catalogue.') },
-        { key: 'todo', icon: Clock, label: __('To do'), courses: todo, tone: todo.length > 0 ? 'accent' : 'neutral', empty: __('Nothing to do for now. The courses assigned to you will appear here.'), assigned: true },
-        { key: 'done', icon: CircleCheck, label: __('Completed courses'), courses: done, empty: __('No course completed yet.') },
+        { key: 'going', label: __('In progress'), courses: going, count: going.length, empty: __('No course in progress. Start one from the catalogue.') },
+        { key: 'todo', label: __('To do'), courses: todo, count: todo.length, tone: todo.length > 0 ? 'accent' : 'neutral', empty: __('Nothing to do for now. The courses assigned to you will appear here.'), assigned: true },
+        { key: 'done', label: __('Completed courses'), courses: done, count: done.length, empty: __('No course completed yet.') },
     ];
     const shown = tabs.find((t) => t.key === tab);
 
     return (
-        <>
-            <PageHeader title={__('My courses')} />
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
+            <div className="grid gap-3">
+                <h1
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                >
+                    {__('My courses')}
+                </h1>
+                {data && (
+                    <ArtifactSubToolbar
+                        tabs={tabs}
+                        value={tab}
+                        onChange={setTab}
+                        ariaLabel={__('My courses')}
+                    />
+                )}
+            </div>
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && (
-                <SideSubMenuLayout
-                    value={tab}
-                    onChange={setTab}
-                    ariaLabel={__('My courses')}
-                    sections={[
-                        {
-                            label: __('My courses'),
-                            items: tabs.map((t) => ({
-                                key: t.key,
-                                icon: t.icon,
-                                label: t.label,
-                                count: t.courses.length,
-                                tone: t.tone,
-                            })),
-                        },
-                    ]}
-                >
-                    <div role="tabpanel" data-testid={`my-courses-${tab}`}>
-                        {shown.courses.length === 0
-                            ? <p className="text-sm text-muted-foreground">{shown.empty}</p>
-                            : shown.assigned ? <Assigned items={shown.courses} /> : <Grid courses={shown.courses} resume={tab !== 'done'} />}
-                    </div>
-                </SideSubMenuLayout>
+                <div role="tabpanel" data-testid={`my-courses-${tab}`}>
+                    {shown.courses.length === 0
+                        ? (
+                            <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
+                                {shown.empty}
+                            </div>
+                        )
+                        : shown.assigned ? <Assigned items={shown.courses} /> : <Grid courses={shown.courses} resume={tab !== 'done'} />}
+                </div>
             )}
-        </>
+        </div>
     );
 }

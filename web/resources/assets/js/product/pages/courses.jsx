@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, BookOpen, CircleCheck, Clock, GraduationCap, Layers, MessageCircle, MoreHorizontal, Pencil, Settings, Trash2 } from 'lucide-react';
+import { GraduationCap, MessageCircle, MoreHorizontal, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ActionMenuButton, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
+import { EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
+import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
-import { CourseCardPill, CourseCardShell } from '../ui/course-card';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
@@ -77,42 +77,63 @@ export function Courses() {
 
     const all = data?.data ?? [];
     const tabs = [
-        { key: 'all', icon: Layers, label: __('All courses'), count: all.length },
-        { key: 'draft', icon: Pencil, label: __('Drafts'), count: all.filter((one) => one.status === 'draft').length },
-        { key: 'published', icon: CircleCheck, label: __('Published courses'), count: all.filter((one) => one.status === 'published').length },
-        { key: 'archived', icon: Archive, label: __('Archived courses'), count: all.filter((one) => one.status === 'archived').length },
+        { key: 'all', label: __('All courses'), count: all.length },
+        { key: 'draft', label: __('Drafts'), count: all.filter((one) => one.status === 'draft').length },
+        { key: 'published', label: __('Published courses'), count: all.filter((one) => one.status === 'published').length },
+        { key: 'archived', label: __('Archived courses'), count: all.filter((one) => one.status === 'archived').length },
     ];
     const courses = all.filter((one) => shown === 'all' || one.status === shown);
     const labels = courseStatusLabels();
 
     return (
-        <>
-            <PageHeader title={__('Courses')}>
-                <ActionMenuButton
-                    label={__('New course')}
-                    testId="courses-new-menu"
-                    items={[
-                        {
-                            key: 'ai',
-                            icon: MessageCircle,
-                            label: __('Create with AI'),
-                            testId: 'prepare-course-ai-btn',
-                            onSelect: () => navigate('/app/chat', {
-                                state: {
-                                    creationMode: 'course',
-                                    draft: __('Build a complete course about: '),
-                                },
-                            }),
-                        },
-                        {
-                            key: 'manual',
-                            icon: Settings,
-                            label: __('Set up manually'),
-                            onSelect: () => setCreateOpen(true),
-                        },
-                    ]}
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
+            <div className="grid gap-3">
+                <h1
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                >
+                    {__('Courses')}
+                </h1>
+                <ArtifactSubToolbar
+                    tabs={tabs}
+                    value={shown}
+                    onChange={setShown}
+                    ariaLabel={__('State')}
+                    right={(
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <IconButton
+                                    size="xs"
+                                    label={__('New course')}
+                                    tooltip="bottom"
+                                    data-testid="courses-new-menu"
+                                    className="bg-label-1 text-surface hover:bg-label-1/90 hover:text-surface"
+                                >
+                                    <Plus />
+                                </IconButton>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
+                                <DropdownMenuItem
+                                    className="whitespace-nowrap"
+                                    data-testid="prepare-course-ai-btn"
+                                    onSelect={() => navigate('/app/chat', {
+                                        state: {
+                                            creationMode: 'course',
+                                            draft: __('Build a complete course about: '),
+                                        },
+                                    })}
+                                >
+                                    <MessageCircle /><span>{__('Create with AI')}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setCreateOpen(true)}>
+                                    <Settings /><span>{__('Set up manually')}</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
                 />
-            </PageHeader>
+            </div>
+
             <CreateCourse base={base} open={createOpen} onOpenChange={setCreateOpen} />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
@@ -122,71 +143,76 @@ export function Courses() {
                 </EmptyState>
             )}
             {all.length > 0 && (
-                <SideSubMenuLayout
-                    value={shown}
-                    onChange={setShown}
-                    ariaLabel={__('State')}
-                    sections={[{ label: __('State'), items: tabs }]}
-                >
-                    {courses.length === 0
-                        ? <p className="text-sm text-muted-foreground">{__('No course in this state.')}</p>
-                        : (
-                            <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="courses">
-                                {courses.map((course) => {
-                                    const statusTone = course.status === 'published' ? 'success' : course.status === 'archived' ? 'muted' : 'neutral';
-                                    const lessonsText = !course.lessons_count
-                                        ? __('No lesson yet')
-                                        : course.lessons_count === 1 ? __('1 lesson') : __(':count lessons', { count: course.lessons_count });
-                                    return (
-                                        <li key={course.id}>
-                                            <CourseCardShell
-                                                to={`/app/courses/${course.id}`}
-                                                title={course.title}
-                                                subtitle={course.subtitle}
-                                                posterUrl={course.poster_url}
-                                                topLeft={<CourseCardPill tone={statusTone}>{labels[course.status]}</CourseCardPill>}
-                                                topRight={course.planned_count > 0 ? <CourseCardPill tone="warning">{course.planned_count} à produire</CourseCardPill> : null}
-                                                stats={[
-                                                    course.duration_ms > 0 && { key: 'duration', icon: Clock, label: duration(course.duration_ms) },
-                                                    { key: 'lessons', icon: BookOpen, label: lessonsText },
-                                                    course.category && { key: 'category', icon: Layers, label: course.category.name, tooltip: course.category.name },
-                                                ]}
-                                                ctaLabel={__('Edit')}
-                                                muted={course.status === 'archived'}
-                                                actions={course.status !== 'published' ? (
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <IconButton
-                                                                size="xs"
-                                                                label={__('Actions')}
-                                                                data-testid={`course-card-actions-${course.id}`}
-                                                                className="text-label-3 hover:text-label-1"
-                                                            >
-                                                                <MoreHorizontal />
-                                                            </IconButton>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end">
-                                                            <DropdownMenuItem onSelect={() => navigate(`/app/courses/${course.id}`)}>
-                                                                <Pencil />{__('Edit')}
-                                                            </DropdownMenuItem>
+                courses.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
+                        {__('No course in this state.')}
+                    </div>
+                ) : (
+                    <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="courses">
+                        {courses.map((course) => {
+                            const statusDot = course.status === 'published' ? 'success' : course.status === 'archived' ? 'muted' : 'warning';
+                            const lessonsText = !course.lessons_count
+                                ? __('No lesson yet')
+                                : course.lessons_count === 1 ? __('1 lesson') : __(':count lessons', { count: course.lessons_count });
+                            const pill = [
+                                course.lessons_count > 0 ? lessonsText : null,
+                                course.duration_ms > 0 ? duration(course.duration_ms) : null,
+                            ].filter(Boolean).join(' · ');
+
+                            return (
+                                <li key={course.id}>
+                                    <ArtifactCard
+                                        variant="course"
+                                        to={`/app/courses/${course.id}`}
+                                        title={course.title}
+                                        posterUrl={course.poster_url}
+                                        fallbackSubtitle={course.subtitle}
+                                        bottomRightPill={pill || null}
+                                        statusDot={statusDot}
+                                        metaParts={[
+                                            labels[course.status],
+                                            course.planned_count > 0 ? `${course.planned_count} à produire` : null,
+                                            course.category?.name,
+                                        ]}
+                                        muted={course.status === 'archived'}
+                                        titleClamp={2}
+                                        actions={(
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <IconButton
+                                                        size="xs"
+                                                        label={__('Actions')}
+                                                        data-testid={`course-card-actions-${course.id}`}
+                                                        className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface"
+                                                    >
+                                                        <MoreHorizontal />
+                                                    </IconButton>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end" className="w-auto min-w-[11rem]">
+                                                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => navigate(`/app/courses/${course.id}`)}>
+                                                        <Pencil /><span>{__('Edit')}</span>
+                                                    </DropdownMenuItem>
+                                                    {course.status !== 'published' && (
+                                                        <>
                                                             <DropdownMenuSeparator />
                                                             <DropdownMenuItem
-                                                                className="text-destructive focus:text-destructive"
+                                                                className="whitespace-nowrap text-destructive focus:text-destructive"
                                                                 onSelect={() => setDeleteTarget(course)}
                                                                 data-testid={`course-card-delete-${course.id}`}
                                                             >
-                                                                <Trash2 />{__('Delete')}
+                                                                <Trash2 /><span>{__('Delete')}</span>
                                                             </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                ) : null}
-                                            />
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        )}
-                </SideSubMenuLayout>
+                                                        </>
+                                                    )}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        )}
+                                    />
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )
             )}
             <Dialog open={Boolean(deleteTarget)} onOpenChange={(v) => !v && setDeleteTarget(null)}>
                 <DialogContent
@@ -205,6 +231,6 @@ export function Courses() {
                     </div>
                 </DialogContent>
             </Dialog>
-        </>
+        </div>
     );
 }

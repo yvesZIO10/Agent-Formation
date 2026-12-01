@@ -805,7 +805,7 @@ function useThreads(session) {
             return undefined;
         }
         const onKey = (event) => {
-            if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k') {
+            if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k' && !event.target.closest?.('[contenteditable]')) {
                 event.preventDefault();
                 setSearchOpen((v) => !v);
             } else if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'o') {

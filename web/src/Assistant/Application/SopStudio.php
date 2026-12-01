@@ -371,6 +371,22 @@ MD,
         }
         $templateId = trim((string) ($input['template'] ?? 'blank'));
         $tpl = self::findTemplate($templateId);
+        if (Uuid::isValid($templateId)) {
+            $customRow = $this->db->fetchAssociative(
+                'SELECT id, name, subtitle, default_tags, markdown FROM kb_sop_template WHERE id = ? AND workspace_id = ?',
+                [Uuid::fromString($templateId)->getBytes(), $workspace->getId()->getValue()->getBytes()],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            if ($customRow !== false) {
+                $tpl = [
+                    'id' => $templateId,
+                    'name' => (string) $customRow['name'],
+                    'subtitle' => (string) ($customRow['subtitle'] ?? ''),
+                    'default_tags' => WorkspaceKnowledge::decodeJsonAssoc($customRow['default_tags'] ?? null) ?: ['sop'],
+                    'markdown' => (string) $customRow['markdown'],
+                ];
+            }
+        }
 
         $description = is_string($input['description'] ?? null) && trim($input['description']) !== ''
             ? mb_substr(trim($input['description']), 0, 2000)
@@ -633,8 +649,10 @@ MD,
     public function listAccessibleSops(WorkspaceEntity $workspace, UserEntity $user, string $workspaceRole): array
     {
         $wid = $workspace->getId()->getValue()->getBytes();
+        $meBytes = $user->getId()->getValue()->getBytes();
         $rows = $this->db->fetchAllAssociative(
-            'SELECT i.id, i.created_by, i.title, i.description, i.tags, i.sop_meta, i.published_version, i.learner_visible, i.synced_at, i.updated_at,'
+            "SELECT i.id, i.created_by, i.title, i.description, i.tags, i.sop_meta, i.published_version, i.learner_visible, i.synced_at, i.updated_at,"
+            . " LEFT(COALESCE(NULLIF(i.draft_text, ''), i.extracted_text, ''), 900) AS preview_source,"
             . ' f.name AS folder_name'
             . ' FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id'
             . " WHERE i.workspace_id = ? AND i.kind = 'sop' AND i.active = 1"
@@ -658,6 +676,30 @@ MD,
             if ($access === 'none') {
                 continue;
             }
+            $rawPreview = (string) ($r['preview_source'] ?? '');
+            $hasFlowchart = str_contains($rawPreview, '```mermaid');
+            $cleanMd = (string) preg_replace('/```[\s\S]*?```/', '', $rawPreview);
+            $previewLines = [];
+            foreach (preg_split('/\r?\n/', $cleanMd) ?: [] as $rawLine) {
+                $line = trim($rawLine);
+                if ($line === '' || str_starts_with($line, '---') || str_starts_with($line, '![')) {
+                    continue;
+                }
+                $isHeading = (bool) preg_match('/^#{1,3}\s+/', $line);
+                $text = trim((string) preg_replace('/^#{1,6}\s+|^[-*+]\s+\[[ xX]\]\s+|^[-*+]\s+|^\d+\.\s+/', '', $line));
+                $text = html_entity_decode(trim((string) preg_replace('/[*_`~]+/', '', $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if ($text === '') {
+                    continue;
+                }
+                $previewLines[] = [
+                    'heading' => $isHeading,
+                    'text' => mb_substr($text, 0, 140),
+                ];
+                if (count($previewLines) >= 4) {
+                    break;
+                }
+            }
+            $isMine = is_string($r['created_by'] ?? null) && $r['created_by'] === $meBytes;
             $out[] = [
                 'id' => $id,
                 'title' => (string) $r['title'],
@@ -666,6 +708,10 @@ MD,
                 'tags' => WorkspaceKnowledge::decodeJsonAssoc($r['tags'] ?? null),
                 'sop_meta' => self::normalizeMeta(WorkspaceKnowledge::decodeJsonAssoc($r['sop_meta'] ?? null)),
                 'published_version' => (int) ($r['published_version'] ?? 0),
+                'learner_visible' => (bool) ($r['learner_visible'] ?? false),
+                'is_mine' => $isMine,
+                'has_flowchart' => $hasFlowchart,
+                'preview_lines' => $previewLines,
                 'my_access' => $access,
                 'updated_at' => (string) ($r['synced_at'] ?: $r['updated_at']),
             ];
